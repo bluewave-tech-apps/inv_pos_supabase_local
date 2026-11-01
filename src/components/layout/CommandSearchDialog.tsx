@@ -1,0 +1,216 @@
+import React, { useEffect } from 'react'
+import { useNavigate } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
+import {
+  Activity,
+  Boxes,
+  Truck,
+  Users,
+  Store,
+  UtensilsCrossed,
+  ChefHat,
+  Grid3X3,
+  CalendarDays,
+  ShieldCheck,
+  KeyRound,
+  Settings,
+  Sun,
+  Moon,
+  Laptop,
+  Languages,
+  Maximize2,
+  User,
+  LogOut,
+} from 'lucide-react'
+import {
+  CommandDialog,
+  CommandInput,
+  CommandList,
+  CommandEmpty,
+  CommandGroup,
+  CommandItem,
+  CommandShortcut,
+  CommandSeparator,
+} from '@/components/ui/command'
+import { useTheme, type ThemeMode } from '@/lib/theme/useTheme'
+import { useLanguage } from '@/lib/i18n/useLanguage'
+
+interface CommandSearchDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
+export function CommandSearchDialog({ open, onOpenChange }: CommandSearchDialogProps) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const { setTheme } = useTheme()
+  const { changeLanguage, language } = useLanguage()
+
+  // Global keyboard shortcut: Ctrl+K / Cmd+K
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault()
+        onOpenChange(!open)
+      }
+    }
+
+    document.addEventListener('keydown', down)
+    return () => document.removeEventListener('keydown', down)
+  }, [open, onOpenChange])
+
+  const handleSelectRoute = (to: string) => {
+    onOpenChange(false)
+    navigate({ to })
+  }
+
+  const handleSetTheme = (mode: ThemeMode) => {
+    setTheme(mode)
+    onOpenChange(false)
+  }
+
+  const handleToggleLanguage = (targetLang: 'en' | 'ar') => {
+    changeLanguage(targetLang)
+    onOpenChange(false)
+  }
+
+  const handleToggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {})
+    } else {
+      document.exitFullscreen().catch(() => {})
+    }
+    onOpenChange(false)
+  }
+
+  const handleSignOut = () => {
+    onOpenChange(false)
+    navigate({ to: '/auth/login' })
+  }
+
+  return (
+    <CommandDialog open={open} onOpenChange={onOpenChange}>
+      <CommandInput placeholder={t('command.placeholder')} />
+      <CommandList>
+        <CommandEmpty>{t('command.noResults')}</CommandEmpty>
+
+        {/* Navigation Group */}
+        <CommandGroup heading={t('command.navigation')}>
+          <CommandItem onSelect={() => handleSelectRoute('/')}>
+            <Activity className="mr-2 h-4 w-4 text-amber-400" />
+            <span>{t('nav.dashboard')}</span>
+            <CommandShortcut>/</CommandShortcut>
+          </CommandItem>
+
+          <CommandItem onSelect={() => handleSelectRoute('/inventory')}>
+            <Boxes className="mr-2 h-4 w-4 text-sky-400" />
+            <span>{t('nav.inventory')}</span>
+          </CommandItem>
+
+          <CommandItem onSelect={() => handleSelectRoute('/inventory/movements')}>
+            <Truck className="mr-2 h-4 w-4 text-sky-400" />
+            <span>{t('nav.movements')}</span>
+          </CommandItem>
+
+          <CommandItem onSelect={() => handleSelectRoute('/inventory/suppliers')}>
+            <Users className="mr-2 h-4 w-4 text-sky-400" />
+            <span>{t('nav.suppliers')}</span>
+          </CommandItem>
+
+          <CommandItem onSelect={() => handleSelectRoute('/restaurant/pos')}>
+            <Store className="mr-2 h-4 w-4 text-emerald-400" />
+            <span>{t('nav.restaurantPos')}</span>
+          </CommandItem>
+
+          <CommandItem onSelect={() => handleSelectRoute('/restaurant/menu')}>
+            <UtensilsCrossed className="mr-2 h-4 w-4 text-emerald-400" />
+            <span>{t('nav.menu')}</span>
+          </CommandItem>
+
+          <CommandItem onSelect={() => handleSelectRoute('/restaurant/kitchen')}>
+            <ChefHat className="mr-2 h-4 w-4 text-emerald-400" />
+            <span>{t('nav.kitchen')}</span>
+          </CommandItem>
+
+          <CommandItem onSelect={() => handleSelectRoute('/restaurant/tables')}>
+            <Grid3X3 className="mr-2 h-4 w-4 text-emerald-400" />
+            <span>{t('nav.tables')}</span>
+          </CommandItem>
+
+          <CommandItem onSelect={() => handleSelectRoute('/events')}>
+            <CalendarDays className="mr-2 h-4 w-4 text-purple-400" />
+            <span>{t('nav.events')}</span>
+          </CommandItem>
+
+          <CommandItem onSelect={() => handleSelectRoute('/rbac/roles')}>
+            <ShieldCheck className="mr-2 h-4 w-4 text-rose-400" />
+            <span>{t('nav.rbac')}</span>
+          </CommandItem>
+
+          <CommandItem onSelect={() => handleSelectRoute('/rbac/permissions')}>
+            <KeyRound className="mr-2 h-4 w-4 text-rose-400" />
+            <span>{t('nav.permissions')}</span>
+          </CommandItem>
+
+          <CommandItem onSelect={() => handleSelectRoute('/admin')}>
+            <Settings className="mr-2 h-4 w-4 text-amber-400" />
+            <span>{t('nav.admin')}</span>
+          </CommandItem>
+        </CommandGroup>
+
+        <CommandSeparator />
+
+        {/* Quick Actions Group */}
+        <CommandGroup heading={t('command.actions')}>
+          <CommandItem onSelect={() => handleSetTheme('light')}>
+            <Sun className="mr-2 h-4 w-4 text-amber-400" />
+            <span>{t('command.switchThemeLight')}</span>
+          </CommandItem>
+
+          <CommandItem onSelect={() => handleSetTheme('dark')}>
+            <Moon className="mr-2 h-4 w-4 text-sky-400" />
+            <span>{t('command.switchThemeDark')}</span>
+          </CommandItem>
+
+          <CommandItem onSelect={() => handleSetTheme('system')}>
+            <Laptop className="mr-2 h-4 w-4 text-slate-400" />
+            <span>{t('command.switchThemeSystem')}</span>
+          </CommandItem>
+
+          {language !== 'ar' ? (
+            <CommandItem onSelect={() => handleToggleLanguage('ar')}>
+              <Languages className="mr-2 h-4 w-4 text-emerald-400" />
+              <span>{t('command.switchLangAr')}</span>
+            </CommandItem>
+          ) : (
+            <CommandItem onSelect={() => handleToggleLanguage('en')}>
+              <Languages className="mr-2 h-4 w-4 text-sky-400" />
+              <span>{t('command.switchLangEn')}</span>
+            </CommandItem>
+          )}
+
+          <CommandItem onSelect={handleToggleFullscreen}>
+            <Maximize2 className="mr-2 h-4 w-4 text-amber-400" />
+            <span>{t('command.toggleFullscreen')}</span>
+            <CommandShortcut>F11</CommandShortcut>
+          </CommandItem>
+
+          <CommandItem onSelect={() => handleSelectRoute('/admin')}>
+            <User className="mr-2 h-4 w-4 text-slate-300" />
+            <span>{t('command.viewProfile')}</span>
+          </CommandItem>
+
+          <CommandItem onSelect={() => handleSelectRoute('/admin')}>
+            <Settings className="mr-2 h-4 w-4 text-slate-300" />
+            <span>{t('command.systemSettings')}</span>
+          </CommandItem>
+
+          <CommandItem onSelect={handleSignOut} className="text-rose-400 aria-selected:text-rose-300">
+            <LogOut className="mr-2 h-4 w-4 text-rose-400" />
+            <span>{t('command.signOut')}</span>
+          </CommandItem>
+        </CommandGroup>
+      </CommandList>
+    </CommandDialog>
+  )
+}

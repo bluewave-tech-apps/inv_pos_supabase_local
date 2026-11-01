@@ -1,0 +1,70 @@
+{
+  "app": {
+    "name": "المخزون • نقطة البيع",
+    "sub": "هيكلية الأحداث الموجهة (EDA)",
+    "localRuntime": "بيئة التشغيل المحلية نشطة",
+    "prisma7": "بريزما 7 (محول pg)",
+    "eventOutbox": "صندوق الأحداث جاهز",
+    "supabase": "سوبابيز :8001",
+    "pgbouncer": "بي جي باونسر :6543"
+  },
+  "nav": {
+    "sectionCore": "نظرة عامة",
+    "dashboard": "لوحة المؤشرات",
+    "sectionInventory": "إدارة المخزون",
+    "inventory": "نظرة شاملة على المخزون",
+    "movements": "حركات وحركة المخزون",
+    "suppliers": "سجل الموردين",
+    "sectionRestaurant": "المطعم والصالة",
+    "restaurantPos": "نقطة البيع (POS)",
+    "menu": "إدارة قائمة الطعام",
+    "kitchen": "شاشة المطبخ (KDS)",
+    "tables": "توزيع الطاولات",
+    "sectionCalendar": "الجداول والمناسبات",
+    "events": "التقويم والورديات",
+    "sectionSystem": "الصلاحيات والنظام",
+    "rbac": "إدارة الأدوار",
+    "permissions": "مصفوفة الصلاحيات",
+    "admin": "القياس والتحكم الإداري"
+  },
+  "navbar": {
+    "search": "بحث",
+    "searchPlaceholder": "ابحث عن الصفحات والأوامر... (Ctrl+K)",
+    "searchShortcut": "⌘K",
+    "toggleSidebar": "تبديل القائمة الجانبية",
+    "fullscreen": "ملء الشاشة",
+    "exitFullscreen": "إنهاء ملء الشاشة",
+    "theme": "المظهر",
+    "light": "فاتح",
+    "dark": "داكن",
+    "system": "تلقائي (النظام)",
+    "language": "اللغة",
+    "arabic": "العربية",
+    "english": "الإنجليزية",
+    "signIn": "تسجيل الدخول",
+    "signOut": "تسجيل الخروج"
+  },
+  "user": {
+    "name": "مشرف النظام",
+    "email": "admin@invpos.local",
+    "role": "مدير أعلى",
+    "profile": "الملف الشخصي",
+    "settings": "إعدادات النظام",
+    "signedInAs": "تم الدخول كـ"
+  },
+  "command": {
+    "placeholder": "اكتب أمراً أو ابحث في الصفحات...",
+    "navigation": "التنقل والصفحات",
+    "actions": "إجراءات سريعة",
+    "noResults": "لم يتم العثور على نتائج مطابقة لـ",
+    "switchThemeLight": "المظهر: التبديل إلى الوضع الفاتح",
+    "switchThemeDark": "المظهر: التبديل إلى الوضع الداكن",
+    "switchThemeSystem": "المظهر: استخدام إعدادات النظام",
+    "switchLangAr": "اللغة: التحويل إلى العربية",
+    "switchLangEn": "اللغة: التحويل إلى الإنجليزية",
+    "toggleFullscreen": "الشاشة: تبديل وضع ملء الشاشة",
+    "viewProfile": "الحساب: استعراض الملف الشخصي",
+    "systemSettings": "الحساب: فتح إعدادات النظام",
+    "signOut": "الجلسة: تسجيل الخروج من المحطة"
+  }
+}

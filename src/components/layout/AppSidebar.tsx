@@ -1,0 +1,323 @@
+import React from 'react'
+import { Link, useRouterState } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
+import { motion, AnimatePresence } from 'framer-motion'
+import {
+  Activity,
+  Boxes,
+  Truck,
+  Users,
+  Store,
+  UtensilsCrossed,
+  ChefHat,
+  Grid3X3,
+  CalendarDays,
+  ShieldCheck,
+  KeyRound,
+  Settings,
+  X,
+  Radio,
+  Database,
+  Layers,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { useLanguage } from '@/lib/i18n/useLanguage'
+import { cn } from '@/lib/utils'
+
+interface AppSidebarProps {
+  isCollapsed: boolean
+  isMobileOpen: boolean
+  onToggleCollapse: () => void
+  onCloseMobile: () => void
+}
+
+interface NavItem {
+  to: string
+  labelKey: string
+  icon: React.ElementType
+  badge?: string
+}
+
+interface NavSection {
+  titleKey: string
+  items: NavItem[]
+}
+
+export function AppSidebar({
+  isCollapsed,
+  isMobileOpen,
+  onToggleCollapse,
+  onCloseMobile,
+}: AppSidebarProps) {
+  const { t } = useTranslation()
+  const { isRtl } = useLanguage()
+  const routerState = useRouterState()
+  const currentPath = routerState.location.pathname
+
+  const navSections: NavSection[] = [
+    {
+      titleKey: 'nav.sectionCore',
+      items: [{ to: '/', labelKey: 'nav.dashboard', icon: Activity }],
+    },
+    {
+      titleKey: 'nav.sectionInventory',
+      items: [
+        { to: '/inventory', labelKey: 'nav.inventory', icon: Boxes },
+        { to: '/inventory/movements', labelKey: 'nav.movements', icon: Truck },
+        { to: '/inventory/suppliers', labelKey: 'nav.suppliers', icon: Users },
+      ],
+    },
+    {
+      titleKey: 'nav.sectionRestaurant',
+      items: [
+        { to: '/restaurant/pos', labelKey: 'nav.restaurantPos', icon: Store, badge: 'Live' },
+        { to: '/restaurant/menu', labelKey: 'nav.menu', icon: UtensilsCrossed },
+        { to: '/restaurant/kitchen', labelKey: 'nav.kitchen', icon: ChefHat },
+        { to: '/restaurant/tables', labelKey: 'nav.tables', icon: Grid3X3 },
+      ],
+    },
+    {
+      titleKey: 'nav.sectionCalendar',
+      items: [{ to: '/events', labelKey: 'nav.events', icon: CalendarDays }],
+    },
+    {
+      titleKey: 'nav.sectionSystem',
+      items: [
+        { to: '/rbac/roles', labelKey: 'nav.rbac', icon: ShieldCheck },
+        { to: '/rbac/permissions', labelKey: 'nav.permissions', icon: KeyRound },
+        { to: '/admin', labelKey: 'nav.admin', icon: Settings },
+      ],
+    },
+  ]
+
+  const isItemActive = (to: string) => {
+    if (to === '/') return currentPath === '/'
+    return currentPath.startsWith(to)
+  }
+
+  const renderNavContent = (isMobile = false) => (
+    <div className="flex h-full flex-col justify-between overflow-y-auto overflow-x-hidden p-3 scrollbar-thin">
+      {/* Brand Header */}
+      <div className="space-y-4">
+        <div
+          className={cn(
+            'flex items-center gap-3 px-1 py-2',
+            isCollapsed && !isMobile ? 'justify-center' : 'justify-between',
+          )}
+        >
+          <Link to="/" onClick={onCloseMobile} className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-400 text-slate-950 font-mono text-sm font-black shadow-md transition-transform hover:scale-105">
+              CK
+            </div>
+            {(!isCollapsed || isMobile) && (
+              <div className="flex flex-col">
+                <span className="text-xs font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
+                  {t('app.name')}
+                </span>
+                <span className="font-mono text-[9px] uppercase tracking-widest text-amber-600 dark:text-amber-400 font-semibold">
+                  {t('app.sub')}
+                </span>
+              </div>
+            )}
+          </Link>
+
+          {isMobile && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onCloseMobile}
+              className="text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+
+        {/* Navigation Sections */}
+        <nav className="space-y-4 pt-1">
+          {navSections.map((section, idx) => (
+            <div key={idx} className="space-y-1">
+              {(!isCollapsed || isMobile) && (
+                <div className="px-2 pb-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  {t(section.titleKey)}
+                </div>
+              )}
+
+              <div className="space-y-0.5">
+                {section.items.map((item) => {
+                  const active = isItemActive(item.to)
+                  const Icon = item.icon
+
+                  const linkElement = (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      onClick={onCloseMobile}
+                      className={cn(
+                        'group flex items-center rounded-md px-2.5 py-2 text-xs font-medium transition-all duration-150',
+                        active
+                          ? 'bg-amber-400/15 text-amber-700 dark:text-amber-400 dark:bg-amber-400/10 border border-amber-400/40 dark:border-amber-400/30 shadow-sm font-semibold'
+                          : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200 border border-transparent',
+                        isCollapsed && !isMobile ? 'justify-center px-0' : 'justify-between',
+                      )}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <Icon
+                          className={cn(
+                            'h-4 w-4 shrink-0 transition-colors',
+                            active
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : 'text-slate-400 group-hover:text-amber-600 dark:group-hover:text-amber-400/80',
+                          )}
+                        />
+                        {(!isCollapsed || isMobile) && (
+                          <span className="truncate">{t(item.labelKey)}</span>
+                        )}
+                      </div>
+
+                      {(!isCollapsed || isMobile) && item.badge && (
+                        <span className="rounded bg-emerald-500/10 border border-emerald-500/30 px-1.5 py-0.2 font-mono text-[9px] font-semibold text-emerald-600 dark:text-emerald-400">
+                          {item.badge}
+                        </span>
+                      )}
+                    </Link>
+                  )
+
+                  if (isCollapsed && !isMobile) {
+                    return (
+                      <Tooltip key={item.to}>
+                        <TooltipTrigger asChild>{linkElement}</TooltipTrigger>
+                        <TooltipContent side={isRtl ? 'left' : 'right'} className="font-sans">
+                          {t(item.labelKey)}
+                        </TooltipContent>
+                      </Tooltip>
+                    )
+                  }
+
+                  return linkElement
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+      </div>
+
+      {/* Bottom Telemetry & Status Badges */}
+      <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-[#1e2638]">
+        {(!isCollapsed || isMobile) ? (
+          <div className="rounded-lg bg-slate-100 dark:bg-[#0b0e14]/90 p-2.5 border border-slate-200 dark:border-[#1e2638] space-y-2 font-mono text-[10px]">
+            <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+              <span className="flex items-center gap-1.5">
+                <Radio className="h-3 w-3 text-emerald-500 dark:text-emerald-400 animate-pulse" />
+                <span>RUNTIME</span>
+              </span>
+              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">ACTIVE</span>
+            </div>
+
+            <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+              <span className="flex items-center gap-1.5">
+                <Database className="h-3 w-3 text-sky-500 dark:text-sky-400" />
+                <span>DB: PG</span>
+              </span>
+              <span className="text-slate-600 dark:text-slate-400">:6543</span>
+            </div>
+
+            <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+              <span className="flex items-center gap-1.5">
+                <Layers className="h-3 w-3 text-purple-500 dark:text-purple-400" />
+                <span>SUPABASE</span>
+              </span>
+              <span className="text-amber-600 dark:text-amber-400 font-semibold">:8001</span>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center gap-2 py-1">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-slate-100 dark:bg-[#161d2c] border border-slate-200 dark:border-[#222d42] cursor-default">
+                  <Radio className="h-3.5 w-3.5 text-emerald-500 dark:text-emerald-400 animate-pulse" />
+                </div>
+              </TooltipTrigger>
+              <TooltipContent side={isRtl ? 'left' : 'right'}>
+                {t('app.localRuntime')}
+              </TooltipContent>
+            </Tooltip>
+          </div>
+        )}
+
+        {/* Collapse toggle button at bottom for desktop */}
+        {!isMobile && (
+          <div className="flex items-center justify-center pt-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onToggleCollapse}
+              className={cn(
+                'w-full text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-[#1a2334] text-xs font-mono',
+                isCollapsed && 'px-0 justify-center',
+              )}
+            >
+              {isRtl ? (
+                isCollapsed ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4 mr-1" />
+              ) : (
+                isCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4 mr-1" />
+              )}
+              {!isCollapsed && (
+                <span>{t('navbar.toggleSidebar')}</span>
+              )}
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+
+  return (
+    <TooltipProvider delayDuration={200}>
+      {/* Desktop Persistent Icon-Rail / Expanded Sidebar */}
+      <aside
+        className={cn(
+          'hidden md:flex flex-col shrink-0 bg-white dark:bg-[#0f1420] transition-all duration-300 ease-in-out z-30 sticky top-0 h-screen',
+          isRtl ? 'border-l border-slate-200 dark:border-[#222d42]' : 'border-r border-slate-200 dark:border-[#222d42]',
+          isCollapsed ? 'w-16' : 'w-60',
+        )}
+      >
+        {renderNavContent(false)}
+      </aside>
+
+      {/* Mobile Slide-Over Drawer */}
+      <AnimatePresence>
+        {isMobileOpen && (
+          <div className="fixed inset-0 z-50 md:hidden flex">
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={onCloseMobile}
+              className="fixed inset-0 bg-black/70 backdrop-blur-sm"
+            />
+
+            {/* Drawer */}
+            <motion.div
+              initial={{ x: isRtl ? '100%' : '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: isRtl ? '100%' : '-100%' }}
+              transition={{ type: 'spring', damping: 25, stiffness: 250 }}
+              className={cn(
+                'relative z-10 flex h-full w-72 flex-col bg-white dark:bg-[#0f1420] shadow-2xl',
+                isRtl ? 'mr-auto border-l border-slate-200 dark:border-[#222d42]' : 'ml-auto border-r border-slate-200 dark:border-[#222d42]',
+              )}
+            >
+              {renderNavContent(true)}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </TooltipProvider>
+  )
+}

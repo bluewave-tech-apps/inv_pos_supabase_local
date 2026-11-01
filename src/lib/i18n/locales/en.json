@@ -1,0 +1,70 @@
+{
+  "app": {
+    "name": "INV • POS",
+    "sub": "EDA ARCHITECTURE",
+    "localRuntime": "LOCAL RUNTIME ACTIVE",
+    "prisma7": "PRISMA 7 (pg adapter)",
+    "eventOutbox": "EVENT OUTBOX READY",
+    "supabase": "Supabase :8001",
+    "pgbouncer": "PgBouncer :6543"
+  },
+  "nav": {
+    "sectionCore": "Overview",
+    "dashboard": "Dashboard",
+    "sectionInventory": "Inventory Management",
+    "inventory": "Inventory Overview",
+    "movements": "Stock Movements",
+    "suppliers": "Suppliers",
+    "sectionRestaurant": "Restaurant & Dining",
+    "restaurantPos": "POS Terminal",
+    "menu": "Menu Management",
+    "kitchen": "Kitchen Display (KDS)",
+    "tables": "Table Layouts",
+    "sectionCalendar": "Schedules & Events",
+    "events": "Calendar & Shifts",
+    "sectionSystem": "Access & Governance",
+    "rbac": "RBAC Roles",
+    "permissions": "Permissions",
+    "admin": "Admin Telemetry"
+  },
+  "navbar": {
+    "search": "Search",
+    "searchPlaceholder": "Search pages, commands... (Ctrl+K)",
+    "searchShortcut": "⌘K",
+    "toggleSidebar": "Toggle navigation sidebar",
+    "fullscreen": "Fullscreen",
+    "exitFullscreen": "Exit Fullscreen",
+    "theme": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System",
+    "language": "Language",
+    "arabic": "العربية (Arabic)",
+    "english": "English (US)",
+    "signIn": "Sign In",
+    "signOut": "Sign Out"
+  },
+  "user": {
+    "name": "Admin Operator",
+    "email": "admin@invpos.local",
+    "role": "SUPER_ADMIN",
+    "profile": "Profile Details",
+    "settings": "System Settings",
+    "signedInAs": "Signed in as"
+  },
+  "command": {
+    "placeholder": "Type a command or search pages...",
+    "navigation": "Navigation & Pages",
+    "actions": "Quick Actions",
+    "noResults": "No results found for",
+    "switchThemeLight": "Theme: Switch to Light mode",
+    "switchThemeDark": "Theme: Switch to Dark mode",
+    "switchThemeSystem": "Theme: Match System preference",
+    "switchLangAr": "Language: Switch to Arabic (العربية)",
+    "switchLangEn": "Language: Switch to English",
+    "toggleFullscreen": "Screen: Toggle Fullscreen view",
+    "viewProfile": "Account: View Profile details",
+    "systemSettings": "Account: Open Settings",
+    "signOut": "Session: Sign out of workstation"
+  }
+}

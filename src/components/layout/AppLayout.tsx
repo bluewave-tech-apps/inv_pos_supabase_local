@@ -1,0 +1,126 @@
+import React, { useState, useEffect } from 'react'
+import { Outlet } from '@tanstack/react-router'
+import { motion, AnimatePresence } from 'framer-motion'
+import { useTranslation } from 'react-i18next'
+import { Radio, Database, Layers } from 'lucide-react'
+import { AppSidebar } from './AppSidebar'
+import { AppNavbar } from './AppNavbar'
+import { CommandSearchDialog } from './CommandSearchDialog'
+import { useLanguage } from '@/lib/i18n/useLanguage'
+
+export function AppLayout() {
+  const { t } = useTranslation()
+  const { isRtl } = useLanguage()
+
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
+  const [isCommandSearchOpen, setIsCommandSearchOpen] = useState(false)
+
+  // Load saved sidebar state from localStorage
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('app_sidebar_collapsed')
+      if (saved !== null) {
+        setIsSidebarCollapsed(saved === 'true')
+      }
+    }
+  }, [])
+
+  const handleToggleSidebarCollapse = () => {
+    setIsSidebarCollapsed((prev) => {
+      const next = !prev
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('app_sidebar_collapsed', String(next))
+      }
+      return next
+    })
+  }
+
+  const handleToggleMobileSidebar = () => {
+    setIsMobileSidebarOpen((prev) => !prev)
+  }
+
+  return (
+    <div className="flex min-h-screen w-full bg-slate-50 text-slate-900 dark:bg-[#0b0e14] dark:text-slate-100 font-sans antialiased selection:bg-amber-400 selection:text-slate-950 transition-colors duration-200">
+      {/* Collapsible Sidebar */}
+      <AppSidebar
+        isCollapsed={isSidebarCollapsed}
+        isMobileOpen={isMobileSidebarOpen}
+        onToggleCollapse={handleToggleSidebarCollapse}
+        onCloseMobile={() => setIsMobileSidebarOpen(false)}
+      />
+
+      {/* Main Content Area */}
+      <div className="flex flex-1 flex-col min-w-0">
+        {/* Top Navbar */}
+        <AppNavbar
+          isSidebarCollapsed={isSidebarCollapsed}
+          isMobileSidebarOpen={isMobileSidebarOpen}
+          onToggleSidebarCollapse={handleToggleSidebarCollapse}
+          onToggleMobileSidebar={handleToggleMobileSidebar}
+          onOpenCommandSearch={() => setIsCommandSearchOpen(true)}
+        />
+
+        {/* Global Command Palette Search Dialog */}
+        <CommandSearchDialog
+          open={isCommandSearchOpen}
+          onOpenChange={setIsCommandSearchOpen}
+        />
+
+        {/* Telemetry Status Strip */}
+        <div className="border-b border-slate-200 dark:border-[#1e2638] bg-white/90 dark:bg-[#0b0e14]/90 px-4 py-1 text-[11px] text-slate-500 dark:text-slate-400 transition-colors">
+          <div className="mx-auto flex w-full items-center justify-between">
+            <div className="flex items-center gap-3 sm:gap-4 font-mono text-[10px] sm:text-[11px]">
+              <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400/90 font-semibold">
+                <Radio className="h-3 w-3 animate-pulse text-emerald-500 dark:text-emerald-400" />
+                <span className="hidden sm:inline">{t('app.localRuntime')}</span>
+                <span className="sm:hidden">RUNTIME</span>
+              </span>
+              <span className="text-slate-300 dark:text-slate-600">|</span>
+              <span className="flex items-center gap-1 text-slate-600 dark:text-slate-400">
+                <Database className="h-3 w-3 text-sky-500 dark:text-sky-400" />
+                <span className="hidden sm:inline">{t('app.prisma7')}</span>
+                <span className="sm:hidden">PRISMA</span>
+              </span>
+              <span className="hidden md:inline-block text-slate-300 dark:text-slate-600">|</span>
+              <span className="hidden md:flex items-center gap-1 text-slate-600 dark:text-slate-400">
+                <Layers className="h-3 w-3 text-purple-500 dark:text-purple-400" />
+                <span>{t('app.eventOutbox')}</span>
+              </span>
+            </div>
+            <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+              UTC {new Date().toISOString().substring(11, 19)}
+            </div>
+          </div>
+        </div>
+
+        {/* Main Routed Page Content with Framer Motion transitions */}
+        <main className="flex-1 overflow-x-hidden">
+          <AnimatePresence mode="wait">
+            <motion.div
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.15, ease: 'easeOut' }}
+              className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6"
+            >
+              <Outlet />
+            </motion.div>
+          </AnimatePresence>
+        </main>
+
+        {/* Footer */}
+        <footer className="border-t border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#0f1420] py-3 text-center text-xs text-slate-500 dark:text-slate-400 transition-colors">
+          <div className="mx-auto flex max-w-7xl flex-col sm:flex-row items-center justify-between gap-2 px-4 sm:px-6">
+            <div>
+              TanStack Start &bull; Prisma 7 &bull; Local Supabase &bull; FullCalendar
+            </div>
+            <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+              ClickHouse Amber &bull; Event-Driven Architecture
+            </div>
+          </div>
+        </footer>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,359 @@
+import React, { useState, useEffect } from 'react'
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
+import {
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
+  Maximize,
+  Minimize,
+  Sun,
+  Moon,
+  Laptop,
+  Languages,
+  Check,
+  User,
+  Settings,
+  LogOut,
+  ChevronDown,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { useTheme, type ThemeMode } from '@/lib/theme/useTheme'
+import { useLanguage } from '@/lib/i18n/useLanguage'
+
+interface AppNavbarProps {
+  isSidebarCollapsed: boolean
+  isMobileSidebarOpen: boolean
+  onToggleSidebarCollapse: () => void
+  onToggleMobileSidebar: () => void
+  onOpenCommandSearch: () => void
+}
+
+export function AppNavbar({
+  isSidebarCollapsed,
+  isMobileSidebarOpen,
+  onToggleSidebarCollapse,
+  onToggleMobileSidebar,
+  onOpenCommandSearch,
+}: AppNavbarProps) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const routerState = useRouterState()
+  const currentPath = routerState.location.pathname
+  const { theme, setTheme } = useTheme()
+  const { language, changeLanguage, isRtl } = useLanguage()
+
+  const [isFullscreen, setIsFullscreen] = useState(false)
+
+  // Track fullscreen state
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement)
+    }
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange)
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange)
+  }, [])
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {})
+    } else {
+      document.exitFullscreen().catch(() => {})
+    }
+  }
+
+  // Determine current page section title
+  const getSectionTitle = () => {
+    if (currentPath === '/') return t('nav.dashboard')
+    if (currentPath.startsWith('/inventory/movements')) return t('nav.movements')
+    if (currentPath.startsWith('/inventory/suppliers')) return t('nav.suppliers')
+    if (currentPath.startsWith('/inventory')) return t('nav.inventory')
+    if (currentPath.startsWith('/restaurant/pos')) return t('nav.restaurantPos')
+    if (currentPath.startsWith('/restaurant/menu')) return t('nav.menu')
+    if (currentPath.startsWith('/restaurant/kitchen')) return t('nav.kitchen')
+    if (currentPath.startsWith('/restaurant/tables')) return t('nav.tables')
+    if (currentPath.startsWith('/events')) return t('nav.events')
+    if (currentPath.startsWith('/rbac/roles')) return t('nav.rbac')
+    if (currentPath.startsWith('/rbac/permissions')) return t('nav.permissions')
+    if (currentPath.startsWith('/admin')) return t('nav.admin')
+    return t('app.name')
+  }
+
+  return (
+    <TooltipProvider delayDuration={200}>
+      <header className="sticky top-0 z-40 flex h-14 w-full items-center justify-between border-b border-slate-200 dark:border-[#222d42] bg-white/95 dark:bg-[#0f1420]/95 px-4 backdrop-blur-md transition-colors duration-200 sm:px-6">
+        {/* Left Side: Sidebar triggers & Breadcrumb */}
+        <div className="flex items-center gap-3">
+          {/* Mobile hamburger trigger */}
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onToggleMobileSidebar}
+            className="md:hidden text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#1a2334]"
+            aria-label="Toggle mobile menu"
+          >
+            <Menu className="h-5 w-5" />
+          </Button>
+
+          {/* Desktop sidebar collapse/expand trigger */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={onToggleSidebarCollapse}
+                className="hidden md:flex text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-[#1a2334]"
+                aria-label={t('navbar.toggleSidebar')}
+              >
+                {isSidebarCollapsed ? (
+                  <PanelLeftOpen className="h-4 w-4" />
+                ) : (
+                  <PanelLeftClose className="h-4 w-4" />
+                )}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side={isRtl ? 'left' : 'right'}>
+              {isSidebarCollapsed ? t('navbar.toggleSidebar') : t('navbar.toggleSidebar')}
+            </TooltipContent>
+          </Tooltip>
+
+          {/* Page section indicator */}
+          <div className="flex items-center gap-2">
+            <span className="hidden sm:inline-block font-mono text-[11px] text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+              {t('app.name')}
+            </span>
+            <span className="hidden sm:inline-block text-slate-300 dark:text-slate-600">/</span>
+            <h1 className="text-xs sm:text-sm font-semibold tracking-tight text-slate-900 dark:text-white">
+              {getSectionTitle()}
+            </h1>
+          </div>
+        </div>
+
+        {/* Center / Search Trigger Button */}
+        <div className="flex-1 max-w-xs sm:max-w-md mx-2 sm:mx-6">
+          <button
+            type="button"
+            onClick={onOpenCommandSearch}
+            className="group flex w-full items-center justify-between rounded-lg border border-slate-200 dark:border-[#222d42] bg-slate-100 dark:bg-[#0b0e14]/70 px-3 py-1.5 text-xs text-slate-500 dark:text-slate-400 transition-all hover:border-amber-500/50 dark:hover:border-amber-400/40 hover:bg-slate-200/60 dark:hover:bg-[#161d2c] hover:text-slate-800 dark:hover:text-slate-200 shadow-inner"
+          >
+            <div className="flex items-center gap-2">
+              <Search className="h-3.5 w-3.5 text-slate-400 group-hover:text-amber-500 dark:group-hover:text-amber-400 transition-colors" />
+              <span className="truncate">{t('navbar.searchPlaceholder')}</span>
+            </div>
+            <kbd className="hidden sm:inline-flex items-center gap-0.5 rounded border border-slate-300 dark:border-[#28354e] bg-slate-200 dark:bg-[#161e2e] px-1.5 font-mono text-[10px] font-medium text-slate-500 dark:text-slate-400 group-hover:text-amber-600 dark:group-hover:text-amber-300">
+              <span className="text-[9px]">⌘</span>K
+            </kbd>
+          </button>
+        </div>
+
+        {/* Right Side Actions: Fullscreen, Language, Theme, Avatar */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          {/* Fullscreen Button */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={toggleFullscreen}
+                className="hidden sm:flex text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-[#1a2334]"
+                aria-label={isFullscreen ? t('navbar.exitFullscreen') : t('navbar.fullscreen')}
+              >
+                {isFullscreen ? (
+                  <Minimize className="h-4 w-4" />
+                ) : (
+                  <Maximize className="h-4 w-4" />
+                )}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              {isFullscreen ? t('navbar.exitFullscreen') : t('navbar.fullscreen')}
+            </TooltipContent>
+          </Tooltip>
+
+          {/* Language Switcher Dropdown */}
+          <DropdownMenu>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="flex items-center gap-1.5 px-2 text-slate-700 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-[#1a2334] font-medium text-xs"
+                    aria-label={t('navbar.language')}
+                  >
+                    <Languages className="h-4 w-4 text-emerald-500 dark:text-emerald-400" />
+                    <span className="hidden sm:inline uppercase text-[11px] font-mono">
+                      {language}
+                    </span>
+                    <ChevronDown className="h-3 w-3 opacity-60" />
+                  </Button>
+                </DropdownMenuTrigger>
+              </TooltipTrigger>
+              <TooltipContent>{t('navbar.language')}</TooltipContent>
+            </Tooltip>
+
+            <DropdownMenuContent align="end" className="w-40 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#0f1420]">
+              <DropdownMenuLabel>{t('navbar.language')}</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => changeLanguage('en')}
+                className="flex items-center justify-between"
+              >
+                <span>{t('navbar.english')}</span>
+                {language === 'en' && <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => changeLanguage('ar')}
+                className="flex items-center justify-between"
+              >
+                <span>{t('navbar.arabic')}</span>
+                {language === 'ar' && <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {/* Theme Toggler Dropdown */}
+          <DropdownMenu>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-slate-700 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-[#1a2334]"
+                    aria-label={t('navbar.theme')}
+                  >
+                    {theme === 'light' ? (
+                      <Sun className="h-4 w-4 text-amber-500" />
+                    ) : theme === 'dark' ? (
+                      <Moon className="h-4 w-4 text-sky-400" />
+                    ) : (
+                      <Laptop className="h-4 w-4 text-slate-500 dark:text-slate-300" />
+                    )}
+                  </Button>
+                </DropdownMenuTrigger>
+              </TooltipTrigger>
+              <TooltipContent>{t('navbar.theme')}</TooltipContent>
+            </Tooltip>
+
+            <DropdownMenuContent align="end" className="w-36 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#0f1420]">
+              <DropdownMenuLabel>{t('navbar.theme')}</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => setTheme('light')}
+                className="flex items-center justify-between"
+              >
+                <div className="flex items-center gap-2">
+                  <Sun className="h-3.5 w-3.5 text-amber-500" />
+                  <span>{t('navbar.light')}</span>
+                </div>
+                {theme === 'light' && <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => setTheme('dark')}
+                className="flex items-center justify-between"
+              >
+                <div className="flex items-center gap-2">
+                  <Moon className="h-3.5 w-3.5 text-sky-400" />
+                  <span>{t('navbar.dark')}</span>
+                </div>
+                {theme === 'dark' && <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => setTheme('system')}
+                className="flex items-center justify-between"
+              >
+                <div className="flex items-center gap-2">
+                  <Laptop className="h-3.5 w-3.5 text-slate-400" />
+                  <span>{t('navbar.system')}</span>
+                </div>
+                {theme === 'system' && <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {/* User Avatar Dropdown */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="flex items-center gap-2 rounded-full p-0.5 outline-none ring-offset-background transition-all hover:ring-2 hover:ring-amber-400/50 focus-visible:ring-2 focus-visible:ring-amber-400"
+                aria-label="User Account Menu"
+              >
+                <div className="relative">
+                  <Avatar className="h-8 w-8 cursor-pointer border border-amber-500/40 dark:border-amber-400/40">
+                    <AvatarFallback className="bg-amber-500/10 dark:bg-amber-400/10 text-amber-600 dark:text-amber-400 text-xs font-bold font-mono">
+                      AO
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0f1420]" />
+                </div>
+              </button>
+            </DropdownMenuTrigger>
+
+            <DropdownMenuContent align="end" className="w-56 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#0f1420]">
+              {/* Profile Details Header */}
+              <div className="flex flex-col space-y-1 p-2">
+                <p className="text-xs font-semibold leading-none text-slate-900 dark:text-white">
+                  {t('user.name')}
+                </p>
+                <p className="font-mono text-[10px] leading-none text-slate-500 dark:text-slate-400">
+                  {t('user.email')}
+                </p>
+                <div className="pt-1">
+                  <span className="inline-block rounded bg-amber-500/10 dark:bg-amber-400/10 border border-amber-500/30 dark:border-amber-400/30 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-700 dark:text-amber-400 tracking-wider">
+                    {t('user.role')}
+                  </span>
+                </div>
+              </div>
+
+              <DropdownMenuSeparator />
+
+              <DropdownMenuItem onClick={() => navigate({ to: '/admin' })}>
+                <User className="mr-2 h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
+                <span>{t('user.profile')}</span>
+              </DropdownMenuItem>
+
+              <DropdownMenuItem onClick={() => navigate({ to: '/admin' })}>
+                <Settings className="mr-2 h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
+                <span>{t('user.settings')}</span>
+              </DropdownMenuItem>
+
+              <DropdownMenuItem onClick={toggleFullscreen}>
+                {isFullscreen ? (
+                  <Minimize className="mr-2 h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
+                ) : (
+                  <Maximize className="mr-2 h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
+                )}
+                <span>{isFullscreen ? t('navbar.exitFullscreen') : t('navbar.fullscreen')}</span>
+              </DropdownMenuItem>
+
+              <DropdownMenuSeparator />
+
+              <DropdownMenuItem
+                destructive
+                onClick={() => navigate({ to: '/auth/login' })}
+                className="cursor-pointer"
+              >
+                <LogOut className="mr-2 h-3.5 w-3.5" />
+                <span>{t('navbar.signOut')}</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </header>
+    </TooltipProvider>
+  )
+}
