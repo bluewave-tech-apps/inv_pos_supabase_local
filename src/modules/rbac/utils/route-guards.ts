@@ -1,0 +1,73 @@
+/**
+ * TanStack Router Route Authorization Guards
+ * Feature: 003-auth-rbac-system
+ * @module modules/rbac/utils/route-guards
+ */
+
+import { redirect } from '@tanstack/react-router'
+import { getCurrentSessionServerFn } from '@/modules/auth/api/auth.server'
+import { getMyAuthorizationServerFn } from '../services/authorization.server'
+
+/**
+ * Route guard: Require authenticated active user session
+ */
+export async function requireAuth(targetPath?: string) {
+  const session = await getCurrentSessionServerFn()
+
+  if (!session.isAuthenticated) {
+    throw redirect({
+      to: '/auth/login',
+      search: {
+        redirect: targetPath || (typeof window !== 'undefined' ? window.location.pathname : '/'),
+      },
+    })
+  }
+
+  return session
+}
+
+/**
+ * Route guard: Require specific granular permission key
+ */
+export async function requirePermission(permissionKey: string, targetPath?: string) {
+  const session = await requireAuth(targetPath)
+  const auth = await getMyAuthorizationServerFn()
+
+  const isSuperAdmin =
+    auth.effectivePermissions.includes('*') ||
+    auth.effectivePermissions.includes('system.super_admin')
+
+  if (!isSuperAdmin && !auth.effectivePermissions.includes(permissionKey)) {
+    throw redirect({
+      to: '/unauthorized',
+      search: {
+        required: permissionKey,
+      },
+    })
+  }
+
+  return { session, auth }
+}
+
+/**
+ * Route guard: Require registered screen access
+ */
+export async function requireScreen(screenKey: string, targetPath?: string) {
+  const session = await requireAuth(targetPath)
+  const auth = await getMyAuthorizationServerFn()
+
+  const isSuperAdmin =
+    auth.effectivePermissions.includes('*') ||
+    auth.effectivePermissions.includes('system.super_admin')
+
+  if (!isSuperAdmin && !auth.accessibleScreens.includes(screenKey)) {
+    throw redirect({
+      to: '/unauthorized',
+      search: {
+        required: screenKey,
+      },
+    })
+  }
+
+  return { session, auth }
+}

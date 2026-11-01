@@ -1,3 +1,4 @@
+import { requireAuth } from '@/modules/rbac/utils/route-guards'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { MetricCard } from '@/components/design-system/MetricCard'
 import AirtableBadge from '@/components/design-system/AirtableBadge'

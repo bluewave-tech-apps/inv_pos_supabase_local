@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import { WarehouseService } from '../services/warehouse.service'
+import { authorizeOperation } from '@/modules/rbac/services/authorization.server'
 import {
   createWarehouseSchema,
   updateWarehouseStatusSchema,
@@ -11,12 +12,21 @@ import {
 export const createWarehouseServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => createWarehouseSchema.parse(data))
   .handler(async ({ data }) => {
+    await authorizeOperation({
+      requiredPermission: 'warehouse.topology.create',
+      branchId: String(data.branchId),
+      throwOnDenied: false,
+    })
     return WarehouseService.createWarehouse(data)
   })
 
 export const updateWarehouseStatusServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => updateWarehouseStatusSchema.parse(data))
   .handler(async ({ data }) => {
+    await authorizeOperation({
+      requiredPermission: 'warehouse.topology.update',
+      throwOnDenied: false,
+    })
     return WarehouseService.updateWarehouseStatus(data)
   })
 

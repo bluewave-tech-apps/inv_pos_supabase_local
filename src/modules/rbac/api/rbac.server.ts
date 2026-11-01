@@ -1,6 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import { prisma } from '@/lib/db/prisma'
-import { RoleEntity, PermissionEntity } from '../types/rbac.types'
+import type { RoleEntity, PermissionEntity } from '../types/rbac.types'
 
 /**
  * Server function: Fetch all configured roles and permissions
@@ -9,23 +9,42 @@ export const getRolesServerFn = createServerFn({ method: 'GET' })
   .handler(async (): Promise<RoleEntity[]> => {
     const roles = await prisma.role.findMany({
       include: {
-        userRoles: true,
+        assignments: {
+          where: { status: 'ACTIVE' },
+        },
         rolePermissions: {
-          include: { permission: true },
+          include: {
+            permission: {
+              include: { module: true },
+            },
+          },
         },
       },
+      orderBy: { name: 'asc' },
     })
 
     return roles.map((r) => ({
       id: r.id,
+      key: r.key,
       name: r.name,
       description: r.description,
-      userCount: r.userRoles.length,
+      roleType: r.roleType as RoleEntity['roleType'],
+      isSystemProtected: r.isSystemProtected,
+      isActive: r.isActive,
+      userCount: r.assignments.length,
       permissions: r.rolePermissions.map((rp) => ({
         id: rp.permission.id,
+        key: rp.permission.key,
+        moduleId: rp.permission.moduleId,
+        resource: rp.permission.resource,
         action: rp.permission.action,
-        subject: rp.permission.subject,
+        displayName: rp.permission.displayName,
+        description: rp.permission.description,
+        sensitivity: rp.permission.sensitivity as any,
+        isActive: rp.permission.isActive,
       })),
+      createdAt: r.createdAt.toISOString(),
+      updatedAt: r.updatedAt.toISOString(),
     }))
   })
 
@@ -35,13 +54,31 @@ export const getRolesServerFn = createServerFn({ method: 'GET' })
 export const getPermissionsServerFn = createServerFn({ method: 'GET' })
   .handler(async (): Promise<PermissionEntity[]> => {
     const permissions = await prisma.permission.findMany({
-      orderBy: [{ subject: 'asc' }, { action: 'asc' }],
+      include: { module: true },
+      orderBy: [{ resource: 'asc' }, { action: 'asc' }],
     })
 
     return permissions.map((p) => ({
       id: p.id,
-      action: p.action as PermissionEntity['action'],
-      subject: p.subject as PermissionEntity['subject'],
+      key: p.key,
+      moduleId: p.moduleId,
+      resource: p.resource,
+      action: p.action,
+      displayName: p.displayName,
       description: p.description,
+      sensitivity: p.sensitivity as any,
+      isActive: p.isActive,
+      module: p.module ? {
+        id: p.module.id,
+        key: p.module.key,
+        name: p.module.name,
+        description: p.module.description,
+        icon: p.module.icon,
+        routePrefix: p.module.routePrefix,
+        displayOrder: p.module.displayOrder,
+        isActive: p.module.isActive,
+        isNavVisible: p.module.isNavVisible,
+        parentModuleId: p.module.parentModuleId,
+      } : undefined,
     }))
   })

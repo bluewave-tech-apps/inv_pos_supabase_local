@@ -1,0 +1,154 @@
+/**
+ * Permission Gate and Screen Guard UI Components
+ * Feature: 003-auth-rbac-system
+ * @module modules/rbac/components/PermissionGate
+ */
+
+import React, { type ReactNode } from 'react'
+import { ShieldAlert, ArrowLeft } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { Button } from '@/components/ui/button'
+import { useAuthorization } from '../hooks/useAuthorization'
+
+// ---------------------------------------------------------------------------
+// PermissionGate
+// ---------------------------------------------------------------------------
+
+export interface PermissionGateProps {
+  permission?: string
+  anyOf?: string[]
+  allOf?: string[]
+  fallback?: ReactNode
+  children: ReactNode
+}
+
+/**
+ * Conditionally renders children if the authenticated user has the required permission(s).
+ * Renders optional fallback (or null) if denied.
+ */
+export function PermissionGate({
+  permission,
+  anyOf,
+  allOf,
+  fallback = null,
+  children,
+}: PermissionGateProps) {
+  const { hasPermission, hasAnyPermission, hasAllPermissions, isLoading } = useAuthorization()
+
+  if (isLoading) {
+    return null
+  }
+
+  let isAllowed = false
+
+  if (permission) {
+    isAllowed = hasPermission(permission)
+  } else if (anyOf && anyOf.length > 0) {
+    isAllowed = hasAnyPermission(anyOf)
+  } else if (allOf && allOf.length > 0) {
+    isAllowed = hasAllPermissions(allOf)
+  } else {
+    isAllowed = true
+  }
+
+  if (!isAllowed) {
+    return <>{fallback}</>
+  }
+
+  return <>{children}</>
+}
+
+// ---------------------------------------------------------------------------
+// ScreenGuard
+// ---------------------------------------------------------------------------
+
+export interface ScreenGuardProps {
+  screenKey: string
+  fallback?: ReactNode
+  children: ReactNode
+}
+
+/**
+ * Guards entire screen views by checking registered screen key access.
+ * If unauthorized, renders AccessDeniedNotice or custom fallback.
+ */
+export function ScreenGuard({
+  screenKey,
+  fallback,
+  children,
+}: ScreenGuardProps) {
+  const { canAccessScreen, isLoading } = useAuthorization()
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[50vh] text-slate-500 text-xs">
+        Checking access authorization...
+      </div>
+    )
+  }
+
+  const isAllowed = canAccessScreen(screenKey)
+
+  if (!isAllowed) {
+    return fallback ? <>{fallback}</> : <AccessDeniedNotice screenKey={screenKey} />
+  }
+
+  return <>{children}</>
+}
+
+// ---------------------------------------------------------------------------
+// AccessDeniedNotice
+// ---------------------------------------------------------------------------
+
+export interface AccessDeniedNoticeProps {
+  screenKey?: string
+  message?: string
+}
+
+export function AccessDeniedNotice({
+  screenKey,
+  message = "You do not have the required role or permission to view this section.",
+}: AccessDeniedNoticeProps) {
+  return (
+    <div className="min-h-[60vh] flex items-center justify-center p-6">
+      <div className="max-w-md w-full bg-[#111622] border border-slate-800 rounded-2xl p-8 text-center space-y-5 shadow-2xl">
+        <div className="mx-auto h-16 w-16 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400 shadow-lg shadow-rose-500/5">
+          <ShieldAlert className="h-8 w-8" />
+        </div>
+
+        <div className="space-y-2">
+          <h2 className="text-xl font-black text-white tracking-tight">Access Restricted</h2>
+          <p className="text-xs text-slate-400 leading-relaxed">
+            {message}
+          </p>
+          {screenKey && (
+            <code className="inline-block text-[11px] font-mono bg-slate-900 border border-slate-800 text-slate-400 px-2 py-0.5 rounded mt-1">
+              Screen: {screenKey}
+            </code>
+          )}
+        </div>
+
+        <div className="pt-2 flex items-center justify-center gap-3">
+          <Link to="/">
+            <Button
+              variant="outline"
+              size="sm"
+              className="border-slate-800 bg-slate-900 text-slate-300 hover:text-white text-xs gap-1.5"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Dashboard
+            </Button>
+          </Link>
+          <Link to={'/settings/security' as any}>
+            <Button
+              size="sm"
+              className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs"
+            >
+              Request Access
+            </Button>
+          </Link>
+        </div>
+      </div>
+    </div>
+  )
+}

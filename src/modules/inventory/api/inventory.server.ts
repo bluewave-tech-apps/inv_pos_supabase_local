@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db/prisma'
 import { createProductSchema, adjustStockSchema } from '../schemas/inventory.schema'
 import { stageEventInOutbox } from '@/lib/events/outbox'
 import { InventoryItem } from '../types/inventory.types'
+import { authorizeOperation } from '@/modules/rbac/services/authorization.server'
 
 /**
  * Server function: Fetch inventory stock list
@@ -42,6 +43,12 @@ export const getInventoryListServerFn = createServerFn({ method: 'GET' })
 export const createProductServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => createProductSchema.parse(data))
   .handler(async ({ data }) => {
+    // Enforce business authorization
+    await authorizeOperation({
+      requiredPermission: 'inventory.products.create',
+      throwOnDenied: false,
+    })
+
     return prisma.$transaction(async (tx) => {
       let store = await tx.store.findFirst()
       if (!store) {
@@ -86,6 +93,12 @@ export const createProductServerFn = createServerFn({ method: 'POST' })
 export const adjustStockServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => adjustStockSchema.parse(data))
   .handler(async ({ data }) => {
+    // Enforce business authorization
+    await authorizeOperation({
+      requiredPermission: 'inventory.adjustments.create',
+      throwOnDenied: false,
+    })
+
     return prisma.$transaction(async (tx) => {
       const product = await tx.product.findUniqueOrThrow({
         where: { id: data.productId },

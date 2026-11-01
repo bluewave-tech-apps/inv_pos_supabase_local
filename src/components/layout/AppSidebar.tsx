@@ -33,6 +33,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { useLanguage } from '@/lib/i18n/useLanguage'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/stores/ui.store'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
+import { useSecurityRealtimeListener } from '@/modules/rbac/services/realtime-invalidation'
 
 interface AppSidebarProps {
   isCollapsed?: boolean
@@ -46,6 +48,7 @@ interface NavItem {
   labelKey: string
   icon: React.ElementType
   badge?: string
+  requiredPermission?: string
 }
 
 interface NavSection {
@@ -69,6 +72,9 @@ export function AppSidebar({
   const { isRtl } = useLanguage()
   const routerState = useRouterState()
   const currentPath = routerState.location.pathname
+
+  const { hasPermission, isLoading: isAuthLoading } = useAuthorization()
+  useSecurityRealtimeListener()
 
   const navSections: NavSection[] = [
     {
@@ -105,6 +111,24 @@ export function AppSidebar({
       ],
     },
     {
+      titleKey: 'nav.sectionStaff',
+      items: [
+        { to: '/employees', labelKey: 'nav.employees', icon: Users, requiredPermission: 'employees.profiles.view' },
+        { to: '/employees/invite', labelKey: 'nav.inviteStaff', icon: Users, requiredPermission: 'employees.profiles.create' },
+      ],
+    },
+    {
+      titleKey: 'nav.sectionSecurity',
+      items: [
+        { to: '/settings/security', labelKey: 'nav.security', icon: ShieldCheck, requiredPermission: 'security.roles.view' },
+        { to: '/settings/security/role-matrix', labelKey: 'nav.roleMatrix', icon: Grid3X3, requiredPermission: 'security.roles.update' },
+        { to: '/settings/security/assignments', labelKey: 'nav.assignments', icon: Globe, requiredPermission: 'security.roles.assign' },
+        { to: '/settings/security/overrides', labelKey: 'nav.overrides', icon: ShieldCheck, requiredPermission: 'security.roles.assign' },
+        { to: '/settings/security/approval-policies', labelKey: 'nav.approvalPolicies', icon: ShieldCheck, requiredPermission: 'security.roles.view' },
+        { to: '/settings/security/audit-logs', labelKey: 'nav.auditLogs', icon: Activity, requiredPermission: 'security.audit.view' },
+      ],
+    },
+    {
       titleKey: 'nav.sectionLookups',
       items: [
         { to: '/lookups', labelKey: 'nav.lookupsHub', icon: FolderTree, badge: 'Hub' },
@@ -116,6 +140,17 @@ export function AppSidebar({
       ],
     },
   ]
+
+  const filteredNavSections = navSections
+    .map((section) => ({
+      ...section,
+      items: section.items.filter((item) => {
+        if (!item.requiredPermission) return true
+        if (isAuthLoading) return true
+        return hasPermission(item.requiredPermission)
+      }),
+    }))
+    .filter((section) => section.items.length > 0)
 
   const isItemActive = (to: string) => {
     if (to === '/') return currentPath === '/'
@@ -168,7 +203,7 @@ export function AppSidebar({
 
         {/* Navigation Sections */}
         <nav className="space-y-4 pt-1">
-          {navSections.map((section, idx) => (
+          {filteredNavSections.map((section, idx) => (
             <div key={idx} className="space-y-1">
               {(!isCollapsed || isMobile) && (
                 <div className="px-2 pb-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">

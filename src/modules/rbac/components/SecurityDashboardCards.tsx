@@ -1,0 +1,248 @@
+/**
+ * Security Dashboard Summary KPI Cards & Quick Actions
+ * Feature: 003-auth-rbac-system
+ * @module modules/rbac/components/SecurityDashboardCards
+ */
+
+import React from 'react'
+import { Link } from '@tanstack/react-router'
+import {
+  Shield,
+  Users,
+  Key,
+  Globe,
+  Building,
+  Warehouse,
+  ShieldAlert,
+  FileCheck2,
+  History,
+  Grid,
+  ArrowRight,
+  Lock,
+  CheckCircle2,
+  Sparkles,
+} from 'lucide-react'
+import type { SecurityDashboardMetrics } from '../api/dashboard.server'
+
+interface SecurityDashboardCardsProps {
+  metrics: SecurityDashboardMetrics
+}
+
+export function SecurityDashboardCards({ metrics }: SecurityDashboardCardsProps) {
+  const cards = [
+    {
+      title: 'Identity & Authentication',
+      icon: Users,
+      color: 'amber',
+      mainValue: `${metrics.linkedAuthEmployees} / ${metrics.totalEmployees}`,
+      mainLabel: 'Linked Auth Users / Total Staff',
+      subtext: `${metrics.activeEmployees} active profiles in organization`,
+      link: '/employees' as const,
+      linkText: 'Employee Directory',
+    },
+    {
+      title: 'Roles & Permission Matrix',
+      icon: Shield,
+      color: 'blue',
+      mainValue: metrics.totalRoles,
+      mainLabel: 'Active Configured Roles',
+      subtext: `${metrics.businessRoles} Business Roles, ${metrics.systemRoles} System Protected`,
+      link: '/settings/security/role-matrix' as const,
+      linkText: 'Open Permission Matrix',
+    },
+    {
+      title: 'Operational Scoping',
+      icon: Globe,
+      color: 'purple',
+      mainValue: metrics.activeAssignments,
+      mainLabel: 'Active Scoped Role Bindings',
+      subtext: `${metrics.companyScopedAssignments} Org-wide, ${metrics.branchScopedAssignments} Branch, ${metrics.warehouseScopedAssignments} Warehouse`,
+      link: '/settings/security/assignments' as const,
+      linkText: 'Manage Assignments',
+    },
+    {
+      title: 'User Overrides',
+      icon: ShieldAlert,
+      color: 'rose',
+      mainValue: metrics.activeOverrides,
+      mainLabel: 'Individual Overrides Active',
+      subtext: `${metrics.denyOverrides} Explicit DENY (strict win), ${metrics.grantOverrides} Elevating GRANT`,
+      link: '/settings/security/overrides' as const,
+      linkText: 'Inspect Overrides',
+    },
+    {
+      title: 'Approval Policies',
+      icon: FileCheck2,
+      color: 'emerald',
+      mainValue: metrics.activeApprovalPolicies,
+      mainLabel: 'Active Governance Rules',
+      subtext: 'Segregation of Duties & Multi-level thresholds',
+      link: '/settings/security/approval-policies' as const,
+      linkText: 'Configure Policies',
+    },
+    {
+      title: 'Immutable Audit Trail',
+      icon: History,
+      color: 'cyan',
+      mainValue: metrics.auditEventsLast24Hours,
+      mainLabel: 'Security Events (Last 24h)',
+      subtext: `${metrics.totalAuditEvents} total append-only events recorded`,
+      link: '/settings/security/audit-logs' as const,
+      linkText: 'View Audit Logs',
+    },
+  ]
+
+  const quickLinks = [
+    {
+      title: 'Interactive Permission Matrix',
+      desc: 'Bulk view and edit module permissions across all 17 roles',
+      to: '/settings/security/role-matrix' as const,
+      icon: Grid,
+      badge: 'Interactive',
+    },
+    {
+      title: 'Scoped Role Assignments',
+      desc: 'Assign staff roles with Branch and Warehouse boundaries',
+      to: '/settings/security/assignments' as const,
+      icon: Globe,
+      badge: 'Scoping',
+    },
+    {
+      title: 'Strict User Overrides',
+      desc: 'Configure exceptional GRANT and strict DENY rules',
+      to: '/settings/security/overrides' as const,
+      icon: ShieldAlert,
+      badge: 'DENY Wins',
+    },
+    {
+      title: 'Document Approval Governance',
+      desc: 'Multi-signature thresholds and anti-self-approval rules',
+      to: '/settings/security/approval-policies' as const,
+      icon: FileCheck2,
+      badge: 'Governance',
+    },
+    {
+      title: 'Role Definitions & Clones',
+      desc: 'Manage 12 Business and 5 System role definitions',
+      to: '/settings/security/roles' as const,
+      icon: Shield,
+      badge: '17 Roles',
+    },
+    {
+      title: 'Modules & Screens Registry',
+      desc: 'Authoritative registry of 19 modules and 70+ screens',
+      to: '/settings/security/modules' as const,
+      icon: Lock,
+      badge: 'Registry',
+    },
+    {
+      title: 'Granular Permissions Catalog',
+      desc: 'Query 73+ module.resource.action granular permissions',
+      to: '/settings/security/permissions' as const,
+      icon: Key,
+      badge: 'Catalog',
+    },
+    {
+      title: 'Security Audit Log Viewer',
+      desc: 'Inspect chronological actor identities and JSON payloads',
+      to: '/settings/security/audit-logs' as const,
+      icon: History,
+      badge: 'Immutable',
+    },
+  ]
+
+  return (
+    <div className="space-y-8">
+      {/* KPI Cards Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {cards.map((card, idx) => {
+          const Icon = card.icon
+          return (
+            <div
+              key={idx}
+              className="p-5 rounded-2xl bg-[#111622] border border-slate-800 flex flex-col justify-between hover:border-slate-700 transition-all shadow-sm"
+            >
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                    {card.title}
+                  </span>
+                  <div className="h-8 w-8 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-center text-amber-400">
+                    <Icon className="h-4 w-4" />
+                  </div>
+                </div>
+
+                <div className="text-2xl font-black text-white tracking-tight">
+                  {card.mainValue}
+                </div>
+                <div className="text-xs font-semibold text-slate-400 mt-0.5">
+                  {card.mainLabel}
+                </div>
+
+                <div className="text-[11px] text-slate-500 mt-2">
+                  {card.subtext}
+                </div>
+              </div>
+
+              <div className="pt-4 mt-3 border-t border-slate-800/80">
+                <Link
+                  to={card.link}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-400 hover:text-amber-300 transition-colors"
+                >
+                  {card.linkText}
+                  <ArrowRight className="h-3 w-3" />
+                </Link>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+
+      {/* Quick Action Navigation Grid */}
+      <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <Sparkles className="h-4 w-4 text-amber-400" />
+          <h2 className="text-sm font-bold text-white uppercase tracking-wider">
+            Security Control Portals
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+          {quickLinks.map((ql, idx) => {
+            const Icon = ql.icon
+            return (
+              <Link
+                key={idx}
+                to={ql.to}
+                className="group p-4 rounded-xl bg-[#111622] border border-slate-800 hover:border-amber-500/50 hover:bg-slate-900/60 transition-all flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="h-8 w-8 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center justify-center group-hover:scale-105 transition-transform">
+                      <Icon className="h-4 w-4" />
+                    </div>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400 group-hover:text-amber-300 transition-colors">
+                      {ql.badge}
+                    </span>
+                  </div>
+
+                  <h3 className="font-bold text-sm text-white group-hover:text-amber-400 transition-colors">
+                    {ql.title}
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-1 line-clamp-2">
+                    {ql.desc}
+                  </p>
+                </div>
+
+                <div className="pt-3 mt-2 flex items-center text-xs font-medium text-slate-500 group-hover:text-amber-300 transition-colors">
+                  <span>Open portal</span>
+                  <ArrowRight className="h-3 w-3 ml-1 group-hover:translate-x-1 transition-transform" />
+                </div>
+              </Link>
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -1,23 +1,76 @@
-export interface AuthUser {
-  id: string
+/**
+ * Supabase Auth & Session Management Types
+ * Feature: 003-auth-rbac-system
+ * @module modules/auth/types/auth.types
+ */
+
+export interface LoginRequest {
   email: string
-  fullName?: string | null
-  avatarUrl?: string | null
-  roles: string[]
-  permissions: string[]
-  createdAt: string
+  password: string
+  rememberMe?: boolean
 }
 
-export interface AuthSession {
-  accessToken: string
-  refreshToken: string
-  user: AuthUser
-  expiresAt: number
+export interface RegisterRequest {
+  fullName: string
+  email: string
+  password: string
+  confirmPassword?: string
+}
+
+export interface ForgotPasswordRequest {
+  email: string
+}
+
+export interface ResetPasswordRequest {
+  newPassword: string
+  confirmPassword: string
+}
+
+export interface AcceptInvitationRequest {
+  token: string
+  password?: string
+  confirmPassword?: string
+}
+
+export interface AuthEmployeeProfile {
+  id: string
+  employeeNumber: string
+  firstName: string
+  lastName: string
+  fullName: string
+  email: string
+  jobTitle?: string | null
+  departmentId?: string | null
+  departmentName?: string | null
+  primaryBranchId: string
+  primaryBranchName?: string | null
+  status: 'DRAFT' | 'INVITED' | 'PENDING_VERIFICATION' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED'
+}
+
+export interface AuthSessionResponse {
+  success: boolean
+  message?: string
+  session: {
+    accessToken: string
+    refreshToken: string
+    expiresAt: number
+    user: {
+      id: string
+      email: string
+      emailConfirmedAt: string | null
+    }
+  } | null
+  employeeProfile: AuthEmployeeProfile | null
 }
 
 export interface AuthState {
-  user: AuthUser | null
-  session: AuthSession | null
+  user: {
+    id: string
+    email: string
+    emailConfirmedAt?: string | null
+  } | null
+  employeeProfile: AuthEmployeeProfile | null
   isAuthenticated: boolean
   isLoading: boolean
+  error: string | null
 }

@@ -1,0 +1,62 @@
+/**
+ * Employee Validation Schemas
+ * Feature: 003-auth-rbac-system
+ * @module modules/employees/schemas/employee.schema
+ */
+
+import { z } from 'zod'
+
+export const initialRoleAssignmentSchema = z.object({
+  roleId: z.string().uuid('Valid role UUID is required'),
+  scopeType: z.enum(['COMPANY', 'BRANCH', 'WAREHOUSE']),
+  targetBranchIds: z.array(z.string()).optional(),
+  targetWarehouseIds: z.array(z.string()).optional(),
+})
+
+export const createEmployeeSchema = z.object({
+  firstName: z.string().min(1, 'First name is required').max(100),
+  lastName: z.string().min(1, 'Last name is required').max(100),
+  email: z.string().email('Valid corporate email is required').max(150),
+  employeeNumber: z.string().max(50).optional(),
+  phone: z.string().max(30).optional().nullable(),
+  jobTitle: z.string().max(100).optional().nullable(),
+  departmentId: z.string().optional().nullable(),
+  primaryBranchId: z.string().min(1, 'Primary reporting branch is required'),
+  status: z
+    .enum(['DRAFT', 'INVITED', 'PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'DEACTIVATED'])
+    .default('DRAFT'),
+  initialRoles: z.array(initialRoleAssignmentSchema).optional(),
+})
+
+export const inviteEmployeeSchema = createEmployeeSchema.extend({
+  emailRedirectTo: z.string().url().optional(),
+})
+
+export const updateEmployeeSchema = z.object({
+  id: z.string().min(1, 'Employee ID is required'),
+  firstName: z.string().min(1).max(100).optional(),
+  lastName: z.string().min(1).max(100).optional(),
+  phone: z.string().max(30).optional().nullable(),
+  jobTitle: z.string().max(100).optional().nullable(),
+  departmentId: z.string().optional().nullable(),
+  primaryBranchId: z.string().optional(),
+  status: z
+    .enum(['DRAFT', 'INVITED', 'PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'DEACTIVATED'])
+    .optional(),
+})
+
+export const acceptInvitationFormSchema = z
+  .object({
+    token: z.string().min(1, 'Invitation token is required'),
+    password: z.string().min(8, 'Password must be at least 8 characters'),
+    confirmPassword: z.string().min(8, 'Confirm password is required'),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords don't match",
+    path: ['confirmPassword'],
+  })
+
+export type CreateEmployeeInput = z.infer<typeof createEmployeeSchema>
+export type InviteEmployeeInput = z.infer<typeof inviteEmployeeSchema>
+export type UpdateEmployeeInput = z.infer<typeof updateEmployeeSchema>
+export type AcceptInvitationFormInput = z.infer<typeof acceptInvitationFormSchema>

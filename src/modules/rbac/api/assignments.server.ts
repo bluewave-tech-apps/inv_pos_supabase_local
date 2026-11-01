@@ -1,0 +1,233 @@
+/**
+ * Role Assignments & Scoping Server Functions
+ * Feature: 003-auth-rbac-system
+ * @module modules/rbac/api/assignments.server
+ */
+
+import { createServerFn } from '@tanstack/react-start'
+import { z } from 'zod'
+import { prisma } from '@/lib/db/prisma'
+import { logSecurityEvent } from '../services/audit.server'
+import {
+  createRoleAssignmentSchema,
+  revokeRoleAssignmentSchema,
+} from '../schemas/assignment.schema'
+import type { RoleAssignmentEntity } from '../types/rbac.types'
+
+/**
+ * Server function: Get all role assignments with optional filtering
+ */
+export const getRoleAssignmentsServerFn = createServerFn({ method: 'GET' })
+  .validator((data: unknown) =>
+    z
+      .object({
+        employeeId: z.string().optional(),
+        roleId: z.string().optional(),
+        status: z.string().optional(),
+        scopeType: z.string().optional(),
+        limit: z.number().optional().default(50),
+        offset: z.number().optional().default(0),
+      })
+      .parse(data || {})
+  )
+  .handler(async ({ data }): Promise<{ assignments: RoleAssignmentEntity[]; total: number }> => {
+    const where: any = {}
+
+    if (data.employeeId) {
+      where.employeeId = BigInt(data.employeeId)
+    }
+    if (data.roleId) {
+      where.roleId = data.roleId
+    }
+    if (data.status) {
+      where.status = data.status
+    }
+    if (data.scopeType) {
+      where.scopeType = data.scopeType
+    }
+
+    const [total, rows] = await Promise.all([
+      prisma.employeeRoleAssignment.count({ where }),
+      prisma.employeeRoleAssignment.findMany({
+        where,
+        take: data.limit,
+        skip: data.offset,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          employee: {
+            select: { id: true, firstName: true, lastName: true, email: true },
+          },
+          role: {
+            select: { id: true, key: true, name: true },
+          },
+          assignedBy: {
+            select: { id: true, firstName: true, lastName: true },
+          },
+          scopes: {
+            include: {
+              branch: { select: { id: true, name: true } },
+              warehouse: { select: { id: true, name: true } },
+            },
+          },
+        },
+      }),
+    ])
+
+    const assignments: RoleAssignmentEntity[] = rows.map((a) => ({
+      id: a.id,
+      employeeId: a.employeeId.toString(),
+      employeeName: `${a.employee.firstName} ${a.employee.lastName}`,
+      roleId: a.role.id,
+      roleKey: a.role.key,
+      roleName: a.role.name,
+      scopeType: a.scopeType as any,
+      effectiveFrom: a.effectiveFrom.toISOString(),
+      effectiveTo: a.effectiveTo ? a.effectiveTo.toISOString() : null,
+      status: a.status as any,
+      assignmentReason: a.assignmentReason,
+      assignedById: a.assignedById ? a.assignedById.toString() : null,
+      assignedByName: a.assignedBy
+        ? `${a.assignedBy.firstName} ${a.assignedBy.lastName}`
+        : null,
+      scopes: a.scopes.map((s) => ({
+        id: s.id.toString(),
+        scopeType: s.scopeType as any,
+        branchId: s.branchId ? s.branchId.toString() : null,
+        branchName: s.branch?.name || null,
+        warehouseId: s.warehouseId ? s.warehouseId.toString() : null,
+        warehouseName: s.warehouse?.name || null,
+      })),
+    }))
+
+    return { assignments, total }
+  })
+
+/**
+ * Server function: Create scoped role assignment
+ */
+export const createRoleAssignmentServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => createRoleAssignmentSchema.parse(data))
+  .handler(async ({ data }) => {
+    const employeeId = BigInt(data.employeeId)
+
+    const assignment = await prisma.$transaction(async (tx) => {
+      const created = await tx.employeeRoleAssignment.create({
+        data: {
+          employeeId,
+          roleId: data.roleId,
+          scopeType: data.scopeType,
+          effectiveFrom: data.effectiveFrom ? new Date(data.effectiveFrom) : new Date(),
+          effectiveTo: data.effectiveTo ? new Date(data.effectiveTo) : null,
+          assignmentReason: data.assignmentReason || null,
+          status: 'ACTIVE',
+        },
+      })
+
+      if (data.scopeType === 'BRANCH' && data.targetBranchIds) {
+        for (const bid of data.targetBranchIds) {
+          await tx.assignmentScope.create({
+            data: {
+              assignmentId: created.id,
+              scopeType: 'BRANCH',
+              branchId: BigInt(bid),
+            },
+          })
+        }
+      } else if (data.scopeType === 'WAREHOUSE' && data.targetWarehouseIds) {
+        for (const wid of data.targetWarehouseIds) {
+          await tx.assignmentScope.create({
+            data: {
+              assignmentId: created.id,
+              scopeType: 'WAREHOUSE',
+              warehouseId: BigInt(wid),
+            },
+          })
+        }
+      }
+
+      return created
+    })
+
+    await logSecurityEvent({
+      eventType: 'ROLE_ASSIGNED',
+      targetEntityType: 'ASSIGNMENT',
+      targetEntityId: assignment.id,
+      targetEmployeeId: employeeId,
+      newValues: {
+        roleId: data.roleId,
+        scopeType: data.scopeType,
+        effectiveFrom: data.effectiveFrom,
+      },
+      reason: data.assignmentReason || 'Assigned via security management console',
+    })
+
+    return {
+      success: true,
+      message: 'Role assignment created successfully',
+      assignmentId: assignment.id,
+    }
+  })
+
+/**
+ * Server function: Revoke scoped role assignment
+ */
+export const revokeRoleAssignmentServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => revokeRoleAssignmentSchema.parse(data))
+  .handler(async ({ data }) => {
+    const existing = await prisma.employeeRoleAssignment.findUnique({
+      where: { id: data.assignmentId },
+    })
+
+    if (!existing) {
+      return { success: false, message: 'Role assignment not found' }
+    }
+
+    await prisma.employeeRoleAssignment.update({
+      where: { id: data.assignmentId },
+      data: {
+        status: 'REVOKED',
+        revokedAt: new Date(),
+        revocationReason: data.revocationReason,
+      },
+    })
+
+    await logSecurityEvent({
+      eventType: 'ROLE_ASSIGNMENT_REVOKED',
+      targetEntityType: 'ASSIGNMENT',
+      targetEntityId: data.assignmentId,
+      targetEmployeeId: existing.employeeId,
+      reason: data.revocationReason,
+    })
+
+    return {
+      success: true,
+      message: 'Role assignment revoked successfully',
+    }
+  })
+
+/**
+ * Server function: Get active branches and warehouses for scope selection
+ */
+export const getScopeTargetsServerFn = createServerFn({ method: 'GET' })
+  .handler(async () => {
+    const [branches, warehouses] = await Promise.all([
+      prisma.branch.findMany({
+        where: { isActive: true },
+        select: { id: true, name: true },
+        orderBy: { name: 'asc' },
+      }),
+      prisma.warehouse.findMany({
+        select: { id: true, name: true, branchId: true },
+        orderBy: { name: 'asc' },
+      }),
+    ])
+
+    return {
+      branches: branches.map((b) => ({ id: b.id.toString(), name: b.name })),
+      warehouses: warehouses.map((w) => ({
+        id: w.id.toString(),
+        name: w.name,
+        branchId: w.branchId ? w.branchId.toString() : null,
+      })),
+    }
+  })

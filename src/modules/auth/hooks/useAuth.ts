@@ -1,0 +1,235 @@
+/**
+ * Client-Side Auth Hook & Zustand Store
+ * Feature: 003-auth-rbac-system
+ * @module modules/auth/hooks/useAuth
+ */
+
+import { useEffect, useState, useCallback } from 'react'
+import { create } from 'zustand'
+import { supabase } from '@/lib/supabase/client'
+import {
+  loginServerFn,
+  logoutServerFn,
+  forgotPasswordServerFn,
+  resetPasswordServerFn,
+  getCurrentSessionServerFn,
+} from '../api/auth.server'
+import type { LoginInput, ForgotPasswordInput, ResetPasswordInput } from '../schemas/auth.schema'
+import type { AuthEmployeeProfile } from '../types/auth.types'
+
+interface AuthStoreState {
+  user: {
+    id: string
+    email: string
+    emailConfirmedAt?: string | null
+  } | null
+  employeeProfile: AuthEmployeeProfile | null
+  isAuthenticated: boolean
+  isLoading: boolean
+  error: string | null
+  setSession: (
+    user: AuthStoreState['user'],
+    employee: AuthEmployeeProfile | null
+  ) => void
+  clearSession: () => void
+  setError: (error: string | null) => void
+  setLoading: (loading: boolean) => void
+}
+
+export const useAuthStore = create<AuthStoreState>((set) => ({
+  user: null,
+  employeeProfile: null,
+  isAuthenticated: false,
+  isLoading: true,
+  error: null,
+  setSession: (user, employeeProfile) =>
+    set({
+      user,
+      employeeProfile,
+      isAuthenticated: !!user,
+      isLoading: false,
+      error: null,
+    }),
+  clearSession: () =>
+    set({
+      user: null,
+      employeeProfile: null,
+      isAuthenticated: false,
+      isLoading: false,
+      error: null,
+    }),
+  setError: (error) => set({ error, isLoading: false }),
+  setLoading: (isLoading) => set({ isLoading }),
+}))
+
+/**
+ * Primary React hook for authentication in components
+ */
+export function useAuth() {
+  const {
+    user,
+    employeeProfile,
+    isAuthenticated,
+    isLoading,
+    error,
+    setSession,
+    clearSession,
+    setError,
+    setLoading,
+  } = useAuthStore()
+
+  // Initialize session restoration and Supabase listener
+  useEffect(() => {
+    let isMounted = true
+
+    async function initAuth() {
+      try {
+        const { data: { session }, error: sessionError } =
+          await supabase.auth.getSession()
+
+        if (sessionError) {
+          console.warn('[useAuth] Error fetching Supabase session:', sessionError)
+          if (isMounted) clearSession()
+          return
+        }
+
+        if (session?.user) {
+          // Fetch linked employee profile from server
+          const current = await getCurrentSessionServerFn()
+          if (isMounted) {
+            if (current.isAuthenticated && current.user) {
+              setSession(current.user, current.employee as any)
+            } else {
+              setSession(
+                {
+                  id: session.user.id,
+                  email: session.user.email || '',
+                  emailConfirmedAt: session.user.email_confirmed_at,
+                },
+                null
+              )
+            }
+          }
+        } else {
+          if (isMounted) clearSession()
+        }
+      } catch (err) {
+        console.error('[useAuth] Initialization failed:', err)
+        if (isMounted) clearSession()
+      }
+    }
+
+    initAuth()
+
+    // Listen to Supabase Auth state changes
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (event === 'SIGNED_IN' && session?.user) {
+        const current = await getCurrentSessionServerFn()
+        if (isMounted) {
+          setSession(
+            current.user || {
+              id: session.user.id,
+              email: session.user.email || '',
+              emailConfirmedAt: session.user.email_confirmed_at,
+            },
+            current.employee as any
+          )
+        }
+      } else if (event === 'SIGNED_OUT') {
+        if (isMounted) clearSession()
+      } else if (event === 'TOKEN_REFRESHED') {
+        // Token refreshed successfully
+      }
+    })
+
+    return () => {
+      isMounted = false
+      subscription.unsubscribe()
+    }
+  }, [setSession, clearSession])
+
+  // Login action
+  const login = useCallback(
+    async (credentials: LoginInput) => {
+      setLoading(true)
+      setError(null)
+      try {
+        const response = await loginServerFn({ data: credentials })
+        if (!response.success || !response.session) {
+          setError(response.message || 'Authentication failed')
+          return { success: false, message: response.message }
+        }
+
+        // Set session in client Supabase client for browser persistence
+        if (response.session.accessToken && response.session.refreshToken) {
+          await supabase.auth.setSession({
+            access_token: response.session.accessToken,
+            refresh_token: response.session.refreshToken,
+          })
+        }
+
+        setSession(response.session.user, response.employeeProfile)
+        return { success: true }
+      } catch (err: any) {
+        const msg = err.message || 'An unexpected error occurred during login'
+        setError(msg)
+        return { success: false, message: msg }
+      }
+    },
+    [setLoading, setError, setSession]
+  )
+
+  // Logout action
+  const logout = useCallback(async () => {
+    setLoading(true)
+    try {
+      await logoutServerFn()
+      await supabase.auth.signOut()
+      clearSession()
+      return { success: true }
+    } catch (err) {
+      clearSession()
+      return { success: true }
+    }
+  }, [setLoading, clearSession])
+
+  // Forgot password action
+  const forgotPassword = useCallback(async (payload: ForgotPasswordInput) => {
+    try {
+      const response = await forgotPasswordServerFn({ data: payload })
+      return response
+    } catch (err: any) {
+      return {
+        success: true,
+        message: 'If an account exists with this email, a password reset link has been dispatched.',
+      }
+    }
+  }, [])
+
+  // Reset password action
+  const resetPassword = useCallback(async (payload: ResetPasswordInput) => {
+    try {
+      const response = await resetPasswordServerFn({ data: payload })
+      return response
+    } catch (err: any) {
+      return {
+        success: false,
+        message: err.message || 'Failed to update password',
+      }
+    }
+  }, [])
+
+  return {
+    user,
+    employeeProfile,
+    isAuthenticated,
+    isLoading,
+    error,
+    login,
+    logout,
+    forgotPassword,
+    resetPassword,
+  }
+}

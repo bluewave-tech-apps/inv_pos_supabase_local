@@ -33,6 +33,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { useTheme, type ThemeMode } from '@/lib/theme/useTheme'
 import { useLanguage } from '@/lib/i18n/useLanguage'
 import { useUIStore } from '@/stores/ui.store'
+import { useAuth } from '@/modules/auth/hooks/useAuth'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
 
 interface AppNavbarProps {
   isSidebarCollapsed?: boolean
@@ -69,6 +71,8 @@ export function AppNavbar({
     setContentWidth,
   } = uiStore
   const { language, changeLanguage, isRtl } = useLanguage()
+  const { user, employeeProfile, logout, isAuthenticated } = useAuth()
+  const { roles: activeRoles } = useAuthorization()
 
   const [isFullscreen, setIsFullscreen] = useState(false)
 
@@ -372,7 +376,9 @@ export function AppNavbar({
                 <div className="relative">
                   <Avatar className="h-8 w-8 cursor-pointer border border-amber-500/40 dark:border-amber-400/40">
                     <AvatarFallback className="bg-amber-500/10 dark:bg-amber-400/10 text-amber-600 dark:text-amber-400 text-xs font-bold font-mono">
-                      AO
+                      {employeeProfile
+                        ? `${employeeProfile.firstName[0] || ''}${employeeProfile.lastName[0] || ''}`.toUpperCase()
+                        : (user?.email?.slice(0, 2).toUpperCase() || 'OP')}
                     </AvatarFallback>
                   </Avatar>
                   <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0f1420]" />
@@ -384,14 +390,19 @@ export function AppNavbar({
               {/* Profile Details Header */}
               <div className="flex flex-col space-y-1 p-2">
                 <p className="text-xs font-semibold leading-none text-slate-900 dark:text-white">
-                  {t('user.name')}
+                  {employeeProfile?.fullName || user?.email?.split('@')[0] || t('user.name')}
                 </p>
                 <p className="font-mono text-[10px] leading-none text-slate-500 dark:text-slate-400">
-                  {t('user.email')}
+                  {employeeProfile?.email || user?.email || t('user.email')}
                 </p>
-                <div className="pt-1">
+                <div className="pt-1 flex items-center gap-1.5 flex-wrap">
+                  {employeeProfile?.primaryBranchName && (
+                    <span className="inline-block rounded bg-blue-500/10 border border-blue-500/30 px-1.5 py-0.5 font-mono text-[9px] font-medium text-blue-400">
+                      {employeeProfile.primaryBranchName}
+                    </span>
+                  )}
                   <span className="inline-block rounded bg-amber-500/10 dark:bg-amber-400/10 border border-amber-500/30 dark:border-amber-400/30 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-700 dark:text-amber-400 tracking-wider">
-                    {t('user.role')}
+                    {employeeProfile?.jobTitle || (isAuthenticated ? 'AUTHENTICATED' : t('user.role'))}
                   </span>
                 </div>
               </div>
@@ -421,7 +432,10 @@ export function AppNavbar({
 
               <DropdownMenuItem
                 destructive
-                onClick={() => navigate({ to: '/auth/login' })}
+                onClick={async () => {
+                  await logout()
+                  navigate({ to: '/auth/login' })
+                }}
                 className="cursor-pointer"
               >
                 <LogOut className="mr-2 h-3.5 w-3.5" />

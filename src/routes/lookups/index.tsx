@@ -1,3 +1,4 @@
+import { requirePermission } from '@/modules/rbac/utils/route-guards'
 import React, { useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import {
@@ -17,6 +18,9 @@ import { Input } from '@/components/ui/input'
 import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
 
 export const Route = createFileRoute('/lookups/')({
+  beforeLoad: async () => {
+    await requirePermission('system.settings.view', '/lookups')
+  },
   component: LookupsHubPage,
 })
 

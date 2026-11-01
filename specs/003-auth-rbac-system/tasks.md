@@ -17,10 +17,10 @@
 
 **Purpose**: Establish security directory structure, environment configurations, and base type definitions.
 
-- [ ] T001 Create directory structure for auth and rbac modules in `src/modules/auth/`, `src/modules/employees/`, `src/modules/rbac/`, and `src/test/auth-rbac/`
-- [ ] T002 [P] Configure environment variable validation for Supabase Service Role and Auth settings in `src/lib/supabase/config.ts`
-- [ ] T003 [P] Create Supabase Admin client singleton using service role key in `src/lib/supabase/admin.ts`
-- [ ] T004 [P] Create Supabase SSR server client helper with cookie management in `src/lib/supabase/server.ts`
+- [X] T001 Create directory structure for auth and rbac modules in `src/modules/auth/`, `src/modules/employees/`, `src/modules/rbac/`, and `src/test/auth-rbac/`
+- [X] T002 [P] Configure environment variable validation for Supabase Service Role and Auth settings in `src/lib/supabase/config.ts`
+- [X] T003 [P] Create Supabase Admin client singleton using service role key in `src/lib/supabase/admin.ts`
+- [X] T004 [P] Create Supabase SSR server client helper with cookie management in `src/lib/supabase/server.ts`
 
 ---
 
@@ -30,14 +30,14 @@
 
 **⚠️ CRITICAL**: No user story implementation can begin until this foundational phase is complete.
 
-- [ ] T005 Define complete Prisma schema models for `Employee`, `Module`, `Screen`, `Permission`, `Role`, `RolePermission`, `EmployeeRoleAssignment`, `AssignmentScope`, `UserPermissionOverride`, `ApprovalPolicy`, `ApprovalAction`, and `SecurityAuditLog` in `prisma/schema.prisma`
-- [ ] T006 Generate updated Prisma 7 client and types via `prisma generate` in `src/generated/prisma/`
-- [ ] T007 Create and apply PostgreSQL migration for new security tables, foreign keys, and indexes in `prisma/migrations/20261102000000_auth_rbac_foundation/migration.sql`
-- [ ] T008 [P] Define core TypeScript domain interfaces and enum types in `src/modules/rbac/types/rbac.types.ts`
-- [ ] T009 [P] Define authentication and session TypeScript types in `src/modules/auth/types/auth.types.ts`
-- [ ] T010 [P] Define employee management TypeScript types in `src/modules/employees/types/employee.types.ts`
-- [ ] T011 Create PostgreSQL RLS security definer helper functions (`current_employee_id()`, `has_permission()`, `has_branch_scope()`, `has_warehouse_scope()`) with safe fixed `search_path` in `prisma/migrations/20261102000001_rls_helpers/migration.sql`
-- [ ] T012 Implement append-only security audit logging service in `src/modules/rbac/services/audit.server.ts`
+- [X] T005 Define complete Prisma schema models for `Employee`, `Module`, `Screen`, `Permission`, `Role`, `RolePermission`, `EmployeeRoleAssignment`, `AssignmentScope`, `UserPermissionOverride`, `ApprovalPolicy`, `ApprovalAction`, and `SecurityAuditLog` in `prisma/schema.prisma`
+- [X] T006 Generate updated Prisma 7 client and types via `prisma generate` in `src/generated/prisma/`
+- [X] T007 Create and apply PostgreSQL migration for new security tables, foreign keys, and indexes in `prisma/migrations/20261102000000_auth_rbac_foundation/migration.sql`
+- [X] T008 [P] Define core TypeScript domain interfaces and enum types in `src/modules/rbac/types/rbac.types.ts`
+- [X] T009 [P] Define authentication and session TypeScript types in `src/modules/auth/types/auth.types.ts`
+- [X] T010 [P] Define employee management TypeScript types in `src/modules/employees/types/employee.types.ts`
+- [X] T011 Create PostgreSQL RLS security definer helper functions (`current_employee_id()`, `has_permission()`, `has_branch_scope()`, `has_warehouse_scope()`) with safe fixed `search_path` in `prisma/migrations/20261102000001_rls_helpers/migration.sql`
+- [X] T012 Implement append-only security audit logging service in `src/modules/rbac/services/audit.server.ts`
 
 **Checkpoint**: Foundation ready — database tables, Prisma models, RLS helper functions, and base types are operational.
 
@@ -51,21 +51,21 @@
 
 ### Tests for User Story 1
 
-- [ ] T013 [P] [US1] Unit and contract tests for authentication server functions (login, logout, recovery) in `src/test/auth-rbac/auth.test.ts`
+- [X] T013 [P] [US1] Unit and contract tests for authentication server functions (login, logout, recovery) in `src/test/auth-rbac/auth.test.ts`
 
 ### Implementation for User Story 1
 
-- [ ] T014 [P] [US1] Create Zod validation schemas for login, forgot-password, and reset-password forms in `src/modules/auth/schemas/auth.schema.ts`
-- [ ] T015 [US1] Implement server functions for authentication (`loginServerFn`, `logoutServerFn`, `forgotPasswordServerFn`, `resetPasswordServerFn`, `getCurrentSessionServerFn`) in `src/modules/auth/api/auth.server.ts`
-- [ ] T016 [US1] Implement client-side `useAuth` hook managing Supabase session listener, token refresh, and user state in `src/modules/auth/hooks/useAuth.ts`
-- [ ] T017 [P] [US1] Implement production Login form component with password toggle and loading states in `src/modules/auth/components/LoginForm.tsx`
-- [ ] T018 [P] [US1] Implement Forgot Password form component with safe generic success feedback in `src/modules/auth/components/ForgotPasswordForm.tsx`
-- [ ] T019 [P] [US1] Implement Reset Password form component validating complexity policies in `src/modules/auth/components/ResetPasswordForm.tsx`
-- [ ] T020 [US1] Connect Login route view in `src/routes/auth/login.tsx`
-- [ ] T021 [US1] Connect Forgot Password route view in `src/routes/auth/forgot-password.tsx`
-- [ ] T022 [US1] Connect Reset Password route view in `src/routes/auth/reset-password.tsx`
-- [ ] T023 [US1] Create Email Verification route view handling confirmation callbacks in `src/routes/auth/verify-email.tsx`
-- [ ] T024 [US1] Integrate secure Sign Out handler into top user avatar dropdown in `src/components/layout/AppNavbar.tsx`
+- [X] T014 [P] [US1] Create Zod validation schemas for login, forgot-password, and reset-password forms in `src/modules/auth/schemas/auth.schema.ts`
+- [X] T015 [US1] Implement server functions for authentication (`loginServerFn`, `logoutServerFn`, `forgotPasswordServerFn`, `resetPasswordServerFn`, `getCurrentSessionServerFn`) in `src/modules/auth/api/auth.server.ts`
+- [X] T016 [US1] Implement client-side `useAuth` hook managing Supabase session listener, token refresh, and user state in `src/modules/auth/hooks/useAuth.ts`
+- [X] T017 [P] [US1] Implement production Login form component with password toggle and loading states in `src/modules/auth/components/LoginForm.tsx`
+- [X] T018 [P] [US1] Implement Forgot Password form component with safe generic success feedback in `src/modules/auth/components/ForgotPasswordForm.tsx`
+- [X] T019 [P] [US1] Implement Reset Password form component validating complexity policies in `src/modules/auth/components/ResetPasswordForm.tsx`
+- [X] T020 [US1] Connect Login route view in `src/routes/auth/login.tsx`
+- [X] T021 [US1] Connect Forgot Password route view in `src/routes/auth/forgot-password.tsx`
+- [X] T022 [US1] Connect Reset Password route view in `src/routes/auth/reset-password.tsx`
+- [X] T023 [US1] Create Email Verification route view handling confirmation callbacks in `src/routes/auth/verify-email.tsx`
+- [X] T024 [US1] Integrate secure Sign Out handler into top user avatar dropdown in `src/components/layout/AppNavbar.tsx`
 
 **Checkpoint**: User Story 1 complete — secure authentication, session restoration, recovery, and sign-out function independently.
 
@@ -79,21 +79,21 @@
 
 ### Tests for User Story 2
 
-- [ ] T025 [P] [US2] Integration test for employee creation, invitation dispatch, identity linking, and public registration quarantine in `src/test/auth-rbac/employee-linking.test.ts`
+- [X] T025 [P] [US2] Integration test for employee creation, invitation dispatch, identity linking, and public registration quarantine in `src/test/auth-rbac/employee-linking.test.ts`
 
 ### Implementation for User Story 2
 
-- [ ] T026 [P] [US2] Create Zod validation schemas for employee creation, editing, and invitation acceptance in `src/modules/employees/schemas/employee.schema.ts`
-- [ ] T027 [US2] Implement server functions for employee operations (`getEmployeesServerFn`, `createEmployeeServerFn`, `inviteEmployeeServerFn`, `acceptInvitationServerFn`, `deactivateEmployeeServerFn`) using Supabase Admin client in `src/modules/employees/api/employees.server.ts`
-- [ ] T028 [P] [US2] Implement Employee List table component with department, branch, and auth linking status badges in `src/modules/employees/components/EmployeeListTable.tsx`
-- [ ] T029 [P] [US2] Implement multi-step guided Employee Invite Wizard component in `src/modules/employees/components/EmployeeInviteWizard.tsx`
-- [ ] T030 [P] [US2] Implement Employee Details tabs component displaying profile, branch, and auth linking status in `src/modules/employees/components/EmployeeDetailsTabs.tsx`
-- [ ] T031 [P] [US2] Implement Invitation Acceptance form component in `src/modules/auth/components/AcceptInvitationForm.tsx`
-- [ ] T032 [US2] Create Employee Directory route view in `src/routes/employees/index.tsx`
-- [ ] T033 [US2] Create Guided Employee Invitation route view in `src/routes/employees/invite.tsx`
-- [ ] T034 [US2] Create Employee Details route view in `src/routes/employees/$employeeId.tsx`
-- [ ] T035 [US2] Create Invitation Acceptance route view in `src/routes/auth/accept-invitation.tsx`
-- [ ] T036 [US2] Implement public signup lockdown redirecting unlinked users to a pending approval notice in `src/routes/auth/register.tsx`
+- [X] T026 [P] [US2] Create Zod validation schemas for employee creation, editing, and invitation acceptance in `src/modules/employees/schemas/employee.schema.ts`
+- [X] T027 [US2] Implement server functions for employee operations (`getEmployeesServerFn`, `createEmployeeServerFn`, `inviteEmployeeServerFn`, `acceptInvitationServerFn`, `deactivateEmployeeServerFn`) using Supabase Admin client in `src/modules/employees/api/employees.server.ts`
+- [X] T028 [P] [US2] Implement Employee List table component with department, branch, and auth linking status badges in `src/modules/employees/components/EmployeeListTable.tsx`
+- [X] T029 [P] [US2] Implement multi-step guided Employee Invite Wizard component in `src/modules/employees/components/EmployeeInviteWizard.tsx`
+- [X] T030 [P] [US2] Implement Employee Details tabs component displaying profile, branch, and auth linking status in `src/modules/employees/components/EmployeeDetailsTabs.tsx`
+- [X] T031 [P] [US2] Implement Invitation Acceptance form component in `src/modules/auth/components/AcceptInvitationForm.tsx`
+- [X] T032 [US2] Create Employee Directory route view in `src/routes/employees/index.tsx`
+- [X] T033 [US2] Create Guided Employee Invitation route view in `src/routes/employees/invite.tsx`
+- [X] T034 [US2] Create Employee Details route view in `src/routes/employees/$employeeId.tsx`
+- [X] T035 [US2] Create Invitation Acceptance route view in `src/routes/auth/accept-invitation.tsx`
+- [X] T036 [US2] Implement public signup lockdown redirecting unlinked users to a pending approval notice in `src/routes/auth/register.tsx`
 
 **Checkpoint**: User Story 2 complete — employee lifecycle, secure invitation, and canonical identity linking are operational.
 
@@ -107,18 +107,18 @@
 
 ### Tests for User Story 3
 
-- [ ] T037 [P] [US3] Registry integrity test verifying all 19 modules, screens, and route paths map to valid permission keys in `src/test/auth-rbac/registry-consistency.test.ts`
+- [X] T037 [P] [US3] Registry integrity test verifying all 19 modules, screens, and route paths map to valid permission keys in `src/test/auth-rbac/registry-consistency.test.ts`
 
 ### Implementation for User Story 3
 
-- [ ] T038 [P] [US3] Define standard 19-module catalog in `src/modules/rbac/registry/modules.registry.ts`
-- [ ] T039 [P] [US3] Define standard 70+ screen registry with route patterns and required access permissions in `src/modules/rbac/registry/screens.registry.ts`
-- [ ] T040 [US3] Create database seeder script for modules and screens in `scripts/seed-modules-screens.ts`
-- [ ] T041 [US3] Implement server functions for querying and updating modules and screens metadata in `src/modules/rbac/api/registry.server.ts`
-- [ ] T042 [P] [US3] Implement Modules Management table component in `src/modules/rbac/components/ModulesManagementTable.tsx`
-- [ ] T043 [P] [US3] Implement Screens Management table component with module filters in `src/modules/rbac/components/ScreensManagementTable.tsx`
-- [ ] T044 [US3] Create Modules Management route view in `src/routes/settings/security/modules.tsx`
-- [ ] T045 [US3] Create Screens Management route view in `src/routes/settings/security/screens.tsx`
+- [X] T038 [P] [US3] Define standard 19-module catalog in `src/modules/rbac/registry/modules.registry.ts`
+- [X] T039 [P] [US3] Define standard 70+ screen registry with route patterns and required access permissions in `src/modules/rbac/registry/screens.registry.ts`
+- [X] T040 [US3] Create database seeder script for modules and screens in `scripts/seed-modules-screens.ts`
+- [X] T041 [US3] Implement server functions for querying and updating modules and screens metadata in `src/modules/rbac/api/registry.server.ts`
+- [X] T042 [P] [US3] Implement Modules Management table component in `src/modules/rbac/components/ModulesManagementTable.tsx`
+- [X] T043 [P] [US3] Implement Screens Management table component with module filters in `src/modules/rbac/components/ScreensManagementTable.tsx`
+- [X] T044 [US3] Create Modules Management route view in `src/routes/settings/security/modules.tsx`
+- [X] T045 [US3] Create Screens Management route view in `src/routes/settings/security/screens.tsx`
 
 **Checkpoint**: User Story 3 complete — modules and screens registry established as the application source of truth.
 
@@ -132,15 +132,15 @@
 
 ### Tests for User Story 4
 
-- [ ] T046 [P] [US4] Permission catalog validation test checking uniqueness, action validity, and sensitivity flags in `src/test/auth-rbac/permission-catalog.test.ts`
+- [X] T046 [P] [US4] Permission catalog validation test checking uniqueness, action validity, and sensitivity flags in `src/test/auth-rbac/permission-catalog.test.ts`
 
 ### Implementation for User Story 4
 
-- [ ] T047 [P] [US4] Define standardized permission catalog data covering Products, Warehouses, Inventory, Purchasing, Sales, POS, Finance, Reports, and Security in `src/modules/rbac/registry/permissions.catalog.ts`
-- [ ] T048 [US4] Create database seeder script for granular permissions in `scripts/seed-permissions.ts`
-- [ ] T049 [US4] Implement server functions for querying permissions and usage counts in `src/modules/rbac/api/permissions.server.ts`
-- [ ] T050 [P] [US4] Implement Permission Catalog browser component with module/action filters and sensitivity badges in `src/modules/rbac/components/PermissionCatalogTable.tsx`
-- [ ] T051 [US4] Create Permission Catalog route view in `src/routes/settings/security/permissions.tsx`
+- [X] T047 [P] [US4] Define standardized permission catalog data covering Products, Warehouses, Inventory, Purchasing, Sales, POS, Finance, Reports, and Security in `src/modules/rbac/registry/permissions.catalog.ts`
+- [X] T048 [US4] Create database seeder script for granular permissions in `scripts/seed-permissions.ts`
+- [X] T049 [US4] Implement server functions for querying permissions and usage counts in `src/modules/rbac/api/permissions.server.ts`
+- [X] T050 [P] [US4] Implement Permission Catalog browser component with module/action filters and sensitivity badges in `src/modules/rbac/components/PermissionCatalogTable.tsx`
+- [X] T051 [US4] Create Permission Catalog route view in `src/routes/settings/security/permissions.tsx`
 
 **Checkpoint**: User Story 4 complete — granular permission catalog active and accessible for role mapping.
 
@@ -154,19 +154,19 @@
 
 ### Tests for User Story 5
 
-- [ ] T052 [P] [US5] Test role creation, matrix bulk expansion, role cloning, and last active Super Admin lockout protection in `src/test/auth-rbac/rbac-matrix.test.ts`
+- [X] T052 [P] [US5] Test role creation, matrix bulk expansion, role cloning, and last active Super Admin lockout protection in `src/test/auth-rbac/rbac-matrix.test.ts`
 
 ### Implementation for User Story 5
 
-- [ ] T053 [P] [US5] Define standard Business Roles (12) and System Roles (5) with initial default permission matrix data in `src/modules/rbac/registry/default-roles.ts`
-- [ ] T054 [US5] Create database seeder script for roles and role-permission junctions in `scripts/seed-roles-matrix.ts`
-- [ ] T055 [US5] Implement server functions for role CRUD, duplication, and matrix bulk updates (`getRolesServerFn`, `updateRoleMatrixServerFn`, `duplicateRoleServerFn`, `deactivateRoleServerFn`) in `src/modules/rbac/api/roles.server.ts`
-- [ ] T056 [P] [US5] Implement interactive Role Permission Matrix grid component with module/resource collapsing, search, and action filters in `src/modules/rbac/components/RolePermissionMatrix.tsx`
-- [ ] T057 [P] [US5] Implement Roles Management table component with role-type filtering and user counts in `src/modules/rbac/components/RolesManagementTable.tsx`
-- [ ] T058 [P] [US5] Implement Role Details view component with Overview, Permissions, and Assigned Employees tabs in `src/modules/rbac/components/RoleDetailsTabs.tsx`
-- [ ] T059 [US5] Create Roles Management route view in `src/routes/settings/security/roles/index.tsx`
-- [ ] T060 [US5] Create Role Details route view in `src/routes/settings/security/roles/$roleId.tsx`
-- [ ] T061 [US5] Create Role Permission Matrix route view in `src/routes/settings/security/role-matrix.tsx`
+- [X] T053 [P] [US5] Define standard Business Roles (12) and System Roles (5) with initial default permission matrix data in `src/modules/rbac/registry/default-roles.ts`
+- [X] T054 [US5] Create database seeder script for roles and role-permission junctions in `scripts/seed-roles-matrix.ts`
+- [X] T055 [US5] Implement server functions for role CRUD, duplication, and matrix bulk updates (`getRolesServerFn`, `updateRoleMatrixServerFn`, `duplicateRoleServerFn`, `deactivateRoleServerFn`) in `src/modules/rbac/api/roles.server.ts`
+- [X] T056 [P] [US5] Implement interactive Role Permission Matrix grid component with module/resource collapsing, search, and action filters in `src/modules/rbac/components/RolePermissionMatrix.tsx`
+- [X] T057 [P] [US5] Implement Roles Management table component with role-type filtering and user counts in `src/modules/rbac/components/RolesManagementTable.tsx`
+- [X] T058 [P] [US5] Implement Role Details view component with Overview, Permissions, and Assigned Employees tabs in `src/modules/rbac/components/RoleDetailsTabs.tsx`
+- [X] T059 [US5] Create Roles Management route view in `src/routes/settings/security/roles/index.tsx`
+- [X] T060 [US5] Create Role Details route view in `src/routes/settings/security/roles/$roleId.tsx`
+- [X] T061 [US5] Create Role Permission Matrix route view in `src/routes/settings/security/role-matrix.tsx`
 
 **Checkpoint**: User Story 5 complete — roles and the interactive permission matrix are fully manageable.
 
@@ -180,15 +180,15 @@
 
 ### Tests for User Story 6
 
-- [ ] T062 [P] [US6] Integration test for Company, Branch, and Warehouse scope evaluation, dynamic warehouse inclusion, and non-cross-pollination in `src/test/auth-rbac/scoping.test.ts`
+- [X] T062 [P] [US6] Integration test for Company, Branch, and Warehouse scope evaluation, dynamic warehouse inclusion, and non-cross-pollination in `src/test/auth-rbac/scoping.test.ts`
 
 ### Implementation for User Story 6
 
-- [ ] T063 [P] [US6] Create Zod schemas for role assignment creation, scope target selection, and revocation in `src/modules/rbac/schemas/assignment.schema.ts`
-- [ ] T064 [US6] Implement server functions for role assignments (`createRoleAssignmentServerFn`, `revokeRoleAssignmentServerFn`, `getRoleAssignmentsServerFn`) in `src/modules/rbac/api/assignments.server.ts`
-- [ ] T065 [P] [US6] Implement guided Role Assignment dialog component with scope type selectors (Company/Branch/Warehouse) in `src/modules/rbac/components/RoleAssignmentDialog.tsx`
-- [ ] T066 [P] [US6] Implement Role Assignments management table component in `src/modules/rbac/components/RoleAssignmentsTable.tsx`
-- [ ] T067 [US6] Create Role Assignments route view in `src/routes/settings/security/assignments.tsx`
+- [X] T063 [P] [US6] Create Zod schemas for role assignment creation, scope target selection, and revocation in `src/modules/rbac/schemas/assignment.schema.ts`
+- [X] T064 [US6] Implement server functions for role assignments (`createRoleAssignmentServerFn`, `revokeRoleAssignmentServerFn`, `getRoleAssignmentsServerFn`) in `src/modules/rbac/api/assignments.server.ts`
+- [X] T065 [P] [US6] Implement guided Role Assignment dialog component with scope type selectors (Company/Branch/Warehouse) in `src/modules/rbac/components/RoleAssignmentDialog.tsx`
+- [X] T066 [P] [US6] Implement Role Assignments management table component in `src/modules/rbac/components/RoleAssignmentsTable.tsx`
+- [X] T067 [US6] Create Role Assignments route view in `src/routes/settings/security/assignments.tsx`
 
 **Checkpoint**: User Story 6 complete — assignment-based operational scoping and multi-role assignments are active.
 
@@ -202,17 +202,17 @@
 
 ### Tests for User Story 7
 
-- [ ] T068 [P] [US7] Test override evaluation logic, DENY priority over role grants, and scope boundaries in `src/test/auth-rbac/overrides.test.ts`
+- [X] T068 [P] [US7] Test override evaluation logic, DENY priority over role grants, and scope boundaries in `src/test/auth-rbac/overrides.test.ts`
 
 ### Implementation for User Story 7
 
-- [ ] T069 [P] [US7] Create Zod schemas for creating and revoking user permission overrides in `src/modules/rbac/schemas/override.schema.ts`
-- [ ] T070 [US7] Implement server functions for permission overrides (`createPermissionOverrideServerFn`, `revokePermissionOverrideServerFn`, `getOverridesServerFn`) in `src/modules/rbac/api/overrides.server.ts`
-- [ ] T071 [P] [US7] Implement User Permission Overrides table component visually highlighting DENY vs GRANT badges in `src/modules/rbac/components/PermissionOverridesTable.tsx`
-- [ ] T072 [P] [US7] Implement Permission Override creation dialog component with mandatory reason in `src/modules/rbac/components/PermissionOverrideDialog.tsx`
-- [ ] T073 [US7] Create User Permission Overrides route view in `src/routes/settings/security/overrides.tsx`
-- [ ] T074 [P] [US7] Implement Employee Authorization Profile inspector component explaining exact permission decision traces in `src/modules/rbac/components/AuthorizationProfileView.tsx`
-- [ ] T075 [US7] Create Employee Authorization Profile route view in `src/routes/settings/security/users/$userId.tsx`
+- [X] T069 [P] [US7] Create Zod schemas for creating and revoking user permission overrides in `src/modules/rbac/schemas/override.schema.ts`
+- [X] T070 [US7] Implement server functions for permission overrides (`createPermissionOverrideServerFn`, `revokePermissionOverrideServerFn`, `getOverridesServerFn`) in `src/modules/rbac/api/overrides.server.ts`
+- [X] T071 [P] [US7] Implement User Permission Overrides table component visually highlighting DENY vs GRANT badges in `src/modules/rbac/components/PermissionOverridesTable.tsx`
+- [X] T072 [P] [US7] Implement Permission Override creation dialog component with mandatory reason in `src/modules/rbac/components/PermissionOverrideDialog.tsx`
+- [X] T073 [US7] Create User Permission Overrides route view in `src/routes/settings/security/overrides.tsx`
+- [X] T074 [P] [US7] Implement Employee Authorization Profile inspector component explaining exact permission decision traces in `src/modules/rbac/components/AuthorizationProfileView.tsx`
+- [X] T075 [US7] Create Employee Authorization Profile route view in `src/routes/settings/security/users/$userId.tsx`
 
 **Checkpoint**: User Story 7 complete — individual user overrides and authorization diagnosis inspector are operational.
 
@@ -226,15 +226,15 @@
 
 ### Tests for User Story 8
 
-- [ ] T076 [P] [US8] Test approval policy threshold matching, segregation of duties anti-self-approval enforcement, and approval action recording in `src/test/auth-rbac/approval-policies.test.ts`
+- [X] T076 [P] [US8] Test approval policy threshold matching, segregation of duties anti-self-approval enforcement, and approval action recording in `src/test/auth-rbac/approval-policies.test.ts`
 
 ### Implementation for User Story 8
 
-- [ ] T077 [P] [US8] Create Zod schemas for approval policy creation and approval actions in `src/modules/rbac/schemas/approval.schema.ts`
-- [ ] T078 [US8] Implement server functions for approval policies (`getApprovalPoliciesServerFn`, `createApprovalPolicyServerFn`, `evaluateDocumentApprovalServerFn`, `recordApprovalActionServerFn`) in `src/modules/rbac/api/approval.server.ts`
-- [ ] T079 [P] [US8] Implement Approval Policies management table component in `src/modules/rbac/components/ApprovalPoliciesTable.tsx`
-- [ ] T080 [P] [US8] Implement Approval Policy creation dialog component in `src/modules/rbac/components/ApprovalPolicyDialog.tsx`
-- [ ] T081 [US8] Create Approval Policies route view in `src/routes/settings/security/approval-policies.tsx`
+- [X] T077 [P] [US8] Create Zod schemas for approval policy creation and approval actions in `src/modules/rbac/schemas/approval.schema.ts`
+- [X] T078 [US8] Implement server functions for approval policies (`getApprovalPoliciesServerFn`, `createApprovalPolicyServerFn`, `evaluateDocumentApprovalServerFn`, `recordApprovalActionServerFn`) in `src/modules/rbac/api/approval.server.ts`
+- [X] T079 [P] [US8] Implement Approval Policies management table component in `src/modules/rbac/components/ApprovalPoliciesTable.tsx`
+- [X] T080 [P] [US8] Implement Approval Policy creation dialog component in `src/modules/rbac/components/ApprovalPolicyDialog.tsx`
+- [X] T081 [US8] Create Approval Policies route view in `src/routes/settings/security/approval-policies.tsx`
 
 **Checkpoint**: User Story 8 complete — approval policies and segregation of duties are active.
 
@@ -248,15 +248,15 @@
 
 ### Tests for User Story 9
 
-- [ ] T082 [P] [US9] Test security audit log event generation, search filters, and tamper-resistance in `src/test/auth-rbac/audit-log.test.ts`
+- [X] T082 [P] [US9] Test security audit log event generation, search filters, and tamper-resistance in `src/test/auth-rbac/audit-log.test.ts`
 
 ### Implementation for User Story 9
 
-- [ ] T083 [US9] Implement server functions for dashboard KPIs and audit log queries (`getSecurityDashboardMetricsServerFn`, `getSecurityAuditLogsServerFn`) in `src/modules/rbac/api/dashboard.server.ts`
-- [ ] T084 [P] [US9] Implement Security Dashboard summary KPI cards and quick-action buttons component in `src/modules/rbac/components/SecurityDashboardCards.tsx`
-- [ ] T085 [P] [US9] Implement Security Audit Log data table component with structured JSON payload viewer in `src/modules/rbac/components/SecurityAuditLogTable.tsx`
-- [ ] T086 [US9] Create Security Administration Dashboard route view in `src/routes/settings/security/index.tsx`
-- [ ] T087 [US9] Create Security Audit Logs route view in `src/routes/settings/security/audit-logs.tsx`
+- [X] T083 [US9] Implement server functions for dashboard KPIs and audit log queries (`getSecurityDashboardMetricsServerFn`, `getSecurityAuditLogsServerFn`) in `src/modules/rbac/api/dashboard.server.ts`
+- [X] T084 [P] [US9] Implement Security Dashboard summary KPI cards and quick-action buttons component in `src/modules/rbac/components/SecurityDashboardCards.tsx`
+- [X] T085 [P] [US9] Implement Security Audit Log data table component with structured JSON payload viewer in `src/modules/rbac/components/SecurityAuditLogTable.tsx`
+- [X] T086 [US9] Create Security Administration Dashboard route view in `src/routes/settings/security/index.tsx`
+- [X] T087 [US9] Create Security Audit Logs route view in `src/routes/settings/security/audit-logs.tsx`
 
 **Checkpoint**: User Story 9 complete — security overview metrics and immutable audit trails are operational.
 
@@ -270,17 +270,17 @@
 
 ### Tests for User Story 10
 
-- [ ] T088 [P] [US10] Component tests for `PermissionGate`, `ScreenGuard`, and dynamic navigation filter logic in `src/test/auth-rbac/navigation-ui.test.ts`
+- [X] T088 [P] [US10] Component tests for `PermissionGate`, `ScreenGuard`, and dynamic navigation filter logic in `src/test/auth-rbac/navigation-ui.test.ts`
 
 ### Implementation for User Story 10
 
-- [ ] T089 [P] [US10] Implement client-side `useAuthorization`, `usePermission`, and `useScreenAccess` hooks in `src/modules/rbac/hooks/useAuthorization.ts`
-- [ ] T090 [P] [US10] Implement reusable `<PermissionGate>` and `<ScreenGuard>` UI components in `src/modules/rbac/components/PermissionGate.tsx`
-- [ ] T091 [US10] Implement centralized server-side authorization engine (`authorizeOperation`, `getMyAuthorization`) in `src/modules/rbac/services/authorization.server.ts`
-- [ ] T092 [US10] Update `AppSidebar.tsx` to dynamically query user authorization and filter navigation sections and items in `src/components/layout/AppSidebar.tsx`
-- [ ] T093 [US10] Update `AppNavbar.tsx` to display authenticated employee details, primary branch, and dynamic role badge in `src/components/layout/AppNavbar.tsx`
-- [ ] T094 [US10] Create user-friendly Access Denied fallback route view with navigation recovery in `src/routes/unauthorized.tsx`
-- [ ] T095 [US10] Configure Supabase Realtime channel to broadcast permission invalidation events and trigger immediate client cache invalidation in `src/modules/rbac/services/realtime-invalidation.ts`
+- [X] T089 [P] [US10] Implement client-side `useAuthorization`, `usePermission`, and `useScreenAccess` hooks in `src/modules/rbac/hooks/useAuthorization.ts`
+- [X] T090 [P] [US10] Implement reusable `<PermissionGate>` and `<ScreenGuard>` UI components in `src/modules/rbac/components/PermissionGate.tsx`
+- [X] T091 [US10] Implement centralized server-side authorization engine (`authorizeOperation`, `getMyAuthorization`) in `src/modules/rbac/services/authorization.server.ts`
+- [X] T092 [US10] Update `AppSidebar.tsx` to dynamically query user authorization and filter navigation sections and items in `src/components/layout/AppSidebar.tsx`
+- [X] T093 [US10] Update `AppNavbar.tsx` to display authenticated employee details, primary branch, and dynamic role badge in `src/components/layout/AppNavbar.tsx`
+- [X] T094 [US10] Create user-friendly Access Denied fallback route view with navigation recovery in `src/routes/unauthorized.tsx`
+- [X] T095 [US10] Configure Supabase Realtime channel to broadcast permission invalidation events and trigger immediate client cache invalidation in `src/modules/rbac/services/realtime-invalidation.ts`
 
 **Checkpoint**: User Story 10 complete — application UI dynamically adapts to permissions with zero layout distortion.
 
@@ -290,13 +290,13 @@
 
 **Purpose**: Protect all existing business routes, wrap critical operations with server authorization, and establish PostgreSQL RLS policies.
 
-- [ ] T096 Apply PostgreSQL RLS policies to business tables (`warehouses`, `warehouse_locations`, `branches`, `companies`, `orders`, `products`) in `prisma/migrations/20261102000002_business_rls_policies/migration.sql`
-- [ ] T097 [P] Add route authorization `beforeLoad` guards to Dashboard route in `src/routes/index.tsx`
-- [ ] T098 [P] Add route authorization `beforeLoad` guards to Inventory routes in `src/routes/inventory/index.tsx` and `src/routes/inventory/movements.tsx`
-- [ ] T099 [P] Add route authorization `beforeLoad` guards to Restaurant & POS routes in `src/routes/restaurant/pos.tsx`, `menu.tsx`, and `tables.tsx`
-- [ ] T100 [P] Add route authorization `beforeLoad` guards to Lookups master data routes in `src/routes/lookups.tsx`
-- [ ] T101 Wrap critical mutation operations (stock movements, orders, warehouse changes) with `authorizeOperation()` in `src/modules/inventory/api/inventory.server.ts` and `src/modules/warehouse/api/warehouse.server.ts`
-- [ ] T102 Implement bootstrap script for initial Super Admin creation in `scripts/bootstrap-super-admin.ts`
+- [X] T096 Apply PostgreSQL RLS policies to business tables (`warehouses`, `warehouse_locations`, `branches`, `companies`, `orders`, `products`) in `prisma/migrations/20261102000002_business_rls_policies/migration.sql`
+- [X] T097 [P] Add route authorization `beforeLoad` guards to Dashboard route in `src/routes/index.tsx`
+- [X] T098 [P] Add route authorization `beforeLoad` guards to Inventory routes in `src/routes/inventory/index.tsx` and `src/routes/inventory/movements.tsx`
+- [X] T099 [P] Add route authorization `beforeLoad` guards to Restaurant & POS routes in `src/routes/restaurant/pos.tsx`, `menu.tsx`, and `tables.tsx`
+- [X] T100 [P] Add route authorization `beforeLoad` guards to Lookups master data routes in `src/routes/lookups.tsx`
+- [X] T101 Wrap critical mutation operations (stock movements, orders, warehouse changes) with `authorizeOperation()` in `src/modules/inventory/api/inventory.server.ts` and `src/modules/warehouse/api/warehouse.server.ts`
+- [X] T102 Implement bootstrap script for initial Super Admin creation in `scripts/bootstrap-super-admin.ts`
 
 ---
 
@@ -304,9 +304,9 @@
 
 **Purpose**: Execute end-to-end test suite, verify quickstart instructions, and certify production readiness.
 
-- [ ] T103 [P] Execute full authorization and RBAC Vitest suite verifying 100% test pass in `src/test/auth-rbac/`
-- [ ] T104 [P] Verify documentation integrity and quickstart workflows in `specs/003-auth-rbac-system/quickstart.md`
-- [ ] T105 Perform final security verification: confirm no service role keys leak into client assets and verify last Super Admin protection.
+- [X] T103 [P] Execute full authorization and RBAC Vitest suite verifying 100% test pass in `src/test/auth-rbac/`
+- [X] T104 [P] Verify documentation integrity and quickstart workflows in `specs/003-auth-rbac-system/quickstart.md`
+- [X] T105 Perform final security verification: confirm no service role keys leak into client assets and verify last Super Admin protection.
 
 ---
 

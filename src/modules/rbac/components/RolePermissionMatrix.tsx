@@ -1,0 +1,396 @@
+/**
+ * Interactive Role Permission Matrix Component
+ * Feature: 003-auth-rbac-system
+ * @module modules/rbac/components/RolePermissionMatrix
+ */
+
+import React, { useState, useMemo } from 'react'
+import {
+  Shield,
+  Search,
+  Check,
+  RotateCcw,
+  Save,
+  CheckSquare,
+  Square,
+  ChevronDown,
+  ChevronRight,
+  Layers,
+  Lock,
+  Loader2,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import type { RoleEntity } from '../types/rbac.types'
+import type { PermissionCatalogItem } from '../api/permissions.server'
+
+interface RolePermissionMatrixProps {
+  roles: RoleEntity[]
+  permissions: PermissionCatalogItem[]
+  onSave?: (roleId: string, addedIds: string[], removedIds: string[]) => Promise<void>
+  isSaving?: boolean
+}
+
+export function RolePermissionMatrix({
+  roles,
+  permissions,
+  onSave,
+  isSaving,
+}: RolePermissionMatrixProps) {
+  const [selectedRoleId, setSelectedRoleId] = useState<string>(roles[0]?.id || '')
+  const [search, setSearch] = useState('')
+  const [collapsedModules, setCollapsedModules] = useState<Record<string, boolean>>({})
+
+  // Find currently selected role
+  const selectedRole = useMemo(
+    () => roles.find((r) => r.id === selectedRoleId),
+    [roles, selectedRoleId]
+  )
+
+  // Track granted permission IDs for currently selected role
+  const initialGrantedSet = useMemo(() => {
+    if (!selectedRole || !selectedRole.permissions) return new Set<string>()
+    return new Set(selectedRole.permissions.map((p) => p.id))
+  }, [selectedRole])
+
+  const [currentGrantedSet, setCurrentGrantedSet] = useState<Set<string>>(new Set())
+
+  // Sync state when role changes
+  React.useEffect(() => {
+    setCurrentGrantedSet(new Set(initialGrantedSet))
+  }, [initialGrantedSet])
+
+  // Group permissions by module then resource
+  const groupedPermissions = useMemo(() => {
+    const groups: Record<
+      string,
+      {
+        moduleName: string
+        resources: Record<string, PermissionCatalogItem[]>
+      }
+    > = {}
+
+    for (const p of permissions) {
+      if (search) {
+        const matches =
+          p.displayName.toLowerCase().includes(search.toLowerCase()) ||
+          p.key.toLowerCase().includes(search.toLowerCase()) ||
+          p.resource.toLowerCase().includes(search.toLowerCase()) ||
+          p.action.toLowerCase().includes(search.toLowerCase())
+        if (!matches) continue
+      }
+
+      const modKey = p.module?.key || 'other'
+      const modName = p.module?.name || 'General'
+
+      if (!groups[modKey]) {
+        groups[modKey] = { moduleName: modName, resources: {} }
+      }
+
+      if (!groups[modKey].resources[p.resource]) {
+        groups[modKey].resources[p.resource] = []
+      }
+
+      groups[modKey].resources[p.resource].push(p)
+    }
+
+    return groups
+  }, [permissions, search])
+
+  // Calculate changes
+  const { addedIds, removedIds, isDirty } = useMemo(() => {
+    const added: string[] = []
+    const removed: string[] = []
+
+    for (const id of currentGrantedSet) {
+      if (!initialGrantedSet.has(id)) added.push(id)
+    }
+    for (const id of initialGrantedSet) {
+      if (!currentGrantedSet.has(id)) removed.push(id)
+    }
+
+    return {
+      addedIds: added,
+      removedIds: removed,
+      isDirty: added.length > 0 || removed.length > 0,
+    }
+  }, [currentGrantedSet, initialGrantedSet])
+
+  // Toggle single permission
+  const togglePermission = (permId: string) => {
+    setCurrentGrantedSet((prev) => {
+      const next = new Set(prev)
+      if (next.has(permId)) {
+        next.delete(permId)
+      } else {
+        next.add(permId)
+      }
+      return next
+    })
+  }
+
+  // Toggle all permissions in a module
+  const toggleModulePermissions = (modulePerms: PermissionCatalogItem[], selectAll: boolean) => {
+    setCurrentGrantedSet((prev) => {
+      const next = new Set(prev)
+      for (const p of modulePerms) {
+        if (selectAll) {
+          next.add(p.id)
+        } else {
+          next.delete(p.id)
+        }
+      }
+      return next
+    })
+  }
+
+  const toggleModuleCollapse = (modKey: string) => {
+    setCollapsedModules((prev) => ({
+      ...prev,
+      [modKey]: !prev[modKey],
+    }))
+  }
+
+  const handleSave = async () => {
+    if (!selectedRoleId || !onSave) return
+    await onSave(selectedRoleId, addedIds, removedIds)
+  }
+
+  const handleReset = () => {
+    setCurrentGrantedSet(new Set(initialGrantedSet))
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Top Role Selector & Action Toolbar */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 rounded-xl border border-slate-800 bg-[#0f1420] p-4 shadow-xl">
+        <div className="flex items-center gap-3 flex-1 flex-wrap">
+          <div className="space-y-1">
+            <label className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+              Select Role
+            </label>
+            <select
+              value={selectedRoleId}
+              onChange={(e) => setSelectedRoleId(e.target.value)}
+              className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white font-semibold focus:border-amber-400 focus:outline-none min-w-[220px]"
+            >
+              <optgroup label="System Roles">
+                {roles
+                  .filter((r) => r.roleType === 'SYSTEM')
+                  .map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name} {r.isSystemProtected ? '🔒' : ''}
+                    </option>
+                  ))}
+              </optgroup>
+              <optgroup label="Business Roles">
+                {roles
+                  .filter((r) => r.roleType === 'BUSINESS')
+                  .map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+              </optgroup>
+            </select>
+          </div>
+
+          <div className="relative flex-1 max-w-xs mt-5">
+            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+            <Input
+              placeholder="Search matrix permissions..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-8 text-xs border-slate-800 bg-slate-900/80 text-white placeholder:text-slate-500 h-9"
+            />
+          </div>
+        </div>
+
+        {/* Change stats & action buttons */}
+        <div className="flex items-center gap-2.5">
+          {isDirty && (
+            <div className="flex items-center gap-2 font-mono text-xs pr-2">
+              {addedIds.length > 0 && (
+                <span className="text-emerald-400 font-semibold">+{addedIds.length} added</span>
+              )}
+              {removedIds.length > 0 && (
+                <span className="text-red-400 font-semibold">-{removedIds.length} removed</span>
+              )}
+            </div>
+          )}
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleReset}
+            disabled={!isDirty || isSaving}
+            className="border-slate-700 text-slate-300 hover:bg-slate-800 text-xs h-9"
+          >
+            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+            Reset
+          </Button>
+
+          <Button
+            size="sm"
+            onClick={handleSave}
+            disabled={!isDirty || isSaving}
+            className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs h-9 gap-1.5 shadow-md shadow-amber-500/20"
+          >
+            {isSaving ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Saving Matrix...
+              </>
+            ) : (
+              <>
+                <Save className="h-3.5 w-3.5" />
+                Save Changes ({addedIds.length + removedIds.length})
+              </>
+            )}
+          </Button>
+        </div>
+      </div>
+
+      {/* Role Summary Banner */}
+      {selectedRole && (
+        <div className="rounded-lg border border-slate-800 bg-[#111622] p-4 flex items-center justify-between text-xs">
+          <div className="flex items-center gap-3">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400 font-bold border border-amber-500/20">
+              <Shield className="h-4 w-4" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-white text-sm">{selectedRole.name}</span>
+                <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono text-slate-400">
+                  {selectedRole.key}
+                </span>
+                <span className="rounded bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-400 font-semibold">
+                  {selectedRole.roleType}
+                </span>
+                {selectedRole.isSystemProtected && (
+                  <span className="flex items-center gap-1 rounded bg-red-500/10 border border-red-500/30 px-1.5 py-0.5 text-[10px] text-red-400">
+                    <Lock className="h-2.5 w-2.5" />
+                    Protected
+                  </span>
+                )}
+              </div>
+              <p className="text-slate-400 text-[11px] mt-0.5">{selectedRole.description}</p>
+            </div>
+          </div>
+
+          <div className="text-right font-mono">
+            <div className="text-white font-bold">{currentGrantedSet.size} / {permissions.length}</div>
+            <div className="text-[10px] text-slate-500">permissions active</div>
+          </div>
+        </div>
+      )}
+
+      {/* Permission Matrix Grid Grouped by Module */}
+      <div className="space-y-4">
+        {Object.entries(groupedPermissions).map(([modKey, modGroup]) => {
+          const isCollapsed = collapsedModules[modKey]
+          const modulePerms = Object.values(modGroup.resources).flat()
+          const grantedInModule = modulePerms.filter((p) => currentGrantedSet.has(p.id)).length
+          const allSelected = grantedInModule === modulePerms.length && modulePerms.length > 0
+
+          return (
+            <Card key={modKey} className="border-slate-800 bg-[#0f1420] overflow-hidden shadow-lg">
+              <CardHeader className="bg-slate-900/60 border-b border-slate-800 py-3 px-4">
+                <div className="flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => toggleModuleCollapse(modKey)}
+                    className="flex items-center gap-2.5 text-left text-slate-200 hover:text-white transition-colors"
+                  >
+                    {isCollapsed ? (
+                      <ChevronRight className="h-4 w-4 text-slate-400" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4 text-slate-400" />
+                    )}
+                    <span className="font-bold text-sm text-white">{modGroup.moduleName}</span>
+                    <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-mono text-slate-400">
+                      {grantedInModule} of {modulePerms.length}
+                    </span>
+                  </button>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => toggleModulePermissions(modulePerms, !allSelected)}
+                      className="h-7 text-[11px] text-slate-400 hover:text-white"
+                    >
+                      {allSelected ? 'Deselect All' : 'Select All'}
+                    </Button>
+                  </div>
+                </div>
+              </CardHeader>
+
+              {!isCollapsed && (
+                <CardContent className="p-4 space-y-4">
+                  {Object.entries(modGroup.resources).map(([resourceName, resPerms]) => (
+                    <div key={resourceName} className="space-y-2">
+                      <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-400 border-b border-slate-800/80 pb-1">
+                        Resource: {resourceName}
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                        {resPerms.map((perm) => {
+                          const isGranted = currentGrantedSet.has(perm.id)
+
+                          return (
+                            <div
+                              key={perm.id}
+                              onClick={() => togglePermission(perm.id)}
+                              className={`flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer select-none transition-all ${
+                                isGranted
+                                  ? 'border-amber-500/40 bg-amber-500/10 text-white'
+                                  : 'border-slate-800/80 bg-slate-900/30 text-slate-400 hover:border-slate-700'
+                              }`}
+                            >
+                              <div className="mt-0.5">
+                                {isGranted ? (
+                                  <CheckSquare className="h-4 w-4 text-amber-400 shrink-0" />
+                                ) : (
+                                  <Square className="h-4 w-4 text-slate-600 shrink-0" />
+                                )}
+                              </div>
+                              <div className="space-y-0.5 flex-1 min-w-0">
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="font-semibold text-xs text-white truncate">
+                                    {perm.displayName}
+                                  </span>
+                                  {perm.sensitivity !== 'STANDARD' && (
+                                    <span
+                                      className={`rounded px-1 text-[9px] font-bold ${
+                                        perm.sensitivity === 'CRITICAL'
+                                          ? 'bg-red-500/20 text-red-400'
+                                          : perm.sensitivity === 'SENSITIVE'
+                                          ? 'bg-orange-500/20 text-orange-400'
+                                          : 'bg-amber-500/20 text-amber-400'
+                                      }`}
+                                    >
+                                      {perm.sensitivity[0]}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="font-mono text-[10px] text-slate-400 truncate">
+                                  {perm.key}
+                                </div>
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </CardContent>
+              )}
+            </Card>
+          )
+        })}
+      </div>
+    </div>
+  )
+}

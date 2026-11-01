@@ -1,0 +1,242 @@
+/**
+ * Employee List Table Component
+ * Feature: 003-auth-rbac-system
+ * @module modules/employees/components/EmployeeListTable
+ */
+
+import React, { useState } from 'react'
+import { Link } from '@tanstack/react-router'
+import {
+  Users,
+  Search,
+  UserPlus,
+  Shield,
+  Building2,
+  CheckCircle,
+  Clock,
+  Ban,
+  ExternalLink,
+  ChevronRight,
+} from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import type { EmployeeListItem } from '../types/employee.types'
+
+interface EmployeeListTableProps {
+  employees: EmployeeListItem[]
+  isLoading?: boolean
+  onSearchChange?: (query: string) => void
+  onStatusFilterChange?: (status: string) => void
+}
+
+export function EmployeeListTable({
+  employees,
+  isLoading,
+  onSearchChange,
+  onStatusFilterChange,
+}: EmployeeListTableProps) {
+  const [search, setSearch] = useState('')
+
+  const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearch(e.target.value)
+    onSearchChange?.(e.target.value)
+  }
+
+  const renderStatusBadge = (status: string) => {
+    switch (status) {
+      case 'ACTIVE':
+        return (
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-400 border border-emerald-500/20">
+            <CheckCircle className="h-3 w-3" />
+            Active
+          </span>
+        )
+      case 'INVITED':
+        return (
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-400 border border-amber-500/20">
+            <Clock className="h-3 w-3" />
+            Invited
+          </span>
+        )
+      case 'DRAFT':
+        return (
+          <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/10 px-2 py-0.5 text-[11px] font-medium text-slate-400 border border-slate-500/20">
+            Draft
+          </span>
+        )
+      case 'DEACTIVATED':
+      case 'SUSPENDED':
+        return (
+          <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-[11px] font-medium text-red-400 border border-red-500/20">
+            <Ban className="h-3 w-3" />
+            {status}
+          </span>
+        )
+      default:
+        return (
+          <span className="inline-flex items-center rounded-full bg-slate-700 px-2 py-0.5 text-[11px] text-slate-300">
+            {status}
+          </span>
+        )
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Search and Action Bar */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative flex-1 max-w-md">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+          <Input
+            type="search"
+            placeholder="Search employees by name, email, badge..."
+            value={search}
+            onChange={handleSearch}
+            className="pl-9 border-slate-800 bg-[#111622] text-white placeholder:text-slate-500 focus:border-amber-400"
+          />
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Link to={'/employees/invite' as any}>
+            <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold gap-1.5">
+              <UserPlus className="h-4 w-4" />
+              Invite Employee
+            </Button>
+          </Link>
+        </div>
+      </div>
+
+      {/* Employees Table */}
+      <div className="rounded-lg border border-slate-800 bg-[#0f1420] overflow-hidden shadow-xl">
+        <Table>
+          <TableHeader className="bg-slate-900/80 border-b border-slate-800">
+            <TableRow className="border-slate-800 hover:bg-transparent">
+              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                Employee
+              </TableHead>
+              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                Badge
+              </TableHead>
+              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                Branch & Dept
+              </TableHead>
+              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                Status
+              </TableHead>
+              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                Auth Linked
+              </TableHead>
+              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                Roles
+              </TableHead>
+              <TableHead className="text-right text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                Actions
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {employees.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={7} className="h-32 text-center text-slate-500 text-sm">
+                  {isLoading ? 'Loading staff records...' : 'No employees matching your criteria.'}
+                </TableCell>
+              </TableRow>
+            ) : (
+              employees.map((emp) => (
+                <TableRow
+                  key={emp.id}
+                  className="border-slate-800/60 hover:bg-slate-900/50 transition-colors"
+                >
+                  <TableCell className="py-3">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-800 text-amber-400 font-bold text-xs border border-slate-700">
+                        {emp.firstName[0]}
+                        {emp.lastName[0]}
+                      </div>
+                      <div>
+                        <div className="font-medium text-white text-sm">{emp.fullName}</div>
+                        <div className="text-xs text-slate-400">{emp.email}</div>
+                      </div>
+                    </div>
+                  </TableCell>
+
+                  <TableCell className="font-mono text-xs text-slate-300">
+                    {emp.employeeNumber}
+                  </TableCell>
+
+                  <TableCell>
+                    <div className="flex items-center gap-1.5 text-xs text-slate-300">
+                      <Building2 className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                      <span>{emp.primaryBranchName || 'Unassigned'}</span>
+                    </div>
+                    {emp.departmentName && (
+                      <div className="text-[11px] text-slate-500 pl-5">{emp.departmentName}</div>
+                    )}
+                  </TableCell>
+
+                  <TableCell>{renderStatusBadge(emp.status)}</TableCell>
+
+                  <TableCell>
+                    {emp.isAuthLinked ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400 font-medium">
+                        <CheckCircle className="h-3 w-3" />
+                        Linked
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+                        Unlinked
+                      </span>
+                    )}
+                  </TableCell>
+
+                  <TableCell>
+                    <div className="flex flex-wrap gap-1 max-w-[200px]">
+                      {emp.activeRoleNames.length > 0 ? (
+                        emp.activeRoleNames.slice(0, 2).map((role) => (
+                          <span
+                            key={role}
+                            className="inline-block rounded bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 text-[10px] font-medium text-amber-400"
+                          >
+                            {role}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="text-[11px] text-slate-500 italic">No active roles</span>
+                      )}
+                      {emp.activeRoleNames.length > 2 && (
+                        <span className="text-[10px] text-slate-400">
+                          +{emp.activeRoleNames.length - 2}
+                        </span>
+                      )}
+                    </div>
+                  </TableCell>
+
+                  <TableCell className="text-right">
+                    <Link to={`/employees/${emp.id}` as any}>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 text-xs text-slate-300 hover:text-white hover:bg-slate-800"
+                      >
+                        Profile
+                        <ChevronRight className="ml-1 h-3.5 w-3.5" />
+                      </Button>
+                    </Link>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  )
+}

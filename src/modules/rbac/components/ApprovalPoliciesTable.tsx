@@ -1,0 +1,319 @@
+/**
+ * Approval Policies Management Table Component
+ * Feature: 003-auth-rbac-system
+ * @module modules/rbac/components/ApprovalPoliciesTable
+ */
+
+import React, { useState } from 'react'
+import {
+  FileCheck2,
+  Search,
+  Building,
+  Warehouse,
+  Globe,
+  DollarSign,
+  ShieldAlert,
+  ShieldCheck,
+  CheckCircle,
+  XCircle,
+  Plus,
+  Lock,
+  Layers,
+} from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import type { ApprovalPolicyEntity } from '../types/rbac.types'
+import { standardDocumentTypes } from '../schemas/approval.schema'
+
+interface ApprovalPoliciesTableProps {
+  policies: ApprovalPolicyEntity[]
+  onToggleStatus?: (policyId: string, isActive: boolean) => Promise<void>
+  onNewPolicy?: () => void
+  isLoading?: boolean
+}
+
+export function ApprovalPoliciesTable({
+  policies,
+  onToggleStatus,
+  onNewPolicy,
+  isLoading = false,
+}: ApprovalPoliciesTableProps) {
+  const [search, setSearch] = useState('')
+  const [docTypeFilter, setDocTypeFilter] = useState<string>('all')
+  const [statusFilter, setStatusFilter] = useState<string>('all')
+  const [togglingId, setTogglingId] = useState<string | null>(null)
+
+  const filtered = policies.filter((p) => {
+    const matchesDocType = docTypeFilter === 'all' || p.documentType === docTypeFilter
+    const matchesStatus =
+      statusFilter === 'all' ||
+      (statusFilter === 'active' && p.isActive) ||
+      (statusFilter === 'inactive' && !p.isActive)
+
+    const searchLower = search.toLowerCase()
+    const matchesSearch =
+      p.name.toLowerCase().includes(searchLower) ||
+      p.documentType.toLowerCase().includes(searchLower) ||
+      p.requiredPermissionKey.toLowerCase().includes(searchLower) ||
+      (p.description && p.description.toLowerCase().includes(searchLower))
+
+    return matchesDocType && matchesStatus && matchesSearch
+  })
+
+  const handleToggle = async (policy: ApprovalPolicyEntity) => {
+    if (!onToggleStatus) return
+    setTogglingId(policy.id)
+    try {
+      await onToggleStatus(policy.id, !policy.isActive)
+    } finally {
+      setTogglingId(null)
+    }
+  }
+
+  const formatThreshold = (p: ApprovalPolicyEntity) => {
+    const parts: string[] = []
+    if (p.minAmount !== null && p.minAmount !== undefined || p.maxAmount !== null && p.maxAmount !== undefined) {
+      const min = p.minAmount !== null && p.minAmount !== undefined ? `$${p.minAmount.toLocaleString()}` : '$0'
+      const max = p.maxAmount !== null && p.maxAmount !== undefined ? `$${p.maxAmount.toLocaleString()}` : '∞'
+      parts.push(`Amount: ${min} - ${max}`)
+    }
+    if (p.minQuantity !== null && p.minQuantity !== undefined || p.maxQuantity !== null && p.maxQuantity !== undefined) {
+      const minQ = p.minQuantity !== null && p.minQuantity !== undefined ? p.minQuantity : 0
+      const maxQ = p.maxQuantity !== null && p.maxQuantity !== undefined ? p.maxQuantity : '∞'
+      parts.push(`Qty: ${minQ} - ${maxQ}`)
+    }
+
+    if (parts.length === 0) return 'All values (No monetary threshold)'
+    return parts.join(' | ')
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Controls */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-center gap-3 flex-1 flex-wrap">
+          <div className="relative flex-1 min-w-[240px] max-w-md">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            <Input
+              type="search"
+              placeholder="Search by policy name, document type, permission..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 border-slate-800 bg-[#111622] text-white placeholder:text-slate-500 focus:border-amber-400"
+            />
+          </div>
+
+          {/* Doc Type Filter */}
+          <select
+            value={docTypeFilter}
+            onChange={(e) => setDocTypeFilter(e.target.value)}
+            className="rounded-lg border border-slate-800 bg-[#111622] px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400"
+          >
+            <option value="all">All Document Types</option>
+            {standardDocumentTypes.map((dt) => (
+              <option key={dt.value} value={dt.value}>
+                {dt.label}
+              </option>
+            ))}
+          </select>
+
+          {/* Status Filter */}
+          <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 p-0.5 rounded-lg text-xs">
+            <button
+              onClick={() => setStatusFilter('all')}
+              className={`px-3 py-1 rounded font-medium transition-colors ${
+                statusFilter === 'all'
+                  ? 'bg-amber-500 text-slate-950 font-bold'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              All
+            </button>
+            <button
+              onClick={() => setStatusFilter('active')}
+              className={`px-3 py-1 rounded font-medium transition-colors ${
+                statusFilter === 'active'
+                  ? 'bg-amber-500 text-slate-950 font-bold'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Active
+            </button>
+            <button
+              onClick={() => setStatusFilter('inactive')}
+              className={`px-3 py-1 rounded font-medium transition-colors ${
+                statusFilter === 'inactive'
+                  ? 'bg-amber-500 text-slate-950 font-bold'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Inactive
+            </button>
+          </div>
+        </div>
+
+        {onNewPolicy && (
+          <Button
+            onClick={onNewPolicy}
+            className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold gap-2 text-xs h-9"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            New Approval Policy
+          </Button>
+        )}
+      </div>
+
+      {/* Table */}
+      <div className="rounded-xl border border-slate-800 bg-[#111622] overflow-hidden">
+        <Table>
+          <TableHeader className="bg-slate-900/60 border-b border-slate-800">
+            <TableRow className="border-slate-800 hover:bg-transparent">
+              <TableHead className="text-slate-400 font-semibold text-xs py-3">Policy / Document</TableHead>
+              <TableHead className="text-slate-400 font-semibold text-xs py-3">Threshold Criteria</TableHead>
+              <TableHead className="text-slate-400 font-semibold text-xs py-3">Scope Target</TableHead>
+              <TableHead className="text-slate-400 font-semibold text-xs py-3">Required Permission</TableHead>
+              <TableHead className="text-slate-400 font-semibold text-xs py-3">Segregation of Duties</TableHead>
+              <TableHead className="text-slate-400 font-semibold text-xs py-3">Level</TableHead>
+              <TableHead className="text-right text-slate-400 font-semibold text-xs py-3 pr-4">Status / Action</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {isLoading ? (
+              <TableRow>
+                <TableCell colSpan={7} className="text-center py-12 text-slate-500 text-sm">
+                  Loading approval policies...
+                </TableCell>
+              </TableRow>
+            ) : filtered.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={7} className="text-center py-12 text-slate-500 text-sm">
+                  No approval policies match the current filters.
+                </TableCell>
+              </TableRow>
+            ) : (
+              filtered.map((item) => (
+                <TableRow
+                  key={item.id}
+                  className="border-b border-slate-800/60 hover:bg-slate-800/20 transition-colors"
+                >
+                  {/* Name & Doc Type */}
+                  <TableCell className="py-3.5">
+                    <div className="flex items-center gap-2.5">
+                      <div className="h-8 w-8 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center justify-center">
+                        <FileCheck2 className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <div className="font-semibold text-sm text-white">{item.name}</div>
+                        <div className="text-xs text-amber-400/90 font-mono">
+                          {item.documentType}
+                        </div>
+                      </div>
+                    </div>
+                  </TableCell>
+
+                  {/* Threshold Criteria */}
+                  <TableCell className="py-3.5">
+                    <div className="text-xs text-slate-300 font-medium">
+                      {formatThreshold(item)}
+                    </div>
+                  </TableCell>
+
+                  {/* Scope Target */}
+                  <TableCell className="py-3.5">
+                    {item.branchName ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/20">
+                        <Building className="h-2.5 w-2.5" />
+                        {item.branchName}
+                      </span>
+                    ) : item.warehouseName ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded border border-cyan-500/20">
+                        <Warehouse className="h-2.5 w-2.5" />
+                        {item.warehouseName}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[11px] text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded border border-purple-500/20">
+                        <Globe className="h-2.5 w-2.5" />
+                        All Facilities
+                      </span>
+                    )}
+                  </TableCell>
+
+                  {/* Required Permission */}
+                  <TableCell className="py-3.5">
+                    <code className="text-xs font-mono font-bold text-amber-300">
+                      {item.requiredPermissionKey}
+                    </code>
+                  </TableCell>
+
+                  {/* Segregation of Duties */}
+                  <TableCell className="py-3.5">
+                    {item.allowSelfApproval ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
+                        <ShieldAlert className="h-3 w-3" />
+                        Self-Approval Allowed
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                        <ShieldCheck className="h-3 w-3" />
+                        Anti-Self-Approval Enforced
+                      </span>
+                    )}
+                  </TableCell>
+
+                  {/* Level */}
+                  <TableCell className="py-3.5">
+                    <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300">
+                      <Layers className="h-3 w-3 text-slate-400" />
+                      Lvl {item.approvalLevel}
+                    </span>
+                  </TableCell>
+
+                  {/* Actions / Status */}
+                  <TableCell className="text-right py-3.5 pr-4">
+                    {onToggleStatus ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={togglingId === item.id}
+                        onClick={() => handleToggle(item)}
+                        className={`text-xs h-7 px-2.5 gap-1.5 font-bold ${
+                          item.isActive
+                            ? 'text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10'
+                            : 'text-slate-500 hover:text-slate-300 hover:bg-slate-800'
+                        }`}
+                      >
+                        {item.isActive ? (
+                          <>
+                            <CheckCircle className="h-3.5 w-3.5" />
+                            Active
+                          </>
+                        ) : (
+                          <>
+                            <XCircle className="h-3.5 w-3.5" />
+                            Inactive
+                          </>
+                        )}
+                      </Button>
+                    ) : item.isActive ? (
+                      <span className="text-xs text-emerald-400 font-bold">Active</span>
+                    ) : (
+                      <span className="text-xs text-slate-500 font-medium">Inactive</span>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  )
+}

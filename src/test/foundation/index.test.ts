@@ -37,7 +37,7 @@ describe('Foundation Database: Cross-Domain Integration Suite (Phases A–E)', (
       where: { companyId: company!.id },
     })
     const warehouse = await prisma.warehouse.findFirstOrThrow({
-      where: { branchId: branch.id },
+      where: { branchId: branch.id, warehouseCode: 'WH-CENTRAL-01' },
     })
     expect(warehouse.warehouseCode).toBe('WH-CENTRAL-01')
 

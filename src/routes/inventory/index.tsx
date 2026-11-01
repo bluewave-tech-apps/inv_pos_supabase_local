@@ -1,3 +1,4 @@
+import { requirePermission } from '@/modules/rbac/utils/route-guards'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ViewSwitcher, type ViewMode } from '@/components/design-system/ViewSwitcher'
 import AirtableBadge from '@/components/design-system/AirtableBadge'

@@ -32,14 +32,14 @@ NODE_ENV="development"
 Execute Prisma migration and seed the standard Modules, Screens, and Permissions catalog:
 
 ```powershell
-# Generate Prisma Client with new Auth & RBAC models
-pnpm prisma:generate
+# 1. Seed standard Module & Screen catalog
+node --env-file=.env --experimental-strip-types scripts/seed-modules-screens.ts
 
-# Execute migration against local PostgreSQL
-pnpm prisma:migrate
+# 2. Seed 73 standard granular permissions
+node --env-file=.env --experimental-strip-types scripts/seed-permissions.ts
 
-# Seed standard Module, Screen, Permission catalogs and default Business Roles
-node scripts/seed-auth-rbac.js
+# 3. Seed 12 Business and 5 System roles with default permission matrices
+node --env-file=.env --experimental-strip-types scripts/seed-roles-matrix.ts
 ```
 
 ---
@@ -49,14 +49,14 @@ node scripts/seed-auth-rbac.js
 To establish the initial root administrative identity safely:
 
 ```powershell
-node scripts/bootstrap-super-admin.js --email "admin@enterprise.local" --name "Root Admin" --branch "BR-HQ"
+node --env-file=.env --experimental-strip-types scripts/bootstrap-super-admin.ts
 ```
 
 This script:
-1. Provisions a Supabase Auth identity under `auth.users`.
+1. Provisions or links a Supabase Auth identity under `auth.users` (`admin@antigravity.pos`).
 2. Creates an active `Employee` record linked via `auth_user_id`.
 3. Assigns the `super_admin` System Role with `COMPANY` scope.
-4. Marks the assignment as protected so it cannot be accidentally revoked.
+4. Logs an immutable audit event into `security_audit_logs`.
 
 ---
 
@@ -86,18 +86,12 @@ This script:
 ### 5.1 Frontend Route Guarding (TanStack Router)
 
 ```tsx
-import { createFileRoute, redirect } from '@tanstack/react-router'
-import { getMyAuthorizationServerFn } from '@/modules/auth/api/auth.server'
+import { createFileRoute } from '@tanstack/react-router'
+import { requirePermission } from '@/modules/rbac/utils/route-guards'
 
 export const Route = createFileRoute('/inventory/adjustments')({
   beforeLoad: async () => {
-    const auth = await getMyAuthorizationServerFn()
-    if (!auth.isAuthenticated) {
-      throw redirect({ to: '/auth/login' })
-    }
-    if (!auth.permissions.includes('inventory.adjustment.view')) {
-      throw redirect({ to: '/unauthorized' })
-    }
+    await requirePermission('inventory.adjustments.create', '/inventory/adjustments')
   },
   component: InventoryAdjustmentsPage,
 })
