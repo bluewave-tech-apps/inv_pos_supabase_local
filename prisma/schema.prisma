@@ -1,0 +1,298 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// -------------------------------------------------------------
+// EVENT-DRIVEN ARCHITECTURE (EDA) - TRANSACTIONAL OUTBOX
+// -------------------------------------------------------------
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  PUBLISHED
+  FAILED
+}
+
+model EventOutbox {
+  id            String       @id @default(uuid())
+  eventType     String
+  aggregateType String
+  aggregateId   String
+  payload       Json
+  status        OutboxStatus @default(PENDING)
+  retryCount    Int          @default(0)
+  error         String?
+  publishedAt   DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@index([status, createdAt])
+  @@index([eventType])
+  @@index([aggregateId])
+  @@map("event_outbox")
+}
+
+// -------------------------------------------------------------
+// AUTH & RBAC (ROLE-BASED ACCESS CONTROL)
+// -------------------------------------------------------------
+model User {
+  id             String          @id @default(uuid())
+  email          String          @unique
+  fullName       String?
+  avatarUrl      String?
+  isActive       Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  userRoles      UserRole[]
+  stockMovements StockMovement[]
+  orders         Order[]
+  calendarEvents CalendarEvent[]
+
+  @@map("users")
+}
+
+model Role {
+  id              String           @id @default(uuid())
+  name            String           @unique
+  description     String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id              String           @id @default(uuid())
+  action          String           // CREATE, READ, UPDATE, DELETE, MANAGE
+  subject         String           // INVENTORY, ORDERS, TABLES, USERS, REPORTS, EVENTS
+  description     String?
+  createdAt       DateTime         @default(now())
+
+  rolePermissions RolePermission[]
+
+  @@unique([action, subject])
+  @@map("permissions")
+}
+
+model UserRole {
+  id        String   @id @default(uuid())
+  userId    String
+  roleId    String
+  assignedAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  id           String     @id @default(uuid())
+  roleId       String
+  permissionId String
+  grantedAt    DateTime   @default(now())
+
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+// -------------------------------------------------------------
+// STORE / LOCATION
+// -------------------------------------------------------------
+model Store {
+  id          String            @id @default(uuid())
+  name        String
+  code        String            @unique
+  address     String?
+  phone       String?
+  isActive    Boolean           @default(true)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  products    Product[]
+  tables      RestaurantTable[]
+  orders      Order[]
+  events      CalendarEvent[]
+
+  @@map("stores")
+}
+
+// -------------------------------------------------------------
+// INVENTORY MODULE
+// -------------------------------------------------------------
+enum StockMovementType {
+  INBOUND
+  OUTBOUND
+  ADJUSTMENT
+  RETURN
+}
+
+model Product {
+  id                String            @id @default(uuid())
+  storeId           String
+  name              String
+  sku               String            @unique
+  barcode           String?           @unique
+  description       String?
+  category          String            @default("General")
+  price             Decimal           @db.Decimal(10, 2)
+  costPrice         Decimal           @db.Decimal(10, 2)
+  stockQuantity     Int               @default(0)
+  minStockThreshold Int               @default(5)
+  isActive          Boolean           @default(true)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  store             Store             @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  stockMovements    StockMovement[]
+  orderItems        OrderItem[]
+
+  @@index([storeId])
+  @@index([category])
+  @@map("products")
+}
+
+model StockMovement {
+  id            String            @id @default(uuid())
+  productId     String
+  type          StockMovementType
+  quantity      Int
+  previousStock Int
+  newStock      Int
+  reference     String?
+  notes         String?
+  createdById   String?
+  createdAt     DateTime          @default(now())
+
+  product       Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdBy     User?             @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([productId])
+  @@index([type])
+  @@map("stock_movements")
+}
+
+// -------------------------------------------------------------
+// RESTAURANT & POS MODULE
+// -------------------------------------------------------------
+enum TableStatus {
+  AVAILABLE
+  OCCUPIED
+  RESERVED
+  CLEANING
+}
+
+enum OrderStatus {
+  PENDING
+  PREPARING
+  READY
+  SERVED
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+  REFUNDED
+}
+
+model RestaurantTable {
+  id           String      @id @default(uuid())
+  storeId      String
+  tableNumber  String
+  capacity     Int         @default(4)
+  status       TableStatus @default(AVAILABLE)
+  locationZone String      @default("Main Dining")
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  store        Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  orders       Order[]
+
+  @@unique([storeId, tableNumber])
+  @@map("restaurant_tables")
+}
+
+model Order {
+  id            String        @id @default(uuid())
+  storeId       String
+  tableId       String?
+  orderNumber   String        @unique
+  status        OrderStatus   @default(PENDING)
+  paymentStatus PaymentStatus @default(UNPAID)
+  totalAmount   Decimal       @default(0.00) @db.Decimal(10, 2)
+  createdById   String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  store         Store            @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  table         RestaurantTable? @relation(fields: [tableId], references: [id], onDelete: SetNull)
+  createdBy     User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  items         OrderItem[]
+
+  @@index([storeId])
+  @@index([status])
+  @@map("orders")
+}
+
+model OrderItem {
+  id        String   @id @default(uuid())
+  orderId   String
+  productId String
+  quantity  Int      @default(1)
+  unitPrice Decimal  @db.Decimal(10, 2)
+  subtotal  Decimal  @db.Decimal(10, 2)
+  notes     String?
+
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@map("order_items")
+}
+
+// -------------------------------------------------------------
+// CALENDAR EVENTS & MEETINGS MODULE
+// -------------------------------------------------------------
+enum CalendarEventType {
+  MEETING
+  STAFF_SHIFT
+  RESERVATION
+  MAINTENANCE
+  OTHER
+}
+
+model CalendarEvent {
+  id          String            @id @default(uuid())
+  storeId     String
+  title       String
+  description String?
+  start       DateTime
+  end         DateTime
+  allDay      Boolean           @default(false)
+  eventType   CalendarEventType @default(MEETING)
+  status      String            @default("CONFIRMED")
+  createdById String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  store       Store             @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  createdBy   User?             @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([storeId])
+  @@index([start, end])
+  @@map("calendar_events")
+}

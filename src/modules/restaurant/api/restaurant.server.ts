@@ -1,0 +1,145 @@
+import { createServerFn } from '@tanstack/react-start'
+import { prisma } from '@/lib/db/prisma'
+import { stageEventInOutbox } from '@/lib/events/outbox'
+import {
+  createOrderSchema,
+  updateOrderStatusSchema,
+  updateTableStatusSchema,
+} from '../schemas/restaurant.schema'
+import { RestaurantTableEntity, POSOrderEntity } from '../types/restaurant.types'
+
+/**
+ * Server function: Fetch dining tables
+ */
+export const getTablesServerFn = createServerFn({ method: 'GET' })
+  .handler(async (): Promise<RestaurantTableEntity[]> => {
+    const tables = await prisma.restaurantTable.findMany({
+      orderBy: { tableNumber: 'asc' },
+    })
+
+    return tables.map((t) => ({
+      id: t.id,
+      tableNumber: t.tableNumber,
+      capacity: t.capacity,
+      status: t.status as RestaurantTableEntity['status'],
+      locationZone: t.locationZone,
+    }))
+  })
+
+/**
+ * Server function: Fetch active orders for POS & Kitchen Display
+ */
+export const getActiveOrdersServerFn = createServerFn({ method: 'GET' })
+  .handler(async (): Promise<POSOrderEntity[]> => {
+    const orders = await prisma.order.findMany({
+      where: {
+        status: { in: ['PENDING', 'PREPARING', 'READY', 'SERVED'] },
+      },
+      include: {
+        items: {
+          include: { product: true },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    })
+
+    return orders.map((o) => ({
+      id: o.id,
+      orderNumber: o.orderNumber,
+      tableId: o.tableId,
+      status: o.status as POSOrderEntity['status'],
+      paymentStatus: o.paymentStatus as POSOrderEntity['paymentStatus'],
+      totalAmount: Number(o.totalAmount),
+      createdAt: o.createdAt.toISOString(),
+      items: o.items.map((i) => ({
+        productId: i.productId,
+        name: i.product.name,
+        quantity: i.quantity,
+        unitPrice: Number(i.unitPrice),
+        subtotal: Number(i.subtotal),
+      })),
+    }))
+  })
+
+/**
+ * Server function: Place new order and stage EDA Outbox event
+ */
+export const placeOrderServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => createOrderSchema.parse(data))
+  .handler(async ({ data }) => {
+    return prisma.$transaction(async (tx) => {
+      let store = await tx.store.findFirst()
+      if (!store) {
+        store = await tx.store.create({
+          data: { name: 'Main Diner', code: 'STORE-01' },
+        })
+      }
+
+      const orderNumber = `ORD-${Date.now().toString().slice(-6)}`
+
+      const order = await tx.order.create({
+        data: {
+          storeId: store.id,
+          tableId: data.tableId,
+          orderNumber,
+          totalAmount: data.totalAmount,
+          status: 'PENDING',
+          paymentStatus: 'PAID',
+          items: {
+            create: data.items.map((item) => ({
+              productId: item.productId,
+              quantity: item.quantity,
+              unitPrice: item.unitPrice,
+              subtotal: item.unitPrice * item.quantity,
+              notes: item.notes,
+            })),
+          },
+        },
+      })
+
+      // Stage Transactional Outbox Event for EDA
+      await stageEventInOutbox(
+        {
+          id: crypto.randomUUID(),
+          eventType: 'order.placed',
+          aggregateType: 'Order',
+          aggregateId: order.id,
+          timestamp: new Date().toISOString(),
+          payload: {
+            orderId: order.id,
+            orderNumber: order.orderNumber,
+            storeId: store.id,
+            tableId: order.tableId,
+            totalAmount: Number(order.totalAmount),
+            itemCount: data.items.length,
+          },
+        },
+        tx,
+      )
+
+      return {
+        success: true,
+        order: {
+          id: order.id,
+          orderNumber: order.orderNumber,
+          totalAmount: Number(order.totalAmount),
+          status: order.status,
+        },
+      }
+    })
+  })
+
+/**
+ * Server function: Update table status
+ */
+export const updateTableStatusServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => updateTableStatusSchema.parse(data))
+  .handler(async ({ data }) => {
+    const updated = await prisma.restaurantTable.update({
+      where: { id: data.tableId },
+      data: { status: data.status },
+    })
+
+    return { success: true, table: updated }
+  })

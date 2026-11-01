@@ -1,0 +1,54 @@
+/* FullCalendar Theme Overrides for ClickHouse + Airtable */
+
+.fc {
+  font-family: inherit;
+  --fc-border-color: #222d42;
+  --fc-button-bg-color: #1e2638;
+  --fc-button-border-color: #222d42;
+  --fc-button-text-color: #f8fafc;
+  --fc-button-hover-bg-color: #28334c;
+  --fc-button-hover-border-color: #3b4b6f;
+  --fc-button-active-bg-color: #facc15;
+  --fc-button-active-border-color: #facc15;
+  --fc-event-bg-color: #2563eb;
+  --fc-event-border-color: #1d4ed8;
+  --fc-today-bg-color: rgba(250, 204, 21, 0.08);
+}
+
+.fc .fc-toolbar-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.fc .fc-button {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border-radius: 0.375rem;
+  transition: all 0.15s ease-in-out;
+}
+
+.fc .fc-button-primary:not(:disabled).fc-button-active,
+.fc .fc-button-primary:not(:disabled):active {
+  background-color: #facc15 !important;
+  color: #0b0e14 !important;
+  border-color: #facc15 !important;
+}
+
+.fc-theme-standard th {
+  padding: 0.5rem 0;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #94a3b8;
+  background-color: rgba(30, 38, 56, 0.5);
+}
+
+.fc-event {
+  border-radius: 0.25rem;
+  padding: 2px 4px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+}

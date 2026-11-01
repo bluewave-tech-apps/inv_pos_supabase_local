@@ -1,0 +1,42 @@
+# Node dependencies
+node_modules/
+.pnpm-store/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Build artifacts
+dist/
+build/
+.output/
+.vinxi/
+.tanstack/
+
+# Generated files
+src/routeTree.gen.ts
+
+# Prisma generated
+prisma/generated/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.vscode/*
+!.vscode/extensions.json
+.idea/
+design-md/
+.agents/
+.aider-desk/

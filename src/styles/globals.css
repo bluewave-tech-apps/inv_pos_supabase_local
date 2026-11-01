@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f8fafc;
+  --foreground: #090d16;
+  --card: #ffffff;
+  --card-foreground: #090d16;
+  --popover: #ffffff;
+  --popover-foreground: #090d16;
+  --primary: #f59e0b; /* ClickHouse Amber/Yellow */
+  --primary-foreground: #1c1917;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #334155;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #facc15;
+  --accent-foreground: #1c1917;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #f59e0b;
+  --radius: 0.375rem;
+
+  /* Airtable Semantic Color Badges */
+  --airtable-blue-bg: #e0f2fe;
+  --airtable-blue-text: #0369a1;
+  --airtable-teal-bg: #ccfbf1;
+  --airtable-teal-text: #0f766e;
+  --airtable-purple-bg: #f3e8ff;
+  --airtable-purple-text: #7e22ce;
+  --airtable-amber-bg: #fef3c7;
+  --airtable-amber-text: #b45309;
+  --airtable-rose-bg: #ffe4e6;
+  --airtable-rose-text: #be123c;
+  --airtable-emerald-bg: #d1fae5;
+  --airtable-emerald-text: #047857;
+}
+
+.dark {
+  --background: #0b0e14; /* ClickHouse deep telemetry background */
+  --foreground: #f8fafc;
+  --card: #111622; /* ClickHouse deep card */
+  --card-foreground: #f8fafc;
+  --popover: #111622;
+  --popover-foreground: #f8fafc;
+  --primary: #facc15; /* ClickHouse Yellow #FACC15 */
+  --primary-foreground: #111622;
+  --secondary: #1e2638;
+  --secondary-foreground: #cbd5e1;
+  --muted: #1e2638;
+  --muted-foreground: #94a3b8;
+  --accent: #facc15;
+  --accent-foreground: #111622;
+  --destructive: #dc2626;
+  --destructive-foreground: #f8fafc;
+  --border: #222d42;
+  --input: #222d42;
+  --ring: #facc15;
+
+  /* Airtable Dark Semantic Badges */
+  --airtable-blue-bg: #0c4a6e;
+  --airtable-blue-text: #7dd3fc;
+  --airtable-teal-bg: #134e4a;
+  --airtable-teal-text: #5eead4;
+  --airtable-purple-bg: #581c87;
+  --airtable-purple-text: #d8b4fe;
+  --airtable-amber-bg: #78350f;
+  --airtable-amber-text: #fde68a;
+  --airtable-rose-bg: #881337;
+  --airtable-rose-text: #fecdd3;
+  --airtable-emerald-bg: #064e3b;
+  --airtable-emerald-text: #6ee7b7;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-feature-settings: "rlig" 1, "calt" 1;
+}
+
+/* Monospace telemetry styles for inventory, POS numbers and SKUs */
+.font-mono-numbers {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-variant-numeric: tabular-nums;
+}
