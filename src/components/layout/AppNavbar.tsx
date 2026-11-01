@@ -31,22 +31,30 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTheme, type ThemeMode } from '@/lib/theme/useTheme'
 import { useLanguage } from '@/lib/i18n/useLanguage'
+import { useUIStore } from '@/stores/ui.store'
 
 interface AppNavbarProps {
-  isSidebarCollapsed: boolean
-  isMobileSidebarOpen: boolean
-  onToggleSidebarCollapse: () => void
-  onToggleMobileSidebar: () => void
-  onOpenCommandSearch: () => void
+  isSidebarCollapsed?: boolean
+  isMobileSidebarOpen?: boolean
+  onToggleSidebarCollapse?: () => void
+  onToggleMobileSidebar?: () => void
+  onOpenCommandSearch?: () => void
 }
 
 export function AppNavbar({
-  isSidebarCollapsed,
-  isMobileSidebarOpen,
-  onToggleSidebarCollapse,
-  onToggleMobileSidebar,
-  onOpenCommandSearch,
-}: AppNavbarProps) {
+  isSidebarCollapsed: propIsSidebarCollapsed,
+  isMobileSidebarOpen: propIsMobileSidebarOpen,
+  onToggleSidebarCollapse: propOnToggleSidebarCollapse,
+  onToggleMobileSidebar: propOnToggleMobileSidebar,
+  onOpenCommandSearch: propOnOpenCommandSearch,
+}: AppNavbarProps = {}) {
+  const uiStore = useUIStore()
+  const isSidebarCollapsed = propIsSidebarCollapsed ?? uiStore.isSidebarCollapsed
+  const isMobileSidebarOpen = propIsMobileSidebarOpen ?? uiStore.isMobileSidebarOpen
+  const onToggleSidebarCollapse = propOnToggleSidebarCollapse ?? uiStore.toggleSidebarCollapse
+  const onToggleMobileSidebar = propOnToggleMobileSidebar ?? uiStore.toggleMobileSidebar
+  const onOpenCommandSearch = propOnOpenCommandSearch ?? (() => uiStore.setCommandSearchOpen(true))
+
   const { t } = useTranslation()
   const navigate = useNavigate()
   const routerState = useRouterState()

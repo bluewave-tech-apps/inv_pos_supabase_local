@@ -26,12 +26,13 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useLanguage } from '@/lib/i18n/useLanguage'
 import { cn } from '@/lib/utils'
+import { useUIStore } from '@/stores/ui.store'
 
 interface AppSidebarProps {
-  isCollapsed: boolean
-  isMobileOpen: boolean
-  onToggleCollapse: () => void
-  onCloseMobile: () => void
+  isCollapsed?: boolean
+  isMobileOpen?: boolean
+  onToggleCollapse?: () => void
+  onCloseMobile?: () => void
 }
 
 interface NavItem {
@@ -47,11 +48,17 @@ interface NavSection {
 }
 
 export function AppSidebar({
-  isCollapsed,
-  isMobileOpen,
-  onToggleCollapse,
-  onCloseMobile,
-}: AppSidebarProps) {
+  isCollapsed: propIsCollapsed,
+  isMobileOpen: propIsMobileOpen,
+  onToggleCollapse: propOnToggleCollapse,
+  onCloseMobile: propOnCloseMobile,
+}: AppSidebarProps = {}) {
+  const uiStore = useUIStore()
+  const isCollapsed = propIsCollapsed ?? uiStore.isSidebarCollapsed
+  const isMobileOpen = propIsMobileOpen ?? uiStore.isMobileSidebarOpen
+  const onToggleCollapse = propOnToggleCollapse ?? uiStore.toggleSidebarCollapse
+  const onCloseMobile = propOnCloseMobile ?? (() => uiStore.setMobileSidebarOpen(false))
+
   const { t } = useTranslation()
   const { isRtl } = useLanguage()
   const routerState = useRouterState()

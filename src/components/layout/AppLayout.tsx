@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React from 'react'
 import { Outlet } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
@@ -7,38 +7,21 @@ import { AppSidebar } from './AppSidebar'
 import { AppNavbar } from './AppNavbar'
 import { CommandSearchDialog } from './CommandSearchDialog'
 import { useLanguage } from '@/lib/i18n/useLanguage'
+import { useUIStore } from '@/stores/ui.store'
 
 export function AppLayout() {
   const { t } = useTranslation()
   const { isRtl } = useLanguage()
 
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
-  const [isCommandSearchOpen, setIsCommandSearchOpen] = useState(false)
-
-  // Load saved sidebar state from localStorage
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('app_sidebar_collapsed')
-      if (saved !== null) {
-        setIsSidebarCollapsed(saved === 'true')
-      }
-    }
-  }, [])
-
-  const handleToggleSidebarCollapse = () => {
-    setIsSidebarCollapsed((prev) => {
-      const next = !prev
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('app_sidebar_collapsed', String(next))
-      }
-      return next
-    })
-  }
-
-  const handleToggleMobileSidebar = () => {
-    setIsMobileSidebarOpen((prev) => !prev)
-  }
+  const {
+    isSidebarCollapsed,
+    isMobileSidebarOpen,
+    isCommandSearchOpen,
+    toggleSidebarCollapse,
+    setMobileSidebarOpen,
+    toggleMobileSidebar,
+    setCommandSearchOpen,
+  } = useUIStore()
 
   return (
     <div className="flex min-h-screen w-full bg-slate-50 text-slate-900 dark:bg-[#0b0e14] dark:text-slate-100 font-sans antialiased selection:bg-amber-400 selection:text-slate-950 transition-colors duration-200">
@@ -46,8 +29,8 @@ export function AppLayout() {
       <AppSidebar
         isCollapsed={isSidebarCollapsed}
         isMobileOpen={isMobileSidebarOpen}
-        onToggleCollapse={handleToggleSidebarCollapse}
-        onCloseMobile={() => setIsMobileSidebarOpen(false)}
+        onToggleCollapse={toggleSidebarCollapse}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
       />
 
       {/* Main Content Area */}
@@ -56,15 +39,15 @@ export function AppLayout() {
         <AppNavbar
           isSidebarCollapsed={isSidebarCollapsed}
           isMobileSidebarOpen={isMobileSidebarOpen}
-          onToggleSidebarCollapse={handleToggleSidebarCollapse}
-          onToggleMobileSidebar={handleToggleMobileSidebar}
-          onOpenCommandSearch={() => setIsCommandSearchOpen(true)}
+          onToggleSidebarCollapse={toggleSidebarCollapse}
+          onToggleMobileSidebar={toggleMobileSidebar}
+          onOpenCommandSearch={() => setCommandSearchOpen(true)}
         />
 
         {/* Global Command Palette Search Dialog */}
         <CommandSearchDialog
           open={isCommandSearchOpen}
-          onOpenChange={setIsCommandSearchOpen}
+          onOpenChange={setCommandSearchOpen}
         />
 
         {/* Telemetry Status Strip */}

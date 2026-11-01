@@ -59,3 +59,4 @@ export const useTheme = create<ThemeState>((set, get) => ({
     mediaQuery.addEventListener('change', handleMediaChange)
   },
 }))
+

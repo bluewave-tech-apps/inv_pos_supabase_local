@@ -1,6 +1,5 @@
-import { useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ViewSwitcher, ViewMode } from '@/components/design-system/ViewSwitcher'
+import { ViewSwitcher, type ViewMode } from '@/components/design-system/ViewSwitcher'
 import AirtableBadge from '@/components/design-system/AirtableBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,7 +11,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Plus, Search, Filter, ArrowUpDown, Package } from 'lucide-react'
+import { Plus, Search, Filter, ArrowUpDown, Package, X } from 'lucide-react'
+import { useInventoryViewStore } from '@/modules/inventory/stores/inventory-view.store'
 
 export const Route = createFileRoute('/inventory/')({
   component: InventoryPage,
@@ -71,8 +71,24 @@ const starterInventory = [
 ]
 
 function InventoryPage() {
-  const [view, setView] = useState<ViewMode>('table')
-  const [searchQuery, setSearchQuery] = useState('')
+  const viewMode = useInventoryViewStore((s) => s.viewMode)
+  const searchQuery = useInventoryViewStore((s) => s.searchQuery)
+  const sortOrder = useInventoryViewStore((s) => s.sortOrder)
+  const setViewMode = useInventoryViewStore((s) => s.setViewMode)
+  const setSearchQuery = useInventoryViewStore((s) => s.setSearchQuery)
+  const toggleSortOrder = useInventoryViewStore((s) => s.toggleSortOrder)
+  const resetFilters = useInventoryViewStore((s) => s.resetFilters)
+
+  const filteredInventory = starterInventory.filter((item) => {
+    if (!searchQuery) return true
+    const q = searchQuery.toLowerCase().trim()
+    return (
+      item.name.toLowerCase().includes(q) ||
+      item.sku.toLowerCase().includes(q) ||
+      item.barcode.includes(q) ||
+      item.category.toLowerCase().includes(q)
+    )
+  })
 
   return (
     <div className="space-y-4">
@@ -84,7 +100,7 @@ function InventoryPage() {
               Inventory &amp; Stock Catalog
             </h1>
             <AirtableBadge variant="purple" dot={false}>
-              324 SKUs
+              {starterInventory.length} SKUs
             </AirtableBadge>
           </div>
           <p className="text-xs text-slate-400">
@@ -123,20 +139,35 @@ function InventoryPage() {
               placeholder="Filter by SKU, name, barcode..."
               className="pl-8 h-7 text-xs bg-[#0b0e14]"
             />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2 top-2 text-slate-400 hover:text-white"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            )}
           </div>
-          <button className="flex items-center gap-1 rounded border border-[#222d42] px-2.5 py-1 text-xs text-slate-400 hover:bg-[#1a2334]">
-            <Filter className="h-3 w-3" />
-            Filter
-          </button>
-          <button className="flex items-center gap-1 rounded border border-[#222d42] px-2.5 py-1 text-xs text-slate-400 hover:bg-[#1a2334]">
+          <button
+            onClick={toggleSortOrder}
+            className="flex items-center gap-1 rounded border border-[#222d42] px-2.5 py-1 text-xs text-slate-400 hover:bg-[#1a2334] transition-colors"
+          >
             <ArrowUpDown className="h-3 w-3" />
-            Sort
+            Sort ({sortOrder.toUpperCase()})
           </button>
+          {searchQuery && (
+            <button
+              onClick={resetFilters}
+              className="text-xs text-amber-400 hover:underline px-1"
+            >
+              Reset
+            </button>
+          )}
         </div>
 
         <ViewSwitcher
-          currentView={view}
-          onViewChange={setView}
+          currentView={viewMode}
+          onViewChange={(mode) => setViewMode(mode as ViewMode)}
           availableViews={['table', 'grid', 'list']}
         />
       </div>
@@ -155,36 +186,44 @@ function InventoryPage() {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {starterInventory.map((item) => (
-            <TableRow key={item.id} className="cursor-pointer">
-              <TableCell className="font-mono text-amber-400 font-medium">
-                {item.sku}
-              </TableCell>
-              <TableCell className="font-medium text-white flex items-center gap-2">
-                <Package className="h-3.5 w-3.5 text-slate-500" />
-                {item.name}
-              </TableCell>
-              <TableCell>
-                <AirtableBadge variant="slate" dot={false}>
-                  {item.category}
-                </AirtableBadge>
-              </TableCell>
-              <TableCell className="text-right font-mono-numbers text-slate-200">
-                {item.price}
-              </TableCell>
-              <TableCell className="text-right font-mono-numbers font-bold text-white">
-                {item.stock}
-              </TableCell>
-              <TableCell className="text-right font-mono-numbers text-slate-400">
-                {item.minThreshold}
-              </TableCell>
-              <TableCell className="text-center">
-                <AirtableBadge variant={item.badgeVariant} dot={true}>
-                  {item.status.replace(/_/g, ' ')}
-                </AirtableBadge>
+          {filteredInventory.length === 0 ? (
+            <TableRow>
+              <TableCell colSpan={7} className="text-center py-8 text-xs text-slate-500">
+                No inventory items match filter &ldquo;{searchQuery}&rdquo;.
               </TableCell>
             </TableRow>
-          ))}
+          ) : (
+            filteredInventory.map((item) => (
+              <TableRow key={item.id} className="cursor-pointer">
+                <TableCell className="font-mono text-amber-400 font-medium">
+                  {item.sku}
+                </TableCell>
+                <TableCell className="font-medium text-white flex items-center gap-2">
+                  <Package className="h-3.5 w-3.5 text-slate-500" />
+                  {item.name}
+                </TableCell>
+                <TableCell>
+                  <AirtableBadge variant="slate" dot={false}>
+                    {item.category}
+                  </AirtableBadge>
+                </TableCell>
+                <TableCell className="text-right font-mono-numbers text-slate-200">
+                  {item.price}
+                </TableCell>
+                <TableCell className="text-right font-mono-numbers font-bold text-white">
+                  {item.stock}
+                </TableCell>
+                <TableCell className="text-right font-mono-numbers text-slate-400">
+                  {item.minThreshold}
+                </TableCell>
+                <TableCell className="text-center">
+                  <AirtableBadge variant={item.badgeVariant} dot={true}>
+                    {item.status.replace(/_/g, ' ')}
+                  </AirtableBadge>
+                </TableCell>
+              </TableRow>
+            ))
+          )}
         </TableBody>
       </Table>
     </div>

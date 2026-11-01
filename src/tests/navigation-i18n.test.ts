@@ -47,3 +47,4 @@ describe('Theme State Management', () => {
     expect(useTheme.getState().theme).toBe('system')
   })
 })
+
