@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { useUIStore } from '@/stores/ui.store'
+import { useTheme } from '@/lib/theme/useTheme'
 
 describe('UI Store (useUIStore)', () => {
   beforeEach(() => {
+    useUIStore.getState().resetLayoutConfig()
     useUIStore.setState({
       isSidebarCollapsed: false,
       isMobileSidebarOpen: false,
@@ -15,6 +17,10 @@ describe('UI Store (useUIStore)', () => {
     expect(state.isSidebarCollapsed).toBe(false)
     expect(state.isMobileSidebarOpen).toBe(false)
     expect(state.isCommandSearchOpen).toBe(false)
+    expect(state.theme).toBe('dark')
+    expect(state.resolvedTheme).toBe('dark')
+    expect(state.layoutDensity).toBe('comfortable')
+    expect(state.contentWidth).toBe('contained')
   })
 
   it('should toggle sidebar collapse state', () => {
@@ -46,5 +52,72 @@ describe('UI Store (useUIStore)', () => {
 
     useUIStore.getState().setCommandSearchOpen(false)
     expect(useUIStore.getState().isCommandSearchOpen).toBe(false)
+  })
+
+  it('should toggle theme modes and update resolvedTheme & document attributes', () => {
+    // Switch to light
+    useUIStore.getState().setTheme('light')
+    expect(useUIStore.getState().theme).toBe('light')
+    expect(useUIStore.getState().resolvedTheme).toBe('light')
+    if (typeof document !== 'undefined') {
+      expect(document.documentElement.classList.contains('dark')).toBe(false)
+      expect(document.documentElement.getAttribute('data-theme')).toBe('light')
+    }
+
+    // Switch to dark
+    useUIStore.getState().setTheme('dark')
+    expect(useUIStore.getState().theme).toBe('dark')
+    expect(useUIStore.getState().resolvedTheme).toBe('dark')
+    if (typeof document !== 'undefined') {
+      expect(document.documentElement.classList.contains('dark')).toBe(true)
+      expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+    }
+
+    // Switch to system
+    useUIStore.getState().setTheme('system')
+    expect(useUIStore.getState().theme).toBe('system')
+    expect(['light', 'dark']).toContain(useUIStore.getState().resolvedTheme)
+  })
+
+  it('should change layout density and content width correctly', () => {
+    useUIStore.getState().setLayoutDensity('compact')
+    expect(useUIStore.getState().layoutDensity).toBe('compact')
+
+    useUIStore.getState().setLayoutDensity('comfortable')
+    expect(useUIStore.getState().layoutDensity).toBe('comfortable')
+
+    useUIStore.getState().setContentWidth('full')
+    expect(useUIStore.getState().contentWidth).toBe('full')
+
+    useUIStore.getState().setContentWidth('contained')
+    expect(useUIStore.getState().contentWidth).toBe('contained')
+  })
+
+  it('should reset layout and theme configuration back to defaults', () => {
+    useUIStore.getState().setTheme('light')
+    useUIStore.getState().setLayoutDensity('compact')
+    useUIStore.getState().setContentWidth('full')
+    useUIStore.getState().setSidebarCollapsed(true)
+
+    useUIStore.getState().resetLayoutConfig()
+
+    const state = useUIStore.getState()
+    expect(state.theme).toBe('dark')
+    expect(state.resolvedTheme).toBe('dark')
+    expect(state.layoutDensity).toBe('comfortable')
+    expect(state.contentWidth).toBe('contained')
+    expect(state.isSidebarCollapsed).toBe(false)
+  })
+
+  it('should maintain backward compatibility via useTheme adapter', () => {
+    const themeStore = useTheme.getState()
+
+    themeStore.setTheme('light')
+    expect(useTheme.getState().theme).toBe('light')
+    expect(useUIStore.getState().theme).toBe('light')
+
+    themeStore.setTheme('dark')
+    expect(useTheme.getState().theme).toBe('dark')
+    expect(useUIStore.getState().theme).toBe('dark')
   })
 })

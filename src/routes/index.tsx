@@ -169,7 +169,7 @@ function DashboardPage() {
       {/* Module Navigation Grid */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold tracking-tight text-white uppercase tracking-wider text-slate-300">
+          <h2 className="text-sm font-bold tracking-wider uppercase text-slate-700 dark:text-slate-300">
             Platform Modules
           </h2>
           <span className="text-xs text-slate-500 font-mono">
@@ -185,13 +185,13 @@ function DashboardPage() {
               transition={{ duration: 0.15 }}
             >
               <Link to={mod.href} className="block h-full">
-                <Card className="h-full border-[#222d42] bg-[#111622] transition-colors hover:border-amber-400/50 hover:bg-[#151c2b]">
+                <Card className="h-full transition-colors hover:border-amber-400/50 hover:bg-slate-50/80 dark:hover:bg-[#151c2b]">
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <div className="flex items-center gap-2.5">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-md border border-[#222d42] bg-[#0b0e14]">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 dark:border-[#222d42] bg-slate-100 dark:bg-[#0b0e14]">
                         {mod.icon}
                       </div>
-                      <CardTitle className="text-sm font-bold text-white">
+                      <CardTitle className="text-sm font-bold text-slate-900 dark:text-white">
                         {mod.title}
                       </CardTitle>
                     </div>
@@ -200,10 +200,10 @@ function DashboardPage() {
                     </AirtableBadge>
                   </CardHeader>
                   <CardContent className="space-y-3 pt-2">
-                    <CardDescription className="text-xs leading-relaxed text-slate-400">
+                    <CardDescription className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                       {mod.desc}
                     </CardDescription>
-                    <div className="flex items-center gap-1 text-xs font-semibold text-amber-400 group">
+                    <div className="flex items-center gap-1 text-xs font-semibold text-amber-600 dark:text-amber-400 group">
                       <span>Open Module</span>
                       <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1" />
                     </div>
@@ -216,15 +216,15 @@ function DashboardPage() {
       </div>
 
       {/* Event-Driven Architecture (EDA) Live Stream Section */}
-      <Card className="border-[#222d42] bg-[#111622]">
-        <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-[#222d42]">
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-slate-200 dark:border-[#222d42]">
           <div className="flex items-center gap-2">
-            <Layers className="h-4 w-4 text-purple-400" />
+            <Layers className="h-4 w-4 text-purple-500 dark:text-purple-400" />
             <div>
-              <CardTitle className="text-sm font-bold text-white">
+              <CardTitle className="text-sm font-bold text-slate-900 dark:text-white">
                 Event-Driven Architecture (EDA) &bull; Transactional Outbox Stream
               </CardTitle>
-              <CardDescription className="text-xs text-slate-400">
+              <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
                 Prisma Transactional Outbox atomically commits events, broadcasting via in-process bus and Supabase Realtime.
               </CardDescription>
             </div>
@@ -238,17 +238,17 @@ function DashboardPage() {
             {recentDomainEvents.map((evt) => (
               <div
                 key={evt.id}
-                className="flex items-center justify-between rounded border border-[#222d42]/60 bg-[#0b0e14] p-2.5 text-xs"
+                className="flex items-center justify-between rounded border border-slate-200 dark:border-[#222d42]/60 bg-slate-50/70 dark:bg-[#0b0e14] p-2.5 text-xs"
               >
                 <div className="flex items-center gap-3">
                   <AirtableBadge variant={evt.variant} dot={true}>
                     {evt.event}
                   </AirtableBadge>
-                  <span className="font-mono font-semibold text-white">
+                  <span className="font-mono font-semibold text-slate-900 dark:text-white">
                     {evt.aggregate}
                   </span>
                   <span
-                    className="text-slate-400"
+                    className="text-slate-600 dark:text-slate-400"
                     dangerouslySetInnerHTML={{ __html: evt.payload }}
                   />
                 </div>

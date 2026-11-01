@@ -6,7 +6,7 @@ import {
 } from '@tanstack/react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AppLayout } from '@/components/layout/AppLayout'
-import { useTheme } from '@/lib/theme/useTheme'
+import { useUIStore } from '@/stores/ui.store'
 import { useLanguage } from '@/lib/i18n/useLanguage'
 import '@/lib/i18n'
 import '@/styles/globals.css'
@@ -39,7 +39,8 @@ export const Route = createRootRouteWithContext<{
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext()
-  const { initializeTheme } = useTheme()
+  const initializeTheme = useUIStore((state) => state.initializeTheme)
+  const resolvedTheme = useUIStore((state) => state.resolvedTheme)
   const { language, isRtl } = useLanguage()
 
   useEffect(() => {
@@ -48,11 +49,16 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <html lang={language} dir={isRtl ? 'rtl' : 'ltr'} className="dark">
+      <html
+        lang={language}
+        dir={isRtl ? 'rtl' : 'ltr'}
+        className={resolvedTheme === 'dark' ? 'dark' : ''}
+        data-theme={resolvedTheme}
+      >
         <head>
           <HeadContent />
         </head>
-        <body className="min-h-screen bg-[#0b0e14] text-slate-100 font-sans antialiased selection:bg-amber-400 selection:text-slate-950">
+        <body className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#0b0e14] dark:text-slate-100 font-sans antialiased selection:bg-amber-400 selection:text-slate-950 transition-colors duration-200">
           <AppLayout />
           <Scripts />
         </body>

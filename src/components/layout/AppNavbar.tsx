@@ -17,6 +17,7 @@ import {
   Settings,
   LogOut,
   ChevronDown,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -59,7 +60,14 @@ export function AppNavbar({
   const navigate = useNavigate()
   const routerState = useRouterState()
   const currentPath = routerState.location.pathname
-  const { theme, setTheme } = useTheme()
+  const {
+    theme,
+    setTheme,
+    layoutDensity,
+    setLayoutDensity,
+    contentWidth,
+    setContentWidth,
+  } = uiStore
   const { language, changeLanguage, isRtl } = useLanguage()
 
   const [isFullscreen, setIsFullscreen] = useState(false)
@@ -288,6 +296,61 @@ export function AppNavbar({
                   <span>{t('navbar.system')}</span>
                 </div>
                 {theme === 'system' && <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {/* Quick Layout Options Dropdown */}
+          <DropdownMenu>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-slate-700 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-[#1a2334]"
+                    aria-label="Layout Options"
+                  >
+                    <SlidersHorizontal className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+              </TooltipTrigger>
+              <TooltipContent>Layout Options</TooltipContent>
+            </Tooltip>
+
+            <DropdownMenuContent align="end" className="w-52 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#0f1420]">
+              <DropdownMenuLabel className="text-xs font-semibold text-slate-700 dark:text-slate-300">Layout Density</DropdownMenuLabel>
+              <DropdownMenuItem
+                onClick={() => setLayoutDensity('comfortable')}
+                className="flex items-center justify-between text-xs"
+              >
+                <span>Comfortable</span>
+                {layoutDensity === 'comfortable' && <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => setLayoutDensity('compact')}
+                className="flex items-center justify-between text-xs"
+              >
+                <span>Compact</span>
+                {layoutDensity === 'compact' && <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />}
+              </DropdownMenuItem>
+
+              <DropdownMenuSeparator />
+
+              <DropdownMenuLabel className="text-xs font-semibold text-slate-700 dark:text-slate-300">Content Width</DropdownMenuLabel>
+              <DropdownMenuItem
+                onClick={() => setContentWidth('contained')}
+                className="flex items-center justify-between text-xs"
+              >
+                <span>Contained (Max 7XL)</span>
+                {contentWidth === 'contained' && <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => setContentWidth('full')}
+                className="flex items-center justify-between text-xs"
+              >
+                <span>Full Width</span>
+                {contentWidth === 'full' && <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

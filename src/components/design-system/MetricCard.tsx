@@ -30,21 +30,21 @@ export const MetricCard: React.FC<MetricCardProps> = ({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
       className={cn(
-        'relative overflow-hidden rounded-md border border-[#222d42] bg-[#111622] p-4 text-slate-100 shadow-sm transition-all hover:border-[#facc15]/40',
+        'relative overflow-hidden rounded-md border border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#111622] p-4 text-slate-900 dark:text-slate-100 shadow-xs transition-all hover:border-amber-500/40 dark:hover:border-[#facc15]/40',
         className,
       )}
     >
-      <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wider text-slate-400">
+      <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
         <span>{label}</span>
-        {icon && <div className="text-slate-400">{icon}</div>}
+        {icon && <div className="text-slate-400 dark:text-slate-400">{icon}</div>}
       </div>
 
       <div className="mt-2 flex items-baseline gap-1.5">
-        <span className="font-mono-numbers text-2xl font-bold tracking-tight text-white">
+        <span className="font-mono-numbers text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
           {value}
         </span>
         {unit && (
-          <span className="font-mono-numbers text-xs text-slate-400">
+          <span className="font-mono-numbers text-xs text-slate-500 dark:text-slate-400">
             {unit}
           </span>
         )}

@@ -8,6 +8,7 @@ import { AppNavbar } from './AppNavbar'
 import { CommandSearchDialog } from './CommandSearchDialog'
 import { useLanguage } from '@/lib/i18n/useLanguage'
 import { useUIStore } from '@/stores/ui.store'
+import { cn } from '@/lib/utils'
 
 export function AppLayout() {
   const { t } = useTranslation()
@@ -17,6 +18,8 @@ export function AppLayout() {
     isSidebarCollapsed,
     isMobileSidebarOpen,
     isCommandSearchOpen,
+    layoutDensity,
+    contentWidth,
     toggleSidebarCollapse,
     setMobileSidebarOpen,
     toggleMobileSidebar,
@@ -85,7 +88,11 @@ export function AppLayout() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.15, ease: 'easeOut' }}
-              className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6"
+              className={cn(
+                'w-full transition-all duration-200',
+                contentWidth === 'full' ? 'max-w-none w-full px-3 sm:px-6' : 'mx-auto max-w-7xl px-4 sm:px-6',
+                layoutDensity === 'compact' ? 'py-3 sm:py-4' : 'py-6',
+              )}
             >
               <Outlet />
             </motion.div>
