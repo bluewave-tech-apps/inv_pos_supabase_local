@@ -1,7 +1,7 @@
 import { prisma } from '../db/prisma'
 import { eventBus } from './event-bus'
 import { AppDomainEvent } from './domain-events'
-import { Prisma } from '@prisma/client'
+import { Prisma } from '@/generated/prisma/client'
 
 /**
  * Record a domain event inside an existing Prisma transaction or client

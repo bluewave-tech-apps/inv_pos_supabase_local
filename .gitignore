@@ -19,6 +19,7 @@ src/routeTree.gen.ts
 
 # Prisma generated
 prisma/generated/
+src/generated/
 
 # Logs
 npm-debug.log*
