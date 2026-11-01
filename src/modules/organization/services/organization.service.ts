@@ -234,5 +234,129 @@ export class OrganizationService {
       })
     })
   }
+
+  /**
+   * List Branch Types
+   */
+  static async listBranchTypes(isActive?: boolean) {
+    return prisma.branchType.findMany({
+      where: isActive !== undefined ? { isActive } : undefined,
+      orderBy: { name: 'asc' },
+    })
+  }
+
+  /**
+   * Create Branch Type
+   */
+  static async createBranchType(input: { code: string; name: string; isActive?: boolean }) {
+    return prisma.branchType.create({
+      data: {
+        code: input.code,
+        name: input.name,
+        isActive: input.isActive ?? true,
+      },
+    })
+  }
+
+  /**
+   * List Branches
+   */
+  static async listBranches(companyId?: string | bigint) {
+    const branches = await prisma.branch.findMany({
+      where: companyId ? { companyId: BigInt(companyId) } : undefined,
+      include: {
+        branchType: true,
+        parentBranch: true,
+      },
+      orderBy: { name: 'asc' },
+    })
+    return branches.map((b) => ({
+      id: b.id.toString(),
+      companyId: b.companyId.toString(),
+      branchCode: b.branchCode,
+      name: b.name,
+      branchTypeId: b.branchTypeId,
+      branchTypeName: b.branchType?.name ?? 'Branch',
+      parentBranchId: b.parentBranchId?.toString() ?? null,
+      parentBranchName: b.parentBranch?.name ?? null,
+      email: b.email,
+      phone: b.phone,
+      isActive: b.isActive,
+      createdAt: b.createdAt.toISOString(),
+      updatedAt: b.updatedAt.toISOString(),
+    }))
+  }
+
+  /**
+   * List Departments
+   */
+  static async listDepartments(branchId?: string | bigint) {
+    const depts = await prisma.department.findMany({
+      where: branchId ? { branchId: BigInt(branchId) } : undefined,
+      include: {
+        branch: true,
+        parentDepartment: true,
+      },
+      orderBy: { name: 'asc' },
+    })
+    return depts.map((d) => ({
+      id: d.id.toString(),
+      branchId: d.branchId.toString(),
+      branchName: d.branch?.name ?? 'Branch',
+      parentDepartmentId: d.parentDepartmentId?.toString() ?? null,
+      parentDepartmentName: d.parentDepartment?.name ?? null,
+      code: d.code,
+      name: d.name,
+      isActive: d.isActive,
+      createdAt: d.createdAt.toISOString(),
+      updatedAt: d.updatedAt.toISOString(),
+    }))
+  }
+
+  /**
+   * List Business Activities
+   */
+  static async listBusinessActivities(isActive?: boolean) {
+    return prisma.businessActivity.findMany({
+      where: isActive !== undefined ? { isActive } : undefined,
+      orderBy: { name: 'asc' },
+    })
+  }
+
+  /**
+   * Create Business Activity
+   */
+  static async createBusinessActivity(input: {
+    code: string
+    name: string
+    description?: string | null
+    isActive?: boolean
+  }) {
+    return prisma.businessActivity.create({
+      data: {
+        code: input.code,
+        name: input.name,
+        description: input.description,
+        isActive: input.isActive ?? true,
+      },
+    })
+  }
+
+  /**
+   * List Company Business Activities
+   */
+  static async listCompanyActivities(companyId: string | bigint) {
+    const activities = await prisma.companyBusinessActivity.findMany({
+      where: { companyId: BigInt(companyId) },
+      include: { businessActivity: true },
+    })
+    return activities.map((ca) => ({
+      companyId: ca.companyId.toString(),
+      businessActivityId: ca.businessActivityId,
+      code: ca.businessActivity.code,
+      name: ca.businessActivity.name,
+      isPrimary: ca.isPrimary,
+    }))
+  }
 }
 

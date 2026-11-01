@@ -1,0 +1,247 @@
+import React, { useState, useEffect } from 'react'
+import { createFileRoute } from '@tanstack/react-router'
+import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
+import { LookupDataTable, type ColumnDef } from '@/components/lookups/LookupDataTable'
+import { LookupFormDialog } from '@/components/lookups/LookupFormDialog'
+import { Input } from '@/components/ui/input'
+import {
+  listCountriesServerFn,
+  createCountryServerFn,
+} from '@/modules/geography/api/geography.server'
+
+export const Route = createFileRoute('/lookups/geography/countries')({
+  component: CountriesPage,
+})
+
+interface CountryRecord {
+  id: number
+  iso2: string
+  iso3: string
+  name: string
+  phoneCode?: string | null
+  isActive: boolean
+}
+
+function CountriesPage() {
+  const [data, setData] = useState<CountryRecord[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+
+  const [formData, setFormData] = useState({
+    iso2: '',
+    iso3: '',
+    name: '',
+    phoneCode: '',
+    isActive: true,
+  })
+
+  const loadData = async () => {
+    setIsLoading(true)
+    try {
+      const result = await listCountriesServerFn({})
+      setData(result)
+    } catch (err: any) {
+      console.error(err)
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadData()
+  }, [])
+
+  const handleOpenCreate = () => {
+    setFormData({ iso2: '', iso3: '', name: '', phoneCode: '', isActive: true })
+    setFormError(null)
+    setIsDialogOpen(true)
+  }
+
+  const handleSubmit = async () => {
+    setIsSubmitting(true)
+    setFormError(null)
+    try {
+      const iso2 = formData.iso2.trim().toUpperCase()
+      const iso3 = formData.iso3.trim().toUpperCase()
+
+      if (!/^[A-Z]{2}$/.test(iso2)) {
+        throw new Error('ISO-2 must be exactly 2 uppercase letters')
+      }
+      if (!/^[A-Z]{3}$/.test(iso3)) {
+        throw new Error('ISO-3 must be exactly 3 uppercase letters')
+      }
+
+      await createCountryServerFn({
+        data: {
+          iso2,
+          iso3,
+          name: formData.name.trim(),
+          phoneCode: formData.phoneCode ? formData.phoneCode.trim() : null,
+          isActive: formData.isActive,
+        },
+      })
+      setIsDialogOpen(false)
+      loadData()
+    } catch (err: any) {
+      setFormError(err?.message || 'Failed to create country')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const columns: ColumnDef<CountryRecord>[] = [
+    {
+      header: 'ISO-2',
+      accessorKey: 'iso2',
+      sortable: true,
+      className: 'font-mono font-bold text-amber-600 dark:text-amber-400',
+    },
+    {
+      header: 'ISO-3',
+      accessorKey: 'iso3',
+      sortable: true,
+      className: 'font-mono font-semibold',
+    },
+    {
+      header: 'Country Name',
+      accessorKey: 'name',
+      sortable: true,
+    },
+    {
+      header: 'Dialing Code',
+      accessorKey: 'phoneCode',
+      sortable: true,
+      cell: (item) => item.phoneCode ? (
+        <span className="font-mono text-xs text-slate-700 dark:text-slate-300">
+          {item.phoneCode}
+        </span>
+      ) : (
+        <span className="text-slate-400">—</span>
+      ),
+    },
+    {
+      header: 'Status',
+      accessorKey: 'isActive',
+      sortable: true,
+    },
+  ]
+
+  return (
+    <div className="space-y-6">
+      <LookupPageHeader
+        title="Countries"
+        description="ISO 3166-1 standardized countries with 2-letter, 3-letter codes, and international dialing prefixes."
+        breadcrumbs={[
+          { label: 'Lookups', href: '/lookups' },
+          { label: 'Geography' },
+          { label: 'Countries' },
+        ]}
+        actionLabel="New Country"
+        onAction={handleOpenCreate}
+      />
+
+      <LookupDataTable
+        columns={columns}
+        data={data}
+        isLoading={isLoading}
+        searchPlaceholder="Search countries by name, ISO-2, or ISO-3 code..."
+        searchFields={['name', 'iso2', 'iso3', 'phoneCode']}
+        onCreateNew={handleOpenCreate}
+        createButtonLabel="Add Country"
+      />
+
+      <LookupFormDialog
+        open={isDialogOpen}
+        onOpenChange={setIsDialogOpen}
+        title="Create Country"
+        description="Register a new ISO standardized sovereign state."
+        onSubmit={handleSubmit}
+        isSubmitting={isSubmitting}
+        submitLabel="Create Country"
+      >
+        {formError && (
+          <div className="p-2.5 text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/30 rounded border border-rose-200 dark:border-rose-900">
+            {formError}
+          </div>
+        )}
+
+        <div className="space-y-3.5">
+          <div className="grid grid-cols-2 gap-3.5">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                ISO-2 Code (2 letters) <span className="text-rose-500">*</span>
+              </label>
+              <Input
+                type="text"
+                maxLength={2}
+                placeholder="e.g. EG"
+                value={formData.iso2}
+                onChange={(e) => setFormData({ ...formData, iso2: e.target.value.toUpperCase() })}
+                required
+                className="font-mono text-xs uppercase"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                ISO-3 Code (3 letters) <span className="text-rose-500">*</span>
+              </label>
+              <Input
+                type="text"
+                maxLength={3}
+                placeholder="e.g. EGY"
+                value={formData.iso3}
+                onChange={(e) => setFormData({ ...formData, iso3: e.target.value.toUpperCase() })}
+                required
+                className="font-mono text-xs uppercase"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Country Name <span className="text-rose-500">*</span>
+            </label>
+            <Input
+              type="text"
+              placeholder="e.g. Egypt"
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              required
+              className="text-xs"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              International Phone Prefix
+            </label>
+            <Input
+              type="text"
+              placeholder="e.g. +20"
+              value={formData.phoneCode}
+              onChange={(e) => setFormData({ ...formData, phoneCode: e.target.value })}
+              className="font-mono text-xs"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 pt-2">
+            <input
+              type="checkbox"
+              id="c-active"
+              checked={formData.isActive}
+              onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
+              className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
+            />
+            <label htmlFor="c-active" className="text-xs text-slate-700 dark:text-slate-300">
+              Active country available for addresses and taxes
+            </label>
+          </div>
+        </div>
+      </LookupFormDialog>
+    </div>
+  )
+}
+

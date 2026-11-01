@@ -21,6 +21,12 @@ import {
   Layers,
   ChevronLeft,
   ChevronRight,
+  FolderTree,
+  Globe,
+  Building2,
+  Warehouse,
+  Scale,
+  Coins,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -98,10 +104,27 @@ export function AppSidebar({
         { to: '/admin', labelKey: 'nav.admin', icon: Settings },
       ],
     },
+    {
+      titleKey: 'nav.sectionLookups',
+      items: [
+        { to: '/lookups', labelKey: 'nav.lookupsHub', icon: FolderTree, badge: 'Hub' },
+        { to: '/lookups/geography/countries', labelKey: 'nav.lookupsGeography', icon: Globe },
+        { to: '/lookups/organization/company', labelKey: 'nav.lookupsOrganization', icon: Building2 },
+        { to: '/lookups/warehouse/warehouses', labelKey: 'nav.lookupsWarehouse', icon: Warehouse },
+        { to: '/lookups/measurements/units', labelKey: 'nav.lookupsMeasurements', icon: Scale },
+        { to: '/lookups/financial/currencies', labelKey: 'nav.lookupsFinancial', icon: Coins },
+      ],
+    },
   ]
 
   const isItemActive = (to: string) => {
     if (to === '/') return currentPath === '/'
+    if (to === '/lookups') return currentPath === '/lookups'
+    if (to.startsWith('/lookups/geography')) return currentPath.startsWith('/lookups/geography')
+    if (to.startsWith('/lookups/organization')) return currentPath.startsWith('/lookups/organization')
+    if (to.startsWith('/lookups/warehouse')) return currentPath.startsWith('/lookups/warehouse')
+    if (to.startsWith('/lookups/measurements')) return currentPath.startsWith('/lookups/measurements')
+    if (to.startsWith('/lookups/financial')) return currentPath.startsWith('/lookups/financial')
     return currentPath.startsWith(to)
   }
 

@@ -196,4 +196,224 @@ export class WarehouseService {
       },
     })
   }
+
+  /**
+   * List Warehouse Types
+   */
+  static async listWarehouseTypes(isActive?: boolean) {
+    return prisma.warehouseType.findMany({
+      where: isActive !== undefined ? { isActive } : undefined,
+      orderBy: { name: 'asc' },
+    })
+  }
+
+  static async createWarehouseType(input: { code: string; name: string; description?: string | null; isActive?: boolean }) {
+    return prisma.warehouseType.create({
+      data: {
+        code: input.code,
+        name: input.name,
+        description: input.description,
+        isActive: input.isActive ?? true,
+      },
+    })
+  }
+
+  /**
+   * List Warehouse Statuses
+   */
+  static async listWarehouseStatuses() {
+    return prisma.warehouseStatus.findMany({
+      orderBy: { id: 'asc' },
+    })
+  }
+
+  static async createWarehouseStatus(input: { code: string; name: string; isActive?: boolean }) {
+    return prisma.warehouseStatus.create({
+      data: {
+        code: input.code,
+        name: input.name,
+        isActive: input.isActive ?? true,
+      },
+    })
+  }
+
+  /**
+   * List Warehouses with branch & status info
+   */
+  static async listWarehouses(branchId?: string | bigint) {
+    const warehouses = await prisma.warehouse.findMany({
+      where: branchId ? { branchId: BigInt(branchId) } : undefined,
+      include: {
+        branch: true,
+        warehouseType: true,
+        warehouseStatus: true,
+      },
+      orderBy: { name: 'asc' },
+    })
+
+    return warehouses.map((w) => ({
+      id: w.id.toString(),
+      branchId: w.branchId.toString(),
+      branchName: w.branch?.name ?? 'Branch',
+      warehouseCode: w.warehouseCode,
+      name: w.name,
+      description: w.description,
+      warehouseTypeId: w.warehouseTypeId,
+      warehouseTypeName: w.warehouseType?.name ?? 'Type',
+      warehouseStatusId: w.warehouseStatusId,
+      warehouseStatusName: w.warehouseStatus?.name ?? 'Status',
+      isOperational: w.warehouseStatus?.isActive ?? true,
+      allowNegativeStock: w.allowNegativeStock,
+      createdAt: w.createdAt.toISOString(),
+      updatedAt: w.updatedAt.toISOString(),
+    }))
+  }
+
+  /**
+   * List Zone Types
+   */
+  static async listZoneTypes(isActive?: boolean) {
+    return prisma.warehouseZoneType.findMany({
+      where: isActive !== undefined ? { isActive } : undefined,
+      orderBy: { name: 'asc' },
+    })
+  }
+
+  static async createZoneType(input: { code: string; name: string; description?: string | null; isActive?: boolean }) {
+    return prisma.warehouseZoneType.create({
+      data: {
+        code: input.code,
+        name: input.name,
+        description: input.description,
+        isActive: input.isActive ?? true,
+      },
+    })
+  }
+
+  /**
+   * List Zones
+   */
+  static async listZones(warehouseId?: string | bigint) {
+    const zones = await prisma.warehouseZone.findMany({
+      where: warehouseId ? { warehouseId: BigInt(warehouseId) } : undefined,
+      include: {
+        warehouse: true,
+        zoneType: true,
+      },
+      orderBy: { name: 'asc' },
+    })
+
+    return zones.map((z) => ({
+      id: z.id.toString(),
+      warehouseId: z.warehouseId.toString(),
+      warehouseName: z.warehouse?.name ?? 'Warehouse',
+      zoneTypeId: z.zoneTypeId,
+      zoneTypeName: z.zoneType?.name ?? 'Zone Type',
+      code: z.code,
+      name: z.name,
+      description: z.description,
+      isActive: z.isActive,
+      createdAt: z.createdAt.toISOString(),
+      updatedAt: z.updatedAt.toISOString(),
+    }))
+  }
+
+  /**
+   * List Location Types
+   */
+  static async listLocationTypes(isActive?: boolean) {
+    return prisma.locationType.findMany({
+      where: isActive !== undefined ? { isActive } : undefined,
+      orderBy: { name: 'asc' },
+    })
+  }
+
+  static async createLocationType(input: { code: string; name: string; description?: string | null; isActive?: boolean }) {
+    return prisma.locationType.create({
+      data: {
+        code: input.code,
+        name: input.name,
+        description: input.description,
+        isActive: input.isActive ?? true,
+      },
+    })
+  }
+
+  /**
+   * List Storage Locations
+   */
+  static async listLocations(warehouseId?: string | bigint) {
+    const locations = await prisma.warehouseLocation.findMany({
+      where: warehouseId ? { warehouseId: BigInt(warehouseId) } : undefined,
+      include: {
+        warehouse: true,
+        zone: true,
+        locationType: true,
+        parentLocation: true,
+      },
+      orderBy: { locationCode: 'asc' },
+    })
+
+    return locations.map((loc: any) => ({
+      id: loc.id.toString(),
+      warehouseId: loc.warehouseId.toString(),
+      warehouseName: loc.warehouse?.name ?? 'Warehouse',
+      zoneId: loc.zoneId?.toString() ?? null,
+      zoneName: loc.zone?.name ?? null,
+      parentLocationId: loc.parentLocationId?.toString() ?? null,
+      parentLocationCode: loc.parentLocation?.locationCode ?? null,
+      locationTypeId: loc.locationTypeId,
+      locationTypeName: loc.locationType?.name ?? 'Location Type',
+      locationCode: loc.locationCode,
+      name: loc.name,
+      maxWeight: loc.maxWeight ? Number(loc.maxWeight) : null,
+      maxVolume: loc.maxVolume ? Number(loc.maxVolume) : null,
+      isActive: loc.isActive,
+      createdAt: loc.createdAt.toISOString(),
+      updatedAt: loc.updatedAt.toISOString(),
+    }))
+  }
+
+  /**
+   * List Storage Conditions
+   */
+  static async listStorageConditions(isActive?: boolean) {
+    return prisma.storageCondition.findMany({
+      where: isActive !== undefined ? { isActive } : undefined,
+      orderBy: { name: 'asc' },
+    })
+  }
+
+  static async createStorageCondition(input: { code: string; name: string; description?: string | null; isActive?: boolean }) {
+    return prisma.storageCondition.create({
+      data: {
+        code: input.code,
+        name: input.name,
+        description: input.description,
+        isActive: input.isActive ?? true,
+      },
+    })
+  }
+
+  /**
+   * List Warehouse Storage Conditions
+   */
+  static async listWarehouseStorageConditions(warehouseId: string | bigint) {
+    const wscs = await prisma.warehouseStorageCondition.findMany({
+      where: { warehouseId: BigInt(warehouseId) },
+      include: { storageCondition: true },
+    })
+
+    return wscs.map((wsc) => ({
+      warehouseId: wsc.warehouseId.toString(),
+      storageConditionId: wsc.storageConditionId,
+      storageConditionCode: wsc.storageCondition.code,
+      storageConditionName: wsc.storageCondition.name,
+      minTemperature: wsc.minTemperature ? Number(wsc.minTemperature) : null,
+      maxTemperature: wsc.maxTemperature ? Number(wsc.maxTemperature) : null,
+      minHumidity: wsc.minHumidity ? Number(wsc.minHumidity) : null,
+      maxHumidity: wsc.maxHumidity ? Number(wsc.maxHumidity) : null,
+      notes: wsc.notes,
+    }))
+  }
 }

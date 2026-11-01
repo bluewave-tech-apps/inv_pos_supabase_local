@@ -155,5 +155,30 @@ export class UnitsService {
       categoryId: source.categoryId,
     }
   }
+
+  /**
+   * List all Units of Measure with category info
+   */
+  static async listUnits(categoryId?: number) {
+    const units = await prisma.unitOfMeasure.findMany({
+      where: categoryId ? { categoryId } : undefined,
+      include: { category: true },
+      orderBy: { code: 'asc' },
+    })
+    return units.map((u) => ({
+      id: u.id.toString(),
+      categoryId: u.categoryId,
+      categoryName: u.category?.name ?? 'Category',
+      code: u.code,
+      name: u.name,
+      symbol: u.symbol,
+      isBaseUnit: u.isBaseUnit,
+      factorToBase: u.factorToBase.toString(),
+      decimalPlaces: u.decimalPlaces,
+      isActive: u.isActive,
+      createdAt: u.createdAt.toISOString(),
+      updatedAt: u.updatedAt.toISOString(),
+    }))
+  }
 }
 

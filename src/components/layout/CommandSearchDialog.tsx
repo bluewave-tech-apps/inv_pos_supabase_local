@@ -21,6 +21,12 @@ import {
   Maximize2,
   User,
   LogOut,
+  FolderTree,
+  Globe,
+  Building2,
+  Warehouse,
+  Scale,
+  Coins,
 } from 'lucide-react'
 import {
   CommandDialog,
@@ -155,6 +161,115 @@ export function CommandSearchDialog({ open, onOpenChange }: CommandSearchDialogP
           <CommandItem onSelect={() => handleSelectRoute('/admin')}>
             <Settings className="mr-2 h-4 w-4 text-amber-400" />
             <span>{t('nav.admin')}</span>
+          </CommandItem>
+        </CommandGroup>
+
+        <CommandSeparator />
+
+        {/* Lookups & Master Data Group */}
+        <CommandGroup heading={t('nav.sectionLookups')}>
+          <CommandItem onSelect={() => handleSelectRoute('/lookups')}>
+            <FolderTree className="mr-2 h-4 w-4 text-amber-400" />
+            <span>{t('nav.lookupsHub')}</span>
+            <CommandShortcut>⌘L</CommandShortcut>
+          </CommandItem>
+
+          {/* Geography */}
+          <CommandItem onSelect={() => handleSelectRoute('/lookups/geography/countries')}>
+            <Globe className="mr-2 h-4 w-4 text-sky-400" />
+            <span>{t('nav.lookupsCountries')}</span>
+          </CommandItem>
+          <CommandItem onSelect={() => handleSelectRoute('/lookups/geography/regions')}>
+            <Globe className="mr-2 h-4 w-4 text-sky-400" />
+            <span>{t('nav.lookupsRegions')}</span>
+          </CommandItem>
+          <CommandItem onSelect={() => handleSelectRoute('/lookups/geography/address-types')}>
+            <Globe className="mr-2 h-4 w-4 text-sky-400" />
+            <span>{t('nav.lookupsAddressTypes')}</span>
+          </CommandItem>
+          <CommandItem onSelect={() => handleSelectRoute('/lookups/geography/addresses')}>
+            <Globe className="mr-2 h-4 w-4 text-sky-400" />
+            <span>{t('nav.lookupsAddresses')}</span>
+          </CommandItem>
+
+          {/* Organization */}
+          <CommandItem onSelect={() => handleSelectRoute('/lookups/organization/company')}>
+            <Building2 className="mr-2 h-4 w-4 text-emerald-400" />
+            <span>{t('nav.lookupsCompany')}</span>
+          </CommandItem>
+          <CommandItem onSelect={() => handleSelectRoute('/lookups/organization/branch-types')}>
+            <Building2 className="mr-2 h-4 w-4 text-emerald-400" />
+            <span>{t('nav.lookupsBranchTypes')}</span>
+          </CommandItem>
+          <CommandItem onSelect={() => handleSelectRoute('/lookups/organization/branches')}>
+            <Building2 className="mr-2 h-4 w-4 text-emerald-400" />
+            <span>{t('nav.lookupsBranches')}</span>
+          </CommandItem>
+          <CommandItem onSelect={() => handleSelectRoute('/lookups/organization/departments')}>
+            <Building2 className="mr-2 h-4 w-4 text-emerald-400" />
+            <span>{t('nav.lookupsDepartments')}</span>
+          </CommandItem>
+          <CommandItem onSelect={() => handleSelectRoute('/lookups/organization/business-activities')}>
+            <Building2 className="mr-2 h-4 w-4 text-emerald-400" />
+            <span>{t('nav.lookupsBusinessActivities')}</span>
+          </CommandItem>
+
+          {/* Warehouse */}
+          <CommandItem onSelect={() => handleSelectRoute('/lookups/warehouse/warehouses')}>
+            <Warehouse className="mr-2 h-4 w-4 text-amber-500" />
+            <span>{t('nav.lookupsWarehouses')}</span>
+          </CommandItem>
+          <CommandItem onSelect={() => handleSelectRoute('/lookups/warehouse/types')}>
+            <Warehouse className="mr-2 h-4 w-4 text-amber-500" />
+            <span>{t('nav.lookupsWarehouseTypes')}</span>
+          </CommandItem>
+          <CommandItem onSelect={() => handleSelectRoute('/lookups/warehouse/statuses')}>
+            <Warehouse className="mr-2 h-4 w-4 text-amber-500" />
+            <span>{t('nav.lookupsWarehouseStatuses')}</span>
+          </CommandItem>
+          <CommandItem onSelect={() => handleSelectRoute('/lookups/warehouse/zones')}>
+            <Warehouse className="mr-2 h-4 w-4 text-amber-500" />
+            <span>{t('nav.lookupsZones')}</span>
+          </CommandItem>
+          <CommandItem onSelect={() => handleSelectRoute('/lookups/warehouse/locations')}>
+            <Warehouse className="mr-2 h-4 w-4 text-amber-500" />
+            <span>{t('nav.lookupsLocations')}</span>
+          </CommandItem>
+          <CommandItem onSelect={() => handleSelectRoute('/lookups/warehouse/storage-conditions')}>
+            <Warehouse className="mr-2 h-4 w-4 text-amber-500" />
+            <span>{t('nav.lookupsStorageConditions')}</span>
+          </CommandItem>
+
+          {/* Measurements */}
+          <CommandItem onSelect={() => handleSelectRoute('/lookups/measurements/units')}>
+            <Scale className="mr-2 h-4 w-4 text-purple-400" />
+            <span>{t('nav.lookupsUnits')}</span>
+          </CommandItem>
+          <CommandItem onSelect={() => handleSelectRoute('/lookups/measurements/categories')}>
+            <Scale className="mr-2 h-4 w-4 text-purple-400" />
+            <span>{t('nav.lookupsUnitCategories')}</span>
+          </CommandItem>
+
+          {/* Financial */}
+          <CommandItem onSelect={() => handleSelectRoute('/lookups/financial/currencies')}>
+            <Coins className="mr-2 h-4 w-4 text-yellow-400" />
+            <span>{t('nav.lookupsCurrencies')}</span>
+          </CommandItem>
+          <CommandItem onSelect={() => handleSelectRoute('/lookups/financial/exchange-rates')}>
+            <Coins className="mr-2 h-4 w-4 text-yellow-400" />
+            <span>{t('nav.lookupsExchangeRates')}</span>
+          </CommandItem>
+          <CommandItem onSelect={() => handleSelectRoute('/lookups/financial/tax-jurisdictions')}>
+            <Coins className="mr-2 h-4 w-4 text-yellow-400" />
+            <span>{t('nav.lookupsTaxJurisdictions')}</span>
+          </CommandItem>
+          <CommandItem onSelect={() => handleSelectRoute('/lookups/financial/taxes')}>
+            <Coins className="mr-2 h-4 w-4 text-yellow-400" />
+            <span>{t('nav.lookupsTaxes')}</span>
+          </CommandItem>
+          <CommandItem onSelect={() => handleSelectRoute('/lookups/financial/tax-rates')}>
+            <Coins className="mr-2 h-4 w-4 text-yellow-400" />
+            <span>{t('nav.lookupsTaxRates')}</span>
           </CommandItem>
         </CommandGroup>
 

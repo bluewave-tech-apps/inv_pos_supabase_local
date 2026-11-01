@@ -1,0 +1,528 @@
+import React, { useState, useEffect } from 'react'
+import { createFileRoute } from '@tanstack/react-router'
+import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
+import { LookupDataTable, type ColumnDef } from '@/components/lookups/LookupDataTable'
+import { LookupFormDialog } from '@/components/lookups/LookupFormDialog'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
+import { MapPin, Navigation, Building2, Warehouse } from 'lucide-react'
+import {
+  listAddressesServerFn,
+  listCountriesServerFn,
+  getRegionTreeServerFn,
+  createAddressServerFn,
+  assignBranchAddressServerFn,
+  assignWarehouseAddressServerFn,
+  listAddressTypesServerFn,
+} from '@/modules/geography/api/geography.server'
+import { listBranchesServerFn } from '@/modules/organization/api/organization.server'
+import { listWarehousesServerFn } from '@/modules/warehouse/api/warehouse.server'
+
+export const Route = createFileRoute('/lookups/geography/addresses')({
+  component: AddressesPage,
+})
+
+interface AddressRecord {
+  id: string
+  countryId: number
+  countryName: string
+  countryCode: string
+  regionId: string | null
+  regionName: string | null
+  cityName: string | null
+  district: string | null
+  street: string | null
+  buildingNumber: string | null
+  floorNumber: string | null
+  apartmentNumber: string | null
+  postalCode: string | null
+  latitude: number | null
+  longitude: number | null
+  additionalInformation: string | null
+  createdAt?: string
+}
+
+function AddressesPage() {
+  const [data, setData] = useState<AddressRecord[]>([])
+  const [countries, setCountries] = useState<any[]>([])
+  const [regions, setRegions] = useState<any[]>([])
+  const [addressTypes, setAddressTypes] = useState<any[]>([])
+  const [branches, setBranches] = useState<any[]>([])
+  const [warehouses, setWarehouses] = useState<any[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+
+  const [formData, setFormData] = useState({
+    countryId: 1,
+    regionId: '',
+    cityName: '',
+    district: '',
+    street: '',
+    buildingNumber: '',
+    floorNumber: '',
+    apartmentNumber: '',
+    postalCode: '',
+    latitude: '',
+    longitude: '',
+    additionalInformation: '',
+    linkEntityType: 'none', // 'none' | 'branch' | 'warehouse'
+    linkEntityId: '',
+    linkAddressTypeId: 1,
+    linkIsPrimary: true,
+  })
+
+  const loadData = async () => {
+    setIsLoading(true)
+    try {
+      const [addrList, cList, atList, bList, wList] = await Promise.all([
+        listAddressesServerFn(),
+        listCountriesServerFn({ data: true }),
+        listAddressTypesServerFn({ data: true }),
+        listBranchesServerFn({}),
+        listWarehousesServerFn({}),
+      ])
+
+      setData(addrList)
+      setCountries(cList)
+      setAddressTypes(atList)
+      setBranches(bList)
+      setWarehouses(wList)
+
+      if (cList.length > 0) {
+        const tree = await getRegionTreeServerFn({ data: cList[0].id }).catch(() => [])
+        setRegions(flattenRegions(tree))
+      }
+    } catch (err: any) {
+      console.error(err)
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const flattenRegions = (nodes: any[]): any[] => {
+    let list: any[] = []
+    for (const n of nodes) {
+      list.push(n)
+      if (n.children && n.children.length > 0) {
+        list = list.concat(flattenRegions(n.children))
+      }
+    }
+    return list
+  }
+
+  useEffect(() => {
+    loadData()
+  }, [])
+
+  const handleCountryChange = async (cId: number) => {
+    setFormData((prev) => ({ ...prev, countryId: cId, regionId: '' }))
+    try {
+      const tree = await getRegionTreeServerFn({ data: cId })
+      setRegions(flattenRegions(tree))
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
+  const handleOpenCreate = () => {
+    setFormData({
+      countryId: countries[0]?.id ?? 1,
+      regionId: '',
+      cityName: '',
+      district: '',
+      street: '',
+      buildingNumber: '',
+      floorNumber: '',
+      apartmentNumber: '',
+      postalCode: '',
+      latitude: '',
+      longitude: '',
+      additionalInformation: '',
+      linkEntityType: 'none',
+      linkEntityId: '',
+      linkAddressTypeId: addressTypes[0]?.id ?? 1,
+      linkIsPrimary: true,
+    })
+    setFormError(null)
+    setIsDialogOpen(true)
+  }
+
+  const handleSubmit = async () => {
+    setIsSubmitting(true)
+    setFormError(null)
+    try {
+      const lat = formData.latitude ? Number(formData.latitude) : null
+      const lng = formData.longitude ? Number(formData.longitude) : null
+
+      if (lat != null && (lat < -90 || lat > 90)) {
+        throw new Error('Latitude must be between -90 and 90 degrees')
+      }
+      if (lng != null && (lng < -180 || lng > 180)) {
+        throw new Error('Longitude must be between -180 and 180 degrees')
+      }
+
+      const created = await createAddressServerFn({
+        data: {
+          countryId: Number(formData.countryId),
+          regionId: formData.regionId ? formData.regionId : null,
+          cityName: formData.cityName ? formData.cityName.trim() : null,
+          district: formData.district ? formData.district.trim() : null,
+          street: formData.street ? formData.street.trim() : null,
+          buildingNumber: formData.buildingNumber ? formData.buildingNumber.trim() : null,
+          floorNumber: formData.floorNumber ? formData.floorNumber.trim() : null,
+          apartmentNumber: formData.apartmentNumber ? formData.apartmentNumber.trim() : null,
+          postalCode: formData.postalCode ? formData.postalCode.trim() : null,
+          latitude: lat,
+          longitude: lng,
+          additionalInformation: formData.additionalInformation ? formData.additionalInformation.trim() : null,
+        },
+      })
+
+      // Optional entity association
+      if (formData.linkEntityType === 'branch' && formData.linkEntityId) {
+        await assignBranchAddressServerFn({
+          data: {
+            entityId: formData.linkEntityId,
+            addressId: created.id.toString(),
+            addressTypeId: Number(formData.linkAddressTypeId),
+            isPrimary: formData.linkIsPrimary,
+          },
+        })
+      } else if (formData.linkEntityType === 'warehouse' && formData.linkEntityId) {
+        await assignWarehouseAddressServerFn({
+          data: {
+            entityId: formData.linkEntityId,
+            addressId: created.id.toString(),
+            addressTypeId: Number(formData.linkAddressTypeId),
+            isPrimary: formData.linkIsPrimary,
+          },
+        })
+      }
+
+      setIsDialogOpen(false)
+      loadData()
+    } catch (err: any) {
+      setFormError(err?.message || 'Failed to save address')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const columns: ColumnDef<AddressRecord>[] = [
+    {
+      header: 'Country / Region',
+      sortable: true,
+      cell: (item) => (
+        <div>
+          <div className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+            <span className="font-mono text-xs text-amber-600 dark:text-amber-400">[{item.countryCode}]</span>
+            {item.countryName}
+          </div>
+          {item.regionName && (
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              {item.regionName} &bull; {item.cityName}
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      header: 'Street Address',
+      cell: (item) => (
+        <div className="text-xs">
+          <div>
+            {item.street || '—'} {item.buildingNumber ? `Bldg ${item.buildingNumber}` : ''}
+          </div>
+          {(item.floorNumber || item.apartmentNumber || item.district) && (
+            <div className="text-[11px] text-slate-500">
+              {[item.district, item.floorNumber && `Fl ${item.floorNumber}`, item.apartmentNumber && `Apt ${item.apartmentNumber}`]
+                .filter(Boolean)
+                .join(', ')}
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      header: 'Postal Code',
+      accessorKey: 'postalCode',
+      cell: (item) => item.postalCode ? <span className="font-mono text-xs">{item.postalCode}</span> : <span className="text-slate-400">—</span>,
+    },
+    {
+      header: 'GPS Coordinates',
+      cell: (item) => item.latitude != null && item.longitude != null ? (
+        <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-700 dark:text-slate-300">
+          <Navigation className="h-3 w-3 text-sky-500" />
+          {item.latitude.toFixed(4)}, {item.longitude.toFixed(4)}
+        </span>
+      ) : (
+        <span className="text-slate-400 italic text-[11px]">Unmapped</span>
+      ),
+    },
+    {
+      header: 'Details',
+      accessorKey: 'additionalInformation',
+      cell: (item) => item.additionalInformation ? (
+        <span className="text-[11px] text-slate-500 line-clamp-1">{item.additionalInformation}</span>
+      ) : (
+        <span className="text-slate-400">—</span>
+      ),
+    },
+  ]
+
+  return (
+    <div className="space-y-6">
+      <LookupPageHeader
+        title="Address Catalog"
+        description="Normalized postal coordinates, GPS geographic points, and physical facility link junctions."
+        breadcrumbs={[
+          { label: 'Lookups', href: '/lookups' },
+          { label: 'Geography' },
+          { label: 'Addresses' },
+        ]}
+        actionLabel="New Address"
+        onAction={handleOpenCreate}
+      />
+
+      <LookupDataTable
+        columns={columns}
+        data={data}
+        isLoading={isLoading}
+        searchPlaceholder="Search addresses by country, region, city, or street..."
+        searchFields={['countryName', 'regionName', 'cityName', 'street', 'district', 'postalCode']}
+        onCreateNew={handleOpenCreate}
+        createButtonLabel="Add Address"
+      />
+
+      <LookupFormDialog
+        open={isDialogOpen}
+        onOpenChange={setIsDialogOpen}
+        title="Create Physical Address"
+        description="Register a verified physical location coordinate with geographical consistency."
+        onSubmit={handleSubmit}
+        isSubmitting={isSubmitting}
+        submitLabel="Create Address"
+        maxWidth="lg"
+      >
+        {formError && (
+          <div className="p-2.5 text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/30 rounded border border-rose-200 dark:border-rose-900">
+            {formError}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Country <span className="text-rose-500">*</span>
+            </label>
+            <select
+              value={formData.countryId}
+              onChange={(e) => handleCountryChange(Number(e.target.value))}
+              className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+            >
+              {countries.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} ({c.iso2})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Administrative Region (Optional)
+            </label>
+            <select
+              value={formData.regionId}
+              onChange={(e) => setFormData({ ...formData, regionId: e.target.value })}
+              className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+            >
+              <option value="">None (National / Unspecified)</option>
+              {regions.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name} ({r.code})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              City / Municipality
+            </label>
+            <Input
+              type="text"
+              placeholder="e.g. Cairo"
+              value={formData.cityName}
+              onChange={(e) => setFormData({ ...formData, cityName: e.target.value })}
+              className="text-xs"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              District / Area
+            </label>
+            <Input
+              type="text"
+              placeholder="e.g. Heliopolis"
+              value={formData.district}
+              onChange={(e) => setFormData({ ...formData, district: e.target.value })}
+              className="text-xs"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Street Name / Avenue
+            </label>
+            <Input
+              type="text"
+              placeholder="e.g. 15 El-Merghany Street"
+              value={formData.street}
+              onChange={(e) => setFormData({ ...formData, street: e.target.value })}
+              className="text-xs"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Building Number / Name
+            </label>
+            <Input
+              type="text"
+              placeholder="e.g. Building 4B"
+              value={formData.buildingNumber}
+              onChange={(e) => setFormData({ ...formData, buildingNumber: e.target.value })}
+              className="text-xs"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Postal Code / ZIP
+            </label>
+            <Input
+              type="text"
+              placeholder="e.g. 11341"
+              value={formData.postalCode}
+              onChange={(e) => setFormData({ ...formData, postalCode: e.target.value })}
+              className="font-mono text-xs"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              GPS Latitude (-90 to +90)
+            </label>
+            <Input
+              type="number"
+              step="0.000001"
+              min="-90"
+              max="90"
+              placeholder="e.g. 30.044420"
+              value={formData.latitude}
+              onChange={(e) => setFormData({ ...formData, latitude: e.target.value })}
+              className="font-mono text-xs"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              GPS Longitude (-180 to +180)
+            </label>
+            <Input
+              type="number"
+              step="0.000001"
+              min="-180"
+              max="180"
+              placeholder="e.g. 31.235712"
+              value={formData.longitude}
+              onChange={(e) => setFormData({ ...formData, longitude: e.target.value })}
+              className="font-mono text-xs"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Additional Landmarks / Directions
+            </label>
+            <Input
+              type="text"
+              placeholder="e.g. Gate 2, beside logistics depot"
+              value={formData.additionalInformation}
+              onChange={(e) => setFormData({ ...formData, additionalInformation: e.target.value })}
+              className="text-xs"
+            />
+          </div>
+
+          {/* Optional Facility Association */}
+          <div className="sm:col-span-2 p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#161d2c]/50 space-y-3">
+            <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
+              Optional: Associate with Operating Facility
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label className="block text-[11px] text-slate-500 mb-1">Target Entity</label>
+                <select
+                  value={formData.linkEntityType}
+                  onChange={(e) => setFormData({ ...formData, linkEntityType: e.target.value, linkEntityId: '' })}
+                  className="flex h-8 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#121824] px-2 text-xs"
+                >
+                  <option value="none">None (Address Catalog only)</option>
+                  <option value="branch">Branch</option>
+                  <option value="warehouse">Warehouse</option>
+                </select>
+              </div>
+
+              {formData.linkEntityType !== 'none' && (
+                <>
+                  <div>
+                    <label className="block text-[11px] text-slate-500 mb-1">Select Facility</label>
+                    <select
+                      value={formData.linkEntityId}
+                      onChange={(e) => setFormData({ ...formData, linkEntityId: e.target.value })}
+                      className="flex h-8 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#121824] px-2 text-xs"
+                    >
+                      <option value="">Select facility...</option>
+                      {formData.linkEntityType === 'branch'
+                        ? branches.map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {b.name} ({b.branchCode})
+                            </option>
+                          ))
+                        : warehouses.map((w) => (
+                            <option key={w.id} value={w.id}>
+                              {w.name} ({w.warehouseCode})
+                            </option>
+                          ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] text-slate-500 mb-1">Address Role</label>
+                    <select
+                      value={formData.linkAddressTypeId}
+                      onChange={(e) => setFormData({ ...formData, linkAddressTypeId: Number(e.target.value) })}
+                      className="flex h-8 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#121824] px-2 text-xs"
+                    >
+                      {addressTypes.map((at) => (
+                        <option key={at.id} value={at.id}>
+                          {at.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      </LookupFormDialog>
+    </div>
+  )
+}
+

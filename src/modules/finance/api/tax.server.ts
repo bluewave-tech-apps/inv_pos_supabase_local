@@ -10,19 +10,32 @@ import {
 export const createTaxJurisdictionServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => createTaxJurisdictionSchema.parse(data))
   .handler(async ({ data }) => {
-    return TaxService.createJurisdiction(data)
+    const res = await TaxService.createJurisdiction(data)
+    return {
+      ...res,
+      id: res.id.toString(),
+    }
   })
 
 export const listTaxJurisdictionsServerFn = createServerFn({ method: 'GET' })
   .validator((countryId: unknown) => (countryId ? Number(countryId) : undefined))
   .handler(async ({ data }) => {
-    return TaxService.listJurisdictions(data)
+    const list = await TaxService.listJurisdictions(data)
+    return list.map((item) => ({
+      ...item,
+      id: item.id.toString(),
+    }))
   })
 
 export const createTaxServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => createTaxSchema.parse(data))
   .handler(async ({ data }) => {
-    return TaxService.createTax(data)
+    const res = await TaxService.createTax(data)
+    return {
+      ...res,
+      id: res.id.toString(),
+      jurisdictionId: res.jurisdictionId.toString(),
+    }
   })
 
 export const recordTaxRateServerFn = createServerFn({ method: 'POST' })
@@ -31,6 +44,8 @@ export const recordTaxRateServerFn = createServerFn({ method: 'POST' })
     const res = await TaxService.createTaxRate(data)
     return {
       ...res,
+      id: res.id.toString(),
+      taxId: res.taxId.toString(),
       rate: res.rate.toString(),
     }
   })
@@ -39,4 +54,40 @@ export const getEffectiveTaxRateServerFn = createServerFn({ method: 'GET' })
   .validator((params: unknown) => getEffectiveTaxRateSchema.parse(params))
   .handler(async ({ data }) => {
     return TaxService.getEffectiveTaxRate(data)
+  })
+
+export const listTaxTypesServerFn = createServerFn({ method: 'GET' })
+  .validator((isActive: unknown) => (isActive !== undefined ? Boolean(isActive) : undefined))
+  .handler(async ({ data }) => {
+    return TaxService.listTaxTypes(data)
+  })
+
+export const createTaxTypeServerFn = createServerFn({ method: 'POST' })
+  .validator((data: any) => data)
+  .handler(async ({ data }) => {
+    return TaxService.createTaxType(data)
+  })
+
+export const listTaxCategoriesServerFn = createServerFn({ method: 'GET' })
+  .validator((isActive: unknown) => (isActive !== undefined ? Boolean(isActive) : undefined))
+  .handler(async ({ data }) => {
+    return TaxService.listTaxCategories(data)
+  })
+
+export const createTaxCategoryServerFn = createServerFn({ method: 'POST' })
+  .validator((data: any) => data)
+  .handler(async ({ data }) => {
+    return TaxService.createTaxCategory(data)
+  })
+
+export const listTaxesServerFn = createServerFn({ method: 'GET' })
+  .validator((jurisdictionId: unknown) => (jurisdictionId ? String(jurisdictionId) : undefined))
+  .handler(async ({ data }) => {
+    return TaxService.listTaxes(data)
+  })
+
+export const listTaxRatesServerFn = createServerFn({ method: 'GET' })
+  .validator((taxId: unknown) => (taxId ? String(taxId) : undefined))
+  .handler(async ({ data }) => {
+    return TaxService.listTaxRates(data)
   })

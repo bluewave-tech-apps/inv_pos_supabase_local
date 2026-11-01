@@ -194,5 +194,63 @@ export class GeographyService {
       })
     })
   }
+
+  /**
+   * List Address Types
+   */
+  static async listAddressTypes(isActive?: boolean) {
+    return prisma.addressType.findMany({
+      where: isActive !== undefined ? { isActive } : undefined,
+      orderBy: { name: 'asc' },
+    })
+  }
+
+  /**
+   * Create Address Type
+   */
+  static async createAddressType(input: { code: string; name: string; description?: string | null; isActive?: boolean }) {
+    return prisma.addressType.create({
+      data: {
+        code: input.code,
+        name: input.name,
+        description: input.description,
+        isActive: input.isActive ?? true,
+      },
+    })
+  }
+
+  /**
+   * List Addresses with relation labels
+   */
+  static async listAddresses() {
+    const addresses = await prisma.address.findMany({
+      include: {
+        country: true,
+        region: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    })
+
+    return addresses.map((addr) => ({
+      id: addr.id.toString(),
+      countryId: addr.countryId,
+      countryName: addr.country.name,
+      countryCode: addr.country.iso2,
+      regionId: addr.regionId?.toString() ?? null,
+      regionName: addr.region?.name ?? null,
+      cityName: addr.cityName,
+      district: addr.district,
+      street: addr.street,
+      buildingNumber: addr.buildingNumber,
+      floorNumber: addr.floorNumber,
+      apartmentNumber: addr.apartmentNumber,
+      postalCode: addr.postalCode,
+      latitude: addr.latitude ? Number(addr.latitude) : null,
+      longitude: addr.longitude ? Number(addr.longitude) : null,
+      additionalInformation: addr.additionalInformation,
+      createdAt: addr.createdAt.toISOString(),
+      updatedAt: addr.updatedAt.toISOString(),
+    }))
+  }
 }
 

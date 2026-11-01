@@ -33,3 +33,15 @@ export const getEffectiveExchangeRateServerFn = createServerFn({ method: 'GET' }
   .handler(async ({ data }) => {
     return CurrencyService.getEffectiveRate(data)
   })
+
+export const listCurrencyRatesServerFn = createServerFn({ method: 'GET' })
+  .validator((params: unknown) => {
+    const p = (params || {}) as { fromCurrencyId?: number; toCurrencyId?: number }
+    return {
+      fromCurrencyId: p.fromCurrencyId ? Number(p.fromCurrencyId) : undefined,
+      toCurrencyId: p.toCurrencyId ? Number(p.toCurrencyId) : undefined,
+    }
+  })
+  .handler(async ({ data }) => {
+    return CurrencyService.listCurrencyRates(data.fromCurrencyId, data.toCurrencyId)
+  })

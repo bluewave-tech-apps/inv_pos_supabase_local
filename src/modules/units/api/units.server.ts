@@ -49,3 +49,9 @@ export const convertQuantityByCodeServerFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     return UnitsService.convertQuantityByCode(data)
   })
+
+export const listUnitsServerFn = createServerFn({ method: 'GET' })
+  .validator((categoryId: unknown) => (categoryId ? Number(categoryId) : undefined))
+  .handler(async ({ data }) => {
+    return UnitsService.listUnits(data)
+  })

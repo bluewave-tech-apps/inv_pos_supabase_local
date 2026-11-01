@@ -121,5 +121,36 @@ export class CurrencyService {
       effectiveTo: rateRecord.effectiveTo ? rateRecord.effectiveTo.toISOString().split('T')[0] : null,
     }
   }
+
+  /**
+   * List all Currency Exchange Rates with currency codes
+   */
+  static async listCurrencyRates(fromCurrencyId?: number, toCurrencyId?: number) {
+    const rates = await prisma.currencyRate.findMany({
+      where: {
+        fromCurrencyId: fromCurrencyId || undefined,
+        toCurrencyId: toCurrencyId || undefined,
+      },
+      include: {
+        fromCurrency: true,
+        toCurrency: true,
+      },
+      orderBy: { effectiveFrom: 'desc' },
+    })
+
+    return rates.map((r) => ({
+      id: r.id.toString(),
+      fromCurrencyId: r.fromCurrencyId,
+      fromCurrencyCode: r.fromCurrency.code,
+      toCurrencyId: r.toCurrencyId,
+      toCurrencyCode: r.toCurrency.code,
+      rate: r.rate.toString(),
+      rateType: r.rateType,
+      source: r.source,
+      effectiveFrom: r.effectiveFrom.toISOString().split('T')[0],
+      effectiveTo: r.effectiveTo ? r.effectiveTo.toISOString().split('T')[0] : null,
+      createdAt: r.createdAt.toISOString(),
+    }))
+  }
 }
 

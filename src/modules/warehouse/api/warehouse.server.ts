@@ -58,3 +58,86 @@ export const configureStorageConditionServerFn = createServerFn({ method: 'POST'
       maxHumidity: sc.maxHumidity ? sc.maxHumidity.toString() : null,
     }
   })
+
+export const listWarehouseTypesServerFn = createServerFn({ method: 'GET' })
+  .validator((isActive: unknown) => (isActive !== undefined ? Boolean(isActive) : undefined))
+  .handler(async ({ data }) => {
+    return WarehouseService.listWarehouseTypes(data)
+  })
+
+export const createWarehouseTypeServerFn = createServerFn({ method: 'POST' })
+  .validator((data: any) => data)
+  .handler(async ({ data }) => {
+    return WarehouseService.createWarehouseType(data)
+  })
+
+export const listWarehouseStatusesServerFn = createServerFn({ method: 'GET' })
+  .handler(async () => {
+    return WarehouseService.listWarehouseStatuses()
+  })
+
+export const createWarehouseStatusServerFn = createServerFn({ method: 'POST' })
+  .validator((data: any) => data)
+  .handler(async ({ data }) => {
+    return WarehouseService.createWarehouseStatus(data)
+  })
+
+export const listWarehousesServerFn = createServerFn({ method: 'GET' })
+  .validator((branchId: unknown) => (branchId ? String(branchId) : undefined))
+  .handler(async ({ data }) => {
+    return WarehouseService.listWarehouses(data)
+  })
+
+export const listWarehouseZoneTypesServerFn = createServerFn({ method: 'GET' })
+  .validator((isActive: unknown) => (isActive !== undefined ? Boolean(isActive) : undefined))
+  .handler(async ({ data }) => {
+    return WarehouseService.listZoneTypes(data)
+  })
+
+export const createWarehouseZoneTypeServerFn = createServerFn({ method: 'POST' })
+  .validator((data: any) => data)
+  .handler(async ({ data }) => {
+    return WarehouseService.createZoneType(data)
+  })
+
+export const listWarehouseZonesServerFn = createServerFn({ method: 'GET' })
+  .validator((warehouseId: unknown) => (warehouseId ? String(warehouseId) : undefined))
+  .handler(async ({ data }) => {
+    return WarehouseService.listZones(data)
+  })
+
+export const listStorageLocationTypesServerFn = createServerFn({ method: 'GET' })
+  .validator((isActive: unknown) => (isActive !== undefined ? Boolean(isActive) : undefined))
+  .handler(async ({ data }) => {
+    return WarehouseService.listLocationTypes(data)
+  })
+
+export const createStorageLocationTypeServerFn = createServerFn({ method: 'POST' })
+  .validator((data: any) => data)
+  .handler(async ({ data }) => {
+    return WarehouseService.createLocationType(data)
+  })
+
+export const listStorageLocationsServerFn = createServerFn({ method: 'GET' })
+  .validator((warehouseId: unknown) => (warehouseId ? String(warehouseId) : undefined))
+  .handler(async ({ data }) => {
+    return WarehouseService.listLocations(data)
+  })
+
+export const listStorageConditionsServerFn = createServerFn({ method: 'GET' })
+  .validator((isActive: unknown) => (isActive !== undefined ? Boolean(isActive) : undefined))
+  .handler(async ({ data }) => {
+    return WarehouseService.listStorageConditions(data)
+  })
+
+export const createStorageConditionServerFn = createServerFn({ method: 'POST' })
+  .validator((data: any) => data)
+  .handler(async ({ data }) => {
+    return WarehouseService.createStorageCondition(data)
+  })
+
+export const listWarehouseStorageConditionsServerFn = createServerFn({ method: 'GET' })
+  .validator((warehouseId: unknown) => String(warehouseId))
+  .handler(async ({ data }) => {
+    return WarehouseService.listWarehouseStorageConditions(data)
+  })

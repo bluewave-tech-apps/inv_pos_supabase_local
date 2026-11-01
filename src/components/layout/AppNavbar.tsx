@@ -104,6 +104,12 @@ export function AppNavbar({
     if (currentPath.startsWith('/rbac/roles')) return t('nav.rbac')
     if (currentPath.startsWith('/rbac/permissions')) return t('nav.permissions')
     if (currentPath.startsWith('/admin')) return t('nav.admin')
+    if (currentPath.startsWith('/lookups/geography')) return `${t('nav.lookupsHub')} • ${t('nav.lookupsGeography')}`
+    if (currentPath.startsWith('/lookups/organization')) return `${t('nav.lookupsHub')} • ${t('nav.lookupsOrganization')}`
+    if (currentPath.startsWith('/lookups/warehouse')) return `${t('nav.lookupsHub')} • ${t('nav.lookupsWarehouse')}`
+    if (currentPath.startsWith('/lookups/measurements')) return `${t('nav.lookupsHub')} • ${t('nav.lookupsMeasurements')}`
+    if (currentPath.startsWith('/lookups/financial')) return `${t('nav.lookupsHub')} • ${t('nav.lookupsFinancial')}`
+    if (currentPath.startsWith('/lookups')) return t('nav.lookupsHub')
     return t('app.name')
   }
 

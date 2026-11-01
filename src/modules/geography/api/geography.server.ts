@@ -53,3 +53,20 @@ export const assignWarehouseAddressServerFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     return GeographyService.assignWarehouseAddress(data)
   })
+
+export const listAddressTypesServerFn = createServerFn({ method: 'GET' })
+  .validator((isActive: unknown) => (isActive !== undefined ? Boolean(isActive) : undefined))
+  .handler(async ({ data }) => {
+    return GeographyService.listAddressTypes(data)
+  })
+
+export const createAddressTypeServerFn = createServerFn({ method: 'POST' })
+  .validator((data: any) => data)
+  .handler(async ({ data }) => {
+    return GeographyService.createAddressType(data)
+  })
+
+export const listAddressesServerFn = createServerFn({ method: 'GET' })
+  .handler(async () => {
+    return GeographyService.listAddresses()
+  })

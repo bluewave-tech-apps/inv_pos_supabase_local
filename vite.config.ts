@@ -8,7 +8,13 @@ export default defineConfig({
   plugins: [
     tsconfigPaths(),
     tailwindcss(),
-    tanstackStart(),
+    tanstackStart({
+      importProtection: {
+        client: {
+          files: [],
+        },
+      },
+    }),
     viteReact(),
   ],
   environments: {
