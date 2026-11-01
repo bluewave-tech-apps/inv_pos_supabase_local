@@ -95,3 +95,4 @@ describe('Foundation: Units & Measurements (User Story 4)', () => {
     ).rejects.toThrow(IncompatibleUnitCategoryError)
   })
 })
+

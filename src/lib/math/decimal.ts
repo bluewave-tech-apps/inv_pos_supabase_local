@@ -83,3 +83,4 @@ export function calculateTaxAmount(
 export function formatDecimal(val: DecimalValue, decimalPlaces: number = 2): string {
   return toDecimal(val).toFixed(decimalPlaces)
 }
+

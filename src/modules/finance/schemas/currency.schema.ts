@@ -45,3 +45,4 @@ export const getEffectiveRateSchema = z.object({
 export type CreateCurrencyInput = z.infer<typeof createCurrencySchema>
 export type CreateCurrencyRateInput = z.infer<typeof createCurrencyRateSchema>
 export type GetEffectiveRateInput = z.infer<typeof getEffectiveRateSchema>
+

@@ -502,3 +502,4 @@ EXCLUDE USING gist (
 
 CREATE INDEX IF NOT EXISTS idx_tax_rates_lookup 
 ON tax_rates(tax_id, effective_from DESC);
+

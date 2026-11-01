@@ -47,3 +47,4 @@ export interface BranchTreeNode extends BranchDTO {
 export interface DepartmentTreeNode extends DepartmentDTO {
   children: DepartmentTreeNode[]
 }
+

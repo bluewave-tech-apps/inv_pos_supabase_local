@@ -42,3 +42,4 @@ export type CreateUnitCategoryInput = z.infer<typeof createUnitCategorySchema>
 export type CreateUnitOfMeasureInput = z.infer<typeof createUnitOfMeasureSchema>
 export type ConvertQuantityInput = z.infer<typeof convertQuantitySchema>
 export type ConvertQuantityByCodeInput = z.infer<typeof convertQuantityByCodeSchema>
+

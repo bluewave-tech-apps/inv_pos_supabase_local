@@ -52,3 +52,4 @@ export interface WarehouseStorageConditionDTO {
   notes?: string | null
   createdAt: string
 }
+

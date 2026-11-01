@@ -47,3 +47,4 @@ export type CreateTaxJurisdictionInput = z.infer<typeof createTaxJurisdictionSch
 export type CreateTaxInput = z.infer<typeof createTaxSchema>
 export type CreateTaxRateInput = z.infer<typeof createTaxRateSchema>
 export type GetEffectiveTaxRateInput = z.infer<typeof getEffectiveTaxRateSchema>
+

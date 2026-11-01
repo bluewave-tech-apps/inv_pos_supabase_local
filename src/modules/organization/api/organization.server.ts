@@ -48,3 +48,4 @@ export const assignCompanyActivityServerFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     return OrganizationService.assignCompanyActivity(data)
   })
+

@@ -43,3 +43,4 @@ export type CreateCountryInput = z.infer<typeof createCountrySchema>
 export type CreateRegionInput = z.infer<typeof createRegionSchema>
 export type CreateAddressInput = z.infer<typeof createAddressSchema>
 export type AssignEntityAddressInput = z.infer<typeof assignEntityAddressSchema>
+

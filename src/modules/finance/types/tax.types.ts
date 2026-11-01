@@ -37,3 +37,4 @@ export interface EffectiveTaxRateResult {
   effectiveFrom: string
   effectiveTo?: string | null
 }
+

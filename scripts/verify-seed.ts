@@ -38,3 +38,4 @@ verifySeedIdempotency()
     console.error('Seed verification failed:', err)
     process.exit(1)
   })
+

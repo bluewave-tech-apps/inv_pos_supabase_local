@@ -260,3 +260,4 @@ erDiagram
 | **Branch Hierarchy Lookup** | `Index Scan using uq_branches_company_code` | **0.076 ms** | Shared hit: 2 blocks |
 
 All core queries execute sub-0.15ms on PostgreSQL, meeting the sub-second dashboard performance target.
+

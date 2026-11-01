@@ -43,3 +43,4 @@ export type UpsertCompanyInput = z.infer<typeof upsertCompanySchema>
 export type CreateBranchInput = z.infer<typeof createBranchSchema>
 export type CreateDepartmentInput = z.infer<typeof createDepartmentSchema>
 export type AssignCompanyActivityInput = z.infer<typeof assignCompanyActivitySchema>
+
