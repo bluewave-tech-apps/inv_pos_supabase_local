@@ -1,0 +1,35 @@
+import { createServerFn } from '@tanstack/react-start'
+import { CurrencyService } from '../services/currency.service'
+import {
+  createCurrencySchema,
+  createCurrencyRateSchema,
+  getEffectiveRateSchema,
+} from '../schemas/currency.schema'
+
+export const createCurrencyServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => createCurrencySchema.parse(data))
+  .handler(async ({ data }) => {
+    return CurrencyService.createCurrency(data)
+  })
+
+export const listCurrenciesServerFn = createServerFn({ method: 'GET' })
+  .validator((isActive: unknown) => (isActive !== undefined ? Boolean(isActive) : true))
+  .handler(async ({ data }) => {
+    return CurrencyService.listCurrencies(data)
+  })
+
+export const recordCurrencyRateServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => createCurrencyRateSchema.parse(data))
+  .handler(async ({ data }) => {
+    const res = await CurrencyService.createRate(data)
+    return {
+      ...res,
+      rate: res.rate.toString(),
+    }
+  })
+
+export const getEffectiveExchangeRateServerFn = createServerFn({ method: 'GET' })
+  .validator((params: unknown) => getEffectiveRateSchema.parse(params))
+  .handler(async ({ data }) => {
+    return CurrencyService.getEffectiveRate(data)
+  })

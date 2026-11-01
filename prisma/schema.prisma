@@ -7,4 +7,809 @@ datasource db {
   provider = "postgresql"
 }
 
-/// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
+// =============================================================================
+// PHASE A: GEOGRAPHY & ADDRESSES
+// =============================================================================
+
+model Country {
+  id        Int      @id @default(autoincrement()) @db.SmallInt
+  iso2      String   @unique @db.VarChar(2)
+  iso3      String   @unique @db.VarChar(3)
+  name      String   @db.VarChar(100)
+  phoneCode String?  @map("phone_code") @db.VarChar(10)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  regions          Region[]
+  addresses        Address[]
+  companies        Company[]
+  taxJurisdictions TaxJurisdiction[]
+
+  @@map("countries")
+}
+
+model Region {
+  id             BigInt   @id @default(autoincrement())
+  countryId      Int      @map("country_id") @db.SmallInt
+  parentRegionId BigInt?  @map("parent_region_id")
+  code           String   @db.VarChar(30)
+  name           String   @db.VarChar(120)
+  regionType     String   @map("region_type") @db.VarChar(30)
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  country      Country   @relation(fields: [countryId], references: [id], onDelete: Restrict)
+  parentRegion Region?   @relation("RegionHierarchy", fields: [parentRegionId], references: [id], onDelete: Restrict)
+  childRegions Region[]  @relation("RegionHierarchy")
+  addresses    Address[]
+
+  @@unique([countryId, parentRegionId, code])
+  @@index([countryId])
+  @@index([parentRegionId])
+  @@map("regions")
+}
+
+model AddressType {
+  id          Int      @id @default(autoincrement()) @db.SmallInt
+  code        String   @unique @db.VarChar(30)
+  name        String   @db.VarChar(80)
+  description String?  @db.Text
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branchAddresses    BranchAddress[]
+  warehouseAddresses WarehouseAddress[]
+
+  @@map("address_types")
+}
+
+model Address {
+  id                    BigInt   @id @default(autoincrement())
+  countryId             Int      @map("country_id") @db.SmallInt
+  regionId              BigInt?  @map("region_id")
+  cityName              String?  @map("city_name") @db.VarChar(100)
+  district              String?  @db.VarChar(100)
+  street                String?  @db.VarChar(200)
+  buildingNumber        String?  @map("building_number") @db.VarChar(50)
+  floorNumber           String?  @map("floor_number") @db.VarChar(30)
+  apartmentNumber       String?  @map("apartment_number") @db.VarChar(30)
+  postalCode            String?  @map("postal_code") @db.VarChar(20)
+  latitude              Decimal? @db.Decimal(10, 7)
+  longitude             Decimal? @db.Decimal(10, 7)
+  additionalInformation String?  @map("additional_information") @db.Text
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  country            Country            @relation(fields: [countryId], references: [id], onDelete: Restrict)
+  region             Region?            @relation(fields: [regionId], references: [id], onDelete: Restrict)
+  branchAddresses    BranchAddress[]
+  warehouseAddresses WarehouseAddress[]
+
+  @@index([countryId, regionId])
+  @@map("addresses")
+}
+
+model BranchAddress {
+  branchId      BigInt   @map("branch_id")
+  addressId     BigInt   @map("address_id")
+  addressTypeId Int      @map("address_type_id") @db.SmallInt
+  isPrimary     Boolean  @default(false) @map("is_primary")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch      Branch      @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  address     Address     @relation(fields: [addressId], references: [id], onDelete: Restrict)
+  addressType AddressType @relation(fields: [addressTypeId], references: [id], onDelete: Restrict)
+
+  @@id([branchId, addressId, addressTypeId])
+  @@map("branch_addresses")
+}
+
+model WarehouseAddress {
+  warehouseId   BigInt   @map("warehouse_id")
+  addressId     BigInt   @map("address_id")
+  addressTypeId Int      @map("address_type_id") @db.SmallInt
+  isPrimary     Boolean  @default(false) @map("is_primary")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  warehouse   Warehouse   @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  address     Address     @relation(fields: [addressId], references: [id], onDelete: Restrict)
+  addressType AddressType @relation(fields: [addressTypeId], references: [id], onDelete: Restrict)
+
+  @@id([warehouseId, addressId, addressTypeId])
+  @@map("warehouse_addresses")
+}
+
+// =============================================================================
+// PHASE B: ORGANIZATION & BRANCHES
+// =============================================================================
+
+model Company {
+  id                 BigInt   @id @default(autoincrement())
+  code               String   @unique @db.VarChar(30)
+  legalName          String   @map("legal_name") @db.VarChar(200)
+  commercialName     String?  @map("commercial_name") @db.VarChar(200)
+  taxNumber          String?  @map("tax_number") @db.VarChar(100)
+  registrationNumber String?  @map("registration_number") @db.VarChar(100)
+  countryId          Int      @map("country_id") @db.SmallInt
+  defaultCurrencyId  Int      @map("default_currency_id") @db.SmallInt
+  email              String?  @db.VarChar(150)
+  phone              String?  @db.VarChar(30)
+  website            String?  @db.VarChar(200)
+  isActive           Boolean  @default(true) @map("is_active")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  country                  Country                   @relation(fields: [countryId], references: [id], onDelete: Restrict)
+  defaultCurrency          Currency                  @relation("CompanyDefaultCurrency", fields: [defaultCurrencyId], references: [id], onDelete: Restrict)
+  branches                 Branch[]
+  companyBusinessActivities CompanyBusinessActivity[]
+
+  @@index([countryId])
+  @@index([defaultCurrencyId])
+  @@map("companies")
+}
+
+model BranchType {
+  id          Int      @id @default(autoincrement()) @db.SmallInt
+  code        String   @unique @db.VarChar(30)
+  name        String   @db.VarChar(80)
+  description String?  @db.Text
+  isActive    Boolean  @default(true) @map("is_active")
+
+  branches Branch[]
+
+  @@map("branch_types")
+}
+
+model Branch {
+  id             BigInt   @id @default(autoincrement())
+  companyId      BigInt   @map("company_id")
+  branchCode     String   @map("branch_code") @db.VarChar(30)
+  name           String   @db.VarChar(150)
+  branchTypeId   Int      @map("branch_type_id") @db.SmallInt
+  parentBranchId BigInt?  @map("parent_branch_id")
+  email          String?  @db.VarChar(150)
+  phone          String?  @db.VarChar(30)
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company         Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  branchType      BranchType      @relation(fields: [branchTypeId], references: [id], onDelete: Restrict)
+  parentBranch    Branch?         @relation("BranchHierarchy", fields: [parentBranchId], references: [id], onDelete: Restrict)
+  childBranches   Branch[]        @relation("BranchHierarchy")
+  departments     Department[]
+  warehouses      Warehouse[]
+  branchAddresses BranchAddress[]
+
+  @@unique([companyId, branchCode])
+  @@index([parentBranchId])
+  @@index([branchTypeId])
+  @@map("branches")
+}
+
+model Department {
+  id                 BigInt   @id @default(autoincrement())
+  branchId           BigInt   @map("branch_id")
+  parentDepartmentId BigInt?  @map("parent_department_id")
+  code               String   @db.VarChar(30)
+  name               String   @db.VarChar(150)
+  isActive           Boolean  @default(true) @map("is_active")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch           Branch       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  parentDepartment Department?  @relation("DepartmentHierarchy", fields: [parentDepartmentId], references: [id], onDelete: Restrict)
+  childDepartments Department[] @relation("DepartmentHierarchy")
+
+  @@unique([branchId, code])
+  @@index([parentDepartmentId])
+  @@map("departments")
+}
+
+model BusinessActivity {
+  id          Int      @id @default(autoincrement()) @db.SmallInt
+  code        String   @unique @db.VarChar(30)
+  name        String   @db.VarChar(120)
+  description String?  @db.Text
+  isActive    Boolean  @default(true) @map("is_active")
+
+  companyActivities CompanyBusinessActivity[]
+
+  @@map("business_activities")
+}
+
+model CompanyBusinessActivity {
+  companyId          BigInt   @map("company_id")
+  businessActivityId Int      @map("business_activity_id") @db.SmallInt
+  isPrimary          Boolean  @default(false) @map("is_primary")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company          Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  businessActivity BusinessActivity @relation(fields: [businessActivityId], references: [id], onDelete: Restrict)
+
+  @@id([companyId, businessActivityId])
+  @@map("company_business_activities")
+}
+
+// =============================================================================
+// PHASE C: WAREHOUSE FOUNDATION
+// =============================================================================
+
+model WarehouseType {
+  id          Int      @id @default(autoincrement()) @db.SmallInt
+  code        String   @unique @db.VarChar(30)
+  name        String   @db.VarChar(80)
+  description String?  @db.Text
+  isActive    Boolean  @default(true) @map("is_active")
+
+  warehouses Warehouse[]
+
+  @@map("warehouse_types")
+}
+
+model WarehouseStatus {
+  id       Int     @id @default(autoincrement()) @db.SmallInt
+  code     String  @unique @db.VarChar(30)
+  name     String  @db.VarChar(80)
+  isActive Boolean @default(true) @map("is_active")
+
+  warehouses Warehouse[]
+
+  @@map("warehouse_statuses")
+}
+
+model Warehouse {
+  id                 BigInt   @id @default(autoincrement())
+  branchId           BigInt   @map("branch_id")
+  warehouseTypeId    Int      @map("warehouse_type_id") @db.SmallInt
+  warehouseStatusId  Int      @map("warehouse_status_id") @db.SmallInt
+  warehouseCode      String   @map("warehouse_code") @db.VarChar(30)
+  name               String   @db.VarChar(150)
+  description        String?  @db.Text
+  allowNegativeStock Boolean  @default(false) @map("allow_negative_stock")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch             Branch                       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  warehouseType      WarehouseType                @relation(fields: [warehouseTypeId], references: [id], onDelete: Restrict)
+  warehouseStatus    WarehouseStatus              @relation(fields: [warehouseStatusId], references: [id], onDelete: Restrict)
+  zones              WarehouseZone[]
+  locations          WarehouseLocation[]
+  warehouseAddresses WarehouseAddress[]
+  storageConditions  WarehouseStorageCondition[]
+
+  @@unique([branchId, warehouseCode])
+  @@index([warehouseTypeId])
+  @@index([warehouseStatusId])
+  @@map("warehouses")
+}
+
+model WarehouseZoneType {
+  id          Int      @id @default(autoincrement()) @db.SmallInt
+  code        String   @unique @db.VarChar(30)
+  name        String   @db.VarChar(80)
+  description String?  @db.Text
+  isActive    Boolean  @default(true) @map("is_active")
+
+  zones WarehouseZone[]
+
+  @@map("warehouse_zone_types")
+}
+
+model WarehouseZone {
+  id          BigInt   @id @default(autoincrement())
+  warehouseId BigInt   @map("warehouse_id")
+  zoneTypeId  Int      @map("zone_type_id") @db.SmallInt
+  code        String   @db.VarChar(30)
+  name        String   @db.VarChar(100)
+  description String?  @db.Text
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  warehouse Warehouse           @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  zoneType  WarehouseZoneType   @relation(fields: [zoneTypeId], references: [id], onDelete: Restrict)
+  locations WarehouseLocation[]
+
+  @@unique([warehouseId, code])
+  @@unique([id, warehouseId])
+  @@index([zoneTypeId])
+  @@map("warehouse_zones")
+}
+
+model LocationType {
+  id          Int      @id @default(autoincrement()) @db.SmallInt
+  code        String   @unique @db.VarChar(30)
+  name        String   @db.VarChar(80)
+  description String?  @db.Text
+  isActive    Boolean  @default(true) @map("is_active")
+
+  locations WarehouseLocation[]
+
+  @@map("location_types")
+}
+
+model WarehouseLocation {
+  id               BigInt   @id @default(autoincrement())
+  warehouseId      BigInt   @map("warehouse_id")
+  zoneId           BigInt?  @map("zone_id")
+  parentLocationId BigInt?  @map("parent_location_id")
+  locationTypeId   Int      @map("location_type_id") @db.SmallInt
+  locationCode     String   @map("location_code") @db.VarChar(50)
+  name             String?  @db.VarChar(150)
+  maxWeight        Decimal? @map("max_weight") @db.Decimal(18, 3)
+  maxVolume        Decimal? @map("max_volume") @db.Decimal(18, 3)
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  warehouse      Warehouse           @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  zone           WarehouseZone?      @relation(fields: [zoneId], references: [id], onDelete: Restrict)
+  locationType   LocationType        @relation(fields: [locationTypeId], references: [id], onDelete: Restrict)
+  parentLocation WarehouseLocation?  @relation("LocationHierarchy", fields: [parentLocationId], references: [id], onDelete: Restrict)
+  childLocations WarehouseLocation[] @relation("LocationHierarchy")
+
+  @@unique([warehouseId, locationCode])
+  @@unique([id, warehouseId])
+  @@index([parentLocationId, warehouseId])
+  @@index([zoneId, warehouseId])
+  @@index([warehouseId, locationTypeId])
+  @@map("warehouse_locations")
+}
+
+model StorageCondition {
+  id          Int      @id @default(autoincrement()) @db.SmallInt
+  code        String   @unique @db.VarChar(30)
+  name        String   @db.VarChar(80)
+  description String?  @db.Text
+  isActive    Boolean  @default(true) @map("is_active")
+
+  warehouseConditions WarehouseStorageCondition[]
+
+  @@map("storage_conditions")
+}
+
+model WarehouseStorageCondition {
+  warehouseId        BigInt   @map("warehouse_id")
+  storageConditionId Int      @map("storage_condition_id") @db.SmallInt
+  minTemperature     Decimal? @map("min_temperature") @db.Decimal(5, 2)
+  maxTemperature     Decimal? @map("max_temperature") @db.Decimal(5, 2)
+  minHumidity        Decimal? @map("min_humidity") @db.Decimal(5, 2)
+  maxHumidity        Decimal? @map("max_humidity") @db.Decimal(5, 2)
+  notes              String?  @db.Text
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  warehouse        Warehouse        @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  storageCondition StorageCondition @relation(fields: [storageConditionId], references: [id], onDelete: Restrict)
+
+  @@id([warehouseId, storageConditionId])
+  @@map("warehouse_storage_conditions")
+}
+
+// =============================================================================
+// PHASE D: UNITS & MEASUREMENTS
+// =============================================================================
+
+model UnitCategory {
+  id          Int      @id @default(autoincrement()) @db.SmallInt
+  code        String   @unique @db.VarChar(30)
+  name        String   @db.VarChar(100)
+  description String?  @db.Text
+  isActive    Boolean  @default(true) @map("is_active")
+
+  units UnitOfMeasure[]
+
+  @@map("unit_categories")
+}
+
+model UnitOfMeasure {
+  id            BigInt   @id @default(autoincrement())
+  categoryId    Int      @map("category_id") @db.SmallInt
+  code          String   @unique @db.VarChar(20)
+  name          String   @db.VarChar(80)
+  symbol        String?  @db.VarChar(15)
+  isBaseUnit    Boolean  @default(false) @map("is_base_unit")
+  factorToBase  Decimal  @map("factor_to_base") @db.Decimal(24, 12)
+  decimalPlaces Int      @default(2) @map("decimal_places") @db.SmallInt
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  category UnitCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@index([categoryId, isActive])
+  @@map("units_of_measure")
+}
+
+// =============================================================================
+// PHASE E: CURRENCIES & TAXES
+// =============================================================================
+
+model Currency {
+  id            Int      @id @default(autoincrement()) @db.SmallInt
+  code          String   @unique @db.VarChar(3)
+  name          String   @db.VarChar(100)
+  symbol        String?  @db.VarChar(10)
+  decimalPlaces Int      @default(2) @map("decimal_places") @db.SmallInt
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  companyDefaultCurrencies Company[]      @relation("CompanyDefaultCurrency")
+  ratesFrom                CurrencyRate[] @relation("RatesFrom")
+  ratesTo                  CurrencyRate[] @relation("RatesTo")
+
+  @@map("currencies")
+}
+
+model CurrencyRate {
+  id             BigInt    @id @default(autoincrement())
+  fromCurrencyId Int       @map("from_currency_id") @db.SmallInt
+  toCurrencyId   Int       @map("to_currency_id") @db.SmallInt
+  rate           Decimal   @db.Decimal(24, 12)
+  rateType       String    @default("SPOT") @map("rate_type") @db.VarChar(20)
+  source         String?   @db.VarChar(100)
+  effectiveFrom  DateTime  @map("effective_from") @db.Date
+  effectiveTo    DateTime? @map("effective_to") @db.Date
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  fromCurrency Currency @relation("RatesFrom", fields: [fromCurrencyId], references: [id], onDelete: Restrict)
+  toCurrency   Currency @relation("RatesTo", fields: [toCurrencyId], references: [id], onDelete: Restrict)
+
+  @@index([fromCurrencyId, toCurrencyId, rateType, effectiveFrom(sort: Desc)])
+  @@map("currency_rates")
+}
+
+model TaxType {
+  id          Int      @id @default(autoincrement()) @db.SmallInt
+  code        String   @unique @db.VarChar(30)
+  name        String   @db.VarChar(80)
+  description String?  @db.Text
+  isActive    Boolean  @default(true) @map("is_active")
+
+  taxes Tax[]
+
+  @@map("tax_types")
+}
+
+model TaxCategory {
+  id          Int      @id @default(autoincrement()) @db.SmallInt
+  code        String   @unique @db.VarChar(30)
+  name        String   @db.VarChar(80)
+  description String?  @db.Text
+  isActive    Boolean  @default(true) @map("is_active")
+
+  taxes Tax[]
+
+  @@map("tax_categories")
+}
+
+model TaxJurisdiction {
+  id        BigInt   @id @default(autoincrement())
+  countryId Int      @map("country_id") @db.SmallInt
+  code      String   @db.VarChar(30)
+  name      String   @db.VarChar(150)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  country Country @relation(fields: [countryId], references: [id], onDelete: Restrict)
+  taxes   Tax[]
+
+  @@unique([countryId, code])
+  @@map("tax_jurisdictions")
+}
+
+model Tax {
+  id             BigInt   @id @default(autoincrement())
+  jurisdictionId BigInt   @map("jurisdiction_id")
+  taxTypeId      Int      @map("tax_type_id") @db.SmallInt
+  taxCategoryId  Int      @map("tax_category_id") @db.SmallInt
+  code           String   @db.VarChar(40)
+  name           String   @db.VarChar(150)
+  isCompound     Boolean  @default(false) @map("is_compound")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  jurisdiction TaxJurisdiction @relation(fields: [jurisdictionId], references: [id], onDelete: Restrict)
+  taxType      TaxType         @relation(fields: [taxTypeId], references: [id], onDelete: Restrict)
+  taxCategory  TaxCategory     @relation(fields: [taxCategoryId], references: [id], onDelete: Restrict)
+  taxRates     TaxRate[]
+
+  @@unique([jurisdictionId, code])
+  @@index([taxTypeId])
+  @@index([taxCategoryId])
+  @@map("taxes")
+}
+
+model TaxRate {
+  id            BigInt    @id @default(autoincrement())
+  taxId         BigInt    @map("tax_id")
+  rate          Decimal   @db.Decimal(9, 6)
+  effectiveFrom DateTime  @map("effective_from") @db.Date
+  effectiveTo   DateTime? @map("effective_to") @db.Date
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tax Tax @relation(fields: [taxId], references: [id], onDelete: Restrict)
+
+  @@index([taxId, effectiveFrom(sort: Desc)])
+  @@map("tax_rates")
+}
+
+// =============================================================================
+// STARTER PLATFORM EXTENSIONS (OUTBOX, AUTH/RBAC, RESTAURANT & POS SCAFFOLD)
+// =============================================================================
+
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  PUBLISHED
+  FAILED
+}
+
+model EventOutbox {
+  id            String       @id @default(uuid())
+  eventType     String       @map("event_type")
+  aggregateType String       @map("aggregate_type")
+  aggregateId   String       @map("aggregate_id")
+  payload       Json
+  status        OutboxStatus @default(PENDING)
+  retryCount    Int          @default(0) @map("retry_count")
+  error         String?
+  publishedAt   DateTime?    @map("published_at")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@index([eventType])
+  @@index([aggregateId])
+  @@map("event_outbox")
+}
+
+model User {
+  id             String          @id @default(uuid())
+  email          String          @unique
+  fullName       String?         @map("full_name")
+  avatarUrl      String?         @map("avatar_url")
+  isActive       Boolean         @default(true) @map("is_active")
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+
+  userRoles      UserRole[]
+  stockMovements StockMovement[]
+  orders         Order[]
+  calendarEvents CalendarEvent[]
+
+  @@map("users")
+}
+
+model Role {
+  id              String           @id @default(uuid())
+  name            String           @unique
+  description     String?
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id              String           @id @default(uuid())
+  action          String           // CREATE, READ, UPDATE, DELETE, MANAGE
+  subject         String           // INVENTORY, ORDERS, TABLES, USERS, REPORTS, EVENTS
+  description     String?
+  createdAt       DateTime         @default(now()) @map("created_at")
+
+  rolePermissions RolePermission[]
+
+  @@unique([action, subject])
+  @@map("permissions")
+}
+
+model UserRole {
+  id         String   @id @default(uuid())
+  userId     String   @map("user_id")
+  roleId     String   @map("role_id")
+  assignedAt DateTime @default(now()) @map("assigned_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  id           String     @id @default(uuid())
+  roleId       String     @map("role_id")
+  permissionId String     @map("permission_id")
+  grantedAt    DateTime   @default(now()) @map("granted_at")
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model Store {
+  id        String            @id @default(uuid())
+  name      String
+  code      String            @unique
+  address   String?
+  phone     String?
+  isActive  Boolean           @default(true) @map("is_active")
+  createdAt DateTime          @default(now()) @map("created_at")
+  updatedAt DateTime          @updatedAt @map("updated_at")
+
+  products Product[]
+  tables   RestaurantTable[]
+  orders   Order[]
+  events   CalendarEvent[]
+
+  @@map("stores")
+}
+
+enum StockMovementType {
+  INBOUND
+  OUTBOUND
+  ADJUSTMENT
+  RETURN
+}
+
+model Product {
+  id                String            @id @default(uuid())
+  storeId           String            @map("store_id")
+  name              String
+  sku               String            @unique
+  barcode           String?           @unique
+  description       String?
+  category          String            @default("General")
+  price             Decimal           @db.Decimal(10, 2)
+  costPrice         Decimal           @map("cost_price") @db.Decimal(10, 2)
+  stockQuantity     Int               @default(0) @map("stock_quantity")
+  minStockThreshold Int               @default(5) @map("min_stock_threshold")
+  isActive          Boolean           @default(true) @map("is_active")
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
+
+  store          Store           @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  stockMovements StockMovement[]
+  orderItems     OrderItem[]
+
+  @@index([storeId])
+  @@index([category])
+  @@map("products")
+}
+
+model StockMovement {
+  id            String            @id @default(uuid())
+  productId     String            @map("product_id")
+  type          StockMovementType
+  quantity      Int
+  previousStock Int               @map("previous_stock")
+  newStock      Int               @map("new_stock")
+  reference     String?
+  notes         String?
+  createdById   String?           @map("created_by_id")
+  createdAt     DateTime          @default(now()) @map("created_at")
+
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdBy User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([productId])
+  @@index([type])
+  @@map("stock_movements")
+}
+
+enum TableStatus {
+  AVAILABLE
+  OCCUPIED
+  RESERVED
+  CLEANING
+}
+
+enum OrderStatus {
+  PENDING
+  PREPARING
+  READY
+  SERVED
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+  REFUNDED
+}
+
+model RestaurantTable {
+  id           String      @id @default(uuid())
+  storeId      String      @map("store_id")
+  tableNumber  String      @map("table_number")
+  capacity     Int         @default(4)
+  status       TableStatus @default(AVAILABLE)
+  locationZone String      @default("Main Dining") @map("location_zone")
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+
+  store  Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  orders Order[]
+
+  @@unique([storeId, tableNumber])
+  @@map("restaurant_tables")
+}
+
+model Order {
+  id            String        @id @default(uuid())
+  storeId       String        @map("store_id")
+  tableId       String?       @map("table_id")
+  orderNumber   String        @unique @map("order_number")
+  status        OrderStatus   @default(PENDING)
+  paymentStatus PaymentStatus @default(UNPAID) @map("payment_status")
+  totalAmount   Decimal       @default(0.00) @map("total_amount") @db.Decimal(10, 2)
+  createdById   String?       @map("created_by_id")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  store     Store            @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  table     RestaurantTable? @relation(fields: [tableId], references: [id], onDelete: SetNull)
+  createdBy User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  items     OrderItem[]
+
+  @@index([storeId])
+  @@index([status])
+  @@map("orders")
+}
+
+model OrderItem {
+  id        String  @id @default(uuid())
+  orderId   String  @map("order_id")
+  productId String  @map("product_id")
+  quantity  Int     @default(1)
+  unitPrice Decimal @map("unit_price") @db.Decimal(10, 2)
+  subtotal  Decimal @db.Decimal(10, 2)
+  notes     String?
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@map("order_items")
+}
+
+enum CalendarEventType {
+  MEETING
+  STAFF_SHIFT
+  RESERVATION
+  MAINTENANCE
+  OTHER
+}
+
+model CalendarEvent {
+  id          String            @id @default(uuid())
+  storeId     String            @map("store_id")
+  title       String
+  description String?
+  start       DateTime
+  end         DateTime
+  allDay      Boolean           @default(false) @map("all_day")
+  eventType   CalendarEventType @default(MEETING) @map("event_type")
+  status      String            @default("CONFIRMED")
+  createdById String?           @map("created_by_id")
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  store     Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([storeId])
+  @@index([start, end])
+  @@map("calendar_events")
+}

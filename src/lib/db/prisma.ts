@@ -1,4 +1,5 @@
-import { PrismaClient } from '@/generated/prisma/client'
+import 'dotenv/config'
+import { PrismaClient } from '../../generated/prisma/client.ts'
 import { PrismaPg } from '@prisma/adapter-pg'
 import pg from 'pg'
 
@@ -8,8 +9,9 @@ const globalForPrisma = globalThis as unknown as {
 }
 
 const connectionString =
+  process.env.DIRECT_URL ||
   process.env.DATABASE_URL ||
-  'postgresql://postgres:a67ff0910bd113c20dc8d25515a92eb0@localhost:6543/inventory?pgbouncer=true'
+  'postgresql://postgres:a67ff0910bd113c20dc8d25515a92eb0@localhost:5433/inventory'
 
 const pool =
   globalForPrisma.pgPool ??
@@ -35,6 +37,13 @@ export const prisma =
 if (process.env.NODE_ENV !== 'production') {
   globalForPrisma.prisma = prisma
   globalForPrisma.pgPool = pool
+}
+
+// Allow JSON.stringify to handle BigInt values natively
+if (!('toJSON' in BigInt.prototype)) {
+  ;(BigInt.prototype as unknown as { toJSON: () => string }).toJSON = function () {
+    return this.toString()
+  }
 }
 
 export default prisma
