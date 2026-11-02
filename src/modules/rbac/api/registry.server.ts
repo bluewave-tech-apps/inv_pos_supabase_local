@@ -136,3 +136,4 @@ export const updateModuleStatusServerFn = createServerFn({ method: 'POST' })
 
     return { success: true, message: `Module ${mod.name} updated successfully` }
   })
+

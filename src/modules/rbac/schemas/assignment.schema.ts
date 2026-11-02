@@ -40,3 +40,4 @@ export const revokeRoleAssignmentSchema = z.object({
 
 export type CreateRoleAssignmentInput = z.infer<typeof createRoleAssignmentSchema>
 export type RevokeRoleAssignmentInput = z.infer<typeof revokeRoleAssignmentSchema>
+

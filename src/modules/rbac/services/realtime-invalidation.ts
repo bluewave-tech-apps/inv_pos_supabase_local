@@ -55,3 +55,4 @@ export async function broadcastPermissionInvalidation(targetEmployeeId?: string)
     payload: { employeeId: targetEmployeeId, timestamp: new Date().toISOString() },
   })
 }
+

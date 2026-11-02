@@ -89,3 +89,4 @@ export const getPermissionsCatalogServerFn = createServerFn({ method: 'GET' })
       },
     }))
   })
+

@@ -248,3 +248,4 @@ export function RoleDetailsTabs({ role, onDeactivate }: RoleDetailsTabsProps) {
     </div>
   )
 }
+

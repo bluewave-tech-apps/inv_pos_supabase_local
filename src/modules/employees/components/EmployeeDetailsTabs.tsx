@@ -266,3 +266,4 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
     </div>
   )
 }
+

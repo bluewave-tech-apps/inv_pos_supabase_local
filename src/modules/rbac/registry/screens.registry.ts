@@ -331,3 +331,4 @@ export const STANDARD_SCREENS: RegisteredScreen[] = [
     isNavVisible: true,
   },
 ]
+

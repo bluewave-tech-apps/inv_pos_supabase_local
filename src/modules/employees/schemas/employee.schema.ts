@@ -60,3 +60,4 @@ export type CreateEmployeeInput = z.infer<typeof createEmployeeSchema>
 export type InviteEmployeeInput = z.infer<typeof inviteEmployeeSchema>
 export type UpdateEmployeeInput = z.infer<typeof updateEmployeeSchema>
 export type AcceptInvitationFormInput = z.infer<typeof acceptInvitationFormSchema>
+

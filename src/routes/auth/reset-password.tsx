@@ -12,3 +12,4 @@ function ResetPasswordPage() {
     </div>
   )
 }
+

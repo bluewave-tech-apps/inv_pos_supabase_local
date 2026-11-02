@@ -54,3 +54,4 @@ function SecurityAuditLogsPage() {
     </div>
   )
 }
+

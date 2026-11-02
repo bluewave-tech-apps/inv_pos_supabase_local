@@ -226,3 +226,4 @@ export function RolesManagementTable({ roles, onDuplicate }: RolesManagementTabl
     </div>
   )
 }
+

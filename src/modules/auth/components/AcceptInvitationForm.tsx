@@ -174,3 +174,4 @@ export function AcceptInvitationForm({ initialToken = '', invitedEmail = '' }: A
     </Card>
   )
 }
+

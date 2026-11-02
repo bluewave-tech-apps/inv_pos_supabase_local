@@ -36,3 +36,4 @@ describe('RBAC Roles & Matrix Consistency Tests', () => {
     expect(perms).not.toContain('security.roles.manage')
   })
 })
+

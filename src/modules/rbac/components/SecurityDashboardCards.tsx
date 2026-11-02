@@ -246,3 +246,4 @@ export function SecurityDashboardCards({ metrics }: SecurityDashboardCardsProps)
     </div>
   )
 }
+

@@ -73,3 +73,4 @@ seedRolesAndMatrix()
   .finally(async () => {
     await prisma.$disconnect()
   })
+

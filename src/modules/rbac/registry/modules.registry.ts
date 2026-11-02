@@ -208,3 +208,4 @@ export const STANDARD_MODULES: RegisteredModule[] = [
     isNavVisible: true,
   },
 ]
+

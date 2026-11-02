@@ -101,3 +101,4 @@ export interface EmployeeDetail extends EmployeeListItem {
     effectiveTo?: string | null
   }>
 }
+

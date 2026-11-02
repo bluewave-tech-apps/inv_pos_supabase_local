@@ -192,3 +192,4 @@ export function evaluateEffectivePermission(
     decisionTrace: `Default Deny: No role grant or GRANT override found for '${targetPermission}'`,
   }
 }
+

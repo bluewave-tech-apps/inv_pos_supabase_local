@@ -45,3 +45,4 @@ describe('Granular Permission Catalog Validation', () => {
     })
   })
 })
+

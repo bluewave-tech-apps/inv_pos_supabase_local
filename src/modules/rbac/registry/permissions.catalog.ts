@@ -703,3 +703,4 @@ export const STANDARD_PERMISSIONS: CatalogPermission[] = [
     sensitivity: 'STANDARD',
   },
 ]
+

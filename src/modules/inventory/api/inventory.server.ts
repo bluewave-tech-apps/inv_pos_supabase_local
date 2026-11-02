@@ -3,7 +3,7 @@ import { prisma } from '@/lib/db/prisma'
 import { createProductSchema, adjustStockSchema } from '../schemas/inventory.schema'
 import { stageEventInOutbox } from '@/lib/events/outbox'
 import { InventoryItem } from '../types/inventory.types'
-import { authorizeOperation } from '@/modules/rbac/services/authorization.server'
+import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server'
 
 /**
  * Server function: Fetch inventory stock list

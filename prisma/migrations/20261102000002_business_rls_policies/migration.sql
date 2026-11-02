@@ -218,3 +218,4 @@ CREATE POLICY "orders_modify_policy"
     public.has_permission('sales.orders.create')
     OR public.has_permission('pos.terminal.access')
   );
+

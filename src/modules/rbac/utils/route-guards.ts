@@ -71,3 +71,4 @@ export async function requireScreen(screenKey: string, targetPath?: string) {
 
   return { session, auth }
 }
+

@@ -1,6 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import { WarehouseService } from '../services/warehouse.service'
-import { authorizeOperation } from '@/modules/rbac/services/authorization.server'
+import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server'
 import {
   createWarehouseSchema,
   updateWarehouseStatusSchema,

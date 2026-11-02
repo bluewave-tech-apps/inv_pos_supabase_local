@@ -57,3 +57,4 @@ seedPermissions()
   .finally(async () => {
     await prisma.$disconnect()
   })
+
