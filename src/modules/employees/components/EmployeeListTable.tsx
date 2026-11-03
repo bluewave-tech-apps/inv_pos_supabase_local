@@ -33,12 +33,14 @@ interface EmployeeListTableProps {
   isLoading?: boolean
   onSearchChange?: (query: string) => void
   onStatusFilterChange?: (status: string) => void
+  onOpenInviteModal?: () => void
 }
 
 export function EmployeeListTable({
   employees,
   isLoading,
   onSearchChange,
+  onOpenInviteModal,
 }: EmployeeListTableProps) {
   const { t } = useTranslation()
   const [search, setSearch] = useState('')
@@ -103,12 +105,23 @@ export function EmployeeListTable({
         </div>
 
         <div className="flex items-center gap-2">
-          <Link to={'/employees/invite' as any}>
-            <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold gap-1.5">
+          {onOpenInviteModal ? (
+            <Button
+              type="button"
+              onClick={onOpenInviteModal}
+              className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold gap-1.5"
+            >
               <UserPlus className="h-4 w-4" />
               {t('employees.inviteButton')}
             </Button>
-          </Link>
+          ) : (
+            <Link to={'/employees/invite' as any}>
+              <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold gap-1.5">
+                <UserPlus className="h-4 w-4" />
+                {t('employees.inviteButton')}
+              </Button>
+            </Link>
+          )}
         </div>
       </div>
 

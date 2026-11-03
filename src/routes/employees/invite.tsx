@@ -1,16 +1,13 @@
-import React from 'react'
-import { createFileRoute } from '@tanstack/react-router'
-import { EmployeeInviteWizard } from '@/modules/employees/components/EmployeeInviteWizard'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/employees/invite')({
-  component: EmployeeInvitePage,
+  beforeLoad: () => {
+    throw redirect({
+      to: '/employees',
+      search: {
+        invite: true,
+      },
+    })
+  },
+  component: () => null,
 })
-
-function EmployeeInvitePage() {
-  return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
-      <EmployeeInviteWizard />
-    </div>
-  )
-}
-

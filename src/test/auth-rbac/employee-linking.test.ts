@@ -53,6 +53,20 @@ describe('Employee Schema & Linking Verification', () => {
       const res = inviteEmployeeSchema.safeParse(valid)
       expect(res.success).toBe(true)
     })
+
+    it('supports direct provisioning payload with initialPassword and phone', () => {
+      const directPayload = {
+        firstName: 'Elena',
+        lastName: 'Rostova',
+        email: 'elena.rostova@enterprise.local',
+        phone: '+201234567890',
+        initialPassword: 'TempPassword!2026',
+        primaryBranchId: '1',
+        status: 'ACTIVE' as const,
+      }
+      const res = inviteEmployeeSchema.safeParse(directPayload)
+      expect(res.success).toBe(true)
+    })
   })
 
   describe('updateEmployeeSchema', () => {

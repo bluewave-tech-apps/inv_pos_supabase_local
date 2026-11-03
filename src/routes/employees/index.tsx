@@ -1,18 +1,56 @@
 import React from 'react'
-import { createFileRoute } from '@tanstack/react-router'
-import { useQuery } from '@tanstack/react-query'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Users } from 'lucide-react'
 import { getEmployeesServerFn } from '@/modules/employees/api/employees.server'
 import { EmployeeListTable } from '@/modules/employees/components/EmployeeListTable'
+import { EmployeeInviteWizard } from '@/modules/employees/components/EmployeeInviteWizard'
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog'
 
 export const Route = createFileRoute('/employees/')({
+  validateSearch: (search: Record<string, unknown>): { invite?: boolean } => {
+    if (search.invite === true || search.invite === 'true') {
+      return { invite: true }
+    }
+    return {}
+  },
   component: EmployeesDirectoryPage,
 })
 
 function EmployeesDirectoryPage() {
   const { t } = useTranslation()
+  const searchParams = Route.useSearch()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [search, setSearch] = React.useState('')
+  const [isInviteOpen, setIsInviteOpen] = React.useState(Boolean(searchParams?.invite))
+
+  React.useEffect(() => {
+    if (searchParams?.invite) {
+      setIsInviteOpen(true)
+    }
+  }, [searchParams?.invite])
+
+  const handleOpenChange = (open: boolean) => {
+    setIsInviteOpen(open)
+    if (!open && searchParams?.invite) {
+      navigate({
+        to: '/employees',
+        search: (prev: any) => {
+          const next = { ...prev }
+          delete next.invite
+          return next
+        },
+        replace: true,
+      })
+    }
+  }
 
   const { data, isLoading } = useQuery({
     queryKey: ['employees', search],
@@ -39,7 +77,26 @@ function EmployeesDirectoryPage() {
         employees={data?.employees || []}
         isLoading={isLoading}
         onSearchChange={setSearch}
+        onOpenInviteModal={() => handleOpenChange(true)}
       />
+
+      <Dialog open={isInviteOpen} onOpenChange={handleOpenChange}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto border-[#222d42] bg-[#111622] p-4 text-slate-100 sm:p-6">
+          <DialogTitle className="sr-only">
+            {t('employees.wizard.title', 'Invite Employee')}
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            {t('employees.wizard.subtitle', 'Create and provision employee account')}
+          </DialogDescription>
+          <EmployeeInviteWizard
+            isModal
+            onClose={() => handleOpenChange(false)}
+            onSuccess={() => {
+              queryClient.invalidateQueries({ queryKey: ['employees'] })
+            }}
+          />
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

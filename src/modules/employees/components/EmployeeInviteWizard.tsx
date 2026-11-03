@@ -34,11 +34,12 @@ import { FaWhatsapp } from 'react-icons/fa'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { cn } from '@/lib/utils'
 import {
   createEmployeeDirectSchema,
   type CreateEmployeeDirectInput,
 } from '../schemas/employee.schema'
-import { createEmployeeDirectServerFn } from '../api/employees.server'
+import { inviteEmployeeServerFn } from '../api/employees.server'
 import { getRolesServerFn } from '@/modules/rbac/api/roles.server'
 import { listBranchesServerFn } from '@/modules/organization/api/organization.server'
 
@@ -57,6 +58,9 @@ interface RoleOption {
 interface EmployeeInviteWizardProps {
   branches?: BranchOption[]
   roles?: RoleOption[]
+  isModal?: boolean
+  onSuccess?: (employee: { id: string; name: string; email: string }) => void
+  onClose?: () => void
 }
 
 function generateDefaultPassword(): string {
@@ -91,6 +95,9 @@ function generateDefaultPassword(): string {
 export function EmployeeInviteWizard({
   branches: initialBranches,
   roles: initialRoles,
+  isModal,
+  onSuccess,
+  onClose,
 }: EmployeeInviteWizardProps) {
   const { t } = useTranslation()
   const [currentStep, setCurrentStep] = useState(1)
@@ -239,7 +246,7 @@ export function EmployeeInviteWizard({
     }
 
     try {
-      const result = await createEmployeeDirectServerFn({ data: payload })
+      const result = await inviteEmployeeServerFn({ data: payload })
       if (result.success) {
         const assignedRole = availableRoles.find((r) => r.id === selectedRole)
         setCreatedResult({
@@ -249,6 +256,11 @@ export function EmployeeInviteWizard({
           phone: data.phone,
           temporaryPassword: defaultPassword,
           roleName: assignedRole ? assignedRole.name : 'Standard Staff',
+        })
+        onSuccess?.({
+          id: result.employeeId,
+          name: `${data.firstName} ${data.lastName}`,
+          email: data.email,
         })
       } else {
         setServerError(result.message || 'Failed to create employee user')
@@ -283,7 +295,7 @@ export function EmployeeInviteWizard({
   }
 
   return (
-    <Card className="max-w-2xl mx-auto border-[#222d42] bg-[#111622] text-slate-100 shadow-2xl">
+    <Card className={cn('max-w-2xl mx-auto border-[#222d42] bg-[#111622] text-slate-100 shadow-2xl', isModal && 'max-w-full border-0 bg-transparent shadow-none')}>
       <CardHeader className="border-b border-slate-800 pb-5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -474,13 +486,23 @@ export function EmployeeInviteWizard({
               </Button>
             </div>
 
-            {/* Back to Employees Directory */}
+            {/* Back to Employees Directory / Finish */}
             <div className="pt-4 border-t border-slate-800 text-center">
-              <Link to={'/employees' as any}>
-                <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-6">
+              {onClose ? (
+                <Button
+                  type="button"
+                  onClick={onClose}
+                  className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-8"
+                >
                   {t('employees.wizard.backToList')}
                 </Button>
-              </Link>
+              ) : (
+                <Link to={'/employees' as any}>
+                  <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-6">
+                    {t('employees.wizard.backToList')}
+                  </Button>
+                </Link>
+              )}
             </div>
           </div>
         ) : (
@@ -729,6 +751,15 @@ export function EmployeeInviteWizard({
                 >
                   <ChevronLeft className="mr-1 h-4 w-4" />
                   {t('common.actions.back')}
+                </Button>
+              ) : onClose ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={onClose}
+                  className="text-slate-400 hover:text-white"
+                >
+                  {t('common.actions.cancel')}
                 </Button>
               ) : (
                 <Link to={'/employees' as any}>

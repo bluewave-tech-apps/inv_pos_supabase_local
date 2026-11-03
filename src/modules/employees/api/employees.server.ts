@@ -447,72 +447,208 @@ export const createEmployeeDirectServerFn = createServerFn({ method: 'POST' })
     }
   })
 
+function generateSecureTemporaryPassword(): string {
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
+  const lower = 'abcdefghijkmnpqrstuvwxyz'
+  const numbers = '23456789'
+  const symbols = '!@#$%&*+'
+  const getRandom = (chars: string) => chars[Math.floor(Math.random() * chars.length)]
+  const chars = [
+    getRandom(upper),
+    getRandom(upper),
+    getRandom(lower),
+    getRandom(lower),
+    getRandom(numbers),
+    getRandom(numbers),
+    getRandom(symbols),
+    getRandom(symbols),
+  ]
+  const all = upper + lower + numbers + symbols
+  while (chars.length < 12) {
+    chars.push(getRandom(all))
+  }
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[chars[i], chars[j]] = [chars[j], chars[i]]
+  }
+  return chars.join('')
+}
+
 /**
- * Server function: Invite employee via Supabase Auth Admin
+ * Server function: Create/Invite employee directly via Supabase Auth Admin createUser
  */
 export const inviteEmployeeServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => inviteEmployeeSchema.parse(data))
   .handler(async ({ data }) => {
-    // 1. Create or get existing employee record
-    let employee = await prisma.employee.findUnique({
-      where: { email: data.email.toLowerCase() },
-    })
+    const adminClient = getSupabaseAdmin()
+    const emailLower = data.email.toLowerCase()
+    const initialPassword = data.initialPassword || generateSecureTemporaryPassword()
 
-    if (!employee) {
-      const created = await createEmployeeServerFn({ data })
-      employee = await prisma.employee.findUnique({
-        where: { id: BigInt(created.employeeId) },
-      })
-    }
+    // 1. Create or ensure user in Supabase Auth via Admin API
+    let authUserId: string | null = null
 
-    if (!employee) {
-      return { success: false, message: 'Failed to create or locate employee record' }
-    }
-
-    // 2. Dispatch invitation through Supabase Admin
     try {
-      const adminClient = getSupabaseAdmin()
-      const { data: inviteData, error: inviteError } =
-        await adminClient.auth.admin.inviteUserByEmail(data.email.toLowerCase(), {
-          redirectTo:
-            data.emailRedirectTo ||
-            `${process.env.APP_URL || 'http://localhost:3000'}/auth/accept-invitation`,
-        })
-
-      if (inviteError) {
-        return { success: false, message: inviteError.message }
-      }
-
-      // 3. Update employee status to INVITED with authUserId if returned
-      await prisma.employee.update({
-        where: { id: employee.id },
-        data: {
-          authUserId: inviteData.user?.id || employee.authUserId,
-          status: 'INVITED',
-          invitedAt: new Date(),
+      const { data: authData, error: authError } = await adminClient.auth.admin.createUser({
+        email: emailLower,
+        password: initialPassword,
+        email_confirm: true,
+        user_metadata: {
+          first_name: data.firstName,
+          last_name: data.lastName,
+          phone: data.phone || undefined,
         },
       })
 
-      await logSecurityEvent({
-        eventType: 'EMPLOYEE_INVITED',
-        targetEntityType: 'EMPLOYEE',
-        targetEntityId: employee.id.toString(),
-        targetEmployeeId: employee.id,
-        newValues: { email: data.email, status: 'INVITED' },
-        reason: 'Employee invited via Supabase Auth admin invitation',
-      })
-
-      return {
-        success: true,
-        message: `Invitation dispatched to ${data.email}`,
-        employeeId: employee.id.toString(),
+      if (authError) {
+        if (
+          authError.message?.toLowerCase().includes('already registered') ||
+          authError.message?.toLowerCase().includes('already exists')
+        ) {
+          const { data: listData } = await adminClient.auth.admin.listUsers()
+          const existingUser = listData.users.find(
+            (u) => u.email?.toLowerCase() === emailLower
+          )
+          if (existingUser) {
+            authUserId = existingUser.id
+            await adminClient.auth.admin.updateUserById(existingUser.id, {
+              password: initialPassword,
+            })
+          } else {
+            return { success: false, message: authError.message }
+          }
+        } else {
+          return { success: false, message: authError.message }
+        }
+      } else if (authData.user) {
+        authUserId = authData.user.id
       }
     } catch (err: any) {
-      console.error('[inviteEmployeeServerFn] Failed to invite user:', err)
+      console.error('[inviteEmployeeServerFn] Failed creating Supabase auth user:', err)
       return {
         success: false,
-        message: err.message || 'Failed to dispatch Supabase invitation email',
+        message: err.message || 'Failed to create authentication credentials',
       }
+    }
+
+    if (!authUserId) {
+      return { success: false, message: 'Could not obtain user ID from authentication provider' }
+    }
+
+    // 2. Upsert or create employee record in database
+    const employeeNumber =
+      data.employeeNumber || `EMP-${Date.now().toString().slice(-6)}`
+
+    let employee = await prisma.employee.findFirst({
+      where: {
+        OR: [{ email: emailLower }, { authUserId }],
+      },
+    })
+
+    if (employee) {
+      employee = await prisma.employee.update({
+        where: { id: employee.id },
+        data: {
+          authUserId,
+          firstName: data.firstName,
+          lastName: data.lastName,
+          phone: data.phone,
+          jobTitle: data.jobTitle || null,
+          departmentId: data.departmentId ? BigInt(data.departmentId) : null,
+          primaryBranchId: BigInt(data.primaryBranchId),
+          status: 'ACTIVE',
+          isPasswordChanged: false,
+          joinedAt: employee.joinedAt || new Date(),
+        },
+      })
+    } else {
+      employee = await prisma.employee.create({
+        data: {
+          authUserId,
+          employeeNumber,
+          firstName: data.firstName,
+          lastName: data.lastName,
+          email: emailLower,
+          phone: data.phone,
+          jobTitle: data.jobTitle || null,
+          departmentId: data.departmentId ? BigInt(data.departmentId) : null,
+          primaryBranchId: BigInt(data.primaryBranchId),
+          status: 'ACTIVE',
+          isPasswordChanged: false,
+          joinedAt: new Date(),
+        },
+      })
+    }
+
+    // 3. Assign initial roles if specified
+    if (data.initialRoles && data.initialRoles.length > 0) {
+      for (const ir of data.initialRoles) {
+        const existingAssignment = await prisma.employeeRoleAssignment.findFirst({
+          where: {
+            employeeId: employee.id,
+            roleId: ir.roleId,
+            status: 'ACTIVE',
+          },
+        })
+
+        const assignment =
+          existingAssignment ||
+          (await prisma.employeeRoleAssignment.create({
+            data: {
+              employeeId: employee.id,
+              roleId: ir.roleId,
+              scopeType: ir.scopeType,
+              status: 'ACTIVE',
+            },
+          }))
+
+        if (ir.scopeType === 'BRANCH' && ir.targetBranchIds) {
+          for (const bid of ir.targetBranchIds) {
+            await prisma.assignmentScope.create({
+              data: {
+                assignmentId: assignment.id,
+                scopeType: 'BRANCH',
+                branchId: BigInt(bid),
+              },
+            })
+          }
+        } else if (ir.scopeType === 'WAREHOUSE' && ir.targetWarehouseIds) {
+          for (const wid of ir.targetWarehouseIds) {
+            await prisma.assignmentScope.create({
+              data: {
+                assignmentId: assignment.id,
+                scopeType: 'WAREHOUSE',
+                warehouseId: BigInt(wid),
+              },
+            })
+          }
+        }
+      }
+    }
+
+    // 4. Log security event
+    await logSecurityEvent({
+      eventType: 'EMPLOYEE_CREATED',
+      targetEntityType: 'EMPLOYEE',
+      targetEntityId: employee.id.toString(),
+      targetEmployeeId: employee.id,
+      newValues: {
+        employeeNumber: employee.employeeNumber,
+        email: employee.email,
+        name: `${employee.firstName} ${employee.lastName}`,
+        status: employee.status,
+        isPasswordChanged: false,
+      },
+      reason: 'Employee directly provisioned with temporary password via Supabase Auth Admin createUser',
+    })
+
+    return {
+      success: true,
+      message: `Employee account created successfully for ${employee.email}`,
+      employeeId: employee.id.toString(),
+      authUserId,
+      email: employee.email,
+      phone: employee.phone,
+      temporaryPassword: initialPassword,
     }
   })
 
