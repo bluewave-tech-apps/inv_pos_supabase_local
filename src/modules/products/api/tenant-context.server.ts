@@ -32,10 +32,17 @@ export async function getTenantContext(): Promise<TenantContext> {
     // Ignore context error when request headers are absent
   }
 
-  const defaultCompany = await prisma.company.findFirst({
-    where: { isActive: true },
-    select: { id: true },
-  })
+  // Deterministic fallback: prefer primary enterprise company (COMPANY-ENTERPRISE) or order by ID ascending
+  const defaultCompany =
+    (await prisma.company.findFirst({
+      where: { code: 'COMPANY-ENTERPRISE', isActive: true },
+      select: { id: true },
+    })) ??
+    (await prisma.company.findFirst({
+      where: { isActive: true },
+      orderBy: { id: 'asc' },
+      select: { id: true },
+    }))
 
   if (!defaultCompany) {
     throw new Error('No active company found in database')
@@ -47,4 +54,3 @@ export async function getTenantContext(): Promise<TenantContext> {
     userId: null,
   }
 }
-

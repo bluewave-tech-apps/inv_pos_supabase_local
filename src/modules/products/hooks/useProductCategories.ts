@@ -9,43 +9,45 @@ import type { CreateCategoryInput, UpdateCategoryInput } from '../schemas/catego
 
 export const categoryKeys = {
   all: ['product-categories'] as const,
-  tree: (includeInactive = false) => [...categoryKeys.all, 'tree', { includeInactive }] as const,
+  tree: (includeInactive = false, companyId?: string) =>
+    [...categoryKeys.all, 'tree', { includeInactive, companyId }] as const,
 }
 
-export function useCategoryTree(includeInactive = false) {
+export function useCategoryTree(includeInactive = false, companyId?: string) {
   return useQuery({
-    queryKey: categoryKeys.tree(includeInactive),
-    queryFn: () => getCategoryTreeServerFn({ data: includeInactive }),
+    queryKey: categoryKeys.tree(includeInactive, companyId),
+    queryFn: () => getCategoryTreeServerFn({ data: { includeInactive, companyId } }),
   })
 }
 
-export function useCreateCategory() {
+export function useCreateCategory(companyId?: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (data: CreateCategoryInput) => createCategoryServerFn({ data }),
+    mutationFn: (data: CreateCategoryInput & { companyId?: string }) =>
+      createCategoryServerFn({ data: { ...data, companyId: data.companyId || companyId } }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: categoryKeys.all })
     },
   })
 }
 
-export function useUpdateCategory() {
+export function useUpdateCategory(companyId?: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (data: UpdateCategoryInput) => updateCategoryServerFn({ data }),
+    mutationFn: (data: UpdateCategoryInput & { companyId?: string }) =>
+      updateCategoryServerFn({ data: { ...data, companyId: data.companyId || companyId } }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: categoryKeys.all })
     },
   })
 }
 
-export function useDeleteCategory() {
+export function useDeleteCategory(companyId?: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => deleteCategoryServerFn({ data: id }),
+    mutationFn: (id: string) => deleteCategoryServerFn({ data: { id, companyId } }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: categoryKeys.all })
     },
   })
 }
-

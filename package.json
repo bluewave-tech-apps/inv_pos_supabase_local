@@ -15,7 +15,8 @@
     "test:functions": "vitest run src/test/edge-functions",
     "functions:sync": "node scripts/sync-functions.js",
     "bootstrap:admin": "tsx scripts/bootstrap-super-admin.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "seed:egypt": "tsx scripts/seed-egypt-data.ts"
   },
   "dependencies": {
     "@fullcalendar/core": "^6.1.15",
@@ -66,6 +67,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "prisma": "^7.10.1",
     "tailwindcss": "^4.0.9",
+    "tsx": "^4.23.15",
     "typescript": "^5.7.3",
     "vite": "^6.2.0",
     "vite-tsconfig-paths": "^5.1.4",

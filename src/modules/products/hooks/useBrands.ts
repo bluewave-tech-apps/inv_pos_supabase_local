@@ -9,43 +9,45 @@ import type { CreateBrandInput, UpdateBrandInput } from '../schemas/brand.schema
 
 export const brandKeys = {
   all: ['brands'] as const,
-  list: (includeInactive = false) => [...brandKeys.all, 'list', { includeInactive }] as const,
+  list: (includeInactive = false, companyId?: string) =>
+    [...brandKeys.all, 'list', { includeInactive, companyId }] as const,
 }
 
-export function useBrands(includeInactive = false) {
+export function useBrands(includeInactive = false, companyId?: string) {
   return useQuery({
-    queryKey: brandKeys.list(includeInactive),
-    queryFn: () => listBrandsServerFn({ data: includeInactive }),
+    queryKey: brandKeys.list(includeInactive, companyId),
+    queryFn: () => listBrandsServerFn({ data: { includeInactive, companyId } }),
   })
 }
 
-export function useCreateBrand() {
+export function useCreateBrand(companyId?: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (data: CreateBrandInput) => createBrandServerFn({ data }),
+    mutationFn: (data: CreateBrandInput & { companyId?: string }) =>
+      createBrandServerFn({ data: { ...data, companyId: data.companyId || companyId } }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: brandKeys.all })
     },
   })
 }
 
-export function useUpdateBrand() {
+export function useUpdateBrand(companyId?: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (data: UpdateBrandInput) => updateBrandServerFn({ data }),
+    mutationFn: (data: UpdateBrandInput & { companyId?: string }) =>
+      updateBrandServerFn({ data: { ...data, companyId: data.companyId || companyId } }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: brandKeys.all })
     },
   })
 }
 
-export function useDeleteBrand() {
+export function useDeleteBrand(companyId?: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => deleteBrandServerFn({ data: id }),
+    mutationFn: (id: string) => deleteBrandServerFn({ data: { id, companyId } }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: brandKeys.all })
     },
   })
 }
-

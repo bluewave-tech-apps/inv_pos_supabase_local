@@ -5,7 +5,23 @@ import { LookupDataTable, type ColumnDef } from '@/components/lookups/LookupData
 import { LookupFormDialog } from '@/components/lookups/LookupFormDialog'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { GitBranch, ListTree, Table as TableIcon, Building2 } from 'lucide-react'
+import {
+  GitBranch,
+  ListTree,
+  Table as TableIcon,
+  Building2,
+  ChevronRight,
+  ChevronDown,
+  Search,
+  X,
+  ChevronsUpDown,
+  ChevronsDownUp,
+  Warehouse,
+  Building,
+  Store,
+  Phone,
+  Mail,
+} from 'lucide-react'
 import {
   listBranchesServerFn,
   listBranchTypesServerFn,
@@ -45,6 +61,10 @@ function BranchesPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
+  // Tree View State
+  const [treeSearchTerm, setTreeSearchTerm] = useState('')
+  const [expandedTreeNodes, setExpandedTreeNodes] = useState<Record<string, boolean>>({})
+
   // Parent branch options inside the dialog, filtered by the company selected in the dialog
   const [dialogParentBranches, setDialogParentBranches] = useState<BranchRecord[]>([])
 
@@ -70,6 +90,18 @@ function BranchesPage() {
       ])
       setData(branches)
       setTreeData(tree)
+
+      // Auto-expand Level 0 and Level 1 by default
+      const defaultExp: Record<string, boolean> = {}
+      for (const root of tree) {
+        defaultExp[root.id] = true
+        if (root.children) {
+          for (const ch of root.children) {
+            defaultExp[ch.id] = true
+          }
+        }
+      }
+      setExpandedTreeNodes(defaultExp)
     } catch (err: any) {
       console.error('Failed to load branches:', err)
     } finally {
@@ -172,7 +204,6 @@ function BranchesPage() {
       })
       setIsDialogOpen(false)
 
-      // If user created a branch under a different company, switch to that company
       if (formData.companyId !== companyId) {
         setCompanyId(formData.companyId)
         await loadBranchesForCompany(formData.companyId)
@@ -225,8 +256,18 @@ function BranchesPage() {
       header: 'Phone / Email',
       cell: (item) => (
         <div className="text-[11px] space-y-0.5">
-          {item.phone && <div>{item.phone}</div>}
-          {item.email && <div className="text-slate-500 dark:text-slate-400">{item.email}</div>}
+          {item.phone && (
+            <div className="flex items-center gap-1 text-slate-700 dark:text-slate-300">
+              <Phone className="h-3 w-3 text-slate-400" />
+              <span>{item.phone}</span>
+            </div>
+          )}
+          {item.email && (
+            <div className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
+              <Mail className="h-3 w-3 text-slate-400" />
+              <span>{item.email}</span>
+            </div>
+          )}
           {!item.phone && !item.email && <span className="text-slate-400">—</span>}
         </div>
       ),
@@ -238,31 +279,137 @@ function BranchesPage() {
     },
   ]
 
-  const renderTreeNodes = (nodes: any[], depth = 0) => {
+  // KPI Metrics Calculation
+  const totalBranchesCount = data.length
+  const distributionHubsCount = data.filter(
+    (b) => b.branchTypeName?.includes('Distribution') || b.branchCode.startsWith('HUB-')
+  ).length
+  const showroomsCount = data.filter((b) => b.branchTypeName?.includes('Showroom')).length
+  const retailStoresCount = data.filter((b) => b.branchTypeName?.includes('Retail')).length
+  const activeBranchesCount = data.filter((b) => b.isActive).length
+
+  // Tree helper: Check if self or descendants match search
+  const hasMatchingBranchDescendant = (node: any, term: string): boolean => {
+    if (!term.trim()) return true
+    const lower = term.toLowerCase().trim()
+    const selfMatches =
+      node.name.toLowerCase().includes(lower) ||
+      node.branchCode.toLowerCase().includes(lower) ||
+      Boolean(node.email && node.email.toLowerCase().includes(lower)) ||
+      Boolean(node.phone && node.phone.includes(term.trim()))
+    if (selfMatches) return true
+    if (node.children && node.children.length > 0) {
+      return node.children.some((child: any) => hasMatchingBranchDescendant(child, term))
+    }
+    return false
+  }
+
+  const toggleTreeExpand = (id: string) => {
+    setExpandedTreeNodes((prev) => ({ ...prev, [id]: !prev[id] }))
+  }
+
+  const handleExpandAllBranches = () => {
+    const allExp: Record<string, boolean> = {}
+    const markAll = (nodes: any[]) => {
+      for (const n of nodes) {
+        allExp[n.id] = true
+        if (n.children) markAll(n.children)
+      }
+    }
+    markAll(treeData)
+    setExpandedTreeNodes(allExp)
+  }
+
+  const handleCollapseAllBranches = () => {
+    setExpandedTreeNodes({})
+  }
+
+  const renderTreeNodes = (nodes: any[], depth = 0): React.ReactNode => {
+    const isSearchActive = Boolean(treeSearchTerm.trim())
+
     return (
       <div className="space-y-1">
-        {nodes.map((node) => (
-          <div key={node.id} className="space-y-1">
-            <div
-              className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121824] hover:bg-slate-50 dark:hover:bg-[#161d2c] transition-colors"
-              style={{ marginLeft: `${depth * 24}px` }}
-            >
-              <div className="flex items-center gap-2.5">
-                <GitBranch className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-                <span className="font-mono text-xs font-bold text-amber-600 dark:text-amber-400">
-                  {node.branchCode}
-                </span>
-                <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                  {node.name}
-                </span>
+        {nodes.map((node) => {
+          if (isSearchActive && !hasMatchingBranchDescendant(node, treeSearchTerm)) {
+            return null
+          }
+
+          const hasChildren = Boolean(node.children && node.children.length > 0)
+          const isExpanded = isSearchActive ? true : (expandedTreeNodes[node.id] ?? depth < 1)
+          const lower = treeSearchTerm.toLowerCase().trim()
+          const selfMatches =
+            !isSearchActive ||
+            node.name.toLowerCase().includes(lower) ||
+            node.branchCode.toLowerCase().includes(lower) ||
+            Boolean(node.email && node.email.toLowerCase().includes(lower)) ||
+            Boolean(node.phone && node.phone.includes(treeSearchTerm.trim()))
+
+          return (
+            <div key={node.id} className="space-y-1">
+              <div
+                className={`flex items-center justify-between p-2.5 rounded-lg border transition-all ${
+                  selfMatches
+                    ? 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121824] hover:bg-slate-50 dark:hover:bg-[#161d2c] shadow-xs'
+                    : 'border-slate-200/50 dark:border-slate-800/50 bg-slate-50/50 dark:bg-[#10141f] opacity-75'
+                }`}
+                style={{ marginLeft: `${depth * 20}px` }}
+              >
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                  {hasChildren ? (
+                    <button
+                      type="button"
+                      onClick={() => toggleTreeExpand(node.id)}
+                      className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 cursor-pointer"
+                      title={isExpanded ? 'Collapse children' : 'Expand children'}
+                    >
+                      {isExpanded ? (
+                        <ChevronDown className="h-4 w-4" />
+                      ) : (
+                        <ChevronRight className="h-4 w-4" />
+                      )}
+                    </button>
+                  ) : (
+                    <span className="w-6" />
+                  )}
+
+                  <GitBranch className={`h-3.5 w-3.5 shrink-0 ${depth === 0 ? 'text-amber-500' : 'text-slate-400'}`} />
+                  
+                  <span className="font-mono text-xs font-bold text-amber-600 dark:text-amber-400 shrink-0">
+                    {node.branchCode}
+                  </span>
+
+                  <span className={`text-xs truncate ${depth === 0 ? 'font-bold text-slate-900 dark:text-slate-100' : 'font-semibold text-slate-800 dark:text-slate-200'}`}>
+                    {node.name}
+                  </span>
+
+                  {hasChildren && (
+                    <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                      {node.children.length} {node.children.length === 1 ? 'branch' : 'branches'}
+                    </span>
+                  )}
+
+                  {node.phone && (
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 hidden md:inline ml-2">
+                      📞 {node.phone}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                    ID: {node.id}
+                  </span>
+                </div>
               </div>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                ID: {node.id}
-              </span>
+
+              {hasChildren && isExpanded && (
+                <div className="border-l-2 border-slate-200 dark:border-slate-800 ml-3 pl-1">
+                  {renderTreeNodes(node.children, depth + 1)}
+                </div>
+              )}
             </div>
-            {node.children && node.children.length > 0 && renderTreeNodes(node.children, depth + 1)}
-          </div>
-        ))}
+          )
+        })}
       </div>
     )
   }
@@ -305,7 +452,7 @@ function BranchesPage() {
             <button
               type="button"
               onClick={() => setViewMode('table')}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded font-medium transition-colors ${
+              className={`flex items-center gap-1 px-2.5 py-1 rounded font-medium transition-colors cursor-pointer ${
                 viewMode === 'table'
                   ? 'bg-white dark:bg-[#20293a] text-slate-900 dark:text-slate-100 shadow-xs'
                   : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
@@ -317,7 +464,7 @@ function BranchesPage() {
             <button
               type="button"
               onClick={() => setViewMode('tree')}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded font-medium transition-colors ${
+              className={`flex items-center gap-1 px-2.5 py-1 rounded font-medium transition-colors cursor-pointer ${
                 viewMode === 'tree'
                   ? 'bg-white dark:bg-[#20293a] text-amber-600 dark:text-amber-400 shadow-xs'
                   : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
@@ -330,6 +477,42 @@ function BranchesPage() {
         </div>
       </LookupPageHeader>
 
+      {/* KPI Metric Summary Bar */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121824] shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Total Branches</span>
+            <Building2 className="h-4 w-4 text-amber-500" />
+          </div>
+          <div className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">{totalBranchesCount}</div>
+          <div className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-0.5">{activeBranchesCount} Active Sites</div>
+        </div>
+        <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121824] shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Regional Hubs</span>
+            <Warehouse className="h-4 w-4 text-indigo-500" />
+          </div>
+          <div className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">{distributionHubsCount}</div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Distribution Centers</div>
+        </div>
+        <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121824] shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Commercial Showrooms</span>
+            <Building className="h-4 w-4 text-purple-500" />
+          </div>
+          <div className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">{showroomsCount}</div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Flagship Destinations</div>
+        </div>
+        <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121824] shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Retail Stores</span>
+            <Store className="h-4 w-4 text-emerald-500" />
+          </div>
+          <div className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">{retailStoresCount}</div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Operating Retail Outlets</div>
+        </div>
+      </div>
+
       {viewMode === 'table' ? (
         <LookupDataTable
           columns={columns}
@@ -339,13 +522,60 @@ function BranchesPage() {
           searchFields={['branchCode', 'name', 'branchTypeName']}
           onCreateNew={handleOpenCreate}
           createButtonLabel="Add Branch"
+          initialPageSize={25}
         />
       ) : (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0f1420] p-4">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-1.5">
-            <ListTree className="h-4 w-4 text-amber-500" />
-            {activeCompanyName} Branch Hierarchy
-          </h3>
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0f1420] p-4 space-y-4">
+          <div className="flex items-center justify-between gap-3 flex-wrap border-b border-slate-200 dark:border-slate-800 pb-3">
+            <div className="flex items-center gap-2">
+              <ListTree className="h-4 w-4 text-amber-500" />
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                {activeCompanyName} Branch Topology Tree
+              </h3>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExpandAllBranches}
+                className="gap-1 text-xs h-8"
+              >
+                <ChevronsUpDown className="h-3 w-3" />
+                Expand All
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleCollapseAllBranches}
+                className="gap-1 text-xs h-8"
+              >
+                <ChevronsDownUp className="h-3 w-3" />
+                Collapse All
+              </Button>
+            </div>
+          </div>
+
+          {/* Search inside tree view */}
+          <div className="relative">
+            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+            <Input
+              placeholder="Search branch topology (e.g. Nasr City, Smouha, Mansoura, Zayed)..."
+              value={treeSearchTerm}
+              onChange={(e) => setTreeSearchTerm(e.target.value)}
+              className="pl-8 pr-8 text-xs h-9 bg-white dark:bg-[#121824]"
+            />
+            {treeSearchTerm && (
+              <button
+                type="button"
+                onClick={() => setTreeSearchTerm('')}
+                className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
           {treeData.length === 0 ? (
             <p className="text-xs text-slate-400 py-6 text-center">
               No branch hierarchy records found for {activeCompanyName}.

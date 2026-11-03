@@ -1,5 +1,5 @@
-import React, { useState } from 'react'
-import { Plus, Edit2, Trash2, Globe, Search, Tag } from 'lucide-react'
+import React, { useState, useEffect } from 'react'
+import { Plus, Edit2, Trash2, Globe, Search, Tag, Building2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -15,6 +15,7 @@ import {
   useUpdateBrand,
   useDeleteBrand,
 } from '../hooks/useBrands'
+import { listCompaniesServerFn } from '@/modules/organization/api/organization.server'
 import type { BrandDto } from '../types/products.types'
 
 interface BrandFormData {
@@ -39,10 +40,32 @@ const initialForm: BrandFormData = {
 }
 
 export function BrandManagerDialog() {
-  const { data: brands = [], isLoading } = useBrands(true)
-  const createMutation = useCreateBrand()
-  const updateMutation = useUpdateBrand()
-  const deleteMutation = useDeleteBrand()
+  const [companies, setCompanies] = useState<Array<{ id: string | number; legalName: string; code: string }>>([])
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string>('')
+
+  useEffect(() => {
+    let isMounted = true
+    listCompaniesServerFn()
+      .then((comps) => {
+        if (!isMounted) return
+        setCompanies(comps)
+        if (comps.length > 0 && !selectedCompanyId) {
+          const preferred = comps.find((c) => c.code === 'COMPANY-ENTERPRISE') || comps[0]
+          setSelectedCompanyId(String(preferred.id))
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to load companies for brands:', err)
+      })
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
+  const { data: brands = [], isLoading } = useBrands(true, selectedCompanyId || undefined)
+  const createMutation = useCreateBrand(selectedCompanyId || undefined)
+  const updateMutation = useUpdateBrand(selectedCompanyId || undefined)
+  const deleteMutation = useDeleteBrand(selectedCompanyId || undefined)
 
   const [searchTerm, setSearchTerm] = useState('')
   const [isDialogOpen, setIsDialogOpen] = useState(false)
@@ -122,19 +145,46 @@ export function BrandManagerDialog() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="relative flex-1 min-w-[240px]">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search brands..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-9"
-          />
+        <div className="flex items-center gap-3 flex-1 min-w-[280px]">
+          {/* Company Switcher */}
+          {companies.length > 0 && (
+            <div className="flex items-center gap-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-2.5 py-1.5 text-xs shadow-xs shrink-0">
+              <Building2 className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+              <span className="text-slate-500 dark:text-slate-400 font-medium">Company:</span>
+              <select
+                value={selectedCompanyId}
+                onChange={(e) => setSelectedCompanyId(e.target.value)}
+                className="bg-transparent text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer max-w-[220px] truncate"
+              >
+                {companies.map((c) => (
+                  <option key={c.id} value={String(c.id)} className="dark:bg-[#161d2c]">
+                    {c.legalName} ({c.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search brands..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-9"
+            />
+          </div>
         </div>
-        <Button onClick={handleOpenCreate} className="gap-2">
-          <Plus className="h-4 w-4" />
-          New Brand
-        </Button>
+
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-muted-foreground font-mono">
+            {filteredBrands.length} brand{filteredBrands.length === 1 ? '' : 's'}
+          </span>
+          <Button onClick={handleOpenCreate} className="gap-2">
+            <Plus className="h-4 w-4" />
+            New Brand
+          </Button>
+        </div>
       </div>
 
       <div className="rounded-xl border border-border bg-card overflow-hidden">
@@ -143,7 +193,7 @@ export function BrandManagerDialog() {
         ) : filteredBrands.length === 0 ? (
           <div className="py-12 text-center text-muted-foreground space-y-2">
             <Tag className="h-8 w-8 mx-auto opacity-40" />
-            <p>No brands found.</p>
+            <p>No brands found for this company.</p>
             <Button variant="outline" size="sm" onClick={handleOpenCreate}>
               Register First Brand
             </Button>
@@ -318,4 +368,3 @@ export function BrandManagerDialog() {
     </div>
   )
 }
-
