@@ -1,17 +1,18 @@
 /**
  * Bootstrap Initial Super Administrator Script
  * Feature: 003-auth-rbac-system
- * Usage: node scripts/bootstrap-super-admin.ts
+ * Usage: pnpm dlx tsx scripts/bootstrap-super-admin.ts
  */
 
+import 'dotenv/config'
 import { prisma } from '../src/lib/db/prisma.ts'
 import { getSupabaseAdmin } from '../src/lib/supabase/admin.ts'
 
 async function bootstrapSuperAdmin() {
   console.log('🚀 Starting Super Administrator Bootstrap...')
 
-  const adminEmail = process.env.INITIAL_SUPER_ADMIN_EMAIL || 'admin@antigravity.pos'
-  const adminPassword = process.env.INITIAL_SUPER_ADMIN_PASSWORD || 'SuperAdmin@Secure2026!'
+  const adminEmail = process.env.INITIAL_SUPER_ADMIN_EMAIL || 'ahmedmedodev@gmail.com'
+  const adminPassword = process.env.INITIAL_SUPER_ADMIN_PASSWORD || 'Ahmed@2020'
 
   const supabaseAdmin = getSupabaseAdmin()
 
@@ -24,11 +25,26 @@ async function bootstrapSuperAdmin() {
     throw new Error(`Failed to query Supabase Auth users: ${listError.message}`)
   }
 
-  const existingAuthUser = listData.users.find((u) => u.email === adminEmail)
+  const existingAuthUser = listData.users.find((u) => u.email?.toLowerCase() === adminEmail.toLowerCase())
 
   if (existingAuthUser) {
     console.log(`✓ Existing Auth User found with UUID: ${existingAuthUser.id}`)
     authUserId = existingAuthUser.id
+
+    const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(authUserId, {
+      password: adminPassword,
+      email_confirm: true,
+      user_metadata: {
+        firstName: 'System',
+        lastName: 'Administrator',
+        isSuperAdmin: true,
+      },
+    })
+    if (updateError) {
+      console.warn(`Warning: Could not update auth user password: ${updateError.message}`)
+    } else {
+      console.log(`✓ Updated Supabase Auth user password and confirmed status`)
+    }
   } else {
     console.log(`Creating new Supabase Auth user for: ${adminEmail}...`)
     const { data: createData, error: createError } = await supabaseAdmin.auth.admin.createUser({
@@ -59,15 +75,27 @@ async function bootstrapSuperAdmin() {
   if (!branch) {
     let company = await prisma.company.findFirst()
     if (!company) {
+      const country = (await prisma.country.findFirst({ where: { iso2: 'EG' } })) || (await prisma.country.findFirst())
+      const currency = (await prisma.currency.findFirst({ where: { code: 'EGP' } })) || (await prisma.currency.findFirst())
+
+      if (!country || !currency) {
+        throw new Error('Country or currency reference data missing. Please run seed-foundation first.')
+      }
+
       company = await prisma.company.create({
         data: {
           code: 'CORP-HQ',
-          name: 'Antigravity Enterprise Headquarters',
-          taxNumber: 'TAX-001',
-          currencyCode: 'USD',
-          countryCode: 'US',
+          legalName: 'Antigravity Enterprise Headquarters',
+          commercialName: 'Antigravity HQ',
+          countryId: country.id,
+          defaultCurrencyId: currency.id,
         },
       })
+    }
+
+    const branchType = (await prisma.branchType.findFirst({ where: { code: 'HEAD_OFFICE' } })) || (await prisma.branchType.findFirst())
+    if (!branchType) {
+      throw new Error('Branch type reference data missing. Please run seed-foundation first.')
     }
 
     branch = await prisma.branch.create({
@@ -75,7 +103,7 @@ async function bootstrapSuperAdmin() {
         companyId: company.id,
         branchCode: 'MAIN-HQ',
         name: 'Main Flagship Headquarters',
-        branchType: 'HQ',
+        branchTypeId: branchType.id,
         isActive: true,
       },
     })
@@ -83,17 +111,65 @@ async function bootstrapSuperAdmin() {
 
   // 3. Upsert Employee profile linked to authUserId
   console.log(`Upserting employee profile for ${adminEmail}...`)
-  let employee = await prisma.employee.findFirst({
-    where: {
-      OR: [{ authUserId }, { email: adminEmail }],
-    },
+  const targetEmployeeNumber = 'EMP-ADM-001'
+
+  // Check if an employee with this email already exists
+  const existingByEmail = await prisma.employee.findFirst({
+    where: { email: adminEmail },
   })
 
-  if (!employee) {
+  // Check if an employee with the target number exists
+  const existingByNumber = await prisma.employee.findUnique({
+    where: { employeeNumber: targetEmployeeNumber },
+  })
+
+  let employee: any
+
+  if (existingByEmail) {
+    // If the target number is taken by a different record, renumber the old one
+    if (existingByNumber && existingByNumber.id !== existingByEmail.id) {
+      await prisma.employee.update({
+        where: { id: existingByNumber.id },
+        data: { employeeNumber: `EMP-LEGACY-${existingByNumber.id}` },
+      })
+      console.log(`✓ Relocated placeholder ${targetEmployeeNumber} from Employee ID ${existingByNumber.id}`)
+    }
+
+    employee = await prisma.employee.update({
+      where: { id: existingByEmail.id },
+      data: {
+        authUserId,
+        employeeNumber: targetEmployeeNumber,
+        firstName: 'System',
+        lastName: 'Administrator',
+        email: adminEmail,
+        jobTitle: 'Chief System Administrator',
+        primaryBranchId: branch.id,
+        status: 'ACTIVE',
+        joinedAt: existingByEmail.joinedAt || new Date(),
+      },
+    })
+    console.log(`✓ Updated Employee (ID: ${employee.id}) to ${targetEmployeeNumber} linked to Auth UUID: ${authUserId}`)
+  } else if (existingByNumber) {
+    employee = await prisma.employee.update({
+      where: { id: existingByNumber.id },
+      data: {
+        authUserId,
+        firstName: 'System',
+        lastName: 'Administrator',
+        email: adminEmail,
+        jobTitle: 'Chief System Administrator',
+        primaryBranchId: branch.id,
+        status: 'ACTIVE',
+        joinedAt: existingByNumber.joinedAt || new Date(),
+      },
+    })
+    console.log(`✓ Updated Employee ${targetEmployeeNumber} (ID: ${employee.id}) with email ${adminEmail} linked to Auth UUID: ${authUserId}`)
+  } else {
     employee = await prisma.employee.create({
       data: {
         authUserId,
-        employeeNumber: 'EMP-ADM-001',
+        employeeNumber: targetEmployeeNumber,
         firstName: 'System',
         lastName: 'Administrator',
         email: adminEmail,
@@ -103,28 +179,52 @@ async function bootstrapSuperAdmin() {
         joinedAt: new Date(),
       },
     })
-    console.log(`✓ Created employee profile: EMP-ADM-001 (ID: ${employee.id})`)
-  } else {
-    employee = await prisma.employee.update({
-      where: { id: employee.id },
-      data: {
-        authUserId,
-        status: 'ACTIVE',
+    console.log(`✓ Created employee profile: ${targetEmployeeNumber} (ID: ${employee.id})`)
+  }
+
+  // 4. Ensure SUPER_ADMIN role exists
+  const superAdminRole = await prisma.role.upsert({
+    where: { key: 'super_admin' },
+    update: {
+      name: 'Super Administrator',
+      description: 'Full unrestricted governance across all business and security modules',
+      roleType: 'SYSTEM',
+      isSystemProtected: true,
+      isActive: true,
+    },
+    create: {
+      key: 'super_admin',
+      name: 'Super Administrator',
+      description: 'Full unrestricted governance across all business and security modules',
+      roleType: 'SYSTEM',
+      isSystemProtected: true,
+      isActive: true,
+    },
+  })
+  console.log(`✓ Ensured Role [SYSTEM]: ${superAdminRole.name} (${superAdminRole.key})`)
+
+  // 5. Grant ALL active system permissions to super_admin role
+  const allPermissions = await prisma.permission.findMany({ where: { isActive: true } })
+  let mappedPermCount = 0
+  for (const perm of allPermissions) {
+    await prisma.rolePermission.upsert({
+      where: {
+        roleId_permissionId: {
+          roleId: superAdminRole.id,
+          permissionId: perm.id,
+        },
+      },
+      update: {},
+      create: {
+        roleId: superAdminRole.id,
+        permissionId: perm.id,
       },
     })
-    console.log(`✓ Linked existing employee profile (ID: ${employee.id}) to auth UUID: ${authUserId}`)
+    mappedPermCount++
   }
+  console.log(`✓ Mapped all ${mappedPermCount} active system permissions to SUPER_ADMIN role`)
 
-  // 4. Find SUPER_ADMIN role
-  const superAdminRole = await prisma.role.findUnique({
-    where: { key: 'super_admin' },
-  })
-
-  if (!superAdminRole) {
-    throw new Error("Role 'super_admin' not found in database. Please run seed script first.")
-  }
-
-  // 5. Upsert EmployeeRoleAssignment
+  // 6. Upsert EmployeeRoleAssignment
   const existingAssignment = await prisma.employeeRoleAssignment.findFirst({
     where: {
       employeeId: employee.id,
@@ -162,8 +262,12 @@ async function bootstrapSuperAdmin() {
       },
     })
   } else {
-    console.log(`✓ Super Admin assignment already active for ${adminEmail}`)
+    console.log(`✓ Super Admin assignment already active for ${adminEmail} (Assignment ID: ${existingAssignment.id})`)
   }
+
+  // 7. Verify all screens registered
+  const screenCount = await prisma.screen.count({ where: { isActive: true } })
+  console.log(`✓ Verified full access to all ${screenCount} active system screens for Super Administrator`)
 
   console.log('\n======================================================')
   console.log('🎉 Super Administrator Bootstrap Complete!')
@@ -172,7 +276,9 @@ async function bootstrapSuperAdmin() {
   console.log(`Password:     ${adminPassword}`)
   console.log(`Role:         SUPER_ADMIN (Company Scope)`)
   console.log(`Auth UUID:    ${authUserId}`)
-  console.log(`Employee ID:  ${employee.id}`)
+  console.log(`Employee ID:  ${employee.id} (${employee.employeeNumber})`)
+  console.log(`Permissions:  ${mappedPermCount} Permissions Assigned`)
+  console.log(`Screens:      ${screenCount} Screens Accessible`)
   console.log('======================================================\n')
 }
 

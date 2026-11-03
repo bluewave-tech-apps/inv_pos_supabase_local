@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:functions": "vitest run src/test/edge-functions",
     "functions:sync": "node scripts/sync-functions.js",
+    "bootstrap:admin": "tsx scripts/bootstrap-super-admin.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
