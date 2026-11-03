@@ -6,6 +6,7 @@
 
 import React, { useState } from 'react'
 import { Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import {
   Shield,
   Search,
@@ -33,6 +34,7 @@ interface RolesManagementTableProps {
 }
 
 export function RolesManagementTable({ roles, onDuplicate }: RolesManagementTableProps) {
+  const { t } = useTranslation()
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState<string>('all')
 
@@ -55,7 +57,7 @@ export function RolesManagementTable({ roles, onDuplicate }: RolesManagementTabl
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <Input
               type="search"
-              placeholder="Search roles by key, name, or description..."
+              placeholder={t('security.matrix.searchPermissions')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9 border-slate-800 bg-[#111622] text-white placeholder:text-slate-500 focus:border-amber-400"
@@ -71,7 +73,7 @@ export function RolesManagementTable({ roles, onDuplicate }: RolesManagementTabl
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              All Roles ({roles.length})
+              {t('common.table.all')} ({roles.length})
             </button>
             <button
               onClick={() => setTypeFilter('SYSTEM')}
@@ -81,7 +83,7 @@ export function RolesManagementTable({ roles, onDuplicate }: RolesManagementTabl
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              System ({roles.filter((r) => r.roleType === 'SYSTEM').length})
+              {t('security.roles.systemRole')} ({roles.filter((r) => r.roleType === 'SYSTEM').length})
             </button>
             <button
               onClick={() => setTypeFilter('BUSINESS')}
@@ -91,7 +93,7 @@ export function RolesManagementTable({ roles, onDuplicate }: RolesManagementTabl
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              Business ({roles.filter((r) => r.roleType === 'BUSINESS').length})
+              {t('security.roles.customRole')} ({roles.filter((r) => r.roleType === 'BUSINESS').length})
             </button>
           </div>
         </div>
@@ -99,7 +101,7 @@ export function RolesManagementTable({ roles, onDuplicate }: RolesManagementTabl
         <Link to={'/settings/security/role-matrix' as any}>
           <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold gap-1.5">
             <Shield className="h-4 w-4" />
-            Open Role Matrix
+            {t('security.permissionMatrixBtn')}
           </Button>
         </Link>
       </div>
@@ -110,22 +112,22 @@ export function RolesManagementTable({ roles, onDuplicate }: RolesManagementTabl
           <TableHeader className="bg-slate-900/80 border-b border-slate-800">
             <TableRow className="border-slate-800 hover:bg-transparent">
               <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Role Name & Key
+                {t('security.roles.colRole')}
               </TableHead>
               <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Type
+                {t('security.roles.colType')}
               </TableHead>
               <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Description
+                {t('security.permissions.colDescription')}
               </TableHead>
               <TableHead className="text-center text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Granted Perms
+                {t('security.roles.colPermissions')}
               </TableHead>
               <TableHead className="text-center text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Assigned Staff
+                {t('security.roles.colUsers')}
               </TableHead>
               <TableHead className="text-right text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Actions
+                {t('common.actions.actions')}
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -133,7 +135,7 @@ export function RolesManagementTable({ roles, onDuplicate }: RolesManagementTabl
             {filtered.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="h-28 text-center text-slate-500 text-xs">
-                  No roles match your filter.
+                  {t('security.roles.noRoles')}
                 </TableCell>
               </TableRow>
             ) : (

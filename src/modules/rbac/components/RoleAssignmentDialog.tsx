@@ -5,6 +5,7 @@
  */
 
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
@@ -63,6 +64,7 @@ export function RoleAssignmentDialog({
   trigger,
   onSubmitAssignment,
 }: RoleAssignmentDialogProps) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [scopeType, setScopeType] = useState<ScopeType>('COMPANY')
   const [selectedTargets, setSelectedTargets] = useState<string[]>([])
@@ -108,7 +110,7 @@ export function RoleAssignmentDialog({
       reset()
       setOpen(false)
     } else {
-      setServerError('Failed to create role assignment.')
+      setServerError(t('security.assignments.failedToCreate'))
     }
   }
 
@@ -118,7 +120,7 @@ export function RoleAssignmentDialog({
         {trigger || (
           <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold gap-1.5">
             <Plus className="h-4 w-4" />
-            Assign Scoped Role
+            {t('security.assignments.assignScopedRole')}
           </Button>
         )}
       </DialogTrigger>
@@ -131,10 +133,10 @@ export function RoleAssignmentDialog({
             </div>
             <div>
               <DialogTitle className="text-base font-bold text-white">
-                Assign Scoped Role to Staff
+                {t('security.assignments.dialogTitle')}
               </DialogTitle>
               <DialogDescription className="text-xs text-slate-400">
-                Grant role permissions with explicit operational scope boundaries
+                {t('security.assignments.dialogDesc')}
               </DialogDescription>
             </div>
           </div>
@@ -150,12 +152,12 @@ export function RoleAssignmentDialog({
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-2">
           {/* Employee Picker */}
           <div className="space-y-1">
-            <label className="text-xs font-medium text-slate-300">Target Employee *</label>
+            <label className="text-xs font-medium text-slate-300">{t('security.assignments.targetEmployee')} *</label>
             <select
               className="w-full rounded-md border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
               {...register('employeeId')}
             >
-              <option value="">Select corporate staff member...</option>
+              <option value="">{t('security.assignments.selectStaffPlaceholder')}</option>
               {employees.map((emp) => (
                 <option key={emp.id} value={emp.id}>
                   {emp.fullName} ({emp.email}) &bull; {emp.employeeNumber}
@@ -169,13 +171,13 @@ export function RoleAssignmentDialog({
 
           {/* Role Picker */}
           <div className="space-y-1">
-            <label className="text-xs font-medium text-slate-300">Operational Role *</label>
+            <label className="text-xs font-medium text-slate-300">{t('security.assignments.operationalRole')} *</label>
             <select
               className="w-full rounded-md border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
               {...register('roleId')}
             >
-              <option value="">Select role...</option>
-              <optgroup label="Business Roles">
+              <option value="">{t('security.assignments.selectRolePlaceholder')}</option>
+              <optgroup label={t('security.matrix.businessRoles')}>
                 {roles
                   .filter((r) => r.roleType === 'BUSINESS')
                   .map((r) => (
@@ -184,7 +186,7 @@ export function RoleAssignmentDialog({
                     </option>
                   ))}
               </optgroup>
-              <optgroup label="System Roles">
+              <optgroup label={t('security.matrix.systemRoles')}>
                 {roles
                   .filter((r) => r.roleType === 'SYSTEM')
                   .map((r) => (
@@ -201,7 +203,7 @@ export function RoleAssignmentDialog({
 
           {/* Scope Type Selector */}
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-300">Operational Scope *</label>
+            <label className="text-xs font-medium text-slate-300">{t('security.assignments.colScope')} *</label>
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
@@ -213,7 +215,7 @@ export function RoleAssignmentDialog({
                 }`}
               >
                 <Globe className="h-4 w-4" />
-                <span>Company-Wide</span>
+                <span>{t('security.assignments.companyWide')}</span>
               </button>
 
               <button
@@ -226,7 +228,7 @@ export function RoleAssignmentDialog({
                 }`}
               >
                 <Building2 className="h-4 w-4" />
-                <span>Branch-Level</span>
+                <span>{t('security.assignments.branchLevel')}</span>
               </button>
 
               <button
@@ -239,7 +241,7 @@ export function RoleAssignmentDialog({
                 }`}
               >
                 <WarehouseIcon className="h-4 w-4" />
-                <span>Warehouse-Floor</span>
+                <span>{t('security.assignments.warehouseFloor')}</span>
               </button>
             </div>
           </div>
@@ -248,7 +250,7 @@ export function RoleAssignmentDialog({
           {scopeType === 'BRANCH' && (
             <div className="space-y-1.5 rounded-lg border border-slate-800 bg-slate-900/40 p-3">
               <label className="text-xs font-medium text-slate-300">
-                Select Accessible Branches *
+                {t('security.assignments.selectBranches')} *
               </label>
               <div className="space-y-1 max-h-32 overflow-y-auto">
                 {branches.map((b) => (
@@ -272,7 +274,7 @@ export function RoleAssignmentDialog({
           {scopeType === 'WAREHOUSE' && (
             <div className="space-y-1.5 rounded-lg border border-slate-800 bg-slate-900/40 p-3">
               <label className="text-xs font-medium text-slate-300">
-                Select Accessible Warehouses *
+                {t('security.assignments.selectWarehouses')} *
               </label>
               <div className="space-y-1 max-h-32 overflow-y-auto">
                 {warehouses.map((w) => (
@@ -296,10 +298,10 @@ export function RoleAssignmentDialog({
           {/* Business Justification */}
           <div className="space-y-1">
             <label className="text-xs font-medium text-slate-300">
-              Business Justification / Reason
+              {t('security.assignments.justificationLabel')}
             </label>
             <Input
-              placeholder="e.g., Assigned Store Manager duties for Downtown Store"
+              placeholder={t('security.assignments.justificationPlaceholder')}
               className="border-slate-800 bg-slate-900 text-white text-xs"
               {...register('assignmentReason')}
             />
@@ -312,7 +314,7 @@ export function RoleAssignmentDialog({
               onClick={() => setOpen(false)}
               className="text-slate-400 hover:text-white text-xs"
             >
-              Cancel
+              {t('common.actions.cancel')}
             </Button>
             <Button
               type="submit"
@@ -322,10 +324,10 @@ export function RoleAssignmentDialog({
               {isSubmitting ? (
                 <>
                   <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                  Assigning Role...
+                  {t('security.assignments.assigningRole')}
                 </>
               ) : (
-                'Confirm Role Assignment'
+                t('security.assignments.confirmAssignment')
               )}
             </Button>
           </div>

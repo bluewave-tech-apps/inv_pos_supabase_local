@@ -9,6 +9,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import {
   UserPlus,
   Shield,
@@ -91,6 +92,7 @@ export function EmployeeInviteWizard({
   branches: initialBranches,
   roles: initialRoles,
 }: EmployeeInviteWizardProps) {
+  const { t } = useTranslation()
   const [currentStep, setCurrentStep] = useState(1)
   const [selectedRole, setSelectedRole] = useState<string>('')
   const [scopeType, setScopeType] = useState<'COMPANY' | 'BRANCH' | 'WAREHOUSE'>('BRANCH')
@@ -290,10 +292,10 @@ export function EmployeeInviteWizard({
             </div>
             <div>
               <CardTitle className="text-lg font-bold text-white">
-                Create & Provision Employee
+                {t('employees.wizard.title')}
               </CardTitle>
               <CardDescription className="text-xs text-slate-400">
-                Direct account provisioning with default credentials and instant credential sharing
+                {t('employees.wizard.subtitle')}
               </CardDescription>
             </div>
           </div>
@@ -347,9 +349,9 @@ export function EmployeeInviteWizard({
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shadow-lg">
                 <Check className="h-6 w-6" />
               </div>
-              <h3 className="text-lg font-bold text-white">Employee Account Created!</h3>
+              <h3 className="text-lg font-bold text-white">{t('employees.wizard.createSuccess')}</h3>
               <p className="text-xs text-slate-400 max-w-md mx-auto">
-                User profile and credentials have been provisioned in Supabase Auth & Database. Deliver credentials using the share actions below.
+                {t('employees.wizard.createSuccessDesc')}
               </p>
             </div>
 
@@ -476,7 +478,7 @@ export function EmployeeInviteWizard({
             <div className="pt-4 border-t border-slate-800 text-center">
               <Link to={'/employees' as any}>
                 <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-6">
-                  Done & Return to Staff Directory
+                  {t('employees.wizard.backToList')}
                 </Button>
               </Link>
             </div>
@@ -488,7 +490,9 @@ export function EmployeeInviteWizard({
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-slate-300">First Name *</label>
+                    <label className="text-xs font-medium text-slate-300">
+                      {t('employees.wizard.firstName')} *
+                    </label>
                     <Input
                       placeholder="Marcus"
                       className="border-slate-800 bg-slate-900/80 text-white"
@@ -499,7 +503,9 @@ export function EmployeeInviteWizard({
                     )}
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-slate-300">Last Name *</label>
+                    <label className="text-xs font-medium text-slate-300">
+                      {t('employees.wizard.lastName')} *
+                    </label>
                     <Input
                       placeholder="Vance"
                       className="border-slate-800 bg-slate-900/80 text-white"
@@ -514,8 +520,8 @@ export function EmployeeInviteWizard({
                 {/* Mandatory Work Email */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-medium text-slate-300 flex items-center justify-between">
-                    <span>Work Email *</span>
-                    <span className="text-[10px] text-amber-400">Required for authentication</span>
+                    <span>{t('employees.wizard.emailLabel')} *</span>
+                    <span className="text-[10px] text-amber-400">Required</span>
                   </label>
                   <div className="relative">
                     <Input
@@ -534,8 +540,8 @@ export function EmployeeInviteWizard({
                 {/* Mandatory Contact Phone */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-medium text-slate-300 flex items-center justify-between">
-                    <span>Contact Phone *</span>
-                    <span className="text-[10px] text-amber-400">Required for WhatsApp delivery</span>
+                    <span>{t('employees.wizard.phoneLabel')} *</span>
+                    <span className="text-[10px] text-amber-400">Required</span>
                   </label>
                   <div className="relative">
                     <Input
@@ -548,13 +554,12 @@ export function EmployeeInviteWizard({
                   {errors.phone && (
                     <p className="text-[11px] text-red-400">{errors.phone.message}</p>
                   )}
-                  <p className="text-[11px] text-slate-500">
-                    Include country code for direct WhatsApp delivery (e.g., +15550192834).
-                  </p>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-slate-300">Job Title</label>
+                  <label className="text-xs font-medium text-slate-300">
+                    {t('employees.detail.jobTitle')}
+                  </label>
                   <Input
                     placeholder="Senior Inventory Specialist"
                     className="border-slate-800 bg-slate-900/80 text-white"
@@ -569,7 +574,7 @@ export function EmployeeInviteWizard({
               <div className="space-y-4">
                 <div className="space-y-1.5">
                   <label className="text-xs font-medium text-slate-300">
-                    Primary Reporting Branch *
+                    {t('employees.wizard.branchSelect')} *
                   </label>
                   <select
                     className="w-full rounded-md border border-slate-800 bg-slate-900/80 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
@@ -581,23 +586,17 @@ export function EmployeeInviteWizard({
                       </option>
                     ))}
                   </select>
-                  <p className="text-[11px] text-slate-500">
-                    Home operational unit where this employee is primarily stationed.
-                  </p>
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-medium text-slate-300">
-                    Employee Badge / Number (Optional)
+                    {t('employees.detail.code')}
                   </label>
                   <Input
                     placeholder="EMP-00921"
                     className="border-slate-800 bg-slate-900/80 text-white font-mono"
                     {...register('employeeNumber')}
                   />
-                  <p className="text-[11px] text-slate-500">
-                    Leave empty to auto-generate a sequential corporate staff code.
-                  </p>
                 </div>
               </div>
             )}
@@ -609,11 +608,11 @@ export function EmployeeInviteWizard({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-medium text-slate-300">
-                      Select Assigned Role *
+                      {t('employees.wizard.roleSelect')} *
                     </label>
                     {isRolesLoading && (
                       <span className="text-[11px] text-slate-500 flex items-center gap-1">
-                        <Loader2 className="h-3 w-3 animate-spin" /> Loading roles from DB...
+                        <Loader2 className="h-3 w-3 animate-spin" /> {t('common.actions.loading')}
                       </span>
                     )}
                   </div>
@@ -650,7 +649,7 @@ export function EmployeeInviteWizard({
                 {selectedRole && (
                   <div className="space-y-2 pt-2 border-t border-slate-800">
                     <label className="text-xs font-medium text-slate-300">
-                      Operational Scope
+                      {t('security.roles.colScope')}
                     </label>
                     <div className="grid grid-cols-3 gap-2">
                       {(['COMPANY', 'BRANCH', 'WAREHOUSE'] as const).map((st) => (
@@ -676,11 +675,8 @@ export function EmployeeInviteWizard({
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-semibold text-amber-400 flex items-center gap-1.5">
                       <KeyRound className="h-4 w-4" />
-                      Generated Default Password
+                      {t('employees.wizard.tempPassword')}
                     </label>
-                    <span className="text-[10px] text-slate-400">
-                      Forced update on first login
-                    </span>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -713,15 +709,11 @@ export function EmployeeInviteWizard({
                       size="sm"
                       onClick={handleRegeneratePassword}
                       className="border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white text-xs shrink-0"
-                      title="Generate new random password"
                     >
                       <RefreshCw className="h-3.5 w-3.5 mr-1" />
-                      Regenerate
+                      {t('common.actions.refresh')}
                     </Button>
                   </div>
-                  <p className="text-[11px] text-slate-500">
-                    This temporary password will be stored and ready to share via WhatsApp or Email once created.
-                  </p>
                 </div>
               </div>
             )}
@@ -736,12 +728,12 @@ export function EmployeeInviteWizard({
                   className="border-slate-700 text-slate-300 hover:bg-slate-800"
                 >
                   <ChevronLeft className="mr-1 h-4 w-4" />
-                  Back
+                  {t('common.actions.back')}
                 </Button>
               ) : (
                 <Link to={'/employees' as any}>
                   <Button variant="ghost" className="text-slate-400 hover:text-white">
-                    Cancel
+                    {t('common.actions.cancel')}
                   </Button>
                 </Link>
               )}
@@ -762,7 +754,7 @@ export function EmployeeInviteWizard({
                   }}
                   className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold"
                 >
-                  Next Step
+                  {t('employees.wizard.nextStep')}
                   <ChevronRight className="ml-1 h-4 w-4" />
                 </Button>
               ) : (
@@ -774,12 +766,12 @@ export function EmployeeInviteWizard({
                   {isSubmitting ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Creating Employee...
+                      {t('common.actions.loading')}
                     </>
                   ) : (
                     <>
                       <UserPlus className="mr-2 h-4 w-4" />
-                      Create & Share Credentials
+                      {t('employees.wizard.sendInvite')}
                     </>
                   )}
                 </Button>

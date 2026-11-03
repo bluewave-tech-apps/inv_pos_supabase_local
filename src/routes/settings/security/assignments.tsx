@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { Shield, ArrowLeft } from 'lucide-react'
 import {
   getRoleAssignmentsServerFn,
@@ -19,6 +20,7 @@ export const Route = createFileRoute('/settings/security/assignments')({
 })
 
 function RoleAssignmentsPage() {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [isDialogOpen, setIsDialogOpen] = useState(false)
 
@@ -91,11 +93,11 @@ function RoleAssignmentsPage() {
               <Shield className="h-4 w-4" />
             </div>
             <h1 className="text-xl font-bold text-white tracking-tight">
-              Role Assignments & Scoping
+              {t('security.assignments.title')}
             </h1>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Manage granular operational scopes (Company, Branch, Warehouse) and active employee role bindings.
+            {t('security.assignments.subtitle')}
           </p>
         </div>
 
@@ -105,7 +107,7 @@ function RoleAssignmentsPage() {
             className="inline-flex items-center text-xs text-slate-400 hover:text-white"
           >
             <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-            Security Dashboard
+            {t('security.title')}
           </Link>
 
           <RoleAssignmentDialog
@@ -127,4 +129,3 @@ function RoleAssignmentsPage() {
     </div>
   )
 }
-

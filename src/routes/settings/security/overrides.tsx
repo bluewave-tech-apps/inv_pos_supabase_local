@@ -1,6 +1,7 @@
 import React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { ShieldAlert, ArrowLeft } from 'lucide-react'
 import {
   getOverridesServerFn,
@@ -19,6 +20,7 @@ export const Route = createFileRoute('/settings/security/overrides')({
 })
 
 function UserOverridesPage() {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
 
   // 1. Fetch overrides
@@ -89,12 +91,11 @@ function UserOverridesPage() {
               <ShieldAlert className="h-4 w-4" />
             </div>
             <h1 className="text-xl font-bold text-white tracking-tight">
-              User Permission Overrides
+              {t('security.overrides.title')}
             </h1>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Configure exceptional GRANT or strict DENY rules for individual employees.
-            Explicit DENY strictly overrides all role grants.
+            {t('security.overrides.subtitle')}
           </p>
         </div>
 
@@ -104,7 +105,7 @@ function UserOverridesPage() {
             className="inline-flex items-center text-xs text-slate-400 hover:text-white"
           >
             <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-            Security Dashboard
+            {t('security.title')}
           </Link>
 
           <PermissionOverrideDialog
@@ -126,4 +127,3 @@ function UserOverridesPage() {
     </div>
   )
 }
-

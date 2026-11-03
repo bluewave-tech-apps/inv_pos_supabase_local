@@ -1,6 +1,7 @@
 import React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { Shield, ArrowLeft } from 'lucide-react'
 import { getRolesServerFn, duplicateRoleServerFn } from '@/modules/rbac/api/roles.server'
 import { RolesManagementTable } from '@/modules/rbac/components/RolesManagementTable'
@@ -11,6 +12,7 @@ export const Route = createFileRoute('/settings/security/roles/')({
 })
 
 function RolesManagementPage() {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
 
   const { data: roles = [] } = useQuery({
@@ -47,10 +49,12 @@ function RolesManagementPage() {
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20">
               <Shield className="h-4 w-4" />
             </div>
-            <h1 className="text-xl font-bold text-white tracking-tight">Roles Management</h1>
+            <h1 className="text-xl font-bold text-white tracking-tight">
+              {t('security.roles.title')}
+            </h1>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Manage 12 Business and 5 System role definitions, clones, and staff assignments.
+            {t('security.roles.subtitle')}
           </p>
         </div>
 
@@ -59,7 +63,7 @@ function RolesManagementPage() {
           className="inline-flex items-center text-xs text-slate-400 hover:text-white"
         >
           <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-          Security Dashboard
+          {t('security.title')}
         </Link>
       </div>
 
@@ -67,4 +71,3 @@ function RolesManagementPage() {
     </div>
   )
 }
-

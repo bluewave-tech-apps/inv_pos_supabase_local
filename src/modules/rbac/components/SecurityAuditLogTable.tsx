@@ -5,6 +5,7 @@
  */
 
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   History,
   Search,
@@ -41,6 +42,7 @@ export function SecurityAuditLogTable({
   total,
   isLoading = false,
 }: SecurityAuditLogTableProps) {
+  const { t, i18n } = useTranslation()
   const [search, setSearch] = useState('')
   const [entityFilter, setEntityFilter] = useState<string>('all')
   const [selectedLog, setSelectedLog] = useState<SecurityAuditLogEntity | null>(null)
@@ -108,7 +110,7 @@ export function SecurityAuditLogTable({
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <Input
               type="search"
-              placeholder="Search audit trail by actor, event, reason..."
+              placeholder={t('security.audit.filterActor')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9 border-slate-800 bg-[#111622] text-white placeholder:text-slate-500 focus:border-amber-400"
@@ -124,7 +126,7 @@ export function SecurityAuditLogTable({
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              All Entities
+              {t('common.table.all')}
             </button>
             <button
               onClick={() => setEntityFilter('ROLE')}
@@ -134,7 +136,7 @@ export function SecurityAuditLogTable({
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              Role
+              {t('security.roles.colRole')}
             </button>
             <button
               onClick={() => setEntityFilter('ASSIGNMENT')}
@@ -144,7 +146,7 @@ export function SecurityAuditLogTable({
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              Assignment
+              {t('security.assignments.title')}
             </button>
             <button
               onClick={() => setEntityFilter('OVERRIDE')}
@@ -154,7 +156,7 @@ export function SecurityAuditLogTable({
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              Override
+              {t('security.overrides.title')}
             </button>
             <button
               onClick={() => setEntityFilter('POLICY')}
@@ -164,14 +166,14 @@ export function SecurityAuditLogTable({
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              Policy
+              {t('security.approvalPolicies.title')}
             </button>
           </div>
         </div>
 
         {total !== undefined && (
           <span className="text-xs text-slate-400">
-            Total Events: <strong className="text-white">{total.toLocaleString()}</strong>
+            {t('common.table.records')}: <strong className="text-white">{total.toLocaleString()}</strong>
           </span>
         )}
       </div>
@@ -181,25 +183,25 @@ export function SecurityAuditLogTable({
         <Table>
           <TableHeader className="bg-slate-900/60 border-b border-slate-800">
             <TableRow className="border-slate-800 hover:bg-transparent">
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">Timestamp</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">Actor Identity</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">Event Type</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">Target Entity</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">Documented Reason</TableHead>
-              <TableHead className="text-right text-slate-400 font-semibold text-xs py-3 pr-4">Payload</TableHead>
+              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.audit.colTimestamp')}</TableHead>
+              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.audit.colActor')}</TableHead>
+              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.audit.colAction')}</TableHead>
+              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.audit.colResource')}</TableHead>
+              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.overrides.colReason')}</TableHead>
+              <TableHead className="text-right text-slate-400 font-semibold text-xs py-3 pr-4">{t('common.actions.actions')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableRow>
                 <TableCell colSpan={6} className="text-center py-12 text-slate-500 text-sm">
-                  Loading security audit trail...
+                  {t('common.actions.loading')}
                 </TableCell>
               </TableRow>
             ) : filtered.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="text-center py-12 text-slate-500 text-sm">
-                  No audit log events match the query criteria.
+                  {t('security.audit.noAuditLogs')}
                 </TableCell>
               </TableRow>
             ) : (
@@ -211,7 +213,7 @@ export function SecurityAuditLogTable({
                   {/* Timestamp */}
                   <TableCell className="py-3 whitespace-nowrap">
                     <div className="text-xs text-slate-300 font-medium">
-                      {new Date(log.createdAt).toLocaleString()}
+                      {new Date(log.createdAt).toLocaleString(i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US')}
                     </div>
                     <div className="text-[10px] text-slate-500 font-mono">
                       Log #{log.id}

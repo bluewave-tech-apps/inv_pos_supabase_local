@@ -5,6 +5,7 @@
  */
 
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   KeyRound,
   Search,
@@ -35,6 +36,7 @@ export function PermissionCatalogTable({
   permissions,
   modules = [],
 }: PermissionCatalogTableProps) {
+  const { t } = useTranslation()
   const [search, setSearch] = useState('')
   const [selectedModuleId, setSelectedModuleId] = useState<number | 'all'>('all')
   const [selectedSensitivity, setSelectedSensitivity] = useState<string>('all')
@@ -60,27 +62,27 @@ export function PermissionCatalogTable({
         return (
           <span className="inline-flex items-center gap-1 rounded bg-red-500/10 border border-red-500/30 px-2 py-0.5 text-[10px] font-bold text-red-400 tracking-wider">
             <AlertOctagon className="h-3 w-3" />
-            CRITICAL
+            {t('security.permissions.critical')}
           </span>
         )
       case 'SENSITIVE':
         return (
           <span className="inline-flex items-center gap-1 rounded bg-orange-500/10 border border-orange-500/30 px-2 py-0.5 text-[10px] font-bold text-orange-400 tracking-wider">
             <AlertTriangle className="h-3 w-3" />
-            SENSITIVE
+            {t('security.permissions.sensitive')}
           </span>
         )
       case 'ELEVATED':
         return (
           <span className="inline-flex items-center gap-1 rounded bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 text-[10px] font-bold text-amber-400 tracking-wider">
             <Shield className="h-3 w-3" />
-            ELEVATED
+            {t('security.permissions.elevated')}
           </span>
         )
       default:
         return (
           <span className="inline-flex items-center rounded bg-slate-800 border border-slate-700 px-2 py-0.5 text-[10px] font-medium text-slate-300">
-            STANDARD
+            {t('security.permissions.standard')}
           </span>
         )
     }
@@ -95,7 +97,7 @@ export function PermissionCatalogTable({
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <Input
               type="search"
-              placeholder="Search permissions by key, resource, action, or description..."
+              placeholder={t('security.permissions.searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9 border-slate-800 bg-[#111622] text-white placeholder:text-slate-500 focus:border-amber-400"
@@ -111,7 +113,7 @@ export function PermissionCatalogTable({
             }
             className="rounded-md border border-slate-800 bg-[#111622] px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
           >
-            <option value="all">All Modules</option>
+            <option value="all">{t('security.permissions.allModules')}</option>
             {modules.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.name}
@@ -124,17 +126,16 @@ export function PermissionCatalogTable({
             onChange={(e) => setSelectedSensitivity(e.target.value)}
             className="rounded-md border border-slate-800 bg-[#111622] px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
           >
-            <option value="all">All Sensitivities</option>
-            <option value="STANDARD">Standard</option>
-            <option value="ELEVATED">Elevated</option>
-            <option value="SENSITIVE">Sensitive</option>
-            <option value="CRITICAL">Critical</option>
+            <option value="all">{t('security.permissions.allSensitivities')}</option>
+            <option value="STANDARD">{t('security.permissions.standard')}</option>
+            <option value="ELEVATED">{t('security.permissions.elevated')}</option>
+            <option value="SENSITIVE">{t('security.permissions.sensitive')}</option>
+            <option value="CRITICAL">{t('security.permissions.critical')}</option>
           </select>
         </div>
 
         <div className="text-xs text-slate-400 font-mono">
-          Showing <strong className="text-white">{filtered.length}</strong> of{' '}
-          <strong className="text-white">{permissions.length}</strong> permissions
+          {t('security.permissions.showingCount', { filtered: filtered.length, total: permissions.length })}
         </div>
       </div>
 
@@ -144,19 +145,19 @@ export function PermissionCatalogTable({
           <TableHeader className="bg-slate-900/80 border-b border-slate-800">
             <TableRow className="border-slate-800 hover:bg-transparent">
               <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Permission Key & Label
+                {t('security.permissions.colKeyLabel')}
               </TableHead>
               <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Module
+                {t('security.permissions.colModule')}
               </TableHead>
               <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Resource & Action
+                {t('security.permissions.colResourceAction')}
               </TableHead>
               <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Sensitivity
+                {t('security.permissions.colSensitivity')}
               </TableHead>
               <TableHead className="text-center text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Role Grants
+                {t('security.permissions.colRoleGrants')}
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -164,7 +165,7 @@ export function PermissionCatalogTable({
             {filtered.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={5} className="h-28 text-center text-slate-500 text-xs">
-                  No permissions match your filter.
+                  {t('security.permissions.noMatch')}
                 </TableCell>
               </TableRow>
             ) : (
@@ -205,7 +206,7 @@ export function PermissionCatalogTable({
 
                   <TableCell className="text-center font-mono text-xs text-slate-300">
                     <span className="rounded bg-slate-800 px-2 py-0.5 border border-slate-700">
-                      {p.roleCount} roles
+                      {t('security.permissions.rolesCount', { count: p.roleCount })}
                     </span>
                   </TableCell>
                 </TableRow>

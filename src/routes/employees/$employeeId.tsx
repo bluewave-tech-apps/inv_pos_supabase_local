@@ -1,6 +1,7 @@
 import React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { ArrowLeft, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -14,6 +15,7 @@ export const Route = createFileRoute('/employees/$employeeId')({
 })
 
 function EmployeeDetailPage() {
+  const { t } = useTranslation()
   const { employeeId } = Route.useParams()
   const queryClient = useQueryClient()
 
@@ -32,9 +34,7 @@ function EmployeeDetailPage() {
   })
 
   const handleDeactivate = () => {
-    const reason = window.prompt(
-      'Enter mandatory administrative justification for deactivating this employee:'
-    )
+    const reason = window.prompt(t('employees.detail.deactivatePrompt'))
     if (reason && reason.trim()) {
       deactivateMutation.mutate(reason.trim())
     }
@@ -44,7 +44,7 @@ function EmployeeDetailPage() {
     return (
       <div className="flex h-64 items-center justify-center text-slate-400 gap-2 text-xs">
         <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
-        Loading employee profile...
+        {t('employees.detail.loadingProfile')}
       </div>
     )
   }
@@ -52,11 +52,11 @@ function EmployeeDetailPage() {
   if (!employee) {
     return (
       <div className="p-8 text-center space-y-4">
-        <p className="text-sm text-slate-400">Employee record not found.</p>
+        <p className="text-sm text-slate-400">{t('employees.detail.notFound')}</p>
         <Link to="/employees">
           <Button variant="outline" className="border-slate-700 text-slate-300">
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Directory
+            {t('employees.detail.backToDirectory')}
           </Button>
         </Link>
       </div>
@@ -67,11 +67,10 @@ function EmployeeDetailPage() {
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       <Link to="/employees" className="inline-flex items-center text-xs text-slate-400 hover:text-white">
         <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-        Back to Employee Directory
+        {t('employees.detail.backToDirectory')}
       </Link>
 
       <EmployeeDetailsTabs employee={employee} onDeactivate={handleDeactivate} />
     </div>
   )
 }
-

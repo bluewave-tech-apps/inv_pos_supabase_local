@@ -1,32 +1,21 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useTranslation } from 'react-i18next'
 import {
   Building2,
   Users,
   Briefcase,
   ShieldCheck,
-  ShieldAlert,
   Search,
   ChevronLeft,
   ChevronRight,
   Eye,
   RefreshCw,
-  Globe,
-  Coins,
-  Phone,
-  Mail,
-  FileText,
   CheckCircle2,
   Clock,
   Ban,
-  Radio,
-  Layers,
   Star,
-  UserCheck,
-  AlertCircle,
-  ExternalLink,
   ChevronDown,
 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -69,8 +58,8 @@ export const Route = createFileRoute('/admin/')({
 })
 
 function AdminDashboardPage() {
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const { isAuthenticated, isHydrated, isLoading: isAuthLoading } = useAuth()
 
   // Route protection: redirect to login if unauthenticated
@@ -107,7 +96,6 @@ function AdminDashboardPage() {
   // 1. Fetch all companies
   const {
     data: companies = [],
-    isLoading: isCompaniesLoading,
     isRefetching: isCompaniesRefetching,
     refetch: refetchCompanies,
   } = useQuery({
@@ -189,6 +177,17 @@ function AdminDashboardPage() {
     setIsDetailsOpen(true)
   }
 
+  // Locale-aware date formatter
+  const formatDate = (dateStr?: string | null) => {
+    if (!dateStr) return '—'
+    try {
+      const locale = i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US'
+      return new Date(dateStr).toLocaleDateString(locale)
+    } catch {
+      return dateStr
+    }
+  }
+
   // Helper: Status badge
   const renderStatusBadge = (status: string) => {
     switch (status) {
@@ -196,20 +195,20 @@ function AdminDashboardPage() {
         return (
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
             <CheckCircle2 className="h-3 w-3" />
-            Active
+            {t('common.status.active')}
           </span>
         )
       case 'INVITED':
         return (
           <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400 border border-amber-500/20">
             <Clock className="h-3 w-3" />
-            Invited
+            {t('common.status.invited')}
           </span>
         )
       case 'DRAFT':
         return (
           <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/10 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-400 border border-slate-500/20">
-            Draft
+            {t('admin.draftOnly')}
           </span>
         )
       case 'SUSPENDED':
@@ -217,7 +216,7 @@ function AdminDashboardPage() {
         return (
           <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/10 px-2 py-0.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400 border border-rose-500/20">
             <Ban className="h-3 w-3" />
-            {status}
+            {status === 'SUSPENDED' ? t('common.status.suspended') : t('common.status.terminated')}
           </span>
         )
       default:
@@ -233,7 +232,9 @@ function AdminDashboardPage() {
     return (
       <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3">
         <RefreshCw className="h-6 w-6 animate-spin text-amber-500" />
-        <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">Authenticating session state...</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+          {t('admin.authenticating')}
+        </p>
       </div>
     )
   }
@@ -249,10 +250,10 @@ function AdminDashboardPage() {
             </div>
             <div>
               <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-                Enterprise Administration &amp; Companies
+                {t('admin.enterpriseTitle')}
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Corporate entities, business activity classifications, and related employee directory.
+                {t('admin.enterpriseSubtitle')}
               </p>
             </div>
           </div>
@@ -269,7 +270,7 @@ function AdminDashboardPage() {
               >
                 <Building2 className="h-3.5 w-3.5 text-amber-500" />
                 <span className="max-w-[200px] truncate">
-                  {activeCompany?.legalName || 'Select Company'}
+                  {activeCompany?.legalName || t('admin.selectCompany')}
                 </span>
                 <ChevronDown className="h-3 w-3 opacity-60" />
               </Button>
@@ -279,7 +280,7 @@ function AdminDashboardPage() {
               className="w-72 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#111622]"
             >
               <DropdownMenuLabel className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Select Active Company
+                {t('admin.selectActiveCompany')}
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               {companies.map((comp) => (
@@ -303,7 +304,7 @@ function AdminDashboardPage() {
                   <div className="flex items-center gap-2 text-[10px] text-slate-500 dark:text-slate-400 font-mono">
                     <span>{comp.code}</span>
                     <span>&bull;</span>
-                    <span>{comp.branchesCount} branch(es)</span>
+                    <span>{comp.branchesCount} {t('admin.branchCountSuffix')}</span>
                   </div>
                 </DropdownMenuItem>
               ))}
@@ -317,7 +318,7 @@ function AdminDashboardPage() {
             onClick={handleRefreshAll}
             disabled={isCompaniesRefetching || isUsersRefetching}
             className="h-9 w-9 text-slate-500 dark:text-slate-400 hover:text-amber-500 hover:bg-slate-100 dark:hover:bg-[#1a2334]"
-            title="Refresh Data"
+            title={t('common.actions.refresh')}
           >
             <RefreshCw
               className={`h-4 w-4 ${isCompaniesRefetching || isUsersRefetching ? 'animate-spin text-amber-500' : ''}`}
@@ -327,10 +328,10 @@ function AdminDashboardPage() {
           {/* Runtime Status Badges */}
           <div className="hidden sm:flex items-center gap-2">
             <AirtableBadge variant="emerald" dot={true}>
-              Local Postgres 6543
+              {t('app.pgbouncer')}
             </AirtableBadge>
             <AirtableBadge variant="amber" dot={true}>
-              Prisma 7 Active
+              {t('app.prisma7')}
             </AirtableBadge>
           </div>
         </div>
@@ -361,7 +362,7 @@ function AdminDashboardPage() {
 
                 <div className="flex items-center gap-2">
                   <AirtableBadge variant={activeCompany.isActive ? 'emerald' : 'rose'} dot={true}>
-                    {activeCompany.isActive ? 'ACTIVE ENTITY' : 'INACTIVE'}
+                    {activeCompany.isActive ? t('admin.activeEntity') : t('admin.inactiveEntity')}
                   </AirtableBadge>
                   <span className="font-mono text-[11px] rounded bg-slate-100 dark:bg-[#0b0e14] border border-slate-200 dark:border-[#222d42] px-2 py-0.5 text-slate-600 dark:text-slate-300">
                     {activeCompany.code}
@@ -373,44 +374,56 @@ function AdminDashboardPage() {
             <CardContent>
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 font-mono text-xs">
                 <div className="rounded border border-slate-100 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Tax Number</span>
+                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                    {t('admin.taxNumber')}
+                  </span>
                   <span className="text-slate-800 dark:text-slate-200 font-semibold truncate block mt-0.5">
                     {activeCompany.taxNumber || '—'}
                   </span>
                 </div>
 
                 <div className="rounded border border-slate-100 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Registration #</span>
+                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                    {t('admin.registrationNumber')}
+                  </span>
                   <span className="text-slate-800 dark:text-slate-200 font-semibold truncate block mt-0.5">
                     {activeCompany.registrationNumber || '—'}
                   </span>
                 </div>
 
                 <div className="rounded border border-slate-100 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Country &amp; Currency</span>
+                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                    {t('admin.countryCurrency')}
+                  </span>
                   <span className="text-slate-800 dark:text-slate-200 font-semibold truncate block mt-0.5">
                     {activeCompany.country?.name || 'Country'} ({activeCompany.defaultCurrency?.code || 'CUR'})
                   </span>
                 </div>
 
                 <div className="rounded border border-slate-100 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Official Email</span>
+                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                    {t('admin.officialEmail')}
+                  </span>
                   <span className="text-slate-800 dark:text-slate-200 font-semibold truncate block mt-0.5">
                     {activeCompany.email || '—'}
                   </span>
                 </div>
 
                 <div className="rounded border border-slate-100 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Phone Contact</span>
+                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                    {t('admin.phoneContact')}
+                  </span>
                   <span className="text-slate-800 dark:text-slate-200 font-semibold truncate block mt-0.5">
                     {activeCompany.phone || '—'}
                   </span>
                 </div>
 
                 <div className="rounded border border-slate-100 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Branches Count</span>
+                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                    {t('admin.branchesCount')}
+                  </span>
                   <span className="text-amber-600 dark:text-amber-400 font-bold block mt-0.5">
-                    {activeCompany.branchesCount} Operating Facility(ies)
+                    {activeCompany.branchesCount} {t('admin.operatingFacilities')}
                   </span>
                 </div>
               </div>
@@ -426,10 +439,10 @@ function AdminDashboardPage() {
                 </div>
                 <div>
                   <CardTitle className="text-sm font-bold text-slate-900 dark:text-white">
-                    Business Activities
+                    {t('admin.businessActivities')}
                   </CardTitle>
                   <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
-                    Classifications from company_business_activities
+                    {t('admin.businessActivitiesDesc')}
                   </CardDescription>
                 </div>
               </div>
@@ -470,14 +483,14 @@ function AdminDashboardPage() {
                         variant={act.isPrimary ? 'amber' : 'teal'}
                         className="shrink-0 text-[10px]"
                       >
-                        {act.isPrimary ? 'PRIMARY' : 'SECONDARY'}
+                        {act.isPrimary ? t('admin.primaryActivity') : t('admin.secondaryActivity')}
                       </AirtableBadge>
                     </div>
                   ))}
                 </div>
               ) : (
                 <div className="rounded-lg border border-dashed border-slate-200 dark:border-[#222d42] p-4 text-center text-xs text-slate-500 dark:text-slate-400">
-                  No business activities linked to this entity.
+                  {t('admin.noBusinessActivities')}
                 </div>
               )}
             </CardContent>
@@ -495,13 +508,13 @@ function AdminDashboardPage() {
               </div>
               <div>
                 <CardTitle className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  Company Users &amp; Corporate Staff
+                  {t('admin.companyUsers')}
                   <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                    {totalUsers} Member{totalUsers === 1 ? '' : 's'}
+                    {totalUsers} {t('admin.members')}
                   </span>
                 </CardTitle>
                 <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
-                  Corporate employees associated with {activeCompany?.legalName || 'this company'} across its branches.
+                  {t('admin.companyUsersDesc')}
                 </CardDescription>
               </div>
             </div>
@@ -513,7 +526,7 @@ function AdminDashboardPage() {
                 <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                 <Input
                   type="text"
-                  placeholder="Search name, email, badge..."
+                  placeholder={t('admin.searchStaff')}
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   className="h-8 pl-8 text-xs border-slate-200 dark:border-[#222d42] bg-slate-50 dark:bg-[#0b0e14]"
@@ -528,25 +541,27 @@ function AdminDashboardPage() {
                     size="sm"
                     className="h-8 text-xs border-slate-200 dark:border-[#222d42] bg-slate-50 dark:bg-[#0b0e14] text-slate-700 dark:text-slate-300"
                   >
-                    <span>Status: {statusFilter}</span>
+                    <span>
+                      {t('admin.status')}: {statusFilter === 'ALL' ? t('admin.allStatuses') : statusFilter}
+                    </span>
                     <ChevronDown className="ml-1 h-3 w-3 opacity-60" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-36 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#111622]">
                   <DropdownMenuItem onClick={() => { setStatusFilter('ALL'); setPage(1); }}>
-                    All Statuses
+                    {t('admin.allStatuses')}
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => { setStatusFilter('ACTIVE'); setPage(1); }}>
-                    Active Only
+                    {t('admin.activeOnly')}
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => { setStatusFilter('INVITED'); setPage(1); }}>
-                    Invited Only
+                    {t('admin.invitedOnly')}
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => { setStatusFilter('DRAFT'); setPage(1); }}>
-                    Draft Only
+                    {t('admin.draftOnly')}
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => { setStatusFilter('SUSPENDED'); setPage(1); }}>
-                    Suspended
+                    {t('admin.suspendedOnly')}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -561,14 +576,14 @@ function AdminDashboardPage() {
                       className="h-8 text-xs border-slate-200 dark:border-[#222d42] bg-slate-50 dark:bg-[#0b0e14] text-slate-700 dark:text-slate-300 max-w-[160px] truncate"
                     >
                       <span className="truncate">
-                        Branch: {branchFilter === 'ALL' ? 'All' : branches.find((b: any) => b.id === branchFilter)?.name || branchFilter}
+                        {t('admin.primaryBranch')}: {branchFilter === 'ALL' ? t('admin.allBranches') : branches.find((b: any) => b.id === branchFilter)?.name || branchFilter}
                       </span>
                       <ChevronDown className="ml-1 h-3 w-3 opacity-60 shrink-0" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-48 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#111622]">
                     <DropdownMenuItem onClick={() => { setBranchFilter('ALL'); setPage(1); }}>
-                      All Branches
+                      {t('admin.allBranches')}
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     {branches.map((br: any) => (
@@ -593,25 +608,25 @@ function AdminDashboardPage() {
               <TableHeader className="bg-slate-50/75 dark:bg-[#0c1017]">
                 <TableRow className="border-slate-200 dark:border-[#1e2638]">
                   <TableHead className="text-xs font-semibold text-slate-700 dark:text-slate-300 w-64">
-                    Staff Member
+                    {t('admin.staffMember')}
                   </TableHead>
                   <TableHead className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Badge / ID
+                    {t('admin.badgeId')}
                   </TableHead>
                   <TableHead className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Role &amp; Job Title
+                    {t('admin.roleJobTitle')}
                   </TableHead>
                   <TableHead className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Primary Branch
+                    {t('admin.primaryBranch')}
                   </TableHead>
                   <TableHead className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Auth Identity
+                    {t('admin.authIdentity')}
                   </TableHead>
                   <TableHead className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Status
+                    {t('admin.status')}
                   </TableHead>
                   <TableHead className="text-xs font-semibold text-slate-700 dark:text-slate-300 text-right pr-4">
-                    Actions
+                    {t('admin.actions')}
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -621,14 +636,14 @@ function AdminDashboardPage() {
                   <TableRow>
                     <TableCell colSpan={7} className="h-32 text-center text-xs text-slate-500">
                       <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-amber-500" />
-                      Loading company users...
+                      {t('admin.loadingUsers')}
                     </TableCell>
                   </TableRow>
                 ) : usersList.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={7} className="h-32 text-center text-xs text-slate-500">
                       <Users className="h-8 w-8 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
-                      No corporate users found matching the selected criteria.
+                      {t('admin.noUsers')}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -678,7 +693,9 @@ function AdminDashboardPage() {
                                 </span>
                               ))
                             ) : (
-                              <span className="text-[10px] text-slate-400 italic">No roles assigned</span>
+                              <span className="text-[10px] text-slate-400 italic">
+                                {t('employees.detail.noRoles')}
+                              </span>
                             )}
                           </div>
                         </div>
@@ -691,7 +708,7 @@ function AdminDashboardPage() {
                         </p>
                         {emp.departmentName && (
                           <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                            Dept: {emp.departmentName}
+                            {t('admin.deptLabel')} {emp.departmentName}
                           </p>
                         )}
                       </TableCell>
@@ -701,12 +718,12 @@ function AdminDashboardPage() {
                         {emp.isAuthLinked ? (
                           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
                             <ShieldCheck className="h-3.5 w-3.5" />
-                            Supabase Linked
+                            {t('admin.supabaseLinked')}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400">
                             <Clock className="h-3.5 w-3.5" />
-                            Pending Link
+                            {t('admin.pendingLink')}
                           </span>
                         )}
                       </TableCell>
@@ -725,7 +742,7 @@ function AdminDashboardPage() {
                           className="h-7 px-2 text-xs text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 gap-1 font-medium"
                         >
                           <Eye className="h-3.5 w-3.5" />
-                          <span>Details</span>
+                          <span>{t('admin.details')}</span>
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -739,15 +756,15 @@ function AdminDashboardPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 border-t border-slate-200 dark:border-[#222d42] bg-slate-50/50 dark:bg-[#0c1017]/50 text-xs">
             <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 font-mono text-[11px]">
               <span>
-                Showing {totalUsers === 0 ? 0 : (page - 1) * pageSize + 1} to{' '}
-                {Math.min(page * pageSize, totalUsers)} of {totalUsers} employees
+                {t('admin.showing')} {totalUsers === 0 ? 0 : (page - 1) * pageSize + 1} {t('admin.to')}{' '}
+                {Math.min(page * pageSize, totalUsers)} {t('admin.of')} {totalUsers} {t('admin.employeesSuffix')}
               </span>
             </div>
 
             <div className="flex items-center gap-3">
               {/* Page size selector */}
               <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <span>Rows:</span>
+                <span>{t('admin.rows')}</span>
                 <select
                   value={pageSize}
                   onChange={(e) => {
@@ -817,42 +834,54 @@ function AdminDashboardPage() {
               {/* Primary Attributes */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 font-mono text-xs">
                 <div className="rounded border border-slate-100 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Status</span>
+                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                    {t('admin.status')}
+                  </span>
                   <div className="mt-1">{renderStatusBadge(selectedUser.status)}</div>
                 </div>
 
                 <div className="rounded border border-slate-100 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Job Title</span>
+                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                    {t('employees.detail.jobTitle')}
+                  </span>
                   <span className="text-slate-800 dark:text-slate-200 font-semibold block mt-1 truncate">
                     {selectedUser.jobTitle || 'Corporate Employee'}
                   </span>
                 </div>
 
                 <div className="rounded border border-slate-100 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Primary Branch</span>
+                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                    {t('admin.primaryBranch')}
+                  </span>
                   <span className="text-slate-800 dark:text-slate-200 font-semibold block mt-1 truncate">
                     {selectedUser.primaryBranchName}
                   </span>
                 </div>
 
                 <div className="rounded border border-slate-100 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Department</span>
+                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                    {t('admin.deptLabel')}
+                  </span>
                   <span className="text-slate-800 dark:text-slate-200 font-semibold block mt-1 truncate">
                     {selectedUser.departmentName || 'General Staff'}
                   </span>
                 </div>
 
                 <div className="rounded border border-slate-100 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Phone</span>
+                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                    {t('employees.detail.phone')}
+                  </span>
                   <span className="text-slate-800 dark:text-slate-200 font-semibold block mt-1 truncate">
                     {selectedUser.phone || '—'}
                   </span>
                 </div>
 
                 <div className="rounded border border-slate-100 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Auth Linked</span>
+                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                    {t('admin.authIdentity')}
+                  </span>
                   <span className="text-slate-800 dark:text-slate-200 font-semibold block mt-1 truncate">
-                    {selectedUser.isAuthLinked ? 'Yes (Supabase)' : 'Pending'}
+                    {selectedUser.isAuthLinked ? t('admin.supabaseLinked') : t('admin.pendingLink')}
                   </span>
                 </div>
               </div>
@@ -861,7 +890,7 @@ function AdminDashboardPage() {
               <div className="rounded-lg border border-slate-200 dark:border-[#1e2638] p-3 space-y-2">
                 <span className="text-xs font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
                   <ShieldCheck className="h-4 w-4 text-purple-400" />
-                  Assigned Security Roles
+                  {t('admin.assignedSecurityRoles')}
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {selectedUser.roles && selectedUser.roles.length > 0 ? (
@@ -874,7 +903,9 @@ function AdminDashboardPage() {
                       </span>
                     ))
                   ) : (
-                    <span className="text-xs text-slate-400 italic">No business roles currently assigned.</span>
+                    <span className="text-xs text-slate-400 italic">
+                      {t('admin.noRolesAssigned')}
+                    </span>
                   )}
                 </div>
               </div>
@@ -882,19 +913,19 @@ function AdminDashboardPage() {
               {/* Technical Identity Metadata */}
               <div className="rounded-lg border border-slate-200 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/60 p-3 space-y-1.5 font-mono text-[11px]">
                 <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
-                  <span>Supabase Auth UUID:</span>
+                  <span>{t('admin.authUuid')}</span>
                   <span className="text-slate-800 dark:text-slate-200">{selectedUser.authUserId || 'None'}</span>
                 </div>
                 <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
-                  <span>Joined Date:</span>
+                  <span>{t('admin.joinedDate')}</span>
                   <span className="text-slate-800 dark:text-slate-200">
-                    {selectedUser.joinedAt ? new Date(selectedUser.joinedAt).toLocaleDateString() : '—'}
+                    {formatDate(selectedUser.joinedAt)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
-                  <span>Profile Created:</span>
+                  <span>{t('admin.profileCreated')}</span>
                   <span className="text-slate-800 dark:text-slate-200">
-                    {selectedUser.createdAt ? new Date(selectedUser.createdAt).toLocaleDateString() : '—'}
+                    {formatDate(selectedUser.createdAt)}
                   </span>
                 </div>
               </div>

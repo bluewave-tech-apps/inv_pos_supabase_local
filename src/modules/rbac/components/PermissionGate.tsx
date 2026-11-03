@@ -7,6 +7,7 @@
 import React, { type ReactNode } from 'react'
 import { ShieldAlert, ArrowLeft } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { useAuthorization } from '../hooks/useAuthorization'
 
@@ -107,8 +108,11 @@ export interface AccessDeniedNoticeProps {
 
 export function AccessDeniedNotice({
   screenKey,
-  message = "You do not have the required role or permission to view this section.",
+  message,
 }: AccessDeniedNoticeProps) {
+  const { t } = useTranslation()
+  const displayMessage = message || t('security.unauthorized.subtitle')
+
   return (
     <div className="min-h-[60vh] flex items-center justify-center p-6">
       <div className="max-w-md w-full bg-[#111622] border border-slate-800 rounded-2xl p-8 text-center space-y-5 shadow-2xl">
@@ -117,9 +121,11 @@ export function AccessDeniedNotice({
         </div>
 
         <div className="space-y-2">
-          <h2 className="text-xl font-black text-white tracking-tight">Access Restricted</h2>
+          <h2 className="text-xl font-black text-white tracking-tight">
+            {t('security.unauthorized.title')}
+          </h2>
           <p className="text-xs text-slate-400 leading-relaxed">
-            {message}
+            {displayMessage}
           </p>
           {screenKey && (
             <code className="inline-block text-[11px] font-mono bg-slate-900 border border-slate-800 text-slate-400 px-2 py-0.5 rounded mt-1">
@@ -136,7 +142,7 @@ export function AccessDeniedNotice({
               className="border-slate-800 bg-slate-900 text-slate-300 hover:text-white text-xs gap-1.5"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Back to Dashboard
+              {t('error.returnHome')}
             </Button>
           </Link>
           <Link to={'/settings/security' as any}>
@@ -144,7 +150,7 @@ export function AccessDeniedNotice({
               size="sm"
               className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs"
             >
-              Request Access
+              {t('security.title')}
             </Button>
           </Link>
         </div>

@@ -6,6 +6,7 @@
 
 import React, { useState } from 'react'
 import { Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import {
   Shield,
   KeyRound,
@@ -54,6 +55,7 @@ interface RoleDetailsTabsProps {
 }
 
 export function RoleDetailsTabs({ role, onDeactivate }: RoleDetailsTabsProps) {
+  const { t, i18n } = useTranslation()
   const [activeTab, setActiveTab] = useState<'overview' | 'permissions' | 'staff'>('overview')
 
   return (
@@ -76,18 +78,18 @@ export function RoleDetailsTabs({ role, onDeactivate }: RoleDetailsTabsProps) {
               {role.isSystemProtected && (
                 <span className="flex items-center gap-1 rounded bg-red-500/10 border border-red-500/30 px-2 py-0.5 text-[10px] text-red-400 font-bold">
                   <Lock className="h-3 w-3" />
-                  SYSTEM PROTECTED
+                  {t('security.roles.systemProtected')}
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-400 mt-1 max-w-xl">{role.description || 'No description provided.'}</p>
+            <p className="text-xs text-slate-400 mt-1 max-w-xl">{role.description || t('security.roles.noDescription')}</p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
           <Link to={'/settings/security/role-matrix' as any}>
             <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs">
-              Open in Matrix
+              {t('security.roles.openInMatrix')}
             </Button>
           </Link>
         </div>
@@ -103,7 +105,7 @@ export function RoleDetailsTabs({ role, onDeactivate }: RoleDetailsTabsProps) {
               : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
           }`}
         >
-          Overview
+          {t('security.roles.tabOverview')}
         </button>
 
         <button
@@ -115,7 +117,7 @@ export function RoleDetailsTabs({ role, onDeactivate }: RoleDetailsTabsProps) {
           }`}
         >
           <KeyRound className="h-3.5 w-3.5" />
-          Granted Permissions ({role.permissions.length})
+          {t('security.roles.tabPermissions')} ({role.permissions.length})
         </button>
 
         <button
@@ -127,7 +129,7 @@ export function RoleDetailsTabs({ role, onDeactivate }: RoleDetailsTabsProps) {
           }`}
         >
           <Users className="h-3.5 w-3.5" />
-          Assigned Staff ({role.assignedStaff.length})
+          {t('security.roles.tabStaff')} ({role.assignedStaff.length})
         </button>
       </div>
 
@@ -136,46 +138,50 @@ export function RoleDetailsTabs({ role, onDeactivate }: RoleDetailsTabsProps) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Card className="border-slate-800 bg-[#111622] text-slate-100">
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold text-slate-300">Role Metadata</CardTitle>
+              <CardTitle className="text-sm font-semibold text-slate-300">{t('security.roles.metadataTitle')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-xs">
               <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
-                <span className="text-slate-400">Programmatic Key</span>
+                <span className="text-slate-400">{t('security.roles.programmaticKey')}</span>
                 <span className="font-mono text-amber-400">{role.key}</span>
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
-                <span className="text-slate-400">Role Classification</span>
-                <span className="text-white font-medium">{role.roleType} ROLE</span>
+                <span className="text-slate-400">{t('security.roles.roleClassification')}</span>
+                <span className="text-white font-medium">{role.roleType} {t('security.roles.roleClassificationSuffix')}</span>
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
-                <span className="text-slate-400">System Lock Protection</span>
+                <span className="text-slate-400">{t('security.roles.systemLockProtection')}</span>
                 <span className={role.isSystemProtected ? 'text-red-400 font-bold' : 'text-slate-400'}>
-                  {role.isSystemProtected ? 'Protected from Deletion' : 'Custom Configurable'}
+                  {role.isSystemProtected ? t('security.roles.protectedFromDeletion') : t('security.roles.customConfigurable')}
                 </span>
               </div>
               <div className="flex items-center justify-between py-1.5">
-                <span className="text-slate-400">Last Modified</span>
-                <span className="font-mono text-slate-300">{new Date(role.updatedAt).toLocaleDateString()}</span>
+                <span className="text-slate-400">{t('security.roles.lastModified')}</span>
+                <span className="font-mono text-slate-300">
+                  {new Date(role.updatedAt).toLocaleDateString(i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US')}
+                </span>
               </div>
             </CardContent>
           </Card>
 
           <Card className="border-slate-800 bg-[#111622] text-slate-100">
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold text-slate-300">Grant Summary</CardTitle>
+              <CardTitle className="text-sm font-semibold text-slate-300">{t('security.roles.grantSummary')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-xs">
               <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
-                <span className="text-slate-400">Total Granted Actions</span>
+                <span className="text-slate-400">{t('security.roles.totalGrantedActions')}</span>
                 <span className="font-bold text-white text-sm">{role.permissions.length}</span>
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
-                <span className="text-slate-400">Active Staff Assignments</span>
+                <span className="text-slate-400">{t('security.roles.activeStaffAssignments')}</span>
                 <span className="font-bold text-amber-400 text-sm">{role.assignedStaff.length}</span>
               </div>
               <div className="flex items-center justify-between py-1.5">
-                <span className="text-slate-400">Operational Status</span>
-                <span className="font-semibold text-emerald-400">{role.isActive ? 'ACTIVE' : 'INACTIVE'}</span>
+                <span className="text-slate-400">{t('security.roles.operationalStatus')}</span>
+                <span className="font-semibold text-emerald-400">
+                  {role.isActive ? t('common.status.active') : t('common.status.inactive')}
+                </span>
               </div>
             </CardContent>
           </Card>
@@ -187,7 +193,7 @@ export function RoleDetailsTabs({ role, onDeactivate }: RoleDetailsTabsProps) {
         <div className="space-y-2">
           {role.permissions.length === 0 ? (
             <Card className="border-slate-800 bg-[#111622] p-8 text-center text-slate-500 text-xs">
-              No permissions currently assigned to this role.
+              {t('security.roles.noPermissionsAssigned')}
             </Card>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -215,7 +221,7 @@ export function RoleDetailsTabs({ role, onDeactivate }: RoleDetailsTabsProps) {
         <div className="space-y-2">
           {role.assignedStaff.length === 0 ? (
             <Card className="border-slate-800 bg-[#111622] p-8 text-center text-slate-500 text-xs">
-              No staff members currently hold this role.
+              {t('security.roles.noStaffAssigned')}
             </Card>
           ) : (
             role.assignedStaff.map((st) => (
@@ -225,7 +231,7 @@ export function RoleDetailsTabs({ role, onDeactivate }: RoleDetailsTabsProps) {
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-white text-sm">{st.employeeName}</span>
                       <span className="rounded bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 text-[10px] text-blue-400 font-semibold">
-                        {st.scopeType} SCOPE
+                        {st.scopeType} {t('security.roles.scopeSuffix')}
                       </span>
                     </div>
                     <p className="text-xs text-slate-400 mt-0.5">
@@ -235,7 +241,7 @@ export function RoleDetailsTabs({ role, onDeactivate }: RoleDetailsTabsProps) {
 
                   <Link to={`/employees/${st.employeeId}` as any}>
                     <Button variant="ghost" size="sm" className="text-xs text-slate-300 hover:text-white">
-                      View Profile
+                      {t('security.roles.viewProfile')}
                       <ChevronRight className="ml-1 h-3.5 w-3.5" />
                     </Button>
                   </Link>

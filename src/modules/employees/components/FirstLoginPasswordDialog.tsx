@@ -5,6 +5,7 @@
  */
 
 import React, { useState, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Dialog,
   DialogContent,
@@ -29,6 +30,7 @@ import {
 } from 'lucide-react'
 
 export function FirstLoginPasswordDialog() {
+  const { t } = useTranslation()
   const { isAuthenticated, employeeProfile, user, logout } = useAuth()
   const setSession = useAuthStore((s) => s.setSession)
 
@@ -163,10 +165,10 @@ export function FirstLoginPasswordDialog() {
             </div>
             <div>
               <DialogTitle className="text-base font-bold text-white flex items-center gap-2">
-                Mandatory Password Update
+                {t('employees.passwordModal.title')}
               </DialogTitle>
               <DialogDescription className="text-xs text-slate-400">
-                You are currently using a temporary default password. Please choose a strong personal password to continue.
+                {t('employees.passwordModal.subtitle')}
               </DialogDescription>
             </div>
           </div>
@@ -183,7 +185,7 @@ export function FirstLoginPasswordDialog() {
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-slate-300 flex items-center gap-1.5">
               <Lock className="h-3.5 w-3.5 text-amber-400" />
-              New Password *
+              {t('employees.passwordModal.newPassword')} *
             </label>
             <div className="relative">
               <Input
@@ -223,7 +225,7 @@ export function FirstLoginPasswordDialog() {
           {/* Confirm Password */}
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-slate-300">
-              Confirm Password *
+              {t('employees.passwordModal.confirmPassword')} *
             </label>
             <div className="relative">
               <Input
@@ -242,7 +244,7 @@ export function FirstLoginPasswordDialog() {
               </button>
             </div>
             {confirmPassword.length > 0 && !checks.matches && (
-              <p className="text-[11px] text-red-400">Passwords do not match</p>
+              <p className="text-[11px] text-red-400">{t('employees.passwordModal.mismatch')}</p>
             )}
           </div>
 
@@ -289,7 +291,7 @@ export function FirstLoginPasswordDialog() {
               className="border-slate-800 text-slate-400 hover:text-rose-400 hover:bg-rose-950/20"
             >
               <LogOut className="mr-1.5 h-3.5 w-3.5" />
-              Sign Out
+              {t('navbar.signOut')}
             </Button>
 
             <Button
@@ -300,12 +302,12 @@ export function FirstLoginPasswordDialog() {
               {isSubmitting ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Updating...
+                  {t('common.actions.loading')}
                 </>
               ) : (
                 <>
                   <Check className="mr-2 h-4 w-4" />
-                  Save & Continue
+                  {t('employees.passwordModal.savePassword')}
                 </>
               )}
             </Button>

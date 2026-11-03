@@ -5,6 +5,7 @@
  */
 
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Shield,
   ShieldAlert,
@@ -31,6 +32,7 @@ interface AuthorizationProfileViewProps {
 type OverrideItem = EmployeeAuthorizationSummary['overrides'][number]
 
 export function AuthorizationProfileView({ profile }: AuthorizationProfileViewProps) {
+  const { t, i18n } = useTranslation()
   const [activeTab, setActiveTab] = useState<'permissions' | 'roles' | 'overrides' | 'screens'>('permissions')
   const [permSearch, setPermSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | 'granted' | 'denied'>('all')
@@ -88,20 +90,20 @@ export function AuthorizationProfileView({ profile }: AuthorizationProfileViewPr
         <div className="flex items-center gap-2 border-t md:border-t-0 md:border-l border-slate-800 pt-3 md:pt-0 md:pl-5">
           <div className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-center">
             <div className="text-base font-bold text-amber-400">{profile.roles.length}</div>
-            <div className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Roles</div>
+            <div className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">{t('security.userProfile.rolesKpi')}</div>
           </div>
           <div className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-center">
             <div className="text-base font-bold text-emerald-400">
               {profile.effectivePermissions.length}
             </div>
             <div className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">
-              Permissions
+              {t('security.userProfile.permsKpi')}
             </div>
           </div>
           <div className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-center">
             <div className="text-base font-bold text-rose-400">{profile.overrides.length}</div>
             <div className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">
-              Overrides
+              {t('security.userProfile.overridesKpi')}
             </div>
           </div>
           <div className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-center">
@@ -109,7 +111,7 @@ export function AuthorizationProfileView({ profile }: AuthorizationProfileViewPr
               {profile.accessibleScreens.length}
             </div>
             <div className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">
-              Screens
+              {t('security.userProfile.screensKpi')}
             </div>
           </div>
         </div>
@@ -126,7 +128,7 @@ export function AuthorizationProfileView({ profile }: AuthorizationProfileViewPr
           }`}
         >
           <Key className="h-3.5 w-3.5" />
-          Effective Permissions & Traces ({profile.effectivePermissions.length})
+          {t('security.userProfile.tabPermissions')} ({profile.effectivePermissions.length})
         </button>
 
         <button
@@ -138,7 +140,7 @@ export function AuthorizationProfileView({ profile }: AuthorizationProfileViewPr
           }`}
         >
           <Shield className="h-3.5 w-3.5" />
-          Assigned Roles ({profile.roles.length})
+          {t('security.userProfile.tabRoles')} ({profile.roles.length})
         </button>
 
         <button
@@ -150,7 +152,7 @@ export function AuthorizationProfileView({ profile }: AuthorizationProfileViewPr
           }`}
         >
           <ShieldAlert className="h-3.5 w-3.5" />
-          Active Overrides ({profile.overrides.length})
+          {t('security.userProfile.tabOverrides')} ({profile.overrides.length})
         </button>
 
         <button
@@ -162,7 +164,7 @@ export function AuthorizationProfileView({ profile }: AuthorizationProfileViewPr
           }`}
         >
           <Monitor className="h-3.5 w-3.5" />
-          Accessible Screens ({profile.accessibleScreens.length})
+          {t('security.userProfile.tabScreens')} ({profile.accessibleScreens.length})
         </button>
       </div>
 
@@ -174,7 +176,7 @@ export function AuthorizationProfileView({ profile }: AuthorizationProfileViewPr
               <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
               <Input
                 type="search"
-                placeholder="Filter permissions..."
+                placeholder={t('security.userProfile.filterPlaceholder')}
                 value={permSearch}
                 onChange={(e) => setPermSearch(e.target.value)}
                 className="pl-8 text-xs h-9 border-slate-800 bg-[#111622] text-white"
@@ -190,7 +192,7 @@ export function AuthorizationProfileView({ profile }: AuthorizationProfileViewPr
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                All
+                {t('security.userProfile.all')}
               </button>
               <button
                 onClick={() => setStatusFilter('granted')}
@@ -200,7 +202,7 @@ export function AuthorizationProfileView({ profile }: AuthorizationProfileViewPr
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                Granted
+                {t('security.userProfile.granted')}
               </button>
               <button
                 onClick={() => setStatusFilter('denied')}
@@ -210,7 +212,7 @@ export function AuthorizationProfileView({ profile }: AuthorizationProfileViewPr
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                Denied
+                {t('security.userProfile.denied')}
               </button>
             </div>
           </div>
@@ -218,7 +220,7 @@ export function AuthorizationProfileView({ profile }: AuthorizationProfileViewPr
           <div className="rounded-xl border border-slate-800 bg-[#111622] overflow-hidden divide-y divide-slate-800/60">
             {filteredPermissions.length === 0 ? (
               <div className="p-8 text-center text-xs text-slate-500">
-                No matching permissions in this employee's authorization profile.
+                {t('security.userProfile.noMatchingPerms')}
               </div>
             ) : (
               filteredPermissions.map((key) => {
@@ -246,20 +248,20 @@ export function AuthorizationProfileView({ profile }: AuthorizationProfileViewPr
                           {override ? (
                             override.effect === 'DENY' ? (
                               <span className="text-rose-400 font-semibold">
-                                Explicit DENY override active: {override.reason}
+                                {t('security.userProfile.explicitDenyTrace', { reason: override.reason })}
                               </span>
                             ) : (
                               <span className="text-emerald-400 font-semibold">
-                                Explicit GRANT override active: {override.reason}
+                                {t('security.userProfile.explicitGrantTrace', { reason: override.reason })}
                               </span>
                             )
                           ) : isGranted ? (
                             <span className="text-slate-400">
-                              Granted through active assigned role
+                              {t('security.userProfile.grantedThroughRole')}
                             </span>
                           ) : (
                             <span className="text-slate-500">
-                              Default Deny (No role grant or grant override)
+                              {t('security.userProfile.defaultDeny')}
                             </span>
                           )}
                         </div>
@@ -275,7 +277,7 @@ export function AuthorizationProfileView({ profile }: AuthorizationProfileViewPr
                               : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
                           }`}
                         >
-                          {override.effect} OVERRIDE
+                          {t('security.userProfile.overrideBadge', { effect: override.effect })}
                         </span>
                       )}
                       <span
@@ -285,7 +287,7 @@ export function AuthorizationProfileView({ profile }: AuthorizationProfileViewPr
                             : 'bg-rose-500/10 text-rose-400'
                         }`}
                       >
-                        {isGranted ? 'ALLOWED' : 'BLOCKED'}
+                        {isGranted ? t('security.userProfile.allowed') : t('security.userProfile.blocked')}
                       </span>
                     </div>
                   </div>
@@ -301,7 +303,7 @@ export function AuthorizationProfileView({ profile }: AuthorizationProfileViewPr
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {profile.roles.length === 0 ? (
             <div className="col-span-2 p-8 text-center text-xs text-slate-500 rounded-xl border border-slate-800 bg-[#111622]">
-              No active role assignments bound to this employee.
+              {t('security.userProfile.noRoles')}
             </div>
           ) : (
             profile.roles.map((r: { roleId: string; roleName: string; roleKey: string; scopeType: string; targetNames?: string[] }) => (
@@ -339,7 +341,7 @@ export function AuthorizationProfileView({ profile }: AuthorizationProfileViewPr
         <div className="space-y-3">
           {profile.overrides.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500 rounded-xl border border-slate-800 bg-[#111622]">
-              No active individual overrides configured for this employee.
+              {t('security.userProfile.noOverrides')}
             </div>
           ) : (
             profile.overrides.map((o: OverrideItem) => (
@@ -366,7 +368,7 @@ export function AuthorizationProfileView({ profile }: AuthorizationProfileViewPr
                 </div>
                 {o.expiresAt && (
                   <div className="text-right text-xs text-slate-500">
-                    Expires: {new Date(o.expiresAt).toLocaleDateString()}
+                    {t('security.userProfile.expires', { date: new Date(o.expiresAt).toLocaleDateString(i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US') })}
                   </div>
                 )}
               </div>

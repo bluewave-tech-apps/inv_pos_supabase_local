@@ -5,6 +5,7 @@
  */
 
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
@@ -59,6 +60,7 @@ export function PermissionOverrideDialog({
   trigger,
   onSubmitOverride,
 }: PermissionOverrideDialogProps) {
+  const { t } = useTranslation()
   const [isOpen, setIsOpen] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
 
@@ -115,7 +117,7 @@ export function PermissionOverrideDialog({
         {trigger || (
           <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold gap-2 text-xs h-9">
             <Plus className="h-3.5 w-3.5" />
-            Add User Override
+            {t('security.overrides.addOverride')}
           </Button>
         )}
       </DialogTrigger>
@@ -125,12 +127,11 @@ export function PermissionOverrideDialog({
           <div className="flex items-center gap-2 text-amber-400 mb-1">
             <ShieldAlert className="h-5 w-5" />
             <DialogTitle className="text-lg font-bold text-white">
-              Create User Permission Override
+              {t('security.overrides.dialogTitle')}
             </DialogTitle>
           </div>
           <DialogDescription className="text-xs text-slate-400">
-            Explicitly grant or strictly deny an individual permission for a specific employee.
-            DENY overrides take strict precedence over any role grants.
+            {t('security.overrides.dialogDesc')}
           </DialogDescription>
         </DialogHeader>
 
@@ -145,13 +146,13 @@ export function PermissionOverrideDialog({
           {/* Employee Selector */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-300">
-              Select Employee <span className="text-rose-400">*</span>
+              {t('security.overrides.selectEmployee')} <span className="text-rose-400">*</span>
             </label>
             <select
               {...register('employeeId')}
               className="w-full rounded-md border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
             >
-              <option value="">-- Choose employee --</option>
+              <option value="">{t('security.overrides.chooseEmployeePlaceholder')}</option>
               {employees.map((emp) => (
                 <option key={emp.id} value={emp.id}>
                   {emp.firstName} {emp.lastName} ({emp.email}) - {emp.departmentName || 'No Dept'}
@@ -166,7 +167,7 @@ export function PermissionOverrideDialog({
           {/* Effect Selector (DENY vs GRANT) */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-300">
-              Override Effect <span className="text-rose-400">*</span>
+              {t('security.overrides.overrideEffect')} <span className="text-rose-400">*</span>
             </label>
             <div className="grid grid-cols-2 gap-3">
               <button
@@ -179,7 +180,7 @@ export function PermissionOverrideDialog({
                 }`}
               >
                 <ShieldAlert className="h-4 w-4" />
-                EXPLICIT DENY (Revoke)
+                {t('security.overrides.denyRevoke')}
               </button>
 
               <button
@@ -192,7 +193,7 @@ export function PermissionOverrideDialog({
                 }`}
               >
                 <ShieldCheck className="h-4 w-4" />
-                EXPLICIT GRANT (Elevate)
+                {t('security.overrides.grantElevate')}
               </button>
             </div>
           </div>
@@ -200,13 +201,13 @@ export function PermissionOverrideDialog({
           {/* Target Permission */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-300">
-              Target Permission <span className="text-rose-400">*</span>
+              {t('security.overrides.targetPermission')} <span className="text-rose-400">*</span>
             </label>
             <select
               {...register('permissionId')}
               className="w-full rounded-md border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400 font-mono"
             >
-              <option value="">-- Choose permission to override --</option>
+              <option value="">{t('security.overrides.choosePermPlaceholder')}</option>
               {permissions.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.key} ({p.displayName}) [{p.sensitivity}]
@@ -220,7 +221,7 @@ export function PermissionOverrideDialog({
 
           {/* Operational Scope */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-300">Operational Scope</label>
+            <label className="text-xs font-semibold text-slate-300">{t('security.overrides.operationalScope')}</label>
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
@@ -232,7 +233,7 @@ export function PermissionOverrideDialog({
                 }`}
               >
                 <Globe className="h-3.5 w-3.5" />
-                Company
+                {t('security.overrides.company')}
               </button>
 
               <button
@@ -245,7 +246,7 @@ export function PermissionOverrideDialog({
                 }`}
               >
                 <Building className="h-3.5 w-3.5" />
-                Branch
+                {t('security.overrides.branch')}
               </button>
 
               <button
@@ -258,7 +259,7 @@ export function PermissionOverrideDialog({
                 }`}
               >
                 <Warehouse className="h-3.5 w-3.5" />
-                Warehouse
+                {t('security.overrides.warehouse')}
               </button>
             </div>
           </div>
@@ -267,13 +268,13 @@ export function PermissionOverrideDialog({
           {currentScope === 'BRANCH' && (
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-blue-400">
-                Target Branch <span className="text-rose-400">*</span>
+                {t('security.overrides.targetBranch')} <span className="text-rose-400">*</span>
               </label>
               <select
                 {...register('branchId')}
                 className="w-full rounded-md border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-400"
               >
-                <option value="">-- Choose branch target --</option>
+                <option value="">{t('security.overrides.chooseBranchPlaceholder')}</option>
                 {branches.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name}
@@ -290,13 +291,13 @@ export function PermissionOverrideDialog({
           {currentScope === 'WAREHOUSE' && (
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-cyan-400">
-                Target Warehouse <span className="text-rose-400">*</span>
+                {t('security.overrides.targetWarehouse')} <span className="text-rose-400">*</span>
               </label>
               <select
                 {...register('warehouseId')}
                 className="w-full rounded-md border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
               >
-                <option value="">-- Choose warehouse target --</option>
+                <option value="">{t('security.overrides.chooseWarehousePlaceholder')}</option>
                 {warehouses.map((w) => (
                   <option key={w.id} value={w.id}>
                     {w.name}
@@ -312,7 +313,7 @@ export function PermissionOverrideDialog({
           {/* Validity Period */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Effective From</label>
+              <label className="text-xs font-semibold text-slate-300">{t('security.overrides.effectiveFrom')}</label>
               <Input
                 type="date"
                 {...register('effectiveFrom')}
@@ -321,7 +322,7 @@ export function PermissionOverrideDialog({
             </div>
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-300">
-                Effective Until <span className="text-slate-500 font-normal">(Optional)</span>
+                {t('security.overrides.effectiveUntil')} <span className="text-slate-500 font-normal">({t('security.overrides.optional')})</span>
               </label>
               <Input
                 type="date"
@@ -337,11 +338,11 @@ export function PermissionOverrideDialog({
           {/* Business Justification */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-300">
-              Documented Business Reason <span className="text-rose-400">*</span>
+              {t('security.overrides.reasonLabel')} <span className="text-rose-400">*</span>
             </label>
             <textarea
               rows={3}
-              placeholder="Detailed reason for this individual override (e.g. Temporary emergency inventory auditor, Specific branch restriction)..."
+              placeholder={t('security.overrides.reasonPlaceholderDetailed')}
               {...register('reason')}
               className="w-full rounded-md border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
             />
@@ -360,7 +361,7 @@ export function PermissionOverrideDialog({
               disabled={isSubmitting}
               className="border-slate-800 bg-transparent text-slate-300 hover:bg-slate-800 text-xs"
             >
-              Cancel
+              {t('common.actions.cancel')}
             </Button>
             <Button
               type="submit"
@@ -369,7 +370,7 @@ export function PermissionOverrideDialog({
               className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs gap-1.5"
             >
               {isSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              Save Override
+              {t('security.overrides.saveOverride')}
             </Button>
           </div>
         </form>

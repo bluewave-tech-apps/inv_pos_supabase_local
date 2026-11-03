@@ -1,6 +1,7 @@
 import React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { FileCheck2, ArrowLeft } from 'lucide-react'
 import {
   getApprovalPoliciesServerFn,
@@ -18,6 +19,7 @@ export const Route = createFileRoute('/settings/security/approval-policies')({
 })
 
 function ApprovalPoliciesPage() {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
 
   // 1. Fetch policies
@@ -79,11 +81,11 @@ function ApprovalPoliciesPage() {
               <FileCheck2 className="h-4 w-4" />
             </div>
             <h1 className="text-xl font-bold text-white tracking-tight">
-              Document Approval Policies
+              {t('security.approvalPolicies.title')}
             </h1>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Configure independent financial and operational governance rules, multi-level approvals, and segregation of duties.
+            {t('security.approvalPolicies.subtitle')}
           </p>
         </div>
 
@@ -93,7 +95,7 @@ function ApprovalPoliciesPage() {
             className="inline-flex items-center text-xs text-slate-400 hover:text-white"
           >
             <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-            Security Dashboard
+            {t('security.title')}
           </Link>
 
           <ApprovalPolicyDialog
@@ -114,4 +116,3 @@ function ApprovalPoliciesPage() {
     </div>
   )
 }
-

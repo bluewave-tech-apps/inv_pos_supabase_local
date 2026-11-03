@@ -1,6 +1,7 @@
 import React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { Shield, ArrowLeft } from 'lucide-react'
 import { getRolesServerFn, updateRoleMatrixServerFn } from '@/modules/rbac/api/roles.server'
 import { getPermissionsCatalogServerFn } from '@/modules/rbac/api/permissions.server'
@@ -11,6 +12,7 @@ export const Route = createFileRoute('/settings/security/role-matrix')({
 })
 
 function RoleMatrixPage() {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
 
   const { data: roles = [] } = useQuery({
@@ -48,10 +50,12 @@ function RoleMatrixPage() {
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20">
               <Shield className="h-4 w-4" />
             </div>
-            <h1 className="text-xl font-bold text-white tracking-tight">Role Permission Matrix</h1>
+            <h1 className="text-xl font-bold text-white tracking-tight">
+              {t('security.matrix.title')}
+            </h1>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Interactive matrix configuring granular permissions across all Business and System roles.
+            {t('security.matrix.subtitle')}
           </p>
         </div>
 
@@ -60,7 +64,7 @@ function RoleMatrixPage() {
           className="inline-flex items-center text-xs text-slate-400 hover:text-white"
         >
           <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-          Security Dashboard
+          {t('security.title')}
         </Link>
       </div>
 
@@ -68,9 +72,7 @@ function RoleMatrixPage() {
         roles={roles}
         permissions={permissions}
         onSave={handleSave}
-        isSaving={saveMutation.isPending}
       />
     </div>
   )
 }
-

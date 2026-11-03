@@ -5,6 +5,7 @@
  */
 
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Boxes,
   Search,
@@ -38,6 +39,7 @@ export function ModulesManagementTable({
   onToggleActive,
   onToggleNav,
 }: ModulesManagementTableProps) {
+  const { t } = useTranslation()
   const [search, setSearch] = useState('')
 
   const filtered = modules.filter(
@@ -54,7 +56,7 @@ export function ModulesManagementTable({
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
           <Input
             type="search"
-            placeholder="Search business modules by key, name, or domain..."
+            placeholder={t('security.modules.searchPlaceholder')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-9 border-slate-800 bg-[#111622] text-white placeholder:text-slate-500 focus:border-amber-400"
@@ -62,7 +64,7 @@ export function ModulesManagementTable({
         </div>
 
         <div className="text-xs text-slate-400 font-mono">
-          Total Modules: <strong className="text-white">{modules.length}</strong>
+          {t('security.modules.totalModules')} <strong className="text-white">{modules.length}</strong>
         </div>
       </div>
 
@@ -71,22 +73,22 @@ export function ModulesManagementTable({
           <TableHeader className="bg-slate-900/80 border-b border-slate-800">
             <TableRow className="border-slate-800 hover:bg-transparent">
               <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider w-16">
-                Order
+                {t('security.modules.colOrder')}
               </TableHead>
               <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Module Key & Name
+                {t('security.modules.colKeyName')}
               </TableHead>
               <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Description
+                {t('security.modules.colDescription')}
               </TableHead>
               <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Route Prefix
+                {t('security.modules.colRoutePrefix')}
               </TableHead>
               <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Nav Menu
+                {t('security.modules.colNavMenu')}
               </TableHead>
               <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Status
+                {t('security.modules.colStatus')}
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -94,7 +96,7 @@ export function ModulesManagementTable({
             {filtered.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="h-28 text-center text-slate-500 text-xs">
-                  No modules match your search filter.
+                  {t('security.modules.noMatch')}
                 </TableCell>
               </TableRow>
             ) : (
@@ -129,12 +131,12 @@ export function ModulesManagementTable({
                     {m.isNavVisible ? (
                       <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400">
                         <Eye className="h-3 w-3" />
-                        Visible
+                        {t('security.modules.visible')}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
                         <EyeOff className="h-3 w-3" />
-                        Hidden
+                        {t('security.modules.hidden')}
                       </span>
                     )}
                   </TableCell>
@@ -143,12 +145,12 @@ export function ModulesManagementTable({
                     {m.isActive ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-400 border border-emerald-500/20">
                         <CheckCircle className="h-3 w-3" />
-                        Active
+                        {t('security.modules.active')}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-[11px] font-medium text-red-400 border border-red-500/20">
                         <XCircle className="h-3 w-3" />
-                        Disabled
+                        {t('security.modules.disabled')}
                       </span>
                     )}
                   </TableCell>

@@ -6,16 +6,14 @@
 
 import React, { useState } from 'react'
 import { Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import {
-  Users,
   Search,
   UserPlus,
-  Shield,
   Building2,
   CheckCircle,
   Clock,
   Ban,
-  ExternalLink,
   ChevronRight,
 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
@@ -41,8 +39,8 @@ export function EmployeeListTable({
   employees,
   isLoading,
   onSearchChange,
-  onStatusFilterChange,
 }: EmployeeListTableProps) {
+  const { t } = useTranslation()
   const [search, setSearch] = useState('')
 
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -56,20 +54,20 @@ export function EmployeeListTable({
         return (
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-400 border border-emerald-500/20">
             <CheckCircle className="h-3 w-3" />
-            Active
+            {t('common.status.active')}
           </span>
         )
       case 'INVITED':
         return (
           <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-400 border border-amber-500/20">
             <Clock className="h-3 w-3" />
-            Invited
+            {t('common.status.invited')}
           </span>
         )
       case 'DRAFT':
         return (
           <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/10 px-2 py-0.5 text-[11px] font-medium text-slate-400 border border-slate-500/20">
-            Draft
+            {t('admin.draftOnly')}
           </span>
         )
       case 'DEACTIVATED':
@@ -77,7 +75,7 @@ export function EmployeeListTable({
         return (
           <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-[11px] font-medium text-red-400 border border-red-500/20">
             <Ban className="h-3 w-3" />
-            {status}
+            {status === 'SUSPENDED' ? t('common.status.suspended') : t('common.status.terminated')}
           </span>
         )
       default:
@@ -97,7 +95,7 @@ export function EmployeeListTable({
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
           <Input
             type="search"
-            placeholder="Search employees by name, email, badge..."
+            placeholder={t('employees.searchPlaceholder')}
             value={search}
             onChange={handleSearch}
             className="pl-9 border-slate-800 bg-[#111622] text-white placeholder:text-slate-500 focus:border-amber-400"
@@ -108,7 +106,7 @@ export function EmployeeListTable({
           <Link to={'/employees/invite' as any}>
             <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold gap-1.5">
               <UserPlus className="h-4 w-4" />
-              Invite Employee
+              {t('employees.inviteButton')}
             </Button>
           </Link>
         </div>
@@ -120,25 +118,25 @@ export function EmployeeListTable({
           <TableHeader className="bg-slate-900/80 border-b border-slate-800">
             <TableRow className="border-slate-800 hover:bg-transparent">
               <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Employee
+                {t('employees.table.colEmployee')}
               </TableHead>
               <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Badge
+                {t('admin.badgeId')}
               </TableHead>
               <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Branch & Dept
+                {t('employees.table.colRoleBranch')}
               </TableHead>
               <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Status
+                {t('employees.table.colStatus')}
               </TableHead>
               <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Auth Linked
+                {t('employees.table.colAuth')}
               </TableHead>
               <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Roles
+                {t('employees.detail.tabRoles')}
               </TableHead>
               <TableHead className="text-right text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Actions
+                {t('employees.table.colActions')}
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -146,7 +144,7 @@ export function EmployeeListTable({
             {employees.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="h-32 text-center text-slate-500 text-sm">
-                  {isLoading ? 'Loading staff records...' : 'No employees matching your criteria.'}
+                  {isLoading ? t('common.actions.loading') : t('employees.table.empty')}
                 </TableCell>
               </TableRow>
             ) : (
@@ -175,7 +173,7 @@ export function EmployeeListTable({
                   <TableCell>
                     <div className="flex items-center gap-1.5 text-xs text-slate-300">
                       <Building2 className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                      <span>{emp.primaryBranchName || 'Unassigned'}</span>
+                      <span>{emp.primaryBranchName || t('employees.table.unassignedBranch')}</span>
                     </div>
                     {emp.departmentName && (
                       <div className="text-[11px] text-slate-500 pl-5">{emp.departmentName}</div>
@@ -188,11 +186,11 @@ export function EmployeeListTable({
                     {emp.isAuthLinked ? (
                       <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400 font-medium">
                         <CheckCircle className="h-3 w-3" />
-                        Linked
+                        {t('employees.table.linkedAuth')}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
-                        Unlinked
+                        {t('employees.table.noAuth')}
                       </span>
                     )}
                   </TableCell>
@@ -209,7 +207,9 @@ export function EmployeeListTable({
                           </span>
                         ))
                       ) : (
-                        <span className="text-[11px] text-slate-500 italic">No active roles</span>
+                        <span className="text-[11px] text-slate-500 italic">
+                          {t('employees.detail.noRoles')}
+                        </span>
                       )}
                       {emp.activeRoleNames.length > 2 && (
                         <span className="text-[10px] text-slate-400">
@@ -226,7 +226,7 @@ export function EmployeeListTable({
                         size="sm"
                         className="h-8 text-xs text-slate-300 hover:text-white hover:bg-slate-800"
                       >
-                        Profile
+                        {t('employees.actions.viewProfile')}
                         <ChevronRight className="ml-1 h-3.5 w-3.5" />
                       </Button>
                     </Link>
@@ -240,4 +240,3 @@ export function EmployeeListTable({
     </div>
   )
 }
-

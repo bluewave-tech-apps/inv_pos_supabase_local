@@ -1,6 +1,7 @@
 import React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { KeyRound, ArrowLeft } from 'lucide-react'
 import { getPermissionsCatalogServerFn } from '@/modules/rbac/api/permissions.server'
 import { getModulesRegistryServerFn } from '@/modules/rbac/api/registry.server'
@@ -11,6 +12,7 @@ export const Route = createFileRoute('/settings/security/permissions')({
 })
 
 function PermissionsCatalogPage() {
+  const { t } = useTranslation()
   const { data: permissions = [] } = useQuery({
     queryKey: ['security', 'permissions'],
     queryFn: () => getPermissionsCatalogServerFn({ data: {} }),
@@ -29,11 +31,12 @@ function PermissionsCatalogPage() {
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20">
               <KeyRound className="h-4 w-4" />
             </div>
-            <h1 className="text-xl font-bold text-white tracking-tight">Permission Catalog</h1>
+            <h1 className="text-xl font-bold text-white tracking-tight">
+              {t('security.permissions.title')}
+            </h1>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Authoritative granular permissions catalog adhering strictly to{' '}
-            <code className="text-amber-400">module.resource.action</code>.
+            {t('security.permissions.subtitle')}
           </p>
         </div>
 
@@ -42,7 +45,7 @@ function PermissionsCatalogPage() {
           className="inline-flex items-center text-xs text-slate-400 hover:text-white"
         >
           <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-          Security Dashboard
+          {t('security.title')}
         </Link>
       </div>
 
@@ -50,4 +53,3 @@ function PermissionsCatalogPage() {
     </div>
   )
 }
-

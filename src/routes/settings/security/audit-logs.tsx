@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { History, ArrowLeft } from 'lucide-react'
 import { getSecurityAuditLogsServerFn } from '@/modules/rbac/api/dashboard.server'
 import { SecurityAuditLogTable } from '@/modules/rbac/components/SecurityAuditLogTable'
@@ -10,6 +11,7 @@ export const Route = createFileRoute('/settings/security/audit-logs')({
 })
 
 function SecurityAuditLogsPage() {
+  const { t } = useTranslation()
   const [limit] = useState(100)
   const [offset] = useState(0)
 
@@ -28,11 +30,11 @@ function SecurityAuditLogsPage() {
               <History className="h-4 w-4" />
             </div>
             <h1 className="text-xl font-bold text-white tracking-tight">
-              Security Audit Trail
+              {t('security.audit.title')}
             </h1>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Immutable, append-only log capturing all role assignments, permission overrides, and security events.
+            {t('security.audit.subtitle')}
           </p>
         </div>
 
@@ -41,7 +43,7 @@ function SecurityAuditLogsPage() {
           className="inline-flex items-center text-xs text-slate-400 hover:text-white"
         >
           <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-          Security Dashboard
+          {t('security.title')}
         </Link>
       </div>
 
@@ -54,4 +56,3 @@ function SecurityAuditLogsPage() {
     </div>
   )
 }
-

@@ -6,6 +6,7 @@
 
 import React from 'react'
 import { Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import {
   Shield,
   Users,
@@ -29,66 +30,67 @@ interface SecurityDashboardCardsProps {
 }
 
 export function SecurityDashboardCards({ metrics }: SecurityDashboardCardsProps) {
+  const { t } = useTranslation()
   const cards = [
     {
-      title: 'Identity & Authentication',
+      title: t('employees.directoryTitle'),
       icon: Users,
       color: 'amber',
       mainValue: `${metrics.linkedAuthEmployees} / ${metrics.totalEmployees}`,
-      mainLabel: 'Linked Auth Users / Total Staff',
-      subtext: `${metrics.activeEmployees} active profiles in organization`,
+      mainLabel: `${t('employees.table.linkedAuth')} / ${t('employees.totalEmployees')}`,
+      subtext: `${metrics.activeEmployees} ${t('employees.activeStaff')}`,
       link: '/employees' as const,
-      linkText: 'Employee Directory',
+      linkText: t('employees.directoryTitle'),
     },
     {
-      title: 'Roles & Permission Matrix',
+      title: t('security.matrix.title'),
       icon: Shield,
       color: 'blue',
       mainValue: metrics.totalRoles,
-      mainLabel: 'Active Configured Roles',
-      subtext: `${metrics.businessRoles} Business Roles, ${metrics.systemRoles} System Protected`,
+      mainLabel: t('security.roles.title'),
+      subtext: `${metrics.businessRoles} ${t('security.roles.customRole')}, ${metrics.systemRoles} ${t('security.roles.systemRole')}`,
       link: '/settings/security/role-matrix' as const,
-      linkText: 'Open Permission Matrix',
+      linkText: t('security.permissionMatrixBtn'),
     },
     {
-      title: 'Operational Scoping',
+      title: t('security.assignments.title'),
       icon: Globe,
       color: 'purple',
       mainValue: metrics.activeAssignments,
-      mainLabel: 'Active Scoped Role Bindings',
-      subtext: `${metrics.companyScopedAssignments} Org-wide, ${metrics.branchScopedAssignments} Branch, ${metrics.warehouseScopedAssignments} Warehouse`,
+      mainLabel: t('security.assignments.title'),
+      subtext: `${metrics.companyScopedAssignments} Org-wide, ${metrics.branchScopedAssignments} Branch`,
       link: '/settings/security/assignments' as const,
-      linkText: 'Manage Assignments',
+      linkText: t('security.assignments.assignRole'),
     },
     {
-      title: 'User Overrides',
+      title: t('security.overrides.title'),
       icon: ShieldAlert,
       color: 'rose',
       mainValue: metrics.activeOverrides,
-      mainLabel: 'Individual Overrides Active',
-      subtext: `${metrics.denyOverrides} Explicit DENY (strict win), ${metrics.grantOverrides} Elevating GRANT`,
+      mainLabel: t('security.overrides.title'),
+      subtext: `${metrics.denyOverrides} ${t('security.overrides.deny')}, ${metrics.grantOverrides} ${t('security.overrides.grant')}`,
       link: '/settings/security/overrides' as const,
-      linkText: 'Inspect Overrides',
+      linkText: t('security.overrides.title'),
     },
     {
-      title: 'Approval Policies',
+      title: t('security.approvalPolicies.title'),
       icon: FileCheck2,
       color: 'emerald',
       mainValue: metrics.activeApprovalPolicies,
-      mainLabel: 'Active Governance Rules',
-      subtext: 'Segregation of Duties & Multi-level thresholds',
+      mainLabel: t('security.approvalPolicies.title'),
+      subtext: t('security.approvalPolicies.subtitle'),
       link: '/settings/security/approval-policies' as const,
-      linkText: 'Configure Policies',
+      linkText: t('security.approvalPolicies.title'),
     },
     {
-      title: 'Immutable Audit Trail',
+      title: t('security.audit.title'),
       icon: History,
       color: 'cyan',
       mainValue: metrics.auditEventsLast24Hours,
-      mainLabel: 'Security Events (Last 24h)',
-      subtext: `${metrics.totalAuditEvents} total append-only events recorded`,
+      mainLabel: t('security.audit.title'),
+      subtext: `${metrics.totalAuditEvents} ${t('common.table.records')}`,
       link: '/settings/security/audit-logs' as const,
-      linkText: 'View Audit Logs',
+      linkText: t('security.metrics.fullAuditLog'),
     },
   ]
 

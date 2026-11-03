@@ -1,7 +1,8 @@
 import React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Shield, ArrowLeft, Loader2, AlertCircle, Plus, User, ExternalLink } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { Shield, ArrowLeft, Loader2, AlertCircle, Plus, User } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   getEmployeeAuthorizationTraceServerFn,
@@ -24,6 +25,7 @@ export const Route = createFileRoute('/settings/security/users/$userId')({
 })
 
 function UserAuthorizationProfilePage() {
+  const { t } = useTranslation()
   const { userId } = Route.useParams()
   const queryClient = useQueryClient()
 
@@ -116,11 +118,11 @@ function UserAuthorizationProfilePage() {
               <Shield className="h-4 w-4" />
             </div>
             <h1 className="text-xl font-bold text-white tracking-tight">
-              Authorization Profile & Decision Trace
+              {t('security.userProfile.securityProfile')}
             </h1>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Real-time security diagnosis inspecting active roles, operational scopes, and strict override evaluations.
+            {t('security.userProfile.userEffectivePerms')}
           </p>
         </div>
 
@@ -138,7 +140,7 @@ function UserAuthorizationProfilePage() {
                 trigger={
                   <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold gap-1 text-xs h-8">
                     <Plus className="h-3.5 w-3.5" />
-                    Assign Role
+                    {t('security.assignments.assignRole')}
                   </Button>
                 }
               />
@@ -153,7 +155,7 @@ function UserAuthorizationProfilePage() {
                 trigger={
                   <Button variant="outline" className="border-slate-700 text-slate-200 hover:text-white gap-1 text-xs h-8">
                     <Plus className="h-3.5 w-3.5" />
-                    Add Override
+                    {t('security.overrides.createOverride')}
                   </Button>
                 }
               />
@@ -163,7 +165,7 @@ function UserAuthorizationProfilePage() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900/60 text-slate-300 hover:text-white text-xs font-medium transition-colors"
               >
                 <User className="h-3.5 w-3.5" />
-                Employee Profile
+                {t('employees.actions.viewProfile')}
               </Link>
             </>
           )}
@@ -173,7 +175,7 @@ function UserAuthorizationProfilePage() {
             className="inline-flex items-center text-xs text-slate-400 hover:text-white pl-2"
           >
             <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-            Security Hub
+            {t('security.title')}
           </Link>
         </div>
       </div>
@@ -181,15 +183,15 @@ function UserAuthorizationProfilePage() {
       {isLoading ? (
         <div className="flex items-center justify-center py-24 text-slate-500 text-xs gap-2">
           <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
-          Evaluating authorization profile...
+          {t('common.actions.loading')}
         </div>
       ) : error || !profile ? (
         <div className="p-6 rounded-xl border border-rose-500/20 bg-rose-500/10 text-rose-400 text-xs space-y-2">
           <div className="flex items-center gap-2 font-bold">
             <AlertCircle className="h-4 w-4" />
-            Failed to load authorization profile
+            {t('security.failedMetrics')}
           </div>
-          <p>{(error as any)?.message || 'Employee not found or no authorization profile available.'}</p>
+          <p>{(error as any)?.message || t('employees.detail.notFound')}</p>
         </div>
       ) : (
         <AuthorizationProfileView profile={profile} />

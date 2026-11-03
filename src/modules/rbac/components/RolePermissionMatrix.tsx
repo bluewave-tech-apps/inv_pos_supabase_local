@@ -5,6 +5,7 @@
  */
 
 import React, { useState, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Shield,
   Search,
@@ -38,6 +39,7 @@ export function RolePermissionMatrix({
   onSave,
   isSaving,
 }: RolePermissionMatrixProps) {
+  const { t } = useTranslation()
   const [selectedRoleId, setSelectedRoleId] = useState<string>(roles[0]?.id || '')
   const [search, setSearch] = useState('')
   const [collapsedModules, setCollapsedModules] = useState<Record<string, boolean>>({})
@@ -168,14 +170,14 @@ export function RolePermissionMatrix({
         <div className="flex items-center gap-3 flex-1 flex-wrap">
           <div className="space-y-1">
             <label className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-              Select Role
+              {t('security.matrix.selectRole')}
             </label>
             <select
               value={selectedRoleId}
               onChange={(e) => setSelectedRoleId(e.target.value)}
               className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white font-semibold focus:border-amber-400 focus:outline-none min-w-[220px]"
             >
-              <optgroup label="System Roles">
+              <optgroup label={t('security.matrix.systemRoles')}>
                 {roles
                   .filter((r) => r.roleType === 'SYSTEM')
                   .map((r) => (
@@ -184,7 +186,7 @@ export function RolePermissionMatrix({
                     </option>
                   ))}
               </optgroup>
-              <optgroup label="Business Roles">
+              <optgroup label={t('security.matrix.businessRoles')}>
                 {roles
                   .filter((r) => r.roleType === 'BUSINESS')
                   .map((r) => (
@@ -199,7 +201,7 @@ export function RolePermissionMatrix({
           <div className="relative flex-1 max-w-xs mt-5">
             <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
             <Input
-              placeholder="Search matrix permissions..."
+              placeholder={t('security.matrix.searchMatrix')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-8 text-xs border-slate-800 bg-slate-900/80 text-white placeholder:text-slate-500 h-9"
@@ -212,10 +214,10 @@ export function RolePermissionMatrix({
           {isDirty && (
             <div className="flex items-center gap-2 font-mono text-xs pr-2">
               {addedIds.length > 0 && (
-                <span className="text-emerald-400 font-semibold">+{addedIds.length} added</span>
+                <span className="text-emerald-400 font-semibold">{t('security.matrix.addedCount', { count: addedIds.length })}</span>
               )}
               {removedIds.length > 0 && (
-                <span className="text-red-400 font-semibold">-{removedIds.length} removed</span>
+                <span className="text-red-400 font-semibold">{t('security.matrix.removedCount', { count: removedIds.length })}</span>
               )}
             </div>
           )}
@@ -228,7 +230,7 @@ export function RolePermissionMatrix({
             className="border-slate-700 text-slate-300 hover:bg-slate-800 text-xs h-9"
           >
             <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-            Reset
+            {t('common.actions.reset')}
           </Button>
 
           <Button
@@ -240,12 +242,12 @@ export function RolePermissionMatrix({
             {isSaving ? (
               <>
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Saving Matrix...
+                {t('security.matrix.savingMatrix')}
               </>
             ) : (
               <>
                 <Save className="h-3.5 w-3.5" />
-                Save Changes ({addedIds.length + removedIds.length})
+                {t('security.matrix.saveChangesWithCount', { count: addedIds.length + removedIds.length })}
               </>
             )}
           </Button>
@@ -271,7 +273,7 @@ export function RolePermissionMatrix({
                 {selectedRole.isSystemProtected && (
                   <span className="flex items-center gap-1 rounded bg-red-500/10 border border-red-500/30 px-1.5 py-0.5 text-[10px] text-red-400">
                     <Lock className="h-2.5 w-2.5" />
-                    Protected
+                    {t('security.matrix.protected')}
                   </span>
                 )}
               </div>
@@ -281,7 +283,7 @@ export function RolePermissionMatrix({
 
           <div className="text-right font-mono">
             <div className="text-white font-bold">{currentGrantedSet.size} / {permissions.length}</div>
-            <div className="text-[10px] text-slate-500">permissions active</div>
+            <div className="text-[10px] text-slate-500">{t('security.matrix.permissionsActive')}</div>
           </div>
         </div>
       )}
@@ -310,7 +312,7 @@ export function RolePermissionMatrix({
                     )}
                     <span className="font-bold text-sm text-white">{modGroup.moduleName}</span>
                     <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-mono text-slate-400">
-                      {grantedInModule} of {modulePerms.length}
+                      {grantedInModule} {t('security.matrix.of')} {modulePerms.length}
                     </span>
                   </button>
 
@@ -321,7 +323,7 @@ export function RolePermissionMatrix({
                       onClick={() => toggleModulePermissions(modulePerms, !allSelected)}
                       className="h-7 text-[11px] text-slate-400 hover:text-white"
                     >
-                      {allSelected ? 'Deselect All' : 'Select All'}
+                      {allSelected ? t('security.matrix.deselectAll') : t('security.matrix.selectAll')}
                     </Button>
                   </div>
                 </div>
@@ -332,7 +334,7 @@ export function RolePermissionMatrix({
                   {Object.entries(modGroup.resources).map(([resourceName, resPerms]) => (
                     <div key={resourceName} className="space-y-2">
                       <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-400 border-b border-slate-800/80 pb-1">
-                        Resource: {resourceName}
+                        {t('security.matrix.resource')}: {resourceName}
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">

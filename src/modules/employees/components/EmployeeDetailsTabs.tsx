@@ -7,6 +7,7 @@
 import React, { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import {
   User,
   Shield,
@@ -51,6 +52,7 @@ interface EmployeeDetailsTabsProps {
 }
 
 export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsTabsProps) {
+  const { t, i18n } = useTranslation()
   const [activeTab, setActiveTab] = useState<'profile' | 'roles' | 'overrides'>('profile')
   const queryClient = useQueryClient()
 
@@ -185,7 +187,7 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
               className="border-red-500/30 text-red-400 hover:bg-red-950/40 hover:text-red-300"
             >
               <Ban className="mr-1.5 h-4 w-4" />
-              Deactivate Staff
+              {t('employees.detail.deactivateBtn')}
             </Button>
           )}
         </div>
@@ -202,7 +204,7 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
           }`}
         >
           <User className="h-3.5 w-3.5" />
-          Profile Overview
+          {t('employees.detail.tabOverview')}
         </button>
 
         <button
@@ -214,7 +216,7 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
           }`}
         >
           <Shield className="h-3.5 w-3.5" />
-          Assigned Roles ({employee.roles.length})
+          {t('employees.detail.tabRoles')} ({employee.roles.length})
         </button>
 
         <button
@@ -226,7 +228,7 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
           }`}
         >
           <Sliders className="h-3.5 w-3.5" />
-          Permission Overrides ({employee.overrides.length})
+          {t('security.overrides.title')} ({employee.overrides.length})
         </button>
       </div>
 
@@ -236,31 +238,31 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
           <Card className="border-slate-800 bg-[#111622] text-slate-100">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-semibold text-slate-300">
-                Contact & Organizational Info
+                {t('employees.detail.personalInfo')}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-xs">
               <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
                 <span className="text-slate-400 flex items-center gap-1.5">
-                  <Mail className="h-3.5 w-3.5" /> Email
+                  <Mail className="h-3.5 w-3.5" /> {t('employees.detail.email')}
                 </span>
                 <span className="font-mono text-white">{employee.email}</span>
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
                 <span className="text-slate-400 flex items-center gap-1.5">
-                  <Phone className="h-3.5 w-3.5" /> Phone
+                  <Phone className="h-3.5 w-3.5" /> {t('employees.detail.phone')}
                 </span>
                 <span className="text-white">{employee.phone || '—'}</span>
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
                 <span className="text-slate-400 flex items-center gap-1.5">
-                  <Briefcase className="h-3.5 w-3.5" /> Department
+                  <Briefcase className="h-3.5 w-3.5" /> {t('admin.deptLabel')}
                 </span>
                 <span className="text-white">{employee.departmentName || 'General Staff'}</span>
               </div>
               <div className="flex items-center justify-between py-1.5">
                 <span className="text-slate-400 flex items-center gap-1.5">
-                  <Building2 className="h-3.5 w-3.5" /> Reporting Branch
+                  <Building2 className="h-3.5 w-3.5" /> {t('employees.detail.primaryBranch')}
                 </span>
                 <span className="text-white">{employee.primaryBranchName || 'Unassigned'}</span>
               </div>
@@ -270,30 +272,30 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
           <Card className="border-slate-800 bg-[#111622] text-slate-100">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-semibold text-slate-300">
-                Account Status & Audit
+                {t('employees.detail.tabActivity')}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-xs">
               <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
-                <span className="text-slate-400">Account Status</span>
+                <span className="text-slate-400">{t('employees.table.colStatus')}</span>
                 <span className="font-semibold text-amber-400">{employee.status}</span>
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
-                <span className="text-slate-400">Invited On</span>
+                <span className="text-slate-400">{t('employees.detail.invitedAt')}</span>
                 <span className="text-slate-300 font-mono">
-                  {employee.invitedAt ? new Date(employee.invitedAt).toLocaleDateString() : '—'}
+                  {employee.invitedAt ? new Date(employee.invitedAt).toLocaleDateString(i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US') : '—'}
                 </span>
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
-                <span className="text-slate-400">Joined On</span>
+                <span className="text-slate-400">{t('employees.detail.joinedAt')}</span>
                 <span className="text-slate-300 font-mono">
-                  {employee.joinedAt ? new Date(employee.joinedAt).toLocaleDateString() : '—'}
+                  {employee.joinedAt ? new Date(employee.joinedAt).toLocaleDateString(i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US') : '—'}
                 </span>
               </div>
               <div className="flex items-center justify-between py-1.5">
-                <span className="text-slate-400">Profile Created</span>
+                <span className="text-slate-400">{t('employees.detail.createdAt')}</span>
                 <span className="text-slate-300 font-mono">
-                  {new Date(employee.createdAt).toLocaleDateString()}
+                  {new Date(employee.createdAt).toLocaleDateString(i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US')}
                 </span>
               </div>
             </CardContent>
@@ -320,7 +322,7 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
               trigger={
                 <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold gap-1.5 text-xs h-8">
                   <Plus className="h-3.5 w-3.5" />
-                  Assign Role
+                  {t('security.assignments.assignRole')}
                 </Button>
               }
             />
@@ -328,7 +330,7 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
 
           {employee.roles.length === 0 ? (
             <Card className="border-slate-800 bg-[#111622] p-8 text-center text-slate-500 text-xs">
-              No operational roles currently assigned to this staff member.
+              {t('employees.detail.noRoles')}
             </Card>
           ) : (
             employee.roles.map((r) => (
@@ -345,12 +347,12 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
                           {r.roleType}
                         </span>
                         <span className="rounded bg-blue-500/10 border border-blue-500/20 px-1.5 py-0.5 text-[10px] font-medium text-blue-400">
-                          {r.scopeType} SCOPE
+                          {r.scopeType} {t('security.roles.colScope')}
                         </span>
                       </div>
                       <div className="text-[11px] text-slate-400 mt-1">
-                        Active from {new Date(r.effectiveFrom).toLocaleDateString()}
-                        {r.effectiveTo ? ` to ${new Date(r.effectiveTo).toLocaleDateString()}` : ' (Indefinite)'}
+                        {t('security.assignments.colValidFrom')} {new Date(r.effectiveFrom).toLocaleDateString(i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US')}
+                        {r.effectiveTo ? ` ${t('admin.to')} ${new Date(r.effectiveTo).toLocaleDateString(i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US')}` : ` (${t('security.assignments.indefinite')})`}
                       </div>
                     </div>
                   </div>
@@ -368,7 +370,7 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
                         className="h-7 text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 gap-1"
                       >
                         <Trash2 className="h-3 w-3" />
-                        Revoke
+                        {t('common.actions.remove')}
                       </Button>
                     )}
                   </div>
@@ -398,7 +400,7 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
               trigger={
                 <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold gap-1.5 text-xs h-8">
                   <Plus className="h-3.5 w-3.5" />
-                  Add Override
+                  {t('security.overrides.createOverride')}
                 </Button>
               }
             />
@@ -406,7 +408,7 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
 
           {employee.overrides.length === 0 ? (
             <Card className="border-slate-800 bg-[#111622] p-8 text-center text-slate-500 text-xs">
-              No individual GRANT or DENY overrides configured for this employee.
+              {t('security.overrides.noOverrides')}
             </Card>
           ) : (
             employee.overrides.map((ov) => (
@@ -427,7 +429,7 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
                       <span className="text-xs text-slate-400">({ov.permissionDisplayName})</span>
                     </div>
                     <p className="text-[11px] text-slate-400 mt-1">
-                      Reason: <span className="text-slate-300 italic">"{ov.reason}"</span>
+                      {t('security.overrides.colReason')}: <span className="text-slate-300 italic">"{ov.reason}"</span>
                     </p>
                   </div>
 
@@ -442,7 +444,7 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
                         className="h-7 text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 gap-1"
                       >
                         <Trash2 className="h-3 w-3" />
-                        Revoke
+                        {t('common.actions.remove')}
                       </Button>
                     )}
                   </div>

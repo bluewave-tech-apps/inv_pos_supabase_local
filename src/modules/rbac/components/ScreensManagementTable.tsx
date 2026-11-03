@@ -5,6 +5,7 @@
  */
 
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Monitor,
   Search,
@@ -35,6 +36,7 @@ export function ScreensManagementTable({
   screens,
   modules = [],
 }: ScreensManagementTableProps) {
+  const { t } = useTranslation()
   const [search, setSearch] = useState('')
   const [selectedModuleId, setSelectedModuleId] = useState<number | 'all'>('all')
 
@@ -59,7 +61,7 @@ export function ScreensManagementTable({
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <Input
               type="search"
-              placeholder="Search screens by name, route, or required permission..."
+              placeholder={t('security.screens.searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9 border-slate-800 bg-[#111622] text-white placeholder:text-slate-500 focus:border-amber-400"
@@ -75,7 +77,7 @@ export function ScreensManagementTable({
             }
             className="rounded-md border border-slate-800 bg-[#111622] px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
           >
-            <option value="all">All Modules</option>
+            <option value="all">{t('security.screens.allModules')}</option>
             {modules.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.name}
@@ -85,8 +87,7 @@ export function ScreensManagementTable({
         </div>
 
         <div className="text-xs text-slate-400 font-mono">
-          Showing <strong className="text-white">{filtered.length}</strong> of{' '}
-          <strong className="text-white">{screens.length}</strong> screens
+          {t('security.screens.showingCount', { filtered: filtered.length, total: screens.length })}
         </div>
       </div>
 
@@ -96,19 +97,19 @@ export function ScreensManagementTable({
           <TableHeader className="bg-slate-900/80 border-b border-slate-800">
             <TableRow className="border-slate-800 hover:bg-transparent">
               <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Screen & Module
+                {t('security.screens.colScreenModule')}
               </TableHead>
               <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Route Path
+                {t('security.screens.colRoutePath')}
               </TableHead>
               <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Required Permission Key
+                {t('security.screens.colRequiredPerm')}
               </TableHead>
               <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Nav Menu
+                {t('security.screens.colNavMenu')}
               </TableHead>
               <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Status
+                {t('security.screens.colStatus')}
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -116,7 +117,7 @@ export function ScreensManagementTable({
             {filtered.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={5} className="h-28 text-center text-slate-500 text-xs">
-                  No registered screens match your filter.
+                  {t('security.screens.noMatch')}
                 </TableCell>
               </TableRow>
             ) : (
@@ -159,12 +160,12 @@ export function ScreensManagementTable({
                     {s.isNavVisible ? (
                       <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400">
                         <Eye className="h-3 w-3" />
-                        Visible
+                        {t('security.screens.visible')}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
                         <EyeOff className="h-3 w-3" />
-                        Hidden
+                        {t('security.screens.hidden')}
                       </span>
                     )}
                   </TableCell>
@@ -173,12 +174,12 @@ export function ScreensManagementTable({
                     {s.isActive ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-400 border border-emerald-500/20">
                         <CheckCircle className="h-3 w-3" />
-                        Active
+                        {t('security.screens.active')}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-[11px] font-medium text-red-400 border border-red-500/20">
                         <XCircle className="h-3 w-3" />
-                        Disabled
+                        {t('security.screens.disabled')}
                       </span>
                     )}
                   </TableCell>

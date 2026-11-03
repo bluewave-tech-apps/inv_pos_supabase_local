@@ -5,6 +5,7 @@
  */
 
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Shield,
   Search,
@@ -45,6 +46,7 @@ export function RoleAssignmentsTable({
   onNewAssignment,
   isLoading = false,
 }: RoleAssignmentsTableProps) {
+  const { t, i18n } = useTranslation()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [scopeFilter, setScopeFilter] = useState<string>('all')
@@ -83,7 +85,7 @@ export function RoleAssignmentsTable({
   const handleConfirmRevoke = async () => {
     if (!revokingAssignment || !onRevoke) return
     if (!revokeReason.trim()) {
-      setRevokeError('A documented reason is required to revoke a role assignment.')
+      setRevokeError(t('security.assignments.revokeReasonRequired'))
       return
     }
 
@@ -107,21 +109,21 @@ export function RoleAssignmentsTable({
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-500/10 text-purple-400 border border-purple-500/20">
             <Globe className="h-3 w-3" />
-            Company Scope
+            {t('security.assignments.companyScope')}
           </span>
         )
       case 'BRANCH':
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20">
             <Building className="h-3 w-3" />
-            Branch Scope
+            {t('security.assignments.branchScope')}
           </span>
         )
       case 'WAREHOUSE':
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
             <Warehouse className="h-3 w-3" />
-            Warehouse Scope
+            {t('security.assignments.warehouseScope')}
           </span>
         )
       default:
@@ -135,21 +137,21 @@ export function RoleAssignmentsTable({
         return (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
             <CheckCircle className="h-3 w-3" />
-            ACTIVE
+            {t('common.status.active')}
           </span>
         )
       case 'REVOKED':
         return (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">
             <XCircle className="h-3 w-3" />
-            REVOKED
+            {t('security.assignments.revoked')}
           </span>
         )
       case 'EXPIRED':
         return (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">
             <Clock className="h-3 w-3" />
-            EXPIRED
+            {t('security.assignments.expired')}
           </span>
         )
       default:
@@ -170,7 +172,7 @@ export function RoleAssignmentsTable({
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <Input
               type="search"
-              placeholder="Search by employee, role, or target facility..."
+              placeholder={t('security.assignments.searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9 border-slate-800 bg-[#111622] text-white placeholder:text-slate-500 focus:border-amber-400"
@@ -187,7 +189,7 @@ export function RoleAssignmentsTable({
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              All Status
+              {t('security.assignments.allStatus')}
             </button>
             <button
               onClick={() => setStatusFilter('ACTIVE')}
@@ -197,7 +199,7 @@ export function RoleAssignmentsTable({
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              Active
+              {t('common.status.active')}
             </button>
             <button
               onClick={() => setStatusFilter('EXPIRED')}
@@ -207,7 +209,7 @@ export function RoleAssignmentsTable({
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              Expired
+              {t('security.assignments.expired')}
             </button>
             <button
               onClick={() => setStatusFilter('REVOKED')}
@@ -217,7 +219,7 @@ export function RoleAssignmentsTable({
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              Revoked
+              {t('security.assignments.revoked')}
             </button>
           </div>
 
@@ -231,7 +233,7 @@ export function RoleAssignmentsTable({
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              All Scopes
+              {t('security.assignments.allScopes')}
             </button>
             <button
               onClick={() => setScopeFilter('COMPANY')}
@@ -241,7 +243,7 @@ export function RoleAssignmentsTable({
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              Company
+              {t('security.assignments.company')}
             </button>
             <button
               onClick={() => setScopeFilter('BRANCH')}
@@ -251,7 +253,7 @@ export function RoleAssignmentsTable({
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              Branch
+              {t('security.assignments.branch')}
             </button>
             <button
               onClick={() => setScopeFilter('WAREHOUSE')}
@@ -261,7 +263,7 @@ export function RoleAssignmentsTable({
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              Warehouse
+              {t('security.assignments.warehouse')}
             </button>
           </div>
         </div>
@@ -272,7 +274,7 @@ export function RoleAssignmentsTable({
             className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold gap-2 text-xs h-9"
           >
             <Shield className="h-3.5 w-3.5" />
-            Assign Role
+            {t('security.assignments.assignScopedRole')}
           </Button>
         )}
       </div>
@@ -282,26 +284,26 @@ export function RoleAssignmentsTable({
         <Table>
           <TableHeader className="bg-slate-900/60 border-b border-slate-800">
             <TableRow className="border-slate-800 hover:bg-transparent">
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">Employee</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">Assigned Role</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">Operational Scope</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">Scope Targets</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">Validity Period</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">Status</TableHead>
-              <TableHead className="text-right text-slate-400 font-semibold text-xs py-3 pr-4">Action</TableHead>
+              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.assignments.colEmployee')}</TableHead>
+              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.assignments.colRole')}</TableHead>
+              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.assignments.colScope')}</TableHead>
+              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.assignments.colTargets')}</TableHead>
+              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.assignments.colValidity')}</TableHead>
+              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.assignments.colStatus')}</TableHead>
+              <TableHead className="text-right text-slate-400 font-semibold text-xs py-3 pr-4">{t('security.assignments.colAction')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableRow>
                 <TableCell colSpan={7} className="text-center py-12 text-slate-500 text-sm">
-                  Loading role assignments...
+                  {t('security.assignments.loading')}
                 </TableCell>
               </TableRow>
             ) : filtered.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="text-center py-12 text-slate-500 text-sm">
-                  No role assignments match the current criteria.
+                  {t('security.assignments.noAssignmentsMatch')}
                 </TableCell>
               </TableRow>
             ) : (
@@ -343,9 +345,9 @@ export function RoleAssignmentsTable({
                   {/* Scope Targets */}
                   <TableCell className="py-3.5">
                     {item.scopeType === 'COMPANY' ? (
-                      <span className="text-xs text-slate-400 italic">Entire Organization</span>
+                      <span className="text-xs text-slate-400 italic">{t('security.assignments.entireOrg')}</span>
                     ) : !item.scopes || item.scopes.length === 0 ? (
-                      <span className="text-xs text-amber-500">Unspecified scope</span>
+                      <span className="text-xs text-amber-500">{t('security.assignments.unspecifiedScope')}</span>
                     ) : (
                       <div className="flex flex-wrap gap-1 max-w-xs">
                         {item.scopes.map((s) => (
@@ -368,10 +370,10 @@ export function RoleAssignmentsTable({
                   {/* Validity Period */}
                   <TableCell className="py-3.5">
                     <div className="text-xs text-slate-300">
-                      From: {new Date(item.effectiveFrom).toLocaleDateString()}
+                      {t('security.assignments.from')}: {new Date(item.effectiveFrom).toLocaleDateString(i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US')}
                     </div>
                     <div className="text-xs text-slate-500">
-                      To: {item.effectiveTo ? new Date(item.effectiveTo).toLocaleDateString() : 'Indefinite'}
+                      {t('security.assignments.to')}: {item.effectiveTo ? new Date(item.effectiveTo).toLocaleDateString(i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US') : t('security.assignments.indefinite')}
                     </div>
                   </TableCell>
 
@@ -394,7 +396,7 @@ export function RoleAssignmentsTable({
                         className="text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 h-8 gap-1.5"
                       >
                         <Ban className="h-3.5 w-3.5" />
-                        Revoke
+                        {t('security.assignments.revoke')}
                       </Button>
                     ) : (
                       <span className="text-xs text-slate-600">—</span>
@@ -416,24 +418,24 @@ export function RoleAssignmentsTable({
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="font-bold text-white text-base">Revoke Role Assignment</h3>
+                <h3 className="font-bold text-white text-base">{t('security.assignments.revokeTitle')}</h3>
                 <p className="text-xs text-slate-400">
-                  This action immediately removes all permissions granted by this assignment.
+                  {t('security.assignments.revokeDesc')}
                 </p>
               </div>
             </div>
 
             <div className="bg-slate-900/60 p-3 rounded-lg border border-slate-800 text-xs space-y-1">
               <div>
-                <span className="text-slate-500">Employee: </span>
+                <span className="text-slate-500">{t('security.assignments.colEmployee')}: </span>
                 <span className="text-white font-semibold">{revokingAssignment.employeeName}</span>
               </div>
               <div>
-                <span className="text-slate-500">Role: </span>
+                <span className="text-slate-500">{t('security.assignments.colRole')}: </span>
                 <span className="text-amber-400 font-semibold">{revokingAssignment.roleName}</span>
               </div>
               <div>
-                <span className="text-slate-500">Scope: </span>
+                <span className="text-slate-500">{t('security.assignments.colScope')}: </span>
                 <span className="text-slate-300 font-semibold">{revokingAssignment.scopeType}</span>
               </div>
             </div>
@@ -446,11 +448,11 @@ export function RoleAssignmentsTable({
 
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-300">
-                Documented Reason for Revocation <span className="text-rose-400">*</span>
+                {t('security.assignments.reasonLabel')} <span className="text-rose-400">*</span>
               </label>
               <textarea
                 rows={3}
-                placeholder="Explain why this assignment is being revoked (e.g., Transfer to new branch, Role reorganization)..."
+                placeholder={t('security.assignments.revokeReasonPlaceholder')}
                 value={revokeReason}
                 onChange={(e) => setRevokeReason(e.target.value)}
                 className="w-full rounded-md border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-rose-500"
@@ -465,7 +467,7 @@ export function RoleAssignmentsTable({
                 disabled={isSubmittingRevoke}
                 className="border-slate-800 bg-transparent text-slate-300 hover:bg-slate-800 text-xs"
               >
-                Cancel
+                {t('common.actions.cancel')}
               </Button>
               <Button
                 size="sm"
@@ -473,7 +475,7 @@ export function RoleAssignmentsTable({
                 disabled={isSubmittingRevoke || !revokeReason.trim()}
                 className="bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs gap-1.5"
               >
-                {isSubmittingRevoke ? 'Revoking...' : 'Confirm Revocation'}
+                {isSubmittingRevoke ? t('security.assignments.revoking') : t('security.assignments.confirmRevoke')}
               </Button>
             </div>
           </div>

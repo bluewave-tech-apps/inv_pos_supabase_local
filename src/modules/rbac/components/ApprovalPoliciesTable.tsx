@@ -5,6 +5,7 @@
  */
 
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   FileCheck2,
   Search,
@@ -46,6 +47,7 @@ export function ApprovalPoliciesTable({
   onNewPolicy,
   isLoading = false,
 }: ApprovalPoliciesTableProps) {
+  const { t, i18n } = useTranslation()
   const [search, setSearch] = useState('')
   const [docTypeFilter, setDocTypeFilter] = useState<string>('all')
   const [statusFilter, setStatusFilter] = useState<string>('all')
@@ -83,15 +85,15 @@ export function ApprovalPoliciesTable({
     if (p.minAmount !== null && p.minAmount !== undefined || p.maxAmount !== null && p.maxAmount !== undefined) {
       const min = p.minAmount !== null && p.minAmount !== undefined ? `$${p.minAmount.toLocaleString()}` : '$0'
       const max = p.maxAmount !== null && p.maxAmount !== undefined ? `$${p.maxAmount.toLocaleString()}` : '∞'
-      parts.push(`Amount: ${min} - ${max}`)
+      parts.push(`${t('security.approvalPolicies.amount')}: ${min} - ${max}`)
     }
     if (p.minQuantity !== null && p.minQuantity !== undefined || p.maxQuantity !== null && p.maxQuantity !== undefined) {
       const minQ = p.minQuantity !== null && p.minQuantity !== undefined ? p.minQuantity : 0
       const maxQ = p.maxQuantity !== null && p.maxQuantity !== undefined ? p.maxQuantity : '∞'
-      parts.push(`Qty: ${minQ} - ${maxQ}`)
+      parts.push(`${t('security.approvalPolicies.qty')}: ${minQ} - ${maxQ}`)
     }
 
-    if (parts.length === 0) return 'All values (No monetary threshold)'
+    if (parts.length === 0) return t('security.approvalPolicies.noThreshold')
     return parts.join(' | ')
   }
 
@@ -104,7 +106,7 @@ export function ApprovalPoliciesTable({
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <Input
               type="search"
-              placeholder="Search by policy name, document type, permission..."
+              placeholder={t('security.approvalPolicies.searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9 border-slate-800 bg-[#111622] text-white placeholder:text-slate-500 focus:border-amber-400"
@@ -117,7 +119,7 @@ export function ApprovalPoliciesTable({
             onChange={(e) => setDocTypeFilter(e.target.value)}
             className="rounded-lg border border-slate-800 bg-[#111622] px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400"
           >
-            <option value="all">All Document Types</option>
+            <option value="all">{t('security.approvalPolicies.allDocTypes')}</option>
             {standardDocumentTypes.map((dt) => (
               <option key={dt.value} value={dt.value}>
                 {dt.label}
@@ -135,7 +137,7 @@ export function ApprovalPoliciesTable({
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              All
+              {t('security.approvalPolicies.allStatus')}
             </button>
             <button
               onClick={() => setStatusFilter('active')}
@@ -145,7 +147,7 @@ export function ApprovalPoliciesTable({
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              Active
+              {t('security.approvalPolicies.active')}
             </button>
             <button
               onClick={() => setStatusFilter('inactive')}
@@ -155,7 +157,7 @@ export function ApprovalPoliciesTable({
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              Inactive
+              {t('security.approvalPolicies.inactive')}
             </button>
           </div>
         </div>
@@ -166,7 +168,7 @@ export function ApprovalPoliciesTable({
             className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold gap-2 text-xs h-9"
           >
             <Plus className="h-3.5 w-3.5" />
-            New Approval Policy
+            {t('security.approvalPolicies.newPolicy')}
           </Button>
         )}
       </div>
@@ -176,26 +178,26 @@ export function ApprovalPoliciesTable({
         <Table>
           <TableHeader className="bg-slate-900/60 border-b border-slate-800">
             <TableRow className="border-slate-800 hover:bg-transparent">
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">Policy / Document</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">Threshold Criteria</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">Scope Target</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">Required Permission</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">Segregation of Duties</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">Level</TableHead>
-              <TableHead className="text-right text-slate-400 font-semibold text-xs py-3 pr-4">Status / Action</TableHead>
+              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.approvalPolicies.colPolicyDoc')}</TableHead>
+              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.approvalPolicies.colThresholdCriteria')}</TableHead>
+              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.approvalPolicies.colScopeTarget')}</TableHead>
+              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.approvalPolicies.colRequiredPermission')}</TableHead>
+              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.approvalPolicies.colSegregation')}</TableHead>
+              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.approvalPolicies.colLevel')}</TableHead>
+              <TableHead className="text-right text-slate-400 font-semibold text-xs py-3 pr-4">{t('security.approvalPolicies.colStatusAction')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableRow>
                 <TableCell colSpan={7} className="text-center py-12 text-slate-500 text-sm">
-                  Loading approval policies...
+                  {t('security.approvalPolicies.loading')}
                 </TableCell>
               </TableRow>
             ) : filtered.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="text-center py-12 text-slate-500 text-sm">
-                  No approval policies match the current filters.
+                  {t('security.approvalPolicies.noMatch')}
                 </TableCell>
               </TableRow>
             ) : (
@@ -241,7 +243,7 @@ export function ApprovalPoliciesTable({
                     ) : (
                       <span className="inline-flex items-center gap-1 text-[11px] text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded border border-purple-500/20">
                         <Globe className="h-2.5 w-2.5" />
-                        All Facilities
+                        {t('security.approvalPolicies.allFacilities')}
                       </span>
                     )}
                   </TableCell>
@@ -258,12 +260,12 @@ export function ApprovalPoliciesTable({
                     {item.allowSelfApproval ? (
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
                         <ShieldAlert className="h-3 w-3" />
-                        Self-Approval Allowed
+                        {t('security.approvalPolicies.selfApprovalAllowed')}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
                         <ShieldCheck className="h-3 w-3" />
-                        Anti-Self-Approval Enforced
+                        {t('security.approvalPolicies.antiSelfEnforced')}
                       </span>
                     )}
                   </TableCell>
@@ -272,7 +274,7 @@ export function ApprovalPoliciesTable({
                   <TableCell className="py-3.5">
                     <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300">
                       <Layers className="h-3 w-3 text-slate-400" />
-                      Lvl {item.approvalLevel}
+                      {t('security.approvalPolicies.levelPrefix')} {item.approvalLevel}
                     </span>
                   </TableCell>
 
@@ -293,19 +295,19 @@ export function ApprovalPoliciesTable({
                         {item.isActive ? (
                           <>
                             <CheckCircle className="h-3.5 w-3.5" />
-                            Active
+                            {t('security.approvalPolicies.active')}
                           </>
                         ) : (
                           <>
                             <XCircle className="h-3.5 w-3.5" />
-                            Inactive
+                            {t('security.approvalPolicies.inactive')}
                           </>
                         )}
                       </Button>
                     ) : item.isActive ? (
-                      <span className="text-xs text-emerald-400 font-bold">Active</span>
+                      <span className="text-xs text-emerald-400 font-bold">{t('security.approvalPolicies.active')}</span>
                     ) : (
-                      <span className="text-xs text-slate-500 font-medium">Inactive</span>
+                      <span className="text-xs text-slate-500 font-medium">{t('security.approvalPolicies.inactive')}</span>
                     )}
                   </TableCell>
                 </TableRow>

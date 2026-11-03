@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -14,13 +15,14 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react'
-import { useUIStore, type ThemeMode, type LayoutDensity, type ContentWidth } from '@/stores/ui.store'
+import { useUIStore } from '@/stores/ui.store'
 
 export const Route = createFileRoute('/admin/settings')({
   component: AdminSettingsPage,
 })
 
 function AdminSettingsPage() {
+  const { t } = useTranslation()
   const {
     theme,
     resolvedTheme,
@@ -38,10 +40,10 @@ function AdminSettingsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-          System Configuration
+          {t('admin.settings.title')}
         </h1>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Global store preferences, display layout configurations, and operational modes.
+          {t('admin.settings.subtitle')}
         </p>
       </div>
 
@@ -52,7 +54,9 @@ function AdminSettingsPage() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="h-4 w-4 text-amber-500 dark:text-amber-400" />
-                <CardTitle className="text-slate-900 dark:text-white">Display & Layout Preferences</CardTitle>
+                <CardTitle className="text-slate-900 dark:text-white">
+                  {t('admin.settings.displayCard')}
+                </CardTitle>
               </div>
               <Button
                 variant="ghost"
@@ -61,18 +65,18 @@ function AdminSettingsPage() {
                 className="h-7 text-xs text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 flex items-center gap-1"
               >
                 <RotateCcw className="h-3 w-3" />
-                Reset Defaults
+                {t('admin.settings.resetDefaults')}
               </Button>
             </div>
             <CardDescription className="text-slate-500 dark:text-slate-400">
-              Customize appearance, spacing density, and navigation state. Stored persistently via Zustand.
+              {t('admin.settings.displayCardDesc')}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
             {/* Theme Mode Selector */}
             <div className="space-y-2">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Theme Appearance (Active: {resolvedTheme.toUpperCase()})
+                {t('admin.settings.themeTitle')} ({t('admin.settings.themeActive')}: {resolvedTheme.toUpperCase()})
               </label>
               <div className="grid grid-cols-3 gap-2">
                 <button
@@ -85,7 +89,7 @@ function AdminSettingsPage() {
                   }`}
                 >
                   <Sun className="h-4 w-4 text-amber-500" />
-                  <span>Light</span>
+                  <span>{t('admin.settings.light')}</span>
                   {theme === 'light' && <Check className="h-3 w-3 text-amber-600 dark:text-amber-400" />}
                 </button>
 
@@ -99,7 +103,7 @@ function AdminSettingsPage() {
                   }`}
                 >
                   <Moon className="h-4 w-4 text-sky-500" />
-                  <span>Dark</span>
+                  <span>{t('admin.settings.dark')}</span>
                   {theme === 'dark' && <Check className="h-3 w-3 text-amber-600 dark:text-amber-400" />}
                 </button>
 
@@ -113,7 +117,7 @@ function AdminSettingsPage() {
                   }`}
                 >
                   <Laptop className="h-4 w-4 text-slate-500" />
-                  <span>System</span>
+                  <span>{t('admin.settings.system')}</span>
                   {theme === 'system' && <Check className="h-3 w-3 text-amber-600 dark:text-amber-400" />}
                 </button>
               </div>
@@ -122,7 +126,7 @@ function AdminSettingsPage() {
             {/* Layout Density Selector */}
             <div className="space-y-2">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Layout Density
+                {t('admin.settings.densityTitle')}
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -134,7 +138,7 @@ function AdminSettingsPage() {
                       : 'border-slate-200 dark:border-[#222d42] bg-slate-50/50 dark:bg-[#0b0e14]/50 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#161d2c]'
                   }`}
                 >
-                  <span>Comfortable (Default)</span>
+                  <span>{t('admin.settings.densityComfortable')}</span>
                   {layoutDensity === 'comfortable' && <Check className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />}
                 </button>
 
@@ -147,7 +151,7 @@ function AdminSettingsPage() {
                       : 'border-slate-200 dark:border-[#222d42] bg-slate-50/50 dark:bg-[#0b0e14]/50 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#161d2c]'
                   }`}
                 >
-                  <span>Compact</span>
+                  <span>{t('admin.settings.densityCompact')}</span>
                   {layoutDensity === 'compact' && <Check className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />}
                 </button>
               </div>
@@ -156,7 +160,7 @@ function AdminSettingsPage() {
             {/* Content Container Width */}
             <div className="space-y-2">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Content Width
+                {t('admin.settings.widthTitle')}
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -168,7 +172,7 @@ function AdminSettingsPage() {
                       : 'border-slate-200 dark:border-[#222d42] bg-slate-50/50 dark:bg-[#0b0e14]/50 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#161d2c]'
                   }`}
                 >
-                  <span>Contained (Max 7XL)</span>
+                  <span>{t('admin.settings.widthConstrained')}</span>
                   {contentWidth === 'contained' && <Check className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />}
                 </button>
 
@@ -181,7 +185,7 @@ function AdminSettingsPage() {
                       : 'border-slate-200 dark:border-[#222d42] bg-slate-50/50 dark:bg-[#0b0e14]/50 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#161d2c]'
                   }`}
                 >
-                  <span>Full Width</span>
+                  <span>{t('admin.settings.widthFull')}</span>
                   {contentWidth === 'full' && <Check className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />}
                 </button>
               </div>
@@ -190,9 +194,11 @@ function AdminSettingsPage() {
             {/* Sidebar Collapse Toggle */}
             <div className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-[#222d42] p-3">
               <div className="space-y-0.5">
-                <div className="text-xs font-medium text-slate-900 dark:text-white">Sidebar State</div>
+                <div className="text-xs font-medium text-slate-900 dark:text-white">
+                  {t('admin.settings.sidebarTitle')}
+                </div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {isSidebarCollapsed ? 'Sidebar is currently collapsed' : 'Sidebar is currently expanded'}
+                  {isSidebarCollapsed ? t('admin.settings.sidebarCollapsed') : t('admin.settings.sidebarExpanded')}
                 </div>
               </div>
               <Button
@@ -204,12 +210,12 @@ function AdminSettingsPage() {
                 {isSidebarCollapsed ? (
                   <>
                     <PanelLeftOpen className="h-3.5 w-3.5 text-amber-500" />
-                    Expand
+                    {t('admin.settings.sidebarExpanded')}
                   </>
                 ) : (
                   <>
                     <PanelLeftClose className="h-3.5 w-3.5 text-amber-500" />
-                    Collapse
+                    {t('admin.settings.sidebarCollapsed')}
                   </>
                 )}
               </Button>
@@ -222,46 +228,50 @@ function AdminSettingsPage() {
           <CardHeader>
             <div className="flex items-center gap-2">
               <Settings className="h-4 w-4 text-amber-500 dark:text-amber-400" />
-              <CardTitle className="text-slate-900 dark:text-white">Global Store Settings</CardTitle>
+              <CardTitle className="text-slate-900 dark:text-white">
+                {t('admin.settings.envCard')}
+              </CardTitle>
             </div>
             <CardDescription className="text-slate-500 dark:text-slate-400">
-              Configure POS receipts, default taxation, and currency standards.
+              {t('admin.settings.envCardDesc')}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                Primary Store Name
-              </label>
-              <Input defaultValue="Main Operations HQ" />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  Default Currency
-                </label>
-                <Input defaultValue="USD" />
+            <div className="p-3 rounded-lg border border-slate-200 dark:border-[#222d42] bg-slate-50 dark:bg-[#0b0e14]/40 space-y-1">
+              <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                {t('admin.settings.prismaEngine')}
               </div>
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  Tax Rate (%)
-                </label>
-                <Input type="number" defaultValue="8.5" />
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                {t('admin.settings.prismaDetails')}
               </div>
             </div>
 
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                Receipt Header Note
-              </label>
-              <Input defaultValue="Thank you for dining with us! Local Supabase POS." />
+            <div className="p-3 rounded-lg border border-slate-200 dark:border-[#222d42] bg-slate-50 dark:bg-[#0b0e14]/40 space-y-1">
+              <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                {t('admin.settings.edaEngine')}
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                {t('admin.settings.edaDetails')}
+              </div>
             </div>
 
-            <Button className="flex items-center gap-2">
-              <Save className="h-3.5 w-3.5" />
-              Save Configuration
-            </Button>
+            <div className="p-3 rounded-lg border border-slate-200 dark:border-[#222d42] bg-slate-50 dark:bg-[#0b0e14]/40 space-y-1">
+              <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                {t('admin.settings.supabaseEngine')}
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                {t('admin.settings.supabaseDetails')}
+              </div>
+            </div>
+
+            <div className="p-3 rounded-lg border border-slate-200 dark:border-[#222d42] bg-slate-50 dark:bg-[#0b0e14]/40 space-y-1">
+              <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                {t('admin.settings.pgbouncerEngine')}
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                {t('admin.settings.pgbouncerDetails')}
+              </div>
+            </div>
           </CardContent>
         </Card>
       </div>

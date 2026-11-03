@@ -1,6 +1,7 @@
 import React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { Layers, ArrowLeft } from 'lucide-react'
 import { getModulesRegistryServerFn } from '@/modules/rbac/api/registry.server'
 import { ModulesManagementTable } from '@/modules/rbac/components/ModulesManagementTable'
@@ -10,6 +11,7 @@ export const Route = createFileRoute('/settings/security/modules')({
 })
 
 function ModulesManagementPage() {
+  const { t } = useTranslation()
   const { data: modules = [] } = useQuery({
     queryKey: ['security', 'modules'],
     queryFn: () => getModulesRegistryServerFn(),
@@ -23,10 +25,12 @@ function ModulesManagementPage() {
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20">
               <Layers className="h-4 w-4" />
             </div>
-            <h1 className="text-xl font-bold text-white tracking-tight">Modules Catalog</h1>
+            <h1 className="text-xl font-bold text-white tracking-tight">
+              {t('security.modules.title')}
+            </h1>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Authoritative catalog of 19 business operational modules across the enterprise.
+            {t('security.modules.subtitle')}
           </p>
         </div>
 
@@ -35,7 +39,7 @@ function ModulesManagementPage() {
           className="inline-flex items-center text-xs text-slate-400 hover:text-white"
         >
           <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-          Security Dashboard
+          {t('security.title')}
         </Link>
       </div>
 
@@ -43,4 +47,3 @@ function ModulesManagementPage() {
     </div>
   )
 }
-
