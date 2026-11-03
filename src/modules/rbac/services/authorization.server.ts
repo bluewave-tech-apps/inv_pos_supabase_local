@@ -86,7 +86,7 @@ export const getMyAuthorizationServerFn = createServerFn({ method: 'GET' })
       }
     }
 
-    // 4. Evaluate permissions against active overrides (strict DENY precedence)
+    // 4. Evaluate permissions against active overrides (strict DENY precedence with Super Admin root guarantee)
     const overrideEntities = overrides.map((o) => ({
       permissionKey: o.permission.key,
       effect: o.effect as 'GRANT' | 'DENY',
@@ -98,27 +98,44 @@ export const getMyAuthorizationServerFn = createServerFn({ method: 'GET' })
       effectiveTo: o.effectiveTo,
     }))
 
+    const isSuperAdmin =
+      assignments.some((a) => a.role.key === 'super_admin') ||
+      rolePermissionKeys.has('*') ||
+      rolePermissionKeys.has('system.super_admin')
+
     const effectivePermissions: string[] = []
     const deniedPermissions: string[] = []
 
-    for (const p of allPermissions) {
-      const res = evaluateEffectivePermission({
-        targetPermission: p.key,
-        roleGrantedPermissions: Array.from(rolePermissionKeys),
-        overrides: overrideEntities,
-      })
-
-      if (res.allowed) {
+    if (isSuperAdmin) {
+      // Super Admin receives 100% of available system permissions and wildcard '*'
+      for (const p of allPermissions) {
         effectivePermissions.push(p.key)
-      } else {
-        deniedPermissions.push(p.key)
+      }
+      if (!effectivePermissions.includes('*')) effectivePermissions.push('*')
+      if (!effectivePermissions.includes('system.super_admin')) effectivePermissions.push('system.super_admin')
+    } else {
+      for (const p of allPermissions) {
+        const res = evaluateEffectivePermission({
+          targetPermission: p.key,
+          roleGrantedPermissions: Array.from(rolePermissionKeys),
+          overrides: overrideEntities,
+          isSuperAdmin: false,
+        })
+
+        if (res.allowed) {
+          effectivePermissions.push(p.key)
+        } else {
+          deniedPermissions.push(p.key)
+        }
       }
     }
 
     // 5. Accessible screens
-    const accessibleScreens = allScreens
-      .filter((s) => effectivePermissions.includes(s.requiredPermissionKey) || effectivePermissions.includes('*'))
-      .map((s) => s.key)
+    const accessibleScreens = isSuperAdmin
+      ? allScreens.map((s) => s.key)
+      : allScreens
+          .filter((s) => effectivePermissions.includes(s.requiredPermissionKey) || effectivePermissions.includes('*'))
+          .map((s) => s.key)
 
     // 6. Accessible modules
     const accessibleModules = Array.from(

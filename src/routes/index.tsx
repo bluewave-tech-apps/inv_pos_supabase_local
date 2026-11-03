@@ -50,11 +50,11 @@ const modulesList = [
   },
   {
     title: 'Role-Based Access Control',
-    desc: 'Granular permissions, system roles (Super Admin, Cashier, Kitchen), and route authorization guards.',
-    icon: <ShieldCheck className="h-5 w-5 text-rose-400" />,
-    href: '/rbac/roles',
-    badge: 'RBAC Engine',
-    badgeVariant: 'rose' as const,
+    desc: 'Enterprise RBAC/ABAC governance, dynamic roles matrix, operational scoping, and permission overrides.',
+    icon: <ShieldCheck className="h-5 w-5 text-amber-400" />,
+    href: '/settings/security',
+    badge: 'Security Suite',
+    badgeVariant: 'amber' as const,
   },
   {
     title: 'Admin Telemetry',

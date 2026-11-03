@@ -39,6 +39,8 @@ interface TargetOption {
 }
 
 interface RoleAssignmentDialogProps {
+  defaultEmployeeId?: string
+  trigger?: React.ReactNode
   roles: RoleEntity[]
   employees: EmployeeListItem[]
   branches?: TargetOption[]
@@ -57,6 +59,8 @@ export function RoleAssignmentDialog({
     { id: '1', name: 'Central Distribution Center' },
     { id: '2', name: 'Retail Store Stockroom' },
   ],
+  defaultEmployeeId,
+  trigger,
   onSubmitAssignment,
 }: RoleAssignmentDialogProps) {
   const [open, setOpen] = useState(false)
@@ -72,6 +76,7 @@ export function RoleAssignmentDialog({
   } = useForm<CreateRoleAssignmentInput>({
     resolver: zodResolver(createRoleAssignmentSchema),
     defaultValues: {
+      employeeId: defaultEmployeeId || '',
       scopeType: 'COMPANY',
       assignmentReason: '',
     },
@@ -110,10 +115,12 @@ export function RoleAssignmentDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold gap-1.5">
-          <Plus className="h-4 w-4" />
-          Assign Scoped Role
-        </Button>
+        {trigger || (
+          <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold gap-1.5">
+            <Plus className="h-4 w-4" />
+            Assign Scoped Role
+          </Button>
+        )}
       </DialogTrigger>
 
       <DialogContent className="max-w-lg border-slate-800 bg-[#0f1420] text-slate-100 shadow-2xl">

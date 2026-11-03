@@ -79,6 +79,7 @@ export type RevokePermissionOverrideInput = z.infer<typeof revokePermissionOverr
 export interface EffectivePermissionCheckInput {
   targetPermission: string
   roleGrantedPermissions: string[]
+  isSuperAdmin?: boolean
   overrides: Array<{
     permissionKey: string
     effect: 'GRANT' | 'DENY'
@@ -111,8 +112,20 @@ export interface EffectivePermissionCheckResult {
 export function evaluateEffectivePermission(
   input: EffectivePermissionCheckInput
 ): EffectivePermissionCheckResult {
-  const { targetPermission, roleGrantedPermissions, overrides, context = {} } = input
+  const { targetPermission, roleGrantedPermissions, overrides, isSuperAdmin, context = {} } = input
   const currentTime = context.now || new Date()
+
+  // 0. Super Admin root guarantee: Immune to DENY overrides and automatically granted
+  if (
+    isSuperAdmin ||
+    roleGrantedPermissions.includes('*') ||
+    roleGrantedPermissions.includes('system.super_admin')
+  ) {
+    return {
+      allowed: true,
+      decisionTrace: `Super Admin root guarantee granted for '${targetPermission}' (immune to DENY)`,
+    }
+  }
 
   // 1. Filter active, valid overrides for the target permission
   const relevantOverrides = overrides.filter((o) => {

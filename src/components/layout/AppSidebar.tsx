@@ -115,11 +115,17 @@ export function AppSidebar({
     { to: '/settings/security/screens', labelKey: 'nav.screens', icon: LayoutGrid, requiredPermission: 'security.screens.view' },
   ]
 
-  const allowedSecurityItems = securitySubItems.filter((item) => {
-    if (isSuperAdmin) return true
-    if (isAuthLoading) return true
-    return hasPermission(item.requiredPermission)
-  })
+  const isSettingsExpandedDefault = currentPath.startsWith('/settings') || currentPath.startsWith('/admin')
+  const [isSettingsExpanded, setIsSettingsExpanded] = useState(isSettingsExpandedDefault)
+
+  useEffect(() => {
+    if (currentPath.startsWith('/settings') || currentPath.startsWith('/admin')) {
+      setIsSettingsExpanded(true)
+    }
+  }, [currentPath])
+
+  // Security items strictly visible to super_admin
+  const allowedSecurityItems = isSuperAdmin ? securitySubItems : []
 
   const navSections: NavSection[] = [
     {
@@ -300,121 +306,177 @@ export function AppSidebar({
                 </div>
               </div>
 
-              {/* Render Collapsible Settings & Security Menu right after Staff & Employees */}
-              {section.titleKey === 'nav.sectionStaff' && allowedSecurityItems.length > 0 && (
-                <div className="space-y-1">
-                  {(!isCollapsed || isMobile) && (
-                    <div className="px-2 pb-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                      {t('nav.sectionSecurity')}
-                    </div>
-                  )}
+              </React.Fragment>
+          ))}
 
-                  {isCollapsed && !isMobile ? (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Link
-                          to="/settings/security"
-                          className={cn(
-                            'group flex items-center justify-center rounded-md p-2 text-xs font-medium transition-all duration-150',
-                            currentPath.startsWith('/settings/security')
-                              ? 'bg-amber-400/15 text-amber-600 dark:text-amber-400 border border-amber-400/40 shadow-sm'
-                              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200 border border-transparent',
-                          )}
-                        >
-                          <ShieldCheck className="h-4 w-4" />
-                        </Link>
-                      </TooltipTrigger>
-                      <TooltipContent side={isRtl ? 'left' : 'right'} className="font-sans">
-                        {t('nav.sectionSecurity')}
-                      </TooltipContent>
-                    </Tooltip>
-                  ) : (
-                    <div className="space-y-0.5">
-                      {/* Collapsible Header */}
-                      <button
-                        type="button"
-                        onClick={() => setIsSecurityExpanded(!isSecurityExpanded)}
-                        className={cn(
-                          'group flex w-full items-center justify-between rounded-md px-2.5 py-2 text-xs font-medium transition-all duration-150',
-                          currentPath.startsWith('/settings/security')
-                            ? 'bg-amber-400/15 text-amber-700 dark:text-amber-400 dark:bg-amber-400/10 border border-amber-400/40 dark:border-amber-400/30 shadow-sm font-semibold'
-                            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200 border border-transparent',
-                        )}
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <ShieldCheck
-                            className={cn(
-                              'h-4 w-4 shrink-0 transition-colors',
-                              currentPath.startsWith('/settings/security')
-                                ? 'text-amber-600 dark:text-amber-400'
-                                : 'text-slate-400 group-hover:text-amber-600 dark:group-hover:text-amber-400/80',
-                            )}
-                          />
-                          <span className="truncate">{t('nav.sectionSecurity')}</span>
-                        </div>
-
-                        <div className="flex items-center gap-1.5">
-                          <span className="rounded bg-amber-500/10 border border-amber-500/30 px-1.5 py-0.2 font-mono text-[9px] font-semibold text-amber-600 dark:text-amber-400">
-                            {allowedSecurityItems.length}
-                          </span>
-                          <ChevronDown
-                            className={cn(
-                              'h-3.5 w-3.5 text-slate-400 transition-transform duration-200',
-                              isSecurityExpanded && 'rotate-180 text-amber-500',
-                            )}
-                          />
-                        </div>
-                      </button>
-
-                      {/* Expandable Sub-items */}
-                      <AnimatePresence initial={false}>
-                        {isSecurityExpanded && (
-                          <motion.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            exit={{ opacity: 0, height: 0 }}
-                            transition={{ duration: 0.2 }}
-                            className="overflow-hidden pl-3 ml-2 border-l border-amber-500/30 dark:border-amber-400/20 space-y-0.5 pt-0.5"
-                          >
-                            {allowedSecurityItems.map((subItem) => {
-                              const isSubActive = currentPath === subItem.to
-                              const SubIcon = subItem.icon
-
-                              return (
-                                <Link
-                                  key={subItem.to}
-                                  to={subItem.to}
-                                  onClick={onCloseMobile}
-                                  className={cn(
-                                    'group flex items-center justify-between rounded-md px-2 py-1.5 text-[11px] font-medium transition-all duration-150',
-                                    isSubActive
-                                      ? 'bg-amber-400/20 text-amber-800 dark:text-amber-300 font-semibold border-l-2 border-amber-500 pl-1.5'
-                                      : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200',
-                                  )}
-                                >
-                                  <div className="flex items-center gap-2">
-                                    <SubIcon
-                                      className={cn(
-                                        'h-3.5 w-3.5 shrink-0 transition-colors',
-                                        isSubActive
-                                          ? 'text-amber-600 dark:text-amber-400'
-                                          : 'text-slate-400 group-hover:text-amber-500',
-                                      )}
-                                    />
-                                    <span className="truncate">{t(subItem.labelKey)}</span>
-                                  </div>
-                                </Link>
-                              )
-                            })}
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </div>
-                  )}
+          {/* Dedicated Settings > Security Section strictly for Super Admin */}
+          {isSuperAdmin && (
+            <div className="space-y-1 pt-2 border-t border-slate-200/60 dark:border-slate-800/60">
+              {(!isCollapsed || isMobile) && (
+                <div className="px-2 pb-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  {t('nav.sectionSettings', 'Settings')}
                 </div>
               )}
-            </React.Fragment>
-          ))}
+
+              {isCollapsed && !isMobile ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Link
+                      to="/settings/security"
+                      className={cn(
+                        'group flex items-center justify-center rounded-md p-2 text-xs font-medium transition-all duration-150',
+                        currentPath.startsWith('/settings') || currentPath.startsWith('/admin')
+                          ? 'bg-amber-400/15 text-amber-600 dark:text-amber-400 border border-amber-400/40 shadow-sm'
+                          : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200 border border-transparent',
+                      )}
+                    >
+                      <Settings className="h-4 w-4" />
+                    </Link>
+                  </TooltipTrigger>
+                  <TooltipContent side={isRtl ? 'left' : 'right'} className="font-sans">
+                    Settings &bull; {t('nav.sectionSecurity')}
+                  </TooltipContent>
+                </Tooltip>
+              ) : (
+                <div className="space-y-0.5">
+                  {/* Settings Parent Header */}
+                  <button
+                    type="button"
+                    onClick={() => setIsSettingsExpanded(!isSettingsExpanded)}
+                    className={cn(
+                      'group flex w-full items-center justify-between rounded-md px-2.5 py-2 text-xs font-medium transition-all duration-150',
+                      currentPath.startsWith('/settings') || currentPath.startsWith('/admin')
+                        ? 'bg-amber-400/15 text-amber-700 dark:text-amber-400 dark:bg-amber-400/10 border border-amber-400/40 dark:border-amber-400/30 shadow-sm font-semibold'
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200 border border-transparent',
+                    )}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Settings
+                        className={cn(
+                          'h-4 w-4 shrink-0 transition-colors',
+                          currentPath.startsWith('/settings') || currentPath.startsWith('/admin')
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-slate-400 group-hover:text-amber-600 dark:group-hover:text-amber-400/80',
+                        )}
+                      />
+                      <span className="truncate">{t('nav.sectionSettings', 'Settings')}</span>
+                    </div>
+
+                    <ChevronDown
+                      className={cn(
+                        'h-3.5 w-3.5 text-slate-400 transition-transform duration-200',
+                        isSettingsExpanded && 'rotate-180 text-amber-500',
+                      )}
+                    />
+                  </button>
+
+                  {/* Settings Sub-hierarchy */}
+                  <AnimatePresence initial={false}>
+                    {isSettingsExpanded && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.2 }}
+                        className="overflow-hidden pl-3 ml-2 border-l border-amber-500/30 dark:border-amber-400/20 space-y-1 pt-1"
+                      >
+                        {/* Nested Security & Access Control Trigger */}
+                        <button
+                          type="button"
+                          onClick={() => setIsSecurityExpanded(!isSecurityExpanded)}
+                          className={cn(
+                            'group flex w-full items-center justify-between rounded-md px-2 py-1.5 text-xs font-medium transition-all duration-150',
+                            currentPath.startsWith('/settings/security')
+                              ? 'bg-amber-400/20 text-amber-800 dark:text-amber-300 font-semibold'
+                              : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200',
+                          )}
+                        >
+                          <div className="flex items-center gap-2">
+                            <ShieldCheck className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                            <span className="truncate">{t('nav.sectionSecurity', 'Security')}</span>
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            <span className="rounded bg-amber-500/10 border border-amber-500/30 px-1.5 py-0.2 font-mono text-[9px] font-semibold text-amber-600 dark:text-amber-400">
+                              {allowedSecurityItems.length}
+                            </span>
+                            <ChevronDown
+                              className={cn(
+                                'h-3 w-3 text-slate-400 transition-transform duration-200',
+                                isSecurityExpanded && 'rotate-180 text-amber-500',
+                              )}
+                            />
+                          </div>
+                        </button>
+
+                        {/* Expandable 10 Security & RBAC Sub-items */}
+                        <AnimatePresence initial={false}>
+                          {isSecurityExpanded && (
+                            <motion.div
+                              initial={{ opacity: 0, height: 0 }}
+                              animate={{ opacity: 1, height: 'auto' }}
+                              exit={{ opacity: 0, height: 0 }}
+                              transition={{ duration: 0.2 }}
+                              className="overflow-hidden pl-3 ml-1.5 border-l border-amber-500/20 space-y-0.5 pt-0.5"
+                            >
+                              {allowedSecurityItems.map((subItem) => {
+                                const isSubActive = currentPath === subItem.to
+                                const SubIcon = subItem.icon
+
+                                return (
+                                  <Link
+                                    key={subItem.to}
+                                    to={subItem.to}
+                                    onClick={onCloseMobile}
+                                    className={cn(
+                                      'group flex items-center justify-between rounded-md px-2 py-1.5 text-[11px] font-medium transition-all duration-150',
+                                      isSubActive
+                                        ? 'bg-amber-400/20 text-amber-800 dark:text-amber-300 font-semibold border-l-2 border-amber-500 pl-1.5'
+                                        : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200',
+                                    )}
+                                  >
+                                    <div className="flex items-center gap-2">
+                                      <SubIcon
+                                        className={cn(
+                                          'h-3.5 w-3.5 shrink-0 transition-colors',
+                                          isSubActive
+                                            ? 'text-amber-600 dark:text-amber-400'
+                                            : 'text-slate-400 group-hover:text-amber-500',
+                                        )}
+                                      />
+                                      <span className="truncate">{t(subItem.labelKey)}</span>
+                                    </div>
+                                  </Link>
+                                )
+                              })}
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+
+                        {/* Admin Telemetry Link inside Settings */}
+                        <Link
+                          to="/admin"
+                          onClick={onCloseMobile}
+                          className={cn(
+                            'group flex items-center justify-between rounded-md px-2 py-1.5 text-[11px] font-medium transition-all duration-150',
+                            currentPath === '/admin'
+                              ? 'bg-amber-400/20 text-amber-800 dark:text-amber-300 font-semibold border-l-2 border-amber-500 pl-1.5'
+                              : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200',
+                          )}
+                        >
+                          <div className="flex items-center gap-2">
+                            <Activity className="h-3.5 w-3.5 text-slate-400 group-hover:text-amber-500 shrink-0" />
+                            <span className="truncate">{t('nav.admin')}</span>
+                          </div>
+                        </Link>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )}
+            </div>
+          )}
+
         </nav>
       </div>
 

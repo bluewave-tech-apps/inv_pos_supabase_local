@@ -27,7 +27,9 @@ import {
   Warehouse,
   Scale,
   Coins,
+  ShieldAlert,
 } from 'lucide-react'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
 import {
   CommandDialog,
   CommandInput,
@@ -51,6 +53,11 @@ export function CommandSearchDialog({ open, onOpenChange }: CommandSearchDialogP
   const navigate = useNavigate()
   const { setTheme } = useTheme()
   const { changeLanguage, language } = useLanguage()
+  const { profile } = useAuthorization()
+  const isSuperAdmin =
+    profile?.effectivePermissions?.includes('*') ||
+    profile?.effectivePermissions?.includes('system.super_admin') ||
+    (profile?.roles || []).some((r) => r.roleKey === 'super_admin')
 
   // Global keyboard shortcut: Ctrl+K / Cmd+K
   useEffect(() => {
@@ -148,15 +155,39 @@ export function CommandSearchDialog({ open, onOpenChange }: CommandSearchDialogP
             <span>{t('nav.events')}</span>
           </CommandItem>
 
-          <CommandItem onSelect={() => handleSelectRoute('/rbac/roles')}>
-            <ShieldCheck className="mr-2 h-4 w-4 text-rose-400" />
-            <span>{t('nav.rbac')}</span>
-          </CommandItem>
+          {isSuperAdmin && (
+            <>
+              <CommandItem onSelect={() => handleSelectRoute('/settings/security')}>
+                <ShieldCheck className="mr-2 h-4 w-4 text-amber-400" />
+                <span>{t('nav.sectionSecurity')}</span>
+              </CommandItem>
 
-          <CommandItem onSelect={() => handleSelectRoute('/rbac/permissions')}>
-            <KeyRound className="mr-2 h-4 w-4 text-rose-400" />
-            <span>{t('nav.permissions')}</span>
-          </CommandItem>
+              <CommandItem onSelect={() => handleSelectRoute('/settings/security/roles')}>
+                <KeyRound className="mr-2 h-4 w-4 text-amber-400" />
+                <span>{t('nav.roles')}</span>
+              </CommandItem>
+
+              <CommandItem onSelect={() => handleSelectRoute('/settings/security/permissions')}>
+                <KeyRound className="mr-2 h-4 w-4 text-amber-400" />
+                <span>{t('nav.permissions')}</span>
+              </CommandItem>
+
+              <CommandItem onSelect={() => handleSelectRoute('/settings/security/role-matrix')}>
+                <Grid3X3 className="mr-2 h-4 w-4 text-amber-400" />
+                <span>{t('nav.roleMatrix')}</span>
+              </CommandItem>
+
+              <CommandItem onSelect={() => handleSelectRoute('/settings/security/assignments')}>
+                <Users className="mr-2 h-4 w-4 text-amber-400" />
+                <span>{t('nav.assignments')}</span>
+              </CommandItem>
+
+              <CommandItem onSelect={() => handleSelectRoute('/settings/security/overrides')}>
+                <ShieldAlert className="mr-2 h-4 w-4 text-rose-400" />
+                <span>{t('nav.overrides')}</span>
+              </CommandItem>
+            </>
+          )}
 
           <CommandItem onSelect={() => handleSelectRoute('/admin')}>
             <Settings className="mr-2 h-4 w-4 text-amber-400" />

@@ -123,6 +123,20 @@ export const createPermissionOverrideServerFn = createServerFn({ method: 'POST' 
       throw new Error(`Permission ID ${data.permissionId} not found`)
     }
 
+    // Super Admin Inviolability: Prohibit creating a DENY override on a Super Administrator
+    if (data.effect === 'DENY') {
+      const isTargetSuperAdmin = await prisma.employeeRoleAssignment.findFirst({
+        where: {
+          employeeId,
+          status: 'ACTIVE',
+          role: { key: 'super_admin' },
+        },
+      })
+      if (isTargetSuperAdmin) {
+        throw new Error('Cannot create a DENY permission override against a Super Administrator.')
+      }
+    }
+
     // Determine createdBy: fallback to target employee if no admin session context
     const createdById = employeeId
 
@@ -286,6 +300,12 @@ export const getEmployeeAuthorizationTraceServerFn = createServerFn({ method: 'G
       }
     }
 
+    // Check if target employee is Super Administrator
+    const isTargetSuperAdmin =
+      activeRoles.some((r) => r.roleKey === 'super_admin') ||
+      rolePermissionKeys.has('*') ||
+      rolePermissionKeys.has('system.super_admin')
+
     // Evaluate each permission using evaluateEffectivePermission
     const effectivePermissionKeys: string[] = []
     const overrideEntities = overrides.map((o) => ({
@@ -304,16 +324,24 @@ export const getEmployeeAuthorizationTraceServerFn = createServerFn({ method: 'G
         targetPermission: perm.key,
         roleGrantedPermissions: Array.from(rolePermissionKeys),
         overrides: overrideEntities,
+        isSuperAdmin: isTargetSuperAdmin,
       })
       if (check.allowed) {
         effectivePermissionKeys.push(perm.key)
       }
     }
 
+    if (isTargetSuperAdmin) {
+      if (!effectivePermissionKeys.includes('*')) effectivePermissionKeys.push('*')
+      if (!effectivePermissionKeys.includes('system.super_admin')) effectivePermissionKeys.push('system.super_admin')
+    }
+
     // Accessible screens
-    const accessibleScreens = allScreens
-      .filter((s) => effectivePermissionKeys.includes(s.requiredPermissionKey))
-      .map((s) => s.key)
+    const accessibleScreens = isTargetSuperAdmin
+      ? allScreens.map((s) => s.key)
+      : allScreens
+          .filter((s) => effectivePermissionKeys.includes(s.requiredPermissionKey) || effectivePermissionKeys.includes('*'))
+          .map((s) => s.key)
 
     // Accessible modules (from permission prefixes)
     const accessibleModules = Array.from(

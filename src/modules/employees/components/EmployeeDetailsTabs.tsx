@@ -1,10 +1,12 @@
 /**
  * Employee Details Tabs Component
- * Feature: 003-auth-rbac-system
+ * Upgraded with Interactive Enterprise RBAC: Direct Role Assignment & Permission Overrides
  * @module modules/employees/components/EmployeeDetailsTabs
  */
 
 import React, { useState } from 'react'
+import { Link } from '@tanstack/react-router'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   User,
   Shield,
@@ -18,10 +20,30 @@ import {
   Ban,
   Sliders,
   History,
+  Plus,
+  Trash2,
+  ExternalLink,
+  ShieldAlert,
+  Loader2,
 } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import type { EmployeeDetail } from '../types/employee.types'
+import {
+  createRoleAssignmentServerFn,
+  revokeRoleAssignmentServerFn,
+  getScopeTargetsServerFn,
+} from '@/modules/rbac/api/assignments.server'
+import { getRolesServerFn } from '@/modules/rbac/api/roles.server'
+import { getPermissionsCatalogServerFn } from '@/modules/rbac/api/permissions.server'
+import {
+  createPermissionOverrideServerFn,
+  revokePermissionOverrideServerFn,
+} from '@/modules/rbac/api/overrides.server'
+import { RoleAssignmentDialog } from '@/modules/rbac/components/RoleAssignmentDialog'
+import { PermissionOverrideDialog } from '@/modules/rbac/components/PermissionOverrideDialog'
+import type { CreateRoleAssignmentInput } from '@/modules/rbac/schemas/assignment.schema'
+import type { CreatePermissionOverrideInput } from '@/modules/rbac/schemas/override.schema'
 
 interface EmployeeDetailsTabsProps {
   employee: EmployeeDetail
@@ -30,6 +52,90 @@ interface EmployeeDetailsTabsProps {
 
 export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsTabsProps) {
   const [activeTab, setActiveTab] = useState<'profile' | 'roles' | 'overrides'>('profile')
+  const queryClient = useQueryClient()
+
+  // 1. Fetch reference data for dialogs
+  const { data: allRoles = [] } = useQuery({
+    queryKey: ['security', 'roles'],
+    queryFn: () => getRolesServerFn(),
+    staleTime: 60 * 1000,
+  })
+
+  const { data: allPermissions = [] } = useQuery({
+    queryKey: ['security', 'permissions'],
+    queryFn: () => getPermissionsCatalogServerFn({ data: {} }),
+    staleTime: 60 * 1000,
+  })
+
+  const { data: targetsData } = useQuery({
+    queryKey: ['security', 'scope-targets'],
+    queryFn: () => getScopeTargetsServerFn(),
+    staleTime: 60 * 1000,
+  })
+
+  // Format this single employee for dialog select default
+  const employeeAsListItem = [employee]
+
+  // Role Assignment Handlers
+  const handleCreateAssignment = async (data: CreateRoleAssignmentInput) => {
+    try {
+      await createRoleAssignmentServerFn({ data: { ...data, employeeId: employee.id } })
+      queryClient.invalidateQueries({ queryKey: ['employee', employee.id] })
+      queryClient.invalidateQueries({ queryKey: ['employees'] })
+      return true
+    } catch (err) {
+      console.error('Failed to assign role:', err)
+      return false
+    }
+  }
+
+  const handleRevokeRole = async (assignmentId: string, roleName: string) => {
+    const reason = window.prompt(
+      `Enter administrative justification for revoking role '${roleName}':`
+    )
+    if (!reason || !reason.trim()) return
+
+    try {
+      await revokeRoleAssignmentServerFn({
+        data: { assignmentId, revocationReason: reason.trim() },
+      })
+      queryClient.invalidateQueries({ queryKey: ['employee', employee.id] })
+      queryClient.invalidateQueries({ queryKey: ['employees'] })
+    } catch (err) {
+      console.error('Failed to revoke role assignment:', err)
+      alert('Failed to revoke role assignment.')
+    }
+  }
+
+  // Permission Override Handlers
+  const handleCreateOverride = async (data: CreatePermissionOverrideInput) => {
+    try {
+      await createPermissionOverrideServerFn({ data: { ...data, employeeId: employee.id } })
+      queryClient.invalidateQueries({ queryKey: ['employee', employee.id] })
+      return true
+    } catch (err: any) {
+      console.error('Failed to create override:', err)
+      alert(err.message || 'Failed to create permission override.')
+      return false
+    }
+  }
+
+  const handleRevokeOverride = async (overrideId: string, permKey: string) => {
+    const reason = window.prompt(
+      `Enter administrative justification for revoking override '${permKey}':`
+    )
+    if (!reason || !reason.trim()) return
+
+    try {
+      await revokePermissionOverrideServerFn({
+        data: { overrideId, revocationReason: reason.trim() },
+      })
+      queryClient.invalidateQueries({ queryKey: ['employee', employee.id] })
+    } catch (err) {
+      console.error('Failed to revoke override:', err)
+      alert('Failed to revoke permission override.')
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -62,16 +168,27 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
           </div>
         </div>
 
-        {employee.status === 'ACTIVE' && (
-          <Button
-            variant="outline"
-            onClick={onDeactivate}
-            className="border-red-500/30 text-red-400 hover:bg-red-950/40 hover:text-red-300"
+        <div className="flex items-center gap-2">
+          {/* Deep link to security diagnosis */}
+          <Link
+            to={`/settings/security/users/${employee.id}` as any}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 text-xs font-semibold transition-colors"
           >
-            <Ban className="mr-1.5 h-4 w-4" />
-            Deactivate Staff
-          </Button>
-        )}
+            <Shield className="h-3.5 w-3.5" />
+            Security Diagnosis & Trace
+          </Link>
+
+          {employee.status === 'ACTIVE' && (
+            <Button
+              variant="outline"
+              onClick={onDeactivate}
+              className="border-red-500/30 text-red-400 hover:bg-red-950/40 hover:text-red-300"
+            >
+              <Ban className="mr-1.5 h-4 w-4" />
+              Deactivate Staff
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Tabs Bar */}
@@ -186,7 +303,29 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
 
       {/* TAB 2: Assigned Roles & Scopes */}
       {activeTab === 'roles' && (
-        <div className="space-y-3">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="text-xs text-slate-400">
+              Active operational roles granted to this employee with operational scope bounds.
+            </div>
+
+            {/* Direct role assignment dialog */}
+            <RoleAssignmentDialog
+              roles={allRoles}
+              employees={employeeAsListItem}
+              branches={targetsData?.branches}
+              warehouses={targetsData?.warehouses}
+              defaultEmployeeId={employee.id}
+              onSubmitAssignment={handleCreateAssignment}
+              trigger={
+                <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold gap-1.5 text-xs h-8">
+                  <Plus className="h-3.5 w-3.5" />
+                  Assign Role
+                </Button>
+              }
+            />
+          </div>
+
           {employee.roles.length === 0 ? (
             <Card className="border-slate-800 bg-[#111622] p-8 text-center text-slate-500 text-xs">
               No operational roles currently assigned to this staff member.
@@ -216,9 +355,23 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
                     </div>
                   </div>
 
-                  <span className="rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[11px] font-medium text-emerald-400">
-                    {r.status}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[11px] font-medium text-emerald-400">
+                      {r.status}
+                    </span>
+
+                    {r.status === 'ACTIVE' && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleRevokeRole(r.assignmentId, r.roleName)}
+                        className="h-7 text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 gap-1"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        Revoke
+                      </Button>
+                    )}
+                  </div>
                 </CardContent>
               </Card>
             ))
@@ -228,7 +381,29 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
 
       {/* TAB 3: Individual Permission Overrides */}
       {activeTab === 'overrides' && (
-        <div className="space-y-3">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="text-xs text-slate-400">
+              Exceptional GRANT or strict DENY rules configured for this employee.
+            </div>
+
+            {/* Direct override creation dialog */}
+            <PermissionOverrideDialog
+              permissions={allPermissions}
+              employees={employeeAsListItem}
+              branches={targetsData?.branches}
+              warehouses={targetsData?.warehouses}
+              defaultEmployeeId={employee.id}
+              onSubmitOverride={handleCreateOverride}
+              trigger={
+                <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold gap-1.5 text-xs h-8">
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Override
+                </Button>
+              }
+            />
+          </div>
+
           {employee.overrides.length === 0 ? (
             <Card className="border-slate-800 bg-[#111622] p-8 text-center text-slate-500 text-xs">
               No individual GRANT or DENY overrides configured for this employee.
@@ -256,7 +431,21 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
                     </p>
                   </div>
 
-                  <span className="text-xs text-slate-400">{ov.status}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-slate-400">{ov.status}</span>
+
+                    {ov.status === 'ACTIVE' && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleRevokeOverride(ov.id, ov.permissionKey)}
+                        className="h-7 text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 gap-1"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        Revoke
+                      </Button>
+                    )}
+                  </div>
                 </CardContent>
               </Card>
             ))
@@ -266,4 +455,3 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
     </div>
   )
 }
-

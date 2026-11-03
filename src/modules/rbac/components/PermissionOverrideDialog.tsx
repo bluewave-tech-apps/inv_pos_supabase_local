@@ -41,6 +41,8 @@ interface TargetOption {
 }
 
 interface PermissionOverrideDialogProps {
+  defaultEmployeeId?: string
+  trigger?: React.ReactNode
   permissions: PermissionEntity[]
   employees: EmployeeListItem[]
   branches?: TargetOption[]
@@ -53,6 +55,8 @@ export function PermissionOverrideDialog({
   employees,
   branches = [],
   warehouses = [],
+  defaultEmployeeId,
+  trigger,
   onSubmitOverride,
 }: PermissionOverrideDialogProps) {
   const [isOpen, setIsOpen] = useState(false)
@@ -68,7 +72,7 @@ export function PermissionOverrideDialog({
   } = useForm<CreatePermissionOverrideInput>({
     resolver: zodResolver(createPermissionOverrideSchema) as any,
     defaultValues: {
-      employeeId: '',
+      employeeId: defaultEmployeeId || '',
       permissionId: '',
       effect: 'DENY',
       scopeType: 'COMPANY',
@@ -108,10 +112,12 @@ export function PermissionOverrideDialog({
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold gap-2 text-xs h-9">
-          <Plus className="h-3.5 w-3.5" />
-          Add User Override
-        </Button>
+        {trigger || (
+          <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold gap-2 text-xs h-9">
+            <Plus className="h-3.5 w-3.5" />
+            Add User Override
+          </Button>
+        )}
       </DialogTrigger>
 
       <DialogContent className="sm:max-w-xl bg-[#111622] border-slate-800 text-white p-6 max-h-[90vh] overflow-y-auto">

@@ -1,9 +1,23 @@
 import React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useQuery } from '@tanstack/react-query'
-import { Shield, ArrowLeft, Loader2, AlertCircle } from 'lucide-react'
-import { getEmployeeAuthorizationTraceServerFn } from '@/modules/rbac/api/overrides.server'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Shield, ArrowLeft, Loader2, AlertCircle, Plus, User, ExternalLink } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import {
+  getEmployeeAuthorizationTraceServerFn,
+  createPermissionOverrideServerFn,
+} from '@/modules/rbac/api/overrides.server'
+import {
+  createRoleAssignmentServerFn,
+  getScopeTargetsServerFn,
+} from '@/modules/rbac/api/assignments.server'
+import { getRolesServerFn } from '@/modules/rbac/api/roles.server'
+import { getPermissionsCatalogServerFn } from '@/modules/rbac/api/permissions.server'
+import { RoleAssignmentDialog } from '@/modules/rbac/components/RoleAssignmentDialog'
+import { PermissionOverrideDialog } from '@/modules/rbac/components/PermissionOverrideDialog'
 import { AuthorizationProfileView } from '@/modules/rbac/components/AuthorizationProfileView'
+import type { CreateRoleAssignmentInput } from '@/modules/rbac/schemas/assignment.schema'
+import type { CreatePermissionOverrideInput } from '@/modules/rbac/schemas/override.schema'
 
 export const Route = createFileRoute('/settings/security/users/$userId')({
   component: UserAuthorizationProfilePage,
@@ -11,20 +25,91 @@ export const Route = createFileRoute('/settings/security/users/$userId')({
 
 function UserAuthorizationProfilePage() {
   const { userId } = Route.useParams()
+  const queryClient = useQueryClient()
 
   const {
     data: profile,
     isLoading,
     error,
+    refetch,
   } = useQuery({
     queryKey: ['security', 'user-trace', userId],
     queryFn: () => getEmployeeAuthorizationTraceServerFn({ data: { employeeId: userId } }),
   })
 
+  // Reference data for action dialogs
+  const { data: allRoles = [] } = useQuery({
+    queryKey: ['security', 'roles'],
+    queryFn: () => getRolesServerFn(),
+    staleTime: 60 * 1000,
+  })
+
+  const { data: allPermissions = [] } = useQuery({
+    queryKey: ['security', 'permissions'],
+    queryFn: () => getPermissionsCatalogServerFn({ data: {} }),
+    staleTime: 60 * 1000,
+  })
+
+  const { data: targetsData } = useQuery({
+    queryKey: ['security', 'scope-targets'],
+    queryFn: () => getScopeTargetsServerFn(),
+    staleTime: 60 * 1000,
+  })
+
+  const employeeAsListItem = profile
+    ? [
+        {
+          id: profile.employeeId,
+          authUserId: profile.authUserId,
+          employeeNumber: `EMP-${profile.employeeId}`,
+          firstName: profile.fullName.split(' ')[0] || 'Staff',
+          lastName: profile.fullName.split(' ').slice(1).join(' ') || 'Member',
+          fullName: profile.fullName,
+          email: profile.email,
+          phone: '',
+          jobTitle: 'Staff Member',
+          status: profile.status as any,
+          isAuthLinked: Boolean(profile.authUserId),
+          isPasswordChanged: true,
+          primaryBranchId: profile.primaryBranchId || '',
+          primaryBranchName: '',
+          departmentName: '',
+          activeRoleNames: profile.roles.map((r) => r.roleName),
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      ]
+    : []
+
+  const handleCreateAssignment = async (data: CreateRoleAssignmentInput) => {
+    try {
+      await createRoleAssignmentServerFn({ data: { ...data, employeeId: userId } })
+      queryClient.invalidateQueries({ queryKey: ['security', 'user-trace', userId] })
+      queryClient.invalidateQueries({ queryKey: ['employee', userId] })
+      refetch()
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  const handleCreateOverride = async (data: CreatePermissionOverrideInput) => {
+    try {
+      await createPermissionOverrideServerFn({ data: { ...data, employeeId: userId } })
+      queryClient.invalidateQueries({ queryKey: ['security', 'user-trace', userId] })
+      queryClient.invalidateQueries({ queryKey: ['employee', userId] })
+      refetch()
+      return true
+    } catch (err: any) {
+      alert(err.message || 'Failed to create override')
+      return false
+    }
+  }
+
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20">
@@ -39,13 +124,58 @@ function UserAuthorizationProfilePage() {
           </p>
         </div>
 
-        <Link
-          to={'/settings/security' as any}
-          className="inline-flex items-center text-xs text-slate-400 hover:text-white"
-        >
-          <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-          Security Dashboard
-        </Link>
+        <div className="flex items-center gap-2">
+          {/* Quick Actions */}
+          {profile && (
+            <>
+              <RoleAssignmentDialog
+                roles={allRoles}
+                employees={employeeAsListItem}
+                branches={targetsData?.branches}
+                warehouses={targetsData?.warehouses}
+                defaultEmployeeId={userId}
+                onSubmitAssignment={handleCreateAssignment}
+                trigger={
+                  <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold gap-1 text-xs h-8">
+                    <Plus className="h-3.5 w-3.5" />
+                    Assign Role
+                  </Button>
+                }
+              />
+
+              <PermissionOverrideDialog
+                permissions={allPermissions}
+                employees={employeeAsListItem}
+                branches={targetsData?.branches}
+                warehouses={targetsData?.warehouses}
+                defaultEmployeeId={userId}
+                onSubmitOverride={handleCreateOverride}
+                trigger={
+                  <Button variant="outline" className="border-slate-700 text-slate-200 hover:text-white gap-1 text-xs h-8">
+                    <Plus className="h-3.5 w-3.5" />
+                    Add Override
+                  </Button>
+                }
+              />
+
+              <Link
+                to={`/employees/${userId}` as any}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900/60 text-slate-300 hover:text-white text-xs font-medium transition-colors"
+              >
+                <User className="h-3.5 w-3.5" />
+                Employee Profile
+              </Link>
+            </>
+          )}
+
+          <Link
+            to={'/settings/security' as any}
+            className="inline-flex items-center text-xs text-slate-400 hover:text-white pl-2"
+          >
+            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+            Security Hub
+          </Link>
+        </div>
       </div>
 
       {isLoading ? (
@@ -67,4 +197,3 @@ function UserAuthorizationProfilePage() {
     </div>
   )
 }
-

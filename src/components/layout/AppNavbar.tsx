@@ -105,8 +105,17 @@ export function AppNavbar({
     if (currentPath.startsWith('/restaurant/kitchen')) return t('nav.kitchen')
     if (currentPath.startsWith('/restaurant/tables')) return t('nav.tables')
     if (currentPath.startsWith('/events')) return t('nav.events')
-    if (currentPath.startsWith('/rbac/roles')) return t('nav.rbac')
-    if (currentPath.startsWith('/rbac/permissions')) return t('nav.permissions')
+    if (currentPath.startsWith('/settings/security/role-matrix')) return `${t('nav.sectionSecurity')} • ${t('nav.roleMatrix')}`
+    if (currentPath.startsWith('/settings/security/roles')) return `${t('nav.sectionSecurity')} • ${t('nav.roles')}`
+    if (currentPath.startsWith('/settings/security/permissions')) return `${t('nav.sectionSecurity')} • ${t('nav.permissions')}`
+    if (currentPath.startsWith('/settings/security/assignments')) return `${t('nav.sectionSecurity')} • ${t('nav.assignments')}`
+    if (currentPath.startsWith('/settings/security/overrides')) return `${t('nav.sectionSecurity')} • ${t('nav.overrides')}`
+    if (currentPath.startsWith('/settings/security/approval-policies')) return `${t('nav.sectionSecurity')} • ${t('nav.approvalPolicies')}`
+    if (currentPath.startsWith('/settings/security/audit-logs')) return `${t('nav.sectionSecurity')} • ${t('nav.auditLogs')}`
+    if (currentPath.startsWith('/settings/security/modules')) return `${t('nav.sectionSecurity')} • ${t('nav.modules')}`
+    if (currentPath.startsWith('/settings/security/screens')) return `${t('nav.sectionSecurity')} • ${t('nav.screens')}`
+    if (currentPath.startsWith('/settings/security')) return t('nav.sectionSecurity')
+
     if (currentPath.startsWith('/admin')) return t('nav.admin')
     if (currentPath.startsWith('/lookups/geography')) return `${t('nav.lookupsHub')} • ${t('nav.lookupsGeography')}`
     if (currentPath.startsWith('/lookups/organization')) return `${t('nav.lookupsHub')} • ${t('nav.lookupsOrganization')}`
