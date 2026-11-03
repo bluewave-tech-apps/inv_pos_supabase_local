@@ -1,0 +1,67 @@
+import { createServerFn } from '@tanstack/react-start'
+import { z } from 'zod'
+import { prisma } from '@/lib/db/prisma'
+import {
+  AddUnitConversionSchema,
+  CalculateBaseQuantitySchema,
+  RemoveUnitConversionSchema,
+} from '../schemas/unit-conversion.schema'
+import { UnitConversionsService } from '../services/unit-conversions.service'
+import { getTenantContext } from './tenant-context.server'
+import type { ProductUnitConversionDto } from '../types/products.types'
+
+export const addUnitConversionServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => AddUnitConversionSchema.parse(data))
+  .handler(async ({ data }): Promise<ProductUnitConversionDto> => {
+    const { companyId } = await getTenantContext()
+    return UnitConversionsService.addUnitConversion(companyId, data)
+  })
+
+export const getUnitConversionsServerFn = createServerFn({ method: 'GET' })
+  .validator((input: unknown) =>
+    z
+      .object({
+        productId: z.string().regex(/^\d+$/),
+        variantId: z.string().regex(/^\d+$/).optional().nullable(),
+      })
+      .parse(input)
+  )
+  .handler(async ({ data }): Promise<ProductUnitConversionDto[]> => {
+    const { companyId } = await getTenantContext()
+    return UnitConversionsService.getUnitConversions(companyId, data.productId, data.variantId)
+  })
+
+export const calculateBaseQuantityServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => CalculateBaseQuantitySchema.parse(data))
+  .handler(
+    async ({
+      data,
+    }): Promise<{ baseQuantity: string; baseUomId: string; baseUomName: string }> => {
+      const { companyId } = await getTenantContext()
+      return UnitConversionsService.calculateBaseQuantity(companyId, data)
+    }
+  )
+
+export const removeUnitConversionServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => RemoveUnitConversionSchema.parse(data))
+  .handler(async ({ data }): Promise<{ success: boolean }> => {
+    const { companyId } = await getTenantContext()
+    return UnitConversionsService.removeUnitConversion(companyId, data.conversionId)
+  })
+
+export const listUomsServerFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<{ id: string; code: string; name: string; symbol: string | null }[]> => {
+    const uoms = await prisma.unitOfMeasure.findMany({
+      where: { isActive: true },
+      select: { id: true, code: true, name: true, symbol: true },
+      orderBy: { name: 'asc' },
+    })
+    return uoms.map((u) => ({
+      id: u.id.toString(),
+      code: u.code,
+      name: u.name,
+      symbol: u.symbol,
+    }))
+  }
+)
+

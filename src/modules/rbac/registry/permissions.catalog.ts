@@ -93,6 +93,33 @@ export const STANDARD_PERMISSIONS: CatalogPermission[] = [
     description: 'Create, update, and reorganize product categories',
     sensitivity: 'STANDARD',
   },
+  {
+    key: 'products.approval.approve',
+    moduleKey: 'products',
+    resource: 'approval',
+    action: 'approve',
+    displayName: 'Approve Products',
+    description: 'Approve pending product submissions for master catalog activation',
+    sensitivity: 'ELEVATED',
+  },
+  {
+    key: 'products.sku.change',
+    moduleKey: 'products',
+    resource: 'sku',
+    action: 'change',
+    displayName: 'Change Product SKU',
+    description: 'Change SKU identifiers with historical immutable logging',
+    sensitivity: 'ELEVATED',
+  },
+  {
+    key: 'products.product.import',
+    moduleKey: 'products',
+    resource: 'product',
+    action: 'import',
+    displayName: 'Import Product Catalog',
+    description: 'Perform bulk dry-run validation and catalog imports',
+    sensitivity: 'ELEVATED',
+  },
 
   // --- WAREHOUSES ---
   {

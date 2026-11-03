@@ -1,0 +1,56 @@
+{
+  "title": "سجل المنتجات الرئيسي",
+  "subtitle": "تعريفات المنتجات المعتمدة، التصنيفات الهرمية، وحوكمة دورة الحياة",
+  "newProduct": "منتج جديد",
+  "editProduct": "تعديل المنتج",
+  "searchPlaceholder": "البحث بالاسم، الكود، أو رمز SKU...",
+  "status": {
+    "draft": "مسودة",
+    "pendingApproval": "قيد المراجعة والاعتماد",
+    "active": "نشط",
+    "inactive": "غير نشط",
+    "archived": "مؤرشف",
+    "rejected": "مرفوض"
+  },
+  "actions": {
+    "submitForApproval": "إرسال للاعتماد",
+    "approve": "اعتماد المنتج",
+    "reject": "رفض",
+    "activate": "تنشيط",
+    "deactivate": "تعطيل",
+    "archive": "أرشفة",
+    "changeSku": "تغيير رمز SKU",
+    "addBarcode": "إضافة باركود",
+    "generateMatrix": "توليد مصفوفة المتغيرات",
+    "exportCatalog": "تصدير السجل",
+    "bulkImport": "استيراد مجمع"
+  },
+  "variants": {
+    "title": "مصفوفة المتغيرات",
+    "attributes": "سمات المنتج",
+    "addAttribute": "سمة جديدة",
+    "generateCombinations": "توليد التوافقات",
+    "suggestedSku": "رمز SKU المقترح"
+  },
+  "uom": {
+    "baseUnit": "وحدة التخزين الأساسية",
+    "packagingConversions": "تحويلات وحدات التعبئة والتغليف",
+    "conversionFactor": "معامل التحويل الدقيق",
+    "addConversion": "إضافة نسبة تحويل"
+  },
+  "storage": {
+    "coldChain": "سلسلة التبريد / مبرد",
+    "tempRange": "نطاق درجات الحرارة",
+    "fragile": "قابل للكسر / عناية فائقة",
+    "trackExpiration": "تتبع تاريخ الانتهاء",
+    "trackBatchLot": "تتبع أرقام التشغيلة / الدفعة",
+    "trackSerialNumber": "تتبع الأرقام التسلسلية"
+  },
+  "importExport": {
+    "title": "عمليات السجل المجمعة",
+    "dryRun": "معاينة وتحقق مبدئي (تشغيل تجريبي)",
+    "commit": "تأكيد واستيراد البيانات",
+    "exportCsv": "تصدير إلى ملف CSV"
+  }
+}
+

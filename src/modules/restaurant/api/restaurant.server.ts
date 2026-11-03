@@ -53,7 +53,7 @@ export const getActiveOrdersServerFn = createServerFn({ method: 'GET' })
       totalAmount: Number(o.totalAmount),
       createdAt: o.createdAt.toISOString(),
       items: o.items.map((i) => ({
-        productId: i.productId,
+        productId: i.productId.toString(),
         name: i.product.name,
         quantity: i.quantity,
         unitPrice: Number(i.unitPrice),
@@ -88,7 +88,7 @@ export const placeOrderServerFn = createServerFn({ method: 'POST' })
           paymentStatus: 'PAID',
           items: {
             create: data.items.map((item) => ({
-              productId: item.productId,
+              productId: BigInt(item.productId),
               quantity: item.quantity,
               unitPrice: item.unitPrice,
               subtotal: item.unitPrice * item.quantity,

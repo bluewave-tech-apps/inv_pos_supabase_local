@@ -135,6 +135,40 @@ export const STANDARD_SCREENS: RegisteredScreen[] = [
     displayOrder: 20,
     isNavVisible: true,
   },
+  {
+    id: 32,
+    moduleKey: 'products',
+    key: 'products.brands',
+    name: 'Brand Registry',
+    description: 'Manufacturer and brand profile definitions',
+    routePath: '/products/brands',
+    requiredPermissionKey: 'products.category.manage',
+    displayOrder: 30,
+    isNavVisible: true,
+  },
+  {
+    id: 33,
+    moduleKey: 'products',
+    key: 'products.import',
+    name: 'Catalog Import & Export',
+    description: 'Bulk CSV/Excel catalog import and export wizard',
+    routePath: '/products/import-export',
+    requiredPermissionKey: 'products.product.import',
+    displayOrder: 40,
+    isNavVisible: true,
+  },
+  {
+    id: 34,
+    moduleKey: 'products',
+    key: 'products.new',
+    name: 'New Product Wizard',
+    description: 'Create new product master catalog entry',
+    routePath: '/products/new',
+    requiredPermissionKey: 'products.product.create',
+    displayOrder: 50,
+    isNavVisible: false,
+  },
+
 
   // 5. Point of Sale (POS)
   {

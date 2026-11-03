@@ -145,6 +145,15 @@ model Company {
   defaultCurrency           Currency                  @relation("CompanyDefaultCurrency", fields: [defaultCurrencyId], references: [id], onDelete: Restrict)
   branches                  Branch[]
   companyBusinessActivities CompanyBusinessActivity[]
+  productCategories         ProductCategory[]
+  brands                    Brand[]
+  products                  Product[]
+  productAttributes         ProductAttribute[]
+  productVariants           ProductVariant[]
+  productSkuHistory         ProductSkuHistory[]
+  productBarcodes           ProductBarcode[]
+  productUnitConversions    ProductUnitConversion[]
+  productApprovalHistory    ProductApprovalHistory[]
 
   @@index([countryId])
   @@index([defaultCurrencyId])
@@ -376,6 +385,7 @@ model StorageCondition {
   isActive    Boolean @default(true) @map("is_active")
 
   warehouseConditions WarehouseStorageCondition[]
+  products            Product[]
 
   @@map("storage_conditions")
 }
@@ -426,7 +436,12 @@ model UnitOfMeasure {
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  category UnitCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  category        UnitCategory            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  products        Product[]
+  productVariants ProductVariant[]
+  productBarcodes ProductBarcode[]
+  conversionsFrom ProductUnitConversion[] @relation("ConversionFromUom")
+  conversionsTo   ProductUnitConversion[] @relation("ConversionToUom")
 
   @@index([categoryId, isActive])
   @@map("units_of_measure")
@@ -522,10 +537,12 @@ model Tax {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  jurisdiction TaxJurisdiction @relation(fields: [jurisdictionId], references: [id], onDelete: Restrict)
-  taxType      TaxType         @relation(fields: [taxTypeId], references: [id], onDelete: Restrict)
-  taxCategory  TaxCategory     @relation(fields: [taxCategoryId], references: [id], onDelete: Restrict)
-  taxRates     TaxRate[]
+  jurisdiction    TaxJurisdiction  @relation(fields: [jurisdictionId], references: [id], onDelete: Restrict)
+  taxType         TaxType          @relation(fields: [taxTypeId], references: [id], onDelete: Restrict)
+  taxCategory     TaxCategory      @relation(fields: [taxCategoryId], references: [id], onDelete: Restrict)
+  taxRates        TaxRate[]
+  products        Product[]
+  productVariants ProductVariant[]
 
   @@unique([jurisdictionId, code])
   @@index([taxTypeId])
@@ -602,22 +619,22 @@ model User {
 
 /// Corporate employee profiles linked to Supabase Auth via auth_user_id.
 model Employee {
-  id              BigInt    @id @default(autoincrement())
-  authUserId      String?   @unique @map("auth_user_id") @db.Uuid
-  employeeNumber  String    @unique @map("employee_number") @db.VarChar(50)
-  firstName       String    @map("first_name") @db.VarChar(100)
-  lastName        String    @map("last_name") @db.VarChar(100)
-  email           String    @unique @db.VarChar(150)
-  phone           String?   @db.VarChar(30)
-  jobTitle        String?   @map("job_title") @db.VarChar(100)
-  departmentId    BigInt?   @map("department_id")
-  primaryBranchId BigInt    @map("primary_branch_id")
+  id                BigInt    @id @default(autoincrement())
+  authUserId        String?   @unique @map("auth_user_id") @db.Uuid
+  employeeNumber    String    @unique @map("employee_number") @db.VarChar(50)
+  firstName         String    @map("first_name") @db.VarChar(100)
+  lastName          String    @map("last_name") @db.VarChar(100)
+  email             String    @unique @db.VarChar(150)
+  phone             String?   @db.VarChar(30)
+  jobTitle          String?   @map("job_title") @db.VarChar(100)
+  departmentId      BigInt?   @map("department_id")
+  primaryBranchId   BigInt    @map("primary_branch_id")
   status            String    @default("DRAFT") @db.VarChar(30)
   isPasswordChanged Boolean   @default(false) @map("is_password_changed")
   invitedAt         DateTime? @map("invited_at") @db.Timestamptz(6)
-  joinedAt        DateTime? @map("joined_at") @db.Timestamptz(6)
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  joinedAt          DateTime? @map("joined_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   department    Department? @relation("EmployeeDepartment", fields: [departmentId], references: [id], onDelete: SetNull)
   primaryBranch Branch      @relation("EmployeePrimaryBranch", fields: [primaryBranchId], references: [id], onDelete: Restrict)
@@ -628,6 +645,10 @@ model Employee {
   permissionOverrides   UserPermissionOverride[] @relation("OverrideEmployee")
   createdOverrides      UserPermissionOverride[] @relation("OverrideCreatedBy")
   revokedOverrides      UserPermissionOverride[] @relation("OverrideRevokedBy")
+  createdProducts       Product[]                @relation("ProductCreatedBy")
+  updatedProducts       Product[]                @relation("ProductUpdatedBy")
+  skuChanges            ProductSkuHistory[]      @relation("SkuHistoryChangedBy")
+  productApprovals      ProductApprovalHistory[] @relation("ProductApprovalPerformedBy")
   approvalActions       ApprovalAction[]         @relation("ApprovalActorEmployee")
   auditLogsAsActor      SecurityAuditLog[]       @relation("AuditActor")
   auditLogsAsTarget     SecurityAuditLog[]       @relation("AuditTarget")
@@ -883,10 +904,9 @@ model Store {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  products Product[]
-  tables   RestaurantTable[]
-  orders   Order[]
-  events   CalendarEvent[]
+  tables RestaurantTable[]
+  orders Order[]
+  events CalendarEvent[]
 
   @@map("stores")
 }
@@ -898,34 +918,329 @@ enum StockMovementType {
   RETURN
 }
 
+// =============================================================================
+// PHASE F: PRODUCTS MODULE — MASTER CATALOG, VARIANTS & SKU GOVERNANCE
+// =============================================================================
+
+enum ProductType {
+  STOCKABLE
+  CONSUMABLE
+  SERVICE
+  DIGITAL
+  BUNDLE
+  KIT
+}
+
+enum ProductStatus {
+  DRAFT
+  PENDING_APPROVAL
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+  REJECTED
+}
+
+enum BarcodeType {
+  EAN13
+  UPC_A
+  CODE128
+  QR_CODE
+}
+
+enum AttributeDisplayType {
+  SELECT
+  COLOR_SWATCH
+  RADIO
+  BUTTON_GROUP
+}
+
+enum ApprovalActionType {
+  SUBMIT
+  APPROVE
+  REJECT
+  ACTIVATE
+  DEACTIVATE
+  ARCHIVE
+}
+
+model ProductCategory {
+  id               BigInt    @id @default(autoincrement())
+  companyId        BigInt    @map("company_id")
+  parentCategoryId BigInt?   @map("parent_category_id")
+  code             String    @db.VarChar(40)
+  name             String    @db.VarChar(150)
+  nameAr           String?   @map("name_ar") @db.VarChar(150)
+  description      String?   @db.Text
+  imageUrl         String?   @map("image_url") @db.VarChar(500)
+  sortOrder        Int       @default(0) @map("sort_order") @db.SmallInt
+  isActive         Boolean   @default(true) @map("is_active")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  company        Company           @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  parentCategory ProductCategory?  @relation("CategoryHierarchy", fields: [parentCategoryId], references: [id], onDelete: Restrict)
+  subcategories  ProductCategory[] @relation("CategoryHierarchy")
+  products       Product[]
+
+  @@unique([companyId, code])
+  @@index([companyId, parentCategoryId])
+  @@index([companyId, isActive, sortOrder])
+  @@map("product_categories")
+}
+
+model Brand {
+  id          BigInt    @id @default(autoincrement())
+  companyId   BigInt    @map("company_id")
+  code        String    @db.VarChar(40)
+  name        String    @db.VarChar(150)
+  nameAr      String?   @map("name_ar") @db.VarChar(150)
+  description String?   @db.Text
+  logoUrl     String?   @map("logo_url") @db.VarChar(500)
+  website     String?   @db.VarChar(255)
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  company  Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  products Product[]
+
+  @@unique([companyId, code])
+  @@index([companyId, isActive])
+  @@map("brands")
+}
+
 model Product {
-  id                String   @id @default(uuid())
-  storeId           String   @map("store_id")
-  name              String
-  sku               String   @unique
-  barcode           String?  @unique
-  description       String?
-  category          String   @default("General")
-  price             Decimal  @db.Decimal(10, 2)
-  costPrice         Decimal  @map("cost_price") @db.Decimal(10, 2)
-  stockQuantity     Int      @default(0) @map("stock_quantity")
-  minStockThreshold Int      @default(5) @map("min_stock_threshold")
-  isActive          Boolean  @default(true) @map("is_active")
-  createdAt         DateTime @default(now()) @map("created_at")
-  updatedAt         DateTime @updatedAt @map("updated_at")
+  id                    BigInt        @id @default(autoincrement())
+  companyId             BigInt        @map("company_id")
+  productCode           String        @map("product_code") @db.VarChar(40)
+  name                  String        @db.VarChar(200)
+  nameAr                String?       @map("name_ar") @db.VarChar(200)
+  description           String?       @db.Text
+  categoryId            BigInt        @map("category_id")
+  brandId               BigInt?       @map("brand_id")
+  productType           ProductType   @default(STOCKABLE) @map("product_type")
+  status                ProductStatus @default(DRAFT)
+  hasVariants           Boolean       @default(false) @map("has_variants")
+  baseUomId             BigInt        @map("base_uom_id")
+  defaultTaxId          BigInt?       @map("default_tax_id")
+  storageConditionId    Int?          @map("storage_condition_id") @db.SmallInt
+  isFragile             Boolean       @default(false) @map("is_fragile")
+  requiresRefrigeration Boolean       @default(false) @map("requires_refrigeration")
+  minStorageTemp        Decimal?      @map("min_storage_temp") @db.Decimal(5, 2)
+  maxStorageTemp        Decimal?      @map("max_storage_temp") @db.Decimal(5, 2)
+  trackExpiration       Boolean       @default(false) @map("track_expiration")
+  trackBatchLot         Boolean       @default(false) @map("track_batch_lot")
+  trackSerialNumber     Boolean       @default(false) @map("track_serial_number")
+  primarySku            String        @map("primary_sku") @db.VarChar(50)
+  imageUrl              String?       @map("image_url") @db.VarChar(500)
+  galleryUrls           String[]      @default([]) @map("gallery_urls")
+  createdByEmployeeId   BigInt?       @map("created_by_employee_id")
+  updatedByEmployeeId   BigInt?       @map("updated_by_employee_id")
+  createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt             DateTime?     @map("deleted_at") @db.Timestamptz(6)
 
-  store          Store           @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  stockMovements StockMovement[]
-  orderItems     OrderItem[]
+  company           Company                  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  category          ProductCategory          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  brand             Brand?                   @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  baseUom           UnitOfMeasure            @relation(fields: [baseUomId], references: [id], onDelete: Restrict)
+  defaultTax        Tax?                     @relation(fields: [defaultTaxId], references: [id], onDelete: SetNull)
+  storageCondition  StorageCondition?        @relation(fields: [storageConditionId], references: [id], onDelete: SetNull)
+  createdByEmployee Employee?                @relation("ProductCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  updatedByEmployee Employee?                @relation("ProductUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+  variants          ProductVariant[]
+  skuHistory        ProductSkuHistory[]
+  barcodes          ProductBarcode[]
+  unitConversions   ProductUnitConversion[]
+  approvalHistory   ProductApprovalHistory[]
+  orderItems        OrderItem[]
+  stockMovements    StockMovement[]
 
-  @@index([storeId])
-  @@index([category])
+  @@unique([companyId, productCode])
+  @@unique([companyId, primarySku])
+  @@index([companyId, categoryId])
+  @@index([companyId, brandId])
+  @@index([companyId, status])
+  @@index([companyId, productType])
+  @@index([baseUomId])
   @@map("products")
+}
+
+model ProductVariant {
+  id            BigInt    @id @default(autoincrement())
+  productId     BigInt    @map("product_id")
+  companyId     BigInt    @map("company_id")
+  variantCode   String    @map("variant_code") @db.VarChar(40)
+  variantName   String    @map("variant_name") @db.VarChar(200)
+  variantNameAr String?   @map("variant_name_ar") @db.VarChar(200)
+  sku           String    @db.VarChar(50)
+  taxId         BigInt?   @map("tax_id")
+  baseUomId     BigInt?   @map("base_uom_id")
+  imageUrl      String?   @map("image_url") @db.VarChar(500)
+  isActive      Boolean   @default(true) @map("is_active")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  product         Product                        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  company         Company                        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  tax             Tax?                           @relation(fields: [taxId], references: [id], onDelete: SetNull)
+  baseUom         UnitOfMeasure?                 @relation(fields: [baseUomId], references: [id], onDelete: SetNull)
+  attributeValues ProductVariantAttributeValue[]
+  skuHistory      ProductSkuHistory[]
+  barcodes        ProductBarcode[]
+  unitConversions ProductUnitConversion[]
+
+  @@unique([companyId, variantCode])
+  @@unique([companyId, sku])
+  @@index([productId, isActive])
+  @@map("product_variants")
+}
+
+model ProductAttribute {
+  id          BigInt               @id @default(autoincrement())
+  companyId   BigInt               @map("company_id")
+  code        String               @db.VarChar(40)
+  name        String               @db.VarChar(100)
+  nameAr      String?              @map("name_ar") @db.VarChar(100)
+  displayType AttributeDisplayType @default(BUTTON_GROUP) @map("display_type")
+  isActive    Boolean              @default(true) @map("is_active")
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company       Company                        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  values        ProductAttributeValue[]
+  variantValues ProductVariantAttributeValue[]
+
+  @@unique([companyId, code])
+  @@map("product_attributes")
+}
+
+model ProductAttributeValue {
+  id          BigInt   @id @default(autoincrement())
+  attributeId BigInt   @map("attribute_id")
+  code        String   @db.VarChar(40)
+  value       String   @db.VarChar(100)
+  valueAr     String?  @map("value_ar") @db.VarChar(100)
+  colorHex    String?  @map("color_hex") @db.VarChar(7)
+  sortOrder   Int      @default(0) @map("sort_order") @db.SmallInt
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  attribute     ProductAttribute               @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+  variantValues ProductVariantAttributeValue[]
+
+  @@unique([attributeId, code])
+  @@index([attributeId, sortOrder])
+  @@map("product_attribute_values")
+}
+
+model ProductVariantAttributeValue {
+  variantId        BigInt @map("variant_id")
+  attributeId      BigInt @map("attribute_id")
+  attributeValueId BigInt @map("attribute_value_id")
+
+  variant        ProductVariant        @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  attribute      ProductAttribute      @relation(fields: [attributeId], references: [id], onDelete: Restrict)
+  attributeValue ProductAttributeValue @relation(fields: [attributeValueId], references: [id], onDelete: Restrict)
+
+  @@id([variantId, attributeId])
+  @@index([attributeId, attributeValueId])
+  @@map("product_variant_attribute_values")
+}
+
+model ProductSkuHistory {
+  id                  BigInt    @id @default(autoincrement())
+  companyId           BigInt    @map("company_id")
+  productId           BigInt    @map("product_id")
+  variantId           BigInt?   @map("variant_id")
+  sku                 String    @db.VarChar(50)
+  normalizedSku       String    @map("normalized_sku") @db.VarChar(50)
+  isCurrent           Boolean   @default(true) @map("is_current")
+  effectiveFrom       DateTime  @default(now()) @map("effective_from") @db.Timestamptz(6)
+  effectiveTo         DateTime? @map("effective_to") @db.Timestamptz(6)
+  changeReason        String?   @map("change_reason") @db.Text
+  changedByEmployeeId BigInt?   @map("changed_by_employee_id")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company           Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  product           Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant           ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  changedByEmployee Employee?       @relation("SkuHistoryChangedBy", fields: [changedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, normalizedSku])
+  @@index([productId, isCurrent])
+  @@map("product_sku_history")
+}
+
+model ProductBarcode {
+  id          BigInt      @id @default(autoincrement())
+  companyId   BigInt      @map("company_id")
+  productId   BigInt      @map("product_id")
+  variantId   BigInt?     @map("variant_id")
+  barcode     String      @db.VarChar(80)
+  barcodeType BarcodeType @default(EAN13) @map("barcode_type")
+  uomId       BigInt?     @map("uom_id")
+  isPrimary   Boolean     @default(false) @map("is_primary")
+  isActive    Boolean     @default(true) @map("is_active")
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  product Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  uom     UnitOfMeasure?  @relation(fields: [uomId], references: [id], onDelete: SetNull)
+
+  @@unique([companyId, barcode])
+  @@index([companyId, productId, variantId])
+  @@map("product_barcodes")
+}
+
+model ProductUnitConversion {
+  id               BigInt   @id @default(autoincrement())
+  companyId        BigInt   @map("company_id")
+  productId        BigInt   @map("product_id")
+  variantId        BigInt?  @map("variant_id")
+  fromUomId        BigInt   @map("from_uom_id")
+  toUomId          BigInt   @map("to_uom_id")
+  conversionFactor Decimal  @map("conversion_factor") @db.Decimal(24, 12)
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  product Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  fromUom UnitOfMeasure   @relation("ConversionFromUom", fields: [fromUomId], references: [id], onDelete: Restrict)
+  toUom   UnitOfMeasure   @relation("ConversionToUom", fields: [toUomId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, productId, variantId])
+  @@map("product_unit_conversions")
+}
+
+model ProductApprovalHistory {
+  id                    BigInt             @id @default(autoincrement())
+  companyId             BigInt             @map("company_id")
+  productId             BigInt             @map("product_id")
+  action                ApprovalActionType
+  fromStatus            ProductStatus      @map("from_status")
+  toStatus              ProductStatus      @map("to_status")
+  performedByEmployeeId BigInt             @map("performed_by_employee_id")
+  comments              String?            @db.Text
+  createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company             Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  product             Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  performedByEmployee Employee @relation("ProductApprovalPerformedBy", fields: [performedByEmployeeId], references: [id], onDelete: Restrict)
+
+  @@index([productId, createdAt(sort: Desc)])
+  @@map("product_approval_history")
 }
 
 model StockMovement {
   id            String            @id @default(uuid())
-  productId     String            @map("product_id")
+  productId     BigInt            @map("product_id")
   type          StockMovementType
   quantity      Int
   previousStock Int               @map("previous_stock")
@@ -1007,7 +1322,7 @@ model Order {
 model OrderItem {
   id        String  @id @default(uuid())
   orderId   String  @map("order_id")
-  productId String  @map("product_id")
+  productId BigInt  @map("product_id")
   quantity  Int     @default(1)
   unitPrice Decimal @map("unit_price") @db.Decimal(10, 2)
   subtotal  Decimal @db.Decimal(10, 2)

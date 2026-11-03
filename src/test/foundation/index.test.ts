@@ -18,6 +18,31 @@ describe('Foundation Database: Cross-Domain Integration Suite (Phases A–E)', (
         rateType: 'ACCOUNTING',
       },
     })
+
+    const hqBranch = await prisma.branch.findFirstOrThrow({
+      where: { branchCode: 'HQ-CAIRO' },
+    })
+    const mainWhType = await prisma.warehouseType.findUniqueOrThrow({ where: { code: 'MAIN' } })
+    const activeWhStatus = await prisma.warehouseStatus.findUniqueOrThrow({ where: { code: 'ACTIVE' } })
+
+    await prisma.warehouse.upsert({
+      where: {
+        branchId_warehouseCode: {
+          branchId: hqBranch.id,
+          warehouseCode: 'WH-CENTRAL-01',
+        },
+      },
+      update: { name: 'Central Logistics Hub' },
+      create: {
+        branchId: hqBranch.id,
+        warehouseCode: 'WH-CENTRAL-01',
+        name: 'Central Logistics Hub',
+        warehouseTypeId: mainWhType.id,
+        warehouseStatusId: activeWhStatus.id,
+        description: 'Primary automated logistics and pallet distribution warehouse',
+        allowNegativeStock: false,
+      },
+    })
   })
 
   it('should verify end-to-end integration across all 5 foundation domains', async () => {
@@ -34,7 +59,7 @@ describe('Foundation Database: Cross-Domain Integration Suite (Phases A–E)', (
 
     // 3. Warehouse Topology: Verify Central Warehouse and Locations
     const branch = await prisma.branch.findFirstOrThrow({
-      where: { companyId: company!.id },
+      where: { companyId: company!.id, branchCode: 'HQ-CAIRO' },
     })
     const warehouse = await prisma.warehouse.findFirstOrThrow({
       where: { branchId: branch.id, warehouseCode: 'WH-CENTRAL-01' },

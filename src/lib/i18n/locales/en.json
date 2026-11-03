@@ -71,7 +71,8 @@
     "lookupsTaxCategories": "Tax Categories",
     "lookupsTaxJurisdictions": "Tax Jurisdictions",
     "lookupsTaxes": "Statutory Taxes",
-    "lookupsTaxRates": "Tax Rates"
+    "lookupsTaxRates": "Tax Rates",
+    "products": "Product Catalog"
   },
   "navbar": {
     "search": "Search",
@@ -804,6 +805,61 @@
       "subtitle": "You do not have the required permissions to view this security resource.",
       "requiredPermission": "Required Permission Slug",
       "contactAdmin": "Contact your security administrator if you require access to this section."
+    }
+  },
+  "products": {
+    "title": "Product Master Catalog",
+    "subtitle": "Authoritative product definitions, hierarchical categories, and lifecycle governance",
+    "newProduct": "New Product",
+    "editProduct": "Edit Product",
+    "searchPlaceholder": "Search by product name, code, or SKU...",
+    "status": {
+      "draft": "Draft",
+      "pendingApproval": "Pending Approval",
+      "active": "Active",
+      "inactive": "Inactive",
+      "archived": "Archived",
+      "rejected": "Rejected"
+    },
+    "actions": {
+      "submitForApproval": "Submit for Approval",
+      "approve": "Approve Product",
+      "reject": "Reject",
+      "activate": "Activate",
+      "deactivate": "Deactivate",
+      "archive": "Archive",
+      "changeSku": "Change SKU",
+      "addBarcode": "Add Barcode",
+      "generateMatrix": "Generate Matrix",
+      "exportCatalog": "Export Catalog",
+      "bulkImport": "Bulk Import"
+    },
+    "variants": {
+      "title": "Variants Matrix",
+      "attributes": "Product Attributes",
+      "addAttribute": "New Attribute",
+      "generateCombinations": "Generate Combinations",
+      "suggestedSku": "Suggested SKU"
+    },
+    "uom": {
+      "baseUnit": "Base Stocking Unit",
+      "packagingConversions": "Packaging Unit Conversions",
+      "conversionFactor": "Exact Conversion Factor",
+      "addConversion": "Add Conversion Ratio"
+    },
+    "storage": {
+      "coldChain": "Cold Chain / Refrigerated",
+      "tempRange": "Temperature Range",
+      "fragile": "Fragile / Careful Handling",
+      "trackExpiration": "Track Expiration Dates",
+      "trackBatchLot": "Track Batch / Lot Numbers",
+      "trackSerialNumber": "Track Serial Numbers"
+    },
+    "importExport": {
+      "title": "Bulk Catalog Operations",
+      "dryRun": "Dry-Run Pre-Flight Validation",
+      "commit": "Commit Import",
+      "exportCsv": "Export to CSV"
     }
   }
 }

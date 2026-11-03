@@ -30,6 +30,7 @@ describe('Foundation: Organization & Branches (User Story 1)', () => {
     const testBranches = await prisma.branch.findMany({ where: { companyId } })
     const branchIds = testBranches.map((b) => b.id)
     if (branchIds.length > 0) {
+      await prisma.employee.deleteMany({ where: { primaryBranchId: { in: branchIds } } })
       await prisma.department.deleteMany({ where: { branchId: { in: branchIds } } })
       await prisma.branchAddress.deleteMany({ where: { branchId: { in: branchIds } } })
       await prisma.warehouse.deleteMany({ where: { branchId: { in: branchIds } } })
