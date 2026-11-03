@@ -1,6 +1,7 @@
 import { createRouter } from '@tanstack/react-router'
 import { QueryClient } from '@tanstack/react-query'
 import { routeTree } from './routeTree.gen'
+import { NotFoundPage } from './components/common/NotFoundPage'
 
 export function getRouter() {
   const queryClient = new QueryClient({
@@ -19,6 +20,7 @@ export function getRouter() {
     },
     defaultPreload: 'intent',
     scrollRestoration: true,
+    defaultNotFoundComponent: NotFoundPage,
   })
 
   return router

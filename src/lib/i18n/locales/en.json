@@ -114,5 +114,13 @@
     "viewProfile": "Account: View Profile details",
     "systemSettings": "Account: Open Settings",
     "signOut": "Session: Sign out of workstation"
+  },
+  "error": {
+    "notFound": "Page Not Found",
+    "notFoundTitle": "404 - Page Not Found",
+    "notFoundDescription": "The requested route or resource could not be found or has been relocated within the workspace.",
+    "returnHome": "Back to Dashboard",
+    "goBack": "Go Back",
+    "openSearch": "Search Pages (Ctrl+K)"
   }
 }

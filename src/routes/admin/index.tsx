@@ -68,7 +68,7 @@ export const Route = createFileRoute('/admin/')({
   component: AdminDashboardPage,
 })
 
-export function AdminDashboardPage() {
+function AdminDashboardPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { isAuthenticated, isHydrated, isLoading: isAuthLoading } = useAuth()

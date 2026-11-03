@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { NotFoundPage } from '@/components/common/NotFoundPage'
 import { useUIStore } from '@/stores/ui.store'
 import { useLanguage } from '@/lib/i18n/useLanguage'
 import '@/lib/i18n'
@@ -35,6 +36,7 @@ export const Route = createRootRouteWithContext<{
     ],
   }),
   component: RootComponent,
+  notFoundComponent: NotFoundPage,
 })
 
 function RootComponent() {
