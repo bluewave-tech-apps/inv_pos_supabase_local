@@ -95,3 +95,4 @@ export const getPendingApprovalsServerFn = createServerFn({ method: 'GET' })
   .handler(async (): Promise<StoreWarehouseAssignmentDTO[]> => {
     return StoreWarehousesService.getPendingApprovals()
   })
+

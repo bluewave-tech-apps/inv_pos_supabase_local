@@ -158,3 +158,4 @@ export const StoreStatusDialog: React.FC<StoreStatusDialogProps> = ({
     </div>
   )
 }
+

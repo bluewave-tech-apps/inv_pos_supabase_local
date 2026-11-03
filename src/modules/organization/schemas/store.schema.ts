@@ -49,3 +49,4 @@ export const StoreStatusSchema = z.object({
   isActive: z.boolean(),
   reason: z.string().min(5, 'Reason is required for status changes').max(500),
 })
+

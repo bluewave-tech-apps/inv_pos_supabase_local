@@ -49,3 +49,4 @@ export const useStoreFilterStore = create<StoreFilterState>((set) => ({
   setSorting: (sortBy, sortOrder) => set({ sortBy, sortOrder, page: 1 }),
   resetFilters: () => set(initialState),
 }))
+

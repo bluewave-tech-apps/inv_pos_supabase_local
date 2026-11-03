@@ -63,3 +63,4 @@ export const listWarehouseServicesServerFn = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<WarehouseServiceBranchDTO[]> => {
     return WarehouseServiceBranchesService.listServices(data)
   })
+

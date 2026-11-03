@@ -36,3 +36,4 @@ export interface ReviewWarehouseServiceInput {
   action: 'APPROVE' | 'REJECT'
   rejectionReason?: string
 }
+

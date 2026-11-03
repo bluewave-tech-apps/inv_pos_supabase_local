@@ -388,3 +388,4 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
     </div>
   )
 }
+

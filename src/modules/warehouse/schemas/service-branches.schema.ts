@@ -15,3 +15,4 @@ export const ReviewWarehouseServiceSchema = z.object({
   action: z.enum(['APPROVE', 'REJECT']),
   rejectionReason: z.string().max(500).optional(),
 })
+

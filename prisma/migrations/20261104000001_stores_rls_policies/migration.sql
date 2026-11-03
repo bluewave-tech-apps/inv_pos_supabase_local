@@ -93,3 +93,4 @@ CREATE POLICY "wsb_modify_scoped" ON public.warehouse_service_branches
     WITH CHECK (
         public.has_permission('organization.warehouse.manage_service_branches', branch_id, warehouse_id)
     );
+

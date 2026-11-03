@@ -205,3 +205,4 @@ describe('Default Operational Source Governance (User Story 3)', () => {
     expect(sellable[1].isDefaultSalesSource).toBe(false)
   })
 })
+
