@@ -1,10 +1,11 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import {
   loginSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
   acceptInvitationSchema,
 } from '@/modules/auth/schemas/auth.schema'
+import { useAuthStore } from '@/modules/auth/hooks/useAuth'
 
 describe('Auth Validation Schemas', () => {
   describe('loginSchema', () => {
@@ -96,6 +97,52 @@ describe('Auth Validation Schemas', () => {
         confirmPassword: 'DifferentPassword123!',
       })
       expect(result.success).toBe(false)
+    })
+  })
+
+  describe('useAuthStore Persistence & Session', () => {
+    beforeEach(() => {
+      useAuthStore.getState().clearSession()
+    })
+
+    it('should set session and mark authenticated', () => {
+      useAuthStore.getState().setSession(
+        { id: 'usr-123', email: 'admin@apex.local' },
+        {
+          id: '1',
+          employeeNumber: 'EMP-001',
+          firstName: 'System',
+          lastName: 'Admin',
+          fullName: 'System Admin',
+          email: 'admin@apex.local',
+          jobTitle: 'Admin',
+          departmentId: null,
+          departmentName: null,
+          primaryBranchId: '1',
+          primaryBranchName: 'Cairo HQ',
+          status: 'ACTIVE',
+          isPasswordChanged: true,
+        }
+      )
+
+      const state = useAuthStore.getState()
+      expect(state.isAuthenticated).toBe(true)
+      expect(state.user?.email).toBe('admin@apex.local')
+      expect(state.employeeProfile?.employeeNumber).toBe('EMP-001')
+    })
+
+    it('should clear session and reset authenticated state to false', () => {
+      useAuthStore.getState().setSession(
+        { id: 'usr-123', email: 'admin@apex.local' },
+        null
+      )
+      expect(useAuthStore.getState().isAuthenticated).toBe(true)
+
+      useAuthStore.getState().clearSession()
+      const state = useAuthStore.getState()
+      expect(state.isAuthenticated).toBe(false)
+      expect(state.user).toBeNull()
+      expect(state.employeeProfile).toBeNull()
     })
   })
 })

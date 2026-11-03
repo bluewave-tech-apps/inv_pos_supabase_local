@@ -156,4 +156,31 @@ describe('Foundation: Organization & Branches (User Story 1)', () => {
     const primaryAct = activities.find((a) => a.isPrimary)
     expect(primaryAct?.businessActivityId).toBe(retail.id)
   })
+
+  it('should list all companies with their business activities and branch counts', async () => {
+    const list = await OrganizationService.listCompanies()
+    expect(list.length).toBeGreaterThan(0)
+    const found = list.find((c) => c.code === 'TEST-ORG-CO')
+    expect(found).toBeDefined()
+    expect(found?.businessActivities.length).toBeGreaterThan(0)
+    expect(typeof found?.branchesCount).toBe('number')
+  })
+
+  it('should retrieve related users for a company with pagination and filters', async () => {
+    // Fetch enterprise company or test company
+    const companies = await OrganizationService.listCompanies()
+    const targetCompany = companies[0]
+
+    const result = await OrganizationService.getCompanyRelatedUsers({
+      companyId: targetCompany.id,
+      limit: 10,
+      offset: 0,
+    })
+
+    expect(result).toBeDefined()
+    expect(Array.isArray(result.users)).toBe(true)
+    expect(typeof result.total).toBe('number')
+    expect(result.limit).toBe(10)
+    expect(result.page).toBe(1)
+  })
 })

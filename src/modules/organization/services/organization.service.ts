@@ -358,5 +358,161 @@ export class OrganizationService {
       isPrimary: ca.isPrimary,
     }))
   }
+
+  /**
+   * List all companies with business activities, country, currency, and branch counts
+   */
+  static async listCompanies() {
+    const companies = await prisma.company.findMany({
+      orderBy: { legalName: 'asc' },
+      include: {
+        country: true,
+        defaultCurrency: true,
+        companyBusinessActivities: {
+          include: { businessActivity: true },
+          orderBy: { isPrimary: 'desc' },
+        },
+        _count: { select: { branches: true } },
+      },
+    })
+
+    return companies.map((c) => ({
+      id: c.id.toString(),
+      code: c.code,
+      legalName: c.legalName,
+      commercialName: c.commercialName,
+      taxNumber: c.taxNumber,
+      registrationNumber: c.registrationNumber,
+      countryId: c.countryId,
+      country: c.country,
+      defaultCurrencyId: c.defaultCurrencyId,
+      defaultCurrency: c.defaultCurrency,
+      email: c.email,
+      phone: c.phone,
+      website: c.website,
+      isActive: c.isActive,
+      branchesCount: c._count.branches,
+      businessActivities: c.companyBusinessActivities.map((ca) => ({
+        companyId: ca.companyId.toString(),
+        businessActivityId: ca.businessActivityId,
+        isPrimary: ca.isPrimary,
+        createdAt: ca.createdAt.toISOString(),
+        businessActivity: {
+          id: ca.businessActivity.id,
+          code: ca.businessActivity.code,
+          name: ca.businessActivity.name,
+          description: ca.businessActivity.description,
+          isActive: ca.businessActivity.isActive,
+        },
+      })),
+      createdAt: c.createdAt.toISOString(),
+      updatedAt: c.updatedAt.toISOString(),
+    }))
+  }
+
+  /**
+   * List employees/users related to a company via primary branch
+   */
+  static async getCompanyRelatedUsers(params: {
+    companyId: string | bigint
+    search?: string
+    status?: string
+    branchId?: string
+    departmentId?: string
+    limit?: number
+    offset?: number
+  }) {
+    const compId = BigInt(params.companyId)
+    const limit = params.limit ?? 10
+    const offset = params.offset ?? 0
+
+    const where: any = {
+      primaryBranch: {
+        companyId: compId,
+      },
+    }
+
+    if (params.status && params.status !== 'ALL') {
+      where.status = params.status
+    }
+
+    if (params.branchId && params.branchId !== 'ALL') {
+      where.primaryBranchId = BigInt(params.branchId)
+    }
+
+    if (params.departmentId && params.departmentId !== 'ALL') {
+      where.departmentId = BigInt(params.departmentId)
+    }
+
+    if (params.search && params.search.trim()) {
+      const q = params.search.trim()
+      where.OR = [
+        { firstName: { contains: q, mode: 'insensitive' } },
+        { lastName: { contains: q, mode: 'insensitive' } },
+        { email: { contains: q, mode: 'insensitive' } },
+        { employeeNumber: { contains: q, mode: 'insensitive' } },
+        { jobTitle: { contains: q, mode: 'insensitive' } },
+      ]
+    }
+
+    const [total, rows] = await Promise.all([
+      prisma.employee.count({ where }),
+      prisma.employee.findMany({
+        where,
+        take: limit,
+        skip: offset,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          department: { select: { id: true, code: true, name: true } },
+          primaryBranch: { select: { id: true, branchCode: true, name: true } },
+          roleAssignments: {
+            where: { status: 'ACTIVE' },
+            include: {
+              role: { select: { id: true, key: true, name: true } },
+            },
+          },
+        },
+      }),
+    ])
+
+    const users = rows.map((emp) => ({
+      id: emp.id.toString(),
+      authUserId: emp.authUserId,
+      employeeNumber: emp.employeeNumber,
+      firstName: emp.firstName,
+      lastName: emp.lastName,
+      fullName: `${emp.firstName} ${emp.lastName}`.trim(),
+      email: emp.email,
+      phone: emp.phone,
+      jobTitle: emp.jobTitle,
+      departmentId: emp.departmentId ? emp.departmentId.toString() : null,
+      departmentName: emp.department?.name ?? null,
+      departmentCode: emp.department?.code ?? null,
+      primaryBranchId: emp.primaryBranchId.toString(),
+      primaryBranchName: emp.primaryBranch?.name ?? 'Branch',
+      primaryBranchCode: emp.primaryBranch?.branchCode ?? '',
+      status: emp.status,
+      isPasswordChanged: emp.isPasswordChanged,
+      isAuthLinked: !!emp.authUserId,
+      roles: emp.roleAssignments.map((ra) => ({
+        id: ra.role.id,
+        key: ra.role.key,
+        name: ra.role.name,
+      })),
+      invitedAt: emp.invitedAt ? emp.invitedAt.toISOString() : null,
+      joinedAt: emp.joinedAt ? emp.joinedAt.toISOString() : null,
+      createdAt: emp.createdAt.toISOString(),
+      updatedAt: emp.updatedAt.toISOString(),
+    }))
+
+    return {
+      users,
+      total,
+      limit,
+      offset,
+      page: Math.floor(offset / limit) + 1,
+      totalPages: Math.ceil(total / limit) || 1,
+    }
+  }
 }
 

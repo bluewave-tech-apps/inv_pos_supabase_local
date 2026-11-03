@@ -131,6 +131,8 @@ export function AppNavbar({
       <header className="sticky top-0 z-40 flex h-14 w-full items-center justify-between border-b border-slate-200 dark:border-[#222d42] bg-white/95 dark:bg-[#0f1420]/95 px-4 backdrop-blur-md transition-colors duration-200 sm:px-6">
         {/* Left Side: Sidebar triggers & Breadcrumb */}
         <div className="flex items-center gap-3">
+          {isAuthenticated && (
+            <>
           {/* Mobile hamburger trigger */}
           <Button
             variant="ghost"
@@ -163,6 +165,8 @@ export function AppNavbar({
               {isSidebarCollapsed ? t('navbar.toggleSidebar') : t('navbar.toggleSidebar')}
             </TooltipContent>
           </Tooltip>
+            </>
+          )}
 
           {/* Page section indicator */}
           <div className="flex items-center gap-2">
@@ -374,84 +378,96 @@ export function AppNavbar({
             </DropdownMenuContent>
           </DropdownMenu>
 
-          {/* User Avatar Dropdown */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className="flex items-center gap-2 rounded-full p-0.5 outline-none ring-offset-background transition-all hover:ring-2 hover:ring-amber-400/50 focus-visible:ring-2 focus-visible:ring-amber-400"
-                aria-label="User Account Menu"
-              >
-                <div className="relative">
-                  <Avatar className="h-8 w-8 cursor-pointer border border-amber-500/40 dark:border-amber-400/40">
-                    <AvatarFallback className="bg-amber-500/10 dark:bg-amber-400/10 text-amber-600 dark:text-amber-400 text-xs font-bold font-mono">
-                      {employeeProfile
-                        ? `${employeeProfile.firstName[0] || ''}${employeeProfile.lastName[0] || ''}`.toUpperCase()
-                        : (user?.email?.slice(0, 2).toUpperCase() || 'OP')}
-                    </AvatarFallback>
-                  </Avatar>
-                  <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0f1420]" />
-                </div>
-              </button>
-            </DropdownMenuTrigger>
+          {/* User Avatar Dropdown or Sign In */}
+          {isAuthenticated ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="flex items-center gap-2 rounded-full p-0.5 outline-none ring-offset-background transition-all hover:ring-2 hover:ring-amber-400/50 focus-visible:ring-2 focus-visible:ring-amber-400"
+                  aria-label="User Account Menu"
+                >
+                  <div className="relative">
+                    <Avatar className="h-8 w-8 cursor-pointer border border-amber-500/40 dark:border-amber-400/40">
+                      <AvatarFallback className="bg-amber-500/10 dark:bg-amber-400/10 text-amber-600 dark:text-amber-400 text-xs font-bold font-mono">
+                        {employeeProfile
+                          ? `${employeeProfile.firstName[0] || ''}${employeeProfile.lastName[0] || ''}`.toUpperCase()
+                          : (user?.email?.slice(0, 2).toUpperCase() || 'OP')}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0f1420]" />
+                  </div>
+                </button>
+              </DropdownMenuTrigger>
 
-            <DropdownMenuContent align="end" className="w-56 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#0f1420]">
-              {/* Profile Details Header */}
-              <div className="flex flex-col space-y-1 p-2">
-                <p className="text-xs font-semibold leading-none text-slate-900 dark:text-white">
-                  {employeeProfile?.fullName || user?.email?.split('@')[0] || t('user.name')}
-                </p>
-                <p className="font-mono text-[10px] leading-none text-slate-500 dark:text-slate-400">
-                  {employeeProfile?.email || user?.email || t('user.email')}
-                </p>
-                <div className="pt-1 flex items-center gap-1.5 flex-wrap">
-                  {employeeProfile?.primaryBranchName && (
-                    <span className="inline-block rounded bg-blue-500/10 border border-blue-500/30 px-1.5 py-0.5 font-mono text-[9px] font-medium text-blue-400">
-                      {employeeProfile.primaryBranchName}
+              <DropdownMenuContent align="end" className="w-56 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#0f1420]">
+                {/* Profile Details Header */}
+                <div className="flex flex-col space-y-1 p-2">
+                  <p className="text-xs font-semibold leading-none text-slate-900 dark:text-white">
+                    {employeeProfile?.fullName || user?.email?.split('@')[0] || t('user.name')}
+                  </p>
+                  <p className="font-mono text-[10px] leading-none text-slate-500 dark:text-slate-400">
+                    {employeeProfile?.email || user?.email || t('user.email')}
+                  </p>
+                  <div className="pt-1 flex items-center gap-1.5 flex-wrap">
+                    {employeeProfile?.primaryBranchName && (
+                      <span className="inline-block rounded bg-blue-500/10 border border-blue-500/30 px-1.5 py-0.5 font-mono text-[9px] font-medium text-blue-400">
+                        {employeeProfile.primaryBranchName}
+                      </span>
+                    )}
+                    <span className="inline-block rounded bg-amber-500/10 dark:bg-amber-400/10 border border-amber-500/30 dark:border-amber-400/30 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-700 dark:text-amber-400 tracking-wider">
+                      {employeeProfile?.jobTitle || (isAuthenticated ? 'AUTHENTICATED' : t('user.role'))}
                     </span>
-                  )}
-                  <span className="inline-block rounded bg-amber-500/10 dark:bg-amber-400/10 border border-amber-500/30 dark:border-amber-400/30 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-700 dark:text-amber-400 tracking-wider">
-                    {employeeProfile?.jobTitle || (isAuthenticated ? 'AUTHENTICATED' : t('user.role'))}
-                  </span>
+                  </div>
                 </div>
-              </div>
 
-              <DropdownMenuSeparator />
+                <DropdownMenuSeparator />
 
-              <DropdownMenuItem onClick={() => navigate({ to: '/admin' })}>
-                <User className="mr-2 h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
-                <span>{t('user.profile')}</span>
-              </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate({ to: '/admin' })}>
+                  <User className="mr-2 h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
+                  <span>{t('user.profile')}</span>
+                </DropdownMenuItem>
 
-              <DropdownMenuItem onClick={() => navigate({ to: '/admin' })}>
-                <Settings className="mr-2 h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
-                <span>{t('user.settings')}</span>
-              </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate({ to: '/admin' })}>
+                  <Settings className="mr-2 h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
+                  <span>{t('user.settings')}</span>
+                </DropdownMenuItem>
 
-              <DropdownMenuItem onClick={toggleFullscreen}>
-                {isFullscreen ? (
-                  <Minimize className="mr-2 h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
-                ) : (
-                  <Maximize className="mr-2 h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
-                )}
-                <span>{isFullscreen ? t('navbar.exitFullscreen') : t('navbar.fullscreen')}</span>
-              </DropdownMenuItem>
+                <DropdownMenuItem onClick={toggleFullscreen}>
+                  {isFullscreen ? (
+                    <Minimize className="mr-2 h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
+                  ) : (
+                    <Maximize className="mr-2 h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
+                  )}
+                  <span>{isFullscreen ? t('navbar.exitFullscreen') : t('navbar.fullscreen')}</span>
+                </DropdownMenuItem>
 
-              <DropdownMenuSeparator />
+                <DropdownMenuSeparator />
 
-              <DropdownMenuItem
-                destructive
-                onClick={async () => {
-                  await logout()
-                  navigate({ to: '/auth/login' })
-                }}
-                className="cursor-pointer"
-              >
-                <LogOut className="mr-2 h-3.5 w-3.5" />
-                <span>{t('navbar.signOut')}</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                <DropdownMenuItem
+                  destructive
+                  onClick={async () => {
+                    await logout()
+                    navigate({ to: '/auth/login' })
+                  }}
+                  className="cursor-pointer"
+                >
+                  <LogOut className="mr-2 h-3.5 w-3.5" />
+                  <span>{t('navbar.signOut')}</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate({ to: '/auth/login' })}
+              className="h-8 gap-1.5 border-amber-500/40 text-xs font-semibold text-amber-600 hover:bg-amber-500/10 dark:text-amber-400 dark:hover:bg-amber-400/10"
+            >
+              <User className="h-3.5 w-3.5" />
+              <span>{t('auth.login', 'Sign In')}</span>
+            </Button>
+          )}
         </div>
       </header>
     </TooltipProvider>

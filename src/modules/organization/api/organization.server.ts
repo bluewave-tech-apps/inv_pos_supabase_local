@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start'
+import { z } from 'zod'
 import { OrganizationService } from '../services/organization.service'
 import {
   upsertCompanySchema,
@@ -89,5 +90,28 @@ export const listCompanyActivitiesServerFn = createServerFn({ method: 'GET' })
   .validator((companyId: unknown) => String(companyId))
   .handler(async ({ data }) => {
     return OrganizationService.listCompanyActivities(data)
+  })
+
+export const listCompaniesServerFn = createServerFn({ method: 'GET' })
+  .handler(async () => {
+    return OrganizationService.listCompanies()
+  })
+
+export const getCompanyRelatedUsersServerFn = createServerFn({ method: 'GET' })
+  .validator((data: unknown) =>
+    z
+      .object({
+        companyId: z.string(),
+        search: z.string().optional(),
+        status: z.string().optional(),
+        branchId: z.string().optional(),
+        departmentId: z.string().optional(),
+        limit: z.number().optional().default(10),
+        offset: z.number().optional().default(0),
+      })
+      .parse(data)
+  )
+  .handler(async ({ data }) => {
+    return OrganizationService.getCompanyRelatedUsers(data)
   })
 

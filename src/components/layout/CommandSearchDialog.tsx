@@ -42,6 +42,7 @@ import {
 } from '@/components/ui/command'
 import { useTheme, type ThemeMode } from '@/lib/theme/useTheme'
 import { useLanguage } from '@/lib/i18n/useLanguage'
+import { useAuth } from '@/modules/auth/hooks/useAuth'
 
 interface CommandSearchDialogProps {
   open: boolean
@@ -53,6 +54,7 @@ export function CommandSearchDialog({ open, onOpenChange }: CommandSearchDialogP
   const navigate = useNavigate()
   const { setTheme } = useTheme()
   const { changeLanguage, language } = useLanguage()
+  const { logout } = useAuth()
   const { profile } = useAuthorization()
   const isSuperAdmin =
     profile?.effectivePermissions?.includes('*') ||
@@ -96,8 +98,9 @@ export function CommandSearchDialog({ open, onOpenChange }: CommandSearchDialogP
     onOpenChange(false)
   }
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
     onOpenChange(false)
+    await logout()
     navigate({ to: '/auth/login' })
   }
 
