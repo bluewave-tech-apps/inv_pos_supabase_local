@@ -1,0 +1,60 @@
+{
+  "title": "سجل المتاجر ومنافذ البيع",
+  "subtitle": "إنشاء منافذ البيع الفعلية والرقمية، ونقاط البيع، وتعيين قنوات التوريد متعددة المستودعات",
+  "newStore": "إنشاء متجر جديد",
+  "editStore": "تعديل المتجر",
+  "searchPlaceholder": "البحث بالاسم أو كود المتجر...",
+  "status": {
+    "active": "نشط",
+    "inactive": "غير نشط",
+    "pending": "قيد المراجعة",
+    "approved": "معتمد",
+    "rejected": "مرفوض"
+  },
+  "types": {
+    "retail": "متجر تجزئة",
+    "online": "منفذ إلكتروني",
+    "wholesale": "مركز بيع بالجملة"
+  },
+  "fields": {
+    "storeCode": "كود المتجر",
+    "storeName": "اسم المتجر",
+    "storeType": "تصنيف المتجر",
+    "branch": "الفرع التشغيلي",
+    "currency": "العملة الأساسية",
+    "phone": "رقم الهاتف",
+    "email": "البريد الإلكتروني",
+    "description": "الوصف",
+    "allowPosSales": "مبيعات نقاط البيع (POS)",
+    "allowOnlineOrders": "استقبال طلبات الأونلاين",
+    "allowReturns": "استلام مرتجعات العملاء",
+    "allowNegativeStock": "السماح بالرصيد السالب",
+    "isDefault": "المتجر الافتراضي للفرع"
+  },
+  "routing": {
+    "matrixTitle": "مصفوفة توجيه المستودعات",
+    "assignWarehouse": "ربط مستودع",
+    "defaultSources": "المصادر التشغيلية الافتراضية",
+    "defaultSales": "مستودع المبيعات الافتراضي",
+    "defaultFulfillment": "مستودع التجهيز والشحن الافتراضي",
+    "defaultReplenishment": "مستودع التزويد وإعادة الطلب الافتراضي",
+    "priority": "أولوية التوجيه",
+    "capabilities": "الصلاحيات التشغيلية",
+    "canSell": "صلاحية البيع (POS)",
+    "canFulfill": "صلاحية تجهيز الطلبات",
+    "canReplenish": "صلاحية التزويد",
+    "canReceiveReturns": "صلاحية استلام المرتجعات"
+  },
+  "approvals": {
+    "title": "صندوق اعتماد تعيينات المستودعات",
+    "approve": "اعتماد التعيين",
+    "reject": "رفض التعيين",
+    "rejectionReason": "سبب الرفض التشغيلي"
+  },
+  "audit": {
+    "title": "سجل التدقيق الأمني والعملياتي",
+    "refresh": "تحديث سجل التدقيق",
+    "viewDiff": "عرض التغييرات",
+    "hideDiff": "إخفاء التغييرات"
+  }
+}

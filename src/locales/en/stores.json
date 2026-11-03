@@ -1,0 +1,60 @@
+{
+  "title": "Store Master & Sales Outlets",
+  "subtitle": "Establish physical and digital sales outlets, POS terminals, and multi-warehouse supply channels",
+  "newStore": "Create Store",
+  "editStore": "Edit Store",
+  "searchPlaceholder": "Search by store name or code...",
+  "status": {
+    "active": "Active",
+    "inactive": "Inactive",
+    "pending": "Pending Approval",
+    "approved": "Approved",
+    "rejected": "Rejected"
+  },
+  "types": {
+    "retail": "Retail Store",
+    "online": "Online Outlet",
+    "wholesale": "Wholesale Hub"
+  },
+  "fields": {
+    "storeCode": "Store Code",
+    "storeName": "Store Name",
+    "storeType": "Store Classification",
+    "branch": "Operating Branch",
+    "currency": "Default Currency",
+    "phone": "Phone Number",
+    "email": "Email Address",
+    "description": "Description",
+    "allowPosSales": "POS Checkout Sales",
+    "allowOnlineOrders": "Online Order Routing",
+    "allowReturns": "Customer Return Intake",
+    "allowNegativeStock": "Allow Negative Inventory",
+    "isDefault": "Branch Default Outlet"
+  },
+  "routing": {
+    "matrixTitle": "Warehouse Routing Matrix",
+    "assignWarehouse": "Assign Warehouse",
+    "defaultSources": "Default Operational Sources",
+    "defaultSales": "Default Sales Source",
+    "defaultFulfillment": "Default Fulfillment Source",
+    "defaultReplenishment": "Default Replenishment Source",
+    "priority": "Priority Rank",
+    "capabilities": "Operational Capabilities",
+    "canSell": "Can Sell (POS)",
+    "canFulfill": "Can Fulfill Orders",
+    "canReplenish": "Can Replenish Stock",
+    "canReceiveReturns": "Can Receive Returns"
+  },
+  "approvals": {
+    "title": "Assignment Approval Inbox",
+    "approve": "Approve Assignment",
+    "reject": "Deny Assignment",
+    "rejectionReason": "Rejection Rationale"
+  },
+  "audit": {
+    "title": "Operational & Security Audit Trail",
+    "refresh": "Refresh Audit Trail",
+    "viewDiff": "View Diff",
+    "hideDiff": "Hide Diff"
+  }
+}

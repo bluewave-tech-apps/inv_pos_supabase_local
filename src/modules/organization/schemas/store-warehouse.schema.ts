@@ -1,0 +1,73 @@
+/**
+ * Store-Warehouse Assignment Zod Validation Schemas
+ * Feature: 005-store-warehouse-assignment
+ */
+
+import { z } from 'zod'
+
+export const AssignmentApprovalStatusSchema = z.enum(['PENDING', 'APPROVED', 'REJECTED'])
+
+export const AssignWarehouseSchema = z
+  .object({
+    storeId: z.string().uuid(),
+    warehouseId: z.string().min(1, 'Warehouse ID is required'),
+    canSell: z.boolean().default(true),
+    canFulfill: z.boolean().default(true),
+    canReplenish: z.boolean().default(true),
+    canReceiveReturns: z.boolean().default(true),
+    priority: z.coerce.number().int().min(1, 'Priority must be a positive integer').default(1),
+    effectiveFrom: z.string().datetime().optional(),
+    effectiveTo: z.string().datetime().nullable().optional(),
+    isDefaultSalesSource: z.boolean().default(false),
+    isDefaultFulfillmentSource: z.boolean().default(false),
+    isDefaultReplenishmentSource: z.boolean().default(false),
+  })
+  .refine(
+    (data) => {
+      if (data.effectiveFrom && data.effectiveTo) {
+        return new Date(data.effectiveTo) >= new Date(data.effectiveFrom)
+      }
+      return true
+    },
+    {
+      message: 'Effective end date cannot precede effective start date',
+      path: ['effectiveTo'],
+    }
+  )
+
+export const UpdateAssignmentCapabilitiesSchema = z
+  .object({
+    canSell: z.boolean().optional(),
+    canFulfill: z.boolean().optional(),
+    canReplenish: z.boolean().optional(),
+    canReceiveReturns: z.boolean().optional(),
+    priority: z.coerce.number().int().min(1).optional(),
+    effectiveFrom: z.string().datetime().optional(),
+    effectiveTo: z.string().datetime().nullable().optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine(
+    (data) => {
+      if (data.effectiveFrom && data.effectiveTo) {
+        return new Date(data.effectiveTo) >= new Date(data.effectiveFrom)
+      }
+      return true
+    },
+    {
+      message: 'Effective end date cannot precede effective start date',
+      path: ['effectiveTo'],
+    }
+  )
+
+export const SetDefaultSourcesSchema = z.object({
+  storeId: z.string().uuid(),
+  defaultSalesWarehouseId: z.string().optional(),
+  defaultFulfillmentWarehouseId: z.string().optional(),
+  defaultReplenishmentWarehouseId: z.string().optional(),
+})
+
+export const ReviewAssignmentSchema = z.object({
+  assignmentId: z.string().uuid(),
+  action: z.enum(['APPROVE', 'REJECT']),
+  rejectionReason: z.string().max(500).optional(),
+})

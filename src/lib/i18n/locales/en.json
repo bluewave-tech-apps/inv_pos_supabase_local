@@ -72,7 +72,10 @@
     "lookupsTaxJurisdictions": "Tax Jurisdictions",
     "lookupsTaxes": "Statutory Taxes",
     "lookupsTaxRates": "Tax Rates",
-    "products": "Product Catalog"
+    "products": "Product Catalog",
+    "lookupsStores": "Stores & Outlets",
+    "lookupsStoreApprovals": "Store Assignment Approvals",
+    "lookupsWarehouseServices": "Central Warehouse Services"
   },
   "navbar": {
     "search": "Search",

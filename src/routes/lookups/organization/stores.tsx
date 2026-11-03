@@ -1,0 +1,205 @@
+/**
+ * Stores Directory Route
+ * Feature: 005-store-warehouse-assignment
+ */
+
+import React, { useState, useEffect } from 'react'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { Store, Plus, Warehouse, ShieldAlert, ArrowLeft } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
+import { useStoreFilterStore } from '@/modules/organization/stores/store-filter.store'
+import {
+  useStores,
+  useCreateStore,
+  useUpdateStore,
+  useUpdateStoreStatus,
+} from '@/modules/organization/hooks/useStores'
+import { StoreListTable } from '@/modules/organization/components/StoreListTable'
+import { StoreFormDialog } from '@/modules/organization/components/StoreFormDialog'
+import { StoreStatusDialog } from '@/modules/organization/components/StoreStatusDialog'
+import { listBranchesServerFn } from '@/modules/organization/api/organization.server'
+import { listCurrenciesServerFn } from '@/modules/finance/api/currency.server'
+import type { CreateStoreInput, StoreSummaryDTO } from '@/modules/organization/types/store.types'
+
+export const Route = createFileRoute('/lookups/organization/stores')({
+  component: StoresPage,
+})
+
+function StoresPage() {
+  const navigate = useNavigate()
+  const filter = useStoreFilterStore()
+  const { data: storesData, isLoading } = useStores({
+    search: filter.search,
+    branchId: filter.branchId,
+    storeType: filter.storeType || undefined,
+    isActive: filter.isActive,
+    page: filter.page,
+    pageSize: filter.pageSize,
+    sortBy: filter.sortBy,
+    sortOrder: filter.sortOrder,
+  })
+
+  const [branches, setBranches] = useState<Array<{ id: string; branchCode: string; name: string }>>([])
+  const [currencies, setCurrencies] = useState<Array<{ id: number; code: string; name: string }>>([])
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [editingStore, setEditingStore] = useState<StoreSummaryDTO | null>(null)
+  const [statusDialogStore, setStatusDialogStore] = useState<StoreSummaryDTO | null>(null)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  const createStoreMutation = useCreateStore()
+  const updateStoreMutation = useUpdateStore()
+  const updateStatusMutation = useUpdateStoreStatus()
+
+  useEffect(() => {
+    // Load active branches & currencies for filter and form selects
+    listBranchesServerFn().then((res) => {
+      if (Array.isArray(res)) {
+        setBranches(res.map((b: any) => ({ id: b.id.toString(), branchCode: b.branchCode, name: b.name })))
+      }
+    }).catch(() => {})
+
+    listCurrenciesServerFn().then((res) => {
+      if (Array.isArray(res)) {
+        setCurrencies(res.map((c: any) => ({ id: c.id, code: c.code, name: c.name })))
+      }
+    }).catch(() => {})
+  }, [])
+
+  const handleCreateNew = () => {
+    setEditingStore(null)
+    setErrorMessage(null)
+    setIsDialogOpen(true)
+  }
+
+  const handleEdit = (store: StoreSummaryDTO) => {
+    setEditingStore(store)
+    setErrorMessage(null)
+    setIsDialogOpen(true)
+  }
+
+  const handleViewDetails = (store: StoreSummaryDTO) => {
+    navigate({
+      to: '/lookups/organization/stores/$storeId',
+      params: { storeId: store.id },
+    })
+  }
+
+  const handleToggleStatus = (store: StoreSummaryDTO) => {
+    setErrorMessage(null)
+    setStatusDialogStore(store)
+  }
+
+  const handleConfirmStatusChange = async (status: { isActive: boolean; reason: string }) => {
+    if (!statusDialogStore) return
+    try {
+      await updateStatusMutation.mutateAsync({
+        id: statusDialogStore.id,
+        status,
+      })
+      setStatusDialogStore(null)
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Failed to update store status')
+      throw err
+    }
+  }
+
+  const handleFormSubmit = async (values: CreateStoreInput) => {
+    setErrorMessage(null)
+    try {
+      if (editingStore) {
+        await updateStoreMutation.mutateAsync({
+          id: editingStore.id,
+          data: values,
+        })
+      } else {
+        await createStoreMutation.mutateAsync(values)
+      }
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Operation failed')
+      throw err
+    }
+  }
+
+  return (
+    <div className="space-y-6 p-6 max-w-7xl mx-auto">
+      {/* Top Header */}
+      <LookupPageHeader
+        title="Store Master & Sales Locations"
+        description="Establish physical and digital sales outlets, POS terminals, and multi-warehouse supply channels."
+        breadcrumbs={[
+          { label: 'Lookups', href: '/lookups' },
+          { label: 'Organization', href: '/lookups' },
+          { label: 'Stores' },
+        ]}
+      />
+
+      {/* Global Alert Bar if error */}
+      {errorMessage && (
+        <div className="p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-lg flex items-center justify-between text-xs text-red-700 dark:text-red-300">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="h-4 w-4 text-red-500" />
+            <span>{errorMessage}</span>
+          </div>
+          <button onClick={() => setErrorMessage(null)} className="text-zinc-400 hover:text-zinc-600">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Main Action Bar */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate({ to: '/lookups/organization/stores/approvals' })}
+            className="text-xs text-zinc-700 dark:text-zinc-300"
+          >
+            <Warehouse className="h-3.5 w-3.5 mr-1 text-purple-600" />
+            Warehouse Approvals Inbox
+          </Button>
+        </div>
+
+        <Button onClick={handleCreateNew} size="sm" className="gap-1.5 shadow-sm">
+          <Plus className="h-4 w-4" />
+          Create Store
+        </Button>
+      </div>
+
+      {/* Store List Table */}
+      <StoreListTable
+        stores={storesData?.items || []}
+        isLoading={isLoading}
+        total={storesData?.total || 0}
+        branches={branches}
+        onViewDetails={handleViewDetails}
+        onEditStore={handleEdit}
+        onToggleStatus={handleToggleStatus}
+      />
+
+      {/* Create / Edit Dialog */}
+      <StoreFormDialog
+        open={isDialogOpen}
+        onOpenChange={setIsDialogOpen}
+        store={editingStore}
+        branches={branches}
+        currencies={currencies}
+        onSubmit={handleFormSubmit}
+      />
+
+      {/* Activate / Deactivate Dialog */}
+      {statusDialogStore && (
+        <StoreStatusDialog
+          isOpen={Boolean(statusDialogStore)}
+          storeName={statusDialogStore.name}
+          storeCode={statusDialogStore.storeCode}
+          currentIsActive={statusDialogStore.isActive}
+          onClose={() => setStatusDialogStore(null)}
+          onConfirm={handleConfirmStatusChange}
+          isLoading={updateStatusMutation.isPending}
+        />
+      )}
+    </div>
+  )
+}

@@ -35,8 +35,15 @@ export const createCalendarEventServerFn = createServerFn({ method: 'POST' })
     return prisma.$transaction(async (tx) => {
       let store = await tx.store.findFirst()
       if (!store) {
+        const branch = await tx.branch.findFirstOrThrow()
+        const currency = await tx.currency.findFirstOrThrow()
         store = await tx.store.create({
-          data: { name: 'Operations Central', code: 'OPS-01' },
+          data: {
+            name: 'Operations Central',
+            storeCode: 'OPS-01',
+            branchId: branch.id,
+            currencyId: currency.id,
+          },
         })
       }
 

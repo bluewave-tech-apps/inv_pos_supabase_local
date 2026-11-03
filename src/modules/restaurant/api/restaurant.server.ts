@@ -71,8 +71,15 @@ export const placeOrderServerFn = createServerFn({ method: 'POST' })
     return prisma.$transaction(async (tx) => {
       let store = await tx.store.findFirst()
       if (!store) {
+        const branch = await tx.branch.findFirstOrThrow()
+        const currency = await tx.currency.findFirstOrThrow()
         store = await tx.store.create({
-          data: { name: 'Main Diner', code: 'STORE-01' },
+          data: {
+            name: 'Main Diner',
+            storeCode: 'STORE-01',
+            branchId: branch.id,
+            currencyId: currency.id,
+          },
         })
       }
 

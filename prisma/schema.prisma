@@ -61,7 +61,6 @@ model AddressType {
 
   branchAddresses    BranchAddress[]
   warehouseAddresses WarehouseAddress[]
-
   @@map("address_types")
 }
 
@@ -86,6 +85,7 @@ model Address {
   region             Region?            @relation(fields: [regionId], references: [id], onDelete: Restrict)
   branchAddresses    BranchAddress[]
   warehouseAddresses WarehouseAddress[]
+  stores             Store[]
 
   @@index([countryId, regionId])
   @@map("addresses")
@@ -191,6 +191,8 @@ model Branch {
   childBranches       Branch[]                 @relation("BranchHierarchy")
   departments         Department[]
   warehouses          Warehouse[]
+  stores              Store[]
+  warehouseServices   WarehouseServiceBranch[]
   branchAddresses     BranchAddress[]
   employees           Employee[]               @relation("EmployeePrimaryBranch")
   assignmentScopes    AssignmentScope[]
@@ -284,6 +286,7 @@ model Warehouse {
   name               String   @db.VarChar(150)
   description        String?  @db.Text
   allowNegativeStock Boolean  @default(false) @map("allow_negative_stock")
+  isCentral          Boolean  @default(false) @map("is_central")
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -294,11 +297,14 @@ model Warehouse {
   locations           WarehouseLocation[]
   warehouseAddresses  WarehouseAddress[]
   storageConditions   WarehouseStorageCondition[]
+  stores              StoreWarehouse[]
+  serviceBranches     WarehouseServiceBranch[]
   assignmentScopes    AssignmentScope[]
   permissionOverrides UserPermissionOverride[]
   approvalPolicies    ApprovalPolicy[]
 
   @@unique([branchId, warehouseCode])
+  @@index([isCentral])
   @@index([warehouseTypeId])
   @@index([warehouseStatusId])
   @@map("warehouses")
@@ -464,6 +470,7 @@ model Currency {
   companyDefaultCurrencies Company[]      @relation("CompanyDefaultCurrency")
   ratesFrom                CurrencyRate[] @relation("RatesFrom")
   ratesTo                  CurrencyRate[] @relation("RatesTo")
+  stores                   Store[]
 
   @@map("currencies")
 }
@@ -652,6 +659,14 @@ model Employee {
   approvalActions       ApprovalAction[]         @relation("ApprovalActorEmployee")
   auditLogsAsActor      SecurityAuditLog[]       @relation("AuditActor")
   auditLogsAsTarget     SecurityAuditLog[]       @relation("AuditTarget")
+  createdStores            Store[]                  @relation("StoreCreatedBy")
+  updatedStores            Store[]                  @relation("StoreUpdatedBy")
+  approvedStoreWarehouses  StoreWarehouse[]         @relation("StoreWarehouseApprovedBy")
+  createdStoreWarehouses   StoreWarehouse[]         @relation("StoreWarehouseCreatedBy")
+  updatedStoreWarehouses   StoreWarehouse[]         @relation("StoreWarehouseUpdatedBy")
+  approvedWarehouseServiceBranches WarehouseServiceBranch[] @relation("WsbApprovedBy")
+  createdWarehouseServiceBranches  WarehouseServiceBranch[] @relation("WsbCreatedBy")
+  updatedWarehouseServiceBranches  WarehouseServiceBranch[] @relation("WsbUpdatedBy")
 
   @@index([status, primaryBranchId])
   @@map("employees")
@@ -894,21 +909,120 @@ model SecurityAuditLog {
   @@map("security_audit_logs")
 }
 
+enum StoreType {
+  RETAIL
+  ONLINE
+  WHOLESALE
+}
+
+enum AssignmentApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 model Store {
-  id        String   @id @default(uuid())
-  name      String
-  code      String   @unique
-  address   String?
-  phone     String?
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id                  String     @id @default(uuid())
+  branchId            BigInt     @map("branch_id")
+  storeCode           String     @map("store_code") @db.VarChar(40)
+  name                String     @db.VarChar(150)
+  storeType           StoreType  @default(RETAIL) @map("store_type")
+  description         String?    @db.Text
+  addressId           BigInt?    @map("address_id")
+  phone               String?    @db.VarChar(30)
+  email               String?    @db.VarChar(150)
+  currencyId          Int        @map("currency_id") @db.SmallInt
+  allowPosSales       Boolean    @default(true) @map("allow_pos_sales")
+  allowOnlineOrders   Boolean    @default(false) @map("allow_online_orders")
+  allowReturns        Boolean    @default(true) @map("allow_returns")
+  allowNegativeStock  Boolean    @default(false) @map("allow_negative_stock")
+  isDefault           Boolean    @default(false) @map("is_default")
+  isActive            Boolean    @default(true) @map("is_active")
+  createdByEmployeeId BigInt?    @map("created_by_employee_id")
+  updatedByEmployeeId BigInt?    @map("updated_by_employee_id")
+  createdAt           DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt           DateTime?  @map("deleted_at") @db.Timestamptz(6)
 
-  tables RestaurantTable[]
-  orders Order[]
-  events CalendarEvent[]
+  branch            Branch            @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  address           Address?          @relation(fields: [addressId], references: [id], onDelete: SetNull)
+  currency          Currency          @relation(fields: [currencyId], references: [id], onDelete: Restrict)
+  createdByEmployee Employee?         @relation("StoreCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  updatedByEmployee Employee?         @relation("StoreUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+  warehouses        StoreWarehouse[]
+  tables            RestaurantTable[]
+  orders            Order[]
+  events            CalendarEvent[]
 
+  @@unique([branchId, storeCode])
+  @@index([branchId])
+  @@index([storeType])
+  @@index([isActive])
   @@map("stores")
+}
+
+model StoreWarehouse {
+  id                           String                   @id @default(uuid())
+  storeId                      String                   @map("store_id")
+  warehouseId                  BigInt                   @map("warehouse_id")
+  canSell                      Boolean                  @default(true) @map("can_sell")
+  canFulfill                   Boolean                  @default(true) @map("can_fulfill")
+  canReplenish                 Boolean                  @default(true) @map("can_replenish")
+  canReceiveReturns            Boolean                  @default(true) @map("can_receive_returns")
+  isDefaultSalesSource         Boolean                  @default(false) @map("is_default_sales_source")
+  isDefaultFulfillmentSource   Boolean                  @default(false) @map("is_default_fulfillment_source")
+  isDefaultReplenishmentSource Boolean                  @default(false) @map("is_default_replenishment_source")
+  priority                     Int                      @default(1) @db.SmallInt
+  approvalStatus               AssignmentApprovalStatus @default(PENDING) @map("approval_status")
+  approvedById                 BigInt?                  @map("approved_by_id")
+  approvedAt                   DateTime?                @map("approved_at") @db.Timestamptz(6)
+  rejectionReason              String?                  @map("rejection_reason") @db.Text
+  effectiveFrom                DateTime                 @default(now()) @map("effective_from") @db.Timestamptz(6)
+  effectiveTo                  DateTime?                @map("effective_to") @db.Timestamptz(6)
+  isActive                     Boolean                  @default(true) @map("is_active")
+  createdById                  BigInt?                  @map("created_by_id")
+  updatedById                  BigInt?                  @map("updated_by_id")
+  createdAt                    DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                    DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  store       Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  approvedBy  Employee? @relation("StoreWarehouseApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  createdBy   Employee? @relation("StoreWarehouseCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy   Employee? @relation("StoreWarehouseUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@unique([storeId, warehouseId])
+  @@index([storeId])
+  @@index([warehouseId])
+  @@index([approvalStatus])
+  @@map("store_warehouses")
+}
+
+model WarehouseServiceBranch {
+  id              String                   @id @default(uuid())
+  warehouseId     BigInt                   @map("warehouse_id")
+  branchId        BigInt                   @map("branch_id")
+  approvalStatus  AssignmentApprovalStatus @default(PENDING) @map("approval_status")
+  approvedById    BigInt?                  @map("approved_by_id")
+  approvedAt      DateTime?                @map("approved_at") @db.Timestamptz(6)
+  rejectionReason String?                  @map("rejection_reason") @db.Text
+  isActive        Boolean                  @default(true) @map("is_active")
+  createdById     BigInt?                  @map("created_by_id")
+  updatedById     BigInt?                  @map("updated_by_id")
+  createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  warehouse  Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  branch     Branch    @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  approvedBy Employee? @relation("WsbApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  createdBy  Employee? @relation("WsbCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy  Employee? @relation("WsbUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@unique([warehouseId, branchId])
+  @@index([warehouseId])
+  @@index([branchId])
+  @@index([approvalStatus])
+  @@map("warehouse_service_branches")
 }
 
 enum StockMovementType {

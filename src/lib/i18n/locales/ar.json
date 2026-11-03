@@ -72,7 +72,10 @@
     "lookupsTaxJurisdictions": "الاختصاصات الضريبية",
     "lookupsTaxes": "الضرائب النظامية",
     "lookupsTaxRates": "أسعار الضرائب",
-    "products": "دليل المنتجات"
+    "products": "دليل المنتجات",
+    "lookupsStores": "المتاجر ومنافذ البيع",
+    "lookupsStoreApprovals": "اعتماد تعيينات المتاجر",
+    "lookupsWarehouseServices": "خدمات المستودعات المركزية"
   },
   "navbar": {
     "search": "بحث",
