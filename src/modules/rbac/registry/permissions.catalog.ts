@@ -566,6 +566,53 @@ export const STANDARD_PERMISSIONS: CatalogPermission[] = [
     sensitivity: 'SENSITIVE',
   },
 
+  // --- ORGANIZATION & BRANCHES ---
+  {
+    key: 'organization.company.view',
+    moduleKey: 'organization',
+    resource: 'company',
+    action: 'view',
+    displayName: 'View Enterprise Companies',
+    description: 'View corporate enterprise entities, business activities, and profiles',
+    sensitivity: 'STANDARD',
+  },
+  {
+    key: 'organization.company.create',
+    moduleKey: 'organization',
+    resource: 'company',
+    action: 'create',
+    displayName: 'Create Enterprise Company',
+    description: 'Create new legal entities with licensed business activities',
+    sensitivity: 'CRITICAL',
+  },
+  {
+    key: 'organization.company.update',
+    moduleKey: 'organization',
+    resource: 'company',
+    action: 'update',
+    displayName: 'Update Enterprise Company',
+    description: 'Modify company legal details and active business activities',
+    sensitivity: 'ELEVATED',
+  },
+  {
+    key: 'organization.branch.view',
+    moduleKey: 'organization',
+    resource: 'branch',
+    action: 'view',
+    displayName: 'View Operating Branches',
+    description: 'Inspect operational branches, site directory, and hierarchy',
+    sensitivity: 'STANDARD',
+  },
+  {
+    key: 'organization.branch.create',
+    moduleKey: 'organization',
+    resource: 'branch',
+    action: 'create',
+    displayName: 'Create Operating Branch',
+    description: 'Establish operational sites, retail locations, and distribution hubs',
+    sensitivity: 'ELEVATED',
+  },
+
   // --- SECURITY & ACCESS CONTROL ---
   {
     key: 'security.overview.view',

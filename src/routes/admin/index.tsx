@@ -17,6 +17,7 @@ import {
   Ban,
   Star,
   ChevronDown,
+  Plus,
 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -47,13 +48,19 @@ import {
 } from '@/components/ui/dialog'
 import AirtableBadge from '@/components/design-system/AirtableBadge'
 import { useAuth } from '@/modules/auth/hooks/useAuth'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
+import { requirePermission } from '@/modules/rbac/utils/route-guards'
 import {
   listCompaniesServerFn,
   getCompanyRelatedUsersServerFn,
   listBranchesServerFn,
 } from '@/modules/organization/api/organization.server'
+import { CreateCompanyDialog } from '@/components/admin/CreateCompanyDialog'
 
 export const Route = createFileRoute('/admin/')({
+  beforeLoad: async () => {
+    await requirePermission('organization.company.view', '/admin')
+  },
   component: AdminDashboardPage,
 })
 
@@ -71,6 +78,32 @@ function AdminDashboardPage() {
 
   // Company selection state
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>('')
+
+  // RBAC & Authorization
+  const { profile, hasPermission } = useAuthorization()
+  const isSuperAdmin =
+    profile?.effectivePermissions?.includes('*') ||
+    profile?.effectivePermissions?.includes('system.super_admin') ||
+    (profile?.roles || []).some((r) => r.roleKey === 'super_admin')
+
+  const canCreateCompany = isSuperAdmin || hasPermission('organization.company.create')
+
+  // Create company dialog & feedback
+  const [isCreateCompanyOpen, setIsCreateCompanyOpen] = useState(false)
+  const [successBanner, setSuccessBanner] = useState<string | null>(null)
+
+  const handleCompanyCreated = (newCompany: any) => {
+    refetchCompanies()
+    if (newCompany?.id) {
+      setSelectedCompanyId(newCompany.id)
+      setPage(1)
+      setBranchFilter('ALL')
+    }
+    setSuccessBanner(
+      `Successfully registered enterprise company "${newCompany.legalName}" (${newCompany.code}).`
+    )
+    setTimeout(() => setSuccessBanner(null), 6000)
+  }
 
   // Table filter and pagination state
   const [searchInput, setSearchInput] = useState<string>('')
@@ -261,6 +294,17 @@ function AdminDashboardPage() {
 
         {/* Company Switcher and Actions */}
         <div className="flex flex-wrap items-center gap-2.5">
+          {/* Create Company Action (Restricted to super_admin or organization.company.create) */}
+          {canCreateCompany && (
+            <Button
+              onClick={() => setIsCreateCompanyOpen(true)}
+              className="h-9 gap-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-xs shadow-xs"
+            >
+              <Plus className="h-4 w-4" />
+              <span>New Company</span>
+            </Button>
+          )}
+
           {/* Company Selector Dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -336,6 +380,23 @@ function AdminDashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* Success Notification Banner */}
+      {successBanner && (
+        <div className="flex items-center justify-between gap-2 p-3 text-xs bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-300 rounded-lg shadow-xs">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span className="font-medium">{successBanner}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSuccessBanner(null)}
+            className="text-emerald-600 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-200 text-sm px-1.5 leading-none"
+          >
+            &times;
+          </button>
+        </div>
+      )}
 
       {/* Selected Company Overview & Business Activities */}
       {activeCompany && (
@@ -933,6 +994,13 @@ function AdminDashboardPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Create Company Dialog */}
+      <CreateCompanyDialog
+        open={isCreateCompanyOpen}
+        onOpenChange={setIsCreateCompanyOpen}
+        onSuccess={handleCompanyCreated}
+      />
     </div>
   )
 }

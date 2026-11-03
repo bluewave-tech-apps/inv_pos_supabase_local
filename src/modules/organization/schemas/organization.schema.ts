@@ -39,8 +39,45 @@ export const assignCompanyActivitySchema = z.object({
   isPrimary: z.boolean().default(false),
 })
 
+export const createCompanyWithActivitiesSchema = z
+  .object({
+    code: z
+      .string()
+      .min(2, 'Company code must be at least 2 characters')
+      .max(30, 'Company code must not exceed 30 characters')
+      .regex(/^[A-Z0-9_-]+$/, 'Company code must be alphanumeric uppercase (letters, numbers, hyphens, underscores)'),
+    legalName: z.string().min(2, 'Legal name must be at least 2 characters').max(200),
+    commercialName: z.string().max(200).optional().nullable().or(z.literal('')),
+    taxNumber: z.string().max(100).optional().nullable().or(z.literal('')),
+    registrationNumber: z.string().max(100).optional().nullable().or(z.literal('')),
+    countryId: z.number().int().positive('Country is required'),
+    defaultCurrencyId: z.number().int().positive('Default currency is required'),
+    email: z
+      .string()
+      .email('Invalid email address')
+      .max(150)
+      .optional()
+      .nullable()
+      .or(z.literal('')),
+    phone: z.string().max(30).optional().nullable().or(z.literal('')),
+    website: z
+      .string()
+      .url('Invalid website URL (e.g. https://example.com)')
+      .max(200)
+      .optional()
+      .nullable()
+      .or(z.literal('')),
+    isActive: z.boolean().optional().default(true),
+    activityIds: z.array(z.number().int().positive()).min(1, 'At least one business activity must be selected'),
+    primaryActivityId: z.number().int().positive('A primary business activity must be designated'),
+  })
+  .refine((data) => data.activityIds.includes(data.primaryActivityId), {
+    message: 'The designated primary business activity must be selected in the activities list',
+    path: ['primaryActivityId'],
+  })
+
 export type UpsertCompanyInput = z.infer<typeof upsertCompanySchema>
 export type CreateBranchInput = z.infer<typeof createBranchSchema>
 export type CreateDepartmentInput = z.infer<typeof createDepartmentSchema>
 export type AssignCompanyActivityInput = z.infer<typeof assignCompanyActivitySchema>
-
+export type CreateCompanyWithActivitiesInput = z.infer<typeof createCompanyWithActivitiesSchema>

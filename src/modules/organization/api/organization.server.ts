@@ -3,10 +3,17 @@ import { z } from 'zod'
 import { OrganizationService } from '../services/organization.service'
 import {
   upsertCompanySchema,
+  createCompanyWithActivitiesSchema,
   createBranchSchema,
   createDepartmentSchema,
   assignCompanyActivitySchema,
 } from '../schemas/organization.schema'
+
+export const createCompanyWithActivitiesServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => createCompanyWithActivitiesSchema.parse(data))
+  .handler(async ({ data }) => {
+    return OrganizationService.createCompanyWithActivities(data)
+  })
 
 export const upsertCompanyServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => upsertCompanySchema.parse(data))

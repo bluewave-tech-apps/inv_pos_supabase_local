@@ -4,10 +4,119 @@ import {
   CreateBranchInput,
   CreateDepartmentInput,
   AssignCompanyActivityInput,
+  CreateCompanyWithActivitiesInput,
 } from '../schemas/organization.schema'
 import { BranchTreeNode, DepartmentTreeNode } from '../types/organization.types'
 
 export class OrganizationService {
+  /**
+   * Create enterprise company with business activity associations
+   */
+  static async createCompanyWithActivities(input: CreateCompanyWithActivitiesInput) {
+    const existingCurrency = await prisma.currency.findUnique({
+      where: { id: input.defaultCurrencyId },
+    })
+    if (!existingCurrency || !existingCurrency.isActive) {
+      throw new Error(`Default currency with ID ${input.defaultCurrencyId} is invalid or inactive`)
+    }
+
+    const existingCountry = await prisma.country.findUnique({
+      where: { id: input.countryId },
+    })
+    if (!existingCountry || !existingCountry.isActive) {
+      throw new Error(`Country with ID ${input.countryId} is invalid or inactive`)
+    }
+
+    const existingCompany = await prisma.company.findUnique({
+      where: { code: input.code },
+    })
+    if (existingCompany) {
+      throw new Error(`Company code "${input.code}" is already in use`)
+    }
+
+    const activities = await prisma.businessActivity.findMany({
+      where: {
+        id: { in: input.activityIds },
+        isActive: true,
+      },
+    })
+    if (activities.length !== input.activityIds.length) {
+      throw new Error('One or more selected business activities are invalid or inactive')
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      const company = await tx.company.create({
+        data: {
+          code: input.code,
+          legalName: input.legalName,
+          commercialName: input.commercialName || null,
+          taxNumber: input.taxNumber || null,
+          registrationNumber: input.registrationNumber || null,
+          countryId: input.countryId,
+          defaultCurrencyId: input.defaultCurrencyId,
+          email: input.email || null,
+          phone: input.phone || null,
+          website: input.website || null,
+          isActive: input.isActive ?? true,
+        },
+      })
+
+      await tx.companyBusinessActivity.createMany({
+        data: input.activityIds.map((actId) => ({
+          companyId: company.id,
+          businessActivityId: actId,
+          isPrimary: actId === input.primaryActivityId,
+        })),
+      })
+
+      return tx.company.findUniqueOrThrow({
+        where: { id: company.id },
+        include: {
+          country: true,
+          defaultCurrency: true,
+          companyBusinessActivities: {
+            include: { businessActivity: true },
+            orderBy: { isPrimary: 'desc' },
+          },
+          _count: { select: { branches: true } },
+        },
+      })
+    })
+
+    return {
+      id: result.id.toString(),
+      code: result.code,
+      legalName: result.legalName,
+      commercialName: result.commercialName,
+      taxNumber: result.taxNumber,
+      registrationNumber: result.registrationNumber,
+      countryId: result.countryId,
+      country: result.country,
+      defaultCurrencyId: result.defaultCurrencyId,
+      defaultCurrency: result.defaultCurrency,
+      email: result.email,
+      phone: result.phone,
+      website: result.website,
+      isActive: result.isActive,
+      branchesCount: result._count.branches,
+      businessActivities: result.companyBusinessActivities.map((ca) => ({
+        companyId: ca.companyId.toString(),
+        businessActivityId: ca.businessActivityId,
+        isPrimary: ca.isPrimary,
+        createdAt: ca.createdAt.toISOString(),
+        businessActivity: {
+          id: ca.businessActivity.id,
+          code: ca.businessActivity.code,
+          name: ca.businessActivity.name,
+          description: ca.businessActivity.description,
+          isActive: ca.businessActivity.isActive,
+        },
+      })),
+      createdAt: result.createdAt.toISOString(),
+      updatedAt: result.updatedAt.toISOString(),
+    }
+  }
+
   /**
    * Upsert single enterprise company profile
    */

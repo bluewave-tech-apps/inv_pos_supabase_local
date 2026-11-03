@@ -5,13 +5,13 @@ import { LookupDataTable, type ColumnDef } from '@/components/lookups/LookupData
 import { LookupFormDialog } from '@/components/lookups/LookupFormDialog'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { GitBranch, ListTree, Table as TableIcon } from 'lucide-react'
+import { GitBranch, ListTree, Table as TableIcon, Building2 } from 'lucide-react'
 import {
   listBranchesServerFn,
   listBranchTypesServerFn,
   createBranchServerFn,
   getBranchTreeServerFn,
-  getCompanyProfileServerFn,
+  listCompaniesServerFn,
 } from '@/modules/organization/api/organization.server'
 
 export const Route = createFileRoute('/lookups/organization/branches')({
@@ -34,6 +34,8 @@ interface BranchRecord {
 }
 
 function BranchesPage() {
+  const [companies, setCompanies] = useState<any[]>([])
+  const [companyId, setCompanyId] = useState<string>('')
   const [data, setData] = useState<BranchRecord[]>([])
   const [branchTypes, setBranchTypes] = useState<any[]>([])
   const [treeData, setTreeData] = useState<any[]>([])
@@ -42,9 +44,12 @@ function BranchesPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
-  const [companyId, setCompanyId] = useState<string>('1')
+
+  // Parent branch options inside the dialog, filtered by the company selected in the dialog
+  const [dialogParentBranches, setDialogParentBranches] = useState<BranchRecord[]>([])
 
   const [formData, setFormData] = useState({
+    companyId: '',
     branchCode: '',
     name: '',
     branchTypeId: 1,
@@ -54,38 +59,63 @@ function BranchesPage() {
     isActive: true,
   })
 
-  const loadData = async () => {
+  // Load branches and tree for a specific company
+  const loadBranchesForCompany = async (targetCompanyId: string) => {
+    if (!targetCompanyId) return
     setIsLoading(true)
     try {
-      const company = await getCompanyProfileServerFn({ data: 'CORP-HQ-01' }).catch(() => null)
-      const cId = company?.id ? String(company.id) : '1'
-      setCompanyId(cId)
-
-      const [branches, types, tree] = await Promise.all([
-        listBranchesServerFn({ data: cId }),
-        listBranchTypesServerFn({ data: true }),
-        getBranchTreeServerFn({ data: cId }).catch(() => []),
+      const [branches, tree] = await Promise.all([
+        listBranchesServerFn({ data: targetCompanyId }),
+        getBranchTreeServerFn({ data: targetCompanyId }).catch(() => []),
       ])
-
       setData(branches)
-      setBranchTypes(types)
       setTreeData(tree)
-      if (types.length > 0 && !formData.branchTypeId) {
-        setFormData((prev) => ({ ...prev, branchTypeId: types[0].id }))
-      }
     } catch (err: any) {
-      console.error(err)
+      console.error('Failed to load branches:', err)
     } finally {
       setIsLoading(false)
     }
   }
 
+  // Initial load: get companies, branch types, and set initial company
+  const loadInitialData = async () => {
+    setIsLoading(true)
+    try {
+      const [compList, types] = await Promise.all([
+        listCompaniesServerFn(),
+        listBranchTypesServerFn({ data: true }),
+      ])
+
+      setCompanies(compList)
+      setBranchTypes(types)
+
+      const activeCId = compList.length > 0 ? compList[0].id : '1'
+      setCompanyId(activeCId)
+
+      if (types.length > 0 && !formData.branchTypeId) {
+        setFormData((prev) => ({ ...prev, branchTypeId: types[0].id }))
+      }
+
+      await loadBranchesForCompany(activeCId)
+    } catch (err: any) {
+      console.error('Failed to load initial organization data:', err)
+      setIsLoading(false)
+    }
+  }
+
   useEffect(() => {
-    loadData()
+    loadInitialData()
   }, [])
 
+  const handleCompanyChange = async (newCId: string) => {
+    setCompanyId(newCId)
+    await loadBranchesForCompany(newCId)
+  }
+
   const handleOpenCreate = () => {
+    const targetCId = companyId || (companies.length > 0 ? companies[0].id : '1')
     setFormData({
+      companyId: targetCId,
       branchCode: '',
       name: '',
       branchTypeId: branchTypes[0]?.id ?? 1,
@@ -94,17 +124,43 @@ function BranchesPage() {
       phone: '',
       isActive: true,
     })
+    setDialogParentBranches(data)
     setFormError(null)
     setIsDialogOpen(true)
+  }
+
+  const handleDialogCompanyChange = async (newCId: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      companyId: newCId,
+      parentBranchId: '',
+    }))
+
+    if (newCId === companyId) {
+      setDialogParentBranches(data)
+    } else {
+      try {
+        const branches = await listBranchesServerFn({ data: newCId })
+        setDialogParentBranches(branches || [])
+      } catch (err) {
+        setDialogParentBranches([])
+      }
+    }
   }
 
   const handleSubmit = async () => {
     setIsSubmitting(true)
     setFormError(null)
     try {
+      if (!formData.companyId) {
+        setFormError('Please select a company.')
+        setIsSubmitting(false)
+        return
+      }
+
       await createBranchServerFn({
         data: {
-          companyId,
+          companyId: formData.companyId,
           branchCode: formData.branchCode.trim().toUpperCase(),
           name: formData.name.trim(),
           branchTypeId: Number(formData.branchTypeId),
@@ -115,7 +171,14 @@ function BranchesPage() {
         },
       })
       setIsDialogOpen(false)
-      loadData()
+
+      // If user created a branch under a different company, switch to that company
+      if (formData.companyId !== companyId) {
+        setCompanyId(formData.companyId)
+        await loadBranchesForCompany(formData.companyId)
+      } else {
+        await loadBranchesForCompany(companyId)
+      }
     } catch (err: any) {
       setFormError(err?.message || 'Failed to create branch')
     } finally {
@@ -148,14 +211,15 @@ function BranchesPage() {
     {
       header: 'Parent Branch',
       accessorKey: 'parentBranchName',
-      cell: (item) => item.parentBranchName ? (
-        <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-400">
-          <GitBranch className="h-3 w-3 text-amber-500" />
-          {item.parentBranchName}
-        </span>
-      ) : (
-        <span className="text-slate-400 dark:text-slate-600 italic">None (Root)</span>
-      ),
+      cell: (item) =>
+        item.parentBranchName ? (
+          <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-400">
+            <GitBranch className="h-3 w-3 text-amber-500" />
+            {item.parentBranchName}
+          </span>
+        ) : (
+          <span className="text-slate-400 dark:text-slate-600 italic">None (Root)</span>
+        ),
     },
     {
       header: 'Phone / Email',
@@ -203,6 +267,8 @@ function BranchesPage() {
     )
   }
 
+  const activeCompanyName = companies.find((c) => c.id === companyId)?.legalName || 'Enterprise'
+
   return (
     <div className="space-y-6">
       <LookupPageHeader
@@ -216,31 +282,51 @@ function BranchesPage() {
         actionLabel="New Branch"
         onAction={handleOpenCreate}
       >
-        <div className="flex rounded-md border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-100 dark:bg-[#161d2c] text-xs">
-          <button
-            type="button"
-            onClick={() => setViewMode('table')}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded font-medium transition-colors ${
-              viewMode === 'table'
-                ? 'bg-white dark:bg-[#20293a] text-slate-900 dark:text-slate-100 shadow-xs'
-                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-            }`}
-          >
-            <TableIcon className="h-3.5 w-3.5" />
-            Table
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('tree')}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded font-medium transition-colors ${
-              viewMode === 'tree'
-                ? 'bg-white dark:bg-[#20293a] text-amber-600 dark:text-amber-400 shadow-xs'
-                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-            }`}
-          >
-            <ListTree className="h-3.5 w-3.5" />
-            Hierarchy Tree
-          </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Company Switcher Dropdown */}
+          <div className="flex items-center gap-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-2.5 py-1 text-xs shadow-xs">
+            <Building2 className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+            <span className="text-slate-500 dark:text-slate-400 font-medium">Company:</span>
+            <select
+              value={companyId}
+              onChange={(e) => handleCompanyChange(e.target.value)}
+              className="bg-transparent text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer max-w-[200px] truncate"
+            >
+              {companies.map((c) => (
+                <option key={c.id} value={c.id} className="dark:bg-[#161d2c]">
+                  {c.legalName} ({c.code})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* View Mode Switcher */}
+          <div className="flex rounded-md border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-100 dark:bg-[#161d2c] text-xs">
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded font-medium transition-colors ${
+                viewMode === 'table'
+                  ? 'bg-white dark:bg-[#20293a] text-slate-900 dark:text-slate-100 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+              }`}
+            >
+              <TableIcon className="h-3.5 w-3.5" />
+              Table
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('tree')}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded font-medium transition-colors ${
+                viewMode === 'tree'
+                  ? 'bg-white dark:bg-[#20293a] text-amber-600 dark:text-amber-400 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+              }`}
+            >
+              <ListTree className="h-3.5 w-3.5" />
+              Hierarchy Tree
+            </button>
+          </div>
         </div>
       </LookupPageHeader>
 
@@ -249,7 +335,7 @@ function BranchesPage() {
           columns={columns}
           data={data}
           isLoading={isLoading}
-          searchPlaceholder="Search branches by code or name..."
+          searchPlaceholder={`Search ${activeCompanyName} branches by code or name...`}
           searchFields={['branchCode', 'name', 'branchTypeName']}
           onCreateNew={handleOpenCreate}
           createButtonLabel="Add Branch"
@@ -258,10 +344,12 @@ function BranchesPage() {
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0f1420] p-4">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-1.5">
             <ListTree className="h-4 w-4 text-amber-500" />
-            Corporate Branch Structure
+            {activeCompanyName} Branch Hierarchy
           </h3>
           {treeData.length === 0 ? (
-            <p className="text-xs text-slate-400 py-6 text-center">No branch hierarchy records found</p>
+            <p className="text-xs text-slate-400 py-6 text-center">
+              No branch hierarchy records found for {activeCompanyName}.
+            </p>
           ) : (
             renderTreeNodes(treeData)
           )}
@@ -284,6 +372,27 @@ function BranchesPage() {
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          {/* Company Selection Dropdown */}
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Enterprise Company <span className="text-rose-500">*</span>
+            </label>
+            <select
+              value={formData.companyId}
+              onChange={(e) => handleDialogCompanyChange(e.target.value)}
+              className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+            >
+              {companies.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.legalName} ({c.code})
+                </option>
+              ))}
+            </select>
+            <span className="text-[10px] text-slate-400 mt-0.5 block">
+              The operational entity that legally owns and administers this branch facility.
+            </span>
+          </div>
+
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               Branch Code <span className="text-rose-500">*</span>
@@ -339,12 +448,15 @@ function BranchesPage() {
               className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
             >
               <option value="">None (Top-Level HQ)</option>
-              {data.map((b) => (
+              {dialogParentBranches.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name} ({b.branchCode})
                 </option>
               ))}
             </select>
+            <span className="text-[10px] text-slate-400 mt-0.5 block">
+              Filtered to branches belonging to the chosen company.
+            </span>
           </div>
 
           <div>
@@ -390,4 +502,3 @@ function BranchesPage() {
     </div>
   )
 }
-
