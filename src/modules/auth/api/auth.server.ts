@@ -5,6 +5,7 @@
  */
 
 import { createServerFn } from '@tanstack/react-start'
+import { z } from 'zod'
 import {
   loginSchema,
   forgotPasswordSchema,
@@ -13,6 +14,7 @@ import {
 } from '../schemas/auth.schema'
 import { prisma } from '@/lib/db/prisma'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { getSupabaseAdmin } from '@/lib/supabase/admin'
 import { logSecurityEvent } from '@/modules/rbac/services/audit.server'
 import type { AuthSessionResponse, AuthEmployeeProfile } from '../types/auth.types'
 
@@ -111,6 +113,7 @@ export const loginServerFn = createServerFn({ method: 'POST' })
         primaryBranchId: employee.primaryBranchId.toString(),
         primaryBranchName: employee.primaryBranch?.name || null,
         status: employee.status as any,
+        isPasswordChanged: employee.isPasswordChanged ?? false,
       }
     }
 
@@ -309,9 +312,87 @@ export const getCurrentSessionServerFn = createServerFn({ method: 'GET' })
             departmentName: employee.department?.name || null,
             primaryBranchId: employee.primaryBranchId.toString(),
             primaryBranchName: employee.primaryBranch?.name || null,
-            status: employee.status,
+            status: employee.status as any,
+            isPasswordChanged: employee.isPasswordChanged ?? false,
           }
         : null,
       isAuthenticated: true,
     }
   })
+
+/**
+ * Server function: Complete first-login password change and mark flag
+ */
+export const completeFirstLoginPasswordChangeServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) =>
+    z
+      .object({
+        newPassword: z
+          .string()
+          .min(8, 'Password must be at least 8 characters')
+          .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
+          .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
+          .regex(/[0-9]/, 'Password must contain at least one number')
+          .regex(/[^A-Za-z0-9]/, 'Password must contain at least one special symbol'),
+      })
+      .parse(data)
+  )
+  .handler(async ({ data }) => {
+    const supabase = createServerSupabaseClient()
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser()
+
+    if (error || !user) {
+      return { success: false, message: 'Unauthorized session' }
+    }
+
+    try {
+      const admin = getSupabaseAdmin()
+      const { error: updateError } = await admin.auth.admin.updateUserById(user.id, {
+        password: data.newPassword,
+      })
+
+      if (updateError) {
+        return { success: false, message: updateError.message }
+      }
+
+      const employee = await prisma.employee.findFirst({
+        where: { authUserId: user.id },
+      })
+
+      if (employee) {
+        await prisma.employee.update({
+          where: { id: employee.id },
+          data: {
+            isPasswordChanged: true,
+            status: employee.status === 'INVITED' ? 'ACTIVE' : employee.status,
+            joinedAt: employee.joinedAt || new Date(),
+          },
+        })
+
+        await logSecurityEvent({
+          actorAuthId: user.id,
+          actorEmployeeId: employee.id,
+          eventType: 'PASSWORD_INITIAL_CHANGE_COMPLETED',
+          targetEntityType: 'EMPLOYEE',
+          targetEntityId: employee.id.toString(),
+          targetEmployeeId: employee.id,
+          reason: 'Employee changed default temporary password upon first login',
+        })
+      }
+
+      return {
+        success: true,
+        message: 'Password updated successfully.',
+      }
+    } catch (err: any) {
+      console.error('[completeFirstLoginPasswordChangeServerFn] Error:', err)
+      return {
+        success: false,
+        message: err.message || 'Failed to update password',
+      }
+    }
+  })
+

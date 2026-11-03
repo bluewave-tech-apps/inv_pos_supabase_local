@@ -31,6 +31,7 @@ export interface CreateEmployeeInput {
   departmentId?: string
   primaryBranchId: string
   status?: EmployeeStatus
+  initialPassword?: string
   initialRoles?: InitialRoleAssignmentInput[]
 }
 
@@ -65,6 +66,7 @@ export interface EmployeeListItem {
   primaryBranchName?: string | null
   status: EmployeeStatus
   isAuthLinked: boolean
+  isPasswordChanged: boolean
   activeRoleNames: string[]
   invitedAt?: string | null
   joinedAt?: string | null

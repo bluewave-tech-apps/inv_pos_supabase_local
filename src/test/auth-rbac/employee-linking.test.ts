@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
   createEmployeeSchema,
+  createEmployeeDirectSchema,
+  firstLoginPasswordChangeSchema,
   inviteEmployeeSchema,
   updateEmployeeSchema,
   acceptInvitationFormSchema,
@@ -83,6 +85,75 @@ describe('Employee Schema & Linking Verification', () => {
         confirmPassword: 'SecurePassword123!',
       }
       const res = acceptInvitationFormSchema.safeParse(invalid)
+      expect(res.success).toBe(false)
+    })
+  })
+
+  describe('createEmployeeDirectSchema', () => {
+    it('validates a complete employee direct creation payload', () => {
+      const valid = {
+        firstName: 'Marcus',
+        lastName: 'Vance',
+        email: 'marcus.vance@company.com',
+        phone: '+15550192834',
+        primaryBranchId: '1',
+        initialPassword: 'Staff@2026#xK9',
+      }
+      const res = createEmployeeDirectSchema.safeParse(valid)
+      expect(res.success).toBe(true)
+    })
+
+    it('rejects direct employee creation when phone is missing', () => {
+      const invalid = {
+        firstName: 'Marcus',
+        lastName: 'Vance',
+        email: 'marcus.vance@company.com',
+        primaryBranchId: '1',
+        initialPassword: 'Staff@2026#xK9',
+      }
+      const res = createEmployeeDirectSchema.safeParse(invalid)
+      expect(res.success).toBe(false)
+    })
+
+    it('rejects direct employee creation when initialPassword is too short', () => {
+      const invalid = {
+        firstName: 'Marcus',
+        lastName: 'Vance',
+        email: 'marcus.vance@company.com',
+        phone: '+15550192834',
+        primaryBranchId: '1',
+        initialPassword: 'pass',
+      }
+      const res = createEmployeeDirectSchema.safeParse(invalid)
+      expect(res.success).toBe(false)
+    })
+  })
+
+  describe('firstLoginPasswordChangeSchema', () => {
+    it('accepts strong password meeting all enterprise criteria', () => {
+      const valid = {
+        password: 'StrongPassword1!',
+        confirmPassword: 'StrongPassword1!',
+      }
+      const res = firstLoginPasswordChangeSchema.safeParse(valid)
+      expect(res.success).toBe(true)
+    })
+
+    it('rejects password without special symbol', () => {
+      const invalid = {
+        password: 'StrongPassword12',
+        confirmPassword: 'StrongPassword12',
+      }
+      const res = firstLoginPasswordChangeSchema.safeParse(invalid)
+      expect(res.success).toBe(false)
+    })
+
+    it('rejects non-matching passwords', () => {
+      const invalid = {
+        password: 'StrongPassword1!',
+        confirmPassword: 'DifferentPassword2@',
+      }
+      const res = firstLoginPasswordChangeSchema.safeParse(invalid)
       expect(res.success).toBe(false)
     })
   })

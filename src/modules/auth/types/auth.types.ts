@@ -45,6 +45,7 @@ export interface AuthEmployeeProfile {
   primaryBranchId: string
   primaryBranchName?: string | null
   status: 'DRAFT' | 'INVITED' | 'PENDING_VERIFICATION' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED'
+  isPasswordChanged: boolean
 }
 
 export interface AuthSessionResponse {

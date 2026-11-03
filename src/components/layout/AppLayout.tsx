@@ -6,6 +6,7 @@ import { Radio, Database, Layers } from 'lucide-react'
 import { AppSidebar } from './AppSidebar'
 import { AppNavbar } from './AppNavbar'
 import { CommandSearchDialog } from './CommandSearchDialog'
+import { FirstLoginPasswordDialog } from '@/modules/employees/components/FirstLoginPasswordDialog'
 import { useLanguage } from '@/lib/i18n/useLanguage'
 import { useUIStore } from '@/stores/ui.store'
 import { cn } from '@/lib/utils'
@@ -52,6 +53,9 @@ export function AppLayout() {
           open={isCommandSearchOpen}
           onOpenChange={setCommandSearchOpen}
         />
+
+        {/* Mandatory First-Login Password Change Guard */}
+        <FirstLoginPasswordDialog />
 
         {/* Telemetry Status Strip */}
         <div className="border-b border-slate-200 dark:border-[#1e2638] bg-white/90 dark:bg-[#0b0e14]/90 px-4 py-1 text-[11px] text-slate-500 dark:text-slate-400 transition-colors">

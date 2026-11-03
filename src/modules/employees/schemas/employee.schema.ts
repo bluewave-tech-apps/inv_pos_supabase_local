@@ -24,8 +24,14 @@ export const createEmployeeSchema = z.object({
   primaryBranchId: z.string().min(1, 'Primary reporting branch is required'),
   status: z
     .enum(['DRAFT', 'INVITED', 'PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'DEACTIVATED'])
-    .default('DRAFT'),
+    .default('ACTIVE'),
+  initialPassword: z.string().min(8, 'Temporary password must be at least 8 characters').optional(),
   initialRoles: z.array(initialRoleAssignmentSchema).optional(),
+})
+
+export const createEmployeeDirectSchema = createEmployeeSchema.extend({
+  phone: z.string().min(1, 'Contact phone is required to send credentials').max(30),
+  initialPassword: z.string().min(8, 'Temporary password must be at least 8 characters'),
 })
 
 export const inviteEmployeeSchema = createEmployeeSchema.extend({
@@ -43,7 +49,24 @@ export const updateEmployeeSchema = z.object({
   status: z
     .enum(['DRAFT', 'INVITED', 'PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'DEACTIVATED'])
     .optional(),
+  isPasswordChanged: z.boolean().optional(),
 })
+
+export const firstLoginPasswordChangeSchema = z
+  .object({
+    password: z
+      .string()
+      .min(8, 'Password must be at least 8 characters')
+      .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
+      .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
+      .regex(/[0-9]/, 'Password must contain at least one number')
+      .regex(/[^A-Za-z0-9]/, 'Password must contain at least one special symbol'),
+    confirmPassword: z.string().min(1, 'Password confirmation is required'),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords don't match",
+    path: ['confirmPassword'],
+  })
 
 export const acceptInvitationFormSchema = z
   .object({
@@ -57,7 +80,8 @@ export const acceptInvitationFormSchema = z
   })
 
 export type CreateEmployeeInput = z.infer<typeof createEmployeeSchema>
+export type CreateEmployeeDirectInput = z.infer<typeof createEmployeeDirectSchema>
 export type InviteEmployeeInput = z.infer<typeof inviteEmployeeSchema>
 export type UpdateEmployeeInput = z.infer<typeof updateEmployeeSchema>
+export type FirstLoginPasswordChangeInput = z.infer<typeof firstLoginPasswordChangeSchema>
 export type AcceptInvitationFormInput = z.infer<typeof acceptInvitationFormSchema>
-
