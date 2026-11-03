@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useAuth, useAuthStore } from '@/modules/auth/hooks/useAuth'
 import { completeFirstLoginPasswordChangeServerFn } from '@/modules/auth/api/auth.server'
+import { supabase } from '@/lib/supabase/client'
 import {
   ShieldAlert,
   Check,
@@ -96,8 +97,27 @@ export function FirstLoginPasswordDialog() {
     setErrorMessage(null)
 
     try {
+      // 1. Update password directly via authenticated client Supabase session
+      const { error: clientUpdateError } = await supabase.auth.updateUser({
+        password: newPassword,
+      })
+
+      if (clientUpdateError) {
+        setErrorMessage(clientUpdateError.message || 'Failed to update user password')
+        setIsSubmitting(false)
+        return
+      }
+
+      // 2. Fetch current active session token for server confirmation & audit
+      const { data: sessionData } = await supabase.auth.getSession()
+      const accessToken = sessionData.session?.access_token
+
+      // 3. Complete first-login password change on server (database sync & audit log)
       const res = await completeFirstLoginPasswordChangeServerFn({
-        data: { newPassword },
+        data: {
+          newPassword,
+          accessToken,
+        },
       })
 
       if (res.success) {

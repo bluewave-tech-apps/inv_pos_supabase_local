@@ -273,11 +273,31 @@ export const registerServerFn = createServerFn({ method: 'POST' })
  * Server function: Get current session user and linked employee
  */
 export const getCurrentSessionServerFn = createServerFn({ method: 'GET' })
-  .handler(async () => {
-    const supabase = createServerSupabaseClient()
-    const { data: { user }, error } = await supabase.auth.getUser()
+  .validator((data?: unknown) =>
+    z.object({ accessToken: z.string().optional() }).optional().parse(data)
+  )
+  .handler(async ({ data }) => {
+    let user: any = null
 
-    if (error || !user) {
+    // 1. Attempt verification via passed accessToken if provided
+    if (data?.accessToken) {
+      const tokenClient = createServerSupabaseClient(data.accessToken)
+      const { data: tokenUserData, error: tokenError } = await tokenClient.auth.getUser(data.accessToken)
+      if (!tokenError && tokenUserData?.user) {
+        user = tokenUserData.user
+      }
+    }
+
+    // 2. Attempt verification via cookies / request context
+    if (!user) {
+      const cookieClient = createServerSupabaseClient()
+      const { data: cookieUserData, error: cookieError } = await cookieClient.auth.getUser()
+      if (!cookieError && cookieUserData?.user) {
+        user = cookieUserData.user
+      }
+    }
+
+    if (!user) {
       return {
         user: null,
         employee: null,
@@ -286,7 +306,12 @@ export const getCurrentSessionServerFn = createServerFn({ method: 'GET' })
     }
 
     const employee = await prisma.employee.findFirst({
-      where: { authUserId: user.id },
+      where: {
+        OR: [
+          { authUserId: user.id },
+          { email: user.email },
+        ],
+      },
       include: {
         department: { select: { id: true, name: true } },
         primaryBranch: { select: { id: true, name: true } },
@@ -334,17 +359,32 @@ export const completeFirstLoginPasswordChangeServerFn = createServerFn({ method:
           .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
           .regex(/[0-9]/, 'Password must contain at least one number')
           .regex(/[^A-Za-z0-9]/, 'Password must contain at least one special symbol'),
+        accessToken: z.string().optional(),
       })
       .parse(data)
   )
   .handler(async ({ data }) => {
-    const supabase = createServerSupabaseClient()
-    const {
-      data: { user },
-      error,
-    } = await supabase.auth.getUser()
+    let user: any = null
 
-    if (error || !user) {
+    // 1. Attempt verification via passed accessToken if provided
+    if (data.accessToken) {
+      const tokenClient = createServerSupabaseClient(data.accessToken)
+      const { data: tokenUserData, error: tokenError } = await tokenClient.auth.getUser(data.accessToken)
+      if (!tokenError && tokenUserData?.user) {
+        user = tokenUserData.user
+      }
+    }
+
+    // 2. Attempt verification via cookies / request context
+    if (!user) {
+      const cookieClient = createServerSupabaseClient()
+      const { data: cookieUserData, error: cookieError } = await cookieClient.auth.getUser()
+      if (!cookieError && cookieUserData?.user) {
+        user = cookieUserData.user
+      }
+    }
+
+    if (!user) {
       return { success: false, message: 'Unauthorized session' }
     }
 
@@ -359,13 +399,19 @@ export const completeFirstLoginPasswordChangeServerFn = createServerFn({ method:
       }
 
       const employee = await prisma.employee.findFirst({
-        where: { authUserId: user.id },
+        where: {
+          OR: [
+            { authUserId: user.id },
+            { email: user.email },
+          ],
+        },
       })
 
       if (employee) {
         await prisma.employee.update({
           where: { id: employee.id },
           data: {
+            authUserId: user.id,
             isPasswordChanged: true,
             status: employee.status === 'INVITED' ? 'ACTIVE' : employee.status,
             joinedAt: employee.joinedAt || new Date(),

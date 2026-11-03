@@ -6,6 +6,8 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+import { safeJSONStorage } from '@/lib/storage/safeStorage'
 import { supabase } from '@/lib/supabase/client'
 import {
   loginServerFn,
@@ -26,6 +28,7 @@ interface AuthStoreState {
   employeeProfile: AuthEmployeeProfile | null
   isAuthenticated: boolean
   isLoading: boolean
+  isHydrated: boolean
   error: string | null
   setSession: (
     user: AuthStoreState['user'],
@@ -34,33 +37,59 @@ interface AuthStoreState {
   clearSession: () => void
   setError: (error: string | null) => void
   setLoading: (loading: boolean) => void
+  setHydrated: (hydrated: boolean) => void
 }
 
-export const useAuthStore = create<AuthStoreState>((set) => ({
-  user: null,
-  employeeProfile: null,
-  isAuthenticated: false,
-  isLoading: true,
-  error: null,
-  setSession: (user, employeeProfile) =>
-    set({
-      user,
-      employeeProfile,
-      isAuthenticated: !!user,
-      isLoading: false,
-      error: null,
-    }),
-  clearSession: () =>
-    set({
+export const useAuthStore = create<AuthStoreState>()(
+  persist(
+    (set) => ({
       user: null,
       employeeProfile: null,
       isAuthenticated: false,
-      isLoading: false,
+      isLoading: true,
+      isHydrated: false,
       error: null,
+      setSession: (user, employeeProfile) =>
+        set({
+          user,
+          employeeProfile,
+          isAuthenticated: !!user,
+          isLoading: false,
+          error: null,
+        }),
+      clearSession: () => {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.removeItem('app_auth_session_v1')
+        }
+        set({
+          user: null,
+          employeeProfile: null,
+          isAuthenticated: false,
+          isLoading: false,
+          error: null,
+        })
+      },
+      setError: (error) => set({ error, isLoading: false }),
+      setLoading: (isLoading) => set({ isLoading }),
+      setHydrated: (isHydrated) => set({ isHydrated }),
     }),
-  setError: (error) => set({ error, isLoading: false }),
-  setLoading: (isLoading) => set({ isLoading }),
-}))
+    {
+      name: 'app_auth_session_v1',
+      storage: safeJSONStorage,
+      partialize: (state) => ({
+        user: state.user,
+        employeeProfile: state.employeeProfile,
+        isAuthenticated: state.isAuthenticated,
+      }),
+      onRehydrateStorage: () => (state) => {
+        if (state) {
+          state.setHydrated(true)
+          state.isLoading = false
+        }
+      },
+    }
+  )
+)
 
 /**
  * Primary React hook for authentication in components
@@ -71,6 +100,7 @@ export function useAuth() {
     employeeProfile,
     isAuthenticated,
     isLoading,
+    isHydrated,
     error,
     setSession,
     clearSession,
@@ -94,8 +124,10 @@ export function useAuth() {
         }
 
         if (session?.user) {
-          // Fetch linked employee profile from server
-          const current = await getCurrentSessionServerFn()
+          // Fetch linked employee profile from server with session token fallback
+          const current = await getCurrentSessionServerFn({
+            data: { accessToken: session.access_token },
+          })
           if (isMounted) {
             if (current.isAuthenticated && current.user) {
               setSession(current.user, current.employee as any)
@@ -126,7 +158,9 @@ export function useAuth() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === 'SIGNED_IN' && session?.user) {
-        const current = await getCurrentSessionServerFn()
+        const current = await getCurrentSessionServerFn({
+          data: { accessToken: session.access_token },
+        })
         if (isMounted) {
           setSession(
             current.user || {
@@ -186,13 +220,16 @@ export function useAuth() {
     setLoading(true)
     try {
       await logoutServerFn()
-      await supabase.auth.signOut()
-      clearSession()
-      return { success: true }
     } catch (err) {
-      clearSession()
-      return { success: true }
+      console.warn('[useAuth] Logout server function warning:', err)
     }
+    try {
+      await supabase.auth.signOut()
+    } catch (err) {
+      console.warn('[useAuth] Supabase signOut warning:', err)
+    }
+    clearSession()
+    return { success: true }
   }, [setLoading, clearSession])
 
   // Forgot password action
@@ -226,6 +263,7 @@ export function useAuth() {
     employeeProfile,
     isAuthenticated,
     isLoading,
+    isHydrated,
     error,
     login,
     logout,

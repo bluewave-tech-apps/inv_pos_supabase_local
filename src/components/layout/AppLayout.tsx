@@ -9,11 +9,13 @@ import { CommandSearchDialog } from './CommandSearchDialog'
 import { FirstLoginPasswordDialog } from '@/modules/employees/components/FirstLoginPasswordDialog'
 import { useLanguage } from '@/lib/i18n/useLanguage'
 import { useUIStore } from '@/stores/ui.store'
+import { useAuth } from '@/modules/auth/hooks/useAuth'
 import { cn } from '@/lib/utils'
 
 export function AppLayout() {
   const { t } = useTranslation()
   const { isRtl } = useLanguage()
+  const { isAuthenticated } = useAuth()
 
   const {
     isSidebarCollapsed,
@@ -29,13 +31,15 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-screen w-full bg-slate-50 text-slate-900 dark:bg-[#0b0e14] dark:text-slate-100 font-sans antialiased selection:bg-amber-400 selection:text-slate-950 transition-colors duration-200">
-      {/* Collapsible Sidebar */}
-      <AppSidebar
-        isCollapsed={isSidebarCollapsed}
-        isMobileOpen={isMobileSidebarOpen}
-        onToggleCollapse={toggleSidebarCollapse}
-        onCloseMobile={() => setMobileSidebarOpen(false)}
-      />
+      {/* Collapsible Sidebar - Only displayed when user is authenticated */}
+      {isAuthenticated && (
+        <AppSidebar
+          isCollapsed={isSidebarCollapsed}
+          isMobileOpen={isMobileSidebarOpen}
+          onToggleCollapse={toggleSidebarCollapse}
+          onCloseMobile={() => setMobileSidebarOpen(false)}
+        />
+      )}
 
       {/* Main Content Area */}
       <div className="flex flex-1 flex-col min-w-0">
@@ -55,7 +59,7 @@ export function AppLayout() {
         />
 
         {/* Mandatory First-Login Password Change Guard */}
-        <FirstLoginPasswordDialog />
+        {isAuthenticated && <FirstLoginPasswordDialog />}
 
         {/* Telemetry Status Strip */}
         <div className="border-b border-slate-200 dark:border-[#1e2638] bg-white/90 dark:bg-[#0b0e14]/90 px-4 py-1 text-[11px] text-slate-500 dark:text-slate-400 transition-colors">

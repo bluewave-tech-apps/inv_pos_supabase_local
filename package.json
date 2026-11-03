@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "prisma generate",
     "dev": "vite dev --port 3055",
     "build": "vite build",
     "start": "vite preview",
