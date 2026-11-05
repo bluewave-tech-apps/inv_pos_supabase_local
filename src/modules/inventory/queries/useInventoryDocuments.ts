@@ -62,3 +62,4 @@ export function useGetDocumentDownloadUrlMutation() {
       getDocumentDownloadUrlServerFn({ data: { documentId, expiresInSeconds: 900 } }),
   })
 }
+

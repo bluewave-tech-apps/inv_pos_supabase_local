@@ -65,3 +65,4 @@ export async function queryInventoryAuditLogs(
     totalPages: Math.ceil(total / pageSize) || 1,
   }
 }
+

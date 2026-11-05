@@ -68,3 +68,4 @@ export * from './components/BatchRegistryTable'
 export * from './components/SerialRegistryTable'
 export * from './components/ComplianceDocumentList'
 export * from './components/InventoryAuditHistoryTable'
+

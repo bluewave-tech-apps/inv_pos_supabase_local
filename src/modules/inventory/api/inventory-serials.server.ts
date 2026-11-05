@@ -54,3 +54,4 @@ export const lookupSerialServerFn = createServerFn({ method: 'GET' })
     const ctx = await getTenantContext()
     return lookupSerialNumber(ctx.companyId, data.serialNumber)
   })
+

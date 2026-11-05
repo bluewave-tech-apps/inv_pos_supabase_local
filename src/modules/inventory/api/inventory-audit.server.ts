@@ -19,3 +19,4 @@ export const getInventoryAuditLogsServerFn = createServerFn({ method: 'GET' })
     const ctx = await getTenantContext()
     return queryInventoryAuditLogs(ctx.companyId, data)
   })
+

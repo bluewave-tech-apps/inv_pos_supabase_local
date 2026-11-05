@@ -40,3 +40,4 @@ function InventorySerialsPage() {
     </div>
   )
 }
+

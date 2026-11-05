@@ -54,3 +54,4 @@ export const getDocumentDownloadUrlServerFn = createServerFn({ method: 'GET' })
     const ctx = await getTenantContext()
     return generateDocumentDownloadUrl(ctx.companyId, data)
   })
+
