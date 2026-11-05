@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
 import { LookupDataTable, type ColumnDef } from '@/components/lookups/LookupDataTable'
 import { LookupFormDialog } from '@/components/lookups/LookupFormDialog'
@@ -50,6 +51,7 @@ interface BranchRecord {
 }
 
 function BranchesPage() {
+  const { t } = useTranslation()
   const [companies, setCompanies] = useState<any[]>([])
   const [companyId, setCompanyId] = useState<string>('')
   const [data, setData] = useState<BranchRecord[]>([])
@@ -219,18 +221,18 @@ function BranchesPage() {
 
   const columns: ColumnDef<BranchRecord>[] = [
     {
-      header: 'Branch Code',
+      header: t('lookups.pages.branches.colCode'),
       accessorKey: 'branchCode',
       sortable: true,
       className: 'font-mono font-semibold',
     },
     {
-      header: 'Branch Name',
+      header: t('lookups.pages.branches.colName'),
       accessorKey: 'name',
       sortable: true,
     },
     {
-      header: 'Classification',
+      header: t('lookups.pages.branches.colType'),
       accessorKey: 'branchTypeName',
       sortable: true,
       cell: (item) => (
@@ -240,7 +242,7 @@ function BranchesPage() {
       ),
     },
     {
-      header: 'Parent Branch',
+      header: t('lookups.pages.branches.colParent'),
       accessorKey: 'parentBranchName',
       cell: (item) =>
         item.parentBranchName ? (
@@ -249,11 +251,11 @@ function BranchesPage() {
             {item.parentBranchName}
           </span>
         ) : (
-          <span className="text-slate-400 dark:text-slate-600 italic">None (Root)</span>
+          <span className="text-slate-400 dark:text-slate-600 italic">{t('lookups.pages.branches.parentNone')}</span>
         ),
     },
     {
-      header: 'Phone / Email',
+      header: t('lookups.pages.branches.colPhoneEmail'),
       cell: (item) => (
         <div className="text-[11px] space-y-0.5">
           {item.phone && (
@@ -273,7 +275,7 @@ function BranchesPage() {
       ),
     },
     {
-      header: 'Status',
+      header: t('lookups.pages.branches.colStatus'),
       accessorKey: 'isActive',
       sortable: true,
     },
@@ -419,21 +421,21 @@ function BranchesPage() {
   return (
     <div className="space-y-6">
       <LookupPageHeader
-        title="Branches & Sites"
-        description="Enterprise operating branches, retail locations, distribution facilities, and parent-child hierarchy."
+        title={t('lookups.pages.branches.title')}
+        description={t('lookups.pages.branches.description')}
         breadcrumbs={[
-          { label: 'Lookups', href: '/lookups' },
-          { label: 'Organization' },
-          { label: 'Branches' },
+          { label: t('lookups.breadcrumbs.lookups'), href: '/lookups' },
+          { label: t('lookups.breadcrumbs.organization') },
+          { label: t('lookups.pages.branches.title') },
         ]}
-        actionLabel="New Branch"
+        actionLabel={t('lookups.pages.branches.actionLabel')}
         onAction={handleOpenCreate}
       >
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Company Switcher Dropdown */}
           <div className="flex items-center gap-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-2.5 py-1 text-xs shadow-xs">
             <Building2 className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-            <span className="text-slate-500 dark:text-slate-400 font-medium">Company:</span>
+            <span className="text-slate-500 dark:text-slate-400 font-medium">{t('lookups.pages.branches.companyFilter')}</span>
             <select
               value={companyId}
               onChange={(e) => handleCompanyChange(e.target.value)}
@@ -459,7 +461,7 @@ function BranchesPage() {
               }`}
             >
               <TableIcon className="h-3.5 w-3.5" />
-              Table
+              {t('lookups.pages.branches.viewTable')}
             </button>
             <button
               type="button"
@@ -471,7 +473,7 @@ function BranchesPage() {
               }`}
             >
               <ListTree className="h-3.5 w-3.5" />
-              Hierarchy Tree
+              {t('lookups.pages.branches.viewTree')}
             </button>
           </div>
         </div>
@@ -481,35 +483,35 @@ function BranchesPage() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121824] shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Total Branches</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">{t('lookups.pages.branches.kpiTotal')}</span>
             <Building2 className="h-4 w-4 text-amber-500" />
           </div>
           <div className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">{totalBranchesCount}</div>
-          <div className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-0.5">{activeBranchesCount} Active Sites</div>
+          <div className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-0.5">{activeBranchesCount} {t('lookups.pages.branches.kpiActive')}</div>
         </div>
         <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121824] shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Regional Hubs</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">{t('lookups.pages.branches.kpiHubs')}</span>
             <Warehouse className="h-4 w-4 text-indigo-500" />
           </div>
           <div className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">{distributionHubsCount}</div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Distribution Centers</div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{t('lookups.pages.branches.kpiHubsDesc')}</div>
         </div>
         <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121824] shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Commercial Showrooms</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">{t('lookups.pages.branches.kpiShowrooms')}</span>
             <Building className="h-4 w-4 text-purple-500" />
           </div>
           <div className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">{showroomsCount}</div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Flagship Destinations</div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{t('lookups.pages.branches.kpiShowroomsDesc')}</div>
         </div>
         <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121824] shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Retail Stores</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">{t('lookups.pages.branches.kpiRetail')}</span>
             <Store className="h-4 w-4 text-emerald-500" />
           </div>
           <div className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">{retailStoresCount}</div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Operating Retail Outlets</div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{t('lookups.pages.branches.kpiRetailDesc')}</div>
         </div>
       </div>
 
@@ -518,10 +520,10 @@ function BranchesPage() {
           columns={columns}
           data={data}
           isLoading={isLoading}
-          searchPlaceholder={`Search ${activeCompanyName} branches by code or name...`}
+          searchPlaceholder={t('lookups.pages.branches.searchPlaceholder')}
           searchFields={['branchCode', 'name', 'branchTypeName']}
           onCreateNew={handleOpenCreate}
-          createButtonLabel="Add Branch"
+          createButtonLabel={t('lookups.pages.branches.createButton')}
           initialPageSize={25}
         />
       ) : (
@@ -530,7 +532,7 @@ function BranchesPage() {
             <div className="flex items-center gap-2">
               <ListTree className="h-4 w-4 text-amber-500" />
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                {activeCompanyName} Branch Topology Tree
+                {t('lookups.pages.branches.treeTitle')}
               </h3>
             </div>
 
@@ -542,7 +544,7 @@ function BranchesPage() {
                 className="gap-1 text-xs h-8"
               >
                 <ChevronsUpDown className="h-3 w-3" />
-                Expand All
+                {t('lookups.pages.branches.expandAll')}
               </Button>
               <Button
                 variant="outline"
@@ -551,7 +553,7 @@ function BranchesPage() {
                 className="gap-1 text-xs h-8"
               >
                 <ChevronsDownUp className="h-3 w-3" />
-                Collapse All
+                {t('lookups.pages.branches.collapseAll')}
               </Button>
             </div>
           </div>
@@ -560,7 +562,7 @@ function BranchesPage() {
           <div className="relative">
             <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
             <Input
-              placeholder="Search branch topology (e.g. Nasr City, Smouha, Mansoura, Zayed)..."
+              placeholder={t('lookups.pages.branches.treeSearchPlaceholder')}
               value={treeSearchTerm}
               onChange={(e) => setTreeSearchTerm(e.target.value)}
               className="pl-8 pr-8 text-xs h-9 bg-white dark:bg-[#121824]"
@@ -578,7 +580,7 @@ function BranchesPage() {
 
           {treeData.length === 0 ? (
             <p className="text-xs text-slate-400 py-6 text-center">
-              No branch hierarchy records found for {activeCompanyName}.
+              {t('lookups.pages.branches.noBranchesFound', { company: activeCompanyName })}
             </p>
           ) : (
             renderTreeNodes(treeData)
@@ -589,11 +591,11 @@ function BranchesPage() {
       <LookupFormDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        title="Create Branch"
-        description="Establish an operational site or facility under the enterprise company."
+        title={t('lookups.pages.branches.dialogTitle')}
+        description={t('lookups.pages.branches.dialogDesc')}
         onSubmit={handleSubmit}
         isSubmitting={isSubmitting}
-        submitLabel="Create Branch"
+        submitLabel={t('lookups.pages.branches.submitLabel')}
       >
         {formError && (
           <div className="p-2.5 text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/30 rounded border border-rose-200 dark:border-rose-900">
@@ -605,7 +607,7 @@ function BranchesPage() {
           {/* Company Selection Dropdown */}
           <div className="sm:col-span-2">
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Enterprise Company <span className="text-rose-500">*</span>
+              {t('lookups.pages.branches.fieldCompany')} <span className="text-rose-500">*</span>
             </label>
             <select
               value={formData.companyId}
@@ -619,13 +621,13 @@ function BranchesPage() {
               ))}
             </select>
             <span className="text-[10px] text-slate-400 mt-0.5 block">
-              The operational entity that legally owns and administers this branch facility.
+              {t('lookups.pages.branches.fieldCompanyHelp')}
             </span>
           </div>
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Branch Code <span className="text-rose-500">*</span>
+              {t('lookups.pages.branches.fieldCode')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
@@ -639,7 +641,7 @@ function BranchesPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Branch Name <span className="text-rose-500">*</span>
+              {t('lookups.pages.branches.fieldName')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
@@ -653,7 +655,7 @@ function BranchesPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Classification Type <span className="text-rose-500">*</span>
+              {t('lookups.pages.branches.fieldType')} <span className="text-rose-500">*</span>
             </label>
             <select
               value={formData.branchTypeId}
@@ -670,14 +672,14 @@ function BranchesPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Parent Branch (Optional)
+              {t('lookups.pages.branches.fieldParent')}
             </label>
             <select
               value={formData.parentBranchId}
               onChange={(e) => setFormData({ ...formData, parentBranchId: e.target.value })}
               className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
             >
-              <option value="">None (Top-Level HQ)</option>
+              <option value="">{t('lookups.pages.branches.fieldParentNone')}</option>
               {dialogParentBranches.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name} ({b.branchCode})
@@ -685,13 +687,13 @@ function BranchesPage() {
               ))}
             </select>
             <span className="text-[10px] text-slate-400 mt-0.5 block">
-              Filtered to branches belonging to the chosen company.
+              {t('lookups.pages.branches.fieldParentHelp')}
             </span>
           </div>
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Email
+              {t('lookups.pages.branches.fieldEmail')}
             </label>
             <Input
               type="email"
@@ -704,7 +706,7 @@ function BranchesPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Phone
+              {t('lookups.pages.branches.fieldPhone')}
             </label>
             <Input
               type="text"
@@ -725,7 +727,7 @@ function BranchesPage() {
             className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
           />
           <label htmlFor="branch-active" className="text-xs text-slate-700 dark:text-slate-300">
-            Active operational branch
+            {t('lookups.pages.branches.fieldActive')}
           </label>
         </div>
       </LookupFormDialog>

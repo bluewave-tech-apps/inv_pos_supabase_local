@@ -1,5 +1,6 @@
-import React, { useState } from 'react'
-import { createFileRoute, useParams, Link } from '@tanstack/react-router'
+import React, { useState } from "react";
+import { createFileRoute, useParams, Link } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import {
   ArrowLeft,
   Sparkles,
@@ -10,58 +11,74 @@ import {
   AlertTriangle,
   Barcode,
   Eye,
-} from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { useProduct } from '@/modules/products/hooks/useProducts'
-import { useProductVariants } from '@/modules/products/hooks/useProductVariants'
-import { AttributeManagerDialog } from '@/modules/products/components/AttributeManagerDialog'
-import { VariantMatrixGenerator } from '@/modules/products/components/VariantMatrixGenerator'
-import { VariantDetailDrawer } from '@/modules/products/components/VariantDetailDrawer'
-import { ProductLifecycleBadge } from '@/modules/products/components/ProductLifecycleBadge'
-import type { ProductVariantDto } from '@/modules/products/types/products.types'
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useProduct } from "@/modules/products/hooks/useProducts";
+import { useProductVariants } from "@/modules/products/hooks/useProductVariants";
+import { AttributeManagerDialog } from "@/modules/products/components/AttributeManagerDialog";
+import { VariantMatrixGenerator } from "@/modules/products/components/VariantMatrixGenerator";
+import { VariantDetailDrawer } from "@/modules/products/components/VariantDetailDrawer";
+import { ProductLifecycleBadge } from "@/modules/products/components/ProductLifecycleBadge";
+import type { ProductVariantDto } from "@/modules/products/types/products.types";
 
-export const Route = createFileRoute('/products/$productId/variants')({
+export const Route = createFileRoute("/products/$productId/variants")({
   component: ProductVariantsPage,
-})
+});
 
 function ProductVariantsPage() {
-  const { productId } = useParams({ from: '/products/$productId/variants' })
-  const { data: product, isLoading: isProductLoading, error: productError } = useProduct(productId)
-  const { data: variants = [], isLoading: isVariantsLoading, refetch } = useProductVariants(productId)
+  const { t } = useTranslation();
+  const { productId } = useParams({ from: "/products/$productId/variants" });
+  const {
+    data: product,
+    isLoading: isProductLoading,
+    error: productError,
+  } = useProduct(productId);
+  const {
+    data: variants = [],
+    isLoading: isVariantsLoading,
+    refetch,
+  } = useProductVariants(productId);
 
-  const [search, setSearch] = useState('')
-  const [isAttributeCatalogOpen, setIsAttributeCatalogOpen] = useState(false)
-  const [isMatrixGeneratorOpen, setIsMatrixGeneratorOpen] = useState(false)
-  const [selectedVariant, setSelectedVariant] = useState<ProductVariantDto | null>(null)
+  const [search, setSearch] = useState("");
+  const [isAttributeCatalogOpen, setIsAttributeCatalogOpen] = useState(false);
+  const [isMatrixGeneratorOpen, setIsMatrixGeneratorOpen] = useState(false);
+  const [selectedVariant, setSelectedVariant] =
+    useState<ProductVariantDto | null>(null);
 
   if (isProductLoading) {
     return (
       <div className="flex min-h-[400px] items-center justify-center">
-        <p className="text-sm text-muted-foreground">Loading product and variants...</p>
+        <p className="text-sm text-muted-foreground">
+          {t("products.variantsPage.loading")}
+        </p>
       </div>
-    )
+    );
   }
 
   if (productError || !product) {
     return (
       <div className="p-8 text-center">
-        <p className="text-destructive font-semibold">Failed to load product</p>
+        <p className="text-destructive font-semibold">
+          {t("products.variantsPage.loadError")}
+        </p>
         <Button asChild variant="outline" className="mt-4">
-          <Link to="/products">Return to Catalog</Link>
+          <Link to="/products">
+            {t("products.variantsPage.returnToCatalog")}
+          </Link>
         </Button>
       </div>
-    )
+    );
   }
 
   const filteredVariants = variants.filter(
     (v) =>
       v.variantName.toLowerCase().includes(search.toLowerCase()) ||
       v.variantCode.toLowerCase().includes(search.toLowerCase()) ||
-      v.sku.toLowerCase().includes(search.toLowerCase())
-  )
+      v.sku.toLowerCase().includes(search.toLowerCase()),
+  );
 
-  const activeCount = variants.filter((v) => v.isActive).length
+  const activeCount = variants.filter((v) => v.isActive).length;
 
   return (
     <div className="space-y-6 p-8 max-w-7xl mx-auto">
@@ -75,11 +92,15 @@ function ProductVariantsPage() {
           </Button>
           <div>
             <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-bold tracking-tight">{product.name} — Variants</h1>
+              <h1 className="text-2xl font-bold tracking-tight">
+                {product.name} — {t("products.variantsPage.variantsTitle")}
+              </h1>
               <ProductLifecycleBadge status={product.status} />
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              Code: <span className="font-mono">{product.productCode}</span> | Primary SKU:{' '}
+              {t("products.variantsPage.code")}{" "}
+              <span className="font-mono">{product.productCode}</span> |{" "}
+              {t("products.variantsPage.primarySkuLabel")}{" "}
               <span className="font-mono">{product.primarySku}</span>
             </p>
           </div>
@@ -92,7 +113,7 @@ function ProductVariantsPage() {
             className="flex items-center gap-1.5"
           >
             <Layers className="h-4 w-4" />
-            Attribute Catalog
+            {t("products.variantsPage.attributeCatalog")}
           </Button>
 
           {product.hasVariants && (
@@ -101,7 +122,7 @@ function ProductVariantsPage() {
               className="flex items-center gap-1.5"
             >
               <Sparkles className="h-4 w-4" />
-              Generate Matrix
+              {t("products.variantsPage.generateMatrix")}
             </Button>
           )}
         </div>
@@ -112,15 +133,16 @@ function ProductVariantsPage() {
         <div className="flex items-center gap-3 rounded-lg border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-700 dark:text-amber-400">
           <AlertTriangle className="h-5 w-5 shrink-0" />
           <div className="flex-1">
-            <p className="font-semibold">Variants Disabled for this Product</p>
+            <p className="font-semibold">
+              {t("products.variantsPage.disabledWarningTitle")}
+            </p>
             <p className="text-xs mt-0.5 opacity-90">
-              This product is configured as a single/simple item without variants. To generate size,
-              color, or flavor variations, edit the product master and toggle "Enable Multi-Variant Matrix".
+              {t("products.variantsPage.disabledWarningDesc")}
             </p>
           </div>
           <Button asChild variant="outline" size="sm">
             <Link to="/products/$productId/edit" params={{ productId }}>
-              Edit Master
+              {t("products.detailPage.editMaster")}
             </Link>
           </Button>
         </div>
@@ -134,7 +156,7 @@ function ProductVariantsPage() {
             <div className="relative max-w-sm flex-1">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search variant name, code, SKU..."
+                placeholder={t("products.variantsPage.searchPlaceholder")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="pl-9 text-sm"
@@ -142,23 +164,31 @@ function ProductVariantsPage() {
             </div>
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <span className="rounded bg-muted px-2 py-1 font-medium">
-                {variants.length} Total Variants
+                {t("products.variantsPage.totalVariants", {
+                  count: variants.length,
+                })}
               </span>
               <span className="rounded bg-emerald-500/10 text-emerald-600 px-2 py-1 font-medium">
-                {activeCount} Active
+                {t("products.variantsPage.activeVariants", {
+                  count: activeCount,
+                })}
               </span>
             </div>
           </div>
 
           {/* Variants Table */}
           {isVariantsLoading ? (
-            <div className="py-12 text-center text-sm text-muted-foreground">Loading variants...</div>
+            <div className="py-12 text-center text-sm text-muted-foreground">
+              {t("products.variantsPage.loadingVariants")}
+            </div>
           ) : filteredVariants.length === 0 ? (
             <div className="rounded-lg border border-dashed p-12 text-center">
               <Layers className="mx-auto h-10 w-10 text-muted-foreground/50" />
-              <h3 className="mt-4 text-base font-semibold">No Variants Created</h3>
+              <h3 className="mt-4 text-base font-semibold">
+                {t("products.variantsPage.noVariantsTitle")}
+              </h3>
               <p className="mt-1 text-xs text-muted-foreground max-w-sm mx-auto">
-                Use the Cartesian Variant Matrix Generator to generate permutations of size, color, or other attributes.
+                {t("products.variantsPage.noVariantsDesc")}
               </p>
               <Button
                 onClick={() => setIsMatrixGeneratorOpen(true)}
@@ -166,7 +196,7 @@ function ProductVariantsPage() {
                 className="mt-4"
               >
                 <Sparkles className="mr-1.5 h-4 w-4" />
-                Generate Variants Matrix
+                {t("products.variantsPage.generateMatrixBtn")}
               </Button>
             </div>
           ) : (
@@ -174,20 +204,38 @@ function ProductVariantsPage() {
               <table className="w-full text-left text-xs">
                 <thead className="border-b bg-muted/50 font-medium text-muted-foreground">
                   <tr>
-                    <th className="px-4 py-3">Variant Name</th>
-                    <th className="px-4 py-3">Code & SKU</th>
-                    <th className="px-4 py-3">Attributes</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
+                    <th className="px-4 py-3">
+                      {t("products.variantsPage.colVariantName")}
+                    </th>
+                    <th className="px-4 py-3">
+                      {t("products.variantsPage.colCodeSku")}
+                    </th>
+                    <th className="px-4 py-3">
+                      {t("products.variantsPage.colAttributes")}
+                    </th>
+                    <th className="px-4 py-3">
+                      {t("products.variantsPage.colStatus")}
+                    </th>
+                    <th className="px-4 py-3 text-right">
+                      {t("products.variantsPage.colActions")}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
                   {filteredVariants.map((v) => (
-                    <tr key={v.id} className="hover:bg-muted/30 transition-colors">
+                    <tr
+                      key={v.id}
+                      className="hover:bg-muted/30 transition-colors"
+                    >
                       <td className="px-4 py-3">
-                        <div className="font-semibold text-foreground text-sm">{v.variantName}</div>
+                        <div className="font-semibold text-foreground text-sm">
+                          {v.variantName}
+                        </div>
                         {v.variantNameAr && (
-                          <div className="text-xs text-muted-foreground" dir="rtl">
+                          <div
+                            className="text-xs text-muted-foreground"
+                            dir="rtl"
+                          >
                             {v.variantNameAr}
                           </div>
                         )}
@@ -220,8 +268,8 @@ function ProductVariantsPage() {
                         <span
                           className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
                             v.isActive
-                              ? 'bg-emerald-500/10 text-emerald-600'
-                              : 'bg-muted text-muted-foreground'
+                              ? "bg-emerald-500/10 text-emerald-600"
+                              : "bg-muted text-muted-foreground"
                           }`}
                         >
                           {v.isActive ? (
@@ -242,7 +290,8 @@ function ProductVariantsPage() {
                           onClick={() => setSelectedVariant(v)}
                           className="flex items-center gap-1"
                         >
-                          <Eye className="h-3.5 w-3.5" /> Details
+                          <Eye className="h-3.5 w-3.5" />{" "}
+                          {t("products.variantsPage.details")}
                         </Button>
                       </td>
                     </tr>
@@ -278,9 +327,9 @@ function ProductVariantsPage() {
         variant={selectedVariant}
         open={Boolean(selectedVariant)}
         onOpenChange={(open) => {
-          if (!open) setSelectedVariant(null)
+          if (!open) setSelectedVariant(null);
         }}
       />
     </div>
-  )
+  );
 }

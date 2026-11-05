@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -12,10 +12,12 @@ import {
   ShieldAlert,
   Calendar,
   Sparkles,
+  ExternalLink,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
+import { Combobox, type ComboboxOption } from '@/components/ui/combobox'
 import {
   CreateProductInputSchema,
   type CreateProductInput,
@@ -23,6 +25,8 @@ import {
 import { useCreateProduct, useUpdateProduct } from '../hooks/useProducts'
 import { useCategoryTree } from '../hooks/useProductCategories'
 import { useBrands } from '../hooks/useBrands'
+import { useUnitsOfMeasure } from '@/modules/units/hooks/useUnitsOfMeasure'
+import { useTaxes } from '@/modules/finance/hooks/useTaxes'
 import type { ProductDetailDto } from '../types/products.types'
 
 interface ProductMasterFormProps {
@@ -37,6 +41,8 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
 
   const { data: categoryTree = [] } = useCategoryTree()
   const { data: brands = [] } = useBrands()
+  const { data: units = [], isLoading: isUnitsLoading } = useUnitsOfMeasure()
+  const { data: taxes = [], isLoading: isTaxesLoading } = useTaxes()
 
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -97,6 +103,18 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
   const watchProductCode = watch('productCode')
   const watchHasVariants = watch('hasVariants')
   const watchRequiresRefrig = watch('requiresRefrigeration')
+  const watchCategoryId = watch('categoryId')
+  const watchBrandId = watch('brandId')
+  const watchBaseUomId = watch('baseUomId')
+  const watchDefaultTaxId = watch('defaultTaxId')
+
+  // Register fields controlled by Combobox
+  useEffect(() => {
+    register('categoryId')
+    register('brandId')
+    register('baseUomId')
+    register('defaultTaxId')
+  }, [register])
 
   // Suggest default primary SKU from product code if empty
   const handleSuggestSku = () => {
@@ -105,25 +123,72 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
     }
   }
 
-  // Flatten categories for select dropdown
+  // Flatten categories with breadcrumbs and hierarchy for combobox
   const flattenCategories = (
     nodes: typeof categoryTree,
-    depth = 0
-  ): { id: string; name: string }[] => {
-    let list: { id: string; name: string }[] = []
+    depth = 0,
+    parentPath = ''
+  ): ComboboxOption[] => {
+    let list: ComboboxOption[] = []
     nodes.forEach((node) => {
+      const currentPath = parentPath ? `${parentPath} > ${node.name}` : node.name
       list.push({
-        id: node.id,
-        name: `${'—'.repeat(depth)} ${node.name}`,
+        value: node.id,
+        label: `${'— '.repeat(depth)}${node.name}`,
+        subLabel: depth > 0 ? currentPath : undefined,
+        badge: node.code || undefined,
+        keywords: [node.name, node.code || '', currentPath].filter(Boolean),
       })
       if (node.children && node.children.length > 0) {
-        list = list.concat(flattenCategories(node.children, depth + 1))
+        list = list.concat(flattenCategories(node.children, depth + 1, currentPath))
       }
     })
     return list
   }
 
-  const categoryOptions = flattenCategories(categoryTree)
+  const categoryOptions = useMemo(
+    () => flattenCategories(categoryTree),
+    [categoryTree]
+  )
+
+  const brandOptions: ComboboxOption[] = useMemo(
+    () =>
+      brands.map((b) => ({
+        value: b.id,
+        label: b.name,
+        subLabel: b.code ? `Code: ${b.code}` : undefined,
+        keywords: [b.name, b.code || '', b.nameAr || ''].filter(Boolean),
+      })),
+    [brands]
+  )
+
+  const uomOptions: ComboboxOption[] = useMemo(
+    () =>
+      units
+        .filter((u) => u.isActive)
+        .map((u) => ({
+          value: u.id,
+          label: `${u.name} (${u.symbol || u.code})`,
+          subLabel: u.categoryName ? `${u.categoryName} • Code: ${u.code}` : `Code: ${u.code}`,
+          badge: u.isBaseUnit ? 'Base Unit' : undefined,
+          keywords: [u.name, u.code, u.symbol || '', u.categoryName || ''].filter(Boolean),
+        })),
+    [units]
+  )
+
+  const taxOptions: ComboboxOption[] = useMemo(
+    () =>
+      taxes
+        .filter((t) => t.isActive)
+        .map((t) => ({
+          value: t.id,
+          label: t.effectiveRate ? `${t.name} (${t.effectiveRate})` : t.name,
+          subLabel: `${t.code}${t.jurisdictionName ? ` • ${t.jurisdictionName}` : ''}`,
+          badge: t.effectiveRate || undefined,
+          keywords: [t.name, t.code, t.effectiveRate || '', t.jurisdictionName || ''].filter(Boolean),
+        })),
+    [taxes]
+  )
 
   const onSubmit = async (data: CreateProductInput) => {
     setFormError(null)
@@ -297,19 +362,23 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                 <label className="text-xs font-semibold text-muted-foreground">
                   Category *
                 </label>
-                <select
-                  {...register('categoryId')}
-                  className={`w-full rounded-md border bg-background px-3 py-2 text-sm ${
-                    errors.categoryId ? 'border-destructive' : 'border-input'
-                  }`}
-                >
-                  <option value="">Select Category...</option>
-                  {categoryOptions.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                <Combobox
+                  id="product-category-combobox"
+                  value={watchCategoryId}
+                  onChange={(val) =>
+                    setValue('categoryId', val, { shouldValidate: true, shouldDirty: true })
+                  }
+                  options={categoryOptions}
+                  placeholder="Select Category..."
+                  searchPlaceholder="Search category name or path..."
+                  emptyText="No categories found."
+                  error={!!errors.categoryId}
+                  footerAction={{
+                    label: 'Manage Categories',
+                    icon: <ExternalLink className="h-3.5 w-3.5" />,
+                    onClick: () => window.open('/products/categories', '_blank'),
+                  }}
+                />
                 {errors.categoryId && (
                   <p className="text-xs text-destructive">{errors.categoryId.message}</p>
                 )}
@@ -317,17 +386,28 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-muted-foreground">Brand</label>
-                <select
-                  {...register('brandId')}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                >
-                  <option value="">No Brand (Generic)</option>
-                  {brands.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
+                <Combobox
+                  id="product-brand-combobox"
+                  value={watchBrandId}
+                  onChange={(val) =>
+                    setValue('brandId', val || '', { shouldValidate: true, shouldDirty: true })
+                  }
+                  options={brandOptions}
+                  placeholder="Select Brand (Optional)..."
+                  searchPlaceholder="Search brand by name or code..."
+                  emptyText="No brands found."
+                  allowClear
+                  clearLabel="No Brand (Generic Item)"
+                  error={!!errors.brandId}
+                  footerAction={{
+                    label: 'Manage Brands',
+                    icon: <ExternalLink className="h-3.5 w-3.5" />,
+                    onClick: () => window.open('/products/brands', '_blank'),
+                  }}
+                />
+                {errors.brandId && (
+                  <p className="text-xs text-destructive">{errors.brandId.message}</p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -336,7 +416,7 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                 </label>
                 <select
                   {...register('productType')}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm h-9"
                 >
                   <option value="STOCKABLE">Stockable Physical Item</option>
                   <option value="CONSUMABLE">Consumable Supply</option>
@@ -353,10 +433,17 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                 <label className="text-xs font-semibold text-muted-foreground">
                   Base Unit of Measure (UOM) *
                 </label>
-                <Input
-                  {...register('baseUomId')}
-                  placeholder="Base UOM ID (e.g. 1 for Piece)"
-                  className={errors.baseUomId ? 'border-destructive' : ''}
+                <Combobox
+                  id="product-uom-combobox"
+                  value={watchBaseUomId}
+                  onChange={(val) =>
+                    setValue('baseUomId', val, { shouldValidate: true, shouldDirty: true })
+                  }
+                  options={uomOptions}
+                  placeholder={isUnitsLoading ? 'Loading units...' : 'Select Base UOM...'}
+                  searchPlaceholder="Search unit of measure (e.g. Piece, kg)..."
+                  emptyText="No units of measure found."
+                  error={!!errors.baseUomId}
                 />
                 <p className="text-[11px] text-muted-foreground">
                   The primary stocking and inventory ledger accounting unit
@@ -368,15 +455,28 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-muted-foreground">
-                  Default Tax Rate ID
+                  Default Tax Rate
                 </label>
-                <Input
-                  {...register('defaultTaxId')}
-                  placeholder="Tax ID (e.g. 1 for Standard 15% VAT)"
+                <Combobox
+                  id="product-tax-combobox"
+                  value={watchDefaultTaxId}
+                  onChange={(val) =>
+                    setValue('defaultTaxId', val || '', { shouldValidate: true, shouldDirty: true })
+                  }
+                  options={taxOptions}
+                  placeholder={isTaxesLoading ? 'Loading tax rates...' : 'Select Tax Rate (Optional)...'}
+                  searchPlaceholder="Search tax rate (e.g. VAT, 14%)..."
+                  emptyText="No tax rates found."
+                  allowClear
+                  clearLabel="No Tax (Exempt / Zero VAT)"
+                  error={!!errors.defaultTaxId}
                 />
                 <p className="text-[11px] text-muted-foreground">
                   Default VAT rate inherited by orders unless overridden on variant
                 </p>
+                {errors.defaultTaxId && (
+                  <p className="text-xs text-destructive">{errors.defaultTaxId.message}</p>
+                )}
               </div>
             </div>
 

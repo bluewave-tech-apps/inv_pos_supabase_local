@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
 import { LookupDataTable, type ColumnDef } from '@/components/lookups/LookupDataTable'
 import { LookupFormDialog } from '@/components/lookups/LookupFormDialog'
@@ -32,6 +33,7 @@ interface UnitRecord {
 }
 
 function UnitsOfMeasurePage() {
+  const { t } = useTranslation()
   const [categories, setCategories] = useState<any[]>([])
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | undefined>(undefined)
   const [data, setData] = useState<UnitRecord[]>([])
@@ -166,18 +168,18 @@ function UnitsOfMeasurePage() {
 
   const columns: ColumnDef<UnitRecord>[] = [
     {
-      header: 'Code',
+      header: t('lookups.pages.units.colCode'),
       accessorKey: 'code',
       sortable: true,
       className: 'font-mono font-bold text-amber-600 dark:text-amber-400',
     },
     {
-      header: 'Unit Name',
+      header: t('lookups.pages.units.colName'),
       accessorKey: 'name',
       sortable: true,
     },
     {
-      header: 'Symbol',
+      header: t('lookups.pages.units.colSymbol'),
       accessorKey: 'symbol',
       cell: (item) => item.symbol ? (
         <span className="font-mono text-xs font-bold text-slate-800 dark:text-slate-200">
@@ -188,16 +190,16 @@ function UnitsOfMeasurePage() {
       ),
     },
     {
-      header: 'Dimension Category',
+      header: t('lookups.pages.units.colCategory'),
       accessorKey: 'categoryName',
       sortable: true,
     },
     {
-      header: 'Linear Factor to Base',
+      header: t('lookups.pages.units.colFactor'),
       cell: (item) => item.isBaseUnit ? (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30">
           <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
-          BASE UNIT (1.0)
+          {t('lookups.pages.units.baseUnitBadge')}
         </span>
       ) : (
         <span className="font-mono text-xs text-slate-600 dark:text-slate-400">
@@ -206,16 +208,16 @@ function UnitsOfMeasurePage() {
       ),
     },
     {
-      header: 'Precision',
+      header: t('lookups.pages.units.colPrecision'),
       accessorKey: 'decimalPlaces',
       cell: (item) => (
         <span className="font-mono text-xs text-slate-500">
-          {item.decimalPlaces} decimals
+          {item.decimalPlaces} {t('lookups.pages.units.decimals')}
         </span>
       ),
     },
     {
-      header: 'Status',
+      header: t('lookups.pages.units.colStatus'),
       accessorKey: 'isActive',
       sortable: true,
     },
@@ -224,14 +226,14 @@ function UnitsOfMeasurePage() {
   return (
     <div className="space-y-6">
       <LookupPageHeader
-        title="Units of Measure"
-        description="Standardized measurement units with 12-decimal linear conversion factors and zero IEEE-754 mathematical rounding drift."
+        title={t('lookups.pages.units.title')}
+        description={t('lookups.pages.units.description')}
         breadcrumbs={[
-          { label: 'Lookups', href: '/lookups' },
-          { label: 'Measurements' },
-          { label: 'Units of Measure' },
+          { label: t('lookups.breadcrumbs.lookups'), href: '/lookups' },
+          { label: t('lookups.breadcrumbs.measurements') },
+          { label: t('lookups.pages.units.title') },
         ]}
-        actionLabel="New Unit"
+        actionLabel={t('lookups.pages.units.actionLabel')}
         onAction={handleOpenCreate}
       />
 
@@ -241,18 +243,18 @@ function UnitsOfMeasurePage() {
           <div className="flex items-center gap-2">
             <Calculator className="h-4 w-4 text-amber-500" />
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100">
-              Interactive Precision Conversion Calculator
+              {t('lookups.pages.units.calcTitle')}
             </h3>
           </div>
           <span className="text-[10px] font-mono font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
-            NUMERIC(24, 12) ARITHMETIC
+            {t('lookups.pages.units.calcPrecision')}
           </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
           <div>
             <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-              Quantity to Convert
+              {t('lookups.pages.units.calcQuantity')}
             </label>
             <Input
               type="number"
@@ -265,7 +267,7 @@ function UnitsOfMeasurePage() {
 
           <div>
             <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-              Source Unit
+              {t('lookups.pages.units.calcSource')}
             </label>
             <select
               value={calcSourceUnitId}
@@ -282,7 +284,7 @@ function UnitsOfMeasurePage() {
 
           <div>
             <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-              Target Unit
+              {t('lookups.pages.units.calcTarget')}
             </label>
             <select
               value={calcTargetUnitId}
@@ -305,14 +307,14 @@ function UnitsOfMeasurePage() {
               className="w-full h-8 bg-amber-500 hover:bg-amber-600 text-slate-950 font-medium text-xs gap-1.5 shadow-xs"
             >
               {isCalculating ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <ArrowRight className="h-3.5 w-3.5" />}
-              <span>Calculate Conversion</span>
+              <span>{t('lookups.pages.units.calcBtn')}</span>
             </Button>
           </div>
         </div>
 
         {calcResult && (
           <div className="flex items-center gap-2 p-2.5 rounded bg-white dark:bg-[#161d2c] border border-amber-500/30 text-xs">
-            <span className="text-slate-500">Calculated Value:</span>
+            <span className="text-slate-500">{t('lookups.pages.units.calculatedValue')}:</span>
             <span className="font-mono text-base font-bold text-amber-600 dark:text-amber-400">
               {calcResult}
             </span>
@@ -329,7 +331,7 @@ function UnitsOfMeasurePage() {
       {/* Category Segmented Filter */}
       <div className="flex items-center gap-2 bg-white dark:bg-[#121824] p-3 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs">
         <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-          Filter by Dimension:
+          {t('lookups.pages.units.filterDimension')}:
         </label>
         <div className="flex flex-wrap gap-1">
           <button
@@ -341,7 +343,7 @@ function UnitsOfMeasurePage() {
                 : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
-            All Dimensions
+            {t('lookups.pages.units.allDimensions')}
           </button>
           {categories.map((c) => (
             <button
@@ -364,20 +366,20 @@ function UnitsOfMeasurePage() {
         columns={columns}
         data={data}
         isLoading={isLoading}
-        searchPlaceholder="Search units by code, name, or symbol..."
+        searchPlaceholder={t('lookups.pages.units.searchPlaceholder')}
         searchFields={['code', 'name', 'symbol', 'categoryName']}
         onCreateNew={handleOpenCreate}
-        createButtonLabel="Add Unit"
+        createButtonLabel={t('lookups.pages.units.createButton')}
       />
 
       <LookupFormDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        title="Create Unit of Measure"
-        description="Establish a unit of measure with linear conversion factor to base."
+        title={t('lookups.pages.units.dialogTitle')}
+        description={t('lookups.pages.units.dialogDesc')}
         onSubmit={handleSubmit}
         isSubmitting={isSubmitting}
-        submitLabel="Create Unit"
+        submitLabel={t('lookups.pages.units.submitLabel')}
       >
         {formError && (
           <div className="p-2.5 text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/30 rounded border border-rose-200 dark:border-rose-900">
@@ -388,7 +390,7 @@ function UnitsOfMeasurePage() {
         <div className="space-y-3.5">
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Measurement Category <span className="text-rose-500">*</span>
+              {t('lookups.pages.units.fieldCategory')} <span className="text-rose-500">*</span>
             </label>
             <select
               value={formData.categoryId}
@@ -406,7 +408,7 @@ function UnitsOfMeasurePage() {
           <div className="grid grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Unit Code <span className="text-rose-500">*</span>
+                {t('lookups.pages.units.fieldCode')} <span className="text-rose-500">*</span>
               </label>
               <Input
                 type="text"
@@ -420,7 +422,7 @@ function UnitsOfMeasurePage() {
 
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Symbol / Abbreviation
+                {t('lookups.pages.units.fieldSymbol')}
               </label>
               <Input
                 type="text"
@@ -434,7 +436,7 @@ function UnitsOfMeasurePage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Unit Display Name <span className="text-rose-500">*</span>
+              {t('lookups.pages.units.fieldName')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
@@ -464,18 +466,18 @@ function UnitsOfMeasurePage() {
                 className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
               />
               <label htmlFor="is-base-unit" className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                Designate as Base Unit for this Category
+                {t('lookups.pages.units.fieldBaseUnit')}
               </label>
             </div>
             <p className="text-[11px] text-slate-500">
-              Only one base unit can exist per category. The base unit must have factor equal to exactly 1.0.
+              {t('lookups.pages.units.fieldBaseUnitHelp')}
             </p>
           </div>
 
           <div className="grid grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Linear Factor to Base <span className="text-rose-500">*</span>
+                {t('lookups.pages.units.fieldFactor')} <span className="text-rose-500">*</span>
               </label>
               <Input
                 type="text"
@@ -490,7 +492,7 @@ function UnitsOfMeasurePage() {
 
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Display Decimal Places (0 - 6)
+                {t('lookups.pages.units.fieldPrecision')}
               </label>
               <Input
                 type="number"
@@ -513,7 +515,7 @@ function UnitsOfMeasurePage() {
               className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
             />
             <label htmlFor="uom-active" className="text-xs text-slate-700 dark:text-slate-300">
-              Active unit available for catalog items and stock movements
+              {t('lookups.pages.units.fieldActive')}
             </label>
           </div>
         </div>

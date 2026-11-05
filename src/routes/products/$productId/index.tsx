@@ -1,5 +1,6 @@
-import React, { useState } from 'react'
-import { createFileRoute, Link, useParams } from '@tanstack/react-router'
+import React, { useState } from "react";
+import { createFileRoute, Link, useParams } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import {
   Package,
   Layers,
@@ -8,47 +9,52 @@ import {
   Thermometer,
   History,
   Barcode,
-} from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
-import { useProduct } from '@/modules/products/hooks/useProducts'
-import { ProductLifecycleBadge } from '@/modules/products/components/ProductLifecycleBadge'
-import { ProductApprovalActions } from '@/modules/products/components/ProductApprovalActions'
-import { ProductApprovalHistoryDrawer } from '@/modules/products/components/ProductApprovalHistoryDrawer'
-import { SkuHistoryModal } from '@/modules/products/components/SkuHistoryModal'
-import { MultiBarcodeManager } from '@/modules/products/components/MultiBarcodeManager'
-import { UnitConversionTable } from '@/modules/products/components/UnitConversionTable'
-import { StorageComplianceCard } from '@/modules/products/components/StorageComplianceCard'
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { useProduct } from "@/modules/products/hooks/useProducts";
+import { ProductLifecycleBadge } from "@/modules/products/components/ProductLifecycleBadge";
+import { ProductApprovalActions } from "@/modules/products/components/ProductApprovalActions";
+import { ProductApprovalHistoryDrawer } from "@/modules/products/components/ProductApprovalHistoryDrawer";
+import { SkuHistoryModal } from "@/modules/products/components/SkuHistoryModal";
+import { MultiBarcodeManager } from "@/modules/products/components/MultiBarcodeManager";
+import { UnitConversionTable } from "@/modules/products/components/UnitConversionTable";
+import { StorageComplianceCard } from "@/modules/products/components/StorageComplianceCard";
 
-export const Route = createFileRoute('/products/$productId/')({
+export const Route = createFileRoute("/products/$productId/")({
   component: ProductDetailPage,
-})
+});
 
 function ProductDetailPage() {
-  const { productId } = useParams({ from: '/products/$productId/' })
-  const { data: product, isLoading, error, refetch } = useProduct(productId)
-  const [isHistoryOpen, setIsHistoryOpen] = useState(false)
-  const [isSkuModalOpen, setIsSkuModalOpen] = useState(false)
+  const { t } = useTranslation();
+  const { productId } = useParams({ from: "/products/$productId/" });
+  const { data: product, isLoading, error, refetch } = useProduct(productId);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isSkuModalOpen, setIsSkuModalOpen] = useState(false);
 
   if (isLoading) {
     return (
-      <div className="p-12 text-center text-muted-foreground">Loading product details...</div>
-    )
+      <div className="p-12 text-center text-muted-foreground">
+        {t("products.detailPage.loading")}
+      </div>
+    );
   }
 
   if (error || !product) {
     return (
       <div className="p-12 text-center space-y-4">
         <Package className="h-12 w-12 text-destructive mx-auto opacity-50" />
-        <h2 className="text-lg font-bold">Product Not Found</h2>
+        <h2 className="text-lg font-bold">
+          {t("products.detailPage.notFoundTitle")}
+        </h2>
         <p className="text-sm text-muted-foreground">
-          The requested product could not be loaded or has been archived.
+          {t("products.detailPage.notFoundDesc")}
         </p>
         <Link to="/products">
-          <Button variant="outline">Back to Catalog</Button>
+          <Button variant="outline">{t("products.detailPage.back")}</Button>
         </Link>
       </div>
-    )
+    );
   }
 
   return (
@@ -63,31 +69,43 @@ function ProductDetailPage() {
           </Link>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl font-bold tracking-tight">{product.name}</h1>
+              <h1 className="text-xl font-bold tracking-tight">
+                {product.name}
+              </h1>
               <ProductLifecycleBadge status={product.status} />
               <span className="text-xs font-mono px-2 py-0.5 rounded bg-muted text-muted-foreground">
                 {product.productCode}
               </span>
             </div>
             {product.nameAr && (
-              <p className="text-xs text-muted-foreground font-arabic mt-0.5">{product.nameAr}</p>
+              <p className="text-xs text-muted-foreground font-arabic mt-0.5">
+                {product.nameAr}
+              </p>
             )}
           </div>
         </div>
 
         <div className="flex items-center gap-2">
           {product.hasVariants && (
-            <Link to="/products/$productId/variants" params={{ productId: product.id }}>
+            <Link
+              to="/products/$productId/variants"
+              params={{ productId: product.id }}
+            >
               <Button variant="outline" size="sm" className="gap-2">
                 <Layers className="h-4 w-4" />
-                Manage Matrix ({product.variantCount})
+                {t("products.detailPage.manageMatrix", {
+                  count: product.variantCount,
+                })}
               </Button>
             </Link>
           )}
-          <Link to="/products/$productId/edit" params={{ productId: product.id }}>
+          <Link
+            to="/products/$productId/edit"
+            params={{ productId: product.id }}
+          >
             <Button size="sm" className="gap-2">
               <Edit2 className="h-4 w-4" />
-              Edit Master
+              {t("products.detailPage.editMaster")}
             </Button>
           </Link>
         </div>
@@ -97,10 +115,13 @@ function ProductDetailPage() {
       <div className="rounded-xl border bg-card/60 p-4 shadow-xs flex items-center justify-between gap-4 flex-wrap">
         <div>
           <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Lifecycle Governance State
+            {t("products.detailPage.lifecycleGovState")}
           </span>
           <div className="text-sm font-medium mt-0.5">
-            Current status: <span className="font-bold">{product.status.replace('_', ' ')}</span>
+            {t("products.detailPage.currentStatus")}{" "}
+            <span className="font-bold">
+              {product.status.replace("_", " ")}
+            </span>
           </div>
         </div>
 
@@ -118,7 +139,7 @@ function ProductDetailPage() {
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold tracking-wide uppercase text-muted-foreground flex items-center gap-2">
                 <Package className="h-4 w-4 text-primary" />
-                Master Specifications
+                {t("products.detailPage.masterSpecs")}
               </h2>
               <Button
                 variant="outline"
@@ -127,42 +148,63 @@ function ProductDetailPage() {
                 className="flex items-center gap-1.5"
               >
                 <History className="h-3.5 w-3.5" />
-                SKU History & Governance
+                {t("products.detailPage.skuHistoryBtn")}
               </Button>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
               <div>
-                <span className="text-xs text-muted-foreground block">Primary SKU</span>
-                <span className="font-mono font-medium">{product.primarySku}</span>
+                <span className="text-xs text-muted-foreground block">
+                  {t("products.detailPage.primarySku")}
+                </span>
+                <span className="font-mono font-medium">
+                  {product.primarySku}
+                </span>
               </div>
               <div>
-                <span className="text-xs text-muted-foreground block">Category</span>
+                <span className="text-xs text-muted-foreground block">
+                  {t("products.detailPage.category")}
+                </span>
                 <span className="font-medium">{product.categoryName}</span>
               </div>
               <div>
-                <span className="text-xs text-muted-foreground block">Brand</span>
-                <span className="font-medium">{product.brandName || 'No Brand (Generic)'}</span>
+                <span className="text-xs text-muted-foreground block">
+                  {t("products.detailPage.brand")}
+                </span>
+                <span className="font-medium">
+                  {product.brandName || t("products.detailPage.noBrand")}
+                </span>
               </div>
               <div>
-                <span className="text-xs text-muted-foreground block">Product Type</span>
+                <span className="text-xs text-muted-foreground block">
+                  {t("products.detailPage.productType")}
+                </span>
                 <span className="font-medium">{product.productType}</span>
               </div>
               <div>
-                <span className="text-xs text-muted-foreground block">Base Stocking UOM</span>
+                <span className="text-xs text-muted-foreground block">
+                  {t("products.detailPage.baseUom")}
+                </span>
                 <span className="font-medium">
                   {product.baseUomName} ({product.baseUomCode})
                 </span>
               </div>
               <div>
-                <span className="text-xs text-muted-foreground block">Default Tax Rate</span>
-                <span className="font-medium">{product.defaultTaxRate || 'No Default Tax'}</span>
+                <span className="text-xs text-muted-foreground block">
+                  {t("products.detailPage.defaultTaxRate")}
+                </span>
+                <span className="font-medium">
+                  {product.defaultTaxRate ||
+                    t("products.detailPage.noDefaultTax")}
+                </span>
               </div>
             </div>
 
             {product.description && (
               <div className="pt-2 border-t">
-                <span className="text-xs text-muted-foreground block mb-1">Description</span>
+                <span className="text-xs text-muted-foreground block mb-1">
+                  {t("products.detailPage.description")}
+                </span>
                 <p className="text-sm text-foreground/90 whitespace-pre-wrap">
                   {product.description}
                 </p>
@@ -199,9 +241,19 @@ function ProductDetailPage() {
               )}
             </div>
             <div className="text-xs text-muted-foreground text-left space-y-1">
-              <div>Created: {new Date(product.createdAt).toLocaleDateString()}</div>
-              <div>Last Updated: {new Date(product.updatedAt).toLocaleDateString()}</div>
-              {product.createdByName && <div>Author: {product.createdByName}</div>}
+              <div>
+                {t("products.detailPage.created")}{" "}
+                {new Date(product.createdAt).toLocaleDateString()}
+              </div>
+              <div>
+                {t("products.detailPage.lastUpdated")}{" "}
+                {new Date(product.updatedAt).toLocaleDateString()}
+              </div>
+              {product.createdByName && (
+                <div>
+                  {t("products.detailPage.author")} {product.createdByName}
+                </div>
+              )}
             </div>
           </Card>
         </div>
@@ -222,5 +274,5 @@ function ProductDetailPage() {
         onClose={() => setIsHistoryOpen(false)}
       />
     </div>
-  )
+  );
 }

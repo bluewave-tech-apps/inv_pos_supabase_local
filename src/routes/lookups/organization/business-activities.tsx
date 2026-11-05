@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
 import { LookupDataTable, type ColumnDef } from '@/components/lookups/LookupDataTable'
 import { LookupFormDialog } from '@/components/lookups/LookupFormDialog'
@@ -27,6 +28,7 @@ interface BusinessActivityRecord {
 }
 
 function BusinessActivitiesPage() {
+  const { t } = useTranslation()
   const [data, setData] = useState<BusinessActivityRecord[]>([])
   const [companyActivities, setCompanyActivities] = useState<any[]>([])
   const [companyId, setCompanyId] = useState<string>('1')
@@ -115,29 +117,29 @@ function BusinessActivitiesPage() {
 
   const columns: ColumnDef<BusinessActivityRecord>[] = [
     {
-      header: 'Code',
+      header: t('lookups.pages.businessActivities.colCode'),
       accessorKey: 'code',
       sortable: true,
       className: 'font-mono font-semibold',
     },
     {
-      header: 'Activity Name',
+      header: t('lookups.pages.businessActivities.colName'),
       accessorKey: 'name',
       sortable: true,
     },
     {
-      header: 'Description',
+      header: t('lookups.pages.businessActivities.descLabel'),
       accessorKey: 'description',
       cell: (item) => item.description || <span className="text-slate-400">—</span>,
     },
     {
-      header: 'Enterprise Designation',
+      header: t('lookups.pages.businessActivities.colEnterprise'),
       cell: (item) => {
         const isPrimary = isActivityPrimary(item.id)
         return isPrimary ? (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30">
             <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
-            PRIMARY ACTIVITY
+            {t('lookups.pages.businessActivities.primaryActivity')}
           </span>
         ) : (
           <Button
@@ -146,13 +148,13 @@ function BusinessActivitiesPage() {
             onClick={() => handleMakePrimary(item.id)}
             className="h-6 text-[10px] text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/20"
           >
-            Set as Primary
+            {t('lookups.pages.businessActivities.setAsPrimary')}
           </Button>
         )
       },
     },
     {
-      header: 'Status',
+      header: t('lookups.pages.businessActivities.colStatus'),
       accessorKey: 'isActive',
       sortable: true,
     },
@@ -161,14 +163,14 @@ function BusinessActivitiesPage() {
   return (
     <div className="space-y-6">
       <LookupPageHeader
-        title="Business Activities"
-        description="Commercial licenses and ISIC activity classifications. The enterprise designates exactly one primary activity."
+        title={t('lookups.pages.businessActivities.title')}
+        description={t('lookups.pages.businessActivities.description')}
         breadcrumbs={[
-          { label: 'Lookups', href: '/lookups' },
-          { label: 'Organization' },
-          { label: 'Business Activities' },
+          { label: t('lookups.breadcrumbs.lookups'), href: '/lookups' },
+          { label: t('lookups.breadcrumbs.organization') },
+          { label: t('lookups.pages.businessActivities.title') },
         ]}
-        actionLabel="New Business Activity"
+        actionLabel={t('lookups.pages.businessActivities.actionLabel')}
         onAction={handleOpenCreate}
       />
 
@@ -176,20 +178,20 @@ function BusinessActivitiesPage() {
         columns={columns}
         data={data}
         isLoading={isLoading}
-        searchPlaceholder="Search activities by code or name..."
+        searchPlaceholder={t('lookups.pages.businessActivities.searchPlaceholder')}
         searchFields={['code', 'name']}
         onCreateNew={handleOpenCreate}
-        createButtonLabel="Add Activity"
+        createButtonLabel={t('lookups.pages.businessActivities.createButton')}
       />
 
       <LookupFormDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        title="Create Business Activity"
-        description="Define a statutory or commercial business activity code."
+        title={t('lookups.pages.businessActivities.dialogTitle')}
+        description={t('lookups.pages.businessActivities.dialogDesc')}
         onSubmit={handleSubmit}
         isSubmitting={isSubmitting}
-        submitLabel="Create Activity"
+        submitLabel={t('lookups.pages.businessActivities.submitLabel')}
       >
         {formError && (
           <div className="p-2.5 text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/30 rounded border border-rose-200 dark:border-rose-900">
@@ -200,7 +202,7 @@ function BusinessActivitiesPage() {
         <div className="space-y-3.5">
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Activity Code <span className="text-rose-500">*</span>
+              {t('lookups.pages.businessActivities.codeLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
@@ -214,7 +216,7 @@ function BusinessActivitiesPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Activity Name <span className="text-rose-500">*</span>
+              {t('lookups.pages.businessActivities.nameLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
@@ -228,7 +230,7 @@ function BusinessActivitiesPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Description
+              {t('lookups.pages.businessActivities.descLabel')}
             </label>
             <Input
               type="text"
@@ -248,7 +250,7 @@ function BusinessActivitiesPage() {
               className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
             />
             <label htmlFor="act-active" className="text-xs text-slate-700 dark:text-slate-300">
-              Active commercial activity
+              {t('lookups.pages.businessActivities.activeLabel')}
             </label>
           </div>
         </div>

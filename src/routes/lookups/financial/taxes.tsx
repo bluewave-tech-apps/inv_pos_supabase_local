@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
 import { LookupDataTable, type ColumnDef } from '@/components/lookups/LookupDataTable'
 import { LookupFormDialog } from '@/components/lookups/LookupFormDialog'
@@ -31,6 +32,7 @@ interface TaxRecord {
 }
 
 function TaxesPage() {
+  const { t } = useTranslation()
   const [data, setData] = useState<TaxRecord[]>([])
   const [jurisdictions, setJurisdictions] = useState<any[]>([])
   const [taxTypes, setTaxTypes] = useState<any[]>([])
@@ -124,23 +126,23 @@ function TaxesPage() {
 
   const columns: ColumnDef<TaxRecord>[] = [
     {
-      header: 'Tax Code',
+      header: t('lookups.pages.taxes.colCode'),
       accessorKey: 'code',
       sortable: true,
       className: 'font-mono font-bold text-amber-600 dark:text-amber-400',
     },
     {
-      header: 'Tax Name',
+      header: t('lookups.pages.taxes.colName'),
       accessorKey: 'name',
       sortable: true,
     },
     {
-      header: 'Jurisdiction',
+      header: t('lookups.pages.taxes.colJurisdiction'),
       accessorKey: 'jurisdictionName',
       sortable: true,
     },
     {
-      header: 'Tax Type',
+      header: t('lookups.pages.taxes.colType'),
       accessorKey: 'taxTypeName',
       sortable: true,
       cell: (item) => (
@@ -150,22 +152,22 @@ function TaxesPage() {
       ),
     },
     {
-      header: 'Category',
+      header: t('lookups.pages.taxes.colCategory'),
       accessorKey: 'taxCategoryName',
       sortable: true,
     },
     {
-      header: 'Compounding',
+      header: t('lookups.pages.taxes.colCompounding'),
       cell: (item) => item.isCompound ? (
         <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-500/15 text-purple-700 dark:text-purple-400 border border-purple-500/30">
-          COMPOUND
+          {t('lookups.pages.taxes.compoundBadge')}
         </span>
       ) : (
-        <span className="text-slate-400 text-xs">Simple</span>
+        <span className="text-slate-400 text-xs">{t('lookups.pages.taxes.simpleBadge')}</span>
       ),
     },
     {
-      header: 'Status',
+      header: t('lookups.pages.taxes.colStatus'),
       accessorKey: 'isActive',
       sortable: true,
     },
@@ -174,14 +176,14 @@ function TaxesPage() {
   return (
     <div className="space-y-6">
       <LookupPageHeader
-        title="Statutory Taxes"
-        description="Statutory tax definitions linking territorial jurisdictions, tax types, and applicability categories."
+        title={t('lookups.pages.taxes.title')}
+        description={t('lookups.pages.taxes.description')}
         breadcrumbs={[
-          { label: 'Lookups', href: '/lookups' },
-          { label: 'Financial' },
-          { label: 'Statutory Taxes' },
+          { label: t('lookups.breadcrumbs.lookups'), href: '/lookups' },
+          { label: t('lookups.breadcrumbs.financial') },
+          { label: t('lookups.pages.taxes.title') },
         ]}
-        actionLabel="New Statutory Tax"
+        actionLabel={t('lookups.pages.taxes.actionLabel')}
         onAction={handleOpenCreate}
       />
 
@@ -189,20 +191,20 @@ function TaxesPage() {
         columns={columns}
         data={data}
         isLoading={isLoading}
-        searchPlaceholder="Search taxes by code, name, or jurisdiction..."
+        searchPlaceholder={t('lookups.pages.taxes.searchPlaceholder')}
         searchFields={['code', 'name', 'jurisdictionName', 'taxTypeName', 'taxCategoryName']}
         onCreateNew={handleOpenCreate}
-        createButtonLabel="Add Tax"
+        createButtonLabel={t('lookups.pages.taxes.createButton')}
       />
 
       <LookupFormDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        title="Create Statutory Tax"
-        description="Define a statutory tax item linked to a territory and category."
+        title={t('lookups.pages.taxes.dialogTitle')}
+        description={t('lookups.pages.taxes.dialogDesc')}
         onSubmit={handleSubmit}
         isSubmitting={isSubmitting}
-        submitLabel="Create Tax"
+        submitLabel={t('lookups.pages.taxes.submitLabel')}
         maxWidth="lg"
       >
         {formError && (
@@ -214,7 +216,7 @@ function TaxesPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div className="sm:col-span-2">
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Tax Jurisdiction <span className="text-rose-500">*</span>
+              {t('lookups.pages.taxes.fieldJurisdiction')} <span className="text-rose-500">*</span>
             </label>
             <select
               value={formData.jurisdictionId}
@@ -231,7 +233,7 @@ function TaxesPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Tax Type <span className="text-rose-500">*</span>
+              {t('lookups.pages.taxes.fieldType')} <span className="text-rose-500">*</span>
             </label>
             <select
               value={formData.taxTypeId}
@@ -248,7 +250,7 @@ function TaxesPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Tax Category <span className="text-rose-500">*</span>
+              {t('lookups.pages.taxes.fieldCategory')} <span className="text-rose-500">*</span>
             </label>
             <select
               value={formData.taxCategoryId}
@@ -265,7 +267,7 @@ function TaxesPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Tax Code <span className="text-rose-500">*</span>
+              {t('lookups.pages.taxes.fieldCode')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
@@ -279,7 +281,7 @@ function TaxesPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Tax Name <span className="text-rose-500">*</span>
+              {t('lookups.pages.taxes.fieldName')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
@@ -302,7 +304,7 @@ function TaxesPage() {
               className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
             />
             <label htmlFor="tax-compound" className="text-xs text-slate-700 dark:text-slate-300">
-              Compound Tax (Calculated on top of other applicable statutory taxes)
+              {t('lookups.pages.taxes.fieldCompound')}
             </label>
           </div>
 
@@ -315,7 +317,7 @@ function TaxesPage() {
               className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
             />
             <label htmlFor="tax-active" className="text-xs text-slate-700 dark:text-slate-300">
-              Active statutory tax
+              {t('lookups.pages.taxes.fieldActive')}
             </label>
           </div>
         </div>

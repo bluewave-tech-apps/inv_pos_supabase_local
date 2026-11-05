@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
 import { LookupDataTable, type ColumnDef } from '@/components/lookups/LookupDataTable'
 import { LookupFormDialog } from '@/components/lookups/LookupFormDialog'
@@ -22,6 +23,7 @@ interface TaxCategoryRecord {
 }
 
 function TaxCategoriesPage() {
+  const { t } = useTranslation()
   const [data, setData] = useState<TaxCategoryRecord[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
@@ -80,23 +82,23 @@ function TaxCategoriesPage() {
 
   const columns: ColumnDef<TaxCategoryRecord>[] = [
     {
-      header: 'Code',
+      header: t('lookups.pages.taxCategories.colCode'),
       accessorKey: 'code',
       sortable: true,
       className: 'font-mono font-semibold',
     },
     {
-      header: 'Tax Category Name',
+      header: t('lookups.pages.taxCategories.colName'),
       accessorKey: 'name',
       sortable: true,
     },
     {
-      header: 'Description',
+      header: t('lookups.pages.taxCategories.colDescription'),
       accessorKey: 'description',
       cell: (item) => item.description || <span className="text-slate-400">—</span>,
     },
     {
-      header: 'Status',
+      header: t('lookups.pages.taxCategories.colStatus'),
       accessorKey: 'isActive',
       sortable: true,
     },
@@ -105,14 +107,14 @@ function TaxCategoriesPage() {
   return (
     <div className="space-y-6">
       <LookupPageHeader
-        title="Tax Categories"
-        description="Rating categories applicable to goods and services (Standard Rated, Reduced, Zero-Rated, Tax Exempt, Out of Scope)."
+        title={t('lookups.pages.taxCategories.title')}
+        description={t('lookups.pages.taxCategories.description')}
         breadcrumbs={[
-          { label: 'Lookups', href: '/lookups' },
-          { label: 'Financial' },
-          { label: 'Tax Categories' },
+          { label: t('lookups.breadcrumbs.lookups'), href: '/lookups' },
+          { label: t('lookups.breadcrumbs.financial') },
+          { label: t('lookups.pages.taxCategories.title') },
         ]}
-        actionLabel="New Category"
+        actionLabel={t('lookups.pages.taxCategories.actionLabel')}
         onAction={handleOpenCreate}
       />
 
@@ -120,20 +122,20 @@ function TaxCategoriesPage() {
         columns={columns}
         data={data}
         isLoading={isLoading}
-        searchPlaceholder="Search tax categories by code or name..."
+        searchPlaceholder={t('lookups.pages.taxCategories.searchPlaceholder')}
         searchFields={['code', 'name', 'description']}
         onCreateNew={handleOpenCreate}
-        createButtonLabel="Add Category"
+        createButtonLabel={t('lookups.pages.taxCategories.createButton')}
       />
 
       <LookupFormDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        title="Create Tax Category"
-        description="Define a tax applicability classification for item catalogs and transaction lines."
+        title={t('lookups.pages.taxCategories.dialogTitle')}
+        description={t('lookups.pages.taxCategories.dialogDesc')}
         onSubmit={handleSubmit}
         isSubmitting={isSubmitting}
-        submitLabel="Create Tax Category"
+        submitLabel={t('lookups.pages.taxCategories.submitLabel')}
       >
         {formError && (
           <div className="p-2.5 text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/30 rounded border border-rose-200 dark:border-rose-900">
@@ -144,7 +146,7 @@ function TaxCategoriesPage() {
         <div className="space-y-3.5">
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Category Code <span className="text-rose-500">*</span>
+              {t('lookups.pages.taxCategories.codeLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
@@ -158,7 +160,7 @@ function TaxCategoriesPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Display Name <span className="text-rose-500">*</span>
+              {t('lookups.pages.taxCategories.nameLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
@@ -172,7 +174,7 @@ function TaxCategoriesPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Description
+              {t('lookups.pages.taxCategories.descLabel')}
             </label>
             <Input
               type="text"
@@ -192,7 +194,7 @@ function TaxCategoriesPage() {
               className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
             />
             <label htmlFor="tc-active" className="text-xs text-slate-700 dark:text-slate-300">
-              Active tax category
+              {t('lookups.pages.taxCategories.activeLabel')}
             </label>
           </div>
         </div>

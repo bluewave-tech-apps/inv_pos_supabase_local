@@ -5,6 +5,7 @@
 
 import React, { useState } from 'react'
 import { createFileRoute, Link, useParams } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import {
   Package,
   Layers,
@@ -56,6 +57,7 @@ type ActiveTab =
   | 'audit'
 
 function InventoryItemDetailPage() {
+  const { t } = useTranslation()
   const { itemId } = useParams({ from: '/inventory/$itemId' })
   const { data: item, isLoading, error } = useInventoryItemQuery(itemId)
   const [activeTab, setActiveTab] = useState<ActiveTab>('general')
@@ -68,7 +70,7 @@ function InventoryItemDetailPage() {
   if (isLoading) {
     return (
       <div className="p-12 text-center text-sm text-slate-400">
-        Loading inventory item #{itemId}...
+        {t('inventory.loadingItem', { id: itemId })}
       </div>
     )
   }
@@ -77,13 +79,13 @@ function InventoryItemDetailPage() {
     return (
       <div className="p-12 text-center space-y-4">
         <Package className="h-12 w-12 text-destructive mx-auto opacity-50" />
-        <h2 className="text-lg font-bold text-white">Inventory Item Not Found</h2>
+        <h2 className="text-lg font-bold text-white">{t('inventory.notFoundTitle')}</h2>
         <p className="text-sm text-slate-400">
-          The requested inventory item does not exist or has been permanently archived.
+          {t('inventory.notFoundDesc')}
         </p>
         <Link to="/inventory">
           <Button variant="outline" size="sm">
-            Back to Inventory Catalog
+            {t('inventory.backToCatalog')}
           </Button>
         </Link>
       </div>
@@ -91,7 +93,7 @@ function InventoryItemDetailPage() {
   }
 
   const handleArchive = async () => {
-    const reason = prompt(`Enter reason for archiving ${item.inventoryCode}:`)
+    const reason = prompt(t('inventory.archivePrompt', { code: item.inventoryCode }))
     if (reason === null) return
 
     try {
@@ -100,7 +102,7 @@ function InventoryItemDetailPage() {
         changeReason: reason || 'Manual archive request',
       })
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to archive inventory item')
+      alert(err instanceof Error ? err.message : t('inventory.archiveAlert'))
     }
   }
 
@@ -113,7 +115,7 @@ function InventoryItemDetailPage() {
       })
       setIsEditingDescription(false)
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to update description')
+      alert(err instanceof Error ? err.message : t('inventory.updateDescError'))
     }
   }
 
@@ -141,7 +143,7 @@ function InventoryItemDetailPage() {
               className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Back to Directory
+              {t('inventory.backToDirectory')}
             </Link>
             <span className="text-slate-600">&bull;</span>
             <span className="text-xs font-mono text-slate-400">ID: {item.id}</span>
@@ -174,7 +176,7 @@ function InventoryItemDetailPage() {
               className="border-rose-900/50 text-rose-400 hover:bg-rose-950/30 text-xs h-8"
             >
               <Archive className="h-3.5 w-3.5 mr-1" />
-              Archive Item
+              {t('inventory.archiveItem')}
             </Button>
           )}
         </div>
@@ -184,8 +186,7 @@ function InventoryItemDetailPage() {
       <div className="rounded-md border border-sky-900/40 bg-sky-950/20 px-3.5 py-2 text-xs text-sky-300 flex items-center gap-2">
         <Info className="h-4 w-4 shrink-0 text-sky-400" />
         <span>
-          <strong>Architectural Constraint:</strong> Zero physical stock quantities are stored in this item master.
-          All balances are dynamically maintained via the double-entry transaction ledger.
+          {t('inventory.architecturalConstraint')}
         </span>
       </div>
 
@@ -200,7 +201,7 @@ function InventoryItemDetailPage() {
           }`}
         >
           <Package className="h-3.5 w-3.5" />
-          General Info
+          {t('inventory.tabs.general')}
         </button>
 
         <button
@@ -212,7 +213,7 @@ function InventoryItemDetailPage() {
           }`}
         >
           <Building2 className="h-3.5 w-3.5" />
-          Warehouses &amp; Defaults
+          {t('inventory.tabs.warehouses')}
         </button>
 
         <button
@@ -224,7 +225,7 @@ function InventoryItemDetailPage() {
           }`}
         >
           <TrendingDown className="h-3.5 w-3.5" />
-          Reorder Policies
+          {t('inventory.tabs.reorder')}
         </button>
 
         <button
@@ -236,7 +237,7 @@ function InventoryItemDetailPage() {
           }`}
         >
           <Thermometer className="h-3.5 w-3.5" />
-          3-Tier Storage Limits
+          {t('inventory.tabs.storage')}
         </button>
 
         <button
@@ -248,7 +249,7 @@ function InventoryItemDetailPage() {
           }`}
         >
           <QrCode className="h-3.5 w-3.5" />
-          Tracking &amp; Shelf-Life
+          {t('inventory.tabs.tracking')}
         </button>
 
         <button
@@ -260,7 +261,7 @@ function InventoryItemDetailPage() {
           }`}
         >
           <Layers className="h-3.5 w-3.5" />
-          Batches / Lots
+          {t('inventory.tabs.batches')}
         </button>
 
         <button
@@ -272,7 +273,7 @@ function InventoryItemDetailPage() {
           }`}
         >
           <Barcode className="h-3.5 w-3.5" />
-          Serial Numbers
+          {t('inventory.tabs.serials')}
         </button>
 
         <button
@@ -284,7 +285,7 @@ function InventoryItemDetailPage() {
           }`}
         >
           <FileText className="h-3.5 w-3.5" />
-          Compliance Documents
+          {t('inventory.tabs.documents')}
         </button>
 
         <button
@@ -296,7 +297,7 @@ function InventoryItemDetailPage() {
           }`}
         >
           <History className="h-3.5 w-3.5" />
-          Audit Trail
+          {t('inventory.tabs.audit')}
         </button>
       </div>
 
@@ -307,38 +308,38 @@ function InventoryItemDetailPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             <Card className="md:col-span-2">
               <CardContent className="p-5 space-y-4">
-                <h3 className="text-sm font-semibold text-white">Item Master Details</h3>
+                <h3 className="text-sm font-semibold text-white">{t('inventory.details.masterDetails')}</h3>
                 <div className="grid grid-cols-2 gap-4 text-xs">
                   <div>
-                    <span className="text-slate-400 block mb-1">Inventory Code</span>
+                    <span className="text-slate-400 block mb-1">{t('inventory.details.code')}</span>
                     <span className="font-mono text-slate-200 font-medium">
                       {item.inventoryCode}
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block mb-1">Product Variant</span>
+                    <span className="text-slate-400 block mb-1">{t('inventory.details.variant')}</span>
                     <span className="text-slate-200 font-medium">
                       {item.variantName}
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block mb-1">Stock Unit of Measure</span>
+                    <span className="text-slate-400 block mb-1">{t('inventory.details.stockUom')}</span>
                     <span className="text-slate-200 font-medium">
                       {item.stockUomName} ({item.stockUomCode})
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block mb-1">Status</span>
+                    <span className="text-slate-400 block mb-1">{t('inventory.details.status')}</span>
                     {getStatusBadge(item.status)}
                   </div>
                   <div>
-                    <span className="text-slate-400 block mb-1">Created At</span>
+                    <span className="text-slate-400 block mb-1">{t('inventory.details.createdAt')}</span>
                     <span className="text-slate-300">
                       {new Date(item.createdAt).toLocaleString()}
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block mb-1">Last Updated</span>
+                    <span className="text-slate-400 block mb-1">{t('inventory.details.updatedAt')}</span>
                     <span className="text-slate-300">
                       {new Date(item.updatedAt).toLocaleString()}
                     </span>
@@ -348,7 +349,7 @@ function InventoryItemDetailPage() {
                 <div className="pt-3 border-t border-[#222d42]">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs font-semibold text-slate-300">
-                      Handling Description / Notes
+                      {t('inventory.details.notes')}
                     </span>
                     {!isEditingDescription ? (
                       <Button
@@ -360,7 +361,7 @@ function InventoryItemDetailPage() {
                           setIsEditingDescription(true)
                         }}
                       >
-                        Edit Notes
+                        {t('inventory.details.editNotes')}
                       </Button>
                     ) : (
                       <div className="flex gap-1.5">
@@ -370,7 +371,7 @@ function InventoryItemDetailPage() {
                           className="h-6 text-xs"
                           onClick={() => setIsEditingDescription(false)}
                         >
-                          Cancel
+                          {t('inventory.details.cancel')}
                         </Button>
                         <Button
                           size="sm"
@@ -378,7 +379,7 @@ function InventoryItemDetailPage() {
                           onClick={handleSaveDescription}
                           disabled={updateMutation.isPending}
                         >
-                          Save
+                          {t('inventory.details.save')}
                         </Button>
                       </div>
                     )}
@@ -393,7 +394,7 @@ function InventoryItemDetailPage() {
                     />
                   ) : (
                     <p className="text-xs text-slate-400">
-                      {item.description || 'No special handling description specified.'}
+                      {item.description || t('inventory.details.noNotes')}
                     </p>
                   )}
                 </div>
@@ -403,34 +404,34 @@ function InventoryItemDetailPage() {
             {/* Quick Status / Tracking Snapshot */}
             <Card>
               <CardContent className="p-5 space-y-4">
-                <h3 className="text-sm font-semibold text-white">Active Traceability Features</h3>
+                <h3 className="text-sm font-semibold text-white">{t('inventory.details.traceabilityTitle')}</h3>
                 <div className="space-y-2.5 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Batch / Lot Tracking</span>
+                    <span className="text-slate-400">{t('inventory.details.batchTracking')}</span>
                     {item.trackingPolicy?.isBatchTracked ? (
-                      <Badge className="bg-emerald-600 text-white">Enabled</Badge>
+                      <Badge className="bg-emerald-600 text-white">{t('inventory.details.enabled')}</Badge>
                     ) : (
-                      <Badge variant="outline">Disabled</Badge>
+                      <Badge variant="outline">{t('inventory.details.disabled')}</Badge>
                     )}
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Serial Tracking</span>
+                    <span className="text-slate-400">{t('inventory.details.serialTracking')}</span>
                     {item.trackingPolicy?.isSerialTracked ? (
-                      <Badge className="bg-emerald-600 text-white">Enabled</Badge>
+                      <Badge className="bg-emerald-600 text-white">{t('inventory.details.enabled')}</Badge>
                     ) : (
-                      <Badge variant="outline">Disabled</Badge>
+                      <Badge variant="outline">{t('inventory.details.disabled')}</Badge>
                     )}
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Expiry Tracking</span>
+                    <span className="text-slate-400">{t('inventory.details.expiryTracking')}</span>
                     {item.trackingPolicy?.isExpiryTracked ? (
-                      <Badge className="bg-emerald-600 text-white">Enabled</Badge>
+                      <Badge className="bg-emerald-600 text-white">{t('inventory.details.enabled')}</Badge>
                     ) : (
-                      <Badge variant="outline">Disabled</Badge>
+                      <Badge variant="outline">{t('inventory.details.disabled')}</Badge>
                     )}
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Issue Strategy</span>
+                    <span className="text-slate-400">{t('inventory.details.issueStrategy')}</span>
                     <Badge variant="secondary">
                       {item.trackingPolicy?.issueStrategy ?? 'FIFO'}
                     </Badge>
@@ -444,7 +445,7 @@ function InventoryItemDetailPage() {
                     className="w-full text-xs"
                     onClick={() => setActiveTab('tracking')}
                   >
-                    Configure Policy
+                    {t('inventory.details.configurePolicy')}
                   </Button>
                 </div>
               </CardContent>

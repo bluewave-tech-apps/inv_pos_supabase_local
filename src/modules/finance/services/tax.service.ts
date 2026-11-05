@@ -165,7 +165,7 @@ export class TaxService {
   }
 
   /**
-   * List Taxes with relation details
+   * List Taxes with relation details and current effective rate
    */
   static async listTaxes(jurisdictionId?: string | bigint) {
     const taxes = await prisma.tax.findMany({
@@ -174,25 +174,46 @@ export class TaxService {
         jurisdiction: true,
         taxType: true,
         taxCategory: true,
+        taxRates: {
+          where: {
+            effectiveFrom: { lte: new Date() },
+            OR: [
+              { effectiveTo: null },
+              { effectiveTo: { gte: new Date() } },
+            ],
+          },
+          orderBy: { effectiveFrom: 'desc' },
+          take: 1,
+        },
       },
       orderBy: { name: 'asc' },
     })
 
-    return taxes.map((t) => ({
-      id: t.id.toString(),
-      jurisdictionId: t.jurisdictionId.toString(),
-      jurisdictionName: t.jurisdiction.name,
-      taxTypeId: t.taxTypeId,
-      taxTypeName: t.taxType.name,
-      taxCategoryId: t.taxCategoryId,
-      taxCategoryName: t.taxCategory.name,
-      code: t.code,
-      name: t.name,
-      isCompound: t.isCompound,
-      isActive: t.isActive,
-      createdAt: t.createdAt.toISOString(),
-      updatedAt: t.updatedAt.toISOString(),
-    }))
+    return taxes.map((t) => {
+      const activeRate = t.taxRates?.[0]
+      const effectiveRate = activeRate
+        ? `${Number(activeRate.rate).toFixed(2)}%`
+        : null
+      const rateDecimal = activeRate ? activeRate.rate.toString() : null
+
+      return {
+        id: t.id.toString(),
+        jurisdictionId: t.jurisdictionId.toString(),
+        jurisdictionName: t.jurisdiction.name,
+        taxTypeId: t.taxTypeId,
+        taxTypeName: t.taxType.name,
+        taxCategoryId: t.taxCategoryId,
+        taxCategoryName: t.taxCategory.name,
+        code: t.code,
+        name: t.name,
+        isCompound: t.isCompound,
+        isActive: t.isActive,
+        effectiveRate,
+        rateDecimal,
+        createdAt: t.createdAt.toISOString(),
+        updatedAt: t.updatedAt.toISOString(),
+      }
+    })
   }
 
   /**

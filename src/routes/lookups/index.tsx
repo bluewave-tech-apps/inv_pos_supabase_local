@@ -1,6 +1,7 @@
 import { requirePermission } from '@/modules/rbac/utils/route-guards'
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import {
   Globe,
   Building2,
@@ -41,89 +42,90 @@ interface DomainSection {
   entities: DomainEntity[]
 }
 
-const DOMAINS: DomainSection[] = [
-  {
-    id: 'geography',
-    title: 'Geography & Addresses',
-    domainCode: 'Domain A',
-    description: 'ISO standardized countries, administrative regional trees, address classifications, and normalized GPS coordinates.',
-    icon: Globe,
-    color: 'sky',
-    entities: [
-      { name: 'Countries', to: '/lookups/geography/countries', description: 'ISO 3166-1 alpha-2/3 country codes & phone prefixes' },
-      { name: 'Administrative Regions', to: '/lookups/geography/regions', description: 'Hierarchical states, provinces, and governates' },
-      { name: 'Address Types', to: '/lookups/geography/address-types', description: 'HQ, branch, billing, shipping address classifications' },
-      { name: 'Addresses Catalog', to: '/lookups/geography/addresses', description: 'Normalized postal addresses with GPS coordinates' },
-    ],
-  },
-  {
-    id: 'organization',
-    title: 'Organization & Branches',
-    domainCode: 'Domain B',
-    description: 'Single-company enterprise profile, locked base currency, branch hierarchies, and department structures.',
-    icon: Building2,
-    color: 'emerald',
-    entities: [
-      { name: 'Company Profile', to: '/lookups/organization/company', description: 'Single enterprise identity & locked base currency', badge: 'Single-Company' },
-      { name: 'Branch Types', to: '/lookups/organization/branch-types', description: 'Corporate HQ, retail, distribution, showroom classifications' },
-      { name: 'Branches & Sites', to: '/lookups/organization/branches', description: 'Operational branch network and parent-child hierarchy' },
-      { name: 'Departments', to: '/lookups/organization/departments', description: 'Functional branch departments and sub-units' },
-      { name: 'Business Activities', to: '/lookups/organization/business-activities', description: 'Commercial licenses, ISIC codes, and primary activity' },
-    ],
-  },
-  {
-    id: 'warehouse',
-    title: 'Warehouse Foundation',
-    domainCode: 'Domain C',
-    description: 'Warehouses under branches, functional zones, multi-tier physical locations (Aisle/Rack/Shelf/Bin), and environmental thresholds.',
-    icon: Warehouse,
-    color: 'amber',
-    entities: [
-      { name: 'Warehouses', to: '/lookups/warehouse/warehouses', description: 'Physical facilities with negative stock policies & status' },
-      { name: 'Warehouse Types', to: '/lookups/warehouse/types', description: 'Distribution centers, retail stockrooms, cold storage' },
-      { name: 'Warehouse Statuses', to: '/lookups/warehouse/statuses', description: 'Operational lifecycle (Draft, Active, Inactive, Closed)' },
-      { name: 'Warehouse Zones', to: '/lookups/warehouse/zones', description: 'Receiving, storage, picking, packing, shipping zones' },
-      { name: 'Zone Types', to: '/lookups/warehouse/zone-types', description: 'Functional area classifications' },
-      { name: 'Storage Locations', to: '/lookups/warehouse/locations', description: 'Hierarchical bins, racks, shelves with capacity limits', badge: 'Boundary-Safe' },
-      { name: 'Location Types', to: '/lookups/warehouse/location-types', description: 'Pallet position, flow rack, bin, bulk floor area' },
-      { name: 'Storage Conditions', to: '/lookups/warehouse/storage-conditions', description: 'Temperature and humidity threshold constraints' },
-    ],
-  },
-  {
-    id: 'measurements',
-    title: 'Units & Measurements',
-    domainCode: 'Domain D',
-    description: 'Measurement categories, single base unit enforcement, and exact 12-decimal linear conversion factors.',
-    icon: Scale,
-    color: 'purple',
-    entities: [
-      { name: 'Units of Measure', to: '/lookups/measurements/units', description: 'Standard units, symbols, base unit indicators & conversion calculator', badge: '12-Dec Precision' },
-      { name: 'Unit Categories', to: '/lookups/measurements/categories', description: 'Weight, volume, count, length, surface area categories' },
-    ],
-  },
-  {
-    id: 'financial',
-    title: 'Currencies & Taxes',
-    domainCode: 'Domain E',
-    description: 'ISO 4217 multi-currency definitions, non-overlapping exchange rates, statutory taxes, and date-bracketed tax schedules.',
-    icon: Coins,
-    color: 'yellow',
-    entities: [
-      { name: 'Currencies', to: '/lookups/financial/currencies', description: 'ISO 4217 currencies and decimal precision' },
-      { name: 'Exchange Rates', to: '/lookups/financial/exchange-rates', description: 'Historical rate schedules with GiST non-overlap constraints', badge: 'GiST Validated' },
-      { name: 'Tax Jurisdictions', to: '/lookups/financial/tax-jurisdictions', description: 'Territorial tax authorities linked to countries' },
-      { name: 'Statutory Taxes', to: '/lookups/financial/taxes', description: 'VAT, sales tax, excise tax, and withholding tax items' },
-      { name: 'Tax Rates Schedule', to: '/lookups/financial/tax-rates', description: 'Point-in-time date effective tax percentages [0-100%]' },
-      { name: 'Tax Types', to: '/lookups/financial/tax-types', description: 'Statutory tax classifications' },
-      { name: 'Tax Categories', to: '/lookups/financial/tax-categories', description: 'Standard, zero-rated, exempt categories' },
-    ],
-  },
-]
-
 function LookupsHubPage() {
+  const { t } = useTranslation()
   const [filterText, setFilterText] = useState('')
 
-  const filteredDomains = DOMAINS.map((domain) => {
+  const domains: DomainSection[] = useMemo(() => [
+    {
+      id: 'geography',
+      title: t('lookups.domains.geography.title'),
+      domainCode: t('lookups.domains.geography.code'),
+      description: t('lookups.domains.geography.description'),
+      icon: Globe,
+      color: 'sky',
+      entities: [
+        { name: t('lookups.domains.geography.entities.countries.name'), to: '/lookups/geography/countries', description: t('lookups.domains.geography.entities.countries.description') },
+        { name: t('lookups.domains.geography.entities.regions.name'), to: '/lookups/geography/regions', description: t('lookups.domains.geography.entities.regions.description') },
+        { name: t('lookups.domains.geography.entities.addressTypes.name'), to: '/lookups/geography/address-types', description: t('lookups.domains.geography.entities.addressTypes.description') },
+        { name: t('lookups.domains.geography.entities.addresses.name'), to: '/lookups/geography/addresses', description: t('lookups.domains.geography.entities.addresses.description') },
+      ],
+    },
+    {
+      id: 'organization',
+      title: t('lookups.domains.organization.title'),
+      domainCode: t('lookups.domains.organization.code'),
+      description: t('lookups.domains.organization.description'),
+      icon: Building2,
+      color: 'emerald',
+      entities: [
+        { name: t('lookups.domains.organization.entities.company.name'), to: '/lookups/organization/company', description: t('lookups.domains.organization.entities.company.description'), badge: 'Single-Company' },
+        { name: t('lookups.domains.organization.entities.branchTypes.name'), to: '/lookups/organization/branch-types', description: t('lookups.domains.organization.entities.branchTypes.description') },
+        { name: t('lookups.domains.organization.entities.branches.name'), to: '/lookups/organization/branches', description: t('lookups.domains.organization.entities.branches.description') },
+        { name: t('lookups.domains.organization.entities.departments.name'), to: '/lookups/organization/departments', description: t('lookups.domains.organization.entities.departments.description') },
+        { name: t('lookups.domains.organization.entities.businessActivities.name'), to: '/lookups/organization/business-activities', description: t('lookups.domains.organization.entities.businessActivities.description') },
+      ],
+    },
+    {
+      id: 'warehouse',
+      title: t('lookups.domains.warehouse.title'),
+      domainCode: t('lookups.domains.warehouse.code'),
+      description: t('lookups.domains.warehouse.description'),
+      icon: Warehouse,
+      color: 'amber',
+      entities: [
+        { name: t('lookups.domains.warehouse.entities.warehouses.name'), to: '/lookups/warehouse/warehouses', description: t('lookups.domains.warehouse.entities.warehouses.description') },
+        { name: t('lookups.domains.warehouse.entities.types.name'), to: '/lookups/warehouse/types', description: t('lookups.domains.warehouse.entities.types.description') },
+        { name: t('lookups.domains.warehouse.entities.statuses.name'), to: '/lookups/warehouse/statuses', description: t('lookups.domains.warehouse.entities.statuses.description') },
+        { name: t('lookups.domains.warehouse.entities.zones.name'), to: '/lookups/warehouse/zones', description: t('lookups.domains.warehouse.entities.zones.description') },
+        { name: t('lookups.domains.warehouse.entities.zoneTypes.name'), to: '/lookups/warehouse/zone-types', description: t('lookups.domains.warehouse.entities.zoneTypes.description') },
+        { name: t('lookups.domains.warehouse.entities.locations.name'), to: '/lookups/warehouse/locations', description: t('lookups.domains.warehouse.entities.locations.description'), badge: 'Boundary-Safe' },
+        { name: t('lookups.domains.warehouse.entities.locationTypes.name'), to: '/lookups/warehouse/location-types', description: t('lookups.domains.warehouse.entities.locationTypes.description') },
+        { name: t('lookups.domains.warehouse.entities.storageConditions.name'), to: '/lookups/warehouse/storage-conditions', description: t('lookups.domains.warehouse.entities.storageConditions.description') },
+      ],
+    },
+    {
+      id: 'measurements',
+      title: t('lookups.domains.measurements.title'),
+      domainCode: t('lookups.domains.measurements.code'),
+      description: t('lookups.domains.measurements.description'),
+      icon: Scale,
+      color: 'purple',
+      entities: [
+        { name: t('lookups.domains.measurements.entities.units.name'), to: '/lookups/measurements/units', description: t('lookups.domains.measurements.entities.units.description'), badge: '12-Dec Precision' },
+        { name: t('lookups.domains.measurements.entities.categories.name'), to: '/lookups/measurements/categories', description: t('lookups.domains.measurements.entities.categories.description') },
+      ],
+    },
+    {
+      id: 'financial',
+      title: t('lookups.domains.financial.title'),
+      domainCode: t('lookups.domains.financial.code'),
+      description: t('lookups.domains.financial.description'),
+      icon: Coins,
+      color: 'yellow',
+      entities: [
+        { name: t('lookups.domains.financial.entities.currencies.name'), to: '/lookups/financial/currencies', description: t('lookups.domains.financial.entities.currencies.description') },
+        { name: t('lookups.domains.financial.entities.exchangeRates.name'), to: '/lookups/financial/exchange-rates', description: t('lookups.domains.financial.entities.exchangeRates.description'), badge: 'GiST Validated' },
+        { name: t('lookups.domains.financial.entities.taxJurisdictions.name'), to: '/lookups/financial/tax-jurisdictions', description: t('lookups.domains.financial.entities.taxJurisdictions.description') },
+        { name: t('lookups.domains.financial.entities.taxes.name'), to: '/lookups/financial/taxes', description: t('lookups.domains.financial.entities.taxes.description') },
+        { name: t('lookups.domains.financial.entities.taxRates.name'), to: '/lookups/financial/tax-rates', description: t('lookups.domains.financial.entities.taxRates.description') },
+        { name: t('lookups.domains.financial.entities.taxTypes.name'), to: '/lookups/financial/tax-types', description: t('lookups.domains.financial.entities.taxTypes.description') },
+        { name: t('lookups.domains.financial.entities.taxCategories.name'), to: '/lookups/financial/tax-categories', description: t('lookups.domains.financial.entities.taxCategories.description') },
+      ],
+    },
+  ], [t])
+
+  const filteredDomains = domains.map((domain) => {
     if (!filterText.trim()) return domain
     const query = filterText.toLowerCase().trim()
     const matchingEntities = domain.entities.filter(
@@ -141,62 +143,62 @@ function LookupsHubPage() {
   return (
     <div className="space-y-6">
       <LookupPageHeader
-        title="Foundational Master Data & Lookups"
-        description="Unified registry for system-wide reference data, enterprise organizational structure, warehouse topology, units of measure, and financial schedules."
-        breadcrumbs={[{ label: 'Lookups Hub' }]}
+        title={t('lookups.hub.title')}
+        description={t('lookups.hub.description')}
+        breadcrumbs={[{ label: t('lookups.hub.breadcrumb') }]}
       />
 
       {/* Hero KPI Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121824] shadow-xs">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-            <span>Enterprise Scope</span>
+            <span>{t('lookups.hub.kpis.scopeTitle')}</span>
             <ShieldCheck className="h-4 w-4 text-emerald-500" />
           </div>
           <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">
-            Single-Company
+            {t('lookups.hub.kpis.scopeValue')}
           </div>
           <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-            Strict 3NF &bull; Zero multi-tenant complexity
+            {t('lookups.hub.kpis.scopeDesc')}
           </p>
         </div>
 
         <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121824] shadow-xs">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-            <span>Functional Domains</span>
+            <span>{t('lookups.hub.kpis.domainsTitle')}</span>
             <Layers className="h-4 w-4 text-sky-500" />
           </div>
           <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">
-            5 Domains (A–E)
+            {t('lookups.hub.kpis.domainsValue')}
           </div>
           <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-            Geography, Org, Warehouses, Units, Finance
+            {t('lookups.hub.kpis.domainsDesc')}
           </p>
         </div>
 
         <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121824] shadow-xs">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-            <span>Reference Tables</span>
+            <span>{t('lookups.hub.kpis.tablesTitle')}</span>
             <CheckCircle2 className="h-4 w-4 text-amber-500" />
           </div>
           <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">
-            25 Master Screens
+            {t('lookups.hub.kpis.tablesValue')}
           </div>
           <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-            Standardized search, sort & safe deactivation
+            {t('lookups.hub.kpis.tablesDesc')}
           </p>
         </div>
 
         <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121824] shadow-xs">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-            <span>Temporal & Boundary Safety</span>
+            <span>{t('lookups.hub.kpis.safetyTitle')}</span>
             <Scale className="h-4 w-4 text-purple-500" />
           </div>
           <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">
-            GiST + 12-Dec
+            {t('lookups.hub.kpis.safetyValue')}
           </div>
           <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-            Non-overlapping rates & zero conversion drift
+            {t('lookups.hub.kpis.safetyDesc')}
           </p>
         </div>
       </div>
@@ -206,7 +208,7 @@ function LookupsHubPage() {
         <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
         <Input
           type="text"
-          placeholder="Filter lookups by name, domain, or description..."
+          placeholder={t('lookups.hub.searchPlaceholder')}
           value={filterText}
           onChange={(e) => setFilterText(e.target.value)}
           className="pl-9 text-xs sm:text-sm bg-white dark:bg-[#121824] border-slate-200 dark:border-slate-800 h-10 shadow-xs"
@@ -244,7 +246,7 @@ function LookupsHubPage() {
                 </div>
 
                 <span className="text-xs font-mono font-medium text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800/60 px-2 py-0.5 rounded">
-                  {domain.entities.length} items
+                  {t('lookups.hub.itemsCount', { count: domain.entities.length })}
                 </span>
               </div>
 

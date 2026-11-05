@@ -1,63 +1,68 @@
-import React, { useState, useEffect } from 'react'
-import { createFileRoute } from '@tanstack/react-router'
-import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
-import { LookupDataTable, type ColumnDef } from '@/components/lookups/LookupDataTable'
-import { LookupFormDialog } from '@/components/lookups/LookupFormDialog'
-import { Input } from '@/components/ui/input'
+import React, { useState, useEffect } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
+import { LookupPageHeader } from "@/components/lookups/LookupPageHeader";
+import {
+  LookupDataTable,
+  type ColumnDef,
+} from "@/components/lookups/LookupDataTable";
+import { LookupFormDialog } from "@/components/lookups/LookupFormDialog";
+import { Input } from "@/components/ui/input";
 import {
   listWarehouseStatusesServerFn,
   createWarehouseStatusServerFn,
-} from '@/modules/warehouse/api/warehouse.server'
+} from "@/modules/warehouse/api/warehouse.server";
 
-export const Route = createFileRoute('/lookups/warehouse/statuses')({
+export const Route = createFileRoute("/lookups/warehouse/statuses")({
   component: WarehouseStatusesPage,
-})
+});
 
 interface WarehouseStatusRecord {
-  id: number
-  code: string
-  name: string
-  isActive: boolean
+  id: number;
+  code: string;
+  name: string;
+  isActive: boolean;
 }
 
 function WarehouseStatusesPage() {
-  const [data, setData] = useState<WarehouseStatusRecord[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [isDialogOpen, setIsDialogOpen] = useState(false)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [formError, setFormError] = useState<string | null>(null)
+  const { t } = useTranslation();
+  const [data, setData] = useState<WarehouseStatusRecord[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
-    code: '',
-    name: '',
+    code: "",
+    name: "",
     isActive: true,
-  })
+  });
 
   const loadData = async () => {
-    setIsLoading(true)
+    setIsLoading(true);
     try {
-      const result = await listWarehouseStatusesServerFn()
-      setData(result)
+      const result = await listWarehouseStatusesServerFn();
+      setData(result);
     } catch (err: any) {
-      console.error(err)
+      console.error(err);
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
-  }
+  };
 
   useEffect(() => {
-    loadData()
-  }, [])
+    loadData();
+  }, []);
 
   const handleOpenCreate = () => {
-    setFormData({ code: '', name: '', isActive: true })
-    setFormError(null)
-    setIsDialogOpen(true)
-  }
+    setFormData({ code: "", name: "", isActive: true });
+    setFormError(null);
+    setIsDialogOpen(true);
+  };
 
   const handleSubmit = async () => {
-    setIsSubmitting(true)
-    setFormError(null)
+    setIsSubmitting(true);
+    setFormError(null);
     try {
       await createWarehouseStatusServerFn({
         data: {
@@ -65,46 +70,69 @@ function WarehouseStatusesPage() {
           name: formData.name.trim(),
           isActive: formData.isActive,
         },
-      })
-      setIsDialogOpen(false)
-      loadData()
+      });
+      setIsDialogOpen(false);
+      loadData();
     } catch (err: any) {
-      setFormError(err?.message || 'Failed to create warehouse status')
+      setFormError(
+        err?.message ||
+          t(
+            "lookups.pages.warehouseStatuses.errorCreate",
+            "Failed to create warehouse status",
+          ),
+      );
     } finally {
-      setIsSubmitting(false)
+      setIsSubmitting(false);
     }
-  }
+  };
 
   const columns: ColumnDef<WarehouseStatusRecord>[] = [
     {
-      header: 'Code',
-      accessorKey: 'code',
+      header: t("lookups.pages.warehouseStatuses.colCode", "Code"),
+      accessorKey: "code",
       sortable: true,
-      className: 'font-mono font-semibold',
+      className: "font-mono font-semibold",
     },
     {
-      header: 'Status Label',
-      accessorKey: 'name',
+      header: t("lookups.pages.warehouseStatuses.colName", "Status Label"),
+      accessorKey: "name",
       sortable: true,
     },
     {
-      header: 'Operational Status',
-      accessorKey: 'isActive',
+      header: t(
+        "lookups.pages.warehouseStatuses.colStatus",
+        "Operational Status",
+      ),
+      accessorKey: "isActive",
       sortable: true,
     },
-  ]
+  ];
 
   return (
     <div className="space-y-6">
       <LookupPageHeader
-        title="Warehouse Statuses"
-        description="Lifecycle statuses governing warehouse operations (e.g. DRAFT, ACTIVE, INACTIVE, PERMANENTLY_CLOSED)."
+        title={t("lookups.pages.warehouseStatuses.title", "Warehouse Statuses")}
+        description={t(
+          "lookups.pages.warehouseStatuses.description",
+          "Lifecycle statuses governing warehouse operations (e.g. DRAFT, ACTIVE, INACTIVE, PERMANENTLY_CLOSED).",
+        )}
         breadcrumbs={[
-          { label: 'Lookups', href: '/lookups' },
-          { label: 'Warehouse' },
-          { label: 'Warehouse Statuses' },
+          {
+            label: t("lookups.navigation.lookups", "Lookups"),
+            href: "/lookups",
+          },
+          { label: t("lookups.categories.warehouse", "Warehouse") },
+          {
+            label: t(
+              "lookups.pages.warehouseStatuses.title",
+              "Warehouse Statuses",
+            ),
+          },
         ]}
-        actionLabel="New Status"
+        actionLabel={t(
+          "lookups.pages.warehouseStatuses.actionLabel",
+          "New Status",
+        )}
         onAction={handleOpenCreate}
       />
 
@@ -112,20 +140,35 @@ function WarehouseStatusesPage() {
         columns={columns}
         data={data}
         isLoading={isLoading}
-        searchPlaceholder="Search warehouse statuses by code or name..."
-        searchFields={['code', 'name']}
+        searchPlaceholder={t(
+          "lookups.pages.warehouseStatuses.searchPlaceholder",
+          "Search warehouse statuses by code or name...",
+        )}
+        searchFields={["code", "name"]}
         onCreateNew={handleOpenCreate}
-        createButtonLabel="Add Status"
+        createButtonLabel={t(
+          "lookups.pages.warehouseStatuses.createButton",
+          "Add Status",
+        )}
       />
 
       <LookupFormDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        title="Create Warehouse Status"
-        description="Define a lifecycle status for warehouse network facilities."
+        title={t(
+          "lookups.pages.warehouseStatuses.dialogTitle",
+          "Create Warehouse Status",
+        )}
+        description={t(
+          "lookups.pages.warehouseStatuses.dialogDesc",
+          "Define a lifecycle status for warehouse network facilities.",
+        )}
         onSubmit={handleSubmit}
         isSubmitting={isSubmitting}
-        submitLabel="Create Status"
+        submitLabel={t(
+          "lookups.pages.warehouseStatuses.submitLabel",
+          "Create Status",
+        )}
       >
         {formError && (
           <div className="p-2.5 text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/30 rounded border border-rose-200 dark:border-rose-900">
@@ -136,13 +179,16 @@ function WarehouseStatusesPage() {
         <div className="space-y-3.5">
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Status Code <span className="text-rose-500">*</span>
+              {t("lookups.pages.warehouseStatuses.statusCode", "Status Code")}{" "}
+              <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
               placeholder="e.g. UNDER_MAINTENANCE"
               value={formData.code}
-              onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
+              onChange={(e) =>
+                setFormData({ ...formData, code: e.target.value.toUpperCase() })
+              }
               required
               className="font-mono text-xs uppercase"
             />
@@ -150,13 +196,16 @@ function WarehouseStatusesPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Display Name <span className="text-rose-500">*</span>
+              {t("lookups.pages.warehouseStatuses.displayName", "Display Name")}{" "}
+              <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
               placeholder="e.g. Under Maintenance"
               value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              onChange={(e) =>
+                setFormData({ ...formData, name: e.target.value })
+              }
               required
               className="text-xs"
             />
@@ -167,16 +216,23 @@ function WarehouseStatusesPage() {
               type="checkbox"
               id="ws-active"
               checked={formData.isActive}
-              onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
+              onChange={(e) =>
+                setFormData({ ...formData, isActive: e.target.checked })
+              }
               className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
             />
-            <label htmlFor="ws-active" className="text-xs text-slate-700 dark:text-slate-300">
-              Operational (allows stock storage and picking)
+            <label
+              htmlFor="ws-active"
+              className="text-xs text-slate-700 dark:text-slate-300"
+            >
+              {t(
+                "lookups.pages.warehouseStatuses.activeStatus",
+                "Operational (allows stock storage and picking)",
+              )}
             </label>
           </div>
         </div>
       </LookupFormDialog>
     </div>
-  )
+  );
 }
-

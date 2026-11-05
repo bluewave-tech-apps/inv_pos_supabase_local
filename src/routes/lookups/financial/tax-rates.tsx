@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
 import { LookupDataTable, type ColumnDef } from '@/components/lookups/LookupDataTable'
 import { LookupFormDialog } from '@/components/lookups/LookupFormDialog'
@@ -29,6 +30,7 @@ interface TaxRateRecord {
 }
 
 function TaxRatesPage() {
+  const { t } = useTranslation()
   const [taxes, setTaxes] = useState<any[]>([])
   const [data, setData] = useState<TaxRateRecord[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -135,7 +137,7 @@ function TaxRatesPage() {
 
   const columns: ColumnDef<TaxRateRecord>[] = [
     {
-      header: 'Statutory Tax',
+      header: t('lookups.pages.taxRates.colTax'),
       sortable: true,
       cell: (item) => (
         <div>
@@ -147,7 +149,7 @@ function TaxRatesPage() {
       ),
     },
     {
-      header: 'Tax Rate (%)',
+      header: t('lookups.pages.taxRates.colRate'),
       accessorKey: 'rate',
       sortable: true,
       cell: (item) => (
@@ -157,15 +159,15 @@ function TaxRatesPage() {
       ),
     },
     {
-      header: 'Effective Period',
+      header: t('lookups.pages.taxRates.colEffectiveFrom'),
       cell: (item) => (
         <span className="font-mono text-xs text-slate-600 dark:text-slate-400">
-          {item.effectiveFrom} &rarr; {item.effectiveTo || 'Open-Ended'}
+          {item.effectiveFrom} &rarr; {item.effectiveTo || t('lookups.pages.taxRates.openEnded')}
         </span>
       ),
     },
     {
-      header: 'Record Created',
+      header: t('lookups.pages.taxRates.colCreated'),
       accessorKey: 'createdAt',
       cell: (item) => (
         <span className="font-mono text-[11px] text-slate-400">
@@ -178,14 +180,14 @@ function TaxRatesPage() {
   return (
     <div className="space-y-6">
       <LookupPageHeader
-        title="Date-Effective Tax Rates"
-        description="Point-in-time statutory tax schedules governed by PostgreSQL GiST non-overlapping interval constraints."
+        title={t('lookups.pages.taxRates.title')}
+        description={t('lookups.pages.taxRates.description')}
         breadcrumbs={[
-          { label: 'Lookups', href: '/lookups' },
-          { label: 'Financial' },
-          { label: 'Tax Rates' },
+          { label: t('lookups.breadcrumbs.lookups'), href: '/lookups' },
+          { label: t('lookups.breadcrumbs.financial') },
+          { label: t('lookups.pages.taxRates.title') },
         ]}
-        actionLabel="New Tax Rate"
+        actionLabel={t('lookups.pages.taxRates.actionLabel')}
         onAction={handleOpenCreate}
       />
 
@@ -195,18 +197,18 @@ function TaxRatesPage() {
           <div className="flex items-center gap-2">
             <Percent className="h-4 w-4 text-amber-500" />
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100">
-              Point-in-Time Effective Tax Rate Lookup
+              {t('lookups.pages.taxRates.simTitle')}
             </h3>
           </div>
           <span className="text-[10px] font-mono font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
-            GiST DATERANGE VALIDATION
+            {t('lookups.pages.taxRates.simBadge')}
           </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
           <div>
             <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-              Select Statutory Tax
+              {t('lookups.pages.taxRates.simSelectTax')}
             </label>
             <select
               value={lookupTaxCode}
@@ -223,7 +225,7 @@ function TaxRatesPage() {
 
           <div>
             <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-              Invoice / Document Date
+              {t('lookups.pages.taxRates.simDocDate')}
             </label>
             <Input
               type="date"
@@ -241,7 +243,7 @@ function TaxRatesPage() {
               className="w-full h-8 bg-amber-500 hover:bg-amber-600 text-slate-950 font-medium text-xs gap-1.5 shadow-xs"
             >
               <Search className="h-3.5 w-3.5" />
-              <span>Query Applicable Tax Rate</span>
+              <span>{t('lookups.pages.taxRates.simQueryBtn')}</span>
             </Button>
           </div>
         </div>
@@ -269,20 +271,20 @@ function TaxRatesPage() {
         columns={columns}
         data={data}
         isLoading={isLoading}
-        searchPlaceholder="Search tax rates by tax code or name..."
+        searchPlaceholder={t('lookups.pages.taxRates.searchPlaceholder')}
         searchFields={['taxCode', 'taxName', 'rate']}
         onCreateNew={handleOpenCreate}
-        createButtonLabel="Add Rate"
+        createButtonLabel={t('lookups.pages.taxRates.createButton')}
       />
 
       <LookupFormDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        title="Record Effective Tax Rate"
-        description="Establish an effective-dated percentage rate schedule. Overlapping date intervals for the same tax item are strictly rejected by PostgreSQL btree_gist."
+        title={t('lookups.pages.taxRates.dialogTitle')}
+        description={t('lookups.pages.taxRates.dialogDesc')}
         onSubmit={handleSubmit}
         isSubmitting={isSubmitting}
-        submitLabel="Record Tax Rate"
+        submitLabel={t('lookups.pages.taxRates.submitLabel')}
       >
         {formError && (
           <div className="p-2.5 text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/30 rounded border border-rose-200 dark:border-rose-900">
@@ -293,7 +295,7 @@ function TaxRatesPage() {
         <div className="space-y-3.5">
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Statutory Tax Item <span className="text-rose-500">*</span>
+              {t('lookups.pages.taxRates.fieldTax')} <span className="text-rose-500">*</span>
             </label>
             <select
               value={formData.taxId}
@@ -310,7 +312,7 @@ function TaxRatesPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Tax Rate Percentage [0.0 - 100.0] <span className="text-rose-500">*</span>
+              {t('lookups.pages.taxRates.fieldRate')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="number"
@@ -328,7 +330,7 @@ function TaxRatesPage() {
           <div className="grid grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Effective From <span className="text-rose-500">*</span>
+                {t('lookups.pages.taxRates.fieldEffectiveFrom')} <span className="text-rose-500">*</span>
               </label>
               <Input
                 type="date"
@@ -341,7 +343,7 @@ function TaxRatesPage() {
 
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Effective To (Optional)
+                {t('lookups.pages.taxRates.fieldEffectiveTo')}
               </label>
               <Input
                 type="date"

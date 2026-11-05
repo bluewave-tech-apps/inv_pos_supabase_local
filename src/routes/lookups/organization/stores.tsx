@@ -3,32 +3,37 @@
  * Feature: 005-store-warehouse-assignment
  */
 
-import React, { useState, useEffect } from 'react'
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { Store, Plus, Warehouse, ShieldAlert, ArrowLeft } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
-import { useStoreFilterStore } from '@/modules/organization/stores/store-filter.store'
+import React, { useState, useEffect } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
+import { Store, Plus, Warehouse, ShieldAlert, ArrowLeft } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { LookupPageHeader } from "@/components/lookups/LookupPageHeader";
+import { useStoreFilterStore } from "@/modules/organization/stores/store-filter.store";
 import {
   useStores,
   useCreateStore,
   useUpdateStore,
   useUpdateStoreStatus,
-} from '@/modules/organization/hooks/useStores'
-import { StoreListTable } from '@/modules/organization/components/StoreListTable'
-import { StoreFormDialog } from '@/modules/organization/components/StoreFormDialog'
-import { StoreStatusDialog } from '@/modules/organization/components/StoreStatusDialog'
-import { listBranchesServerFn } from '@/modules/organization/api/organization.server'
-import { listCurrenciesServerFn } from '@/modules/finance/api/currency.server'
-import type { CreateStoreInput, StoreSummaryDTO } from '@/modules/organization/types/store.types'
+} from "@/modules/organization/hooks/useStores";
+import { StoreListTable } from "@/modules/organization/components/StoreListTable";
+import { StoreFormDialog } from "@/modules/organization/components/StoreFormDialog";
+import { StoreStatusDialog } from "@/modules/organization/components/StoreStatusDialog";
+import { listBranchesServerFn } from "@/modules/organization/api/organization.server";
+import { listCurrenciesServerFn } from "@/modules/finance/api/currency.server";
+import type {
+  CreateStoreInput,
+  StoreSummaryDTO,
+} from "@/modules/organization/types/store.types";
 
-export const Route = createFileRoute('/lookups/organization/stores')({
+export const Route = createFileRoute("/lookups/organization/stores")({
   component: StoresPage,
-})
+});
 
 function StoresPage() {
-  const navigate = useNavigate()
-  const filter = useStoreFilterStore()
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const filter = useStoreFilterStore();
   const { data: storesData, isLoading } = useStores({
     search: filter.search,
     branchId: filter.branchId,
@@ -38,99 +43,121 @@ function StoresPage() {
     pageSize: filter.pageSize,
     sortBy: filter.sortBy,
     sortOrder: filter.sortOrder,
-  })
+  });
 
-  const [branches, setBranches] = useState<Array<{ id: string; branchCode: string; name: string }>>([])
-  const [currencies, setCurrencies] = useState<Array<{ id: number; code: string; name: string }>>([])
-  const [isDialogOpen, setIsDialogOpen] = useState(false)
-  const [editingStore, setEditingStore] = useState<StoreSummaryDTO | null>(null)
-  const [statusDialogStore, setStatusDialogStore] = useState<StoreSummaryDTO | null>(null)
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [branches, setBranches] = useState<
+    Array<{ id: string; branchCode: string; name: string }>
+  >([]);
+  const [currencies, setCurrencies] = useState<
+    Array<{ id: number; code: string; name: string }>
+  >([]);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingStore, setEditingStore] = useState<StoreSummaryDTO | null>(
+    null,
+  );
+  const [statusDialogStore, setStatusDialogStore] =
+    useState<StoreSummaryDTO | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const createStoreMutation = useCreateStore()
-  const updateStoreMutation = useUpdateStore()
-  const updateStatusMutation = useUpdateStoreStatus()
+  const createStoreMutation = useCreateStore();
+  const updateStoreMutation = useUpdateStore();
+  const updateStatusMutation = useUpdateStoreStatus();
 
   useEffect(() => {
     // Load active branches & currencies for filter and form selects
-    listBranchesServerFn().then((res) => {
-      if (Array.isArray(res)) {
-        setBranches(res.map((b: any) => ({ id: b.id.toString(), branchCode: b.branchCode, name: b.name })))
-      }
-    }).catch(() => {})
+    listBranchesServerFn()
+      .then((res) => {
+        if (Array.isArray(res)) {
+          setBranches(
+            res.map((b: any) => ({
+              id: b.id.toString(),
+              branchCode: b.branchCode,
+              name: b.name,
+            })),
+          );
+        }
+      })
+      .catch(() => {});
 
-    listCurrenciesServerFn().then((res) => {
-      if (Array.isArray(res)) {
-        setCurrencies(res.map((c: any) => ({ id: c.id, code: c.code, name: c.name })))
-      }
-    }).catch(() => {})
-  }, [])
+    listCurrenciesServerFn()
+      .then((res) => {
+        if (Array.isArray(res)) {
+          setCurrencies(
+            res.map((c: any) => ({ id: c.id, code: c.code, name: c.name })),
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleCreateNew = () => {
-    setEditingStore(null)
-    setErrorMessage(null)
-    setIsDialogOpen(true)
-  }
+    setEditingStore(null);
+    setErrorMessage(null);
+    setIsDialogOpen(true);
+  };
 
   const handleEdit = (store: StoreSummaryDTO) => {
-    setEditingStore(store)
-    setErrorMessage(null)
-    setIsDialogOpen(true)
-  }
+    setEditingStore(store);
+    setErrorMessage(null);
+    setIsDialogOpen(true);
+  };
 
   const handleViewDetails = (store: StoreSummaryDTO) => {
     navigate({
-      to: '/lookups/organization/stores/$storeId',
+      to: "/lookups/organization/stores/$storeId",
       params: { storeId: store.id },
-    })
-  }
+    });
+  };
 
   const handleToggleStatus = (store: StoreSummaryDTO) => {
-    setErrorMessage(null)
-    setStatusDialogStore(store)
-  }
+    setErrorMessage(null);
+    setStatusDialogStore(store);
+  };
 
-  const handleConfirmStatusChange = async (status: { isActive: boolean; reason: string }) => {
-    if (!statusDialogStore) return
+  const handleConfirmStatusChange = async (status: {
+    isActive: boolean;
+    reason: string;
+  }) => {
+    if (!statusDialogStore) return;
     try {
       await updateStatusMutation.mutateAsync({
         id: statusDialogStore.id,
         status,
-      })
-      setStatusDialogStore(null)
+      });
+      setStatusDialogStore(null);
     } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to update store status')
-      throw err
+      setErrorMessage(err.message || "Failed to update store status");
+      throw err;
     }
-  }
+  };
 
   const handleFormSubmit = async (values: CreateStoreInput) => {
-    setErrorMessage(null)
+    setErrorMessage(null);
     try {
       if (editingStore) {
         await updateStoreMutation.mutateAsync({
           id: editingStore.id,
           data: values,
-        })
+        });
       } else {
-        await createStoreMutation.mutateAsync(values)
+        await createStoreMutation.mutateAsync(values);
       }
     } catch (err: any) {
-      setErrorMessage(err.message || 'Operation failed')
-      throw err
+      setErrorMessage(err.message || "Operation failed");
+      throw err;
     }
-  }
+  };
 
   return (
     <div className="space-y-6 p-6 max-w-7xl mx-auto">
       {/* Top Header */}
       <LookupPageHeader
-        title="Store Master & Sales Locations"
-        description="Establish physical and digital sales outlets, POS terminals, and multi-warehouse supply channels."
+        title={t("lookups.pages.stores.title")}
+        description={t("lookups.pages.stores.description")}
         breadcrumbs={[
-          { label: 'Lookups', href: '/lookups' },
-          { label: 'Organization', href: '/lookups' },
-          { label: 'Stores' },
+          { label: t("lookups.breadcrumbs.lookups"), href: "/lookups" },
+          { label: t("lookups.breadcrumbs.organization"), href: "/lookups" },
+          { label: t("lookups.breadcrumbs.stores") },
         ]}
       />
 
@@ -141,8 +168,11 @@ function StoresPage() {
             <ShieldAlert className="h-4 w-4 text-red-500" />
             <span>{errorMessage}</span>
           </div>
-          <button onClick={() => setErrorMessage(null)} className="text-zinc-400 hover:text-zinc-600">
-            Dismiss
+          <button
+            onClick={() => setErrorMessage(null)}
+            className="text-zinc-400 hover:text-zinc-600"
+          >
+            {t("common.dismiss", "Dismiss")}
           </button>
         </div>
       )}
@@ -153,17 +183,23 @@ function StoresPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => navigate({ to: '/lookups/organization/stores/approvals' })}
+            onClick={() =>
+              navigate({ to: "/lookups/organization/stores/approvals" })
+            }
             className="text-xs text-zinc-700 dark:text-zinc-300"
           >
             <Warehouse className="h-3.5 w-3.5 mr-1 text-purple-600" />
-            Warehouse Approvals Inbox
+            {t("lookups.pages.stores.approvalsInboxBtn")}
           </Button>
         </div>
 
-        <Button onClick={handleCreateNew} size="sm" className="gap-1.5 shadow-sm">
+        <Button
+          onClick={handleCreateNew}
+          size="sm"
+          className="gap-1.5 shadow-sm"
+        >
           <Plus className="h-4 w-4" />
-          Create Store
+          {t("lookups.pages.stores.createStoreBtn")}
         </Button>
       </div>
 
@@ -201,5 +237,5 @@ function StoresPage() {
         />
       )}
     </div>
-  )
+  );
 }
