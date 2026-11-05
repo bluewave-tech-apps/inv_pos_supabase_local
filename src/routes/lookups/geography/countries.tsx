@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
 import { LookupDataTable, type ColumnDef } from '@/components/lookups/LookupDataTable'
 import { LookupFormDialog } from '@/components/lookups/LookupFormDialog'
@@ -23,6 +24,7 @@ interface CountryRecord {
 }
 
 function CountriesPage() {
+  const { t } = useTranslation()
   const [data, setData] = useState<CountryRecord[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
@@ -67,10 +69,10 @@ function CountriesPage() {
       const iso3 = formData.iso3.trim().toUpperCase()
 
       if (!/^[A-Z]{2}$/.test(iso2)) {
-        throw new Error('ISO-2 must be exactly 2 uppercase letters')
+        throw new Error(t('lookups.pages.countries.errIso2'))
       }
       if (!/^[A-Z]{3}$/.test(iso3)) {
-        throw new Error('ISO-3 must be exactly 3 uppercase letters')
+        throw new Error(t('lookups.pages.countries.errIso3'))
       }
 
       await createCountryServerFn({
@@ -91,26 +93,26 @@ function CountriesPage() {
     }
   }
 
-  const columns: ColumnDef<CountryRecord>[] = [
+  const columns: ColumnDef<CountryRecord>[] = useMemo(() => [
     {
-      header: 'ISO-2',
+      header: t('lookups.pages.countries.colIso2'),
       accessorKey: 'iso2',
       sortable: true,
       className: 'font-mono font-bold text-amber-600 dark:text-amber-400',
     },
     {
-      header: 'ISO-3',
+      header: t('lookups.pages.countries.colIso3'),
       accessorKey: 'iso3',
       sortable: true,
       className: 'font-mono font-semibold',
     },
     {
-      header: 'Country Name',
+      header: t('lookups.pages.countries.colName'),
       accessorKey: 'name',
       sortable: true,
     },
     {
-      header: 'Dialing Code',
+      header: t('lookups.pages.countries.colPhone'),
       accessorKey: 'phoneCode',
       sortable: true,
       cell: (item) => item.phoneCode ? (
@@ -122,23 +124,23 @@ function CountriesPage() {
       ),
     },
     {
-      header: 'Status',
+      header: t('lookups.pages.countries.colStatus'),
       accessorKey: 'isActive',
       sortable: true,
     },
-  ]
+  ], [t])
 
   return (
     <div className="space-y-6">
       <LookupPageHeader
-        title="Countries"
-        description="ISO 3166-1 standardized countries with 2-letter, 3-letter codes, and international dialing prefixes."
+        title={t('lookups.pages.countries.title')}
+        description={t('lookups.pages.countries.description')}
         breadcrumbs={[
-          { label: 'Lookups', href: '/lookups' },
-          { label: 'Geography' },
-          { label: 'Countries' },
+          { label: t('lookups.breadcrumbs.lookups'), href: '/lookups' },
+          { label: t('lookups.breadcrumbs.geography') },
+          { label: t('lookups.pages.countries.title') },
         ]}
-        actionLabel="New Country"
+        actionLabel={t('lookups.pages.countries.actionLabel')}
         onAction={handleOpenCreate}
       />
 
@@ -146,20 +148,20 @@ function CountriesPage() {
         columns={columns}
         data={data}
         isLoading={isLoading}
-        searchPlaceholder="Search countries by name, ISO-2, or ISO-3 code..."
+        searchPlaceholder={t('lookups.pages.countries.searchPlaceholder')}
         searchFields={['name', 'iso2', 'iso3', 'phoneCode']}
         onCreateNew={handleOpenCreate}
-        createButtonLabel="Add Country"
+        createButtonLabel={t('lookups.pages.countries.createButton')}
       />
 
       <LookupFormDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        title="Create Country"
-        description="Register a new ISO standardized sovereign state."
+        title={t('lookups.pages.countries.dialogTitle')}
+        description={t('lookups.pages.countries.dialogDesc')}
         onSubmit={handleSubmit}
         isSubmitting={isSubmitting}
-        submitLabel="Create Country"
+        submitLabel={t('lookups.pages.countries.submitLabel')}
       >
         {formError && (
           <div className="p-2.5 text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/30 rounded border border-rose-200 dark:border-rose-900">
@@ -171,7 +173,7 @@ function CountriesPage() {
           <div className="grid grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                ISO-2 Code (2 letters) <span className="text-rose-500">*</span>
+                {t('lookups.pages.countries.iso2Label')} <span className="text-rose-500">*</span>
               </label>
               <Input
                 type="text"
@@ -186,7 +188,7 @@ function CountriesPage() {
 
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                ISO-3 Code (3 letters) <span className="text-rose-500">*</span>
+                {t('lookups.pages.countries.iso3Label')} <span className="text-rose-500">*</span>
               </label>
               <Input
                 type="text"
@@ -202,7 +204,7 @@ function CountriesPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Country Name <span className="text-rose-500">*</span>
+              {t('lookups.pages.countries.nameLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
@@ -216,7 +218,7 @@ function CountriesPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              International Phone Prefix
+              {t('lookups.pages.countries.phoneLabel')}
             </label>
             <Input
               type="text"
@@ -236,7 +238,7 @@ function CountriesPage() {
               className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
             />
             <label htmlFor="c-active" className="text-xs text-slate-700 dark:text-slate-300">
-              Active country available for addresses and taxes
+              {t('lookups.pages.countries.activeLabel')}
             </label>
           </div>
         </div>

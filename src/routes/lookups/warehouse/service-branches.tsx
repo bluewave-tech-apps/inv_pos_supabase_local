@@ -3,50 +3,52 @@
  * Feature: 005-store-warehouse-assignment
  */
 
-import React, { useState, useEffect } from 'react'
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { Warehouse, ArrowLeft, Building2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
-import { WarehouseServiceBranches } from '@/modules/warehouse/components/WarehouseServiceBranches'
-import { listWarehousesServerFn } from '@/modules/warehouse/api/warehouse.server'
+import React, { useState, useEffect } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
+import { Warehouse, ArrowLeft, Building2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { LookupPageHeader } from "@/components/lookups/LookupPageHeader";
+import { WarehouseServiceBranches } from "@/modules/warehouse/components/WarehouseServiceBranches";
+import { listWarehousesServerFn } from "@/modules/warehouse/api/warehouse.server";
 import {
   listWarehouseServicesServerFn,
   requestWarehouseServiceServerFn,
   reviewWarehouseServiceServerFn,
   deactivateWarehouseServiceServerFn,
-} from '@/modules/warehouse/api/service-branches.server'
-import { listBranchesServerFn } from '@/modules/organization/api/organization.server'
+} from "@/modules/warehouse/api/service-branches.server";
+import { listBranchesServerFn } from "@/modules/organization/api/organization.server";
 import type {
   WarehouseServiceBranchDTO,
   RequestWarehouseServiceInput,
   ReviewWarehouseServiceInput,
-} from '@/modules/warehouse/types/service-branches.types'
+} from "@/modules/warehouse/types/service-branches.types";
 
-export const Route = createFileRoute('/lookups/warehouse/service-branches')({
+export const Route = createFileRoute("/lookups/warehouse/service-branches")({
   component: WarehouseServiceBranchesPage,
-})
+});
 
 function WarehouseServiceBranchesPage() {
-  const navigate = useNavigate()
-  const [warehouses, setWarehouses] = useState<any[]>([])
-  const [selectedWhId, setSelectedWhId] = useState<string>('')
-  const [services, setServices] = useState<WarehouseServiceBranchDTO[]>([])
-  const [branches, setBranches] = useState<any[]>([])
-  const [isLoading, setIsLoading] = useState(false)
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [warehouses, setWarehouses] = useState<any[]>([]);
+  const [selectedWhId, setSelectedWhId] = useState<string>("");
+  const [services, setServices] = useState<WarehouseServiceBranchDTO[]>([]);
+  const [branches, setBranches] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
 
   // Load warehouses & branches
   useEffect(() => {
     Promise.all([listWarehousesServerFn(), listBranchesServerFn()])
       .then(([whRes, brRes]) => {
         if (Array.isArray(whRes)) {
-          setWarehouses(whRes)
+          setWarehouses(whRes);
           // Default select the first Central Warehouse if any
-          const firstCentral = whRes.find((w: any) => w.isCentral)
+          const firstCentral = whRes.find((w: any) => w.isCentral);
           if (firstCentral) {
-            setSelectedWhId(firstCentral.id.toString())
+            setSelectedWhId(firstCentral.id.toString());
           } else if (whRes.length > 0) {
-            setSelectedWhId(whRes[0].id.toString())
+            setSelectedWhId(whRes[0].id.toString());
           }
         }
         if (Array.isArray(brRes)) {
@@ -55,49 +57,53 @@ function WarehouseServiceBranchesPage() {
               id: b.id.toString(),
               branchCode: b.branchCode,
               name: b.name,
-            }))
-          )
+            })),
+          );
         }
       })
-      .catch(() => {})
-  }, [])
+      .catch(() => {});
+  }, []);
 
   // Load services for selected warehouse
   const loadServices = async (whId: string) => {
-    if (!whId) return
-    setIsLoading(true)
+    if (!whId) return;
+    setIsLoading(true);
     try {
-      const data = await listWarehouseServicesServerFn({ data: { warehouseId: whId } })
-      setServices(data)
+      const data = await listWarehouseServicesServerFn({
+        data: { warehouseId: whId },
+      });
+      setServices(data);
     } catch {
-      setServices([])
+      setServices([]);
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
-  }
+  };
 
   useEffect(() => {
     if (selectedWhId) {
-      loadServices(selectedWhId)
+      loadServices(selectedWhId);
     }
-  }, [selectedWhId])
+  }, [selectedWhId]);
 
-  const selectedWarehouse = warehouses.find((w) => w.id.toString() === selectedWhId)
+  const selectedWarehouse = warehouses.find(
+    (w) => w.id.toString() === selectedWhId,
+  );
 
   const handleRequest = async (input: RequestWarehouseServiceInput) => {
-    await requestWarehouseServiceServerFn({ data: input })
-    await loadServices(selectedWhId)
-  }
+    await requestWarehouseServiceServerFn({ data: input });
+    await loadServices(selectedWhId);
+  };
 
   const handleReview = async (input: ReviewWarehouseServiceInput) => {
-    await reviewWarehouseServiceServerFn({ data: input })
-    await loadServices(selectedWhId)
-  }
+    await reviewWarehouseServiceServerFn({ data: input });
+    await loadServices(selectedWhId);
+  };
 
   const handleDeactivate = async (serviceId: string) => {
-    await deactivateWarehouseServiceServerFn({ data: serviceId })
-    await loadServices(selectedWhId)
-  }
+    await deactivateWarehouseServiceServerFn({ data: serviceId });
+    await loadServices(selectedWhId);
+  };
 
   return (
     <div className="space-y-6 p-6 max-w-7xl mx-auto">
@@ -105,21 +111,44 @@ function WarehouseServiceBranchesPage() {
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => navigate({ to: '/lookups/warehouse/warehouses' })}
+          onClick={() => navigate({ to: "/lookups/warehouse/warehouses" })}
           className="text-xs text-zinc-500 mb-2 -ml-2"
         >
           <ArrowLeft className="h-3.5 w-3.5 mr-1" />
-          Back to Warehouses
+          {t(
+            "lookups.pages.serviceBranches.backToWarehouses",
+            "Back to Warehouses",
+          )}
         </Button>
 
         <LookupPageHeader
-          title="Central Warehouse Service Authorizations"
-          description="Govern operating branch permissions to access and route inventory through Central Warehouses."
+          title={t(
+            "lookups.pages.serviceBranches.title",
+            "Central Warehouse Service Authorizations",
+          )}
+          description={t(
+            "lookups.pages.serviceBranches.description",
+            "Govern operating branch permissions to access and route inventory through Central Warehouses.",
+          )}
           breadcrumbs={[
-            { label: 'Lookups', href: '/lookups' },
-            { label: 'Warehouse', href: '/lookups' },
-            { label: 'Warehouses', href: '/lookups/warehouse/warehouses' },
-            { label: 'Service Branches' },
+            {
+              label: t("lookups.navigation.lookups", "Lookups"),
+              href: "/lookups",
+            },
+            {
+              label: t("lookups.categories.warehouse", "Warehouse"),
+              href: "/lookups",
+            },
+            {
+              label: t("lookups.pages.warehouses.title", "Warehouses"),
+              href: "/lookups/warehouse/warehouses",
+            },
+            {
+              label: t(
+                "lookups.pages.serviceBranches.breadcrumb",
+                "Service Branches",
+              ),
+            },
           ]}
         />
       </div>
@@ -130,10 +159,16 @@ function WarehouseServiceBranchesPage() {
           <Warehouse className="h-5 w-5 text-purple-600 dark:text-purple-400" />
           <div>
             <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-              Select Warehouse Facility
+              {t(
+                "lookups.pages.serviceBranches.selectFacility",
+                "Select Warehouse Facility",
+              )}
             </label>
             <p className="text-[11px] text-zinc-500">
-              Filter by facility to configure branch service permissions.
+              {t(
+                "lookups.pages.serviceBranches.selectFacilityDesc",
+                "Filter by facility to configure branch service permissions.",
+              )}
             </p>
           </div>
         </div>
@@ -145,7 +180,10 @@ function WarehouseServiceBranchesPage() {
         >
           {warehouses.map((w) => (
             <option key={w.id.toString()} value={w.id.toString()}>
-              {w.warehouseCode} - {w.name} {w.isCentral ? '(Central)' : '(Local)'}
+              {w.warehouseCode} - {w.name}{" "}
+              {w.isCentral
+                ? t("lookups.pages.serviceBranches.centralTag", "(Central)")
+                : t("lookups.pages.serviceBranches.localTag", "(Local)")}
             </option>
           ))}
         </select>
@@ -166,5 +204,5 @@ function WarehouseServiceBranchesPage() {
         />
       )}
     </div>
-  )
+  );
 }

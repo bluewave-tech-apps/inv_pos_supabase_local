@@ -3,8 +3,9 @@
  * Feature: 005-store-warehouse-assignment
  */
 
-import React, { useState, useEffect } from 'react'
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import React, { useState, useEffect } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import {
   Store,
   Warehouse,
@@ -20,119 +21,127 @@ import {
   Layers,
   History,
   Settings,
-} from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
-import { useStore } from '@/modules/organization/hooks/useStores'
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { LookupPageHeader } from "@/components/lookups/LookupPageHeader";
+import { useStore } from "@/modules/organization/hooks/useStores";
 import {
   useStoreWarehouses,
   useAssignWarehouse,
   useUpdateAssignmentCapabilities,
   useDeactivateAssignment,
   useSetDefaultSources,
-} from '@/modules/organization/hooks/useStoreWarehouses'
-import { WarehouseAssignmentMatrix } from '@/modules/organization/components/WarehouseAssignmentMatrix'
-import { DefaultSourcesSelector } from '@/modules/organization/components/DefaultSourcesSelector'
-import { StoreAuditHistoryTab } from '@/modules/organization/components/StoreAuditHistoryTab'
-import { listWarehousesServerFn } from '@/modules/warehouse/api/warehouse.server'
+} from "@/modules/organization/hooks/useStoreWarehouses";
+import { WarehouseAssignmentMatrix } from "@/modules/organization/components/WarehouseAssignmentMatrix";
+import { DefaultSourcesSelector } from "@/modules/organization/components/DefaultSourcesSelector";
+import { StoreAuditHistoryTab } from "@/modules/organization/components/StoreAuditHistoryTab";
+import { listWarehousesServerFn } from "@/modules/warehouse/api/warehouse.server";
 import type {
   AssignWarehouseInput,
   UpdateAssignmentCapabilitiesInput,
   SetDefaultSourcesInput,
-} from '@/modules/organization/types/store-warehouse.types'
+} from "@/modules/organization/types/store-warehouse.types";
 
-export const Route = createFileRoute('/lookups/organization/stores/$storeId')({
+export const Route = createFileRoute("/lookups/organization/stores/$storeId")({
   component: StoreDetailPage,
-})
+});
 
 function StoreDetailPage() {
-  const { storeId } = Route.useParams()
-  const navigate = useNavigate()
+  const { t } = useTranslation();
+  const { storeId } = Route.useParams();
+  const navigate = useNavigate();
 
-  const { data: store, isLoading: isStoreLoading, error: storeError } = useStore(storeId)
-  const { data: assignments = [], isLoading: isWhLoading } = useStoreWarehouses(storeId)
+  const {
+    data: store,
+    isLoading: isStoreLoading,
+    error: storeError,
+  } = useStore(storeId);
+  const { data: assignments = [], isLoading: isWhLoading } =
+    useStoreWarehouses(storeId);
 
   const [availableWarehouses, setAvailableWarehouses] = useState<
     Array<{
-      id: string
-      warehouseCode: string
-      name: string
-      isCentral: boolean
-      branchName: string
+      id: string;
+      warehouseCode: string;
+      name: string;
+      isCentral: boolean;
+      branchName: string;
     }>
-  >([])
+  >([]);
 
   const [activeTab, setActiveTab] = useState<
-    'warehouses' | 'defaults' | 'info' | 'audit'
-  >('warehouses')
+    "warehouses" | "defaults" | "info" | "audit"
+  >("warehouses");
 
-  const assignMutation = useAssignWarehouse()
-  const updateCapabilitiesMutation = useUpdateAssignmentCapabilities()
-  const deactivateMutation = useDeactivateAssignment()
-  const setDefaultSourcesMutation = useSetDefaultSources()
+  const assignMutation = useAssignWarehouse();
+  const updateCapabilitiesMutation = useUpdateAssignmentCapabilities();
+  const deactivateMutation = useDeactivateAssignment();
+  const setDefaultSourcesMutation = useSetDefaultSources();
 
   useEffect(() => {
     // Load warehouses for assignment modal
-    listWarehousesServerFn().then((res) => {
-      if (Array.isArray(res)) {
-        setAvailableWarehouses(
-          res.map((w: any) => ({
-            id: w.id.toString(),
-            warehouseCode: w.warehouseCode,
-            name: w.name,
-            isCentral: Boolean(w.isCentral),
-            branchName: w.branch?.name || 'Local Branch',
-          }))
-        )
-      }
-    }).catch(() => {})
-  }, [])
+    listWarehousesServerFn()
+      .then((res) => {
+        if (Array.isArray(res)) {
+          setAvailableWarehouses(
+            res.map((w: any) => ({
+              id: w.id.toString(),
+              warehouseCode: w.warehouseCode,
+              name: w.name,
+              isCentral: Boolean(w.isCentral),
+              branchName: w.branch?.name || "Local Branch",
+            })),
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleAssign = async (data: AssignWarehouseInput) => {
-    await assignMutation.mutateAsync(data)
-  }
+    await assignMutation.mutateAsync(data);
+  };
 
   const handleUpdateCapabilities = async (
     id: string,
-    data: UpdateAssignmentCapabilitiesInput
+    data: UpdateAssignmentCapabilitiesInput,
   ) => {
-    await updateCapabilitiesMutation.mutateAsync({ id, storeId, data })
-  }
+    await updateCapabilitiesMutation.mutateAsync({ id, storeId, data });
+  };
 
   const handleDeactivate = async (id: string) => {
-    if (window.confirm('Are you sure you want to deactivate this warehouse link?')) {
-      await deactivateMutation.mutateAsync({ id, storeId })
+    if (window.confirm(t("lookups.pages.stores.confirmDeactivate"))) {
+      await deactivateMutation.mutateAsync({ id, storeId });
     }
-  }
+  };
 
   const handleSetDefaults = async (data: SetDefaultSourcesInput) => {
-    await setDefaultSourcesMutation.mutateAsync(data)
-  }
+    await setDefaultSourcesMutation.mutateAsync(data);
+  };
 
   if (isStoreLoading) {
     return (
       <div className="p-8 text-center text-sm text-zinc-500">
-        Loading store details...
+        {t("common.loading", "Loading...")}
       </div>
-    )
+    );
   }
 
   if (storeError || !store) {
     return (
       <div className="p-8 text-center space-y-4">
         <p className="text-sm font-semibold text-red-600">
-          Store not found or failed to load.
+          {t("lookups.pages.stores.loadError")}
         </p>
         <Button
           variant="outline"
           size="sm"
-          onClick={() => navigate({ to: '/lookups/organization/stores' })}
+          onClick={() => navigate({ to: "/lookups/organization/stores" })}
         >
           <ArrowLeft className="h-4 w-4 mr-1" />
-          Back to Stores
+          {t("lookups.pages.stores.backToStores")}
         </Button>
       </div>
-    )
+    );
   }
 
   return (
@@ -142,20 +151,23 @@ function StoreDetailPage() {
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => navigate({ to: '/lookups/organization/stores' })}
+          onClick={() => navigate({ to: "/lookups/organization/stores" })}
           className="text-xs text-zinc-500 mb-2 -ml-2"
         >
           <ArrowLeft className="h-3.5 w-3.5 mr-1" />
-          Back to Stores Directory
+          {t("lookups.pages.stores.backToStores")}
         </Button>
 
         <LookupPageHeader
           title={`${store.name} (${store.storeCode})`}
           description={`Branch: ${store.branchCode} - ${store.branchName} • Type: ${store.storeType} • Base Currency: ${store.currencyCode}`}
           breadcrumbs={[
-            { label: 'Lookups', href: '/lookups' },
-            { label: 'Organization', href: '/lookups' },
-            { label: 'Stores', href: '/lookups/organization/stores' },
+            { label: t("lookups.breadcrumbs.lookups"), href: "/lookups" },
+            { label: t("lookups.breadcrumbs.organization"), href: "/lookups" },
+            {
+              label: t("lookups.breadcrumbs.stores"),
+              href: "/lookups/organization/stores",
+            },
             { label: store.storeCode },
           ]}
         />
@@ -165,14 +177,14 @@ function StoreDetailPage() {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="p-4 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm">
           <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
-            Operational Status
+            {t("lookups.pages.stores.operationalStatus")}
           </span>
           <div className="mt-1 flex items-center gap-2">
             <span
               className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full ${
                 store.isActive
-                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                  : 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-400'
+                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                  : "bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-400"
               }`}
             >
               {store.isActive ? (
@@ -180,11 +192,13 @@ function StoreDetailPage() {
               ) : (
                 <XCircle className="h-3.5 w-3.5" />
               )}
-              {store.isActive ? 'Active Outlet' : 'Inactive Outlet'}
+              {store.isActive
+                ? t("lookups.pages.stores.activeOutlet")
+                : t("lookups.pages.stores.inactiveOutlet")}
             </span>
             {store.isDefault && (
               <span className="text-[10px] px-2 py-0.5 bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 font-semibold rounded">
-                Branch Default
+                {t("lookups.pages.stores.branchDefault")}
               </span>
             )}
           </div>
@@ -192,33 +206,39 @@ function StoreDetailPage() {
 
         <div className="p-4 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm">
           <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
-            Linked Facilities
+            {t("lookups.pages.stores.linkedFacilities")}
           </span>
           <div className="mt-1 flex items-baseline gap-1">
             <span className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
               {assignments.length}
             </span>
-            <span className="text-xs text-zinc-500">warehouses</span>
+            <span className="text-xs text-zinc-500">
+              {t("lookups.pages.stores.warehousesCount")}
+            </span>
           </div>
         </div>
 
         <div className="p-4 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm">
           <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
-            Default Sales Source
+            {t("lookups.pages.stores.defaultSalesSource")}
           </span>
           <p className="mt-1 text-sm font-semibold text-zinc-900 dark:text-zinc-100 truncate">
             {store.defaultSalesWarehouseName || (
-              <span className="text-amber-500 text-xs">Not Configured</span>
+              <span className="text-amber-500 text-xs">
+                {t("lookups.pages.stores.notConfigured")}
+              </span>
             )}
           </p>
         </div>
 
         <div className="p-4 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm">
           <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
-            Contact
+            {t("lookups.pages.stores.contact")}
           </span>
           <p className="mt-1 text-xs text-zinc-700 dark:text-zinc-300 truncate">
-            {store.phone || store.email || 'No contact details'}
+            {store.phone ||
+              store.email ||
+              t("lookups.pages.stores.noContactDetails")}
           </p>
         </div>
       </div>
@@ -226,53 +246,53 @@ function StoreDetailPage() {
       {/* Tabs Header */}
       <div className="border-b border-zinc-200 dark:border-zinc-800 flex items-center gap-6 text-sm">
         <button
-          onClick={() => setActiveTab('warehouses')}
+          onClick={() => setActiveTab("warehouses")}
           className={`pb-2.5 font-semibold transition-colors flex items-center gap-1.5 ${
-            activeTab === 'warehouses'
-              ? 'border-b-2 border-purple-600 text-purple-600 dark:text-purple-400'
-              : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
+            activeTab === "warehouses"
+              ? "border-b-2 border-purple-600 text-purple-600 dark:text-purple-400"
+              : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300"
           }`}
         >
           <Layers className="h-4 w-4" />
-          Warehouse Routing Matrix
+          {t("lookups.pages.stores.tabRoutingMatrix")}
         </button>
         <button
-          onClick={() => setActiveTab('defaults')}
+          onClick={() => setActiveTab("defaults")}
           className={`pb-2.5 font-semibold transition-colors flex items-center gap-1.5 ${
-            activeTab === 'defaults'
-              ? 'border-b-2 border-purple-600 text-purple-600 dark:text-purple-400'
-              : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
+            activeTab === "defaults"
+              ? "border-b-2 border-purple-600 text-purple-600 dark:text-purple-400"
+              : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300"
           }`}
         >
           <Building2 className="h-4 w-4" />
-          Default Operational Sources
+          {t("lookups.pages.stores.tabDefaults")}
         </button>
         <button
-          onClick={() => setActiveTab('info')}
+          onClick={() => setActiveTab("info")}
           className={`pb-2.5 font-semibold transition-colors flex items-center gap-1.5 ${
-            activeTab === 'info'
-              ? 'border-b-2 border-purple-600 text-purple-600 dark:text-purple-400'
-              : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
+            activeTab === "info"
+              ? "border-b-2 border-purple-600 text-purple-600 dark:text-purple-400"
+              : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300"
           }`}
         >
           <Settings className="h-4 w-4" />
-          Profile & Policies
+          {t("lookups.pages.stores.tabProfile")}
         </button>
         <button
-          onClick={() => setActiveTab('audit')}
+          onClick={() => setActiveTab("audit")}
           className={`pb-2.5 font-semibold transition-colors flex items-center gap-1.5 ${
-            activeTab === 'audit'
-              ? 'border-b-2 border-purple-600 text-purple-600 dark:text-purple-400'
-              : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
+            activeTab === "audit"
+              ? "border-b-2 border-purple-600 text-purple-600 dark:text-purple-400"
+              : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300"
           }`}
         >
           <History className="h-4 w-4" />
-          Audit History
+          {t("lookups.pages.stores.tabAudit")}
         </button>
       </div>
 
       {/* Tab 1: Warehouse Matrix */}
-      {activeTab === 'warehouses' && (
+      {activeTab === "warehouses" && (
         <WarehouseAssignmentMatrix
           storeId={store.id}
           storeName={store.name}
@@ -286,7 +306,7 @@ function StoreDetailPage() {
       )}
 
       {/* Tab 2: Default Operational Sources */}
-      {activeTab === 'defaults' && (
+      {activeTab === "defaults" && (
         <DefaultSourcesSelector
           storeId={store.id}
           assignments={assignments}
@@ -296,35 +316,47 @@ function StoreDetailPage() {
       )}
 
       {/* Tab 2: Store Info & Policies */}
-      {activeTab === 'info' && (
+      {activeTab === "info" && (
         <div className="bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-800 p-6 space-y-6">
           <div>
             <h4 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 mb-2">
-              Store Master Details
+              {t("lookups.pages.stores.masterDetails")}
             </h4>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
               <div>
-                <span className="text-zinc-500">Store Code:</span>
-                <p className="font-mono font-medium mt-0.5">{store.storeCode}</p>
+                <span className="text-zinc-500">
+                  {t("lookups.pages.stores.storeCode")}
+                </span>
+                <p className="font-mono font-medium mt-0.5">
+                  {store.storeCode}
+                </p>
               </div>
               <div>
-                <span className="text-zinc-500">Legal Operating Branch:</span>
+                <span className="text-zinc-500">
+                  {t("lookups.pages.stores.branch")}
+                </span>
                 <p className="font-medium mt-0.5">
                   {store.branchCode} - {store.branchName}
                 </p>
               </div>
               <div>
-                <span className="text-zinc-500">Store Classification:</span>
+                <span className="text-zinc-500">
+                  {t("lookups.pages.stores.classification")}
+                </span>
                 <p className="font-medium mt-0.5">{store.storeType}</p>
               </div>
               <div>
-                <span className="text-zinc-500">Default Currency:</span>
+                <span className="text-zinc-500">
+                  {t("lookups.pages.stores.currency")}
+                </span>
                 <p className="font-medium mt-0.5">{store.currencyCode}</p>
               </div>
               <div className="col-span-full">
-                <span className="text-zinc-500">Description:</span>
+                <span className="text-zinc-500">
+                  {t("lookups.pages.stores.descriptionLabel")}
+                </span>
                 <p className="font-medium mt-0.5 text-zinc-700 dark:text-zinc-300">
-                  {store.description || 'No description provided.'}
+                  {store.description || t("lookups.pages.stores.noDescription")}
                 </p>
               </div>
             </div>
@@ -332,35 +364,51 @@ function StoreDetailPage() {
 
           <div className="pt-4 border-t border-zinc-200 dark:border-zinc-800">
             <h4 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 mb-2">
-              Operational Sales Flags
+              {t("lookups.pages.stores.salesFlags")}
             </h4>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
               <div>
-                <span className="text-zinc-500">POS Checkout:</span>
+                <span className="text-zinc-500">
+                  {t("lookups.pages.stores.posCheckout")}
+                </span>
                 <p className="font-semibold text-emerald-600 mt-0.5">
-                  {store.allowPosSales ? 'Enabled' : 'Disabled'}
+                  {store.allowPosSales
+                    ? t("lookups.pages.stores.enabled")
+                    : t("lookups.pages.stores.disabled")}
                 </p>
               </div>
               <div>
-                <span className="text-zinc-500">Online Orders:</span>
+                <span className="text-zinc-500">
+                  {t("lookups.pages.stores.onlineOrders")}
+                </span>
                 <p className="font-semibold text-purple-600 mt-0.5">
-                  {store.allowOnlineOrders ? 'Enabled' : 'Disabled'}
+                  {store.allowOnlineOrders
+                    ? t("lookups.pages.stores.enabled")
+                    : t("lookups.pages.stores.disabled")}
                 </p>
               </div>
               <div>
-                <span className="text-zinc-500">Customer Returns:</span>
+                <span className="text-zinc-500">
+                  {t("lookups.pages.stores.customerReturns")}
+                </span>
                 <p className="font-semibold text-amber-600 mt-0.5">
-                  {store.allowReturns ? 'Allowed' : 'Disabled'}
+                  {store.allowReturns
+                    ? t("lookups.pages.stores.allowed")
+                    : t("lookups.pages.stores.disabled")}
                 </p>
               </div>
               <div>
-                <span className="text-zinc-500">Negative Stock:</span>
+                <span className="text-zinc-500">
+                  {t("lookups.pages.stores.negativeStock")}
+                </span>
                 <p
                   className={`font-semibold mt-0.5 ${
-                    store.allowNegativeStock ? 'text-red-500' : 'text-zinc-600'
+                    store.allowNegativeStock ? "text-red-500" : "text-zinc-600"
                   }`}
                 >
-                  {store.allowNegativeStock ? 'Permitted' : 'Strict Zero-Floor'}
+                  {store.allowNegativeStock
+                    ? t("lookups.pages.stores.permitted")
+                    : t("lookups.pages.stores.strictZeroFloor")}
                 </p>
               </div>
             </div>
@@ -369,9 +417,7 @@ function StoreDetailPage() {
       )}
 
       {/* Tab 4: Audit History */}
-      {activeTab === 'audit' && (
-        <StoreAuditHistoryTab storeId={store.id} />
-      )}
+      {activeTab === "audit" && <StoreAuditHistoryTab storeId={store.id} />}
     </div>
-  )
+  );
 }

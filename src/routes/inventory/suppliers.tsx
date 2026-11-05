@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import AirtableBadge from '@/components/design-system/AirtableBadge'
@@ -30,6 +31,8 @@ const starterSuppliers = [
 ]
 
 function SuppliersPage() {
+  const { t } = useTranslation()
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -42,17 +45,17 @@ function SuppliersPage() {
           </Link>
           <div>
             <h1 className="text-xl font-bold tracking-tight text-white">
-              Suppliers Directory
+              {t('inventory.suppliersPage.title')}
             </h1>
             <p className="text-xs text-slate-400">
-              Manage vendor contacts, procurement terms, and lead times.
+              {t('inventory.suppliersPage.subtitle')}
             </p>
           </div>
         </div>
 
         <Button className="flex items-center gap-1.5">
           <Plus className="h-3.5 w-3.5" />
-          New Supplier
+          {t('inventory.suppliersPage.newSupplier')}
         </Button>
       </div>
 
@@ -69,7 +72,7 @@ function SuppliersPage() {
               </AirtableBadge>
             </CardHeader>
             <CardContent className="space-y-2 text-xs text-slate-400">
-              <p>Category: <span className="text-slate-200">{sup.category}</span></p>
+              <p>{t('inventory.suppliersPage.category')} <span className="text-slate-200">{sup.category}</span></p>
               <div className="flex items-center gap-2 text-slate-300">
                 <Mail className="h-3.5 w-3.5 text-slate-500" />
                 {sup.email}

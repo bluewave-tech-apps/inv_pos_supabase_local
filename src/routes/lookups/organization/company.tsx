@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -26,6 +27,7 @@ export const Route = createFileRoute('/lookups/organization/company')({
 })
 
 function CompanyProfilePage() {
+  const { t } = useTranslation()
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState(false)
@@ -121,12 +123,12 @@ function CompanyProfilePage() {
   return (
     <div className="space-y-6 max-w-4xl">
       <LookupPageHeader
-        title="Enterprise Company Profile"
-        description="Single-company enterprise legal identity, primary tax registration, and locked base accounting currency."
+        title={t('lookups.pages.company.title')}
+        description={t('lookups.pages.company.description')}
         breadcrumbs={[
-          { label: 'Lookups', href: '/lookups' },
-          { label: 'Organization' },
-          { label: 'Company Profile' },
+          { label: t('lookups.breadcrumbs.lookups'), href: '/lookups' },
+          { label: t('lookups.breadcrumbs.organization') },
+          { label: t('lookups.pages.company.title') },
         ]}
       />
 
@@ -134,8 +136,8 @@ function CompanyProfilePage() {
       <div className="flex items-center gap-3 p-3.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 text-xs">
         <ShieldCheck className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
         <div className="flex-1">
-          <span className="font-semibold">Single-Company Invariant: </span>
-          The system operates under a single consolidated legal identity. Multi-tenant columns (tenant_id) are strictly prohibited.
+          <span className="font-semibold">{t('lookups.pages.company.singleCompanyInvariant')}</span>
+          {t('lookups.pages.company.singleCompanyDesc')}
         </div>
       </div>
 
@@ -149,14 +151,14 @@ function CompanyProfilePage() {
       {saveSuccess && (
         <div className="flex items-center gap-2 p-3 text-xs bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 rounded-md">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>Company profile updated successfully!</span>
+          <span>{t('lookups.pages.company.updateSuccess')}</span>
         </div>
       )}
 
       {isLoading ? (
         <div className="flex items-center justify-center p-12 text-slate-400">
           <Loader2 className="h-6 w-6 animate-spin mr-2" />
-          <span className="text-xs">Loading enterprise profile...</span>
+          <span className="text-xs">{t('lookups.pages.company.loading')}</span>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-6 bg-white dark:bg-[#121824] p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
@@ -165,7 +167,7 @@ function CompanyProfilePage() {
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
               <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                 <Building2 className="h-4 w-4 text-amber-500" />
-                Legal & Commercial Identity
+                {t('lookups.pages.company.secLegal')}
               </h2>
               <LookupStatusBadge isActive={formData.isActive} />
             </div>
@@ -173,7 +175,7 @@ function CompanyProfilePage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Company Code <span className="text-rose-500">*</span>
+                  {t('lookups.pages.company.codeLabel')} <span className="text-rose-500">*</span>
                 </label>
                 <Input
                   type="text"
@@ -186,7 +188,7 @@ function CompanyProfilePage() {
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Legal Registered Name <span className="text-rose-500">*</span>
+                  {t('lookups.pages.company.legalNameLabel')} <span className="text-rose-500">*</span>
                 </label>
                 <Input
                   type="text"
@@ -199,7 +201,7 @@ function CompanyProfilePage() {
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Commercial Trade Name
+                  {t('lookups.pages.company.commercialNameLabel')}
                 </label>
                 <Input
                   type="text"
@@ -211,7 +213,7 @@ function CompanyProfilePage() {
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Country of Registration <span className="text-rose-500">*</span>
+                  {t('lookups.pages.company.countryLabel')} <span className="text-rose-500">*</span>
                 </label>
                 <select
                   value={formData.countryId}
@@ -232,13 +234,13 @@ function CompanyProfilePage() {
           <div className="space-y-4 pt-2">
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
               <Coins className="h-4 w-4 text-yellow-500" />
-              Statutory Identifiers & Accounting Currency
+              {t('lookups.pages.company.secStatutory')}
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Tax Identification Number (TIN/VAT)
+                  {t('lookups.pages.company.tinLabel')}
                 </label>
                 <Input
                   type="text"
@@ -250,7 +252,7 @@ function CompanyProfilePage() {
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Commercial Registry Number (CR)
+                  {t('lookups.pages.company.crLabel')}
                 </label>
                 <Input
                   type="text"
@@ -266,15 +268,15 @@ function CompanyProfilePage() {
                   <div className="flex items-center gap-2">
                     <Lock className="h-4 w-4 text-amber-500" />
                     <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                      Base Accounting Currency
+                      {t('lookups.pages.company.baseCurrency')}
                     </span>
                   </div>
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-semibold">
-                    LOCKED ON SETUP
+                    {t('lookups.pages.company.lockedBadge')}
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  All ledger valuations, exchange rate triangulation, and tax filings settle against this currency.
+                  {t('lookups.pages.company.lockedHelp')}
                 </p>
                 <div className="flex items-center gap-3 pt-1">
                   <select
@@ -302,13 +304,13 @@ function CompanyProfilePage() {
           <div className="space-y-4 pt-2">
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
               <Globe className="h-4 w-4 text-sky-500" />
-              Corporate Contact & Communications
+              {t('lookups.pages.company.secContact')}
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Corporate Email
+                  {t('lookups.pages.company.emailLabel')}
                 </label>
                 <Input
                   type="email"
@@ -320,7 +322,7 @@ function CompanyProfilePage() {
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Main Phone
+                  {t('lookups.pages.company.phoneLabel')}
                 </label>
                 <Input
                   type="text"
@@ -332,7 +334,7 @@ function CompanyProfilePage() {
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Official Website URL
+                  {t('lookups.pages.company.websiteLabel')}
                 </label>
                 <Input
                   type="url"
@@ -351,7 +353,7 @@ function CompanyProfilePage() {
               className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-medium text-xs sm:text-sm px-6 shadow-sm gap-1.5"
             >
               {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
-              <span>Save Enterprise Profile</span>
+              <span>{t('lookups.pages.company.saveBtn')}</span>
             </Button>
           </div>
         </form>

@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
 import { LookupDataTable, type ColumnDef } from '@/components/lookups/LookupDataTable'
 import { LookupFormDialog } from '@/components/lookups/LookupFormDialog'
@@ -28,6 +29,7 @@ interface RegionRecord {
 }
 
 function RegionsPage() {
+  const { t } = useTranslation()
   const [countries, setCountries] = useState<any[]>([])
   const [selectedCountryId, setSelectedCountryId] = useState<number>(1)
   const [treeData, setTreeData] = useState<any[]>([])
@@ -141,15 +143,15 @@ function RegionsPage() {
     }
   }
 
-  const columns: ColumnDef<RegionRecord>[] = [
+  const columns: ColumnDef<RegionRecord>[] = useMemo(() => [
     {
-      header: 'Region Code',
+      header: t('lookups.pages.regions.colCode'),
       accessorKey: 'code',
       sortable: true,
       className: 'font-mono font-bold text-amber-600 dark:text-amber-400',
     },
     {
-      header: 'Region Name',
+      header: t('lookups.pages.regions.colName'),
       accessorKey: 'name',
       sortable: true,
     },
@@ -159,7 +161,7 @@ function RegionsPage() {
       sortable: true,
     },
     {
-      header: 'Parent Administrative Unit',
+      header: t('lookups.pages.regions.colParent'),
       accessorKey: 'parentRegionName',
       cell: (item) => item.parentRegionName ? (
         <span className="inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
@@ -171,11 +173,11 @@ function RegionsPage() {
       ),
     },
     {
-      header: 'Status',
+      header: t('lookups.pages.regions.colStatus'),
       accessorKey: 'isActive',
       sortable: true,
     },
-  ]
+  ], [t])
 
   const renderTreeNodes = (nodes: any[], depth = 0) => {
     return (
@@ -212,14 +214,14 @@ function RegionsPage() {
   return (
     <div className="space-y-6">
       <LookupPageHeader
-        title="Administrative Regions"
-        description="Hierarchical territorial divisions (provinces, governorates, states, districts) within sovereign countries."
+        title={t('lookups.pages.regions.title')}
+        description={t('lookups.pages.regions.description')}
         breadcrumbs={[
-          { label: 'Lookups', href: '/lookups' },
-          { label: 'Geography' },
-          { label: 'Administrative Regions' },
+          { label: t('lookups.breadcrumbs.lookups'), href: '/lookups' },
+          { label: t('lookups.breadcrumbs.geography') },
+          { label: t('lookups.pages.regions.title') },
         ]}
-        actionLabel="New Region"
+        actionLabel={t('lookups.pages.regions.actionLabel')}
         onAction={handleOpenCreate}
       >
         <div className="flex rounded-md border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-100 dark:bg-[#161d2c] text-xs">
@@ -253,7 +255,7 @@ function RegionsPage() {
       {/* Country Selector Filter */}
       <div className="flex items-center gap-3 bg-white dark:bg-[#121824] p-3 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs">
         <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-          Country:
+          {t('lookups.pages.regions.countryLabel')}:
         </label>
         <select
           value={selectedCountryId}
@@ -276,10 +278,10 @@ function RegionsPage() {
           columns={columns}
           data={flatData}
           isLoading={isLoading}
-          searchPlaceholder="Search regions by code, name, or type..."
+          searchPlaceholder={t('lookups.pages.regions.searchPlaceholder')}
           searchFields={['code', 'name', 'regionType']}
           onCreateNew={handleOpenCreate}
-          createButtonLabel="Add Region"
+          createButtonLabel={t('lookups.pages.regions.createButton')}
         />
       ) : (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0f1420] p-4">
@@ -298,11 +300,11 @@ function RegionsPage() {
       <LookupFormDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        title="Create Administrative Region"
-        description="Define a regional administrative division belonging to the selected country."
+        title={t('lookups.pages.regions.dialogTitle')}
+        description={t('lookups.pages.regions.dialogDesc')}
         onSubmit={handleSubmit}
         isSubmitting={isSubmitting}
-        submitLabel="Create Region"
+        submitLabel={t('lookups.pages.regions.submitLabel')}
       >
         {formError && (
           <div className="p-2.5 text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/30 rounded border border-rose-200 dark:border-rose-900">
@@ -313,7 +315,7 @@ function RegionsPage() {
         <div className="space-y-3.5">
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Country <span className="text-rose-500">*</span>
+              {t('lookups.pages.regions.countryLabel')} <span className="text-rose-500">*</span>
             </label>
             <select
               value={formData.countryId}
@@ -330,7 +332,7 @@ function RegionsPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Parent Administrative Region (Optional)
+              {t('lookups.pages.regions.parentLabel')}
             </label>
             <select
               value={formData.parentRegionId}
@@ -349,7 +351,7 @@ function RegionsPage() {
           <div className="grid grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Region Code <span className="text-rose-500">*</span>
+                {t('lookups.pages.regions.codeLabel')} <span className="text-rose-500">*</span>
               </label>
               <Input
                 type="text"
@@ -378,7 +380,7 @@ function RegionsPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Region Name <span className="text-rose-500">*</span>
+              {t('lookups.pages.regions.nameLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
@@ -399,7 +401,7 @@ function RegionsPage() {
               className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
             />
             <label htmlFor="region-active" className="text-xs text-slate-700 dark:text-slate-300">
-              Active administrative region
+              {t('lookups.pages.regions.activeLabel')}
             </label>
           </div>
         </div>

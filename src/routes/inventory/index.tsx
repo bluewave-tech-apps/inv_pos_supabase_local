@@ -5,6 +5,7 @@
 
 import React from 'react'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import AirtableBadge from '@/components/design-system/AirtableBadge'
@@ -31,6 +32,7 @@ export const Route = createFileRoute('/inventory/')({
 })
 
 function InventoryItemsDirectoryPage() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const {
     search,
@@ -65,7 +67,7 @@ function InventoryItemsDirectoryPage() {
         changeReason: `Archived ${item.inventoryCode} from directory`,
       })
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to archive inventory item')
+      alert(err instanceof Error ? err.message : t('inventory.archiveAlert'))
     }
   }
 
@@ -76,14 +78,14 @@ function InventoryItemsDirectoryPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-bold tracking-tight text-white">
-              Inventory Items &amp; Multi-Warehouse Tracking
+              {t('inventory.title')}
             </h1>
             <AirtableBadge variant="purple" dot={false}>
-              {data?.total ?? 0} Tracked Items
+              {t('inventory.trackedItemsBadge', { count: data?.total ?? 0 })}
             </AirtableBadge>
           </div>
           <p className="text-xs text-slate-400">
-            Authoritative master inventory catalog bound 1:1 to stockable variants, warehouse assignments, reorder rules, and batch/serial tracking.
+            {t('inventory.subtitle')}
           </p>
         </div>
 
@@ -93,21 +95,21 @@ function InventoryItemsDirectoryPage() {
             className="inline-flex items-center gap-1.5 rounded border border-[#222d42] bg-[#161d2c] px-3 py-1.5 text-xs text-slate-300 hover:bg-[#1e2638]"
           >
             <Layers className="h-3.5 w-3.5 text-purple-400" />
-            Batches &amp; Lots
+            {t('inventory.batches')}
           </Link>
           <Link
             to="/inventory/serials"
             className="inline-flex items-center gap-1.5 rounded border border-[#222d42] bg-[#161d2c] px-3 py-1.5 text-xs text-slate-300 hover:bg-[#1e2638]"
           >
             <Barcode className="h-3.5 w-3.5 text-sky-400" />
-            Serial Registry
+            {t('inventory.serials')}
           </Link>
           <Link
             to="/inventory/movements"
             className="inline-flex items-center gap-1.5 rounded border border-[#222d42] bg-[#161d2c] px-3 py-1.5 text-xs text-slate-300 hover:bg-[#1e2638]"
           >
             <Truck className="h-3.5 w-3.5 text-emerald-400" />
-            Movements Log
+            {t('inventory.movements')}
           </Link>
           <Button
             size="sm"
@@ -115,7 +117,7 @@ function InventoryItemsDirectoryPage() {
             className="flex items-center gap-1.5 bg-amber-400 text-slate-950 hover:bg-amber-300 font-semibold text-xs h-8"
           >
             <Plus className="h-3.5 w-3.5" />
-            New Inventory Item
+            {t('inventory.newItem')}
           </Button>
         </div>
       </div>
@@ -128,7 +130,7 @@ function InventoryItemsDirectoryPage() {
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search inventory code, variant name, SKU..."
+              placeholder={t('inventory.searchPlaceholder')}
               className="pl-8 h-7 text-xs bg-[#0b0e14] border-[#222d42]"
             />
             {search && (
@@ -146,10 +148,10 @@ function InventoryItemsDirectoryPage() {
             onChange={(e) => setStatusFilter(e.target.value as InventoryItemStatus | 'ALL')}
             className="h-7 rounded border border-[#222d42] bg-[#0b0e14] px-2.5 text-xs text-slate-200 focus:border-amber-400 focus:outline-none"
           >
-            <option value="ALL">All Statuses</option>
-            <option value="ACTIVE">ACTIVE</option>
-            <option value="INACTIVE">INACTIVE</option>
-            <option value="ARCHIVED">ARCHIVED</option>
+            <option value="ALL">{t('inventory.allStatuses')}</option>
+            <option value="ACTIVE">{t('inventory.statusActive')}</option>
+            <option value="INACTIVE">{t('inventory.statusInactive')}</option>
+            <option value="ARCHIVED">{t('inventory.statusArchived')}</option>
           </select>
 
           {(search || statusFilter !== 'ALL') && (
@@ -158,13 +160,13 @@ function InventoryItemsDirectoryPage() {
               className="inline-flex items-center gap-1 text-xs text-amber-400 hover:underline px-1.5"
             >
               <RotateCcw className="h-3 w-3" />
-              Reset
+              {t('inventory.resetFilters')}
             </button>
           )}
         </div>
 
         <div className="text-[11px] font-mono text-slate-400">
-          Zero physical balances stored in item master &bull; Ledger-decoupled
+          {t('inventory.ledgerDecoupled')}
         </div>
       </div>
 

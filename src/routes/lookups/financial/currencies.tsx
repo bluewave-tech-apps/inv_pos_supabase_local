@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
 import { LookupDataTable, type ColumnDef } from '@/components/lookups/LookupDataTable'
 import { LookupFormDialog } from '@/components/lookups/LookupFormDialog'
@@ -25,6 +26,7 @@ interface CurrencyRecord {
 }
 
 function CurrenciesPage() {
+  const { t } = useTranslation()
   const [data, setData] = useState<CurrencyRecord[]>([])
   const [baseCurrencyId, setBaseCurrencyId] = useState<number>(1)
   const [isLoading, setIsLoading] = useState(true)
@@ -98,18 +100,18 @@ function CurrenciesPage() {
 
   const columns: ColumnDef<CurrencyRecord>[] = [
     {
-      header: 'ISO 4217 Code',
+      header: t('lookups.pages.currencies.colCode'),
       accessorKey: 'code',
       sortable: true,
       className: 'font-mono font-bold text-amber-600 dark:text-amber-400',
     },
     {
-      header: 'Currency Name',
+      header: t('lookups.pages.currencies.colName'),
       accessorKey: 'name',
       sortable: true,
     },
     {
-      header: 'Symbol',
+      header: t('lookups.pages.currencies.colSymbol'),
       accessorKey: 'symbol',
       cell: (item) => item.symbol ? (
         <span className="font-mono text-sm font-bold text-slate-900 dark:text-slate-100">
@@ -120,18 +122,18 @@ function CurrenciesPage() {
       ),
     },
     {
-      header: 'Accounting Role',
+      header: t('lookups.pages.currencies.colBaseCurrency'),
       cell: (item) => item.id === baseCurrencyId ? (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30">
           <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
-          BASE ACCOUNTING CURRENCY
+          {t('lookups.pages.currencies.baseAccountingCurrency')}
         </span>
       ) : (
-        <span className="text-xs text-slate-500">Foreign Currency</span>
+        <span className="text-xs text-slate-500">{t('lookups.pages.currencies.foreignCurrency')}</span>
       ),
     },
     {
-      header: 'Decimals',
+      header: t('lookups.pages.currencies.colDecimals'),
       accessorKey: 'decimalPlaces',
       cell: (item) => (
         <span className="font-mono text-xs text-slate-500">
@@ -140,7 +142,7 @@ function CurrenciesPage() {
       ),
     },
     {
-      header: 'Status',
+      header: t('lookups.pages.currencies.colStatus'),
       accessorKey: 'isActive',
       sortable: true,
     },
@@ -149,14 +151,14 @@ function CurrenciesPage() {
   return (
     <div className="space-y-6">
       <LookupPageHeader
-        title="Currencies"
-        description="ISO 4217 standardized currency definitions, ledger symbols, and decimal precision."
+        title={t('lookups.pages.currencies.title')}
+        description={t('lookups.pages.currencies.description')}
         breadcrumbs={[
-          { label: 'Lookups', href: '/lookups' },
-          { label: 'Financial' },
-          { label: 'Currencies' },
+          { label: t('lookups.breadcrumbs.lookups'), href: '/lookups' },
+          { label: t('lookups.breadcrumbs.financial') },
+          { label: t('lookups.pages.currencies.title') },
         ]}
-        actionLabel="New Currency"
+        actionLabel={t('lookups.pages.currencies.actionLabel')}
         onAction={handleOpenCreate}
       />
 
@@ -164,20 +166,20 @@ function CurrenciesPage() {
         columns={columns}
         data={data}
         isLoading={isLoading}
-        searchPlaceholder="Search currencies by code, name, or symbol..."
+        searchPlaceholder={t('lookups.pages.currencies.searchPlaceholder')}
         searchFields={['code', 'name', 'symbol']}
         onCreateNew={handleOpenCreate}
-        createButtonLabel="Add Currency"
+        createButtonLabel={t('lookups.pages.currencies.createButton')}
       />
 
       <LookupFormDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        title="Create ISO Currency"
-        description="Register a new ISO 4217 currency for financial valuations and multi-currency operations."
+        title={t('lookups.pages.currencies.dialogTitle')}
+        description={t('lookups.pages.currencies.dialogDesc')}
         onSubmit={handleSubmit}
         isSubmitting={isSubmitting}
-        submitLabel="Create Currency"
+        submitLabel={t('lookups.pages.currencies.submitLabel')}
       >
         {formError && (
           <div className="p-2.5 text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/30 rounded border border-rose-200 dark:border-rose-900">
@@ -189,7 +191,7 @@ function CurrenciesPage() {
           <div className="grid grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                ISO 4217 Code <span className="text-rose-500">*</span>
+                {t('lookups.pages.currencies.codeLabel')} <span className="text-rose-500">*</span>
               </label>
               <Input
                 type="text"
@@ -204,7 +206,7 @@ function CurrenciesPage() {
 
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Symbol / Glyph
+                {t('lookups.pages.currencies.symbolLabel')}
               </label>
               <Input
                 type="text"
@@ -218,7 +220,7 @@ function CurrenciesPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Currency Name <span className="text-rose-500">*</span>
+              {t('lookups.pages.currencies.nameLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
@@ -232,7 +234,7 @@ function CurrenciesPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Decimal Precision (0 - 6) <span className="text-rose-500">*</span>
+              {t('lookups.pages.currencies.decimalsLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="number"
@@ -254,7 +256,7 @@ function CurrenciesPage() {
               className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
             />
             <label htmlFor="cur-active" className="text-xs text-slate-700 dark:text-slate-300">
-              Active currency available for transactions and exchange rate schedules
+              {t('lookups.pages.currencies.activeLabel')}
             </label>
           </div>
         </div>

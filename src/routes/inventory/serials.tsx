@@ -5,6 +5,7 @@
 
 import React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { ArrowLeft, Barcode } from 'lucide-react'
 import { SerialRegistryTable } from '@/modules/inventory/components/SerialRegistryTable'
 
@@ -13,6 +14,8 @@ export const Route = createFileRoute('/inventory/serials')({
 })
 
 function InventorySerialsPage() {
+  const { t } = useTranslation()
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -23,15 +26,15 @@ function InventorySerialsPage() {
               className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Back to Inventory Directory
+              {t('inventory.serialsPage.back')}
             </Link>
           </div>
           <h1 className="text-xl font-bold tracking-tight text-white flex items-center gap-2 mt-1">
             <Barcode className="h-5 w-5 text-sky-400" />
-            Serial Number Registry &amp; Lifecycle
+            {t('inventory.serialsPage.title')}
           </h1>
           <p className="text-xs text-slate-400">
-            Enterprise-wide unique unit identities, 6-stage lifecycle state management, and warranty tracking.
+            {t('inventory.serialsPage.subtitle')}
           </p>
         </div>
       </div>

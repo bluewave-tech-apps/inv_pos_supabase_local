@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
 import { LookupDataTable, type ColumnDef } from '@/components/lookups/LookupDataTable'
 import { LookupFormDialog } from '@/components/lookups/LookupFormDialog'
@@ -28,6 +29,7 @@ interface TaxJurisdictionRecord {
 }
 
 function TaxJurisdictionsPage() {
+  const { t } = useTranslation()
   const [data, setData] = useState<TaxJurisdictionRecord[]>([])
   const [countries, setCountries] = useState<any[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -100,18 +102,18 @@ function TaxJurisdictionsPage() {
 
   const columns: ColumnDef<TaxJurisdictionRecord>[] = [
     {
-      header: 'Jurisdiction Code',
+      header: t('lookups.pages.taxJurisdictions.colCode'),
       accessorKey: 'code',
       sortable: true,
       className: 'font-mono font-bold text-amber-600 dark:text-amber-400',
     },
     {
-      header: 'Authority / Jurisdiction Name',
+      header: t('lookups.pages.taxJurisdictions.colName'),
       accessorKey: 'name',
       sortable: true,
     },
     {
-      header: 'Sovereign Country',
+      header: t('lookups.pages.taxJurisdictions.colCountry'),
       cell: (item) => item.country ? (
         <span className="font-semibold text-slate-900 dark:text-slate-100">
           {item.country.name} ({item.country.iso2})
@@ -121,7 +123,7 @@ function TaxJurisdictionsPage() {
       ),
     },
     {
-      header: 'Status',
+      header: t('lookups.pages.taxJurisdictions.colStatus'),
       accessorKey: 'isActive',
       sortable: true,
     },
@@ -130,14 +132,14 @@ function TaxJurisdictionsPage() {
   return (
     <div className="space-y-6">
       <LookupPageHeader
-        title="Tax Jurisdictions"
-        description="Territorial tax authorities and statutory bodies (e.g. ETA Egypt, ZATCA Saudi Arabia, FTA UAE)."
+        title={t('lookups.pages.taxJurisdictions.title')}
+        description={t('lookups.pages.taxJurisdictions.description')}
         breadcrumbs={[
-          { label: 'Lookups', href: '/lookups' },
-          { label: 'Financial' },
-          { label: 'Tax Jurisdictions' },
+          { label: t('lookups.breadcrumbs.lookups'), href: '/lookups' },
+          { label: t('lookups.breadcrumbs.financial') },
+          { label: t('lookups.pages.taxJurisdictions.title') },
         ]}
-        actionLabel="New Jurisdiction"
+        actionLabel={t('lookups.pages.taxJurisdictions.actionLabel')}
         onAction={handleOpenCreate}
       />
 
@@ -145,20 +147,20 @@ function TaxJurisdictionsPage() {
         columns={columns}
         data={data}
         isLoading={isLoading}
-        searchPlaceholder="Search jurisdictions by code or name..."
+        searchPlaceholder={t('lookups.pages.taxJurisdictions.searchPlaceholder')}
         searchFields={['code', 'name']}
         onCreateNew={handleOpenCreate}
-        createButtonLabel="Add Jurisdiction"
+        createButtonLabel={t('lookups.pages.taxJurisdictions.createButton')}
       />
 
       <LookupFormDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        title="Create Tax Jurisdiction"
-        description="Define a sovereign or territorial tax authority linked to a country."
+        title={t('lookups.pages.taxJurisdictions.dialogTitle')}
+        description={t('lookups.pages.taxJurisdictions.dialogDesc')}
         onSubmit={handleSubmit}
         isSubmitting={isSubmitting}
-        submitLabel="Create Jurisdiction"
+        submitLabel={t('lookups.pages.taxJurisdictions.submitLabel')}
       >
         {formError && (
           <div className="p-2.5 text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/30 rounded border border-rose-200 dark:border-rose-900">
@@ -169,7 +171,7 @@ function TaxJurisdictionsPage() {
         <div className="space-y-3.5">
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Country <span className="text-rose-500">*</span>
+              {t('lookups.pages.taxJurisdictions.countryLabel')} <span className="text-rose-500">*</span>
             </label>
             <select
               value={formData.countryId}
@@ -186,7 +188,7 @@ function TaxJurisdictionsPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Jurisdiction Code <span className="text-rose-500">*</span>
+              {t('lookups.pages.taxJurisdictions.codeLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
@@ -200,7 +202,7 @@ function TaxJurisdictionsPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Authority Display Name <span className="text-rose-500">*</span>
+              {t('lookups.pages.taxJurisdictions.nameLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
@@ -221,7 +223,7 @@ function TaxJurisdictionsPage() {
               className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
             />
             <label htmlFor="tj-active" className="text-xs text-slate-700 dark:text-slate-300">
-              Active tax jurisdiction
+              {t('lookups.pages.taxJurisdictions.activeLabel')}
             </label>
           </div>
         </div>

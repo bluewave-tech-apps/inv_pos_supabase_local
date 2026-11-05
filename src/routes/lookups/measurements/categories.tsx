@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
 import { LookupDataTable, type ColumnDef } from '@/components/lookups/LookupDataTable'
 import { LookupFormDialog } from '@/components/lookups/LookupFormDialog'
@@ -23,6 +24,7 @@ interface UnitCategoryRecord {
 }
 
 function UnitCategoriesPage() {
+  const { t } = useTranslation()
   const [data, setData] = useState<UnitCategoryRecord[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
@@ -79,15 +81,15 @@ function UnitCategoriesPage() {
     }
   }
 
-  const columns: ColumnDef<UnitCategoryRecord>[] = [
+  const columns: ColumnDef<UnitCategoryRecord>[] = useMemo(() => [
     {
-      header: 'Category Code',
+      header: t('lookups.pages.unitCategories.colCode'),
       accessorKey: 'code',
       sortable: true,
       className: 'font-mono font-bold text-amber-600 dark:text-amber-400',
     },
     {
-      header: 'Category Name',
+      header: t('lookups.pages.unitCategories.colName'),
       accessorKey: 'name',
       sortable: true,
     },
@@ -100,28 +102,28 @@ function UnitCategoriesPage() {
       ),
     },
     {
-      header: 'Description',
+      header: t('lookups.pages.unitCategories.colDescription'),
       accessorKey: 'description',
       cell: (item) => item.description || <span className="text-slate-400">—</span>,
     },
     {
-      header: 'Status',
+      header: t('lookups.pages.unitCategories.colStatus'),
       accessorKey: 'isActive',
       sortable: true,
     },
-  ]
+  ], [t])
 
   return (
     <div className="space-y-6">
       <LookupPageHeader
-        title="Unit Categories"
-        description="Physical measurement dimensions (Weight, Volume, Length, Area, Discrete Count) enforcing exactly one base unit per category."
+        title={t('lookups.pages.unitCategories.title')}
+        description={t('lookups.pages.unitCategories.description')}
         breadcrumbs={[
-          { label: 'Lookups', href: '/lookups' },
-          { label: 'Measurements' },
-          { label: 'Unit Categories' },
+          { label: t('lookups.breadcrumbs.lookups'), href: '/lookups' },
+          { label: t('lookups.breadcrumbs.measurements') },
+          { label: t('lookups.pages.unitCategories.title') },
         ]}
-        actionLabel="New Category"
+        actionLabel={t('lookups.pages.unitCategories.actionLabel')}
         onAction={handleOpenCreate}
       />
 
@@ -129,20 +131,20 @@ function UnitCategoriesPage() {
         columns={columns}
         data={data}
         isLoading={isLoading}
-        searchPlaceholder="Search unit categories by code or name..."
+        searchPlaceholder={t('lookups.pages.unitCategories.searchPlaceholder')}
         searchFields={['code', 'name', 'description']}
         onCreateNew={handleOpenCreate}
-        createButtonLabel="Add Category"
+        createButtonLabel={t('lookups.pages.unitCategories.createButton')}
       />
 
       <LookupFormDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        title="Create Unit Category"
-        description="Define a new physical measurement dimension."
+        title={t('lookups.pages.unitCategories.dialogTitle')}
+        description={t('lookups.pages.unitCategories.dialogDesc')}
         onSubmit={handleSubmit}
         isSubmitting={isSubmitting}
-        submitLabel="Create Category"
+        submitLabel={t('lookups.pages.unitCategories.submitLabel')}
       >
         {formError && (
           <div className="p-2.5 text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/30 rounded border border-rose-200 dark:border-rose-900">

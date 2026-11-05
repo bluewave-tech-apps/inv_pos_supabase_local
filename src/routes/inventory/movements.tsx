@@ -1,5 +1,6 @@
 import { requirePermission } from '@/modules/rbac/utils/route-guards'
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import {
   Table,
   TableBody,
@@ -52,6 +53,8 @@ const starterMovements = [
 ]
 
 function StockMovementsPage() {
+  const { t } = useTranslation()
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -64,10 +67,10 @@ function StockMovementsPage() {
           </Link>
           <div>
             <h1 className="text-xl font-bold tracking-tight text-white">
-              Stock Ledger &amp; Movements
+              {t('inventory.movementsPage.title')}
             </h1>
             <p className="text-xs text-slate-400">
-              Audit trail of all inbound stock receipts, sales depletions, and manual adjustments.
+              {t('inventory.movementsPage.subtitle')}
             </p>
           </div>
         </div>
@@ -76,13 +79,13 @@ function StockMovementsPage() {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Movement ID</TableHead>
-            <TableHead>SKU</TableHead>
-            <TableHead>Type</TableHead>
-            <TableHead className="text-right">Quantity</TableHead>
-            <TableHead className="text-right">Before / After</TableHead>
-            <TableHead>Reference Document</TableHead>
-            <TableHead className="text-right">Timestamp</TableHead>
+            <TableHead>{t('inventory.movementsPage.movementId')}</TableHead>
+            <TableHead>{t('inventory.movementsPage.sku')}</TableHead>
+            <TableHead>{t('inventory.movementsPage.type')}</TableHead>
+            <TableHead className="text-right">{t('inventory.movementsPage.quantity')}</TableHead>
+            <TableHead className="text-right">{t('inventory.movementsPage.beforeAfter')}</TableHead>
+            <TableHead>{t('inventory.movementsPage.referenceDoc')}</TableHead>
+            <TableHead className="text-right">{t('inventory.movementsPage.timestamp')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

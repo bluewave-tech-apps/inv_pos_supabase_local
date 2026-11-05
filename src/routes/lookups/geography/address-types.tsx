@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
 import { LookupDataTable, type ColumnDef } from '@/components/lookups/LookupDataTable'
 import { LookupFormDialog } from '@/components/lookups/LookupFormDialog'
@@ -22,6 +23,7 @@ interface AddressTypeRecord {
 }
 
 function AddressTypesPage() {
+  const { t } = useTranslation()
   const [data, setData] = useState<AddressTypeRecord[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
@@ -78,41 +80,41 @@ function AddressTypesPage() {
     }
   }
 
-  const columns: ColumnDef<AddressTypeRecord>[] = [
+  const columns: ColumnDef<AddressTypeRecord>[] = useMemo(() => [
     {
-      header: 'Code',
+      header: t('lookups.pages.addressTypes.colCode'),
       accessorKey: 'code',
       sortable: true,
       className: 'font-mono font-semibold',
     },
     {
-      header: 'Address Classification Name',
+      header: t('lookups.pages.addressTypes.colName'),
       accessorKey: 'name',
       sortable: true,
     },
     {
-      header: 'Description',
+      header: t('lookups.pages.addressTypes.colDescription'),
       accessorKey: 'description',
       cell: (item) => item.description || <span className="text-slate-400">—</span>,
     },
     {
-      header: 'Status',
+      header: t('lookups.pages.addressTypes.colStatus'),
       accessorKey: 'isActive',
       sortable: true,
     },
-  ]
+  ], [t])
 
   return (
     <div className="space-y-6">
       <LookupPageHeader
-        title="Address Types"
-        description="Classify physical locations (Head Office, Branch Office, Warehouse Facility, Billing Address, Shipping Delivery)."
+        title={t('lookups.pages.addressTypes.title')}
+        description={t('lookups.pages.addressTypes.description')}
         breadcrumbs={[
-          { label: 'Lookups', href: '/lookups' },
-          { label: 'Geography' },
-          { label: 'Address Types' },
+          { label: t('lookups.breadcrumbs.lookups'), href: '/lookups' },
+          { label: t('lookups.breadcrumbs.geography') },
+          { label: t('lookups.pages.addressTypes.title') },
         ]}
-        actionLabel="New Address Type"
+        actionLabel={t('lookups.pages.addressTypes.actionLabel')}
         onAction={handleOpenCreate}
       />
 
@@ -120,20 +122,20 @@ function AddressTypesPage() {
         columns={columns}
         data={data}
         isLoading={isLoading}
-        searchPlaceholder="Search address types by code or name..."
+        searchPlaceholder={t('lookups.pages.addressTypes.searchPlaceholder')}
         searchFields={['code', 'name', 'description']}
         onCreateNew={handleOpenCreate}
-        createButtonLabel="Add Address Type"
+        createButtonLabel={t('lookups.pages.addressTypes.createButton')}
       />
 
       <LookupFormDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        title="Create Address Type"
-        description="Define an address classification role for physical facilities and accounting entities."
+        title={t('lookups.pages.addressTypes.dialogTitle')}
+        description={t('lookups.pages.addressTypes.dialogDesc')}
         onSubmit={handleSubmit}
         isSubmitting={isSubmitting}
-        submitLabel="Create Address Type"
+        submitLabel={t('lookups.pages.addressTypes.submitLabel')}
       >
         {formError && (
           <div className="p-2.5 text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/30 rounded border border-rose-200 dark:border-rose-900">
@@ -144,7 +146,7 @@ function AddressTypesPage() {
         <div className="space-y-3.5">
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Type Code <span className="text-rose-500">*</span>
+              {t('lookups.pages.addressTypes.codeLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
@@ -158,7 +160,7 @@ function AddressTypesPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Display Name <span className="text-rose-500">*</span>
+              {t('lookups.pages.addressTypes.nameLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
@@ -172,7 +174,7 @@ function AddressTypesPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Description
+              {t('lookups.pages.addressTypes.descLabel')}
             </label>
             <Input
               type="text"
@@ -192,7 +194,7 @@ function AddressTypesPage() {
               className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
             />
             <label htmlFor="at-active" className="text-xs text-slate-700 dark:text-slate-300">
-              Active address classification
+              {t('lookups.pages.addressTypes.activeLabel')}
             </label>
           </div>
         </div>

@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
 import { LookupDataTable, type ColumnDef } from '@/components/lookups/LookupDataTable'
 import { LookupFormDialog } from '@/components/lookups/LookupFormDialog'
@@ -43,6 +44,7 @@ interface AddressRecord {
 }
 
 function AddressesPage() {
+  const { t } = useTranslation()
   const [data, setData] = useState<AddressRecord[]>([])
   const [countries, setCountries] = useState<any[]>([])
   const [regions, setRegions] = useState<any[]>([])
@@ -210,9 +212,9 @@ function AddressesPage() {
     }
   }
 
-  const columns: ColumnDef<AddressRecord>[] = [
+  const columns: ColumnDef<AddressRecord>[] = useMemo(() => [
     {
-      header: 'Country / Region',
+      header: `${t('lookups.pages.addresses.colCountry')} / ${t('lookups.pages.addresses.colRegion')}`,
       sortable: true,
       cell: (item) => (
         <div>
@@ -229,7 +231,7 @@ function AddressesPage() {
       ),
     },
     {
-      header: 'Street Address',
+      header: t('lookups.pages.addresses.colLine1'),
       cell: (item) => (
         <div className="text-xs">
           <div>
@@ -246,12 +248,12 @@ function AddressesPage() {
       ),
     },
     {
-      header: 'Postal Code',
+      header: t('lookups.pages.addresses.colPostal'),
       accessorKey: 'postalCode',
       cell: (item) => item.postalCode ? <span className="font-mono text-xs">{item.postalCode}</span> : <span className="text-slate-400">—</span>,
     },
     {
-      header: 'GPS Coordinates',
+      header: t('lookups.pages.addresses.colGps'),
       cell: (item) => item.latitude != null && item.longitude != null ? (
         <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-700 dark:text-slate-300">
           <Navigation className="h-3 w-3 text-sky-500" />
@@ -262,7 +264,7 @@ function AddressesPage() {
       ),
     },
     {
-      header: 'Details',
+      header: t('lookups.pages.addressTypes.colDescription'),
       accessorKey: 'additionalInformation',
       cell: (item) => item.additionalInformation ? (
         <span className="text-[11px] text-slate-500 line-clamp-1">{item.additionalInformation}</span>
@@ -270,19 +272,19 @@ function AddressesPage() {
         <span className="text-slate-400">—</span>
       ),
     },
-  ]
+  ], [t])
 
   return (
     <div className="space-y-6">
       <LookupPageHeader
-        title="Address Catalog"
-        description="Normalized postal coordinates, GPS geographic points, and physical facility link junctions."
+        title={t('lookups.pages.addresses.title')}
+        description={t('lookups.pages.addresses.description')}
         breadcrumbs={[
-          { label: 'Lookups', href: '/lookups' },
-          { label: 'Geography' },
-          { label: 'Addresses' },
+          { label: t('lookups.breadcrumbs.lookups'), href: '/lookups' },
+          { label: t('lookups.breadcrumbs.geography') },
+          { label: t('lookups.pages.addresses.title') },
         ]}
-        actionLabel="New Address"
+        actionLabel={t('lookups.pages.addresses.actionLabel')}
         onAction={handleOpenCreate}
       />
 
@@ -290,20 +292,20 @@ function AddressesPage() {
         columns={columns}
         data={data}
         isLoading={isLoading}
-        searchPlaceholder="Search addresses by country, region, city, or street..."
+        searchPlaceholder={t('lookups.pages.addresses.searchPlaceholder')}
         searchFields={['countryName', 'regionName', 'cityName', 'street', 'district', 'postalCode']}
         onCreateNew={handleOpenCreate}
-        createButtonLabel="Add Address"
+        createButtonLabel={t('lookups.pages.addresses.createButton')}
       />
 
       <LookupFormDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        title="Create Physical Address"
-        description="Register a verified physical location coordinate with geographical consistency."
+        title={t('lookups.pages.addresses.dialogTitle')}
+        description={t('lookups.pages.addresses.dialogDesc')}
         onSubmit={handleSubmit}
         isSubmitting={isSubmitting}
-        submitLabel="Create Address"
+        submitLabel={t('lookups.pages.addresses.submitLabel')}
         maxWidth="lg"
       >
         {formError && (

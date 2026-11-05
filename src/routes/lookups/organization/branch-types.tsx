@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
 import { LookupDataTable, type ColumnDef } from '@/components/lookups/LookupDataTable'
 import { LookupFormDialog } from '@/components/lookups/LookupFormDialog'
@@ -22,6 +23,7 @@ interface BranchTypeRecord {
 }
 
 function BranchTypesPage() {
+  const { t } = useTranslation()
   const [data, setData] = useState<BranchTypeRecord[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
@@ -78,18 +80,18 @@ function BranchTypesPage() {
 
   const columns: ColumnDef<BranchTypeRecord>[] = [
     {
-      header: 'Code',
+      header: t('lookups.pages.branchTypes.colCode'),
       accessorKey: 'code',
       sortable: true,
       className: 'font-mono font-semibold',
     },
     {
-      header: 'Branch Classification Name',
+      header: t('lookups.pages.branchTypes.colClassification'),
       accessorKey: 'name',
       sortable: true,
     },
     {
-      header: 'Status',
+      header: t('lookups.pages.branchTypes.colStatus'),
       accessorKey: 'isActive',
       sortable: true,
     },
@@ -98,14 +100,14 @@ function BranchTypesPage() {
   return (
     <div className="space-y-6">
       <LookupPageHeader
-        title="Branch Types"
-        description="Classify physical and commercial operating branches (Headquarters, Retail Store, Distribution Center, Showroom)."
+        title={t('lookups.pages.branchTypes.title')}
+        description={t('lookups.pages.branchTypes.description')}
         breadcrumbs={[
-          { label: 'Lookups', href: '/lookups' },
-          { label: 'Organization' },
-          { label: 'Branch Types' },
+          { label: t('lookups.breadcrumbs.lookups'), href: '/lookups' },
+          { label: t('lookups.breadcrumbs.organization') },
+          { label: t('lookups.pages.branchTypes.title') },
         ]}
-        actionLabel="New Branch Type"
+        actionLabel={t('lookups.pages.branchTypes.actionLabel')}
         onAction={handleOpenCreate}
       />
 
@@ -113,20 +115,20 @@ function BranchTypesPage() {
         columns={columns}
         data={data}
         isLoading={isLoading}
-        searchPlaceholder="Search branch types by code or name..."
+        searchPlaceholder={t('lookups.pages.branchTypes.searchPlaceholder')}
         searchFields={['code', 'name']}
         onCreateNew={handleOpenCreate}
-        createButtonLabel="Add Branch Type"
+        createButtonLabel={t('lookups.pages.branchTypes.createButton')}
       />
 
       <LookupFormDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        title="Create Branch Type"
-        description="Define a new operational classification for corporate branches."
+        title={t('lookups.pages.branchTypes.dialogTitle')}
+        description={t('lookups.pages.branchTypes.dialogDesc')}
         onSubmit={handleSubmit}
         isSubmitting={isSubmitting}
-        submitLabel="Create Branch Type"
+        submitLabel={t('lookups.pages.branchTypes.submitLabel')}
       >
         {formError && (
           <div className="p-2.5 text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/30 rounded border border-rose-200 dark:border-rose-900">
@@ -136,7 +138,7 @@ function BranchTypesPage() {
 
         <div>
           <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-            Classification Code <span className="text-rose-500">*</span>
+            {t('lookups.pages.branchTypes.codeLabel')} <span className="text-rose-500">*</span>
           </label>
           <Input
             type="text"
@@ -150,7 +152,7 @@ function BranchTypesPage() {
 
         <div>
           <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-            Display Name <span className="text-rose-500">*</span>
+            {t('lookups.pages.branchTypes.nameLabel')} <span className="text-rose-500">*</span>
           </label>
           <Input
             type="text"
@@ -171,7 +173,7 @@ function BranchTypesPage() {
             className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
           />
           <label htmlFor="bt-active" className="text-xs text-slate-700 dark:text-slate-300">
-            Active for selection in new branches
+            {t('lookups.pages.branchTypes.activeLabel')}
           </label>
         </div>
       </LookupFormDialog>

@@ -3,50 +3,52 @@
  * Feature: 005-store-warehouse-assignment
  */
 
-import React, { useState, useEffect } from 'react'
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, Clock, ShieldCheck } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
-import { AssignmentApprovalList } from '@/modules/organization/components/AssignmentApprovalList'
+import React, { useState, useEffect } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
+import { ArrowLeft, Clock, ShieldCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { LookupPageHeader } from "@/components/lookups/LookupPageHeader";
+import { AssignmentApprovalList } from "@/modules/organization/components/AssignmentApprovalList";
 import {
   getPendingApprovalsServerFn,
   reviewAssignmentServerFn,
-} from '@/modules/organization/api/store-warehouses.server'
+} from "@/modules/organization/api/store-warehouses.server";
 import type {
   StoreWarehouseAssignmentDTO,
   ReviewAssignmentInput,
-} from '@/modules/organization/types/store-warehouse.types'
+} from "@/modules/organization/types/store-warehouse.types";
 
-export const Route = createFileRoute('/lookups/organization/stores/approvals')({
+export const Route = createFileRoute("/lookups/organization/stores/approvals")({
   component: StoreApprovalsPage,
-})
+});
 
 function StoreApprovalsPage() {
-  const navigate = useNavigate()
-  const [pending, setPending] = useState<StoreWarehouseAssignmentDTO[]>([])
-  const [isLoading, setIsLoading] = useState(true)
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [pending, setPending] = useState<StoreWarehouseAssignmentDTO[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   const loadData = async () => {
-    setIsLoading(true)
+    setIsLoading(true);
     try {
-      const data = await getPendingApprovalsServerFn()
-      setPending(data)
+      const data = await getPendingApprovalsServerFn();
+      setPending(data);
     } catch {
-      setPending([])
+      setPending([]);
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
-  }
+  };
 
   useEffect(() => {
-    loadData()
-  }, [])
+    loadData();
+  }, []);
 
   const handleReview = async (input: ReviewAssignmentInput) => {
-    await reviewAssignmentServerFn({ data: input })
-    await loadData()
-  }
+    await reviewAssignmentServerFn({ data: input });
+    await loadData();
+  };
 
   return (
     <div className="space-y-6 p-6 max-w-7xl mx-auto">
@@ -54,21 +56,24 @@ function StoreApprovalsPage() {
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => navigate({ to: '/lookups/organization/stores' })}
+          onClick={() => navigate({ to: "/lookups/organization/stores" })}
           className="text-xs text-zinc-500 mb-2 -ml-2"
         >
           <ArrowLeft className="h-3.5 w-3.5 mr-1" />
-          Back to Stores Directory
+          {t("lookups.pages.storeApprovals.backToStores")}
         </Button>
 
         <LookupPageHeader
-          title="Warehouse Assignment Approvals"
-          description="Operational inbox for reviewing cross-branch and Central Warehouse store assignments."
+          title={t("lookups.pages.storeApprovals.title")}
+          description={t("lookups.pages.storeApprovals.description")}
           breadcrumbs={[
-            { label: 'Lookups', href: '/lookups' },
-            { label: 'Organization', href: '/lookups' },
-            { label: 'Stores', href: '/lookups/organization/stores' },
-            { label: 'Approvals' },
+            { label: t("lookups.breadcrumbs.lookups"), href: "/lookups" },
+            { label: t("lookups.breadcrumbs.organization"), href: "/lookups" },
+            {
+              label: t("lookups.breadcrumbs.stores"),
+              href: "/lookups/organization/stores",
+            },
+            { label: t("lookups.breadcrumbs.approvals") },
           ]}
         />
       </div>
@@ -79,6 +84,5 @@ function StoreApprovalsPage() {
         isLoading={isLoading}
       />
     </div>
-  )
+  );
 }
-

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
 import { LookupDataTable, type ColumnDef } from '@/components/lookups/LookupDataTable'
 import { LookupFormDialog } from '@/components/lookups/LookupFormDialog'
@@ -32,6 +33,7 @@ interface CurrencyRateRecord {
 }
 
 function ExchangeRatesPage() {
+  const { t } = useTranslation()
   const [currencies, setCurrencies] = useState<any[]>([])
   const [data, setData] = useState<CurrencyRateRecord[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -159,7 +161,7 @@ function ExchangeRatesPage() {
 
   const columns: ColumnDef<CurrencyRateRecord>[] = [
     {
-      header: 'Currency Pair',
+      header: t('lookups.pages.exchangeRates.colPair'),
       sortable: true,
       cell: (item) => (
         <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
@@ -170,7 +172,7 @@ function ExchangeRatesPage() {
       ),
     },
     {
-      header: 'Exchange Rate',
+      header: t('lookups.pages.exchangeRates.colRate'),
       accessorKey: 'rate',
       sortable: true,
       cell: (item) => (
@@ -180,7 +182,7 @@ function ExchangeRatesPage() {
       ),
     },
     {
-      header: 'Rate Type',
+      header: t('lookups.pages.exchangeRates.colRateType'),
       accessorKey: 'rateType',
       sortable: true,
       cell: (item) => (
@@ -190,15 +192,15 @@ function ExchangeRatesPage() {
       ),
     },
     {
-      header: 'Effective Period',
+      header: t('lookups.pages.exchangeRates.colEffectiveFrom'),
       cell: (item) => (
         <span className="font-mono text-xs text-slate-600 dark:text-slate-400">
-          {item.effectiveFrom} &rarr; {item.effectiveTo || 'Open-Ended'}
+          {item.effectiveFrom} &rarr; {item.effectiveTo || t('lookups.pages.exchangeRates.openEnded')}
         </span>
       ),
     },
     {
-      header: 'Source / Author',
+      header: t('lookups.pages.exchangeRates.colSource'),
       accessorKey: 'source',
       cell: (item) => item.source || <span className="text-slate-400">—</span>,
     },
@@ -207,14 +209,14 @@ function ExchangeRatesPage() {
   return (
     <div className="space-y-6">
       <LookupPageHeader
-        title="Historical Currency Exchange Rates"
-        description="Date-effective exchange schedules with PostgreSQL GiST exclusion constraints guaranteeing zero overlapping intervals."
+        title={t('lookups.pages.exchangeRates.title')}
+        description={t('lookups.pages.exchangeRates.description')}
         breadcrumbs={[
-          { label: 'Lookups', href: '/lookups' },
-          { label: 'Financial' },
-          { label: 'Exchange Rates' },
+          { label: t('lookups.breadcrumbs.lookups'), href: '/lookups' },
+          { label: t('lookups.breadcrumbs.financial') },
+          { label: t('lookups.pages.exchangeRates.title') },
         ]}
-        actionLabel="New Exchange Rate"
+        actionLabel={t('lookups.pages.exchangeRates.actionLabel')}
         onAction={handleOpenCreate}
       />
 
@@ -224,18 +226,18 @@ function ExchangeRatesPage() {
           <div className="flex items-center gap-2">
             <Coins className="h-4 w-4 text-amber-500" />
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100">
-              Point-in-Time Historical Rate Simulator
+              {t('lookups.pages.exchangeRates.simTitle')}
             </h3>
           </div>
           <span className="text-[10px] font-mono font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
-            GiST TEMPORAL EXCLUSION
+            {t('lookups.pages.exchangeRates.simBadge')}
           </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
           <div>
             <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-              From Currency
+              {t('lookups.pages.exchangeRates.simFrom')}
             </label>
             <select
               value={lookupFrom}
@@ -252,7 +254,7 @@ function ExchangeRatesPage() {
 
           <div>
             <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-              To Currency
+              {t('lookups.pages.exchangeRates.simTo')}
             </label>
             <select
               value={lookupTo}
@@ -269,7 +271,7 @@ function ExchangeRatesPage() {
 
           <div>
             <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-              Document Posting Date
+              {t('lookups.pages.exchangeRates.simDate')}
             </label>
             <Input
               type="date"
@@ -281,17 +283,17 @@ function ExchangeRatesPage() {
 
           <div>
             <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-              Rate Type
+              {t('lookups.pages.exchangeRates.simRateType')}
             </label>
             <select
               value={lookupRateType}
               onChange={(e) => setLookupRateType(e.target.value as any)}
               className="flex h-8 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-2 text-xs"
             >
-              <option value="SPOT">SPOT (Spot Market)</option>
-              <option value="CASH">CASH (Physical Notes)</option>
-              <option value="ACCOUNTING">ACCOUNTING (Bookkeeping)</option>
-              <option value="MANUAL">MANUAL (Custom Override)</option>
+              <option value="SPOT">{t('lookups.pages.exchangeRates.rateTypeSpot')}</option>
+              <option value="CASH">{t('lookups.pages.exchangeRates.rateTypeCash')}</option>
+              <option value="ACCOUNTING">{t('lookups.pages.exchangeRates.rateTypeAccounting')}</option>
+              <option value="MANUAL">{t('lookups.pages.exchangeRates.rateTypeManual')}</option>
             </select>
           </div>
 
@@ -303,7 +305,7 @@ function ExchangeRatesPage() {
               className="w-full h-8 bg-amber-500 hover:bg-amber-600 text-slate-950 font-medium text-xs gap-1.5 shadow-xs"
             >
               <Search className="h-3.5 w-3.5" />
-              <span>Query Rate</span>
+              <span>{t('lookups.pages.exchangeRates.simQueryBtn')}</span>
             </Button>
           </div>
         </div>
@@ -331,20 +333,20 @@ function ExchangeRatesPage() {
         columns={columns}
         data={data}
         isLoading={isLoading}
-        searchPlaceholder="Search exchange rates by currency pair or source..."
+        searchPlaceholder={t('lookups.pages.exchangeRates.searchPlaceholder')}
         searchFields={['fromCurrencyCode', 'toCurrencyCode', 'source', 'rateType']}
         onCreateNew={handleOpenCreate}
-        createButtonLabel="Add Rate"
+        createButtonLabel={t('lookups.pages.exchangeRates.createButton')}
       />
 
       <LookupFormDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        title="Record Currency Exchange Rate"
-        description="Establish an effective-dated exchange rate bracket. Overlapping date intervals for the same currency pair are strictly rejected by PostgreSQL btree_gist."
+        title={t('lookups.pages.exchangeRates.dialogTitle')}
+        description={t('lookups.pages.exchangeRates.dialogDesc')}
         onSubmit={handleSubmit}
         isSubmitting={isSubmitting}
-        submitLabel="Record Rate"
+        submitLabel={t('lookups.pages.exchangeRates.submitLabel')}
       >
         {formError && (
           <div className="p-2.5 text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/30 rounded border border-rose-200 dark:border-rose-900">
@@ -356,7 +358,7 @@ function ExchangeRatesPage() {
           <div className="grid grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                From Currency <span className="text-rose-500">*</span>
+                {t('lookups.pages.exchangeRates.fieldFrom')} <span className="text-rose-500">*</span>
               </label>
               <select
                 value={formData.fromCurrencyId}
@@ -373,7 +375,7 @@ function ExchangeRatesPage() {
 
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                To Currency <span className="text-rose-500">*</span>
+                {t('lookups.pages.exchangeRates.fieldTo')} <span className="text-rose-500">*</span>
               </label>
               <select
                 value={formData.toCurrencyId}
@@ -392,7 +394,7 @@ function ExchangeRatesPage() {
           <div className="grid grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Exchange Rate <span className="text-rose-500">*</span>
+                {t('lookups.pages.exchangeRates.fieldRate')} <span className="text-rose-500">*</span>
               </label>
               <Input
                 type="text"
@@ -406,17 +408,17 @@ function ExchangeRatesPage() {
 
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Rate Type <span className="text-rose-500">*</span>
+                {t('lookups.pages.exchangeRates.fieldRateType')} <span className="text-rose-500">*</span>
               </label>
               <select
                 value={formData.rateType}
                 onChange={(e) => setFormData({ ...formData, rateType: e.target.value as any })}
                 className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
               >
-                <option value="SPOT">SPOT (Spot Market)</option>
-                <option value="CASH">CASH (Physical Notes)</option>
-                <option value="ACCOUNTING">ACCOUNTING (Bookkeeping)</option>
-                <option value="MANUAL">MANUAL (Custom Override)</option>
+                <option value="SPOT">{t('lookups.pages.exchangeRates.rateTypeSpot')}</option>
+                <option value="CASH">{t('lookups.pages.exchangeRates.rateTypeCash')}</option>
+                <option value="ACCOUNTING">{t('lookups.pages.exchangeRates.rateTypeAccounting')}</option>
+                <option value="MANUAL">{t('lookups.pages.exchangeRates.rateTypeManual')}</option>
               </select>
             </div>
           </div>
@@ -424,7 +426,7 @@ function ExchangeRatesPage() {
           <div className="grid grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Effective From <span className="text-rose-500">*</span>
+                {t('lookups.pages.exchangeRates.fieldEffectiveFrom')} <span className="text-rose-500">*</span>
               </label>
               <Input
                 type="date"
@@ -437,7 +439,7 @@ function ExchangeRatesPage() {
 
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Effective To (Optional)
+                {t('lookups.pages.exchangeRates.fieldEffectiveTo')}
               </label>
               <Input
                 type="date"
@@ -450,7 +452,7 @@ function ExchangeRatesPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Source / Quotation Reference
+              {t('lookups.pages.exchangeRates.fieldSource')}
             </label>
             <Input
               type="text"
