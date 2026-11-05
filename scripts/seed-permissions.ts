@@ -50,11 +50,13 @@ async function seedPermissions() {
 }
 
 seedPermissions()
-  .catch((e) => {
-    console.error('Failed to seed permissions:', e)
-    process.exit(1)
-  })
-  .finally(async () => {
+  .then(async () => {
     await prisma.$disconnect()
+    process.exit(0)
+  })
+  .catch(async (e) => {
+    console.error('Failed to seed permissions:', e)
+    await prisma.$disconnect()
+    process.exit(1)
   })
 

@@ -32,6 +32,9 @@ import {
   LayoutGrid,
   Package,
   Barcode,
+  ArrowRightLeft,
+  Bookmark,
+  History,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -146,6 +149,17 @@ export function AppSidebar({
       ],
     },
     {
+      titleKey: 'nav.sectionStockBalance',
+      items: [
+        { to: '/stock-balance', labelKey: 'nav.stockBalances', icon: Boxes, requiredPermission: 'inventory.stock.view' },
+        { to: '/stock-balance/transactions', labelKey: 'nav.stockTransactions', icon: ArrowRightLeft, requiredPermission: 'inventory.stock.view' },
+        { to: '/stock-balance/reservations', labelKey: 'nav.stockReservations', icon: Bookmark, requiredPermission: 'inventory.stock.view' },
+        { to: '/stock-balance/ledger', labelKey: 'nav.stockLedger', icon: History, requiredPermission: 'inventory.stock.view' },
+        { to: '/stock-balance/reconciliation', labelKey: 'nav.stockReconciliation', icon: Scale, requiredPermission: 'inventory.stock.view' },
+        { to: '/stock-balance/store-availability', labelKey: 'nav.storeAvailability', icon: Store, requiredPermission: 'inventory.stock.view' },
+      ],
+    },
+    {
       titleKey: 'nav.sectionRestaurant',
       items: [
         { to: '/restaurant/pos', labelKey: 'nav.restaurantPos', icon: Store, badge: 'Live' },
@@ -197,6 +211,7 @@ export function AppSidebar({
 
   const isItemActive = (to: string) => {
     if (to === '/') return currentPath === '/'
+    if (to === '/stock-balance') return currentPath === '/stock-balance' || currentPath === '/stock-balance/'
     if (to === '/lookups') return currentPath === '/lookups'
     if (to.startsWith('/lookups/geography')) return currentPath.startsWith('/lookups/geography')
     if (to.startsWith('/lookups/organization')) return currentPath.startsWith('/lookups/organization')

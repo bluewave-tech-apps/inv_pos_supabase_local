@@ -1,0 +1,514 @@
+/**
+ * Stock Reservations Lifecycle Management Service
+ * Feature: 007-stock-balance-engine (US4 / T030)
+ */
+
+import Decimal from 'decimal.js';
+import { prisma } from '@/lib/db/prisma';
+import { StockPostingEngine } from './stock-posting-engine.service';
+import {
+  CreateReservationRequestSchema,
+  FulfillReservationRequestSchema,
+  ReleaseReservationRequestSchema,
+} from '../schemas/stock-reservation.schema';
+import type {
+  IStockReservationsService,
+  CreateReservationRequest,
+  FulfillReservationRequest,
+  ReleaseReservationRequest,
+  ReservationDTO,
+  ReservationStatus,
+} from '../types/stock-balance.types';
+
+export class StockReservationsService implements IStockReservationsService {
+  private postingEngine = new StockPostingEngine();
+
+  /**
+   * Create and activate a stock reservation, updating stock_balances.quantity_reserved
+   */
+  async createReservation(
+    requestInput: CreateReservationRequest,
+    actorEmployeeId?: string
+  ): Promise<ReservationDTO> {
+    const validated = CreateReservationRequestSchema.parse(requestInput);
+    const companyIdBigInt = BigInt(validated.companyId);
+    const actorEmpIdBigInt = actorEmployeeId ? BigInt(actorEmployeeId) : null;
+    const expiresAtDate = new Date(validated.expiresAt);
+
+    const reservationNumber = `RES-${Date.now().toString().slice(-8)}-${Math.floor(
+      Math.random() * 900 + 100
+    )}`;
+
+    return await prisma.$transaction(async (tx) => {
+      // Create Header
+      const reservation = await tx.stockReservation.create({
+        data: {
+          companyId: companyIdBigInt,
+          reservationNumber,
+          referenceType: validated.referenceType as any,
+          referenceId: validated.referenceId ?? null,
+          status: 'ACTIVE',
+          expiresAt: expiresAtDate,
+          notes: validated.notes ?? null,
+          createdByEmployeeId: actorEmpIdBigInt,
+        },
+      });
+
+      const createdLines = [];
+
+      for (const line of validated.lines) {
+        const itemId = BigInt(line.inventoryItemId);
+        const whId = BigInt(line.warehouseId);
+        const locId = line.locationId ? BigInt(line.locationId) : null;
+        const batchId = line.batchId ? BigInt(line.batchId) : null;
+        const requestedQty = new Decimal(line.quantityRequested);
+
+        // Lock stock balance row FOR UPDATE
+        const lockedRows: any[] = await tx.$queryRaw`
+          SELECT id, quantity_on_hand, quantity_reserved, is_negative_override, version 
+          FROM public.stock_balances 
+          WHERE company_id = ${companyIdBigInt}
+            AND inventory_item_id = ${itemId}
+            AND warehouse_id = ${whId}
+            AND location_id IS NOT DISTINCT FROM ${locId}
+            AND batch_id IS NOT DISTINCT FROM ${batchId}
+            AND stock_status = 'AVAILABLE'::"StockStatus"
+          FOR UPDATE
+        `;
+
+        if (!lockedRows || lockedRows.length === 0) {
+          throw new Error(
+            `Cannot reserve: no available stock balance found for item ${line.inventoryItemId} at warehouse ${line.warehouseId}.`
+          );
+        }
+
+        const balanceRow = lockedRows[0];
+        const onHand = new Decimal(balanceRow.quantity_on_hand.toString());
+        const reserved = new Decimal(balanceRow.quantity_reserved.toString());
+        const available = Decimal.max(0, onHand.minus(reserved));
+
+        let allocatedQty: Decimal;
+        if (available.greaterThanOrEqualTo(requestedQty)) {
+          allocatedQty = requestedQty;
+        } else if (validated.allowPartialAllocation && available.isPositive()) {
+          allocatedQty = available;
+        } else {
+          throw new Error(
+            `Insufficient available stock to reserve item ${line.inventoryItemId} at warehouse ${line.warehouseId}: requested ${requestedQty.toFixed(4)}, available ${available.toFixed(4)}`
+          );
+        }
+
+        // Increment reserved quantity in stock_balances
+        const newReserved = reserved.plus(allocatedQty);
+        await tx.$executeRaw`
+          UPDATE public.stock_balances
+          SET quantity_reserved = ${newReserved.toFixed(4)}::numeric,
+              version = version + 1,
+              updated_at = now()
+          WHERE id = ${balanceRow.id}
+        `;
+
+        // Create Reservation Line
+        const resLine = await tx.stockReservationLine.create({
+          data: {
+            reservationId: reservation.id,
+            inventoryItemId: itemId,
+            warehouseId: whId,
+            locationId: locId,
+            batchId: batchId,
+            quantityRequested: requestedQty.toFixed(4) as any,
+            quantityReserved: allocatedQty.toFixed(4) as any,
+            quantityFulfilled: '0.0000' as any,
+            quantityReleased: '0.0000' as any,
+          },
+        });
+        createdLines.push(resLine);
+      }
+
+      return this.mapReservationDto(reservation.id, tx);
+    });
+  }
+
+  /**
+   * Fulfill a reservation atomically through StockPostingEngine
+   */
+  async fulfillReservation(
+    requestInput: FulfillReservationRequest,
+    actorEmployeeId?: string
+  ): Promise<ReservationDTO> {
+    const validated = FulfillReservationRequestSchema.parse(requestInput);
+    const reservationIdBigInt = BigInt(validated.reservationId);
+
+    const reservation = await prisma.stockReservation.findUnique({
+      where: { id: reservationIdBigInt },
+      include: { lines: true },
+    });
+
+    if (!reservation) {
+      throw new Error(`Reservation #${validated.reservationId} not found.`);
+    }
+
+    if (reservation.status !== 'ACTIVE' && reservation.status !== 'PARTIALLY_FULFILLED') {
+      throw new Error(
+        `Reservation #${reservation.reservationNumber} cannot be fulfilled in ${reservation.status} status.`
+      );
+    }
+
+    interface PendingFulfillmentLine {
+      lineRecord: (typeof reservation.lines)[number];
+      qtyToFulfill: Decimal;
+    }
+    const postingLines: PendingFulfillmentLine[] = [];
+    for (const item of validated.lines) {
+      const lineRecord = reservation.lines.find((l) => l.id.toString() === item.reservationLineId);
+      if (!lineRecord) {
+        throw new Error(`Reservation line #${item.reservationLineId} not found.`);
+      }
+
+      const reserved = new Decimal(lineRecord.quantityReserved.toString());
+      const fulfilled = new Decimal(lineRecord.quantityFulfilled.toString());
+      const released = new Decimal(lineRecord.quantityReleased.toString());
+      const remainingUnfulfilled = reserved.minus(fulfilled).minus(released);
+
+      const qtyToFulfill = new Decimal(item.quantityToFulfill);
+      if (qtyToFulfill.greaterThan(remainingUnfulfilled)) {
+        throw new Error(
+          `Requested fulfillment (${qtyToFulfill.toFixed(4)}) exceeds remaining unfulfilled reserved quantity (${remainingUnfulfilled.toFixed(4)}) for line #${item.reservationLineId}.`
+        );
+      }
+
+      postingLines.push({
+        lineRecord,
+        qtyToFulfill,
+      });
+    }
+
+    // 1. Post physical dispatch via posting engine first
+    await this.postingEngine.postTransaction(
+      {
+        companyId: reservation.companyId.toString(),
+        warehouseId: reservation.lines[0].warehouseId.toString(),
+        transactionType: 'SALES_ISSUE',
+        referenceType: 'STOCK_RESERVATION',
+        referenceId: reservation.reservationNumber,
+        notes: validated.notes || `Fulfillment of reservation #${reservation.reservationNumber}`,
+        idempotencyKey: validated.idempotencyKey,
+        lines: postingLines.map((p) => ({
+          inventoryItemId: p.lineRecord.inventoryItemId.toString(),
+          warehouseId: p.lineRecord.warehouseId.toString(),
+          locationId: p.lineRecord.locationId ? p.lineRecord.locationId.toString() : null,
+          batchId: p.lineRecord.batchId ? p.lineRecord.batchId.toString() : null,
+          stockStatus: 'AVAILABLE' as const,
+          quantity: p.qtyToFulfill.toFixed(4),
+          direction: 'OUT' as const,
+        })),
+      },
+      actorEmployeeId
+    );
+
+    // 2. Decrement reserved balance and update reservation records in ACID transaction
+    return await prisma.$transaction(async (tx) => {
+      for (const p of postingLines) {
+        const line = p.lineRecord;
+        const qty = p.qtyToFulfill;
+
+        // Decrement reserved quantity from stock_balances
+        const lockedRows: any[] = await tx.$queryRaw`
+          SELECT id, quantity_on_hand, quantity_reserved
+          FROM public.stock_balances
+          WHERE company_id = ${reservation.companyId}
+            AND inventory_item_id = ${line.inventoryItemId}
+            AND warehouse_id = ${line.warehouseId}
+            AND location_id IS NOT DISTINCT FROM ${line.locationId}
+            AND batch_id IS NOT DISTINCT FROM ${line.batchId}
+            AND stock_status = 'AVAILABLE'::"StockStatus"
+          FOR UPDATE
+        `;
+
+        if (lockedRows.length > 0) {
+          const currentReserved = new Decimal(lockedRows[0].quantity_reserved.toString());
+          const newReserved = Decimal.max(0, currentReserved.minus(qty));
+          await tx.$executeRaw`
+            UPDATE public.stock_balances
+            SET quantity_reserved = ${newReserved.toFixed(4)}::numeric,
+                version = version + 1,
+                updated_at = now()
+            WHERE id = ${lockedRows[0].id}
+          `;
+        }
+
+        // Update reservation line quantity_fulfilled
+        const currentFulfilled = new Decimal(line.quantityFulfilled.toString());
+        await tx.stockReservationLine.update({
+          where: { id: line.id },
+          data: {
+            quantityFulfilled: currentFulfilled.plus(qty).toFixed(4) as any,
+          },
+        });
+      }
+
+      // Update Header status
+      const updatedReservation = await tx.stockReservation.findUniqueOrThrow({
+        where: { id: reservationIdBigInt },
+        include: { lines: true },
+      });
+
+      const allFulfilled = updatedReservation.lines.every((l) => {
+        const reserved = new Decimal(l.quantityReserved.toString());
+        const fulfilled = new Decimal(l.quantityFulfilled.toString());
+        const released = new Decimal(l.quantityReleased.toString());
+        return fulfilled.plus(released).greaterThanOrEqualTo(reserved);
+      });
+
+      const nextStatus: ReservationStatus = allFulfilled ? 'FULFILLED' : 'PARTIALLY_FULFILLED';
+      await tx.stockReservation.update({
+        where: { id: reservationIdBigInt },
+        data: { status: nextStatus },
+      });
+
+      return this.mapReservationDto(reservationIdBigInt, tx);
+    });
+  }
+
+  /**
+   * Release reserved stock back to Available
+   */
+  async releaseReservation(
+    requestInput: ReleaseReservationRequest,
+    actorEmployeeId?: string
+  ): Promise<ReservationDTO> {
+    const validated = ReleaseReservationRequestSchema.parse(requestInput);
+    const reservationIdBigInt = BigInt(validated.reservationId);
+
+    const reservation = await prisma.stockReservation.findUnique({
+      where: { id: reservationIdBigInt },
+      include: { lines: true },
+    });
+
+    if (!reservation) {
+      throw new Error(`Reservation #${validated.reservationId} not found.`);
+    }
+
+    if (
+      reservation.status === 'FULFILLED' ||
+      reservation.status === 'RELEASED' ||
+      reservation.status === 'EXPIRED' ||
+      reservation.status === 'CANCELLED'
+    ) {
+      throw new Error(`Cannot release reservation in ${reservation.status} state.`);
+    }
+
+    return await prisma.$transaction(async (tx) => {
+      for (const line of reservation.lines) {
+        let releaseQty: Decimal;
+
+        if (validated.lines && validated.lines.length > 0) {
+          const match = validated.lines.find((l) => l.reservationLineId === line.id.toString());
+          if (!match) continue;
+          releaseQty = new Decimal(match.quantityToRelease);
+        } else {
+          // Release all remaining unfulfilled
+          const reserved = new Decimal(line.quantityReserved.toString());
+          const fulfilled = new Decimal(line.quantityFulfilled.toString());
+          const released = new Decimal(line.quantityReleased.toString());
+          releaseQty = Decimal.max(0, reserved.minus(fulfilled).minus(released));
+        }
+
+        if (releaseQty.isZero()) continue;
+
+        // Decrement reserved in stock_balances
+        const lockedRows: any[] = await tx.$queryRaw`
+          SELECT id, quantity_reserved
+          FROM public.stock_balances
+          WHERE company_id = ${reservation.companyId}
+            AND inventory_item_id = ${line.inventoryItemId}
+            AND warehouse_id = ${line.warehouseId}
+            AND location_id IS NOT DISTINCT FROM ${line.locationId}
+            AND batch_id IS NOT DISTINCT FROM ${line.batchId}
+            AND stock_status = 'AVAILABLE'::"StockStatus"
+          FOR UPDATE
+        `;
+
+        if (lockedRows.length > 0) {
+          const currentReserved = new Decimal(lockedRows[0].quantity_reserved.toString());
+          const newReserved = Decimal.max(0, currentReserved.minus(releaseQty));
+          await tx.$executeRaw`
+            UPDATE public.stock_balances
+            SET quantity_reserved = ${newReserved.toFixed(4)}::numeric,
+                version = version + 1,
+                updated_at = now()
+            WHERE id = ${lockedRows[0].id}
+          `;
+        }
+
+        // Update reservation line released quantity
+        const currentReleased = new Decimal(line.quantityReleased.toString());
+        await tx.stockReservationLine.update({
+          where: { id: line.id },
+          data: {
+            quantityReleased: currentReleased.plus(releaseQty).toFixed(4) as any,
+          },
+        });
+      }
+
+      // Update header status
+      const updatedRes = await tx.stockReservation.findUniqueOrThrow({
+        where: { id: reservationIdBigInt },
+        include: { lines: true },
+      });
+
+      const allCleared = updatedRes.lines.every((l) => {
+        const reserved = new Decimal(l.quantityReserved.toString());
+        const fulfilled = new Decimal(l.quantityFulfilled.toString());
+        const released = new Decimal(l.quantityReleased.toString());
+        return fulfilled.plus(released).greaterThanOrEqualTo(reserved);
+      });
+
+      const nextStatus: ReservationStatus = allCleared ? 'RELEASED' : 'PARTIALLY_RELEASED';
+      await tx.stockReservation.update({
+        where: { id: reservationIdBigInt },
+        data: {
+          status: nextStatus,
+          notes: `${reservation.notes ?? ''}\nRelease Reason: ${validated.reason}`.trim(),
+        },
+      });
+
+      return this.mapReservationDto(reservationIdBigInt, tx);
+    });
+  }
+
+  /**
+   * Sweep and expire overdue reservations
+   */
+  async expireOverdueReservations(): Promise<{
+    expiredCount: number;
+    releasedBalancesCount: number;
+  }> {
+    const now = new Date();
+
+    const overdueReservations = await prisma.stockReservation.findMany({
+      where: {
+        status: { in: ['ACTIVE', 'PARTIALLY_FULFILLED', 'PARTIALLY_RELEASED'] },
+        expiresAt: { lt: now },
+      },
+      include: { lines: true },
+    });
+
+    let releasedBalancesCount = 0;
+
+    for (const res of overdueReservations) {
+      await prisma.$transaction(async (tx) => {
+        for (const line of res.lines) {
+          const reserved = new Decimal(line.quantityReserved.toString());
+          const fulfilled = new Decimal(line.quantityFulfilled.toString());
+          const released = new Decimal(line.quantityReleased.toString());
+          const remainingToRelease = Decimal.max(0, reserved.minus(fulfilled).minus(released));
+
+          if (remainingToRelease.isPositive()) {
+            const lockedRows: any[] = await tx.$queryRaw`
+              SELECT id, quantity_reserved
+              FROM public.stock_balances
+              WHERE company_id = ${res.companyId}
+                AND inventory_item_id = ${line.inventoryItemId}
+                AND warehouse_id = ${line.warehouseId}
+                AND location_id IS NOT DISTINCT FROM ${line.locationId}
+                AND batch_id IS NOT DISTINCT FROM ${line.batchId}
+                AND stock_status = 'AVAILABLE'::"StockStatus"
+              FOR UPDATE
+            `;
+
+            if (lockedRows.length > 0) {
+              const currentReserved = new Decimal(lockedRows[0].quantity_reserved.toString());
+              const newReserved = Decimal.max(0, currentReserved.minus(remainingToRelease));
+              await tx.$executeRaw`
+                UPDATE public.stock_balances
+                SET quantity_reserved = ${newReserved.toFixed(4)}::numeric,
+                    version = version + 1,
+                    updated_at = now()
+                WHERE id = ${lockedRows[0].id}
+              `;
+              releasedBalancesCount++;
+            }
+
+            await tx.stockReservationLine.update({
+              where: { id: line.id },
+              data: {
+                quantityReleased: released.plus(remainingToRelease).toFixed(4) as any,
+              },
+            });
+          }
+        }
+
+        await tx.stockReservation.update({
+          where: { id: res.id },
+          data: { status: 'EXPIRED' },
+        });
+      });
+    }
+
+    return {
+      expiredCount: overdueReservations.length,
+      releasedBalancesCount,
+    };
+  }
+
+  private async mapReservationDto(
+    reservationId: bigint,
+    client: any = prisma
+  ): Promise<ReservationDTO> {
+    const res = await client.stockReservation.findUniqueOrThrow({
+      where: { id: reservationId },
+      include: {
+        createdByEmployee: { select: { firstName: true, lastName: true } },
+        lines: {
+          include: {
+            inventoryItem: { select: { inventoryCode: true } },
+            warehouse: { select: { name: true } },
+            location: { select: { locationCode: true } },
+            batch: { select: { batchNumber: true } },
+          },
+        },
+      },
+    });
+
+    return {
+      id: res.id.toString(),
+      companyId: res.companyId.toString(),
+      reservationNumber: res.reservationNumber,
+      referenceType: res.referenceType as any,
+      referenceId: res.referenceId,
+      status: res.status as any,
+      expiresAt: res.expiresAt.toISOString(),
+      notes: res.notes,
+      createdByEmployeeName: res.createdByEmployee
+        ? `${res.createdByEmployee.firstName} ${res.createdByEmployee.lastName}`.trim()
+        : null,
+      createdAt: res.createdAt.toISOString(),
+      updatedAt: res.updatedAt.toISOString(),
+      lines: (res.lines as any[]).map((l: any) => {
+        const reserved = new Decimal(l.quantityReserved.toString());
+        const fulfilled = new Decimal(l.quantityFulfilled.toString());
+        const released = new Decimal(l.quantityReleased.toString());
+        const remaining = Decimal.max(0, reserved.minus(fulfilled).minus(released));
+
+        return {
+          id: l.id.toString(),
+          inventoryItemId: l.inventoryItemId.toString(),
+          inventoryCode: l.inventoryItem.inventoryCode,
+          itemName: l.inventoryItem.inventoryCode,
+          warehouseId: l.warehouseId.toString(),
+          warehouseName: l.warehouse.name,
+          locationId: l.locationId ? l.locationId.toString() : null,
+          locationCode: l.location?.locationCode ?? null,
+          batchId: l.batchId ? l.batchId.toString() : null,
+          batchNumber: l.batch?.batchNumber ?? null,
+          quantityRequested: l.quantityRequested.toString(),
+          quantityReserved: l.quantityReserved.toString(),
+          quantityFulfilled: l.quantityFulfilled.toString(),
+          quantityReleased: l.quantityReleased.toString(),
+          quantityRemaining: remaining.toFixed(4),
+        };
+      }),
+    };
+  }
+}
