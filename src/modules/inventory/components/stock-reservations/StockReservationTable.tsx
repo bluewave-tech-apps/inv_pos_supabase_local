@@ -1,0 +1,164 @@
+/**
+ * Stock Reservations Table Component
+ * Feature: 007-stock-balance-engine (US4 / T032)
+ */
+
+import React from 'react';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Bookmark, CheckCircle2, Clock, Send, Undo2 } from 'lucide-react';
+
+export interface ReservationRowData {
+  id: string;
+  reservationNumber: string;
+  referenceType: string;
+  referenceId?: string | null;
+  status: string;
+  expiresAt: string;
+  notes?: string | null;
+  createdByEmployeeName?: string | null;
+  createdAt: string;
+  linesCount: number;
+  lines?: Array<{
+    id: string;
+    inventoryItemId: string;
+    inventoryCode: string;
+    warehouseName: string;
+    quantityRequested: string;
+    quantityReserved: string;
+    quantityFulfilled: string;
+    quantityReleased: string;
+  }>;
+}
+
+interface StockReservationTableProps {
+  reservations: ReservationRowData[];
+  isLoading?: boolean;
+  onFulfill?: (reservation: ReservationRowData) => void;
+  onRelease?: (reservation: ReservationRowData) => void;
+}
+
+export function StockReservationTable({
+  reservations,
+  isLoading,
+  onFulfill,
+  onRelease,
+}: StockReservationTableProps) {
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'ACTIVE':
+        return <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">ACTIVE</Badge>;
+      case 'PARTIALLY_FULFILLED':
+        return <Badge className="bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">PARTIAL FULFILL</Badge>;
+      case 'FULFILLED':
+        return <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">FULFILLED</Badge>;
+      case 'RELEASED':
+        return <Badge className="bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300">RELEASED</Badge>;
+      case 'EXPIRED':
+        return <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">EXPIRED</Badge>;
+      default:
+        return <Badge variant="outline">{status}</Badge>;
+    }
+  };
+
+  return (
+    <div className="border rounded-lg overflow-hidden bg-card">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Reservation #</TableHead>
+            <TableHead>Reference</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Lines</TableHead>
+            <TableHead>Expires At</TableHead>
+            <TableHead>Created At</TableHead>
+            <TableHead className="text-right">Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {isLoading ? (
+            <TableRow>
+              <TableCell colSpan={7} className="h-32 text-center text-muted-foreground">
+                <div className="flex items-center justify-center gap-2">
+                  <Clock className="w-4 h-4 animate-spin text-primary" />
+                  Loading stock reservations...
+                </div>
+              </TableCell>
+            </TableRow>
+          ) : reservations.length === 0 ? (
+            <TableRow>
+              <TableCell colSpan={7} className="h-32 text-center text-muted-foreground">
+                <div className="flex flex-col items-center justify-center gap-1">
+                  <Bookmark className="w-6 h-6 text-muted-foreground/60" />
+                  <p>No stock reservations found.</p>
+                </div>
+              </TableCell>
+            </TableRow>
+          ) : (
+            reservations.map((res) => {
+              const canFulfill = res.status === 'ACTIVE' || res.status === 'PARTIALLY_FULFILLED';
+              const canRelease = res.status === 'ACTIVE' || res.status === 'PARTIALLY_FULFILLED';
+
+              return (
+                <TableRow key={res.id} className="hover:bg-muted/30">
+                  <TableCell className="font-mono font-medium text-xs">
+                    {res.reservationNumber}
+                  </TableCell>
+                  <TableCell className="text-xs">
+                    <span className="font-semibold">{res.referenceType}</span>
+                    {res.referenceId && (
+                      <span className="text-muted-foreground ml-1">({res.referenceId})</span>
+                    )}
+                  </TableCell>
+                  <TableCell>{getStatusBadge(res.status)}</TableCell>
+                  <TableCell className="text-xs">{res.linesCount}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">
+                    {new Date(res.expiresAt).toLocaleString()}
+                  </TableCell>
+                  <TableCell className="text-xs text-muted-foreground">
+                    {new Date(res.createdAt).toLocaleDateString()}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-1.5">
+                      {canFulfill && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 px-2 text-xs text-emerald-700 hover:text-emerald-800 dark:text-emerald-400"
+                          onClick={() => onFulfill?.(res)}
+                        >
+                          <Send className="w-3.5 h-3.5 mr-1" />
+                          Fulfill
+                        </Button>
+                      )}
+                      {canRelease && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2 text-xs text-muted-foreground hover:text-rose-600"
+                          onClick={() => onRelease?.(res)}
+                        >
+                          <Undo2 className="w-3.5 h-3.5 mr-1" />
+                          Release
+                        </Button>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              );
+            })
+          )}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+

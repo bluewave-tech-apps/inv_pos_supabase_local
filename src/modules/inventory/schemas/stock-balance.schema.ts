@@ -1,0 +1,95 @@
+/**
+ * Stock Balance Query & Filter Validation Schemas
+ * Feature: 007-stock-balance-engine (T009)
+ */
+
+import { z } from 'zod';
+import { StockStatusSchema } from './stock-posting.schema';
+
+export const StockBalanceFilterSchema = z.object({
+  companyId: z.string().optional(),
+  branchId: z.string().optional(),
+  warehouseId: z.string().optional(),
+  locationId: z.string().optional(),
+  inventoryItemId: z.string().optional(),
+  batchId: z.string().optional(),
+  stockStatus: StockStatusSchema.optional(),
+  search: z.string().optional(),
+  lowStockOnly: z.boolean().default(false),
+  outOfStockOnly: z.boolean().default(false),
+  page: z.number().int().min(1).default(1),
+  pageSize: z.number().int().min(1).max(200).default(50),
+  sortBy: z
+    .enum(['itemName', 'inventoryCode', 'warehouseName', 'onHand', 'available', 'updatedAt'])
+    .default('updatedAt'),
+  sortOrder: z.enum(['asc', 'desc']).default('desc'),
+});
+
+export type StockBalanceFilterInput = z.infer<typeof StockBalanceFilterSchema>;
+
+/**
+ * Dynamic store availability query schema
+ */
+export const StoreAvailabilityQuerySchema = z.object({
+  storeId: z.string().min(1, 'Store ID is required'),
+  inventoryItemIds: z.array(z.string()).optional(),
+  productVariantIds: z.array(z.string()).optional(),
+  includeWarehouseBreakdown: z.boolean().default(true),
+});
+
+export type StoreAvailabilityQueryInput = z.infer<typeof StoreAvailabilityQuerySchema>;
+
+/**
+ * Store order allocation and routing request schema
+ */
+export const StoreOrderAllocationRequestSchema = z.object({
+  storeId: z.string().min(1, 'Store ID is required'),
+  orderReference: z.string().min(1).max(100),
+  items: z
+    .array(
+      z.object({
+        inventoryItemId: z.string().min(1),
+        quantity: z.string().regex(/^\d+(\.\d{1,4})?$/, 'Quantity must have up to 4 decimal places'),
+      })
+    )
+    .min(1, 'At least one item is required for allocation'),
+  requireFullAllocation: z.boolean().default(true),
+});
+
+export type StoreOrderAllocationRequestInput = z.infer<typeof StoreOrderAllocationRequestSchema>;
+
+/**
+ * Inventory Ledger filter schema (US5 / T037 / T038)
+ */
+export const InventoryLedgerFilterSchema = z.object({
+  companyId: z.string().optional(),
+  warehouseId: z.string().optional(),
+  locationId: z.string().optional(),
+  inventoryItemId: z.string().optional(),
+  batchId: z.string().optional(),
+  stockStatus: StockStatusSchema.optional(),
+  direction: z.enum(['IN', 'OUT']).optional(),
+  transactionId: z.string().optional(),
+  fromDate: z.string().optional(),
+  toDate: z.string().optional(),
+  search: z.string().optional(),
+  cursor: z.string().optional(),
+  pageSize: z.number().int().min(1).max(100).default(50),
+});
+
+export type InventoryLedgerFilterInput = z.infer<typeof InventoryLedgerFilterSchema>;
+
+/**
+ * Historical point-in-time balance reconstruction query schema
+ */
+export const ReconstructBalanceQuerySchema = z.object({
+  inventoryItemId: z.string().min(1, 'Inventory Item ID is required'),
+  warehouseId: z.string().min(1, 'Warehouse ID is required'),
+  asOfTimestamp: z.string().min(1, 'As of timestamp is required'),
+  locationId: z.string().optional(),
+  batchId: z.string().optional(),
+  stockStatus: StockStatusSchema.optional(),
+});
+
+export type ReconstructBalanceQueryInput = z.infer<typeof ReconstructBalanceQuerySchema>;
+

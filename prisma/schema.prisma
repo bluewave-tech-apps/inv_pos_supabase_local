@@ -163,6 +163,11 @@ model Company {
   inventorySerialNumbers    InventorySerialNumber[]
   inventoryDocuments        InventoryItemDocument[]
   inventoryAuditLogs        InventoryItemAuditLog[]
+  stockBalances             StockBalance[]
+  inventoryTransactions     InventoryTransaction[]
+  inventoryLedgerEntries    InventoryLedgerEntry[]
+  stockReservations         StockReservation[]
+  stockReconciliations      StockReconciliation[]
 
   @@index([countryId])
   @@index([defaultCurrencyId])
@@ -315,6 +320,13 @@ model Warehouse {
   inventoryReorderPolicies    InventoryReorderPolicy[]
   inventoryReorderHistory     InventoryReorderPolicyHistory[]
   inventoryStorageConstraints InventoryItemStorageConstraint[]
+  stockBalances               StockBalance[]
+  sourceTransactions          InventoryTransaction[]          @relation("TransactionSourceWarehouse")
+  destinationTransactions     InventoryTransaction[]          @relation("TransactionDestinationWarehouse")
+  transactionLines            InventoryTransactionLine[]
+  ledgerEntries               InventoryLedgerEntry[]
+  reservationLines            StockReservationLine[]
+  stockReconciliations        StockReconciliation[]
 
   @@unique([branchId, warehouseCode])
   @@index([isCentral])
@@ -388,6 +400,11 @@ model WarehouseLocation {
   parentLocation WarehouseLocation?  @relation("LocationHierarchy", fields: [parentLocationId], references: [id], onDelete: Restrict)
   childLocations WarehouseLocation[] @relation("LocationHierarchy")
   inventoryStorageConstraints InventoryItemStorageConstraint[]
+  stockBalances               StockBalance[]
+  transactionLines            InventoryTransactionLine[]
+  ledgerEntries               InventoryLedgerEntry[]
+  reservationLines            StockReservationLine[]
+  reconciliationLines         StockReconciliationLine[]
 
   @@unique([warehouseId, locationCode])
   @@unique([id, warehouseId])
@@ -690,6 +707,14 @@ model Employee {
   scannedSerialNumbers             InventorySerialNumber[]  @relation("SerialLastScannedBy")
   uploadedInventoryDocuments       InventoryItemDocument[]  @relation("InventoryDocumentUploadedBy")
   inventoryItemAuditLogs           InventoryItemAuditLog[]  @relation("InventoryAuditActor")
+  transactionsCreated              InventoryTransaction[]   @relation("TransactionCreatedBy")
+  transactionsSubmitted            InventoryTransaction[]   @relation("TransactionSubmittedBy")
+  transactionsApproved             InventoryTransaction[]   @relation("TransactionApprovedBy")
+  transactionsPosted               InventoryTransaction[]   @relation("TransactionPostedBy")
+  reservationsCreated              StockReservation[]       @relation("ReservationCreatedBy")
+  reservationsCancelled            StockReservation[]       @relation("ReservationCancelledBy")
+  reconciliationsExecuted          StockReconciliation[]    @relation("ReconciliationExecutedBy")
+  reconciliationsApproved          StockReconciliation[]    @relation("ReconciliationApprovedBy")
 
   @@index([status, primaryBranchId])
   @@map("employees")
@@ -1585,6 +1610,11 @@ model InventoryItem {
   batches            InventoryBatch[]
   serialNumbers      InventorySerialNumber[]
   documents          InventoryItemDocument[]
+  stockBalances      StockBalance[]
+  transactionLines   InventoryTransactionLine[]
+  ledgerEntries      InventoryLedgerEntry[]
+  reservationLines   StockReservationLine[]
+  reconciliationLines StockReconciliationLine[]
 
   @@unique([companyId, productVariantId])
   @@unique([companyId, inventoryCode])
@@ -1735,6 +1765,11 @@ model InventoryBatch {
   inventoryItem     InventoryItem           @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
   createdByEmployee Employee?               @relation("BatchCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
   serialNumbers     InventorySerialNumber[]
+  stockBalances     StockBalance[]
+  transactionLines  InventoryTransactionLine[]
+  ledgerEntries     InventoryLedgerEntry[]
+  reservationLines  StockReservationLine[]
+  reconciliationLines StockReconciliationLine[]
 
   @@unique([companyId, inventoryItemId, batchNumber])
   @@index([inventoryItemId, status])
@@ -1763,6 +1798,7 @@ model InventorySerialNumber {
   inventoryItem         InventoryItem   @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
   batch                 InventoryBatch? @relation(fields: [batchId], references: [id], onDelete: Restrict)
   lastScannedByEmployee Employee?       @relation("SerialLastScannedBy", fields: [lastScannedByEmployeeId], references: [id], onDelete: SetNull)
+  transactionLines      InventoryTransactionLineSerial[]
 
   @@unique([companyId, serialNumber])
   @@index([inventoryItemId, status])
@@ -1813,4 +1849,317 @@ model InventoryItemAuditLog {
   @@index([entityType, entityId, createdAt(sort: Desc)])
   @@index([companyId, createdAt(sort: Desc)])
   @@map("inventory_item_audit_logs")
+}
+
+// =============================================================================
+// PHASE G: STOCK BALANCE & CENTRALIZED INVENTORY STOCK ENGINE
+// =============================================================================
+
+enum StockStatus {
+  AVAILABLE
+  QUARANTINED
+  DAMAGED
+  EXPIRED
+  BLOCKED
+  IN_TRANSIT
+}
+
+enum InventoryTransactionType {
+  OPENING_BALANCE
+  PURCHASE_RECEIPT
+  SALES_ISSUE
+  SALES_RETURN
+  PURCHASE_RETURN
+  STOCK_ADJUSTMENT
+  TRANSFER_DISPATCH
+  TRANSFER_RECEIPT
+  INVENTORY_REVERSAL
+  STOCK_RECONCILIATION
+}
+
+enum InventoryTransactionStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  POSTED
+  REVERSED
+  CANCELLED
+}
+
+enum TransactionDirection {
+  IN
+  OUT
+}
+
+enum ReservationStatus {
+  DRAFT
+  ACTIVE
+  PARTIALLY_FULFILLED
+  FULFILLED
+  PARTIALLY_RELEASED
+  RELEASED
+  EXPIRED
+  CANCELLED
+}
+
+enum ReservationReferenceType {
+  SALES_ORDER
+  POS_ORDER
+  TRANSFER_ORDER
+  MANUAL
+}
+
+enum ReconciliationStatus {
+  IN_PROGRESS
+  BALANCED
+  DISCREPANCY_DETECTED
+  RESOLVED
+  CANCELLED
+}
+
+model StockBalance {
+  id                 BigInt      @id @default(autoincrement())
+  companyId          BigInt      @map("company_id")
+  inventoryItemId    BigInt      @map("inventory_item_id")
+  warehouseId        BigInt      @map("warehouse_id")
+  locationId         BigInt?     @map("location_id")
+  batchId            BigInt?     @map("batch_id")
+  stockStatus        StockStatus @default(AVAILABLE) @map("stock_status")
+  quantityOnHand     Decimal     @default(0.0000) @map("quantity_on_hand") @db.Decimal(18, 4)
+  quantityReserved   Decimal     @default(0.0000) @map("quantity_reserved") @db.Decimal(18, 4)
+  isNegativeOverride Boolean     @default(false) @map("is_negative_override")
+  version            Int         @default(1)
+  createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company       Company            @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  inventoryItem InventoryItem      @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  warehouse     Warehouse          @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  location      WarehouseLocation? @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  batch         InventoryBatch?    @relation(fields: [batchId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, inventoryItemId, warehouseId, locationId, batchId, stockStatus], map: "uq_stock_balances_dimensions")
+  @@index([companyId, inventoryItemId, warehouseId, stockStatus], map: "idx_stock_balances_lookup")
+  @@index([warehouseId, locationId], map: "idx_stock_balances_location")
+  @@index([inventoryItemId, batchId], map: "idx_stock_balances_batch")
+  @@map("stock_balances")
+}
+
+model InventoryTransaction {
+  id                     BigInt                     @id @default(autoincrement())
+  companyId              BigInt                     @map("company_id")
+  transactionNumber      String                     @map("transaction_number") @db.VarChar(50)
+  transactionType        InventoryTransactionType   @map("transaction_type")
+  status                 InventoryTransactionStatus @default(DRAFT)
+  transactionDate        DateTime                   @default(now()) @map("transaction_date") @db.Timestamptz(6)
+  warehouseId            BigInt                     @map("warehouse_id")
+  destinationWarehouseId BigInt?                    @map("destination_warehouse_id")
+  referenceType          String?                    @map("reference_type") @db.VarChar(50)
+  referenceId            String?                    @map("reference_id") @db.VarChar(100)
+  notes                  String?                    @db.Text
+  idempotencyKey         String?                    @unique @map("idempotency_key") @db.VarChar(128)
+  reversedTransactionId  BigInt?                    @unique @map("reversed_transaction_id")
+  createdByEmployeeId    BigInt?                    @map("created_by_employee_id")
+  submittedByEmployeeId  BigInt?                    @map("submitted_by_employee_id")
+  approvedByEmployeeId   BigInt?                    @map("approved_by_employee_id")
+  postedByEmployeeId     BigInt?                    @map("posted_by_employee_id")
+  postedAt               DateTime?                  @map("posted_at") @db.Timestamptz(6)
+  createdAt              DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime                   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company              Company                    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  warehouse            Warehouse                  @relation("TransactionSourceWarehouse", fields: [warehouseId], references: [id], onDelete: Restrict)
+  destinationWarehouse Warehouse?                 @relation("TransactionDestinationWarehouse", fields: [destinationWarehouseId], references: [id], onDelete: Restrict)
+  reversedTransaction  InventoryTransaction?      @relation("TransactionReversalLink", fields: [reversedTransactionId], references: [id], onDelete: Restrict)
+  reversalOriginOf     InventoryTransaction?      @relation("TransactionReversalLink")
+  createdByEmployee    Employee?                  @relation("TransactionCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  submittedByEmployee  Employee?                  @relation("TransactionSubmittedBy", fields: [submittedByEmployeeId], references: [id], onDelete: SetNull)
+  approvedByEmployee   Employee?                  @relation("TransactionApprovedBy", fields: [approvedByEmployeeId], references: [id], onDelete: SetNull)
+  postedByEmployee     Employee?                  @relation("TransactionPostedBy", fields: [postedByEmployeeId], references: [id], onDelete: SetNull)
+  lines                InventoryTransactionLine[]
+  ledgerEntries        InventoryLedgerEntry[]
+  reconciliationAudit  StockReconciliation?       @relation("ReconciliationAdjustmentTx")
+
+  @@unique([companyId, transactionNumber])
+  @@index([companyId, warehouseId, status])
+  @@index([transactionType, status])
+  @@index([transactionDate(sort: Desc)])
+  @@map("inventory_transactions")
+}
+
+model InventoryTransactionLine {
+  id              BigInt               @id @default(autoincrement())
+  transactionId   BigInt               @map("transaction_id")
+  inventoryItemId BigInt               @map("inventory_item_id")
+  warehouseId     BigInt               @map("warehouse_id")
+  locationId      BigInt?              @map("location_id")
+  batchId         BigInt?              @map("batch_id")
+  stockStatus     StockStatus          @default(AVAILABLE) @map("stock_status")
+  quantity        Decimal              @map("quantity") @db.Decimal(18, 4)
+  direction       TransactionDirection
+  unitCost        Decimal?             @map("unit_cost") @db.Decimal(18, 4)
+  notes           String?              @db.Text
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  transaction   InventoryTransaction             @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  inventoryItem InventoryItem                    @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  warehouse     Warehouse                        @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  location      WarehouseLocation?               @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  batch         InventoryBatch?                  @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  serials       InventoryTransactionLineSerial[]
+  ledgerEntry   InventoryLedgerEntry?
+
+  @@index([transactionId])
+  @@index([inventoryItemId, warehouseId])
+  @@map("inventory_transaction_lines")
+}
+
+model InventoryTransactionLineSerial {
+  id                BigInt   @id @default(autoincrement())
+  transactionLineId BigInt   @map("transaction_line_id")
+  serialNumberId    BigInt   @map("serial_number_id")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  transactionLine InventoryTransactionLine @relation(fields: [transactionLineId], references: [id], onDelete: Cascade)
+  serialNumber    InventorySerialNumber    @relation(fields: [serialNumberId], references: [id], onDelete: Restrict)
+
+  @@unique([transactionLineId, serialNumberId])
+  @@index([serialNumberId])
+  @@map("inventory_transaction_line_serials")
+}
+
+model InventoryLedgerEntry {
+  id                BigInt               @id @default(autoincrement())
+  companyId         BigInt               @map("company_id")
+  transactionId     BigInt               @map("transaction_id")
+  transactionLineId BigInt               @unique @map("transaction_line_id")
+  inventoryItemId   BigInt               @map("inventory_item_id")
+  warehouseId       BigInt               @map("warehouse_id")
+  locationId        BigInt?              @map("location_id")
+  batchId           BigInt?              @map("batch_id")
+  stockStatus       StockStatus          @map("stock_status")
+  direction         TransactionDirection
+  quantityIn        Decimal              @default(0.0000) @map("quantity_in") @db.Decimal(18, 4)
+  quantityOut       Decimal              @default(0.0000) @map("quantity_out") @db.Decimal(18, 4)
+  quantityBefore    Decimal              @map("quantity_before") @db.Decimal(18, 4)
+  quantityAfter     Decimal              @map("quantity_after") @db.Decimal(18, 4)
+  unitCost          Decimal?             @map("unit_cost") @db.Decimal(18, 4)
+  transactionDate   DateTime             @map("transaction_date") @db.Timestamptz(6)
+  createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company         Company                  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  transaction     InventoryTransaction     @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  transactionLine InventoryTransactionLine @relation(fields: [transactionLineId], references: [id], onDelete: Restrict)
+  inventoryItem   InventoryItem            @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  warehouse       Warehouse                @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  location        WarehouseLocation?       @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  batch           InventoryBatch?          @relation(fields: [batchId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, inventoryItemId, warehouseId, transactionDate(sort: Desc)])
+  @@index([warehouseId, transactionDate(sort: Desc)])
+  @@index([transactionId])
+  @@map("inventory_ledger_entries")
+}
+
+model StockReservation {
+  id                    BigInt                   @id @default(autoincrement())
+  companyId             BigInt                   @map("company_id")
+  reservationNumber     String                   @map("reservation_number") @db.VarChar(50)
+  referenceType         ReservationReferenceType @map("reference_type")
+  referenceId           String?                  @map("reference_id") @db.VarChar(100)
+  status                ReservationStatus        @default(DRAFT)
+  expiresAt             DateTime                 @map("expires_at") @db.Timestamptz(6)
+  notes                 String?                  @db.Text
+  createdByEmployeeId   BigInt?                  @map("created_by_employee_id")
+  cancelledByEmployeeId BigInt?                  @map("cancelled_by_employee_id")
+  createdAt             DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company             Company                @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  createdByEmployee   Employee?              @relation("ReservationCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  cancelledByEmployee Employee?              @relation("ReservationCancelledBy", fields: [cancelledByEmployeeId], references: [id], onDelete: SetNull)
+  lines               StockReservationLine[]
+
+  @@unique([companyId, reservationNumber])
+  @@index([companyId, status, expiresAt])
+  @@index([referenceType, referenceId])
+  @@map("stock_reservations")
+}
+
+model StockReservationLine {
+  id                BigInt             @id @default(autoincrement())
+  reservationId     BigInt             @map("reservation_id")
+  inventoryItemId   BigInt             @map("inventory_item_id")
+  warehouseId       BigInt             @map("warehouse_id")
+  locationId        BigInt?            @map("location_id")
+  batchId           BigInt?            @map("batch_id")
+  quantityRequested Decimal            @map("quantity_requested") @db.Decimal(18, 4)
+  quantityReserved  Decimal            @map("quantity_reserved") @db.Decimal(18, 4)
+  quantityFulfilled Decimal            @default(0.0000) @map("quantity_fulfilled") @db.Decimal(18, 4)
+  quantityReleased  Decimal            @default(0.0000) @map("quantity_released") @db.Decimal(18, 4)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  reservation   StockReservation   @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  inventoryItem InventoryItem      @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  warehouse     Warehouse          @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  location      WarehouseLocation? @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  batch         InventoryBatch?    @relation(fields: [batchId], references: [id], onDelete: Restrict)
+
+  @@index([reservationId])
+  @@index([inventoryItemId, warehouseId])
+  @@map("stock_reservation_lines")
+}
+
+model StockReconciliation {
+  id                    BigInt               @id @default(autoincrement())
+  companyId             BigInt               @map("company_id")
+  reconciliationNumber  String               @map("reconciliation_number") @db.VarChar(50)
+  warehouseId           BigInt               @map("warehouse_id")
+  reconciliationDate    DateTime             @default(now()) @map("reconciliation_date") @db.Timestamptz(6)
+  status                ReconciliationStatus @default(IN_PROGRESS)
+  totalItemsChecked     Int                  @default(0) @map("total_items_checked")
+  discrepantItemsCount  Int                  @default(0) @map("discrepant_items_count")
+  executedByEmployeeId  BigInt?              @map("executed_by_employee_id")
+  approvedByEmployeeId  BigInt?              @map("approved_by_employee_id")
+  resolvedTransactionId BigInt?              @unique @map("resolved_transaction_id")
+  notes                 String?              @db.Text
+  createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company             Company                   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  warehouse           Warehouse                 @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  executedByEmployee  Employee?                 @relation("ReconciliationExecutedBy", fields: [executedByEmployeeId], references: [id], onDelete: SetNull)
+  approvedByEmployee  Employee?                 @relation("ReconciliationApprovedBy", fields: [approvedByEmployeeId], references: [id], onDelete: SetNull)
+  resolvedTransaction InventoryTransaction?     @relation("ReconciliationAdjustmentTx", fields: [resolvedTransactionId], references: [id], onDelete: SetNull)
+  lines               StockReconciliationLine[]
+
+  @@unique([companyId, reconciliationNumber])
+  @@index([companyId, warehouseId, status])
+  @@map("stock_reconciliations")
+}
+
+model StockReconciliationLine {
+  id                     BigInt              @id @default(autoincrement())
+  reconciliationId       BigInt              @map("reconciliation_id")
+  inventoryItemId        BigInt              @map("inventory_item_id")
+  locationId             BigInt?             @map("location_id")
+  batchId                BigInt?             @map("batch_id")
+  stockStatus            StockStatus         @default(AVAILABLE) @map("stock_status")
+  balanceOnHand          Decimal             @map("balance_on_hand") @db.Decimal(18, 4)
+  ledgerCalculatedOnHand Decimal             @map("ledger_calculated_on_hand") @db.Decimal(18, 4)
+  physicalCountedQty     Decimal?            @map("physical_counted_qty") @db.Decimal(18, 4)
+  varianceQuantity       Decimal             @map("variance_quantity") @db.Decimal(18, 4)
+  isResolved             Boolean             @default(false) @map("is_resolved")
+  notes                  String?             @db.Text
+  createdAt              DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  reconciliation StockReconciliation @relation(fields: [reconciliationId], references: [id], onDelete: Cascade)
+  inventoryItem  InventoryItem       @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  location       WarehouseLocation?  @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  batch          InventoryBatch?     @relation(fields: [batchId], references: [id], onDelete: Restrict)
+
+  @@index([reconciliationId])
+  @@index([inventoryItemId])
+  @@map("stock_reconciliation_lines")
 }
