@@ -41,7 +41,7 @@ Thumbs.db
 design-md/
 .agents/
 .aider-desk/
-inventory/
+/inventory/
 .playwright-mcp/
 .agent/
 .specify/

@@ -31,6 +31,7 @@ import {
   Coins,
   LayoutGrid,
   Package,
+  Barcode,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -138,6 +139,8 @@ export function AppSidebar({
       items: [
         { to: '/products', labelKey: 'nav.products', icon: Package, requiredPermission: 'products.product.view' },
         { to: '/inventory', labelKey: 'nav.inventory', icon: Boxes },
+        { to: '/inventory/batches', labelKey: 'nav.batches', icon: Layers, requiredPermission: 'inventory.items.view' },
+        { to: '/inventory/serials', labelKey: 'nav.serials', icon: Barcode, requiredPermission: 'inventory.items.view' },
         { to: '/inventory/movements', labelKey: 'nav.movements', icon: Truck },
         { to: '/inventory/suppliers', labelKey: 'nav.suppliers', icon: Users },
       ],

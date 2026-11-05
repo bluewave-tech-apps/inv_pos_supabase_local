@@ -154,6 +154,15 @@ model Company {
   productBarcodes           ProductBarcode[]
   productUnitConversions    ProductUnitConversion[]
   productApprovalHistory    ProductApprovalHistory[]
+  inventoryItems            InventoryItem[]
+  inventoryWarehouseSettings InventoryItemWarehouseSetting[]
+  inventoryReorderPolicies  InventoryReorderPolicy[]
+  inventoryReorderHistory   InventoryReorderPolicyHistory[]
+  inventoryStorageConstraints InventoryItemStorageConstraint[]
+  inventoryBatches          InventoryBatch[]
+  inventorySerialNumbers    InventorySerialNumber[]
+  inventoryDocuments        InventoryItemDocument[]
+  inventoryAuditLogs        InventoryItemAuditLog[]
 
   @@index([countryId])
   @@index([defaultCurrencyId])
@@ -302,6 +311,10 @@ model Warehouse {
   assignmentScopes    AssignmentScope[]
   permissionOverrides UserPermissionOverride[]
   approvalPolicies    ApprovalPolicy[]
+  inventoryWarehouseSettings  InventoryItemWarehouseSetting[]
+  inventoryReorderPolicies    InventoryReorderPolicy[]
+  inventoryReorderHistory     InventoryReorderPolicyHistory[]
+  inventoryStorageConstraints InventoryItemStorageConstraint[]
 
   @@unique([branchId, warehouseCode])
   @@index([isCentral])
@@ -374,6 +387,7 @@ model WarehouseLocation {
   locationType   LocationType        @relation(fields: [locationTypeId], references: [id], onDelete: Restrict)
   parentLocation WarehouseLocation?  @relation("LocationHierarchy", fields: [parentLocationId], references: [id], onDelete: Restrict)
   childLocations WarehouseLocation[] @relation("LocationHierarchy")
+  inventoryStorageConstraints InventoryItemStorageConstraint[]
 
   @@unique([warehouseId, locationCode])
   @@unique([id, warehouseId])
@@ -448,6 +462,7 @@ model UnitOfMeasure {
   productBarcodes ProductBarcode[]
   conversionsFrom ProductUnitConversion[] @relation("ConversionFromUom")
   conversionsTo   ProductUnitConversion[] @relation("ConversionToUom")
+  inventoryItems  InventoryItem[]         @relation("InventoryItemStockUom")
 
   @@index([categoryId, isActive])
   @@map("units_of_measure")
@@ -667,6 +682,14 @@ model Employee {
   approvedWarehouseServiceBranches WarehouseServiceBranch[] @relation("WsbApprovedBy")
   createdWarehouseServiceBranches  WarehouseServiceBranch[] @relation("WsbCreatedBy")
   updatedWarehouseServiceBranches  WarehouseServiceBranch[] @relation("WsbUpdatedBy")
+  createdInventoryItems            InventoryItem[]          @relation("InventoryItemCreatedBy")
+  updatedInventoryItems            InventoryItem[]          @relation("InventoryItemUpdatedBy")
+  archivedInventoryItems           InventoryItem[]          @relation("InventoryItemArchivedBy")
+  changedReorderPolicies           InventoryReorderPolicyHistory[] @relation("ReorderPolicyChangedBy")
+  createdInventoryBatches          InventoryBatch[]         @relation("BatchCreatedBy")
+  scannedSerialNumbers             InventorySerialNumber[]  @relation("SerialLastScannedBy")
+  uploadedInventoryDocuments       InventoryItemDocument[]  @relation("InventoryDocumentUploadedBy")
+  inventoryItemAuditLogs           InventoryItemAuditLog[]  @relation("InventoryAuditActor")
 
   @@index([status, primaryBranchId])
   @@map("employees")
@@ -1206,6 +1229,7 @@ model ProductVariant {
   skuHistory      ProductSkuHistory[]
   barcodes        ProductBarcode[]
   unitConversions ProductUnitConversion[]
+  inventoryItems  InventoryItem[]
 
   @@unique([companyId, variantCode])
   @@unique([companyId, sku])
@@ -1476,4 +1500,317 @@ model CalendarEvent {
   @@index([storeId])
   @@index([start, end])
   @@map("calendar_events")
+}
+
+// =============================================================================
+// PHASE G: INVENTORY ITEMS & MULTI-WAREHOUSE TRACKING MODULE
+// =============================================================================
+
+enum InventoryItemStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum TrackingIssueStrategy {
+  FIFO
+  FEFO
+  LIFO
+  MANUAL
+}
+
+enum ReorderPlanningMethod {
+  MIN_MAX
+  MANUAL
+  DYNAMIC
+}
+
+enum StorageConstraintScope {
+  ITEM_DEFAULT
+  WAREHOUSE_OVERRIDE
+  LOCATION_OVERRIDE
+}
+
+enum BatchStatus {
+  ACTIVE
+  QUARANTINED
+  EXPIRED
+  RECALLED
+}
+
+enum SerialNumberStatus {
+  REGISTERED
+  IN_STOCK
+  RESERVED
+  ISSUED
+  RETURNED
+  DEFECTIVE
+}
+
+enum DocumentCategory {
+  MSDS
+  COMPLIANCE_CERTIFICATE
+  USER_MANUAL
+  QUALITY_REPORT
+  OTHER
+}
+
+model InventoryItem {
+  id                   BigInt              @id @default(autoincrement())
+  companyId            BigInt              @map("company_id")
+  productVariantId     BigInt              @map("product_variant_id")
+  inventoryCode        String              @map("inventory_code") @db.VarChar(40)
+  stockUomId           BigInt              @map("stock_uom_id")
+  status               InventoryItemStatus @default(ACTIVE)
+  description          String?             @db.Text
+  isArchived           Boolean             @default(false) @map("is_archived")
+  archivedAt           DateTime?           @map("archived_at") @db.Timestamptz(6)
+  archivedByEmployeeId BigInt?             @map("archived_by_employee_id")
+  createdByEmployeeId  BigInt?             @map("created_by_employee_id")
+  updatedByEmployeeId  BigInt?             @map("updated_by_employee_id")
+  createdAt            DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company            Company                          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  productVariant     ProductVariant                   @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
+  stockUom           UnitOfMeasure                    @relation("InventoryItemStockUom", fields: [stockUomId], references: [id], onDelete: Restrict)
+  archivedByEmployee Employee?                        @relation("InventoryItemArchivedBy", fields: [archivedByEmployeeId], references: [id], onDelete: SetNull)
+  createdByEmployee  Employee?                        @relation("InventoryItemCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  updatedByEmployee  Employee?                        @relation("InventoryItemUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+  trackingPolicy     InventoryItemTrackingPolicy?
+  warehouseSettings  InventoryItemWarehouseSetting[]
+  reorderPolicies    InventoryReorderPolicy[]
+  reorderHistory     InventoryReorderPolicyHistory[]
+  storageConstraints InventoryItemStorageConstraint[]
+  batches            InventoryBatch[]
+  serialNumbers      InventorySerialNumber[]
+  documents          InventoryItemDocument[]
+
+  @@unique([companyId, productVariantId])
+  @@unique([companyId, inventoryCode])
+  @@index([companyId, status])
+  @@index([productVariantId])
+  @@map("inventory_items")
+}
+
+model InventoryItemTrackingPolicy {
+  id                   BigInt                @id @default(autoincrement())
+  inventoryItemId      BigInt                @unique @map("inventory_item_id")
+  isBatchTracked       Boolean               @default(false) @map("is_batch_tracked")
+  isSerialTracked      Boolean               @default(false) @map("is_serial_tracked")
+  isExpiryTracked      Boolean               @default(false) @map("is_expiry_tracked")
+  isMfgDateTracked     Boolean               @default(false) @map("is_mfg_date_tracked")
+  issueStrategy        TrackingIssueStrategy @default(FIFO) @map("issue_strategy")
+  minShelfLifeDays     Int                   @default(0) @map("min_shelf_life_days")
+  requireSupplierBatch Boolean               @default(false) @map("require_supplier_batch")
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+
+  @@map("inventory_item_tracking_policies")
+}
+
+model InventoryItemWarehouseSetting {
+  id                  BigInt   @id @default(autoincrement())
+  companyId           BigInt   @map("company_id")
+  inventoryItemId     BigInt   @map("inventory_item_id")
+  warehouseId         BigInt   @map("warehouse_id")
+  isDefault           Boolean  @default(false) @map("is_default")
+  isReceivingAllowed  Boolean  @default(true) @map("is_receiving_allowed")
+  isIssuingAllowed    Boolean  @default(true) @map("is_issuing_allowed")
+  isTransferAllowed   Boolean  @default(true) @map("is_transfer_allowed")
+  isPurchasingAllowed Boolean  @default(true) @map("is_purchasing_allowed")
+  isActive            Boolean  @default(true) @map("is_active")
+  notes               String?  @db.Text
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company       Company       @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  warehouse     Warehouse     @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+
+  @@unique([inventoryItemId, warehouseId])
+  @@index([warehouseId, isActive])
+  @@map("inventory_item_warehouse_settings")
+}
+
+model InventoryReorderPolicy {
+  id                  BigInt                @id @default(autoincrement())
+  companyId           BigInt                @map("company_id")
+  inventoryItemId     BigInt                @map("inventory_item_id")
+  warehouseId         BigInt?               @map("warehouse_id")
+  planningMethod      ReorderPlanningMethod @default(MIN_MAX) @map("planning_method")
+  minStock            Decimal               @default(0) @map("min_stock") @db.Decimal(18, 4)
+  safetyStock         Decimal               @default(0) @map("safety_stock") @db.Decimal(18, 4)
+  reorderPoint        Decimal               @default(0) @map("reorder_point") @db.Decimal(18, 4)
+  maxStock            Decimal               @default(0) @map("max_stock") @db.Decimal(18, 4)
+  reorderQuantity     Decimal               @default(1) @map("reorder_quantity") @db.Decimal(18, 4)
+  leadTimeDays        Int                   @default(0) @map("lead_time_days")
+  averageDailyDemand  Decimal               @default(0) @map("average_daily_demand") @db.Decimal(18, 4)
+  preferredSupplierId BigInt?               @map("preferred_supplier_id")
+  isActive            Boolean               @default(true) @map("is_active")
+  createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company       Company                         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  inventoryItem InventoryItem                   @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  warehouse     Warehouse?                      @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  history       InventoryReorderPolicyHistory[]
+
+  @@index([inventoryItemId, warehouseId, isActive])
+  @@map("inventory_reorder_policies")
+}
+
+model InventoryReorderPolicyHistory {
+  id                  BigInt   @id @default(autoincrement())
+  policyId            BigInt   @map("policy_id")
+  companyId           BigInt   @map("company_id")
+  inventoryItemId     BigInt   @map("inventory_item_id")
+  warehouseId         BigInt?  @map("warehouse_id")
+  changeType          String   @map("change_type") @db.VarChar(30)
+  previousValues      Json?    @map("previous_values") @db.JsonB
+  newValues           Json     @map("new_values") @db.JsonB
+  changedByEmployeeId BigInt?  @map("changed_by_employee_id")
+  changeReason        String?  @map("change_reason") @db.Text
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  policy            InventoryReorderPolicy @relation(fields: [policyId], references: [id], onDelete: Cascade)
+  company           Company                @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  inventoryItem     InventoryItem          @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  warehouse         Warehouse?             @relation(fields: [warehouseId], references: [id], onDelete: SetNull)
+  changedByEmployee Employee?              @relation("ReorderPolicyChangedBy", fields: [changedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([policyId, createdAt(sort: Desc)])
+  @@index([inventoryItemId, createdAt(sort: Desc)])
+  @@map("inventory_reorder_policy_history")
+}
+
+model InventoryItemStorageConstraint {
+  id                   BigInt                 @id @default(autoincrement())
+  companyId            BigInt                 @map("company_id")
+  inventoryItemId      BigInt                 @map("inventory_item_id")
+  warehouseId          BigInt?                @map("warehouse_id")
+  locationId           BigInt?                @map("location_id")
+  scope                StorageConstraintScope
+  minStorageQty        Decimal?               @map("min_storage_qty") @db.Decimal(18, 4)
+  maxStorageQty        Decimal?               @map("max_storage_qty") @db.Decimal(18, 4)
+  maxWeight            Decimal?               @map("max_weight") @db.Decimal(18, 3)
+  maxStackHeight       Int?                   @map("max_stack_height")
+  minTemperature       Decimal?               @map("min_temperature") @db.Decimal(5, 2)
+  maxTemperature       Decimal?               @map("max_temperature") @db.Decimal(5, 2)
+  minHumidity          Decimal?               @map("min_humidity") @db.Decimal(5, 2)
+  maxHumidity          Decimal?               @map("max_humidity") @db.Decimal(5, 2)
+  specialHandlingNotes String?                @map("special_handling_notes") @db.Text
+  createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company       Company            @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  inventoryItem InventoryItem      @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  warehouse     Warehouse?         @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  location      WarehouseLocation? @relation(fields: [locationId], references: [id], onDelete: Restrict)
+
+  @@index([inventoryItemId, warehouseId, locationId])
+  @@map("inventory_item_storage_constraints")
+}
+
+model InventoryBatch {
+  id                  BigInt      @id @default(autoincrement())
+  companyId           BigInt      @map("company_id")
+  inventoryItemId     BigInt      @map("inventory_item_id")
+  batchNumber         String      @map("batch_number") @db.VarChar(60)
+  supplierBatchNumber String?     @map("supplier_batch_number") @db.VarChar(100)
+  supplierId          BigInt?     @map("supplier_id")
+  manufactureDate     DateTime?   @map("manufacture_date") @db.Date
+  expiryDate          DateTime?   @map("expiry_date") @db.Date
+  retestDate          DateTime?   @map("retest_date") @db.Date
+  status              BatchStatus @default(ACTIVE)
+  quarantineReason    String?     @map("quarantine_reason") @db.Text
+  qualityNotes        String?     @map("quality_notes") @db.Text
+  createdByEmployeeId BigInt?     @map("created_by_employee_id")
+  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company                 @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  inventoryItem     InventoryItem           @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  createdByEmployee Employee?               @relation("BatchCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  serialNumbers     InventorySerialNumber[]
+
+  @@unique([companyId, inventoryItemId, batchNumber])
+  @@index([inventoryItemId, status])
+  @@index([inventoryItemId, expiryDate(sort: Asc), id(sort: Asc)])
+  @@map("inventory_batches")
+}
+
+model InventorySerialNumber {
+  id                      BigInt             @id @default(autoincrement())
+  companyId               BigInt             @map("company_id")
+  inventoryItemId         BigInt             @map("inventory_item_id")
+  batchId                 BigInt?            @map("batch_id")
+  serialNumber            String             @map("serial_number") @db.VarChar(100)
+  status                  SerialNumberStatus @default(REGISTERED)
+  registeredAt            DateTime           @default(now()) @map("registered_at") @db.Timestamptz(6)
+  issuedAt                DateTime?          @map("issued_at") @db.Timestamptz(6)
+  issuedToOrderReference  String?            @map("issued_to_order_reference") @db.VarChar(100)
+  warrantyStartDate       DateTime?          @map("warranty_start_date") @db.Date
+  warrantyEndDate         DateTime?          @map("warranty_end_date") @db.Date
+  notes                   String?            @db.Text
+  lastScannedByEmployeeId BigInt?            @map("last_scanned_by_employee_id")
+  createdAt               DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company               Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  inventoryItem         InventoryItem   @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  batch                 InventoryBatch? @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  lastScannedByEmployee Employee?       @relation("SerialLastScannedBy", fields: [lastScannedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@unique([companyId, serialNumber])
+  @@index([inventoryItemId, status])
+  @@index([batchId])
+  @@map("inventory_serial_numbers")
+}
+
+model InventoryItemDocument {
+  id                   BigInt           @id @default(autoincrement())
+  companyId            BigInt           @map("company_id")
+  inventoryItemId      BigInt           @map("inventory_item_id")
+  documentCategory     DocumentCategory @default(OTHER) @map("document_category")
+  title                String           @db.VarChar(200)
+  fileName             String           @map("file_name") @db.VarChar(255)
+  filePath             String           @map("file_path") @db.VarChar(500)
+  fileSizeBytes        BigInt           @map("file_size_bytes")
+  mimeType             String           @map("mime_type") @db.VarChar(100)
+  expirationDate       DateTime?        @map("expiration_date") @db.Date
+  uploadedByEmployeeId BigInt?          @map("uploaded_by_employee_id")
+  createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company            Company       @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  inventoryItem      InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  uploadedByEmployee Employee?     @relation("InventoryDocumentUploadedBy", fields: [uploadedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([inventoryItemId, documentCategory])
+  @@index([expirationDate])
+  @@map("inventory_item_documents")
+}
+
+model InventoryItemAuditLog {
+  id              BigInt   @id @default(autoincrement())
+  companyId       BigInt   @map("company_id")
+  entityType      String   @map("entity_type") @db.VarChar(60)
+  entityId        String   @map("entity_id") @db.VarChar(60)
+  action          String   @db.VarChar(30)
+  previousData    Json?    @map("previous_data") @db.JsonB
+  newData         Json     @map("new_data") @db.JsonB
+  actorEmployeeId BigInt?  @map("actor_employee_id")
+  ipAddress       String?  @map("ip_address") @db.VarChar(45)
+  changeReason    String?  @map("change_reason") @db.Text
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company       Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  actorEmployee Employee? @relation("InventoryAuditActor", fields: [actorEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId, createdAt(sort: Desc)])
+  @@index([companyId, createdAt(sort: Desc)])
+  @@map("inventory_item_audit_logs")
 }
