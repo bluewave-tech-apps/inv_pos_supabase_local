@@ -13,6 +13,10 @@ import {
   Calendar,
   Sparkles,
   ExternalLink,
+  Plus,
+  Trash2,
+  Scale,
+  X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -25,9 +29,11 @@ import {
 import { useCreateProduct, useUpdateProduct } from '../hooks/useProducts'
 import { useCategoryTree } from '../hooks/useProductCategories'
 import { useBrands } from '../hooks/useBrands'
+import { useAttributes, useCreateAttribute, useUpdateAttribute } from '../hooks/useProductVariants'
+import { AttributeManagerDialog } from './AttributeManagerDialog'
 import { useUnitsOfMeasure } from '@/modules/units/hooks/useUnitsOfMeasure'
 import { useTaxes } from '@/modules/finance/hooks/useTaxes'
-import type { ProductDetailDto } from '../types/products.types'
+import type { ProductDetailDto, AttributeDisplayType, ProductAttributeDto } from '../types/products.types'
 
 interface ProductMasterFormProps {
   initialData?: ProductDetailDto
@@ -38,13 +44,55 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
   const navigate = useNavigate()
   const createMutation = useCreateProduct()
   const updateMutation = useUpdateProduct()
+  const updateAttributeMutation = useUpdateAttribute()
 
   const { data: categoryTree = [] } = useCategoryTree()
   const { data: brands = [] } = useBrands()
   const { data: units = [], isLoading: isUnitsLoading } = useUnitsOfMeasure()
   const { data: taxes = [], isLoading: isTaxesLoading } = useTaxes()
+  const { data: catalogAttributes = [] } = useAttributes()
 
   const [formError, setFormError] = useState<string | null>(null)
+  const [isCatalogDialogOpen, setIsCatalogDialogOpen] = useState(false)
+  const [selectedAttrToAdd, setSelectedAttrToAdd] = useState('')
+  const [customValueInput, setCustomValueInput] = useState<{
+    [attrId: string]: { code: string; value: string }
+  }>({})
+
+  interface LocalConfiguredAttribute {
+    attributeId: string
+    attributeName: string
+    attributeCode: string
+    displayType: AttributeDisplayType
+    uomCategoryId?: number | null
+    values: {
+      id: string
+      code: string
+      value: string
+      colorHex?: string | null
+      selected: boolean
+    }[]
+  }
+
+  const [configuredAttrs, setConfiguredAttrs] = useState<LocalConfiguredAttribute[]>(() => {
+    if (initialData?.configuredAttributes && initialData.configuredAttributes.length > 0) {
+      return initialData.configuredAttributes.map((pca) => ({
+        attributeId: pca.attributeId,
+        attributeName: pca.attributeName,
+        attributeCode: pca.attributeCode,
+        displayType: pca.displayType,
+        uomCategoryId: pca.uomCategoryId,
+        values: pca.values.map((v) => ({
+          id: v.id,
+          code: v.code,
+          value: v.value,
+          colorHex: v.colorHex,
+          selected: true,
+        })),
+      }))
+    }
+    return []
+  })
 
   const {
     register,
@@ -190,17 +238,238 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
     [taxes]
   )
 
+  const selectedUom = useMemo(() => {
+    return units.find((u) => u.id === watchBaseUomId)
+  }, [units, watchBaseUomId])
+
+  const uomSuggestions = useMemo(() => {
+    if (!selectedUom) return []
+    const code = (selectedUom.code || '').toUpperCase()
+    const cat = (selectedUom.categoryName || '').toLowerCase()
+
+    if (code === 'KG' || code === 'G' || cat.includes('mass') || cat.includes('weight')) {
+      return [
+        { code: '100G', value: '100g' },
+        { code: '250G', value: '250g' },
+        { code: '500G', value: '500g' },
+        { code: '1KG', value: '1kg' },
+        { code: '2KG', value: '2kg' },
+        { code: '5KG', value: '5kg' },
+      ]
+    }
+    if (code === 'L' || code === 'ML' || cat.includes('volume') || cat.includes('liquid')) {
+      return [
+        { code: '250ML', value: '250ml' },
+        { code: '330ML', value: '330ml' },
+        { code: '500ML', value: '500ml' },
+        { code: '750ML', value: '750ml' },
+        { code: '1L', value: '1L' },
+        { code: '2L', value: '2L' },
+      ]
+    }
+    if (code === 'PCS' || code === 'DOZEN' || cat.includes('count') || cat.includes('item')) {
+      return [
+        { code: '1PC', value: '1 Pc' },
+        { code: 'PACK-3', value: 'Pack of 3' },
+        { code: 'PACK-6', value: 'Pack of 6' },
+        { code: 'DOZEN', value: 'Dozen (12)' },
+        { code: 'CASE-24', value: 'Case of 24' },
+      ]
+    }
+    return []
+  }, [selectedUom])
+
+  const availableAttrOptions: ComboboxOption[] = useMemo(() => {
+    const configuredIds = new Set(configuredAttrs.map((ca) => ca.attributeId))
+    return catalogAttributes
+      .filter((a) => !configuredIds.has(a.id))
+      .map((a) => ({
+        value: a.id,
+        label: a.name,
+        subLabel: `${a.code} • ${a.displayType}${a.uomCategoryName ? ` • ${a.uomCategoryName}` : ''}`,
+        badge: a.uomCategoryName || undefined,
+        keywords: [a.name, a.code, a.uomCategoryName || ''],
+      }))
+  }, [catalogAttributes, configuredAttrs])
+
+  const handleAddDimension = (attrId: string) => {
+    if (!attrId) return
+    const attr = catalogAttributes.find((a) => a.id === attrId)
+    if (!attr) return
+    if (configuredAttrs.some((ca) => ca.attributeId === attrId)) return
+
+    setConfiguredAttrs([
+      ...configuredAttrs,
+      {
+        attributeId: attr.id,
+        attributeName: attr.name,
+        attributeCode: attr.code,
+        displayType: attr.displayType,
+        uomCategoryId: attr.uomCategoryId,
+        values: attr.values.map((v) => ({
+          id: v.id,
+          code: v.code,
+          value: v.value,
+          colorHex: v.colorHex,
+          selected: true,
+        })),
+      },
+    ])
+    setSelectedAttrToAdd('')
+  }
+
+  const handleRemoveDimension = (attrId: string) => {
+    setConfiguredAttrs(configuredAttrs.filter((ca) => ca.attributeId !== attrId))
+  }
+
+  const handleToggleValue = (attrId: string, valId: string) => {
+    setConfiguredAttrs(
+      configuredAttrs.map((ca) => {
+        if (ca.attributeId !== attrId) return ca
+        return {
+          ...ca,
+          values: ca.values.map((v) => (v.id === valId ? { ...v, selected: !v.selected } : v)),
+        }
+      })
+    )
+  }
+
+  const handleAddSuggestedValue = async (attrId: string, item: { code: string; value: string }) => {
+    const attr = catalogAttributes.find((a) => a.id === attrId)
+    if (!attr) return
+    const existing = attr.values.find((v) => v.code === item.code)
+    let valueId = existing?.id
+
+    if (!valueId) {
+      try {
+        const updated = await updateAttributeMutation.mutateAsync({
+          id: attrId,
+          values: [
+            ...attr.values.map((v) => ({
+              code: v.code,
+              value: v.value,
+              valueAr: v.valueAr,
+              colorHex: v.colorHex,
+              sortOrder: v.sortOrder,
+            })),
+            {
+              code: item.code,
+              value: item.value,
+              sortOrder: attr.values.length,
+            },
+          ],
+        })
+        const newVal = updated.values.find((v: { code: string; id: string }) => v.code === item.code)
+        valueId = newVal?.id
+      } catch (err) {
+        console.error('Failed to create suggested value in catalog', err)
+      }
+    }
+
+    if (valueId) {
+      setConfiguredAttrs((prev) =>
+        prev.map((ca) => {
+          if (ca.attributeId !== attrId) return ca
+          const exists = ca.values.some((v) => v.id === valueId)
+          if (exists) {
+            return {
+              ...ca,
+              values: ca.values.map((v) => (v.id === valueId ? { ...v, selected: true } : v)),
+            }
+          }
+          return {
+            ...ca,
+            values: [
+              ...ca.values,
+              {
+                id: valueId!,
+                code: item.code,
+                value: item.value,
+                selected: true,
+              },
+            ],
+          }
+        })
+      )
+    }
+  }
+
+  const handleAddCustomValue = async (attrId: string) => {
+    const input = customValueInput[attrId]
+    if (!input || !input.code.trim() || !input.value.trim()) return
+    const attr = catalogAttributes.find((a) => a.id === attrId)
+    if (!attr) return
+
+    const valCode = input.code.trim().toUpperCase()
+    const valName = input.value.trim()
+
+    try {
+      const updated = await updateAttributeMutation.mutateAsync({
+        id: attrId,
+        values: [
+          ...attr.values.map((v) => ({
+            code: v.code,
+            value: v.value,
+            valueAr: v.valueAr,
+            colorHex: v.colorHex,
+            sortOrder: v.sortOrder,
+          })),
+          {
+            code: valCode,
+            value: valName,
+            sortOrder: attr.values.length,
+          },
+        ],
+      })
+      const newVal = updated.values.find((v: { code: string; id: string }) => v.code === valCode)
+      if (newVal) {
+        setConfiguredAttrs((prev) =>
+          prev.map((ca) => {
+            if (ca.attributeId !== attrId) return ca
+            return {
+              ...ca,
+              values: [
+                ...ca.values.filter((v) => v.id !== newVal.id),
+                {
+                  id: newVal.id,
+                  code: newVal.code,
+                  value: newVal.value,
+                  colorHex: newVal.colorHex,
+                  selected: true,
+                },
+              ],
+            }
+          })
+        )
+      }
+      setCustomValueInput((prev) => ({ ...prev, [attrId]: { code: '', value: '' } }))
+    } catch (err: any) {
+      alert(err?.message || 'Failed to add custom attribute value')
+    }
+  }
+
   const onSubmit = async (data: CreateProductInput) => {
     setFormError(null)
     try {
+      const payload: CreateProductInput = {
+        ...data,
+        configuredAttributes: watchHasVariants
+          ? configuredAttrs.map((ca, idx) => ({
+              attributeId: ca.attributeId,
+              sortOrder: idx,
+              attributeValueIds: ca.values.filter((v) => v.selected).map((v) => v.id),
+            }))
+          : [],
+      }
+
       if (isEdit && initialData) {
         const updated = await updateMutation.mutateAsync({
           id: initialData.id,
-          ...data,
+          ...payload,
         })
         navigate({ to: `/products/${updated.id}` })
       } else {
-        const created = await createMutation.mutateAsync(data)
+        const created = await createMutation.mutateAsync(payload)
         navigate({ to: `/products/${created.id}` })
       }
     } catch (err: any) {
@@ -495,6 +764,211 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
               />
             </div>
           </Card>
+
+          {/* Product Attribute Dimensions & UOM Consistency (When Variants Enabled) */}
+          {watchHasVariants && (
+            <Card className="p-6 space-y-4 border-primary/30 shadow-xs">
+              <div className="flex items-center justify-between gap-4 flex-wrap border-b pb-3">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-primary" />
+                  <div>
+                    <h2 className="text-sm font-semibold tracking-wide uppercase text-foreground">
+                      Product Attribute Dimensions & Variation Setup
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      Define the options (Size, Pack, Flavor) tailored to this product and its Base UOM ({selectedUom?.name || 'Base Unit'}).
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsCatalogDialogOpen(true)}
+                    className="gap-1 text-xs"
+                  >
+                    <Layers className="h-3.5 w-3.5" />
+                    Manage Global Catalog
+                  </Button>
+                </div>
+              </div>
+
+              {/* Add Dimension Combobox */}
+              <div className="flex flex-col sm:flex-row items-center gap-3 bg-muted/30 p-3 rounded-lg border">
+                <div className="flex-1 w-full">
+                  <Combobox
+                    options={availableAttrOptions}
+                    value={selectedAttrToAdd}
+                    onChange={(val) => {
+                      setSelectedAttrToAdd(val)
+                      if (val) handleAddDimension(val)
+                    }}
+                    placeholder="Attach attribute dimension (e.g. Size, Flavor, Pack Size)..."
+                    searchPlaceholder="Search available catalog attributes..."
+                    emptyText="No remaining catalog attributes. Click 'Manage Global Catalog' to create a new one."
+                  />
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={!selectedAttrToAdd}
+                  onClick={() => handleAddDimension(selectedAttrToAdd)}
+                  className="gap-1 whitespace-nowrap"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Dimension
+                </Button>
+              </div>
+
+              {/* Configured Dimensions List */}
+              {configuredAttrs.length === 0 ? (
+                <div className="rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground">
+                  No variation dimensions attached to this product yet. Attach at least one dimension above to define multi-dimensional variants.
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {configuredAttrs.map((ca) => (
+                    <div key={ca.attributeId} className="rounded-lg border bg-card p-4 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-semibold text-sm">{ca.attributeName}</span>
+                          <span className="font-mono text-xs rounded bg-muted px-1.5 py-0.5 text-muted-foreground">
+                            {ca.attributeCode}
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            ({ca.displayType})
+                          </span>
+                        </div>
+
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleRemoveDimension(ca.attributeId)}
+                          className="h-7 text-xs text-muted-foreground hover:text-destructive gap-1"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Remove Dimension
+                        </Button>
+                      </div>
+
+                      {/* UOM-Consistent Suggestions Bar */}
+                      {uomSuggestions.length > 0 && (
+                        <div className="rounded bg-primary/5 border border-primary/15 p-2.5 space-y-1.5">
+                          <div className="flex items-center gap-1.5 text-xs text-primary font-medium">
+                            <Scale className="h-3.5 w-3.5" />
+                            <span>
+                              Suggested standard values based on Base UOM (
+                              <span className="font-bold">{selectedUom?.name}</span>):
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {uomSuggestions.map((s) => {
+                              const alreadyAdded = ca.values.some((v) => v.code === s.code)
+                              return (
+                                <button
+                                  key={s.code}
+                                  type="button"
+                                  onClick={() => handleAddSuggestedValue(ca.attributeId, s)}
+                                  className={`text-[11px] rounded px-2 py-0.5 border font-mono transition-colors ${
+                                    alreadyAdded
+                                      ? 'bg-primary/20 border-primary text-primary font-bold'
+                                      : 'bg-background hover:bg-muted border-border text-muted-foreground'
+                                  }`}
+                                >
+                                  + {s.value}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Values Selector Pills */}
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-semibold text-muted-foreground">
+                          Selected Values for this Product ({ca.values.filter((v) => v.selected).length} active)
+                        </label>
+                        <div className="flex flex-wrap gap-2">
+                          {ca.values.map((val) => (
+                            <button
+                              key={val.id}
+                              type="button"
+                              onClick={() => handleToggleValue(ca.attributeId, val.id)}
+                              className={`flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs transition-colors ${
+                                val.selected
+                                  ? 'border-primary bg-primary text-primary-foreground font-medium'
+                                  : 'border-border bg-muted/40 text-muted-foreground hover:bg-muted'
+                              }`}
+                            >
+                              {val.colorHex && (
+                                <span
+                                  className="h-2.5 w-2.5 rounded-full border border-black/20"
+                                  style={{ backgroundColor: val.colorHex }}
+                                />
+                              )}
+                              <span>{val.value}</span>
+                              <span className="font-mono text-[10px] opacity-75">({val.code})</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Add Custom Value Inline Input */}
+                      <div className="flex items-center gap-2 pt-1 border-t">
+                        <Input
+                          placeholder="Code (e.g. 750G)"
+                          value={customValueInput[ca.attributeId]?.code || ''}
+                          onChange={(e) =>
+                            setCustomValueInput({
+                              ...customValueInput,
+                              [ca.attributeId]: {
+                                code: e.target.value.toUpperCase(),
+                                value: customValueInput[ca.attributeId]?.value || '',
+                              },
+                            })
+                          }
+                          className="w-28 text-xs font-mono h-8 uppercase"
+                        />
+                        <Input
+                          placeholder="Value label (e.g. 750g or Large Box)"
+                          value={customValueInput[ca.attributeId]?.value || ''}
+                          onChange={(e) =>
+                            setCustomValueInput({
+                              ...customValueInput,
+                              [ca.attributeId]: {
+                                code: customValueInput[ca.attributeId]?.code || '',
+                                value: e.target.value,
+                              },
+                            })
+                          }
+                          className="flex-1 text-xs h-8"
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleAddCustomValue(ca.attributeId)}
+                          disabled={
+                            !customValueInput[ca.attributeId]?.code?.trim() ||
+                            !customValueInput[ca.attributeId]?.value?.trim() ||
+                            updateAttributeMutation.isPending
+                          }
+                          className="h-8 text-xs gap-1"
+                        >
+                          <Plus className="h-3 w-3" />
+                          Add Value
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
         </div>
 
         {/* Sidebar Cards: Storage Compliance & Tracking */}
@@ -609,6 +1083,11 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
           </Card>
         </div>
       </div>
+
+      <AttributeManagerDialog
+        open={isCatalogDialogOpen}
+        onOpenChange={setIsCatalogDialogOpen}
+      />
     </form>
   )
 }

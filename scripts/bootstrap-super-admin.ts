@@ -283,10 +283,12 @@ async function bootstrapSuperAdmin() {
 }
 
 bootstrapSuperAdmin()
-  .catch((err) => {
-    console.error('❌ Bootstrap failed:', err)
-    process.exit(1)
-  })
-  .finally(async () => {
+  .then(async () => {
     await prisma.$disconnect()
+    process.exit(0)
+  })
+  .catch(async (err) => {
+    console.error('❌ Bootstrap failed:', err)
+    await prisma.$disconnect()
+    process.exit(1)
   })

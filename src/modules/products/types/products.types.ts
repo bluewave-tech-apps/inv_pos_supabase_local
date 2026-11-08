@@ -118,6 +118,7 @@ export interface ProductDetailDto extends ProductSummaryDto {
   createdByEmployeeId?: string | null
   createdByName?: string | null
   updatedByEmployeeId?: string | null
+  configuredAttributes?: ProductConfiguredAttributeDto[]
 }
 
 // =============================================================================
@@ -142,7 +143,22 @@ export interface ProductAttributeDto {
   name: string
   nameAr?: string | null
   displayType: AttributeDisplayType
+  uomCategoryId?: number | null
+  uomCategoryName?: string | null
   isActive: boolean
+  values: ProductAttributeValueDto[]
+}
+
+export interface ProductConfiguredAttributeDto {
+  id: string
+  productId: string
+  attributeId: string
+  attributeCode: string
+  attributeName: string
+  attributeNameAr?: string | null
+  displayType: AttributeDisplayType
+  uomCategoryId?: number | null
+  sortOrder: number
   values: ProductAttributeValueDto[]
 }
 
@@ -251,6 +267,18 @@ export interface ProductUnitConversionDto {
   isActive: boolean
   createdAt: string
   updatedAt: string
+}
+
+export interface UomOptionDto {
+  id: string
+  code: string
+  name: string
+  symbol: string | null
+  categoryId: number
+  categoryName: string
+  isBaseUnit: boolean
+  decimalPlaces: number
+  factorToBase: string
 }
 
 export interface ProductLifecycleTransitionResult {

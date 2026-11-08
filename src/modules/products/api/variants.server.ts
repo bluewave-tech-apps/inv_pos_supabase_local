@@ -2,9 +2,12 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import {
   CreateAttributeInputSchema,
+  UpdateAttributeInputSchema,
+  DeleteAttributeInputSchema,
   GenerateMatrixInputSchema,
   BulkCreateVariantsInputSchema,
   ToggleVariantStatusInputSchema,
+  ConfigureProductAttributesSchema,
 } from '../schemas/variant.schema'
 import { VariantsService } from '../services/variants.service'
 import { getTenantContext } from './tenant-context.server'
@@ -12,6 +15,7 @@ import type {
   ProductAttributeDto,
   ProductVariantDto,
   MatrixCombinationPreviewDto,
+  ProductConfiguredAttributeDto,
 } from '../types/products.types'
 
 export const createAttributeServerFn = createServerFn({ method: 'POST' })
@@ -21,12 +25,40 @@ export const createAttributeServerFn = createServerFn({ method: 'POST' })
     return VariantsService.createAttribute(companyId, data)
   })
 
+export const updateAttributeServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => UpdateAttributeInputSchema.parse(data))
+  .handler(async ({ data }): Promise<ProductAttributeDto> => {
+    const { companyId } = await getTenantContext()
+    return VariantsService.updateAttribute(companyId, data)
+  })
+
+export const deleteAttributeServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => DeleteAttributeInputSchema.parse(data))
+  .handler(async ({ data }): Promise<{ success: boolean }> => {
+    const { companyId } = await getTenantContext()
+    return VariantsService.deleteAttribute(companyId, data.id)
+  })
+
 export const listAttributesServerFn = createServerFn({ method: 'GET' }).handler(
   async (): Promise<ProductAttributeDto[]> => {
     const { companyId } = await getTenantContext()
     return VariantsService.listAttributes(companyId)
   }
 )
+
+export const getProductConfiguredAttributesServerFn = createServerFn({ method: 'GET' })
+  .validator((productId: unknown) => z.string().regex(/^\d+$/).parse(productId))
+  .handler(async ({ data }): Promise<ProductConfiguredAttributeDto[]> => {
+    const { companyId } = await getTenantContext()
+    return VariantsService.getProductConfiguredAttributes(companyId, data)
+  })
+
+export const configureProductAttributesServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => ConfigureProductAttributesSchema.parse(data))
+  .handler(async ({ data }): Promise<ProductConfiguredAttributeDto[]> => {
+    const { companyId } = await getTenantContext()
+    return VariantsService.configureProductAttributes(companyId, data)
+  })
 
 export const generateMatrixPreviewServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => GenerateMatrixInputSchema.parse(data))

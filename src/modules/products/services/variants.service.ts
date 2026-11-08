@@ -1,13 +1,16 @@
 import { prisma } from '@/lib/db/prisma'
 import type {
   CreateAttributeInput,
+  UpdateAttributeInput,
   GenerateMatrixInput,
   BulkCreateVariantsInput,
+  ConfigureProductAttributes,
 } from '../schemas/variant.schema'
 import type {
   ProductAttributeDto,
   ProductVariantDto,
   MatrixCombinationPreviewDto,
+  ProductConfiguredAttributeDto,
 } from '../types/products.types'
 
 export class VariantError extends Error {
@@ -54,6 +57,7 @@ export class VariantsService {
           name: input.name,
           nameAr: input.nameAr || null,
           displayType: input.displayType,
+          uomCategoryId: input.uomCategoryId ?? null,
           isActive: true,
           values: {
             create: input.values.map((v, index) => ({
@@ -67,6 +71,7 @@ export class VariantsService {
           },
         },
         include: {
+          uomCategory: { select: { id: true, name: true } },
           values: {
             orderBy: { sortOrder: 'asc' },
           },
@@ -82,6 +87,8 @@ export class VariantsService {
       name: attribute.name,
       nameAr: attribute.nameAr,
       displayType: attribute.displayType,
+      uomCategoryId: attribute.uomCategoryId,
+      uomCategoryName: attribute.uomCategory?.name || null,
       isActive: attribute.isActive,
       values: attribute.values.map((v) => ({
         id: v.id.toString(),
@@ -97,12 +104,159 @@ export class VariantsService {
   }
 
   /**
+   * Update an existing attribute and its allowable values
+   */
+  static async updateAttribute(
+    companyId: bigint,
+    input: UpdateAttributeInput
+  ): Promise<ProductAttributeDto> {
+    const attributeId = BigInt(input.id)
+    const existing = await prisma.productAttribute.findUnique({
+      where: { id: attributeId },
+      include: { values: true },
+    })
+
+    if (!existing || existing.companyId !== companyId) {
+      throw new VariantError(`Attribute ID ${input.id} not found in your company`)
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      if (input.values && input.values.length > 0) {
+        const inputCodes = new Set(input.values.map((v) => v.code.toUpperCase()))
+        // Deactivate or delete omitted values
+        for (const existingVal of existing.values) {
+          if (!inputCodes.has(existingVal.code.toUpperCase())) {
+            const isUsed = await tx.productVariantAttributeValue.count({
+              where: { attributeValueId: existingVal.id },
+            })
+            if (isUsed > 0) {
+              await tx.productAttributeValue.update({
+                where: { id: existingVal.id },
+                data: { isActive: false },
+              })
+            } else {
+              await tx.productConfiguredAttributeValue.deleteMany({
+                where: { attributeValueId: existingVal.id },
+              })
+              await tx.productAttributeValue.delete({
+                where: { id: existingVal.id },
+              })
+            }
+          }
+        }
+
+        for (const [index, val] of input.values.entries()) {
+          const valCode = val.code.toUpperCase()
+          const existingVal = existing.values.find((v) => v.code.toUpperCase() === valCode)
+          if (existingVal) {
+            await tx.productAttributeValue.update({
+              where: { id: existingVal.id },
+              data: {
+                value: val.value,
+                valueAr: val.valueAr || null,
+                colorHex: val.colorHex || null,
+                sortOrder: val.sortOrder ?? index,
+                isActive: true,
+              },
+            })
+          } else {
+            await tx.productAttributeValue.create({
+              data: {
+                attributeId,
+                code: valCode,
+                value: val.value,
+                valueAr: val.valueAr || null,
+                colorHex: val.colorHex || null,
+                sortOrder: val.sortOrder ?? index,
+                isActive: true,
+              },
+            })
+          }
+        }
+      }
+
+      return tx.productAttribute.update({
+        where: { id: attributeId },
+        data: {
+          name: input.name ? input.name.trim() : undefined,
+          nameAr: input.nameAr !== undefined ? input.nameAr?.trim() || null : undefined,
+          displayType: input.displayType,
+          uomCategoryId: input.uomCategoryId !== undefined ? input.uomCategoryId : undefined,
+          isActive: input.isActive !== undefined ? input.isActive : undefined,
+        },
+        include: {
+          uomCategory: { select: { id: true, name: true } },
+          values: {
+            where: { isActive: true },
+            orderBy: { sortOrder: 'asc' },
+          },
+        },
+      })
+    })
+
+    return {
+      id: updated.id.toString(),
+      companyId: updated.companyId.toString(),
+      code: updated.code,
+      name: updated.name,
+      nameAr: updated.nameAr,
+      displayType: updated.displayType,
+      uomCategoryId: updated.uomCategoryId,
+      uomCategoryName: updated.uomCategory?.name || null,
+      isActive: updated.isActive,
+      values: updated.values.map((v) => ({
+        id: v.id.toString(),
+        attributeId: v.attributeId.toString(),
+        code: v.code,
+        value: v.value,
+        valueAr: v.valueAr,
+        colorHex: v.colorHex,
+        sortOrder: v.sortOrder,
+        isActive: v.isActive,
+      })),
+    }
+  }
+
+  /**
+   * Delete an attribute if not in use by product variants
+   */
+  static async deleteAttribute(
+    companyId: bigint,
+    attributeId: string
+  ): Promise<{ success: boolean }> {
+    const id = BigInt(attributeId)
+    const existing = await prisma.productAttribute.findUnique({
+      where: { id },
+      include: {
+        variantValues: { take: 1 },
+      },
+    })
+
+    if (!existing || existing.companyId !== companyId) {
+      throw new VariantError(`Attribute ID ${attributeId} not found in your company`)
+    }
+
+    if (existing.variantValues.length > 0) {
+      throw new VariantError(
+        'Cannot delete attribute because it is in use by product variants. Deactivate it instead.'
+      )
+    }
+
+    await prisma.productAttribute.delete({
+      where: { id },
+    })
+
+    return { success: true }
+  }
+
+  /**
    * List all attributes and their values for a company
    */
   static async listAttributes(companyId: bigint): Promise<ProductAttributeDto[]> {
     const attributes = await prisma.productAttribute.findMany({
       where: { companyId },
       include: {
+        uomCategory: { select: { id: true, name: true } },
         values: {
           where: { isActive: true },
           orderBy: { sortOrder: 'asc' },
@@ -118,6 +272,8 @@ export class VariantsService {
       name: attr.name,
       nameAr: attr.nameAr,
       displayType: attr.displayType,
+      uomCategoryId: attr.uomCategoryId,
+      uomCategoryName: attr.uomCategory?.name || null,
       isActive: attr.isActive,
       values: attr.values.map((v) => ({
         id: v.id.toString(),
@@ -130,6 +286,107 @@ export class VariantsService {
         isActive: v.isActive,
       })),
     }))
+  }
+
+  /**
+   * Get configured attributes and values for a specific product
+   */
+  static async getProductConfiguredAttributes(
+    companyId: bigint,
+    productId: string
+  ): Promise<ProductConfiguredAttributeDto[]> {
+    const pId = BigInt(productId)
+    const product = await prisma.product.findUnique({
+      where: { id: pId },
+    })
+
+    if (!product || product.companyId !== companyId || product.deletedAt !== null) {
+      throw new VariantError(`Product ID ${productId} not found`)
+    }
+
+    const configured = await prisma.productConfiguredAttribute.findMany({
+      where: { productId: pId },
+      include: {
+        attribute: {
+          include: {
+            uomCategory: { select: { id: true, name: true } },
+          },
+        },
+        values: {
+          include: {
+            attributeValue: true,
+          },
+        },
+      },
+      orderBy: { sortOrder: 'asc' },
+    })
+
+    return configured.map((pca) => ({
+      id: pca.id.toString(),
+      productId: pca.productId.toString(),
+      attributeId: pca.attributeId.toString(),
+      attributeCode: pca.attribute.code,
+      attributeName: pca.attribute.name,
+      attributeNameAr: pca.attribute.nameAr,
+      displayType: pca.attribute.displayType,
+      uomCategoryId: pca.attribute.uomCategoryId,
+      sortOrder: pca.sortOrder,
+      values: pca.values.map((v) => ({
+        id: v.attributeValue.id.toString(),
+        attributeId: v.attributeValue.attributeId.toString(),
+        code: v.attributeValue.code,
+        value: v.attributeValue.value,
+        valueAr: v.attributeValue.valueAr,
+        colorHex: v.attributeValue.colorHex,
+        sortOrder: v.attributeValue.sortOrder,
+        isActive: v.attributeValue.isActive,
+      })),
+    }))
+  }
+
+  /**
+   * Persist configured attributes and values for a specific product
+   */
+  static async configureProductAttributes(
+    companyId: bigint,
+    input: ConfigureProductAttributes
+  ): Promise<ProductConfiguredAttributeDto[]> {
+    const pId = BigInt(input.productId)
+    const product = await prisma.product.findUnique({
+      where: { id: pId },
+    })
+
+    if (!product || product.companyId !== companyId || product.deletedAt !== null) {
+      throw new VariantError(`Product ID ${input.productId} not found`)
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.productConfiguredAttribute.deleteMany({
+        where: { productId: pId },
+      })
+
+      for (const [idx, ca] of input.configuredAttributes.entries()) {
+        const attrId = BigInt(ca.attributeId)
+        const createdPca = await tx.productConfiguredAttribute.create({
+          data: {
+            productId: pId,
+            attributeId: attrId,
+            sortOrder: ca.sortOrder ?? idx,
+          },
+        })
+
+        if (ca.attributeValueIds && ca.attributeValueIds.length > 0) {
+          await tx.productConfiguredAttributeValue.createMany({
+            data: ca.attributeValueIds.map((vId) => ({
+              configuredAttributeId: createdPca.id,
+              attributeValueId: BigInt(vId),
+            })),
+          })
+        }
+      }
+    })
+
+    return this.getProductConfiguredAttributes(companyId, input.productId)
   }
 
   /**

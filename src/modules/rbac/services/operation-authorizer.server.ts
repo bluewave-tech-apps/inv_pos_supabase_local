@@ -103,10 +103,16 @@ export async function authorizeOperation(
     effectiveTo: o.effectiveTo,
   }))
 
+  const isSuperAdmin =
+    assignments.some((a) => a.role.key === 'super_admin') ||
+    matchingRolePermissions.includes('*') ||
+    matchingRolePermissions.includes('system.super_admin')
+
   const evaluation = evaluateEffectivePermission({
     targetPermission: requiredPermission,
     roleGrantedPermissions: matchingRolePermissions,
     overrides: overrideEntities,
+    isSuperAdmin,
     context: { branchId, warehouseId },
   })
 

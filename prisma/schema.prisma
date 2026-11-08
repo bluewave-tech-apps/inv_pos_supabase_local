@@ -455,7 +455,8 @@ model UnitCategory {
   description String? @db.Text
   isActive    Boolean @default(true) @map("is_active")
 
-  units UnitOfMeasure[]
+  units             UnitOfMeasure[]
+  productAttributes ProductAttribute[]
 
   @@map("unit_categories")
 }
@@ -1217,8 +1218,9 @@ model Product {
   barcodes          ProductBarcode[]
   unitConversions   ProductUnitConversion[]
   approvalHistory   ProductApprovalHistory[]
-  orderItems        OrderItem[]
-  stockMovements    StockMovement[]
+  orderItems           OrderItem[]
+  stockMovements       StockMovement[]
+  configuredAttributes ProductConfiguredAttribute[]
 
   @@unique([companyId, productCode])
   @@unique([companyId, primarySku])
@@ -1263,21 +1265,25 @@ model ProductVariant {
 }
 
 model ProductAttribute {
-  id          BigInt               @id @default(autoincrement())
-  companyId   BigInt               @map("company_id")
-  code        String               @db.VarChar(40)
-  name        String               @db.VarChar(100)
-  nameAr      String?              @map("name_ar") @db.VarChar(100)
-  displayType AttributeDisplayType @default(BUTTON_GROUP) @map("display_type")
-  isActive    Boolean              @default(true) @map("is_active")
-  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id            BigInt               @id @default(autoincrement())
+  companyId     BigInt               @map("company_id")
+  code          String               @db.VarChar(40)
+  name          String               @db.VarChar(100)
+  nameAr        String?              @map("name_ar") @db.VarChar(100)
+  displayType   AttributeDisplayType @default(BUTTON_GROUP) @map("display_type")
+  uomCategoryId Int?                 @map("uom_category_id") @db.SmallInt
+  isActive      Boolean              @default(true) @map("is_active")
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  company       Company                        @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  values        ProductAttributeValue[]
-  variantValues ProductVariantAttributeValue[]
+  company              Company                         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  uomCategory          UnitCategory?                   @relation(fields: [uomCategoryId], references: [id], onDelete: SetNull)
+  values               ProductAttributeValue[]
+  variantValues        ProductVariantAttributeValue[]
+  configuredAttributes ProductConfiguredAttribute[]
 
   @@unique([companyId, code])
+  @@index([companyId, uomCategoryId])
   @@map("product_attributes")
 }
 
@@ -1292,8 +1298,9 @@ model ProductAttributeValue {
   isActive    Boolean  @default(true) @map("is_active")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  attribute     ProductAttribute               @relation(fields: [attributeId], references: [id], onDelete: Cascade)
-  variantValues ProductVariantAttributeValue[]
+  attribute        ProductAttribute                  @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+  variantValues    ProductVariantAttributeValue[]
+  configuredValues ProductConfiguredAttributeValue[]
 
   @@unique([attributeId, code])
   @@index([attributeId, sortOrder])
@@ -1312,6 +1319,35 @@ model ProductVariantAttributeValue {
   @@id([variantId, attributeId])
   @@index([attributeId, attributeValueId])
   @@map("product_variant_attribute_values")
+}
+
+model ProductConfiguredAttribute {
+  id          BigInt   @id @default(autoincrement())
+  productId   BigInt   @map("product_id")
+  attributeId BigInt   @map("attribute_id")
+  sortOrder   Int      @default(0) @map("sort_order") @db.SmallInt
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  product   Product                           @relation(fields: [productId], references: [id], onDelete: Cascade)
+  attribute ProductAttribute                 @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+  values    ProductConfiguredAttributeValue[]
+
+  @@unique([productId, attributeId])
+  @@index([productId])
+  @@map("product_configured_attributes")
+}
+
+model ProductConfiguredAttributeValue {
+  id                    BigInt @id @default(autoincrement())
+  configuredAttributeId BigInt @map("configured_attribute_id")
+  attributeValueId      BigInt @map("attribute_value_id")
+
+  configuredAttribute ProductConfiguredAttribute @relation(fields: [configuredAttributeId], references: [id], onDelete: Cascade)
+  attributeValue      ProductAttributeValue      @relation(fields: [attributeValueId], references: [id], onDelete: Cascade)
+
+  @@unique([configuredAttributeId, attributeValueId])
+  @@index([configuredAttributeId])
+  @@map("product_configured_attribute_values")
 }
 
 model ProductSkuHistory {

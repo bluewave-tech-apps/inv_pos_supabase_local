@@ -8,7 +8,7 @@ import {
 } from '../schemas/unit-conversion.schema'
 import { UnitConversionsService } from '../services/unit-conversions.service'
 import { getTenantContext } from './tenant-context.server'
-import type { ProductUnitConversionDto } from '../types/products.types'
+import type { ProductUnitConversionDto, UomOptionDto } from '../types/products.types'
 
 export const addUnitConversionServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => AddUnitConversionSchema.parse(data))
@@ -50,17 +50,24 @@ export const removeUnitConversionServerFn = createServerFn({ method: 'POST' })
   })
 
 export const listUomsServerFn = createServerFn({ method: 'GET' }).handler(
-  async (): Promise<{ id: string; code: string; name: string; symbol: string | null }[]> => {
+  async (): Promise<UomOptionDto[]> => {
     const uoms = await prisma.unitOfMeasure.findMany({
       where: { isActive: true },
-      select: { id: true, code: true, name: true, symbol: true },
-      orderBy: { name: 'asc' },
+      include: {
+        category: { select: { id: true, name: true } },
+      },
+      orderBy: [{ categoryId: 'asc' }, { isBaseUnit: 'desc' }, { name: 'asc' }],
     })
     return uoms.map((u) => ({
       id: u.id.toString(),
       code: u.code,
       name: u.name,
       symbol: u.symbol,
+      categoryId: u.categoryId,
+      categoryName: u.category?.name || 'General',
+      isBaseUnit: u.isBaseUnit,
+      decimalPlaces: u.decimalPlaces,
+      factorToBase: u.factorToBase.toString(),
     }))
   }
 )

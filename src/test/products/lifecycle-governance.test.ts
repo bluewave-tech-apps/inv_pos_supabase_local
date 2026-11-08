@@ -134,6 +134,15 @@ describe('Product Lifecycle Governance & Approval State Machine (User Story 2)',
         productId: product.id,
       })
     ).rejects.toThrow(AntiSelfApprovalError)
+
+    // Author with allowSelfApproval: true (e.g. holding products.approval.bypass_sod or super_admin) succeeds
+    const selfApproved = await LifecycleService.approveProduct(
+      testCompanyId,
+      authorEmployeeId,
+      { productId: product.id, notes: 'Self-approved with bypass_sod privilege' },
+      { allowSelfApproval: true }
+    )
+    expect(selfApproved.status).toBe('ACTIVE')
   })
 
   it('should permit approval by an authorized different employee', async () => {

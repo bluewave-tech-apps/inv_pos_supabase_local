@@ -32,6 +32,7 @@ export const CreateAttributeInputSchema = z.object({
   name: z.string().trim().min(2, 'Attribute name must be at least 2 characters').max(100),
   nameAr: z.string().trim().max(100).optional().nullable(),
   displayType: AttributeDisplayTypeEnum.default('BUTTON_GROUP'),
+  uomCategoryId: z.number().int().optional().nullable(),
   values: z
     .array(CreateAttributeValueInputSchema)
     .min(1, 'At least one attribute value is required'),
@@ -43,10 +44,28 @@ export const UpdateAttributeInputSchema = z.object({
   name: z.string().trim().min(2).max(100).optional(),
   nameAr: z.string().trim().max(100).optional().nullable(),
   displayType: AttributeDisplayTypeEnum.optional(),
+  uomCategoryId: z.number().int().optional().nullable(),
   isActive: z.boolean().optional(),
   values: z.array(CreateAttributeValueInputSchema).optional(),
 })
 export type UpdateAttributeInput = z.infer<typeof UpdateAttributeInputSchema>
+
+export const DeleteAttributeInputSchema = z.object({
+  id: z.string().regex(/^\d+$/, 'Invalid attribute ID'),
+})
+export type DeleteAttributeInput = z.infer<typeof DeleteAttributeInputSchema>
+
+export const ConfigureProductAttributesSchema = z.object({
+  productId: z.string().regex(/^\d+$/),
+  configuredAttributes: z.array(
+    z.object({
+      attributeId: z.string().regex(/^\d+$/),
+      sortOrder: z.number().int().default(0),
+      attributeValueIds: z.array(z.string().regex(/^\d+$/)),
+    })
+  ),
+})
+export type ConfigureProductAttributes = z.infer<typeof ConfigureProductAttributesSchema>
 
 export const GenerateMatrixInputSchema = z.object({
   productId: z.string().regex(/^\d+$/, 'Invalid product ID'),

@@ -1,5 +1,5 @@
-import React, { useState } from 'react'
-import { Sparkles, AlertCircle } from 'lucide-react'
+import React, { useState, useEffect, useMemo } from 'react'
+import { Sparkles, AlertCircle, Plus, Layers, Package, Check, X } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -10,8 +10,11 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Combobox, type ComboboxOption } from '@/components/ui/combobox'
 import {
   useAttributes,
+  useProductConfiguredAttributes,
+  useConfigureProductAttributes,
   useGenerateMatrixPreview,
   useBulkCreateVariants,
 } from '../hooks/useProductVariants'
@@ -40,13 +43,40 @@ export function VariantMatrixGenerator({
   onOpenChange,
   onVariantsCreated,
 }: VariantMatrixGeneratorProps) {
-  const { data: attributes = [] } = useAttributes()
+  const { data: allAttributes = [] } = useAttributes()
+  const {
+    data: configuredAttributes = [],
+    isLoading: isConfiguredLoading,
+    refetch: refetchConfigured,
+  } = useProductConfiguredAttributes(productId)
+  const configureMutation = useConfigureProductAttributes()
   const generatePreviewMutation = useGenerateMatrixPreview()
   const bulkCreateMutation = useBulkCreateVariants()
 
   const [selectedValueIds, setSelectedValueIds] = useState<Set<string>>(new Set())
   const [combinations, setCombinations] = useState<EditableCombination[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [selectedAttrToAdd, setSelectedAttrToAdd] = useState('')
+
+  // Pre-select configured values when modal opens or configured attributes load
+  useEffect(() => {
+    if (open && configuredAttributes.length > 0) {
+      const next = new Set<string>()
+      configuredAttributes.forEach((ca) => {
+        ca.values.forEach((v) => next.add(v.id))
+      })
+      setSelectedValueIds(next)
+    }
+  }, [open, configuredAttributes])
+
+  // Reset combinations when dialog opens/closes
+  useEffect(() => {
+    if (!open) {
+      setCombinations([])
+      setError(null)
+      setSelectedAttrToAdd('')
+    }
+  }, [open])
 
   const handleToggleValue = (valueId: string) => {
     const next = new Set(selectedValueIds)
@@ -56,6 +86,77 @@ export function VariantMatrixGenerator({
       next.add(valueId)
     }
     setSelectedValueIds(next)
+  }
+
+  // Active attributes displayed for this product
+  // If product has configured attributes, display those; otherwise display all attributes so user can attach them
+  const displayedAttributes = useMemo(() => {
+    if (configuredAttributes.length > 0) {
+      return configuredAttributes.map((ca) => ({
+        id: ca.attributeId,
+        code: ca.attributeCode,
+        name: ca.attributeName,
+        displayType: ca.displayType,
+        uomCategoryId: ca.uomCategoryId,
+        values: ca.values,
+      }))
+    }
+    return allAttributes.map((a) => ({
+      id: a.id,
+      code: a.code,
+      name: a.name,
+      displayType: a.displayType,
+      uomCategoryId: a.uomCategoryId,
+      values: a.values,
+    }))
+  }, [configuredAttributes, allAttributes])
+
+  // Remaining attributes that can be attached to this product
+  const remainingAttrOptions: ComboboxOption[] = useMemo(() => {
+    const currentAttrIds = new Set(displayedAttributes.map((a) => a.id))
+    return allAttributes
+      .filter((a) => !currentAttrIds.has(a.id))
+      .map((a) => ({
+        value: a.id,
+        label: a.name,
+        subLabel: `${a.code} • ${a.displayType}`,
+        keywords: [a.name, a.code],
+      }))
+  }, [allAttributes, displayedAttributes])
+
+  const handleAttachDimension = async (attrId: string) => {
+    if (!attrId) return
+    const attr = allAttributes.find((a) => a.id === attrId)
+    if (!attr) return
+
+    try {
+      // Build updated list
+      const currentConfig = configuredAttributes.map((ca, idx) => ({
+        attributeId: ca.attributeId,
+        sortOrder: idx,
+        attributeValueIds: ca.values.map((v) => v.id),
+      }))
+
+      currentConfig.push({
+        attributeId: attr.id,
+        sortOrder: currentConfig.length,
+        attributeValueIds: attr.values.map((v) => v.id),
+      })
+
+      await configureMutation.mutateAsync({
+        productId,
+        configuredAttributes: currentConfig,
+      })
+
+      // Select all new values
+      const next = new Set(selectedValueIds)
+      attr.values.forEach((v) => next.add(v.id))
+      setSelectedValueIds(next)
+      setSelectedAttrToAdd('')
+      refetchConfigured()
+    } catch (err: any) {
+      setError(err?.message || 'Failed to attach dimension to product')
+    }
   }
 
   const handleGeneratePreview = async () => {
@@ -129,9 +230,26 @@ export function VariantMatrixGenerator({
             Cartesian Variant Matrix Generator
           </DialogTitle>
           <DialogDescription>
-            Select attribute values to generate full permutation matrices with automatic SKU suggestion.
+            Generate permutation matrices for this product based on its configured attribute specifications.
           </DialogDescription>
         </DialogHeader>
+
+        {/* Product Context Banner */}
+        <div className="flex flex-wrap items-center gap-4 text-xs bg-muted/40 p-3 rounded-lg border">
+          <div className="flex items-center gap-1.5 font-medium">
+            <Package className="h-4 w-4 text-primary" />
+            <span>Product:</span>
+            <span className="font-semibold text-foreground">{productName}</span>
+          </div>
+          <div>
+            <span className="text-muted-foreground">Code: </span>
+            <code className="font-mono font-semibold text-foreground">{productCode}</code>
+          </div>
+          <div>
+            <span className="text-muted-foreground">Primary SKU: </span>
+            <code className="font-mono font-semibold text-foreground">{primarySku}</code>
+          </div>
+        </div>
 
         {error && (
           <div className="flex items-center gap-2 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
@@ -141,29 +259,41 @@ export function VariantMatrixGenerator({
         )}
 
         {/* Step 1: Attribute Value Selector */}
-        <div className="space-y-4 rounded-lg border bg-muted/30 p-4">
-          <div className="flex items-center justify-between">
-            <h4 className="text-sm font-semibold text-foreground">
-              Step 1: Choose Attribute Values
-            </h4>
-            <span className="text-xs text-muted-foreground">
+        <div className="space-y-4 rounded-lg border bg-muted/20 p-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h4 className="text-sm font-semibold text-foreground">
+                Step 1: Choose Attribute Values for {productName}
+              </h4>
+              <p className="text-xs text-muted-foreground">
+                {configuredAttributes.length > 0
+                  ? 'Showing dimensions configured for this product. Select values to permute:'
+                  : 'Select attributes from catalog to attach to this product:'}
+              </p>
+            </div>
+            <span className="text-xs font-medium text-muted-foreground">
               {selectedValueIds.size} value{selectedValueIds.size === 1 ? '' : 's'} selected
             </span>
           </div>
 
-          {attributes.length === 0 ? (
-            <div className="text-sm text-muted-foreground">
-              No attributes defined yet. Create attributes like Size or Color first in the Attribute Catalog.
+          {displayedAttributes.length === 0 ? (
+            <div className="rounded border border-dashed p-6 text-center text-xs text-muted-foreground">
+              No attributes found in catalog. Create dimensions like Size or Color first in the Attribute Catalog.
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {attributes.map((attr) => (
-                <div key={attr.id} className="rounded-md border bg-background p-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {displayedAttributes.map((attr) => (
+                <div key={attr.id} className="rounded-md border bg-background p-3 shadow-2xs">
                   <div className="mb-2 flex items-center justify-between">
-                    <span className="text-sm font-medium">{attr.name}</span>
-                    <span className="text-xs font-mono text-muted-foreground">({attr.code})</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-semibold">{attr.name}</span>
+                      <span className="text-[11px] font-mono text-muted-foreground">({attr.code})</span>
+                    </div>
+                    <span className="text-[10px] text-muted-foreground rounded bg-muted px-1.5 py-0.5">
+                      {attr.displayType}
+                    </span>
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-1.5">
                     {attr.values.map((val) => {
                       const isSelected = selectedValueIds.has(val.id)
                       return (
@@ -171,7 +301,7 @@ export function VariantMatrixGenerator({
                           key={val.id}
                           type="button"
                           onClick={() => handleToggleValue(val.id)}
-                          className={`flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs transition-colors ${
+                          className={`flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs transition-colors ${
                             isSelected
                               ? 'border-primary bg-primary text-primary-foreground font-medium'
                               : 'border-border bg-card hover:bg-muted text-card-foreground'
@@ -179,7 +309,7 @@ export function VariantMatrixGenerator({
                         >
                           {val.colorHex && (
                             <span
-                              className="h-2.5 w-2.5 rounded-full border border-black/20"
+                              className="h-2 w-2 rounded-full border border-black/20"
                               style={{ backgroundColor: val.colorHex }}
                             />
                           )}
@@ -193,6 +323,38 @@ export function VariantMatrixGenerator({
             </div>
           )}
 
+          {/* Attach Another Dimension on the fly */}
+          {remainingAttrOptions.length > 0 && (
+            <div className="flex flex-col sm:flex-row items-center gap-2 pt-2 border-t text-xs">
+              <span className="text-muted-foreground whitespace-nowrap">
+                Attach another dimension:
+              </span>
+              <div className="flex-1 w-full max-w-sm">
+                <Combobox
+                  options={remainingAttrOptions}
+                  value={selectedAttrToAdd}
+                  onChange={(val) => {
+                    setSelectedAttrToAdd(val)
+                    if (val) handleAttachDimension(val)
+                  }}
+                  placeholder="Select dimension to add..."
+                  searchPlaceholder="Search catalog..."
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!selectedAttrToAdd || configureMutation.isPending}
+                onClick={() => handleAttachDimension(selectedAttrToAdd)}
+                className="h-9 text-xs gap-1"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Attach
+              </Button>
+            </div>
+          )}
+
           <div className="flex justify-end pt-2">
             <Button
               type="button"
@@ -200,7 +362,7 @@ export function VariantMatrixGenerator({
               disabled={selectedValueIds.size === 0 || generatePreviewMutation.isPending}
             >
               <Sparkles className="mr-1.5 h-4 w-4" />
-              {generatePreviewMutation.isPending ? 'Calculating...' : 'Generate Matrix Combinations'}
+              {generatePreviewMutation.isPending ? 'Calculating Permutations...' : 'Generate Matrix Combinations'}
             </Button>
           </div>
         </div>

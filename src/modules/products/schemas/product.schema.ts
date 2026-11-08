@@ -40,6 +40,15 @@ export const CreateProductInputSchema = z.object({
   primarySku: z.string().min(2).max(50),
   imageUrl: z.string().url().max(500).or(z.literal('')).optional().nullable(),
   galleryUrls: z.array(z.string().url().max(500)).optional().default([]),
+  configuredAttributes: z
+    .array(
+      z.object({
+        attributeId: z.string().regex(/^\d+$/),
+        sortOrder: z.number().int().default(0),
+        attributeValueIds: z.array(z.string().regex(/^\d+$/)),
+      })
+    )
+    .optional(),
 })
 
 export type CreateProductInput = z.input<typeof CreateProductInputSchema>

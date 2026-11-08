@@ -185,6 +185,62 @@ export class ProductsService {
         },
       })
 
+      // Insert configured attributes if provided
+      if (input.configuredAttributes && input.configuredAttributes.length > 0) {
+        for (const [idx, ca] of input.configuredAttributes.entries()) {
+          const createdPca = await tx.productConfiguredAttribute.create({
+            data: {
+              productId: product.id,
+              attributeId: BigInt(ca.attributeId),
+              sortOrder: ca.sortOrder ?? idx,
+            },
+          })
+          if (ca.attributeValueIds && ca.attributeValueIds.length > 0) {
+            await tx.productConfiguredAttributeValue.createMany({
+              data: ca.attributeValueIds.map((vId) => ({
+                configuredAttributeId: createdPca.id,
+                attributeValueId: BigInt(vId),
+              })),
+            })
+          }
+        }
+
+        return tx.product.findUniqueOrThrow({
+          where: { id: product.id },
+          include: {
+            category: { select: { name: true } },
+            brand: { select: { name: true } },
+            baseUom: { select: { name: true, code: true } },
+            defaultTax: {
+              include: {
+                taxRates: {
+                  where: { effectiveFrom: { lte: new Date() } },
+                  orderBy: { effectiveFrom: 'desc' },
+                  take: 1,
+                },
+              },
+            },
+            storageCondition: { select: { name: true } },
+            createdByEmployee: { select: { firstName: true, lastName: true } },
+            configuredAttributes: {
+              orderBy: { sortOrder: 'asc' },
+              include: {
+                attribute: {
+                  include: {
+                    uomCategory: { select: { id: true, name: true } },
+                  },
+                },
+                values: {
+                  include: {
+                    attributeValue: true,
+                  },
+                },
+              },
+            },
+          },
+        })
+      }
+
       return product
     })
 
@@ -245,6 +301,29 @@ export class ProductsService {
         })
       }
 
+      if (input.configuredAttributes !== undefined) {
+        await tx.productConfiguredAttribute.deleteMany({
+          where: { productId },
+        })
+        for (const [idx, ca] of input.configuredAttributes.entries()) {
+          const createdPca = await tx.productConfiguredAttribute.create({
+            data: {
+              productId,
+              attributeId: BigInt(ca.attributeId),
+              sortOrder: ca.sortOrder ?? idx,
+            },
+          })
+          if (ca.attributeValueIds && ca.attributeValueIds.length > 0) {
+            await tx.productConfiguredAttributeValue.createMany({
+              data: ca.attributeValueIds.map((vId) => ({
+                configuredAttributeId: createdPca.id,
+                attributeValueId: BigInt(vId),
+              })),
+            })
+          }
+        }
+      }
+
       return tx.product.update({
         where: { id: productId },
         data: {
@@ -286,6 +365,21 @@ export class ProductsService {
           },
           storageCondition: { select: { name: true } },
           createdByEmployee: { select: { firstName: true, lastName: true } },
+          configuredAttributes: {
+            orderBy: { sortOrder: 'asc' },
+            include: {
+              attribute: {
+                include: {
+                  uomCategory: { select: { id: true, name: true } },
+                },
+              },
+              values: {
+                include: {
+                  attributeValue: true,
+                },
+              },
+            },
+          },
           _count: {
             select: { variants: { where: { deletedAt: null } } },
           },
@@ -317,6 +411,21 @@ export class ProductsService {
         },
         storageCondition: { select: { name: true } },
         createdByEmployee: { select: { firstName: true, lastName: true } },
+        configuredAttributes: {
+          orderBy: { sortOrder: 'asc' },
+          include: {
+            attribute: {
+              include: {
+                uomCategory: { select: { id: true, name: true } },
+              },
+            },
+            values: {
+              include: {
+                attributeValue: true,
+              },
+            },
+          },
+        },
         _count: {
           select: { variants: { where: { deletedAt: null } } },
         },
@@ -467,6 +576,29 @@ export class ProductsService {
         ? `${product.createdByEmployee.firstName} ${product.createdByEmployee.lastName}`
         : null,
       updatedByEmployeeId: product.updatedByEmployeeId?.toString() || null,
+      configuredAttributes: product.configuredAttributes
+        ? product.configuredAttributes.map((pca: any) => ({
+            id: pca.id.toString(),
+            productId: pca.productId.toString(),
+            attributeId: pca.attributeId.toString(),
+            attributeCode: pca.attribute.code,
+            attributeName: pca.attribute.name,
+            attributeNameAr: pca.attribute.nameAr,
+            displayType: pca.attribute.displayType,
+            uomCategoryId: pca.attribute.uomCategoryId,
+            sortOrder: pca.sortOrder,
+            values: pca.values.map((v: any) => ({
+              id: v.attributeValue.id.toString(),
+              attributeId: v.attributeValue.attributeId.toString(),
+              code: v.attributeValue.code,
+              value: v.attributeValue.value,
+              valueAr: v.attributeValue.valueAr,
+              colorHex: v.attributeValue.colorHex,
+              sortOrder: v.attributeValue.sortOrder,
+              isActive: v.attributeValue.isActive,
+            })),
+          }))
+        : [],
       variantCount,
       createdAt: product.createdAt.toISOString(),
       updatedAt: product.updatedAt.toISOString(),

@@ -1,7 +1,8 @@
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import { Scale, Plus, Trash2, ArrowRight, Calculator, AlertCircle, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Combobox, type ComboboxOption } from '@/components/ui/combobox'
 import {
   useUnitConversions,
   useAddUnitConversion,
@@ -93,8 +94,32 @@ export function UnitConversionTable({
     }
   }
 
-  const availablePackagingUoms = allUoms.filter((u) => u.id !== baseUomId)
-  const selectedUomName = allUoms.find((u) => u.id === fromUomId)?.name || 'Packaging Unit'
+  const availablePackagingUoms = useMemo(
+    () => allUoms.filter((u) => u.id !== baseUomId),
+    [allUoms, baseUomId]
+  )
+
+  const uomComboboxOptions: ComboboxOption[] = useMemo(() => {
+    return availablePackagingUoms.map((u) => ({
+      value: u.id,
+      label: `${u.name} (${u.symbol || u.code})`,
+      subLabel: `${u.categoryName} • Code: ${u.code}`,
+      badge: u.categoryName,
+      keywords: [u.name, u.code, u.symbol || '', u.categoryName],
+    }))
+  }, [availablePackagingUoms])
+
+  const calcUomOptions: ComboboxOption[] = useMemo(() => {
+    return conversions.map((c) => ({
+      value: c.fromUomId,
+      label: `${c.fromUomName} (${c.fromUomCode})`,
+      subLabel: `1 ${c.fromUomCode} = ${c.conversionFactor} ${baseUomName}`,
+      keywords: [c.fromUomName, c.fromUomCode],
+    }))
+  }, [conversions, baseUomName])
+
+  const selectedUomName =
+    allUoms.find((u) => u.id === fromUomId)?.name || 'Packaging Unit'
 
   return (
     <div className="rounded-lg border bg-card p-5 space-y-4">
@@ -138,20 +163,17 @@ export function UnitConversionTable({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground">Packaging Unit (From) *</label>
-              <select
+              <label className="text-xs font-semibold text-muted-foreground">
+                Packaging Unit (From) *
+              </label>
+              <Combobox
+                options={uomComboboxOptions}
                 value={fromUomId}
-                onChange={(e) => setFromUomId(e.target.value)}
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
-                required
-              >
-                <option value="">Select packaging unit...</option>
-                {availablePackagingUoms.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name} ({u.code})
-                  </option>
-                ))}
-              </select>
+                onChange={setFromUomId}
+                placeholder="Search packaging unit..."
+                searchPlaceholder="Search by name, code, or category..."
+                emptyText="No packaging units available."
+              />
             </div>
 
             <div className="space-y-1">
@@ -162,7 +184,7 @@ export function UnitConversionTable({
                 placeholder="e.g. 24 or 12.5"
                 value={factor}
                 onChange={(e) => setFactor(e.target.value)}
-                className="text-xs font-mono"
+                className="text-xs font-mono h-9"
                 required
               />
             </div>
@@ -181,7 +203,7 @@ export function UnitConversionTable({
             <Button type="button" variant="outline" size="sm" onClick={handleResetForm}>
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={addConversionMutation.isPending}>
+            <Button type="submit" size="sm" disabled={addConversionMutation.isPending || !fromUomId || !factor}>
               {addConversionMutation.isPending ? 'Saving...' : 'Save Conversion Rule'}
             </Button>
           </div>
@@ -255,20 +277,18 @@ export function UnitConversionTable({
               placeholder="Quantity (e.g. 10.5)"
               value={calcQty}
               onChange={(e) => setCalcQty(e.target.value)}
-              className="font-mono text-xs max-w-[140px]"
+              className="font-mono text-xs max-w-[140px] h-9"
             />
-            <select
-              value={calcUomId}
-              onChange={(e) => setCalcUomId(e.target.value)}
-              className="flex h-9 rounded-md border border-input bg-background px-3 py-1 text-xs shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <option value="">Select packaging unit...</option>
-              {conversions.map((c) => (
-                <option key={c.fromUomId} value={c.fromUomId}>
-                  {c.fromUomName}
-                </option>
-              ))}
-            </select>
+            <div className="w-full sm:w-64">
+              <Combobox
+                options={calcUomOptions}
+                value={calcUomId}
+                onChange={setCalcUomId}
+                placeholder="Select packaging unit..."
+                searchPlaceholder="Search configured unit..."
+                emptyText="No packaging unit configured."
+              />
+            </div>
             <Button
               type="button"
               variant="outline"
