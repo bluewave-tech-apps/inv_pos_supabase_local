@@ -92,12 +92,26 @@ export class PurchaseOrderService {
       throw new Error('Selected warehouse does not belong to the selected branch.');
     }
 
-    // Verify supplier exists and is active
+    // Verify supplier exists and is active in vendor lifecycle
     const supplier = await prisma.supplier.findFirst({
-      where: { id: supplierId, companyId, isActive: true },
+      where: { id: supplierId, companyId },
     });
     if (!supplier) {
-      throw new Error('Selected supplier does not exist or is inactive.');
+      throw new Error('Selected supplier does not exist.');
+    }
+
+    if (supplier.status === 'SUSPENDED') {
+      throw new Error('Supplier is suspended. Creation of new purchase orders is prohibited.');
+    }
+
+    if (supplier.status === 'BLOCKED') {
+      throw new Error('Supplier is blocked. Commercial procurement is strictly prohibited.');
+    }
+
+    if (supplier.status !== 'ACTIVE' || !supplier.isActive) {
+      throw new Error(
+        `Supplier is not in ACTIVE status (current: ${supplier.status}). Cannot issue purchase orders.`
+      );
     }
 
     // Calculate all line financials

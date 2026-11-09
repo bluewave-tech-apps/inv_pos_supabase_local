@@ -25,6 +25,7 @@ model Country {
   addresses        Address[]
   companies        Company[]
   taxJurisdictions TaxJurisdiction[]
+  supplierAddresses SupplierAddress[]
 
   @@map("countries")
 }
@@ -156,6 +157,7 @@ model Company {
   productApprovalHistory    ProductApprovalHistory[]
   inventoryItems            InventoryItem[]
   inventoryWarehouseSettings InventoryItemWarehouseSetting[]
+  supplierCategories        SupplierCategory[]
   suppliers                 Supplier[]
   purchaseOrders            PurchaseOrder[]
   purchaseReceipts          PurchaseReceipt[]
@@ -496,6 +498,7 @@ model UnitOfMeasure {
   conversionsFrom ProductUnitConversion[] @relation("ConversionFromUom")
   conversionsTo   ProductUnitConversion[] @relation("ConversionToUom")
   inventoryItems  InventoryItem[]         @relation("InventoryItemStockUom")
+  supplierProducts SupplierProduct[]
   supplierPricing SupplierProductPricing[]
   purchaseOrderLines PurchaseOrderLine[]
   purchaseReceiptLines PurchaseReceiptLine[]
@@ -523,6 +526,8 @@ model Currency {
   ratesTo                  CurrencyRate[] @relation("RatesTo")
   suppliers                Supplier[]
   supplierPricing          SupplierProductPricing[]
+  supplierBankAccounts     SupplierBankAccount[]
+  supplierProductPrices    SupplierProductPrice[]
   purchaseOrders           PurchaseOrder[]
   stores                   Store[]
 
@@ -746,6 +751,12 @@ model Employee {
   receiptInspections               PurchaseReceiptInspection[]
   receiptReversals                 PurchaseReceiptReversal[]
   priceVariances                   PurchasePriceVariance[]
+  supplierStatusChanges            SupplierStatusHistory[]  @relation("SupplierStatusChangedBy")
+  bankAccountsVerified             SupplierBankAccount[]    @relation("BankVerifiedBy")
+  pricesApproved                   SupplierProductPrice[]   @relation("PriceApprovedBy")
+  documentsVerified                SupplierDocument[]       @relation("DocVerifiedBy")
+  evaluationsEvaluated             SupplierEvaluation[]     @relation("EvaluationEvaluatedBy")
+  evaluationsApproved              SupplierEvaluation[]     @relation("EvaluationApprovedBy")
 
   @@index([status, primaryBranchId])
   @@map("employees")
@@ -1252,6 +1263,7 @@ model Product {
   stockMovements       StockMovement[]
   configuredAttributes ProductConfiguredAttribute[]
   supplierPricing      SupplierProductPricing[]
+  supplierProducts     SupplierProduct[]
   purchaseOrderLines   PurchaseOrderLine[]
   purchaseReceiptLines PurchaseReceiptLine[]
   reversalLines        PurchaseReceiptReversalLine[]
@@ -1293,6 +1305,7 @@ model ProductVariant {
   unitConversions ProductUnitConversion[]
   inventoryItems  InventoryItem[]
   supplierPricing SupplierProductPricing[]
+  supplierProducts SupplierProduct[]
   purchaseOrderLines PurchaseOrderLine[]
   purchaseReceiptLines PurchaseReceiptLine[]
   reversalLines   PurchaseReceiptReversalLine[]
@@ -2290,17 +2303,47 @@ enum OverReceivingPolicy {
   ALLOW_WITHIN_TOLERANCE
 }
 
+model SupplierCategory {
+  id          BigInt     @id @default(autoincrement())
+  companyId   BigInt     @map("company_id")
+  code        String     @db.VarChar(50)
+  name        String     @db.VarChar(150)
+  description String?    @db.Text
+  isActive    Boolean    @default(true) @map("is_active")
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company     Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  suppliers   Supplier[]
+
+  @@unique([companyId, code])
+  @@index([companyId, isActive])
+  @@map("supplier_categories")
+}
+
 model Supplier {
   id                 BigInt                   @id @default(autoincrement())
   companyId          BigInt                   @map("company_id")
   code               String                   @unique @db.VarChar(50)
   name               String                   @db.VarChar(255)
   legalName          String?                  @map("legal_name") @db.VarChar(255)
+  supplierType       String                   @default("COMPANY") @map("supplier_type") @db.VarChar(30)
+  categoryId         BigInt?                  @map("category_id")
   taxNumber          String?                  @map("tax_number") @db.VarChar(100)
   commercialRegister String?                  @map("commercial_register") @db.VarChar(100)
   currencyId         Int?                     @map("currency_id") @db.SmallInt
+  paymentMode        String                   @default("CREDIT") @map("payment_mode") @db.VarChar(20)
   paymentTerms       String?                  @map("payment_terms") @db.VarChar(100)
   creditLimit        Decimal                  @default(0.0000) @map("credit_limit") @db.Decimal(18, 4)
+  creditPeriodDays   Int                      @default(30) @map("credit_period_days")
+  creditRating       String?                  @map("credit_rating") @db.VarChar(20)
+  status             String                   @default("DRAFT") @map("status") @db.VarChar(30)
+  complianceStatus   String                   @default("PENDING") @map("compliance_status") @db.VarChar(30)
+  evaluationScore    Decimal?                 @map("evaluation_score") @db.Decimal(5, 2)
+  evaluationGrade    String?                  @map("evaluation_grade") @db.VarChar(5)
+  website            String?                  @map("website") @db.VarChar(255)
+  email              String?                  @map("email") @db.VarChar(150)
+  phone              String?                  @map("phone") @db.VarChar(50)
   rating             Int?                     @default(5)
   isActive           Boolean                  @default(true) @map("is_active")
   notes              String?                  @db.Text
@@ -2308,8 +2351,15 @@ model Supplier {
   updatedAt          DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   company            Company                  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  category           SupplierCategory?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   currency           Currency?                @relation(fields: [currencyId], references: [id], onDelete: SetNull)
   contacts           SupplierContact[]
+  addresses          SupplierAddress[]
+  bankAccounts       SupplierBankAccount[]
+  statusHistory      SupplierStatusHistory[]
+  supplierProducts   SupplierProduct[]
+  documents          SupplierDocument[]
+  evaluations        SupplierEvaluation[]
   pricingList        SupplierProductPricing[]
   purchaseOrders     PurchaseOrder[]
   purchaseReceipts   PurchaseReceipt[]
@@ -2318,8 +2368,27 @@ model Supplier {
   reorderPolicies    InventoryReorderPolicy[]
 
   @@index([companyId, isActive])
+  @@index([companyId, status])
+  @@index([companyId, categoryId])
+  @@index([companyId, complianceStatus])
   @@index([name])
   @@map("suppliers")
+}
+
+model SupplierStatusHistory {
+  id                  BigInt   @id @default(autoincrement())
+  supplierId          BigInt   @map("supplier_id")
+  fromStatus          String   @map("from_status") @db.VarChar(30)
+  toStatus            String   @map("to_status") @db.VarChar(30)
+  reason              String   @db.Text
+  changedByEmployeeId BigInt   @map("changed_by_employee_id")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  supplier            Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  changedByEmployee   Employee @relation("SupplierStatusChangedBy", fields: [changedByEmployeeId], references: [id], onDelete: Restrict)
+
+  @@index([supplierId, createdAt])
+  @@map("supplier_status_history")
 }
 
 model SupplierContact {
@@ -2327,10 +2396,12 @@ model SupplierContact {
   supplierId BigInt   @map("supplier_id")
   name       String   @db.VarChar(150)
   title      String?  @db.VarChar(100)
+  department String?  @db.VarChar(100)
   email      String?  @db.VarChar(150)
   phone      String?  @db.VarChar(50)
   mobile     String?  @db.VarChar(50)
   isPrimary  Boolean  @default(false) @map("is_primary")
+  isActive   Boolean  @default(true) @map("is_active")
   notes      String?  @db.Text
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -2339,6 +2410,209 @@ model SupplierContact {
 
   @@index([supplierId, isPrimary])
   @@map("supplier_contacts")
+}
+
+model SupplierAddress {
+  id           BigInt   @id @default(autoincrement())
+  supplierId   BigInt   @map("supplier_id")
+  type         String   @db.VarChar(30)
+  addressLine1 String   @map("address_line_1") @db.VarChar(255)
+  addressLine2 String?  @map("address_line_2") @db.VarChar(255)
+  city         String   @db.VarChar(100)
+  stateRegion  String?  @map("state_region") @db.VarChar(100)
+  postalCode   String?  @map("postal_code") @db.VarChar(30)
+  countryId    Int      @map("country_id") @db.SmallInt
+  isDefault    Boolean  @default(false) @map("is_default")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  supplier     Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  country      Country  @relation(fields: [countryId], references: [id], onDelete: Restrict)
+
+  @@index([supplierId, type, isDefault])
+  @@map("supplier_addresses")
+}
+
+model SupplierBankAccount {
+  id                     BigInt    @id @default(autoincrement())
+  supplierId             BigInt    @map("supplier_id")
+  bankName               String    @map("bank_name") @db.VarChar(150)
+  accountHolder          String    @map("account_holder") @db.VarChar(150)
+  accountNumberEncrypted String    @map("account_number_encrypted") @db.Text
+  accountNumberMasked    String    @map("account_number_masked") @db.VarChar(50)
+  ibanEncrypted          String?   @map("iban_encrypted") @db.Text
+  ibanMasked             String?   @map("iban_masked") @db.VarChar(50)
+  swiftBic               String?   @map("swift_bic") @db.VarChar(20)
+  branchCode             String?   @map("branch_code") @db.VarChar(50)
+  currencyId             Int?      @map("currency_id") @db.SmallInt
+  isPrimary              Boolean   @default(false) @map("is_primary")
+  verificationStatus     String    @default("PENDING") @map("verification_status") @db.VarChar(30)
+  verifiedByEmployeeId   BigInt?   @map("verified_by_employee_id")
+  verifiedAt             DateTime? @map("verified_at") @db.Timestamptz(6)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  supplier               Supplier  @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  currency               Currency? @relation(fields: [currencyId], references: [id], onDelete: SetNull)
+  verifiedByEmployee     Employee? @relation("BankVerifiedBy", fields: [verifiedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([supplierId, isPrimary])
+  @@index([supplierId, verificationStatus])
+  @@map("supplier_bank_accounts")
+}
+
+model SupplierProduct {
+  id               BigInt                 @id @default(autoincrement())
+  supplierId       BigInt                 @map("supplier_id")
+  productId        BigInt                 @map("product_id")
+  variantId        BigInt?                @map("variant_id")
+  supplierSku      String?                @map("supplier_sku") @db.VarChar(100)
+  supplierBarcode  String?                @map("supplier_barcode") @db.VarChar(100)
+  purchaseUomId    BigInt                 @map("purchase_uom_id")
+  minOrderQuantity Decimal                @default(1.0000) @map("min_order_quantity") @db.Decimal(18, 4)
+  leadTimeDays     Int                    @default(7) @map("lead_time_days")
+  isPreferred      Boolean                @default(false) @map("is_preferred")
+  isActive         Boolean                @default(true) @map("is_active")
+  notes            String?                @db.Text
+  createdAt        DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  supplier         Supplier               @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  product          Product                @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variant          ProductVariant?        @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  purchaseUom      UnitOfMeasure          @relation(fields: [purchaseUomId], references: [id], onDelete: Restrict)
+  prices           SupplierProductPrice[]
+
+  @@unique([supplierId, productId, variantId])
+  @@index([productId, isPreferred])
+  @@index([supplierId, isActive])
+  @@map("supplier_products")
+}
+
+model SupplierProductPrice {
+  id                   BigInt               @id @default(autoincrement())
+  supplierProductId    BigInt               @map("supplier_product_id")
+  currencyId           Int                  @map("currency_id") @db.SmallInt
+  effectiveFrom        DateTime             @map("effective_from") @db.Timestamptz(6)
+  effectiveTo          DateTime?            @map("effective_to") @db.Timestamptz(6)
+  status               String               @default("DRAFT") @map("status") @db.VarChar(30)
+  approvedByEmployeeId BigInt?              @map("approved_by_employee_id")
+  approvedAt           DateTime?            @map("approved_at") @db.Timestamptz(6)
+  isActive             Boolean              @default(true) @map("is_active")
+  createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  supplierProduct      SupplierProduct      @relation(fields: [supplierProductId], references: [id], onDelete: Cascade)
+  currency             Currency             @relation(fields: [currencyId], references: [id], onDelete: Restrict)
+  approvedByEmployee   Employee?            @relation("PriceApprovedBy", fields: [approvedByEmployeeId], references: [id], onDelete: SetNull)
+  priceBreaks          SupplierPriceBreak[]
+
+  @@index([supplierProductId, effectiveFrom, effectiveTo, isActive])
+  @@map("supplier_product_prices")
+}
+
+model SupplierPriceBreak {
+  id          BigInt               @id @default(autoincrement())
+  priceId     BigInt               @map("price_id")
+  minQuantity Decimal              @map("min_quantity") @db.Decimal(18, 4)
+  maxQuantity Decimal?             @map("max_quantity") @db.Decimal(18, 4)
+  unitPrice   Decimal              @map("unit_price") @db.Decimal(18, 4)
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  price       SupplierProductPrice @relation(fields: [priceId], references: [id], onDelete: Cascade)
+
+  @@index([priceId, minQuantity])
+  @@map("supplier_price_breaks")
+}
+
+model SupplierDocument {
+  id                   BigInt                  @id @default(autoincrement())
+  supplierId           BigInt                  @map("supplier_id")
+  documentType         String                  @map("document_type") @db.VarChar(50)
+  documentNumber       String?                 @map("document_number") @db.VarChar(100)
+  fileKey              String                  @map("file_key") @db.VarChar(255)
+  fileName             String                  @map("file_name") @db.VarChar(255)
+  mimeType             String                  @map("mime_type") @db.VarChar(100)
+  fileSizeBytes        Int                     @map("file_size_bytes")
+  issueDate            DateTime?               @map("issue_date") @db.Date
+  expirationDate       DateTime?               @map("expiration_date") @db.Date
+  isMandatory          Boolean                 @default(false) @map("is_mandatory")
+  verificationStatus   String                  @default("PENDING") @map("verification_status") @db.VarChar(30)
+  verifiedByEmployeeId BigInt?                 @map("verified_by_employee_id")
+  verifiedAt           DateTime?               @map("verified_at") @db.Timestamptz(6)
+  rejectionReason      String?                 @map("rejection_reason") @db.Text
+  notes                String?                 @db.Text
+  createdAt            DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  supplier             Supplier                @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  verifiedByEmployee   Employee?               @relation("DocVerifiedBy", fields: [verifiedByEmployeeId], references: [id], onDelete: SetNull)
+  alerts               SupplierDocumentAlert[]
+
+  @@index([supplierId, documentType])
+  @@index([expirationDate, verificationStatus])
+  @@map("supplier_documents")
+}
+
+model SupplierDocumentAlert {
+  id           BigInt           @id @default(autoincrement())
+  documentId   BigInt           @map("document_id")
+  alertType    String           @map("alert_type") @db.VarChar(30)
+  targetDate   DateTime         @map("target_date") @db.Date
+  sentAt       DateTime?        @map("sent_at") @db.Timestamptz(6)
+  status       String           @default("PENDING") @map("status") @db.VarChar(20)
+  errorDetails String?          @map("error_details") @db.Text
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  document     SupplierDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, alertType])
+  @@index([targetDate, status])
+  @@map("supplier_document_alerts")
+}
+
+model SupplierEvaluation {
+  id                   BigInt                   @id @default(autoincrement())
+  supplierId           BigInt                   @map("supplier_id")
+  periodStart          DateTime                 @map("period_start") @db.Date
+  periodEnd            DateTime                 @map("period_end") @db.Date
+  evaluationType       String                   @default("AUTOMATED") @map("evaluation_type") @db.VarChar(30)
+  overallScore         Decimal                  @map("overall_score") @db.Decimal(5, 2)
+  grade                String                   @db.VarChar(5)
+  status               String                   @default("DRAFT") @map("status") @db.VarChar(30)
+  evaluatorEmployeeId  BigInt?                  @map("evaluator_employee_id")
+  approvedByEmployeeId BigInt?                  @map("approved_by_employee_id")
+  notes                String?                  @db.Text
+  completedAt          DateTime?                @map("completed_at") @db.Timestamptz(6)
+  createdAt            DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  supplier             Supplier                 @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  evaluatorEmployee    Employee?                @relation("EvaluationEvaluatedBy", fields: [evaluatorEmployeeId], references: [id], onDelete: SetNull)
+  approvedByEmployee   Employee?                @relation("EvaluationApprovedBy", fields: [approvedByEmployeeId], references: [id], onDelete: SetNull)
+  items                SupplierEvaluationItem[]
+
+  @@index([supplierId, periodStart, periodEnd])
+  @@index([overallScore, grade])
+  @@map("supplier_evaluations")
+}
+
+model SupplierEvaluationItem {
+  id             BigInt             @id @default(autoincrement())
+  evaluationId   BigInt             @map("evaluation_id")
+  criterionName  String             @map("criterion_name") @db.VarChar(100)
+  category       String             @db.VarChar(50)
+  weightPercent  Decimal            @map("weight_percent") @db.Decimal(5, 2)
+  targetScore    Decimal            @default(100.00) @map("target_score") @db.Decimal(5, 2)
+  actualScore    Decimal            @map("actual_score") @db.Decimal(5, 2)
+  weightedScore  Decimal            @map("weighted_score") @db.Decimal(5, 2)
+  commentary     String?            @db.Text
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  evaluation     SupplierEvaluation @relation(fields: [evaluationId], references: [id], onDelete: Cascade)
+
+  @@index([evaluationId, category])
+  @@map("supplier_evaluation_items")
 }
 
 model SupplierProductPricing {

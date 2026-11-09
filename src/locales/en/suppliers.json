@@ -1,0 +1,72 @@
+{
+  "title": "Supplier Management",
+  "subtitle": "Enterprise vendor registration, logistics compliance, tiered pricing, and performance scorecards",
+  "newSupplier": "Register Supplier",
+  "editSupplier": "Edit Supplier Profile",
+  "searchPlaceholder": "Search by supplier name, code, or tax number...",
+  "status": {
+    "draft": "Draft",
+    "pending_approval": "Pending Approval",
+    "active": "Active",
+    "inactive": "Inactive",
+    "suspended": "Suspended",
+    "blocked": "Blocked"
+  },
+  "tabs": {
+    "overview": "Overview",
+    "contacts": "Contacts",
+    "addresses": "Addresses",
+    "financials": "Financials & Banking",
+    "products": "Catalog & UOMs",
+    "pricing": "Tiered Pricing",
+    "documents": "Compliance Documents",
+    "evaluation": "Scorecards & Reviews",
+    "purchasing": "Purchasing & Dock History",
+    "audit": "Audit Trail"
+  },
+  "fields": {
+    "code": "Supplier Code",
+    "name": "Trade / Legal Name",
+    "legalName": "Official Registered Name",
+    "category": "Supplier Category",
+    "taxNumber": "Tax Identification / VAT",
+    "crNumber": "Commercial Registration (CR)",
+    "currency": "Default Currency",
+    "paymentTerms": "Payment Terms",
+    "paymentMode": "Payment Mode",
+    "creditLimit": "Credit Limit",
+    "creditPeriodDays": "Credit Period (Days)",
+    "leadTimeDays": "Standard Lead Time (Days)",
+    "rating": "Vendor Rating",
+    "notes": "Internal Notes"
+  },
+  "dialogs": {
+    "createTitle": "Register Enterprise Vendor",
+    "editTitle": "Edit Vendor Parameters",
+    "contactTitle": "Supplier Contact Representative",
+    "addressTitle": "Supplier Address & Operating Facility",
+    "bankTitle": "Supplier Banking Information",
+    "linkProductTitle": "Link Catalog Product",
+    "priceScheduleTitle": "Volume-Tiered Price Schedule",
+    "uploadDocTitle": "Upload Statutory Document",
+    "manualEvalTitle": "Structured Performance Evaluation"
+  },
+  "reports": {
+    "title": "Supplier Reports & Analytics",
+    "spendTitle": "Procurement Spend Analysis",
+    "complianceTitle": "Statutory Compliance Matrix",
+    "leaderboardTitle": "Supplier Performance Leaderboard",
+    "exportCsv": "Export CSV",
+    "exportLeaderboard": "Export Leaderboard",
+    "exportSpend": "Export Spend CSV"
+  },
+  "errors": {
+    "notFound": "Supplier record not found",
+    "duplicateCode": "A supplier with this unique code already exists",
+    "selfApprovalForbidden": "Separation of duties violation: Submitter cannot approve their own supplier",
+    "creditExceeded": "Credit limit exceeded for this vendor",
+    "blockedDockProhibited": "Cannot receive goods from a blocked supplier",
+    "mandatoryDocMissing": "Mandatory compliance documents are expired or missing",
+    "unauthorizedBankReveal": "Insufficient privileges to unmask confidential banking credentials"
+  }
+}

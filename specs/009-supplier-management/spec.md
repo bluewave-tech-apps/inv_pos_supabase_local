@@ -55,7 +55,7 @@ As a Finance Manager or Accounts Payable Specialist, I need to configure supplie
 
 1. **Given** a supplier configured with `CASH` payment mode, **When** a purchasing agent attempts to assign credit terms or a credit period, **Then** the system rejects the configuration and requires cash/immediate settlement terms.
 2. **Given** a supplier with `CREDIT` payment mode, **When** a finance officer defines a credit limit of 100,000, **Then** the system ensures the credit limit is non-negative and monitors outstanding financial commitments against this limit.
-3. **Given** a request to create a Purchase Order whose value causes total outstanding commitments to exceed the approved credit limit, **When** the order is submitted, **Then** [NEEDS CLARIFICATION: credit limit exceeded enforcement action].
+3. **Given** a request to create a Purchase Order whose value causes total outstanding commitments to exceed the approved credit limit, **When** the order is submitted, **Then** the system displays a credit limit warning, flags the order as exceeding the approved credit limit, and routes the Purchase Order into an elevated financial approval workflow requiring sign-off by an authorized financial manager before issuance (or enforces a hard block if strict credit enforcement is enabled).
 4. **Given** a user with general purchasing or warehouse permissions, **When** they view the supplier profile, **Then** the system hides bank account numbers, SWIFT/IBAN details, and financial credit limits from their view.
 5. **Given** an authorized finance officer adding a supplier bank account, **When** they save the bank account details, **Then** the system protects the sensitive banking coordinates and requires formal secondary verification before the account can be used for automated disbursements.
 
@@ -109,7 +109,7 @@ As a Vendor Compliance Officer or Procurement Auditor, I need to upload, categor
 1. **Given** a supplier profile, **When** an authorized user uploads a required document (e.g., Commercial Registration) with an expiration date and document reference number, **Then** the system stores the file in secure private storage and records the document in `Pending Verification` status.
 2. **Given** a pending document, **When** a Compliance Auditor verifies the legal certificate, **Then** the system records the verifier's identity, timestamp, and marks the document as `Verified`.
 3. **Given** a verified document whose expiration date reaches 30 days, 7 days, and 1 day thresholds, **When** the daily compliance audit process runs, **Then** the system generates targeted notifications to procurement managers without duplicate alerts.
-4. **Given** a mandatory compliance document that passes its expiration date without renewal, **When** the expiration occurs, **Then** [NEEDS CLARIFICATION: mandatory document expiration action].
+4. **Given** a mandatory compliance document that passes its expiration date without renewal, **When** the expiration occurs, **Then** the system automatically transitions the document status to `Expired`, flags the supplier's compliance status as `Non-Compliant`, generates urgent alerts to procurement managers, and blocks the creation or approval of new Purchase Orders for this supplier after any configured grace period expires while permitting in-flight warehouse receipts on existing approved orders.
 5. **Given** an existing document, **When** a renewed version is uploaded, **Then** the system archives the previous document in the audit history rather than overwriting it.
 
 ---
@@ -164,7 +164,7 @@ As a Purchasing Officer or Warehouse Receiving Clerk, I need seamless bidirectio
 **Acceptance Scenarios**:
 
 1. **Given** a user initiating a Purchase Order, **When** they search for suppliers, **Then** the system displays only suppliers in `Active` status and automatically populates default currency, payment terms, and preferred contact info.
-2. **Given** a supplier whose status transitions to `Suspended` or `Blocked`, **When** [NEEDS CLARIFICATION: supplier suspension and existing open purchase orders].
+2. **Given** a supplier whose status transitions to `Suspended` or `Blocked`, **When** the transition is confirmed, **Then** for `Suspended` suppliers, new Purchase Order creation is blocked and pending draft orders are placed on hold while existing approved orders may still be received at warehouse docks; for `Blocked` suppliers, new Purchase Order creation is blocked, open orders are frozen on blocked hold, and warehouse goods receiving is strictly prohibited without executive override.
 3. **Given** physical goods received and inspected at a warehouse, **When** the Goods Receipt is posted to inventory, **Then** the system records the delivery timeliness and accepted/rejected quantities into the supplier's operational history without the supplier module executing any direct inventory ledger entries.
 4. **Given** a user with global supplier viewing permissions but restricted to Branch B1, **When** they view a supplier profile, **Then** they can view the supplier's global master data, but transaction tabs (Purchase Orders, Receipts) display only records within their authorized branch/warehouse scope.
 
@@ -220,7 +220,7 @@ As a Procurement Analyst or Executive Auditor, I need access to supplier perform
 - **FR-12**: The system MUST prohibit the assignment of credit payment terms or credit periods to suppliers configured with `CASH` payment mode.
 - **FR-13**: The system MUST enforce that credit limits and credit periods are non-negative numeric values.
 - **FR-14**: The system MUST calculate current credit exposure based on actual unpaid financial commitments (approved purchase orders and unbilled receipts) rather than simple document counts.
-- **FR-15**: When a proposed Purchase Order causes the supplier's credit limit to be exceeded, the system MUST enforce policy: [NEEDS CLARIFICATION: credit limit exceeded enforcement action].
+- **FR-15**: When a proposed Purchase Order causes the supplier's credit limit to be exceeded, the system MUST display a credit limit warning, require explicit justification, and route the order to an elevated financial approval workflow requiring sign-off by an authorized financial manager (or enforce a strict hard block if configured in company settings).
 - **FR-16**: The system MUST support multiple bank accounts per supplier, capturing bank name, account holder, account number, IBAN, SWIFT code, currency, and verification status.
 - **FR-17**: The system MUST protect sensitive bank account coordinates and restrict visibility solely to users with explicit financial/banking permissions.
 
@@ -237,7 +237,7 @@ As a Procurement Analyst or Executive Auditor, I need access to supplier perform
 - **FR-25**: The system MUST support uploading, storing, and tracking compliance documents across configurable document types (Commercial Registration, Tax Card, Tax Certificate, Import License, Quality Certificate, Contracts, Bank Certificates).
 - **FR-26**: The system MUST track document issue dates, expiration dates, and verification statuses (`Pending Verification`, `Verified`, `Rejected`, `Expired`).
 - **FR-27**: The system MUST generate automated alerts for expiring documents at 30 days, 7 days, 1 day prior to expiration, and upon expiration, ensuring idempotent delivery without duplicate spam.
-- **FR-28**: When a mandatory compliance document expires, the system MUST enforce the policy: [NEEDS CLARIFICATION: mandatory document expiration action].
+- **FR-28**: When a mandatory compliance document expires, the system MUST automatically transition the document to `Expired`, mark the supplier's compliance status as `Non-Compliant`, dispatch advance and expiration alerts, and block the creation and approval of new Purchase Orders for this supplier after any configured grace period expires while permitting warehouse receipts on previously approved orders.
 
 #### Approval Workflow & Separation of Duties
 - **FR-29**: The system MUST route critical supplier operations (New Supplier Onboarding, Status Reactivation, Bank Account Changes, Credit Limit Adjustments, Price Schedule Approvals, and Suspensions) through the centralized approval system.
@@ -252,7 +252,7 @@ As a Procurement Analyst or Executive Auditor, I need access to supplier perform
 
 #### Purchasing & Inventory Integration Safety
 - **FR-36**: The Supplier Module MUST NOT directly manipulate warehouse stock balances or write directly to the inventory ledger; all stock movements must flow strictly through the central Inventory Stock Engine upon Goods Receipt posting.
-- **FR-37**: When a supplier is marked `Suspended` or `Blocked`, the system MUST enforce the policy: [NEEDS CLARIFICATION: supplier suspension and existing open purchase orders].
+- **FR-37**: When a supplier is marked `Suspended` or `Blocked`, the system MUST enforce the policy: for `Suspended` suppliers, new PO creation is blocked and draft orders are placed on hold while existing approved POs permit warehouse receiving; for `Blocked` suppliers, new PO creation is blocked, open POs are frozen on blocked hold, and warehouse receiving is strictly prohibited without executive override.
 
 #### RBAC, Scope & Auditability
 - **FR-38**: Access to supplier resources MUST be governed strictly by granular permissions under the `suppliers.<resource>.<action>` taxonomy, enforcing that explicit Deny overrides Grant.

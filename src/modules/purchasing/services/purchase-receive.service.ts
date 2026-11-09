@@ -212,6 +212,15 @@ export class PurchaseReceiveService {
       throw new Error('Receiving warehouse and branch must match the Purchase Order.');
     }
 
+    // Verify supplier is not BLOCKED from dock receiving
+    const supplier = await prisma.supplier.findUnique({
+      where: { id: supplierId },
+      select: { status: true },
+    });
+    if (supplier?.status === 'BLOCKED') {
+      throw new Error('Supplier is BLOCKED. Dock receiving for this vendor is strictly prohibited.');
+    }
+
     // 2. Fetch Company Purchasing Settings for Over-receiving policy
     const settings = await prisma.purchasingSettings.findUnique({
       where: { companyId },

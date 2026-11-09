@@ -1,0 +1,254 @@
+/**
+ * Create Tiered Price Schedule Dialog
+ * Feature: 009-supplier-management (US5: T048)
+ * @module modules/suppliers/components/profile/PriceScheduleDialog
+ */
+
+import React, { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { AlertCircle, Tag, Plus, Trash2 } from 'lucide-react';
+import { createPriceScheduleServerFn } from '../../api/supplier-pricing.api';
+import type { SupplierProductDTO } from '../../types/supplier.types';
+
+interface PriceScheduleDialogProps {
+  supplierId: string;
+  products: SupplierProductDTO[];
+  preselectedProductId?: string;
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+export const PriceScheduleDialog: React.FC<PriceScheduleDialogProps> = ({
+  supplierId,
+  products,
+  preselectedProductId,
+  isOpen,
+  onClose,
+}) => {
+  const queryClient = useQueryClient();
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [supplierProductId, setSupplierProductId] = useState(
+    preselectedProductId || (products[0]?.id || '')
+  );
+  const [currencyId, setCurrencyId] = useState('1'); // Default SAR / USD
+  const [effectiveFrom, setEffectiveFrom] = useState(
+    new Date().toISOString().split('T')[0]
+  );
+  const [effectiveTo, setEffectiveTo] = useState('');
+
+  const [priceBreaks, setPriceBreaks] = useState<
+    Array<{ minQuantity: string; maxQuantity: string; unitPrice: string }>
+  >([
+    { minQuantity: '1.0000', maxQuantity: '49.0000', unitPrice: '100.0000' },
+    { minQuantity: '50.0000', maxQuantity: '', unitPrice: '90.0000' },
+  ]);
+
+  const addTier = () => {
+    const lastTier = priceBreaks[priceBreaks.length - 1];
+    const nextMin = lastTier && lastTier.maxQuantity ? String(Number(lastTier.maxQuantity) + 1) : '100';
+    setPriceBreaks([...priceBreaks, { minQuantity: nextMin, maxQuantity: '', unitPrice: '' }]);
+  };
+
+  const removeTier = (index: number) => {
+    if (priceBreaks.length <= 1) return;
+    setPriceBreaks(priceBreaks.filter((_, i) => i !== index));
+  };
+
+  const updateTier = (index: number, field: 'minQuantity' | 'maxQuantity' | 'unitPrice', val: string) => {
+    setPriceBreaks((prev) => {
+      const copy = [...prev];
+      copy[index] = { ...copy[index], [field]: val };
+      return copy;
+    });
+  };
+
+  const mutation = useMutation({
+    mutationFn: async () => {
+      setErrorMsg(null);
+      return await createPriceScheduleServerFn({
+        data: {
+          supplierProductId,
+          currencyId,
+          effectiveFrom: new Date(effectiveFrom).toISOString(),
+          effectiveTo: effectiveTo ? new Date(effectiveTo).toISOString() : null,
+          priceBreaks: priceBreaks.map((b) => ({
+            minQuantity: b.minQuantity,
+            maxQuantity: b.maxQuantity ? b.maxQuantity : null,
+            unitPrice: b.unitPrice,
+          })),
+        },
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['supplier-pricing-schedules', supplierId] });
+      queryClient.invalidateQueries({ queryKey: ['supplier', supplierId] });
+      onClose();
+    },
+    onError: (err: any) => {
+      setErrorMsg(err.message || 'Failed to create price schedule');
+    },
+  });
+
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle className="text-base font-semibold flex items-center gap-2">
+            <Tag className="h-4 w-4 text-primary" />
+            <span>New Effective-Dated Volume Price Schedule</span>
+          </DialogTitle>
+        </DialogHeader>
+
+        {errorMsg && (
+          <div className="p-3 rounded-lg bg-destructive/10 text-destructive text-xs flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
+        <div className="space-y-4 py-2">
+          {/* Product Mapping Picker */}
+          <div>
+            <Label className="text-xs">
+              Linked Catalog Product <span className="text-destructive">*</span>
+            </Label>
+            <Select value={supplierProductId} onValueChange={setSupplierProductId}>
+              <SelectTrigger className="h-8 text-xs mt-1">
+                <SelectValue placeholder="Select Product" />
+              </SelectTrigger>
+              <SelectContent>
+                {products.map((p) => (
+                  <SelectItem key={p.id} value={p.id} className="text-xs">
+                    {p.productName} ({p.productSku}) - UOM: {p.purchaseUomName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Date Range */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="effectiveFrom" className="text-xs">
+                Effective Start Date <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="effectiveFrom"
+                type="date"
+                value={effectiveFrom}
+                onChange={(e) => setEffectiveFrom(e.target.value)}
+                className="h-8 text-xs mt-1"
+                required
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="effectiveTo" className="text-xs">
+                Effective End Date (Optional)
+              </Label>
+              <Input
+                id="effectiveTo"
+                type="date"
+                value={effectiveTo}
+                onChange={(e) => setEffectiveTo(e.target.value)}
+                className="h-8 text-xs mt-1"
+              />
+            </div>
+          </div>
+
+          {/* Volume Tiers */}
+          <div className="space-y-2 pt-2 border-t">
+            <div className="flex items-center justify-between">
+              <Label className="text-xs font-semibold">Quantity-Based Volume Price Tiers</Label>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={addTier}
+                className="h-7 text-xs gap-1"
+              >
+                <Plus className="h-3 w-3" />
+                Add Tier
+              </Button>
+            </div>
+
+            <div className="space-y-2">
+              {priceBreaks.map((tier, idx) => (
+                <div key={idx} className="flex items-center gap-2 text-xs">
+                  <div className="flex-1">
+                    <Input
+                      placeholder="Min Qty"
+                      value={tier.minQuantity}
+                      onChange={(e) => updateTier(idx, 'minQuantity', e.target.value)}
+                      className="h-8 text-xs font-mono"
+                    />
+                  </div>
+                  <span className="text-muted-foreground">to</span>
+                  <div className="flex-1">
+                    <Input
+                      placeholder="Max Qty (or open)"
+                      value={tier.maxQuantity}
+                      onChange={(e) => updateTier(idx, 'maxQuantity', e.target.value)}
+                      className="h-8 text-xs font-mono"
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <Input
+                      placeholder="Unit Price"
+                      value={tier.unitPrice}
+                      onChange={(e) => updateTier(idx, 'unitPrice', e.target.value)}
+                      className="h-8 text-xs font-mono"
+                    />
+                  </div>
+                  {priceBreaks.length > 1 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => removeTier(idx)}
+                      className="h-8 w-8 text-muted-foreground hover:text-destructive shrink-0"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter className="gap-2">
+          <Button variant="outline" size="sm" onClick={onClose} className="text-xs">
+            Cancel
+          </Button>
+          <Button
+            size="sm"
+            disabled={mutation.isPending || !supplierProductId || priceBreaks.length === 0}
+            onClick={() => mutation.mutate()}
+            className="text-xs"
+          >
+            {mutation.isPending ? 'Saving...' : 'Create Draft Schedule'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};

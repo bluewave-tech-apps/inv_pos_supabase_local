@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,9 +31,8 @@
 
 ## Notes
 
-- 3 [NEEDS CLARIFICATION] markers identified regarding:
-  1. Policy on existing open Purchase Orders when a supplier is Suspended/Blocked.
-  2. Policy when a mandatory compliance document expires (auto-suspension vs grace period warning).
-  3. Policy when a purchase order exceeds supplier credit limit (hard-block vs financial override approval).
-- User clarification required to resolve these 3 items before proceeding to `/speckit.plan`.
+- All 3 previous clarification markers have been resolved in Phase 0 research (`research.md`):
+  1. Policy on existing open Purchase Orders when a supplier is Suspended vs. Blocked resolved.
+  2. Policy when a mandatory compliance document expires (Non-compliant status, PO creation block, grace period) resolved.
+  3. Policy when a purchase order exceeds supplier credit limit (soft-block with elevated financial approval workflow) resolved.
 

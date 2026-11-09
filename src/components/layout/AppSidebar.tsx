@@ -319,6 +319,26 @@ export function AppSidebar({
       ],
     },
     {
+      titleKey: "nav.sectionSuppliers",
+      items: [
+        {
+          to: "/suppliers",
+          labelKey: "nav.suppliers",
+          icon: Truck,
+          quickAction: {
+            to: "/suppliers/new",
+            icon: Plus,
+            tooltipKey: "nav.createSupplier",
+          },
+        },
+        {
+          to: "/suppliers/reports",
+          labelKey: "nav.supplierReports",
+          icon: TrendingUp,
+        },
+      ],
+    },
+    {
       titleKey: "nav.sectionCalendar",
       items: [{ to: "/events", labelKey: "nav.events", icon: CalendarDays }],
     },
@@ -447,6 +467,12 @@ export function AppSidebar({
         currentPath === "/lookups/organization/stores" ||
         (currentPath.startsWith("/lookups/organization/stores/") &&
           !currentPath.startsWith("/lookups/organization/stores/approvals"))
+      );
+    }
+    if (to === "/suppliers") {
+      return (
+        currentPath === "/suppliers" ||
+        (currentPath.startsWith("/suppliers/") && !currentPath.startsWith("/suppliers/reports"))
       );
     }
     if (to.startsWith("/lookups/geography"))
