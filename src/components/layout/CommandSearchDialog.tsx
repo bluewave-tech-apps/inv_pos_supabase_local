@@ -28,6 +28,10 @@ import {
   Scale,
   Coins,
   ShieldAlert,
+  Receipt,
+  Plus,
+  TrendingUp,
+  LayoutDashboard,
 } from "lucide-react";
 import { useAuthorization } from "@/modules/rbac/hooks/useAuthorization";
 import {
@@ -58,7 +62,8 @@ export function CommandSearchDialog({
   const { setTheme } = useTheme();
   const { changeLanguage, language } = useLanguage();
   const { logout } = useAuth();
-  const { profile } = useAuthorization();
+  const { profile, hasPermission, isLoading: isAuthLoading } =
+    useAuthorization();
   const isSuperAdmin =
     profile?.effectivePermissions?.includes("*") ||
     profile?.effectivePermissions?.includes("system.super_admin") ||
@@ -201,6 +206,88 @@ export function CommandSearchDialog({
         </CommandGroup>
 
         <CommandSeparator />
+
+        {/* Purchasing & Procurement */}
+        {(isSuperAdmin ||
+          isAuthLoading ||
+          hasPermission("purchasing.order.view") ||
+          hasPermission("purchasing.dashboard.view")) && (
+          <>
+            <CommandGroup
+              heading={t("nav.sectionPurchasing", "Purchasing & Procurement")}
+            >
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("purchasing.dashboard.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/purchasing/dashboard")}
+                >
+                  <LayoutDashboard className="mr-2 h-4 w-4 text-amber-500" />
+                  <span>{t("nav.purchasingDashboard")}</span>
+                </CommandItem>
+              )}
+
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("purchasing.order.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/purchasing/orders")}
+                >
+                  <Receipt className="mr-2 h-4 w-4 text-amber-500" />
+                  <span>{t("nav.purchaseOrders")}</span>
+                </CommandItem>
+              )}
+
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("purchasing.order.create")) && (
+                <CommandItem
+                  onSelect={() =>
+                    handleSelectRoute("/purchasing/orders/create")
+                  }
+                >
+                  <Plus className="mr-2 h-4 w-4 text-emerald-500" />
+                  <span>{t("nav.createPurchaseOrder")}</span>
+                </CommandItem>
+              )}
+
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("purchasing.receipt.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/purchasing/receipts")}
+                >
+                  <Truck className="mr-2 h-4 w-4 text-amber-500" />
+                  <span>{t("nav.goodsReceipts")}</span>
+                </CommandItem>
+              )}
+
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("purchasing.reports.view")) && (
+                <>
+                  <CommandItem
+                    onSelect={() => handleSelectRoute("/purchasing/reports")}
+                  >
+                    <TrendingUp className="mr-2 h-4 w-4 text-sky-400" />
+                    <span>{t("nav.purchasingReports")}</span>
+                  </CommandItem>
+                  <CommandItem
+                    onSelect={() =>
+                      handleSelectRoute(
+                        "/purchasing/reports/price-variance",
+                      )
+                    }
+                  >
+                    <TrendingUp className="mr-2 h-4 w-4 text-sky-400" />
+                    <span>Price Variance Analysis</span>
+                  </CommandItem>
+                </>
+              )}
+            </CommandGroup>
+            <CommandSeparator />
+          </>
+        )}
 
         {/* Lookups & Master Data Group */}
         <CommandGroup heading={t("nav.sectionLookups")}>
