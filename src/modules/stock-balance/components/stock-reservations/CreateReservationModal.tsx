@@ -1,9 +1,13 @@
 /**
  * Create Stock Reservation Modal Component
  * Feature: 007-stock-balance-engine (US4 / T033)
+ * Enhanced with:
+ * - Virtualized Product Item Search with Category Filter Pills and Instant Cancel
+ * - Interactive Row Validation preventing row additions when incomplete
+ * - Duplicate Line Guard
  */
 
-import React, { useState } from 'react';
+import React, { useState } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -11,26 +15,34 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { AlertCircle, BookmarkPlus, CheckCircle2, Loader2, Plus, Trash2 } from 'lucide-react';
-import { createStockReservationServerFn } from '../../api/stock-reservations.server';
-import type { ReservationReferenceType } from '../../types/stock-balance.types';
+} from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { AlertCircle, BookmarkPlus, CheckCircle2, Loader2, Plus, Trash2 } from 'lucide-react'
+import { createStockReservationServerFn } from '../../api/stock-reservations.server'
+import { VirtualItemCombobox } from '../common/VirtualItemCombobox'
+import type { ReservationReferenceType } from '../../types/stock-balance.types'
+import { cn } from '@/lib/utils'
 
 interface ReservationLineState {
-  id: string;
-  inventoryItemId: string;
-  warehouseId: string;
-  quantityRequested: string;
+  id: string
+  inventoryItemId: string
+  warehouseId: string
+  quantityRequested: string
+}
+
+interface RowErrorState {
+  inventoryItemId?: boolean
+  warehouseId?: boolean
+  quantityRequested?: boolean
 }
 
 interface CreateReservationModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onSuccess?: () => void;
-  warehouses?: Array<{ id: string; name: string; warehouseCode: string }>;
+  isOpen: boolean
+  onClose: () => void
+  onSuccess?: () => void
+  warehouses?: Array<{ id: string; name: string; warehouseCode: string }>
 }
 
 export function CreateReservationModal({
@@ -39,14 +51,15 @@ export function CreateReservationModal({
   onSuccess,
   warehouses = [],
 }: CreateReservationModalProps) {
-  const [referenceType, setReferenceType] = useState<ReservationReferenceType>('POS_ORDER');
-  const [referenceId, setReferenceId] = useState<string>('');
-  const [defaultWarehouseId, setDefaultWarehouseId] = useState<string>('');
-  const [durationMinutes, setDurationMinutes] = useState<number>(60);
-  const [notes, setNotes] = useState<string>('');
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [referenceType, setReferenceType] = useState<ReservationReferenceType>('POS_ORDER')
+  const [referenceId, setReferenceId] = useState<string>('')
+  const [defaultWarehouseId, setDefaultWarehouseId] = useState<string>('')
+  const [durationMinutes, setDurationMinutes] = useState<number>(60)
+  const [notes, setNotes] = useState<string>('')
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [successMessage, setSuccessMessage] = useState<string | null>(null)
+  const [rowErrors, setRowErrors] = useState<Record<string, RowErrorState>>({})
 
   const [lines, setLines] = useState<ReservationLineState[]>([
     {
@@ -55,9 +68,61 @@ export function CreateReservationModal({
       warehouseId: '',
       quantityRequested: '',
     },
-  ]);
+  ])
+
+  const validateLine = (line: ReservationLineState): { isValid: boolean; errors: RowErrorState; reason?: string } => {
+    const errors: RowErrorState = {}
+    if (!line.inventoryItemId.trim()) {
+      errors.inventoryItemId = true
+    }
+    const wh = line.warehouseId || defaultWarehouseId
+    if (!wh) {
+      errors.warehouseId = true
+    }
+    const qty = parseFloat(line.quantityRequested)
+    if (!line.quantityRequested || isNaN(qty) || qty <= 0) {
+      errors.quantityRequested = true
+    }
+    const isValid = !errors.inventoryItemId && !errors.warehouseId && !errors.quantityRequested
+    let reason: string | undefined
+    if (errors.inventoryItemId && errors.quantityRequested) {
+      reason = 'Please select a product item and enter quantity (> 0).'
+    } else if (errors.inventoryItemId) {
+      reason = 'Please select an item to reserve.'
+    } else if (errors.warehouseId) {
+      reason = 'Please select a warehouse.'
+    } else if (errors.quantityRequested) {
+      reason = 'Quantity requested must be greater than zero.'
+    }
+    return { isValid, errors, reason }
+  }
 
   const addLine = () => {
+    // 1. Validate the current (last) row
+    const lastLine = lines[lines.length - 1]
+    if (lastLine) {
+      const { isValid, errors, reason } = validateLine(lastLine)
+      if (!isValid) {
+        setRowErrors((prev) => ({ ...prev, [lastLine.id]: errors }))
+        setErrorMessage(`Cannot add item: Row #${lines.length} is incomplete. ${reason}`)
+        return
+      }
+    }
+
+    // 2. Check duplicate items for same warehouse
+    const seen = new Set<string>()
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i]
+      const wh = l.warehouseId || defaultWarehouseId
+      const key = `${l.inventoryItemId}::${wh}`
+      if (seen.has(key)) {
+        setErrorMessage(`Cannot add item: Duplicate item found at row #${i + 1} for the same warehouse.`)
+        return
+      }
+      seen.add(key)
+    }
+
+    setErrorMessage(null)
     setLines((prev) => [
       ...prev,
       {
@@ -66,35 +131,87 @@ export function CreateReservationModal({
         warehouseId: defaultWarehouseId,
         quantityRequested: '',
       },
-    ]);
-  };
+    ])
+  }
 
   const removeLine = (id: string) => {
-    if (lines.length <= 1) return;
-    setLines((prev) => prev.filter((l) => l.id !== id));
-  };
+    if (lines.length <= 1) return
+    setLines((prev) => prev.filter((l) => l.id !== id))
+    setRowErrors((prev) => {
+      const copy = { ...prev }
+      delete copy[id]
+      return copy
+    })
+    setErrorMessage(null)
+  }
 
   const updateLine = (id: string, field: keyof ReservationLineState, val: string) => {
-    setLines((prev) => prev.map((l) => (l.id === id ? { ...l, [field]: val } : l)));
-  };
+    setLines((prev) => prev.map((l) => (l.id === id ? { ...l, [field]: val } : l)))
+
+    // Clear row error if field resolved
+    setRowErrors((prev) => {
+      if (!prev[id]) return prev
+      const updated = { ...prev[id] }
+      if (field === 'inventoryItemId' && val.trim()) {
+        delete updated.inventoryItemId
+      }
+      if (field === 'warehouseId' && val.trim()) {
+        delete updated.warehouseId
+      }
+      if (field === 'quantityRequested' && parseFloat(val) > 0) {
+        delete updated.quantityRequested
+      }
+      if (Object.keys(updated).length === 0) {
+        const copy = { ...prev }
+        delete copy[id]
+        return copy
+      }
+      return { ...prev, [id]: updated }
+    })
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMessage(null);
-    setSuccessMessage(null);
+    e.preventDefault()
+    setErrorMessage(null)
+    setSuccessMessage(null)
 
-    const validLines = lines.filter(
-      (l) => l.inventoryItemId.trim() && (l.warehouseId || defaultWarehouseId) && parseFloat(l.quantityRequested) > 0
-    );
+    // Validate all rows
+    const newErrors: Record<string, RowErrorState> = {}
+    let firstInvalidReason: string | null = null
 
-    if (validLines.length === 0) {
-      setErrorMessage('At least one item line with warehouse and quantity > 0 is required.');
-      return;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i]
+      const { isValid, errors, reason } = validateLine(line)
+      if (!isValid) {
+        newErrors[line.id] = errors
+        if (!firstInvalidReason) {
+          firstInvalidReason = `Row #${i + 1} is invalid: ${reason}`
+        }
+      }
     }
 
-    const expiresAt = new Date(Date.now() + durationMinutes * 60 * 1000).toISOString();
+    if (firstInvalidReason) {
+      setRowErrors(newErrors)
+      setErrorMessage(firstInvalidReason)
+      return
+    }
 
-    setIsSubmitting(true);
+    // Check duplicate combinations
+    const seen = new Set<string>()
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i]
+      const wh = l.warehouseId || defaultWarehouseId
+      const key = `${l.inventoryItemId}::${wh}`
+      if (seen.has(key)) {
+        setErrorMessage(`Duplicate item combination found at row #${i + 1}. Please combine quantities.`)
+        return
+      }
+      seen.add(key)
+    }
+
+    const expiresAt = new Date(Date.now() + durationMinutes * 60 * 1000).toISOString()
+
+    setIsSubmitting(true)
     try {
       const res = await createStockReservationServerFn({
         data: {
@@ -103,31 +220,31 @@ export function CreateReservationModal({
           referenceId: referenceId || undefined,
           expiresAt,
           notes: notes || undefined,
-          lines: validLines.map((l) => ({
+          lines: lines.map((l) => ({
             inventoryItemId: l.inventoryItemId,
             warehouseId: l.warehouseId || defaultWarehouseId,
             quantityRequested: l.quantityRequested,
           })),
         },
-      });
+      })
 
       if (res.id) {
-        setSuccessMessage(`Reservation created! #${res.reservationNumber}`);
+        setSuccessMessage(`Reservation created! #${res.reservationNumber}`)
         setTimeout(() => {
-          onSuccess?.();
-          onClose();
-        }, 1200);
+          onSuccess?.()
+          onClose()
+        }, 1200)
       }
     } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to create stock reservation.');
+      setErrorMessage(err.message || 'Failed to create stock reservation.')
     } finally {
-      setIsSubmitting(false);
+      setIsSubmitting(false)
     }
-  };
+  }
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center gap-2">
             <BookmarkPlus className="w-5 h-5 text-primary" />
@@ -140,15 +257,15 @@ export function CreateReservationModal({
 
         <form onSubmit={handleSubmit} className="space-y-4 py-2">
           {errorMessage && (
-            <div className="flex items-center gap-2 p-2.5 text-xs text-red-800 bg-red-50 border border-red-200 rounded-md">
-              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            <div className="flex items-center gap-2 p-2.5 text-xs text-red-800 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 rounded-md">
+              <AlertCircle className="w-4 h-4 flex-shrink-0 text-red-600 dark:text-red-400" />
               <span>{errorMessage}</span>
             </div>
           )}
 
           {successMessage && (
-            <div className="flex items-center gap-2 p-2.5 text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-md">
-              <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+            <div className="flex items-center gap-2 p-2.5 text-xs text-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/50 rounded-md">
+              <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-600 dark:text-emerald-400" />
               <span>{successMessage}</span>
             </div>
           )}
@@ -188,7 +305,13 @@ export function CreateReservationModal({
                 id="res-wh"
                 className="w-full mt-1 px-3 py-2 border rounded-md bg-background text-xs"
                 value={defaultWarehouseId}
-                onChange={(e) => setDefaultWarehouseId(e.target.value)}
+                onChange={(e) => {
+                  setDefaultWarehouseId(e.target.value)
+                  // Populate empty warehouse lines
+                  setLines((prev) =>
+                    prev.map((l) => (!l.warehouseId ? { ...l, warehouseId: e.target.value } : l))
+                  )
+                }}
               >
                 <option value="">Select Warehouse...</option>
                 {warehouses.map((wh) => (
@@ -219,30 +342,38 @@ export function CreateReservationModal({
           {/* Lines */}
           <div className="space-y-2 pt-2">
             <div className="flex items-center justify-between">
-              <Label>Reservation Lines</Label>
+              <Label className="text-sm font-semibold">Reservation Lines ({lines.length})</Label>
               <Button type="button" variant="outline" size="sm" onClick={addLine} className="h-7 text-xs">
                 <Plus className="w-3.5 h-3.5 mr-1" /> Add Item
               </Button>
             </div>
 
-            <div className="border rounded-md divide-y divide-border">
-              {lines.map((l) => (
-                <div key={l.id} className="p-2.5 flex items-center gap-2">
-                  <Input
-                    placeholder="Inventory Item ID *"
-                    value={l.inventoryItemId}
-                    onChange={(e) => updateLine(l.id, 'inventoryItemId', e.target.value)}
-                    className="h-8 text-xs flex-1"
-                    required
-                  />
+            <div className="border rounded-md divide-y divide-border p-1 bg-muted/10">
+              {lines.map((l, idx) => (
+                <div key={l.id} className="p-2 flex items-center gap-2">
+                  <span className="text-[11px] font-mono text-muted-foreground w-6 text-center">
+                    #{idx + 1}
+                  </span>
+
+                  <div className="flex-1">
+                    <VirtualItemCombobox
+                      value={l.inventoryItemId}
+                      error={rowErrors[l.id]?.inventoryItemId}
+                      placeholder="Select Product to Reserve..."
+                      onChange={(val) => updateLine(l.id, 'inventoryItemId', val)}
+                    />
+                  </div>
 
                   <select
-                    className="h-8 px-2 border rounded-md bg-background text-xs w-48"
+                    className={cn(
+                      'h-8 px-2 border rounded-md bg-background text-xs w-44',
+                      rowErrors[l.id]?.warehouseId && 'border-destructive ring-1 ring-destructive'
+                    )}
                     value={l.warehouseId || defaultWarehouseId}
                     onChange={(e) => updateLine(l.id, 'warehouseId', e.target.value)}
                     required
                   >
-                    <option value="">Select Wh...</option>
+                    <option value="">Select Warehouse...</option>
                     {warehouses.map((wh) => (
                       <option key={wh.id} value={wh.id}>
                         {wh.name}
@@ -257,7 +388,11 @@ export function CreateReservationModal({
                     placeholder="Quantity *"
                     value={l.quantityRequested}
                     onChange={(e) => updateLine(l.id, 'quantityRequested', e.target.value)}
-                    className="h-8 text-xs w-28"
+                    className={cn(
+                      'h-8 text-xs font-mono w-28',
+                      rowErrors[l.id]?.quantityRequested &&
+                        'border-destructive ring-1 ring-destructive'
+                    )}
                     required
                   />
 
@@ -266,6 +401,7 @@ export function CreateReservationModal({
                     onClick={() => removeLine(l.id)}
                     disabled={lines.length <= 1}
                     className="text-muted-foreground hover:text-red-600 disabled:opacity-30 p-1"
+                    title="Remove Line"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -297,6 +433,5 @@ export function CreateReservationModal({
         </form>
       </DialogContent>
     </Dialog>
-  );
+  )
 }
-

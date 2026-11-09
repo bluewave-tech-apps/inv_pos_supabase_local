@@ -7,7 +7,7 @@ describe('Product Configured Attributes & UOM Integration', () => {
   let testCompanyId: bigint
   let testCategoryId: bigint
   let testUomId: bigint
-  let testUomCategoryId: bigint
+  let testUomCategoryId: number
   let createdAttrId: string
   let testProductId: string
 
@@ -144,8 +144,8 @@ describe('Product Configured Attributes & UOM Integration', () => {
     expect(product).toBeDefined()
     testProductId = product.id
     expect(product.configuredAttributes).toHaveLength(1)
-    expect(product.configuredAttributes[0].attributeId).toBe(createdAttrId)
-    expect(product.configuredAttributes[0].values).toHaveLength(2)
+    expect(product.configuredAttributes?.[0]?.attributeId).toBe(createdAttrId)
+    expect(product.configuredAttributes?.[0]?.values).toHaveLength(2)
   })
 
   it('should fetch configured attributes using getProductConfiguredAttributes', async () => {
