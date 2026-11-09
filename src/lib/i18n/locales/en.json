@@ -83,7 +83,13 @@
     "products": "Product Catalog",
     "lookupsStores": "Stores & Outlets",
     "lookupsStoreApprovals": "Store Assignment Approvals",
-    "lookupsWarehouseServices": "Central Warehouse Services"
+    "lookupsWarehouseServices": "Central Warehouse Services",
+    "sectionPurchasing": "Purchasing & Procurement",
+    "purchasingDashboard": "Purchasing Dashboard",
+    "purchaseOrders": "Purchase Orders",
+    "createPurchaseOrder": "New Purchase Order",
+    "goodsReceipts": "Goods Receipts",
+    "purchasingReports": "Purchasing Reports"
   },
   "navbar": {
     "search": "Search",

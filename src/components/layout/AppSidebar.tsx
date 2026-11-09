@@ -36,6 +36,11 @@ import {
   Bookmark,
   History,
   GitBranch,
+  ShoppingBag,
+  Receipt,
+  TrendingUp,
+  LayoutDashboard,
+  Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -63,6 +68,12 @@ interface NavItem {
   icon: React.ElementType;
   badge?: string;
   requiredPermission?: string;
+  quickAction?: {
+    to: string;
+    icon: React.ElementType;
+    tooltipKey: string;
+    requiredPermission?: string;
+  };
 }
 
 interface NavSection {
@@ -273,6 +284,41 @@ export function AppSidebar({
       ],
     },
     {
+      titleKey: "nav.sectionPurchasing",
+      items: [
+        {
+          to: "/purchasing/dashboard",
+          labelKey: "nav.purchasingDashboard",
+          icon: LayoutDashboard,
+          requiredPermission: "purchasing.dashboard.view",
+        },
+        {
+          to: "/purchasing/orders",
+          labelKey: "nav.purchaseOrders",
+          icon: Receipt,
+          requiredPermission: "purchasing.order.view",
+          quickAction: {
+            to: "/purchasing/orders/create",
+            icon: Plus,
+            tooltipKey: "nav.createPurchaseOrder",
+            requiredPermission: "purchasing.order.create",
+          },
+        },
+        {
+          to: "/purchasing/receipts",
+          labelKey: "nav.goodsReceipts",
+          icon: Truck,
+          requiredPermission: "purchasing.receipt.view",
+        },
+        {
+          to: "/purchasing/reports",
+          labelKey: "nav.purchasingReports",
+          icon: TrendingUp,
+          requiredPermission: "purchasing.reports.view",
+        },
+      ],
+    },
+    {
       titleKey: "nav.sectionCalendar",
       items: [{ to: "/events", labelKey: "nav.events", icon: CalendarDays }],
     },
@@ -471,6 +517,12 @@ export function AppSidebar({
                   {section.items.map((item) => {
                     const active = isItemActive(item.to);
                     const Icon = item.icon;
+                    const hasQuickAction =
+                      Boolean(item.quickAction) &&
+                      (!item.quickAction?.requiredPermission ||
+                        isAuthLoading ||
+                        hasPermission(item.quickAction.requiredPermission));
+                    const QuickActionIcon = item.quickAction?.icon;
 
                     const linkElement = (
                       <Link
@@ -485,9 +537,12 @@ export function AppSidebar({
                           isCollapsed && !isMobile
                             ? "justify-center px-0"
                             : "justify-between",
+                          (!isCollapsed || isMobile) && hasQuickAction
+                            ? "pe-8"
+                            : "",
                         )}
                       >
-                        <div className="flex items-center gap-2.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
                           <Icon
                             className={cn(
                               "h-4 w-4 shrink-0 transition-colors",
@@ -520,6 +575,36 @@ export function AppSidebar({
                             {t(item.labelKey)}
                           </TooltipContent>
                         </Tooltip>
+                      );
+                    }
+
+                    if (hasQuickAction && item.quickAction && QuickActionIcon) {
+                      return (
+                        <div
+                          key={item.to}
+                          className="relative group/nav flex items-center"
+                        >
+                          <div className="flex-1 min-w-0">{linkElement}</div>
+                          <div className="absolute end-1.5 flex items-center opacity-0 group-hover/nav:opacity-100 transition-opacity">
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Link
+                                  to={item.quickAction.to}
+                                  onClick={onCloseMobile}
+                                  className="flex h-5 w-5 items-center justify-center rounded bg-amber-500/10 hover:bg-amber-500 hover:text-slate-950 text-amber-600 dark:text-amber-400 transition-all border border-amber-500/20 shadow-xs"
+                                >
+                                  <QuickActionIcon className="h-3 w-3" />
+                                </Link>
+                              </TooltipTrigger>
+                              <TooltipContent
+                                side="top"
+                                className="text-[10px] py-1 px-2 font-sans"
+                              >
+                                {t(item.quickAction.tooltipKey)}
+                              </TooltipContent>
+                            </Tooltip>
+                          </div>
+                        </div>
                       );
                     }
 

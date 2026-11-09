@@ -83,7 +83,13 @@
     "products": "دليل المنتجات",
     "lookupsStores": "المتاجر ومنافذ البيع",
     "lookupsStoreApprovals": "اعتماد تعيينات المتاجر",
-    "lookupsWarehouseServices": "خدمات المستودعات المركزية"
+    "lookupsWarehouseServices": "خدمات المستودعات المركزية",
+    "sectionPurchasing": "المشتريات والتوريد",
+    "purchasingDashboard": "لوحة المشتريات",
+    "purchaseOrders": "أوامر الشراء",
+    "createPurchaseOrder": "أمر شراء جديد",
+    "goodsReceipts": "سندات استلام البضائع",
+    "purchasingReports": "تقارير المشتريات"
   },
   "navbar": {
     "search": "بحث",
