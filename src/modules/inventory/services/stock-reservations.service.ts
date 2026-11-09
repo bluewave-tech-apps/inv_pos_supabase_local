@@ -63,66 +63,151 @@ export class StockReservationsService implements IStockReservationsService {
         const batchId = line.batchId ? BigInt(line.batchId) : null;
         const requestedQty = new Decimal(line.quantityRequested);
 
-        // Lock stock balance row FOR UPDATE
-        const lockedRows: any[] = await tx.$queryRaw`
-          SELECT id, quantity_on_hand, quantity_reserved, is_negative_override, version 
-          FROM public.stock_balances 
-          WHERE company_id = ${companyIdBigInt}
-            AND inventory_item_id = ${itemId}
-            AND warehouse_id = ${whId}
-            AND location_id IS NOT DISTINCT FROM ${locId}
-            AND batch_id IS NOT DISTINCT FROM ${batchId}
-            AND stock_status = 'AVAILABLE'::"StockStatus"
-          FOR UPDATE
-        `;
+        // Lock stock balance rows FOR UPDATE
+        let lockedRows: any[];
+        if (locId !== null) {
+          lockedRows = await tx.$queryRaw`
+            SELECT id, location_id, quantity_on_hand, quantity_reserved, is_negative_override, version 
+            FROM public.stock_balances 
+            WHERE company_id = ${companyIdBigInt}
+              AND inventory_item_id = ${itemId}
+              AND warehouse_id = ${whId}
+              AND location_id IS NOT DISTINCT FROM ${locId}
+              AND batch_id IS NOT DISTINCT FROM ${batchId}
+              AND stock_status = 'AVAILABLE'::"StockStatus"
+            FOR UPDATE
+          `;
+        } else {
+          // Auto-allocate across available locations in the warehouse, largest available first
+          lockedRows = await tx.$queryRaw`
+            SELECT id, location_id, quantity_on_hand, quantity_reserved, is_negative_override, version 
+            FROM public.stock_balances 
+            WHERE company_id = ${companyIdBigInt}
+              AND inventory_item_id = ${itemId}
+              AND warehouse_id = ${whId}
+              AND batch_id IS NOT DISTINCT FROM ${batchId}
+              AND stock_status = 'AVAILABLE'::"StockStatus"
+            ORDER BY (quantity_on_hand - quantity_reserved) DESC, id ASC
+            FOR UPDATE
+          `;
+        }
 
         if (!lockedRows || lockedRows.length === 0) {
+          // Perform diagnostic inspection to explain why
+          const diagnosticRows: any[] = await tx.$queryRaw`
+            SELECT id, location_id, stock_status, quantity_on_hand, quantity_reserved
+            FROM public.stock_balances
+            WHERE company_id = ${companyIdBigInt}
+              AND inventory_item_id = ${itemId}
+              AND warehouse_id = ${whId}
+          `;
+
+          if (!diagnosticRows || diagnosticRows.length === 0) {
+            throw new Error(
+              `Cannot reserve: no stock balance found for item ${line.inventoryItemId} at warehouse ${line.warehouseId}.`
+            );
+          }
+
+          let totalOnHand = new Decimal(0);
+          let totalReserved = new Decimal(0);
+          let totalQuarantined = new Decimal(0);
+          let totalDamaged = new Decimal(0);
+          let totalBlocked = new Decimal(0);
+          let totalExpired = new Decimal(0);
+
+          for (const d of diagnosticRows) {
+            const onHand = new Decimal(d.quantity_on_hand?.toString() || '0');
+            const res = new Decimal(d.quantity_reserved?.toString() || '0');
+            totalOnHand = totalOnHand.plus(onHand);
+            totalReserved = totalReserved.plus(res);
+
+            const status = d.stock_status?.toString();
+            if (status === 'QUARANTINED') totalQuarantined = totalQuarantined.plus(onHand);
+            else if (status === 'DAMAGED') totalDamaged = totalDamaged.plus(onHand);
+            else if (status === 'BLOCKED') totalBlocked = totalBlocked.plus(onHand);
+            else if (status === 'EXPIRED') totalExpired = totalExpired.plus(onHand);
+          }
+
+          const breakdown: string[] = [];
+          if (totalQuarantined.greaterThan(0)) breakdown.push(`${totalQuarantined.toFixed(2)} QUARANTINED`);
+          if (totalDamaged.greaterThan(0)) breakdown.push(`${totalDamaged.toFixed(2)} DAMAGED`);
+          if (totalBlocked.greaterThan(0)) breakdown.push(`${totalBlocked.toFixed(2)} BLOCKED`);
+          if (totalExpired.greaterThan(0)) breakdown.push(`${totalExpired.toFixed(2)} EXPIRED`);
+          if (totalReserved.greaterThan(0)) breakdown.push(`${totalReserved.toFixed(2)} already reserved`);
+
+          if (breakdown.length > 0) {
+            throw new Error(
+              `Cannot reserve item ${line.inventoryItemId} at warehouse ${line.warehouseId}: ${totalOnHand.toFixed(2)} units on hand, but none are AVAILABLE (${breakdown.join(', ')}). Please release or inspect stock before reserving.`
+            );
+          }
+
           throw new Error(
             `Cannot reserve: no available stock balance found for item ${line.inventoryItemId} at warehouse ${line.warehouseId}.`
           );
         }
 
-        const balanceRow = lockedRows[0];
-        const onHand = new Decimal(balanceRow.quantity_on_hand.toString());
-        const reserved = new Decimal(balanceRow.quantity_reserved.toString());
-        const available = Decimal.max(0, onHand.minus(reserved));
+        // Calculate available quantity across all matching rows
+        let totalAvailable = new Decimal(0);
+        const availableRows = lockedRows.map((row) => {
+          const onHand = new Decimal(row.quantity_on_hand.toString());
+          const reserved = new Decimal(row.quantity_reserved.toString());
+          const avail = Decimal.max(0, onHand.minus(reserved));
+          totalAvailable = totalAvailable.plus(avail);
+          return { row, onHand, reserved, available: avail };
+        });
 
-        let allocatedQty: Decimal;
-        if (available.greaterThanOrEqualTo(requestedQty)) {
-          allocatedQty = requestedQty;
-        } else if (validated.allowPartialAllocation && available.isPositive()) {
-          allocatedQty = available;
-        } else {
+        if (totalAvailable.isZero()) {
           throw new Error(
-            `Insufficient available stock to reserve item ${line.inventoryItemId} at warehouse ${line.warehouseId}: requested ${requestedQty.toFixed(4)}, available ${available.toFixed(4)}`
+            `Cannot reserve item ${line.inventoryItemId} at warehouse ${line.warehouseId}: all on-hand stock is already reserved by other orders.`
           );
         }
 
-        // Increment reserved quantity in stock_balances
-        const newReserved = reserved.plus(allocatedQty);
-        await tx.$executeRaw`
-          UPDATE public.stock_balances
-          SET quantity_reserved = ${newReserved.toFixed(4)}::numeric,
-              version = version + 1,
-              updated_at = now()
-          WHERE id = ${balanceRow.id}
-        `;
+        let allocatedQty: Decimal;
+        if (totalAvailable.greaterThanOrEqualTo(requestedQty)) {
+          allocatedQty = requestedQty;
+        } else if (validated.allowPartialAllocation && totalAvailable.isPositive()) {
+          allocatedQty = totalAvailable;
+        } else {
+          throw new Error(
+            `Insufficient available stock to reserve item ${line.inventoryItemId} at warehouse ${line.warehouseId}: requested ${requestedQty.toFixed(4)}, available ${totalAvailable.toFixed(4)}`
+          );
+        }
 
-        // Create Reservation Line
-        const resLine = await tx.stockReservationLine.create({
-          data: {
-            reservationId: reservation.id,
-            inventoryItemId: itemId,
-            warehouseId: whId,
-            locationId: locId,
-            batchId: batchId,
-            quantityRequested: requestedQty.toFixed(4) as any,
-            quantityReserved: allocatedQty.toFixed(4) as any,
-            quantityFulfilled: '0.0000' as any,
-            quantityReleased: '0.0000' as any,
-          },
-        });
-        createdLines.push(resLine);
+        let remainingToAllocate = allocatedQty;
+        for (const { row, reserved, available } of availableRows) {
+          if (remainingToAllocate.isZero()) break;
+          if (available.isZero()) continue;
+
+          const allocFromRow = Decimal.min(remainingToAllocate, available);
+          remainingToAllocate = remainingToAllocate.minus(allocFromRow);
+
+          // Increment reserved quantity in stock_balances
+          const newReserved = reserved.plus(allocFromRow);
+          await tx.$executeRaw`
+            UPDATE public.stock_balances
+            SET quantity_reserved = ${newReserved.toFixed(4)}::numeric,
+                version = version + 1,
+                updated_at = now()
+            WHERE id = ${row.id}
+          `;
+
+          // Create Reservation Line
+          const rowLocId = row.location_id ? BigInt(row.location_id) : null;
+          const resLine = await tx.stockReservationLine.create({
+            data: {
+              reservationId: reservation.id,
+              inventoryItemId: itemId,
+              warehouseId: whId,
+              locationId: rowLocId,
+              batchId: batchId,
+              quantityRequested: (availableRows.length === 1 ? requestedQty : allocFromRow).toFixed(4) as any,
+              quantityReserved: allocFromRow.toFixed(4) as any,
+              quantityFulfilled: '0.0000' as any,
+              quantityReleased: '0.0000' as any,
+            },
+          });
+          createdLines.push(resLine);
+        }
       }
 
       return this.mapReservationDto(reservation.id, tx);

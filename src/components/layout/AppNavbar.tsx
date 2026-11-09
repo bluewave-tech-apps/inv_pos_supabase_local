@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react'
-import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
-import { useTranslation } from 'react-i18next'
+import React, { useState, useEffect } from "react";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import {
   Menu,
   PanelLeftClose,
@@ -18,8 +18,8 @@ import {
   LogOut,
   ChevronDown,
   SlidersHorizontal,
-} from 'lucide-react'
-import { Button } from '@/components/ui/button'
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,21 +27,26 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { useTheme, type ThemeMode } from '@/lib/theme/useTheme'
-import { useLanguage } from '@/lib/i18n/useLanguage'
-import { useUIStore } from '@/stores/ui.store'
-import { useAuth } from '@/modules/auth/hooks/useAuth'
-import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
+} from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { useTheme, type ThemeMode } from "@/lib/theme/useTheme";
+import { useLanguage } from "@/lib/i18n/useLanguage";
+import { useUIStore } from "@/stores/ui.store";
+import { useAuth } from "@/modules/auth/hooks/useAuth";
+import { useAuthorization } from "@/modules/rbac/hooks/useAuthorization";
 
 interface AppNavbarProps {
-  isSidebarCollapsed?: boolean
-  isMobileSidebarOpen?: boolean
-  onToggleSidebarCollapse?: () => void
-  onToggleMobileSidebar?: () => void
-  onOpenCommandSearch?: () => void
+  isSidebarCollapsed?: boolean;
+  isMobileSidebarOpen?: boolean;
+  onToggleSidebarCollapse?: () => void;
+  onToggleMobileSidebar?: () => void;
+  onOpenCommandSearch?: () => void;
 }
 
 export function AppNavbar({
@@ -51,17 +56,22 @@ export function AppNavbar({
   onToggleMobileSidebar: propOnToggleMobileSidebar,
   onOpenCommandSearch: propOnOpenCommandSearch,
 }: AppNavbarProps = {}) {
-  const uiStore = useUIStore()
-  const isSidebarCollapsed = propIsSidebarCollapsed ?? uiStore.isSidebarCollapsed
-  const isMobileSidebarOpen = propIsMobileSidebarOpen ?? uiStore.isMobileSidebarOpen
-  const onToggleSidebarCollapse = propOnToggleSidebarCollapse ?? uiStore.toggleSidebarCollapse
-  const onToggleMobileSidebar = propOnToggleMobileSidebar ?? uiStore.toggleMobileSidebar
-  const onOpenCommandSearch = propOnOpenCommandSearch ?? (() => uiStore.setCommandSearchOpen(true))
+  const uiStore = useUIStore();
+  const isSidebarCollapsed =
+    propIsSidebarCollapsed ?? uiStore.isSidebarCollapsed;
+  const isMobileSidebarOpen =
+    propIsMobileSidebarOpen ?? uiStore.isMobileSidebarOpen;
+  const onToggleSidebarCollapse =
+    propOnToggleSidebarCollapse ?? uiStore.toggleSidebarCollapse;
+  const onToggleMobileSidebar =
+    propOnToggleMobileSidebar ?? uiStore.toggleMobileSidebar;
+  const onOpenCommandSearch =
+    propOnOpenCommandSearch ?? (() => uiStore.setCommandSearchOpen(true));
 
-  const { t } = useTranslation()
-  const navigate = useNavigate()
-  const routerState = useRouterState()
-  const currentPath = routerState.location.pathname
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const routerState = useRouterState();
+  const currentPath = routerState.location.pathname;
   const {
     theme,
     setTheme,
@@ -69,62 +79,76 @@ export function AppNavbar({
     setLayoutDensity,
     contentWidth,
     setContentWidth,
-  } = uiStore
-  const { language, changeLanguage, isRtl } = useLanguage()
-  const { user, employeeProfile, logout, isAuthenticated } = useAuth()
-  const { roles: activeRoles } = useAuthorization()
+  } = uiStore;
+  const { language, changeLanguage, isRtl } = useLanguage();
+  const { user, employeeProfile, logout, isAuthenticated } = useAuth();
+  const { roles: activeRoles } = useAuthorization();
 
-  const [isFullscreen, setIsFullscreen] = useState(false)
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Track fullscreen state
   useEffect(() => {
     const handleFullscreenChange = () => {
-      setIsFullscreen(!!document.fullscreenElement)
-    }
+      setIsFullscreen(!!document.fullscreenElement);
+    };
 
-    document.addEventListener('fullscreenchange', handleFullscreenChange)
-    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange)
-  }, [])
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () =>
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+  }, []);
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {})
+      document.documentElement.requestFullscreen().catch(() => {});
     } else {
-      document.exitFullscreen().catch(() => {})
+      document.exitFullscreen().catch(() => {});
     }
-  }
+  };
 
-  // Determine current page section title
+  // Determine current page section titles
   const getSectionTitle = () => {
-    if (currentPath === '/') return t('nav.dashboard')
-    if (currentPath.startsWith('/inventory/movements')) return t('nav.movements')
-    if (currentPath.startsWith('/inventory/suppliers')) return t('nav.suppliers')
-    if (currentPath.startsWith('/inventory')) return t('nav.inventory')
-    if (currentPath.startsWith('/restaurant/pos')) return t('nav.restaurantPos')
-    if (currentPath.startsWith('/restaurant/menu')) return t('nav.menu')
-    if (currentPath.startsWith('/restaurant/kitchen')) return t('nav.kitchen')
-    if (currentPath.startsWith('/restaurant/tables')) return t('nav.tables')
-    if (currentPath.startsWith('/events')) return t('nav.events')
-    if (currentPath.startsWith('/settings/security/role-matrix')) return `${t('nav.sectionSecurity')} • ${t('nav.roleMatrix')}`
-    if (currentPath.startsWith('/settings/security/roles')) return `${t('nav.sectionSecurity')} • ${t('nav.roles')}`
-    if (currentPath.startsWith('/settings/security/permissions')) return `${t('nav.sectionSecurity')} • ${t('nav.permissions')}`
-    if (currentPath.startsWith('/settings/security/assignments')) return `${t('nav.sectionSecurity')} • ${t('nav.assignments')}`
-    if (currentPath.startsWith('/settings/security/overrides')) return `${t('nav.sectionSecurity')} • ${t('nav.overrides')}`
-    if (currentPath.startsWith('/settings/security/approval-policies')) return `${t('nav.sectionSecurity')} • ${t('nav.approvalPolicies')}`
-    if (currentPath.startsWith('/settings/security/audit-logs')) return `${t('nav.sectionSecurity')} • ${t('nav.auditLogs')}`
-    if (currentPath.startsWith('/settings/security/modules')) return `${t('nav.sectionSecurity')} • ${t('nav.modules')}`
-    if (currentPath.startsWith('/settings/security/screens')) return `${t('nav.sectionSecurity')} • ${t('nav.screens')}`
-    if (currentPath.startsWith('/settings/security')) return t('nav.sectionSecurity')
+    if (currentPath === "/") return t("nav.dashboard");
+    if (currentPath.startsWith("/inventory/movements"))
+      return t("nav.movements");
+    if (currentPath.startsWith("/inventory/suppliers"))
+      return t("nav.suppliers");
+    if (currentPath.startsWith("/inventory")) return t("nav.inventory");
+    if (currentPath.startsWith("/events")) return t("nav.events");
+    if (currentPath.startsWith("/settings/security/role-matrix"))
+      return `${t("nav.sectionSecurity")} • ${t("nav.roleMatrix")}`;
+    if (currentPath.startsWith("/settings/security/roles"))
+      return `${t("nav.sectionSecurity")} • ${t("nav.roles")}`;
+    if (currentPath.startsWith("/settings/security/permissions"))
+      return `${t("nav.sectionSecurity")} • ${t("nav.permissions")}`;
+    if (currentPath.startsWith("/settings/security/assignments"))
+      return `${t("nav.sectionSecurity")} • ${t("nav.assignments")}`;
+    if (currentPath.startsWith("/settings/security/overrides"))
+      return `${t("nav.sectionSecurity")} • ${t("nav.overrides")}`;
+    if (currentPath.startsWith("/settings/security/approval-policies"))
+      return `${t("nav.sectionSecurity")} • ${t("nav.approvalPolicies")}`;
+    if (currentPath.startsWith("/settings/security/audit-logs"))
+      return `${t("nav.sectionSecurity")} • ${t("nav.auditLogs")}`;
+    if (currentPath.startsWith("/settings/security/modules"))
+      return `${t("nav.sectionSecurity")} • ${t("nav.modules")}`;
+    if (currentPath.startsWith("/settings/security/screens"))
+      return `${t("nav.sectionSecurity")} • ${t("nav.screens")}`;
+    if (currentPath.startsWith("/settings/security"))
+      return t("nav.sectionSecurity");
 
-    if (currentPath.startsWith('/admin')) return t('nav.admin')
-    if (currentPath.startsWith('/lookups/geography')) return `${t('nav.lookupsHub')} • ${t('nav.lookupsGeography')}`
-    if (currentPath.startsWith('/lookups/organization')) return `${t('nav.lookupsHub')} • ${t('nav.lookupsOrganization')}`
-    if (currentPath.startsWith('/lookups/warehouse')) return `${t('nav.lookupsHub')} • ${t('nav.lookupsWarehouse')}`
-    if (currentPath.startsWith('/lookups/measurements')) return `${t('nav.lookupsHub')} • ${t('nav.lookupsMeasurements')}`
-    if (currentPath.startsWith('/lookups/financial')) return `${t('nav.lookupsHub')} • ${t('nav.lookupsFinancial')}`
-    if (currentPath.startsWith('/lookups')) return t('nav.lookupsHub')
-    return t('app.name')
-  }
+    if (currentPath.startsWith("/admin")) return t("nav.admin");
+    if (currentPath.startsWith("/lookups/geography"))
+      return `${t("nav.lookupsHub")} • ${t("nav.lookupsGeography")}`;
+    if (currentPath.startsWith("/lookups/organization"))
+      return `${t("nav.lookupsHub")} • ${t("nav.lookupsOrganization")}`;
+    if (currentPath.startsWith("/lookups/warehouse"))
+      return `${t("nav.lookupsHub")} • ${t("nav.lookupsWarehouse")}`;
+    if (currentPath.startsWith("/lookups/measurements"))
+      return `${t("nav.lookupsHub")} • ${t("nav.lookupsMeasurements")}`;
+    if (currentPath.startsWith("/lookups/financial"))
+      return `${t("nav.lookupsHub")} • ${t("nav.lookupsFinancial")}`;
+    if (currentPath.startsWith("/lookups")) return t("nav.lookupsHub");
+    return t("app.name");
+  };
 
   return (
     <TooltipProvider delayDuration={200}>
@@ -133,47 +157,51 @@ export function AppNavbar({
         <div className="flex items-center gap-3">
           {isAuthenticated && (
             <>
-          {/* Mobile hamburger trigger */}
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onToggleMobileSidebar}
-            className="md:hidden text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#1a2334]"
-            aria-label="Toggle mobile menu"
-          >
-            <Menu className="h-5 w-5" />
-          </Button>
-
-          {/* Desktop sidebar collapse/expand trigger */}
-          <Tooltip>
-            <TooltipTrigger asChild>
+              {/* Mobile hamburger trigger */}
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={onToggleSidebarCollapse}
-                className="hidden md:flex text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-[#1a2334]"
-                aria-label={t('navbar.toggleSidebar')}
+                onClick={onToggleMobileSidebar}
+                className="md:hidden text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#1a2334]"
+                aria-label="Toggle mobile menu"
               >
-                {isSidebarCollapsed ? (
-                  <PanelLeftOpen className="h-4 w-4" />
-                ) : (
-                  <PanelLeftClose className="h-4 w-4" />
-                )}
+                <Menu className="h-5 w-5" />
               </Button>
-            </TooltipTrigger>
-            <TooltipContent side={isRtl ? 'left' : 'right'}>
-              {isSidebarCollapsed ? t('navbar.toggleSidebar') : t('navbar.toggleSidebar')}
-            </TooltipContent>
-          </Tooltip>
+
+              {/* Desktop sidebar collapse/expand trigger */}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={onToggleSidebarCollapse}
+                    className="hidden md:flex text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-[#1a2334]"
+                    aria-label={t("navbar.toggleSidebar")}
+                  >
+                    {isSidebarCollapsed ? (
+                      <PanelLeftOpen className="h-4 w-4" />
+                    ) : (
+                      <PanelLeftClose className="h-4 w-4" />
+                    )}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side={isRtl ? "left" : "right"}>
+                  {isSidebarCollapsed
+                    ? t("navbar.toggleSidebar")
+                    : t("navbar.toggleSidebar")}
+                </TooltipContent>
+              </Tooltip>
             </>
           )}
 
           {/* Page section indicator */}
           <div className="flex items-center gap-2">
             <span className="hidden sm:inline-block font-mono text-[11px] text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-              {t('app.name')}
+              {t("app.name")}
             </span>
-            <span className="hidden sm:inline-block text-slate-300 dark:text-slate-600">/</span>
+            <span className="hidden sm:inline-block text-slate-300 dark:text-slate-600">
+              /
+            </span>
             <h1 className="text-xs sm:text-sm font-semibold tracking-tight text-slate-900 dark:text-white">
               {getSectionTitle()}
             </h1>
@@ -189,7 +217,7 @@ export function AppNavbar({
           >
             <div className="flex items-center gap-2">
               <Search className="h-3.5 w-3.5 text-slate-400 group-hover:text-amber-500 dark:group-hover:text-amber-400 transition-colors" />
-              <span className="truncate">{t('navbar.searchPlaceholder')}</span>
+              <span className="truncate">{t("navbar.searchPlaceholder")}</span>
             </div>
             <kbd className="hidden sm:inline-flex items-center gap-0.5 rounded border border-slate-300 dark:border-[#28354e] bg-slate-200 dark:bg-[#161e2e] px-1.5 font-mono text-[10px] font-medium text-slate-500 dark:text-slate-400 group-hover:text-amber-600 dark:group-hover:text-amber-300">
               <span className="text-[9px]">⌘</span>K
@@ -207,7 +235,11 @@ export function AppNavbar({
                 size="icon"
                 onClick={toggleFullscreen}
                 className="hidden sm:flex text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-[#1a2334]"
-                aria-label={isFullscreen ? t('navbar.exitFullscreen') : t('navbar.fullscreen')}
+                aria-label={
+                  isFullscreen
+                    ? t("navbar.exitFullscreen")
+                    : t("navbar.fullscreen")
+                }
               >
                 {isFullscreen ? (
                   <Minimize className="h-4 w-4" />
@@ -217,7 +249,9 @@ export function AppNavbar({
               </Button>
             </TooltipTrigger>
             <TooltipContent>
-              {isFullscreen ? t('navbar.exitFullscreen') : t('navbar.fullscreen')}
+              {isFullscreen
+                ? t("navbar.exitFullscreen")
+                : t("navbar.fullscreen")}
             </TooltipContent>
           </Tooltip>
 
@@ -230,7 +264,7 @@ export function AppNavbar({
                     variant="ghost"
                     size="sm"
                     className="flex items-center gap-1.5 px-2 text-slate-700 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-[#1a2334] font-medium text-xs"
-                    aria-label={t('navbar.language')}
+                    aria-label={t("navbar.language")}
                   >
                     <Languages className="h-4 w-4 text-emerald-500 dark:text-emerald-400" />
                     <span className="hidden sm:inline uppercase text-[11px] font-mono">
@@ -240,25 +274,32 @@ export function AppNavbar({
                   </Button>
                 </DropdownMenuTrigger>
               </TooltipTrigger>
-              <TooltipContent>{t('navbar.language')}</TooltipContent>
+              <TooltipContent>{t("navbar.language")}</TooltipContent>
             </Tooltip>
 
-            <DropdownMenuContent align="end" className="w-40 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#0f1420]">
-              <DropdownMenuLabel>{t('navbar.language')}</DropdownMenuLabel>
+            <DropdownMenuContent
+              align="end"
+              className="w-40 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#0f1420]"
+            >
+              <DropdownMenuLabel>{t("navbar.language")}</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                onClick={() => changeLanguage('en')}
+                onClick={() => changeLanguage("en")}
                 className="flex items-center justify-between"
               >
-                <span>{t('navbar.english')}</span>
-                {language === 'en' && <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />}
+                <span>{t("navbar.english")}</span>
+                {language === "en" && (
+                  <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
+                )}
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => changeLanguage('ar')}
+                onClick={() => changeLanguage("ar")}
                 className="flex items-center justify-between"
               >
-                <span>{t('navbar.arabic')}</span>
-                {language === 'ar' && <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />}
+                <span>{t("navbar.arabic")}</span>
+                {language === "ar" && (
+                  <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
+                )}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -272,11 +313,11 @@ export function AppNavbar({
                     variant="ghost"
                     size="icon"
                     className="text-slate-700 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-[#1a2334]"
-                    aria-label={t('navbar.theme')}
+                    aria-label={t("navbar.theme")}
                   >
-                    {theme === 'light' ? (
+                    {theme === "light" ? (
                       <Sun className="h-4 w-4 text-amber-500" />
-                    ) : theme === 'dark' ? (
+                    ) : theme === "dark" ? (
                       <Moon className="h-4 w-4 text-sky-400" />
                     ) : (
                       <Laptop className="h-4 w-4 text-slate-500 dark:text-slate-300" />
@@ -284,41 +325,50 @@ export function AppNavbar({
                   </Button>
                 </DropdownMenuTrigger>
               </TooltipTrigger>
-              <TooltipContent>{t('navbar.theme')}</TooltipContent>
+              <TooltipContent>{t("navbar.theme")}</TooltipContent>
             </Tooltip>
 
-            <DropdownMenuContent align="end" className="w-36 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#0f1420]">
-              <DropdownMenuLabel>{t('navbar.theme')}</DropdownMenuLabel>
+            <DropdownMenuContent
+              align="end"
+              className="w-36 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#0f1420]"
+            >
+              <DropdownMenuLabel>{t("navbar.theme")}</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                onClick={() => setTheme('light')}
+                onClick={() => setTheme("light")}
                 className="flex items-center justify-between"
               >
                 <div className="flex items-center gap-2">
                   <Sun className="h-3.5 w-3.5 text-amber-500" />
-                  <span>{t('navbar.light')}</span>
+                  <span>{t("navbar.light")}</span>
                 </div>
-                {theme === 'light' && <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />}
+                {theme === "light" && (
+                  <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
+                )}
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => setTheme('dark')}
+                onClick={() => setTheme("dark")}
                 className="flex items-center justify-between"
               >
                 <div className="flex items-center gap-2">
                   <Moon className="h-3.5 w-3.5 text-sky-400" />
-                  <span>{t('navbar.dark')}</span>
+                  <span>{t("navbar.dark")}</span>
                 </div>
-                {theme === 'dark' && <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />}
+                {theme === "dark" && (
+                  <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
+                )}
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => setTheme('system')}
+                onClick={() => setTheme("system")}
                 className="flex items-center justify-between"
               >
                 <div className="flex items-center gap-2">
                   <Laptop className="h-3.5 w-3.5 text-slate-400" />
-                  <span>{t('navbar.system')}</span>
+                  <span>{t("navbar.system")}</span>
                 </div>
-                {theme === 'system' && <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />}
+                {theme === "system" && (
+                  <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
+                )}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -341,39 +391,54 @@ export function AppNavbar({
               <TooltipContent>Layout Options</TooltipContent>
             </Tooltip>
 
-            <DropdownMenuContent align="end" className="w-52 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#0f1420]">
-              <DropdownMenuLabel className="text-xs font-semibold text-slate-700 dark:text-slate-300">Layout Density</DropdownMenuLabel>
+            <DropdownMenuContent
+              align="end"
+              className="w-52 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#0f1420]"
+            >
+              <DropdownMenuLabel className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Layout Density
+              </DropdownMenuLabel>
               <DropdownMenuItem
-                onClick={() => setLayoutDensity('comfortable')}
+                onClick={() => setLayoutDensity("comfortable")}
                 className="flex items-center justify-between text-xs"
               >
                 <span>Comfortable</span>
-                {layoutDensity === 'comfortable' && <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />}
+                {layoutDensity === "comfortable" && (
+                  <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
+                )}
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => setLayoutDensity('compact')}
+                onClick={() => setLayoutDensity("compact")}
                 className="flex items-center justify-between text-xs"
               >
                 <span>Compact</span>
-                {layoutDensity === 'compact' && <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />}
+                {layoutDensity === "compact" && (
+                  <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
+                )}
               </DropdownMenuItem>
 
               <DropdownMenuSeparator />
 
-              <DropdownMenuLabel className="text-xs font-semibold text-slate-700 dark:text-slate-300">Content Width</DropdownMenuLabel>
+              <DropdownMenuLabel className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Content Width
+              </DropdownMenuLabel>
               <DropdownMenuItem
-                onClick={() => setContentWidth('contained')}
+                onClick={() => setContentWidth("contained")}
                 className="flex items-center justify-between text-xs"
               >
                 <span>Contained (Max 7XL)</span>
-                {contentWidth === 'contained' && <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />}
+                {contentWidth === "contained" && (
+                  <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
+                )}
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => setContentWidth('full')}
+                onClick={() => setContentWidth("full")}
                 className="flex items-center justify-between text-xs"
               >
                 <span>Full Width</span>
-                {contentWidth === 'full' && <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />}
+                {contentWidth === "full" && (
+                  <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
+                )}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -391,8 +456,8 @@ export function AppNavbar({
                     <Avatar className="h-8 w-8 cursor-pointer border border-amber-500/40 dark:border-amber-400/40">
                       <AvatarFallback className="bg-amber-500/10 dark:bg-amber-400/10 text-amber-600 dark:text-amber-400 text-xs font-bold font-mono">
                         {employeeProfile
-                          ? `${employeeProfile.firstName[0] || ''}${employeeProfile.lastName[0] || ''}`.toUpperCase()
-                          : (user?.email?.slice(0, 2).toUpperCase() || 'OP')}
+                          ? `${employeeProfile.firstName[0] || ""}${employeeProfile.lastName[0] || ""}`.toUpperCase()
+                          : user?.email?.slice(0, 2).toUpperCase() || "OP"}
                       </AvatarFallback>
                     </Avatar>
                     <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0f1420]" />
@@ -400,14 +465,19 @@ export function AppNavbar({
                 </button>
               </DropdownMenuTrigger>
 
-              <DropdownMenuContent align="end" className="w-56 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#0f1420]">
+              <DropdownMenuContent
+                align="end"
+                className="w-56 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#0f1420]"
+              >
                 {/* Profile Details Header */}
                 <div className="flex flex-col space-y-1 p-2">
                   <p className="text-xs font-semibold leading-none text-slate-900 dark:text-white">
-                    {employeeProfile?.fullName || user?.email?.split('@')[0] || t('user.name')}
+                    {employeeProfile?.fullName ||
+                      user?.email?.split("@")[0] ||
+                      t("user.name")}
                   </p>
                   <p className="font-mono text-[10px] leading-none text-slate-500 dark:text-slate-400">
-                    {employeeProfile?.email || user?.email || t('user.email')}
+                    {employeeProfile?.email || user?.email || t("user.email")}
                   </p>
                   <div className="pt-1 flex items-center gap-1.5 flex-wrap">
                     {employeeProfile?.primaryBranchName && (
@@ -416,21 +486,22 @@ export function AppNavbar({
                       </span>
                     )}
                     <span className="inline-block rounded bg-amber-500/10 dark:bg-amber-400/10 border border-amber-500/30 dark:border-amber-400/30 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-700 dark:text-amber-400 tracking-wider">
-                      {employeeProfile?.jobTitle || (isAuthenticated ? 'AUTHENTICATED' : t('user.role'))}
+                      {employeeProfile?.jobTitle ||
+                        (isAuthenticated ? "AUTHENTICATED" : t("user.role"))}
                     </span>
                   </div>
                 </div>
 
                 <DropdownMenuSeparator />
 
-                <DropdownMenuItem onClick={() => navigate({ to: '/admin' })}>
+                <DropdownMenuItem onClick={() => navigate({ to: "/admin" })}>
                   <User className="mr-2 h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
-                  <span>{t('user.profile')}</span>
+                  <span>{t("user.profile")}</span>
                 </DropdownMenuItem>
 
-                <DropdownMenuItem onClick={() => navigate({ to: '/admin' })}>
+                <DropdownMenuItem onClick={() => navigate({ to: "/admin" })}>
                   <Settings className="mr-2 h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
-                  <span>{t('user.settings')}</span>
+                  <span>{t("user.settings")}</span>
                 </DropdownMenuItem>
 
                 <DropdownMenuItem onClick={toggleFullscreen}>
@@ -439,7 +510,11 @@ export function AppNavbar({
                   ) : (
                     <Maximize className="mr-2 h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
                   )}
-                  <span>{isFullscreen ? t('navbar.exitFullscreen') : t('navbar.fullscreen')}</span>
+                  <span>
+                    {isFullscreen
+                      ? t("navbar.exitFullscreen")
+                      : t("navbar.fullscreen")}
+                  </span>
                 </DropdownMenuItem>
 
                 <DropdownMenuSeparator />
@@ -447,13 +522,13 @@ export function AppNavbar({
                 <DropdownMenuItem
                   destructive
                   onClick={async () => {
-                    await logout()
-                    navigate({ to: '/auth/login' })
+                    await logout();
+                    navigate({ to: "/auth/login" });
                   }}
                   className="cursor-pointer"
                 >
                   <LogOut className="mr-2 h-3.5 w-3.5" />
-                  <span>{t('navbar.signOut')}</span>
+                  <span>{t("navbar.signOut")}</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -461,15 +536,15 @@ export function AppNavbar({
             <Button
               variant="outline"
               size="sm"
-              onClick={() => navigate({ to: '/auth/login' })}
+              onClick={() => navigate({ to: "/auth/login" })}
               className="h-8 gap-1.5 border-amber-500/40 text-xs font-semibold text-amber-600 hover:bg-amber-500/10 dark:text-amber-400 dark:hover:bg-amber-400/10"
             >
               <User className="h-3.5 w-3.5" />
-              <span>{t('auth.login', 'Sign In')}</span>
+              <span>{t("auth.login", "Sign In")}</span>
             </Button>
           )}
         </div>
       </header>
     </TooltipProvider>
-  )
+  );
 }

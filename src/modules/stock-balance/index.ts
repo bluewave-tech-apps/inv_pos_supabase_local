@@ -36,6 +36,7 @@ export * from './stores/stock-ledger-store'
 export * from './components/layout/StockBalanceLayout'
 
 // UI Components
+export * from './components/common'
 export * from './components/stock-balances/StockKPICards'
 export * from './components/stock-balances/StockBalanceTable'
 export * from './components/stock-balances/StockBalanceFilterDrawer'

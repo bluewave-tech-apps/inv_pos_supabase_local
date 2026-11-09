@@ -22,6 +22,7 @@ import { Label } from '@/components/ui/label'
 import { AlertCircle, BookmarkPlus, CheckCircle2, Loader2, Plus, Trash2 } from 'lucide-react'
 import { createStockReservationServerFn } from '../../api/stock-reservations.server'
 import { VirtualItemCombobox } from '../common/VirtualItemCombobox'
+import { WarehouseCombobox } from '../common/WarehouseCombobox'
 import type { ReservationReferenceType } from '../../types/stock-balance.types'
 import { cn } from '@/lib/utils'
 
@@ -301,25 +302,15 @@ export function CreateReservationModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="res-wh">Default Warehouse</Label>
-              <select
+              <WarehouseCombobox
                 id="res-wh"
-                className="w-full mt-1 px-3 py-2 border rounded-md bg-background text-xs"
                 value={defaultWarehouseId}
-                onChange={(e) => {
-                  setDefaultWarehouseId(e.target.value)
-                  // Populate empty warehouse lines
-                  setLines((prev) =>
-                    prev.map((l) => (!l.warehouseId ? { ...l, warehouseId: e.target.value } : l))
-                  )
-                }}
-              >
-                <option value="">Select Warehouse...</option>
-                {warehouses.map((wh) => (
-                  <option key={wh.id} value={wh.id}>
-                    {wh.name} ({wh.warehouseCode})
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setDefaultWarehouseId(val)}
+                warehouses={warehouses}
+                placeholder="Select Default Warehouse..."
+                allowClear
+                className="mt-1"
+              />
             </div>
 
             <div>
@@ -364,22 +355,15 @@ export function CreateReservationModal({
                     />
                   </div>
 
-                  <select
-                    className={cn(
-                      'h-8 px-2 border rounded-md bg-background text-xs w-44',
-                      rowErrors[l.id]?.warehouseId && 'border-destructive ring-1 ring-destructive'
-                    )}
-                    value={l.warehouseId || defaultWarehouseId}
-                    onChange={(e) => updateLine(l.id, 'warehouseId', e.target.value)}
-                    required
-                  >
-                    <option value="">Select Warehouse...</option>
-                    {warehouses.map((wh) => (
-                      <option key={wh.id} value={wh.id}>
-                        {wh.name}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="w-48 shrink-0">
+                    <WarehouseCombobox
+                      value={l.warehouseId || defaultWarehouseId}
+                      onChange={(val) => updateLine(l.id, 'warehouseId', val)}
+                      warehouses={warehouses}
+                      error={rowErrors[l.id]?.warehouseId}
+                      placeholder="Select Warehouse..."
+                    />
+                  </div>
 
                   <Input
                     type="number"

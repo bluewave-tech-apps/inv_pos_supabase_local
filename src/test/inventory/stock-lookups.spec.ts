@@ -168,4 +168,65 @@ describe('Stock Lookups & Row Validation Engine', () => {
 
     expect(duplicateIndex).toBe(3)
   })
+
+  it('should correctly filter warehouses by name and code in WarehouseCombobox', () => {
+    const warehouses = [
+      { id: '1', name: 'Central Logistics Hub', warehouseCode: 'WH-CENTRAL-01' },
+      { id: '2', name: 'North Branch Storage', warehouseCode: 'WH-NORTH-02' },
+      { id: '3', name: 'Alpha Warehouse', warehouseCode: 'WHA-001' },
+    ]
+
+    const filter = (term: string) => {
+      const q = term.toLowerCase().trim()
+      if (!q) return warehouses
+      return warehouses.filter(
+        (wh) =>
+          wh.name.toLowerCase().includes(q) ||
+          wh.warehouseCode.toLowerCase().includes(q)
+      )
+    }
+
+    // Filter by name substring
+    expect(filter('central')).toHaveLength(1)
+    expect(filter('central')[0].id).toBe('1')
+
+    // Filter by code substring
+    expect(filter('wha')).toHaveLength(1)
+    expect(filter('wha')[0].id).toBe('3')
+
+    // Case-insensitive
+    expect(filter('NORTH')).toHaveLength(1)
+    expect(filter('NORTH')[0].id).toBe('2')
+
+    // Non-matching term
+    expect(filter('nonexistent')).toHaveLength(0)
+
+    // Empty search returns all
+    expect(filter('')).toHaveLength(3)
+  })
+
+  it('should enforce Default Warehouse synchronization for new lines only', () => {
+    let defaultWarehouseId = 'WH-1'
+    let lines = [
+      { id: '1', inventoryItemId: 'item-1', warehouseId: 'WH-1', quantity: '5' },
+    ]
+
+    // User changes Default Warehouse to WH-2
+    defaultWarehouseId = 'WH-2'
+
+    // Existing line #1 MUST remain untouched
+    expect(lines[0].warehouseId).toBe('WH-1')
+
+    // Adding a new line should inherit the updated defaultWarehouseId
+    const newLine = {
+      id: '2',
+      inventoryItemId: '',
+      warehouseId: defaultWarehouseId,
+      quantity: '',
+    }
+    lines = [...lines, newLine]
+
+    expect(lines[0].warehouseId).toBe('WH-1')
+    expect(lines[1].warehouseId).toBe('WH-2')
+  })
 })

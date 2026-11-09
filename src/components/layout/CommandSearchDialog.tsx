@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react'
-import { useNavigate } from '@tanstack/react-router'
-import { useTranslation } from 'react-i18next'
+import React, { useEffect } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import {
   Activity,
   Boxes,
@@ -28,8 +28,8 @@ import {
   Scale,
   Coins,
   ShieldAlert,
-} from 'lucide-react'
-import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
+} from "lucide-react";
+import { useAuthorization } from "@/modules/rbac/hooks/useAuthorization";
 import {
   CommandDialog,
   CommandInput,
@@ -39,328 +39,392 @@ import {
   CommandItem,
   CommandShortcut,
   CommandSeparator,
-} from '@/components/ui/command'
-import { useTheme, type ThemeMode } from '@/lib/theme/useTheme'
-import { useLanguage } from '@/lib/i18n/useLanguage'
-import { useAuth } from '@/modules/auth/hooks/useAuth'
+} from "@/components/ui/command";
+import { useTheme, type ThemeMode } from "@/lib/theme/useTheme";
+import { useLanguage } from "@/lib/i18n/useLanguage";
+import { useAuth } from "@/modules/auth/hooks/useAuth";
 
 interface CommandSearchDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
-export function CommandSearchDialog({ open, onOpenChange }: CommandSearchDialogProps) {
-  const { t } = useTranslation()
-  const navigate = useNavigate()
-  const { setTheme } = useTheme()
-  const { changeLanguage, language } = useLanguage()
-  const { logout } = useAuth()
-  const { profile } = useAuthorization()
+export function CommandSearchDialog({
+  open,
+  onOpenChange,
+}: CommandSearchDialogProps) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { setTheme } = useTheme();
+  const { changeLanguage, language } = useLanguage();
+  const { logout } = useAuth();
+  const { profile } = useAuthorization();
   const isSuperAdmin =
-    profile?.effectivePermissions?.includes('*') ||
-    profile?.effectivePermissions?.includes('system.super_admin') ||
-    (profile?.roles || []).some((r) => r.roleKey === 'super_admin')
+    profile?.effectivePermissions?.includes("*") ||
+    profile?.effectivePermissions?.includes("system.super_admin") ||
+    (profile?.roles || []).some((r) => r.roleKey === "super_admin");
 
   // Global keyboard shortcut: Ctrl+K / Cmd+K
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault()
-        onOpenChange(!open)
+      if ((e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        onOpenChange(!open);
       }
-    }
+    };
 
-    document.addEventListener('keydown', down)
-    return () => document.removeEventListener('keydown', down)
-  }, [open, onOpenChange])
+    document.addEventListener("keydown", down);
+    return () => document.removeEventListener("keydown", down);
+  }, [open, onOpenChange]);
 
   const handleSelectRoute = (to: string) => {
-    onOpenChange(false)
-    navigate({ to })
-  }
+    onOpenChange(false);
+    navigate({ to });
+  };
 
   const handleSetTheme = (mode: ThemeMode) => {
-    setTheme(mode)
-    onOpenChange(false)
-  }
+    setTheme(mode);
+    onOpenChange(false);
+  };
 
-  const handleToggleLanguage = (targetLang: 'en' | 'ar') => {
-    changeLanguage(targetLang)
-    onOpenChange(false)
-  }
+  const handleToggleLanguage = (targetLang: "en" | "ar") => {
+    changeLanguage(targetLang);
+    onOpenChange(false);
+  };
 
   const handleToggleFullscreen = () => {
     if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {})
+      document.documentElement.requestFullscreen().catch(() => {});
     } else {
-      document.exitFullscreen().catch(() => {})
+      document.exitFullscreen().catch(() => {});
     }
-    onOpenChange(false)
-  }
+    onOpenChange(false);
+  };
 
   const handleSignOut = async () => {
-    onOpenChange(false)
-    await logout()
-    navigate({ to: '/auth/login' })
-  }
+    onOpenChange(false);
+    await logout();
+    navigate({ to: "/auth/login" });
+  };
 
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange}>
-      <CommandInput placeholder={t('command.placeholder')} />
+      <CommandInput placeholder={t("command.placeholder")} />
       <CommandList>
-        <CommandEmpty>{t('command.noResults')}</CommandEmpty>
+        <CommandEmpty>{t("command.noResults")}</CommandEmpty>
 
         {/* Navigation Group */}
-        <CommandGroup heading={t('command.navigation')}>
-          <CommandItem onSelect={() => handleSelectRoute('/')}>
+        <CommandGroup heading={t("command.navigation")}>
+          <CommandItem onSelect={() => handleSelectRoute("/")}>
             <Activity className="mr-2 h-4 w-4 text-amber-400" />
-            <span>{t('nav.dashboard')}</span>
+            <span>{t("nav.dashboard")}</span>
             <CommandShortcut>/</CommandShortcut>
           </CommandItem>
 
-          <CommandItem onSelect={() => handleSelectRoute('/inventory')}>
+          <CommandItem onSelect={() => handleSelectRoute("/inventory")}>
             <Boxes className="mr-2 h-4 w-4 text-sky-400" />
-            <span>{t('nav.inventory')}</span>
+            <span>{t("nav.inventory")}</span>
           </CommandItem>
 
-          <CommandItem onSelect={() => handleSelectRoute('/inventory/movements')}>
+          <CommandItem
+            onSelect={() => handleSelectRoute("/inventory/movements")}
+          >
             <Truck className="mr-2 h-4 w-4 text-sky-400" />
-            <span>{t('nav.movements')}</span>
+            <span>{t("nav.movements")}</span>
           </CommandItem>
 
-          <CommandItem onSelect={() => handleSelectRoute('/inventory/suppliers')}>
+          <CommandItem
+            onSelect={() => handleSelectRoute("/inventory/suppliers")}
+          >
             <Users className="mr-2 h-4 w-4 text-sky-400" />
-            <span>{t('nav.suppliers')}</span>
-          </CommandItem>
-
-          <CommandItem onSelect={() => handleSelectRoute('/restaurant/pos')}>
-            <Store className="mr-2 h-4 w-4 text-emerald-400" />
-            <span>{t('nav.restaurantPos')}</span>
-          </CommandItem>
-
-          <CommandItem onSelect={() => handleSelectRoute('/restaurant/menu')}>
-            <UtensilsCrossed className="mr-2 h-4 w-4 text-emerald-400" />
-            <span>{t('nav.menu')}</span>
-          </CommandItem>
-
-          <CommandItem onSelect={() => handleSelectRoute('/restaurant/kitchen')}>
-            <ChefHat className="mr-2 h-4 w-4 text-emerald-400" />
-            <span>{t('nav.kitchen')}</span>
-          </CommandItem>
-
-          <CommandItem onSelect={() => handleSelectRoute('/restaurant/tables')}>
-            <Grid3X3 className="mr-2 h-4 w-4 text-emerald-400" />
-            <span>{t('nav.tables')}</span>
-          </CommandItem>
-
-          <CommandItem onSelect={() => handleSelectRoute('/events')}>
-            <CalendarDays className="mr-2 h-4 w-4 text-purple-400" />
-            <span>{t('nav.events')}</span>
+            <span>{t("nav.suppliers")}</span>
           </CommandItem>
 
           {isSuperAdmin && (
             <>
-              <CommandItem onSelect={() => handleSelectRoute('/settings/security')}>
+              <CommandItem
+                onSelect={() => handleSelectRoute("/settings/security")}
+              >
                 <ShieldCheck className="mr-2 h-4 w-4 text-amber-400" />
-                <span>{t('nav.sectionSecurity')}</span>
+                <span>{t("nav.sectionSecurity")}</span>
               </CommandItem>
 
-              <CommandItem onSelect={() => handleSelectRoute('/settings/security/roles')}>
+              <CommandItem
+                onSelect={() => handleSelectRoute("/settings/security/roles")}
+              >
                 <KeyRound className="mr-2 h-4 w-4 text-amber-400" />
-                <span>{t('nav.roles')}</span>
+                <span>{t("nav.roles")}</span>
               </CommandItem>
 
-              <CommandItem onSelect={() => handleSelectRoute('/settings/security/permissions')}>
+              <CommandItem
+                onSelect={() =>
+                  handleSelectRoute("/settings/security/permissions")
+                }
+              >
                 <KeyRound className="mr-2 h-4 w-4 text-amber-400" />
-                <span>{t('nav.permissions')}</span>
+                <span>{t("nav.permissions")}</span>
               </CommandItem>
 
-              <CommandItem onSelect={() => handleSelectRoute('/settings/security/role-matrix')}>
+              <CommandItem
+                onSelect={() =>
+                  handleSelectRoute("/settings/security/role-matrix")
+                }
+              >
                 <Grid3X3 className="mr-2 h-4 w-4 text-amber-400" />
-                <span>{t('nav.roleMatrix')}</span>
+                <span>{t("nav.roleMatrix")}</span>
               </CommandItem>
 
-              <CommandItem onSelect={() => handleSelectRoute('/settings/security/assignments')}>
+              <CommandItem
+                onSelect={() =>
+                  handleSelectRoute("/settings/security/assignments")
+                }
+              >
                 <Users className="mr-2 h-4 w-4 text-amber-400" />
-                <span>{t('nav.assignments')}</span>
+                <span>{t("nav.assignments")}</span>
               </CommandItem>
 
-              <CommandItem onSelect={() => handleSelectRoute('/settings/security/overrides')}>
+              <CommandItem
+                onSelect={() =>
+                  handleSelectRoute("/settings/security/overrides")
+                }
+              >
                 <ShieldAlert className="mr-2 h-4 w-4 text-rose-400" />
-                <span>{t('nav.overrides')}</span>
+                <span>{t("nav.overrides")}</span>
               </CommandItem>
             </>
           )}
 
-          <CommandItem onSelect={() => handleSelectRoute('/admin')}>
+          <CommandItem onSelect={() => handleSelectRoute("/admin")}>
             <Settings className="mr-2 h-4 w-4 text-amber-400" />
-            <span>{t('nav.admin')}</span>
+            <span>{t("nav.admin")}</span>
           </CommandItem>
         </CommandGroup>
 
         <CommandSeparator />
 
         {/* Lookups & Master Data Group */}
-        <CommandGroup heading={t('nav.sectionLookups')}>
-          <CommandItem onSelect={() => handleSelectRoute('/lookups')}>
+        <CommandGroup heading={t("nav.sectionLookups")}>
+          <CommandItem onSelect={() => handleSelectRoute("/lookups")}>
             <FolderTree className="mr-2 h-4 w-4 text-amber-400" />
-            <span>{t('nav.lookupsHub')}</span>
+            <span>{t("nav.lookupsHub")}</span>
             <CommandShortcut>⌘L</CommandShortcut>
           </CommandItem>
 
           {/* Geography */}
-          <CommandItem onSelect={() => handleSelectRoute('/lookups/geography/countries')}>
+          <CommandItem
+            onSelect={() => handleSelectRoute("/lookups/geography/countries")}
+          >
             <Globe className="mr-2 h-4 w-4 text-sky-400" />
-            <span>{t('nav.lookupsCountries')}</span>
+            <span>{t("nav.lookupsCountries")}</span>
           </CommandItem>
-          <CommandItem onSelect={() => handleSelectRoute('/lookups/geography/regions')}>
+          <CommandItem
+            onSelect={() => handleSelectRoute("/lookups/geography/regions")}
+          >
             <Globe className="mr-2 h-4 w-4 text-sky-400" />
-            <span>{t('nav.lookupsRegions')}</span>
+            <span>{t("nav.lookupsRegions")}</span>
           </CommandItem>
-          <CommandItem onSelect={() => handleSelectRoute('/lookups/geography/address-types')}>
+          <CommandItem
+            onSelect={() =>
+              handleSelectRoute("/lookups/geography/address-types")
+            }
+          >
             <Globe className="mr-2 h-4 w-4 text-sky-400" />
-            <span>{t('nav.lookupsAddressTypes')}</span>
+            <span>{t("nav.lookupsAddressTypes")}</span>
           </CommandItem>
-          <CommandItem onSelect={() => handleSelectRoute('/lookups/geography/addresses')}>
+          <CommandItem
+            onSelect={() => handleSelectRoute("/lookups/geography/addresses")}
+          >
             <Globe className="mr-2 h-4 w-4 text-sky-400" />
-            <span>{t('nav.lookupsAddresses')}</span>
+            <span>{t("nav.lookupsAddresses")}</span>
           </CommandItem>
 
           {/* Organization */}
-          <CommandItem onSelect={() => handleSelectRoute('/lookups/organization/company')}>
+          <CommandItem
+            onSelect={() => handleSelectRoute("/lookups/organization/company")}
+          >
             <Building2 className="mr-2 h-4 w-4 text-emerald-400" />
-            <span>{t('nav.lookupsCompany')}</span>
+            <span>{t("nav.lookupsCompany")}</span>
           </CommandItem>
-          <CommandItem onSelect={() => handleSelectRoute('/lookups/organization/branch-types')}>
+          <CommandItem
+            onSelect={() =>
+              handleSelectRoute("/lookups/organization/branch-types")
+            }
+          >
             <Building2 className="mr-2 h-4 w-4 text-emerald-400" />
-            <span>{t('nav.lookupsBranchTypes')}</span>
+            <span>{t("nav.lookupsBranchTypes")}</span>
           </CommandItem>
-          <CommandItem onSelect={() => handleSelectRoute('/lookups/organization/branches')}>
+          <CommandItem
+            onSelect={() => handleSelectRoute("/lookups/organization/branches")}
+          >
             <Building2 className="mr-2 h-4 w-4 text-emerald-400" />
-            <span>{t('nav.lookupsBranches')}</span>
+            <span>{t("nav.lookupsBranches")}</span>
           </CommandItem>
-          <CommandItem onSelect={() => handleSelectRoute('/lookups/organization/departments')}>
+          <CommandItem
+            onSelect={() =>
+              handleSelectRoute("/lookups/organization/departments")
+            }
+          >
             <Building2 className="mr-2 h-4 w-4 text-emerald-400" />
-            <span>{t('nav.lookupsDepartments')}</span>
+            <span>{t("nav.lookupsDepartments")}</span>
           </CommandItem>
-          <CommandItem onSelect={() => handleSelectRoute('/lookups/organization/business-activities')}>
+          <CommandItem
+            onSelect={() =>
+              handleSelectRoute("/lookups/organization/business-activities")
+            }
+          >
             <Building2 className="mr-2 h-4 w-4 text-emerald-400" />
-            <span>{t('nav.lookupsBusinessActivities')}</span>
+            <span>{t("nav.lookupsBusinessActivities")}</span>
           </CommandItem>
 
           {/* Warehouse */}
-          <CommandItem onSelect={() => handleSelectRoute('/lookups/warehouse/warehouses')}>
+          <CommandItem
+            onSelect={() => handleSelectRoute("/lookups/warehouse/warehouses")}
+          >
             <Warehouse className="mr-2 h-4 w-4 text-amber-500" />
-            <span>{t('nav.lookupsWarehouses')}</span>
+            <span>{t("nav.lookupsWarehouses")}</span>
           </CommandItem>
-          <CommandItem onSelect={() => handleSelectRoute('/lookups/warehouse/types')}>
+          <CommandItem
+            onSelect={() => handleSelectRoute("/lookups/warehouse/types")}
+          >
             <Warehouse className="mr-2 h-4 w-4 text-amber-500" />
-            <span>{t('nav.lookupsWarehouseTypes')}</span>
+            <span>{t("nav.lookupsWarehouseTypes")}</span>
           </CommandItem>
-          <CommandItem onSelect={() => handleSelectRoute('/lookups/warehouse/statuses')}>
+          <CommandItem
+            onSelect={() => handleSelectRoute("/lookups/warehouse/statuses")}
+          >
             <Warehouse className="mr-2 h-4 w-4 text-amber-500" />
-            <span>{t('nav.lookupsWarehouseStatuses')}</span>
+            <span>{t("nav.lookupsWarehouseStatuses")}</span>
           </CommandItem>
-          <CommandItem onSelect={() => handleSelectRoute('/lookups/warehouse/zones')}>
+          <CommandItem
+            onSelect={() => handleSelectRoute("/lookups/warehouse/zones")}
+          >
             <Warehouse className="mr-2 h-4 w-4 text-amber-500" />
-            <span>{t('nav.lookupsZones')}</span>
+            <span>{t("nav.lookupsZones")}</span>
           </CommandItem>
-          <CommandItem onSelect={() => handleSelectRoute('/lookups/warehouse/locations')}>
+          <CommandItem
+            onSelect={() => handleSelectRoute("/lookups/warehouse/locations")}
+          >
             <Warehouse className="mr-2 h-4 w-4 text-amber-500" />
-            <span>{t('nav.lookupsLocations')}</span>
+            <span>{t("nav.lookupsLocations")}</span>
           </CommandItem>
-          <CommandItem onSelect={() => handleSelectRoute('/lookups/warehouse/storage-conditions')}>
+          <CommandItem
+            onSelect={() =>
+              handleSelectRoute("/lookups/warehouse/storage-conditions")
+            }
+          >
             <Warehouse className="mr-2 h-4 w-4 text-amber-500" />
-            <span>{t('nav.lookupsStorageConditions')}</span>
+            <span>{t("nav.lookupsStorageConditions")}</span>
           </CommandItem>
 
           {/* Measurements */}
-          <CommandItem onSelect={() => handleSelectRoute('/lookups/measurements/units')}>
+          <CommandItem
+            onSelect={() => handleSelectRoute("/lookups/measurements/units")}
+          >
             <Scale className="mr-2 h-4 w-4 text-purple-400" />
-            <span>{t('nav.lookupsUnits')}</span>
+            <span>{t("nav.lookupsUnits")}</span>
           </CommandItem>
-          <CommandItem onSelect={() => handleSelectRoute('/lookups/measurements/categories')}>
+          <CommandItem
+            onSelect={() =>
+              handleSelectRoute("/lookups/measurements/categories")
+            }
+          >
             <Scale className="mr-2 h-4 w-4 text-purple-400" />
-            <span>{t('nav.lookupsUnitCategories')}</span>
+            <span>{t("nav.lookupsUnitCategories")}</span>
           </CommandItem>
 
           {/* Financial */}
-          <CommandItem onSelect={() => handleSelectRoute('/lookups/financial/currencies')}>
+          <CommandItem
+            onSelect={() => handleSelectRoute("/lookups/financial/currencies")}
+          >
             <Coins className="mr-2 h-4 w-4 text-yellow-400" />
-            <span>{t('nav.lookupsCurrencies')}</span>
+            <span>{t("nav.lookupsCurrencies")}</span>
           </CommandItem>
-          <CommandItem onSelect={() => handleSelectRoute('/lookups/financial/exchange-rates')}>
+          <CommandItem
+            onSelect={() =>
+              handleSelectRoute("/lookups/financial/exchange-rates")
+            }
+          >
             <Coins className="mr-2 h-4 w-4 text-yellow-400" />
-            <span>{t('nav.lookupsExchangeRates')}</span>
+            <span>{t("nav.lookupsExchangeRates")}</span>
           </CommandItem>
-          <CommandItem onSelect={() => handleSelectRoute('/lookups/financial/tax-jurisdictions')}>
+          <CommandItem
+            onSelect={() =>
+              handleSelectRoute("/lookups/financial/tax-jurisdictions")
+            }
+          >
             <Coins className="mr-2 h-4 w-4 text-yellow-400" />
-            <span>{t('nav.lookupsTaxJurisdictions')}</span>
+            <span>{t("nav.lookupsTaxJurisdictions")}</span>
           </CommandItem>
-          <CommandItem onSelect={() => handleSelectRoute('/lookups/financial/taxes')}>
+          <CommandItem
+            onSelect={() => handleSelectRoute("/lookups/financial/taxes")}
+          >
             <Coins className="mr-2 h-4 w-4 text-yellow-400" />
-            <span>{t('nav.lookupsTaxes')}</span>
+            <span>{t("nav.lookupsTaxes")}</span>
           </CommandItem>
-          <CommandItem onSelect={() => handleSelectRoute('/lookups/financial/tax-rates')}>
+          <CommandItem
+            onSelect={() => handleSelectRoute("/lookups/financial/tax-rates")}
+          >
             <Coins className="mr-2 h-4 w-4 text-yellow-400" />
-            <span>{t('nav.lookupsTaxRates')}</span>
+            <span>{t("nav.lookupsTaxRates")}</span>
           </CommandItem>
         </CommandGroup>
 
         <CommandSeparator />
 
         {/* Quick Actions Group */}
-        <CommandGroup heading={t('command.actions')}>
-          <CommandItem onSelect={() => handleSetTheme('light')}>
+        <CommandGroup heading={t("command.actions")}>
+          <CommandItem onSelect={() => handleSetTheme("light")}>
             <Sun className="mr-2 h-4 w-4 text-amber-400" />
-            <span>{t('command.switchThemeLight')}</span>
+            <span>{t("command.switchThemeLight")}</span>
           </CommandItem>
 
-          <CommandItem onSelect={() => handleSetTheme('dark')}>
+          <CommandItem onSelect={() => handleSetTheme("dark")}>
             <Moon className="mr-2 h-4 w-4 text-sky-400" />
-            <span>{t('command.switchThemeDark')}</span>
+            <span>{t("command.switchThemeDark")}</span>
           </CommandItem>
 
-          <CommandItem onSelect={() => handleSetTheme('system')}>
+          <CommandItem onSelect={() => handleSetTheme("system")}>
             <Laptop className="mr-2 h-4 w-4 text-slate-400" />
-            <span>{t('command.switchThemeSystem')}</span>
+            <span>{t("command.switchThemeSystem")}</span>
           </CommandItem>
 
-          {language !== 'ar' ? (
-            <CommandItem onSelect={() => handleToggleLanguage('ar')}>
+          {language !== "ar" ? (
+            <CommandItem onSelect={() => handleToggleLanguage("ar")}>
               <Languages className="mr-2 h-4 w-4 text-emerald-400" />
-              <span>{t('command.switchLangAr')}</span>
+              <span>{t("command.switchLangAr")}</span>
             </CommandItem>
           ) : (
-            <CommandItem onSelect={() => handleToggleLanguage('en')}>
+            <CommandItem onSelect={() => handleToggleLanguage("en")}>
               <Languages className="mr-2 h-4 w-4 text-sky-400" />
-              <span>{t('command.switchLangEn')}</span>
+              <span>{t("command.switchLangEn")}</span>
             </CommandItem>
           )}
 
           <CommandItem onSelect={handleToggleFullscreen}>
             <Maximize2 className="mr-2 h-4 w-4 text-amber-400" />
-            <span>{t('command.toggleFullscreen')}</span>
+            <span>{t("command.toggleFullscreen")}</span>
             <CommandShortcut>F11</CommandShortcut>
           </CommandItem>
 
-          <CommandItem onSelect={() => handleSelectRoute('/admin')}>
+          <CommandItem onSelect={() => handleSelectRoute("/admin")}>
             <User className="mr-2 h-4 w-4 text-slate-300" />
-            <span>{t('command.viewProfile')}</span>
+            <span>{t("command.viewProfile")}</span>
           </CommandItem>
 
-          <CommandItem onSelect={() => handleSelectRoute('/admin')}>
+          <CommandItem onSelect={() => handleSelectRoute("/admin")}>
             <Settings className="mr-2 h-4 w-4 text-slate-300" />
-            <span>{t('command.systemSettings')}</span>
+            <span>{t("command.systemSettings")}</span>
           </CommandItem>
 
-          <CommandItem onSelect={handleSignOut} className="text-rose-400 aria-selected:text-rose-300">
+          <CommandItem
+            onSelect={handleSignOut}
+            className="text-rose-400 aria-selected:text-rose-300"
+          >
             <LogOut className="mr-2 h-4 w-4 text-rose-400" />
-            <span>{t('command.signOut')}</span>
+            <span>{t("command.signOut")}</span>
           </CommandItem>
         </CommandGroup>
       </CommandList>
     </CommandDialog>
-  )
+  );
 }
-
