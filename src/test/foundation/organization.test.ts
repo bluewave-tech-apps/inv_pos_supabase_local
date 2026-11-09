@@ -26,14 +26,16 @@ describe('Foundation: Organization & Branches (User Story 1)', () => {
     })
     companyId = company.id
 
-    // Clean up test branches for idempotent test execution
-    const testBranches = await prisma.branch.findMany({ where: { companyId } })
+    // Clean up only test branches for idempotent test execution
+    const testBranches = await prisma.branch.findMany({
+      where: { companyId, branchCode: { startsWith: 'TEST-' } },
+    })
     const branchIds = testBranches.map((b) => b.id)
     if (branchIds.length > 0) {
       await prisma.employee.deleteMany({ where: { primaryBranchId: { in: branchIds } } })
       await prisma.department.deleteMany({ where: { branchId: { in: branchIds } } })
       await prisma.branchAddress.deleteMany({ where: { branchId: { in: branchIds } } })
-      await prisma.warehouse.deleteMany({ where: { branchId: { in: branchIds } } })
+      await prisma.branch.deleteMany({ where: { id: { in: branchIds }, parentBranchId: { not: null } } })
       await prisma.branch.deleteMany({ where: { id: { in: branchIds } } })
     }
   })
@@ -183,5 +185,97 @@ describe('Foundation: Organization & Branches (User Story 1)', () => {
     expect(typeof result.total).toBe('number')
     expect(result.limit).toBe(10)
     expect(result.page).toBe(1)
+  })
+
+  it('should retrieve single branch details with relationships and counts via getBranchById', async () => {
+    const branch = await OrganizationService.createBranch({
+      companyId,
+      branchCode: 'TEST-DETAIL-BR',
+      name: 'Detail Inspection Branch',
+      branchTypeId,
+      phone: '+20 100 000 1111',
+      email: 'branch-detail@test.com',
+      isActive: true,
+    })
+
+    const details = await OrganizationService.getBranchById(branch.id)
+    expect(details).toBeDefined()
+    expect(details.id).toBe(branch.id.toString())
+    expect(details.branchCode).toBe('TEST-DETAIL-BR')
+    expect(details.phone).toBe('+20 100 000 1111')
+    expect(details.email).toBe('branch-detail@test.com')
+    expect(details.counts).toBeDefined()
+    expect(typeof details.counts.childBranches).toBe('number')
+  })
+
+  it('should successfully update branch fields via updateBranch', async () => {
+    const branch = await OrganizationService.createBranch({
+      companyId,
+      branchCode: 'TEST-UP-BR',
+      name: 'Initial Name',
+      branchTypeId,
+      isActive: true,
+    })
+
+    const updated = await OrganizationService.updateBranch(branch.id, {
+      id: branch.id,
+      companyId,
+      branchCode: 'TEST-UP-BR-MOD',
+      name: 'Updated Name Extended',
+      branchTypeId,
+      phone: '+20 111 222 3333',
+      email: 'updated@branch.com',
+      isActive: false,
+    })
+
+    expect(updated.branchCode).toBe('TEST-UP-BR-MOD')
+    expect(updated.name).toBe('Updated Name Extended')
+    expect(updated.phone).toBe('+20 111 222 3333')
+    expect(updated.isActive).toBe(false)
+  })
+
+  it('should prevent circular hierarchy: self-parent and descendant-parent loops', async () => {
+    const rootBranch = await OrganizationService.createBranch({
+      companyId,
+      branchCode: 'TEST-ROOT-LOOP',
+      name: 'Root Loop Branch',
+      branchTypeId,
+      isActive: true,
+    })
+
+    const childBranch = await OrganizationService.createBranch({
+      companyId,
+      branchCode: 'TEST-CHILD-LOOP',
+      name: 'Child Loop Branch',
+      branchTypeId,
+      parentBranchId: rootBranch.id,
+      isActive: true,
+    })
+
+    // 1. Self-parent attempt
+    await expect(
+      OrganizationService.updateBranch(rootBranch.id, {
+        id: rootBranch.id,
+        companyId,
+        branchCode: 'TEST-ROOT-LOOP',
+        name: 'Root Loop Branch',
+        branchTypeId,
+        parentBranchId: rootBranch.id,
+        isActive: true,
+      })
+    ).rejects.toThrow(/A branch cannot be designated as its own parent/)
+
+    // 2. Descendant-parent attempt (setting root's parent to child)
+    await expect(
+      OrganizationService.updateBranch(rootBranch.id, {
+        id: rootBranch.id,
+        companyId,
+        branchCode: 'TEST-ROOT-LOOP',
+        name: 'Root Loop Branch',
+        branchTypeId,
+        parentBranchId: childBranch.id,
+        isActive: true,
+      })
+    ).rejects.toThrow(/Circular hierarchy detected/)
   })
 })

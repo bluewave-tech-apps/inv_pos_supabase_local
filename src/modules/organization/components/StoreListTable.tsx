@@ -31,6 +31,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useStoreFilterStore } from '../stores/store-filter.store'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
 import type { StoreSummaryDTO, StoreType } from '../types/store.types'
 
 export interface StoreListTableProps {
@@ -69,6 +70,14 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
     setSorting,
     resetFilters,
   } = useStoreFilterStore()
+
+  const { hasPermission } = useAuthorization()
+  const canView =
+    hasPermission('organization.store.view_details') ||
+    hasPermission('organization.store.view')
+  const canEdit = hasPermission('organization.store.update')
+  const canActivate = hasPermission('organization.store.activate')
+  const canDeactivate = hasPermission('organization.store.deactivate')
 
   const totalPages = Math.ceil(total / pageSize) || 1
 
@@ -318,8 +327,13 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 w-7 p-0 text-zinc-500 hover:text-blue-600"
-                        title="View Store Details & Warehouses"
+                        className="h-7 w-7 p-0 text-zinc-500 hover:text-blue-600 disabled:opacity-40"
+                        title={
+                          canView
+                            ? 'View Store Details & Warehouses'
+                            : 'Requires view permission'
+                        }
+                        disabled={!canView}
                         onClick={() => onViewDetails(store)}
                       >
                         <Eye className="h-3.5 w-3.5" />
@@ -327,8 +341,13 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 w-7 p-0 text-zinc-500 hover:text-amber-600"
-                        title="Edit Store"
+                        className="h-7 w-7 p-0 text-zinc-500 hover:text-amber-600 disabled:opacity-40"
+                        title={
+                          canEdit
+                            ? 'Edit Store'
+                            : 'Requires update permission'
+                        }
+                        disabled={!canEdit}
                         onClick={() => onEditStore(store)}
                       >
                         <Edit2 className="h-3.5 w-3.5" />
@@ -336,12 +355,19 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className={`h-7 w-7 p-0 ${
+                        disabled={!(store.isActive ? canDeactivate : canActivate)}
+                        className={`h-7 w-7 p-0 disabled:opacity-40 ${
                           store.isActive
                             ? 'text-zinc-500 hover:text-red-600'
                             : 'text-zinc-500 hover:text-emerald-600'
                         }`}
-                        title={store.isActive ? 'Deactivate Store' : 'Reactivate Store'}
+                        title={
+                          !(store.isActive ? canDeactivate : canActivate)
+                            ? 'Requires status management permission'
+                            : store.isActive
+                            ? 'Deactivate Store'
+                            : 'Reactivate Store'
+                        }
                         onClick={() => onToggleStatus(store)}
                       >
                         <Power className="h-3.5 w-3.5" />

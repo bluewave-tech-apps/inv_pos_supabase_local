@@ -21,6 +21,7 @@ import { StoreFormDialog } from "@/modules/organization/components/StoreFormDial
 import { StoreStatusDialog } from "@/modules/organization/components/StoreStatusDialog";
 import { listBranchesServerFn } from "@/modules/organization/api/organization.server";
 import { listCurrenciesServerFn } from "@/modules/finance/api/currency.server";
+import { useAuthorization } from "@/modules/rbac/hooks/useAuthorization";
 import type {
   CreateStoreInput,
   StoreSummaryDTO,
@@ -33,6 +34,8 @@ export const Route = createFileRoute("/lookups/organization/stores")({
 function StoresPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { hasPermission } = useAuthorization();
+  const canCreateStore = hasPermission("organization.store.create");
   const filter = useStoreFilterStore();
   const { data: storesData, isLoading } = useStores({
     search: filter.search,
@@ -193,14 +196,16 @@ function StoresPage() {
           </Button>
         </div>
 
-        <Button
-          onClick={handleCreateNew}
-          size="sm"
-          className="gap-1.5 shadow-sm"
-        >
-          <Plus className="h-4 w-4" />
-          {t("lookups.pages.stores.createStoreBtn")}
-        </Button>
+        {canCreateStore && (
+          <Button
+            onClick={handleCreateNew}
+            size="sm"
+            className="gap-1.5 shadow-sm"
+          >
+            <Plus className="h-4 w-4" />
+            {t("lookups.pages.stores.createStoreBtn")}
+          </Button>
+        )}
       </div>
 
       {/* Store List Table */}

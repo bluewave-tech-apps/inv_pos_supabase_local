@@ -891,6 +891,15 @@ export const STANDARD_PERMISSIONS: CatalogPermission[] = [
     description: 'Establish operational sites, retail locations, and distribution hubs',
     sensitivity: 'ELEVATED',
   },
+  {
+    key: 'organization.branch.update',
+    moduleKey: 'organization',
+    resource: 'branch',
+    action: 'update',
+    displayName: 'Update Operating Branch',
+    description: 'Modify operating branch details, parent hierarchy, and operational status',
+    sensitivity: 'ELEVATED',
+  },
 
     // --- STORES & WAREHOUSE ASSIGNMENTS ---
   {

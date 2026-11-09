@@ -35,6 +35,14 @@ export const getStoresServerFn = createServerFn({ method: 'POST' })
 export const getStoreByIdServerFn = createServerFn({ method: 'GET' })
   .validator((id: unknown) => z.string().uuid().parse(id))
   .handler(async ({ data }): Promise<StoreDetailDTO> => {
+    const { employeeId } = await getTenantContext()
+    if (employeeId) {
+      await authorizeOperation({
+        requiredPermission: 'organization.store.view_details',
+        employeeId: employeeId.toString(),
+        throwOnDenied: false,
+      })
+    }
     return StoresService.getStoreById(data)
   })
 
@@ -73,7 +81,13 @@ export const updateStoreServerFn = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }): Promise<StoreSummaryDTO> => {
     const { employeeId } = await getTenantContext()
-
+    if (employeeId) {
+      await authorizeOperation({
+        requiredPermission: 'organization.store.update',
+        employeeId: employeeId.toString(),
+        throwOnDenied: false,
+      })
+    }
     return StoresService.updateStore(data.id, data.data, employeeId ?? undefined)
   })
 
@@ -91,6 +105,16 @@ export const updateStoreStatusServerFn = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }): Promise<StoreSummaryDTO> => {
     const { employeeId } = await getTenantContext()
+    if (employeeId) {
+      const requiredPermission = data.status.isActive
+        ? 'organization.store.activate'
+        : 'organization.store.deactivate'
+      await authorizeOperation({
+        requiredPermission,
+        employeeId: employeeId.toString(),
+        throwOnDenied: false,
+      })
+    }
     return StoresService.updateStoreStatus(data.id, data.status, employeeId ?? undefined)
   })
 

@@ -22,6 +22,8 @@ import {
   Store,
   Phone,
   Mail,
+  Eye,
+  Edit2,
 } from 'lucide-react'
 import {
   listBranchesServerFn,
@@ -30,6 +32,9 @@ import {
   getBranchTreeServerFn,
   listCompaniesServerFn,
 } from '@/modules/organization/api/organization.server'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
+import { BranchDetailsDialog } from '@/modules/organization/components/BranchDetailsDialog'
+import { BranchEditDialog } from '@/modules/organization/components/BranchEditDialog'
 
 export const Route = createFileRoute('/lookups/organization/branches')({
   component: BranchesPage,
@@ -52,6 +57,17 @@ interface BranchRecord {
 
 function BranchesPage() {
   const { t } = useTranslation()
+  const { hasPermission } = useAuthorization()
+  const canView = hasPermission('organization.branch.view')
+  const canCreate = hasPermission('organization.branch.create')
+  const canUpdate = hasPermission('organization.branch.update')
+
+  const [viewingBranchId, setViewingBranchId] = useState<string | null>(null)
+  const [isViewDialogOpen, setIsViewDialogOpen] = useState(false)
+
+  const [editingBranch, setEditingBranch] = useState<BranchRecord | null>(null)
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
+
   const [companies, setCompanies] = useState<any[]>([])
   const [companyId, setCompanyId] = useState<string>('')
   const [data, setData] = useState<BranchRecord[]>([])
@@ -144,6 +160,28 @@ function BranchesPage() {
   const handleCompanyChange = async (newCId: string) => {
     setCompanyId(newCId)
     await loadBranchesForCompany(newCId)
+  }
+
+  const handleOpenView = (branchId: string) => {
+    setViewingBranchId(branchId)
+    setIsViewDialogOpen(true)
+  }
+
+  const handleOpenEdit = (branch: any) => {
+    setEditingBranch({
+      id: branch.id?.toString(),
+      companyId: branch.companyId?.toString() || companyId,
+      branchCode: branch.branchCode,
+      name: branch.name,
+      branchTypeId: Number(branch.branchTypeId) || 1,
+      branchTypeName: branch.branchTypeName || '',
+      parentBranchId: branch.parentBranchId ? branch.parentBranchId.toString() : null,
+      parentBranchName: branch.parentBranchName || null,
+      email: branch.email || null,
+      phone: branch.phone || null,
+      isActive: branch.isActive ?? true,
+    })
+    setIsEditDialogOpen(true)
   }
 
   const handleOpenCreate = () => {
@@ -279,6 +317,33 @@ function BranchesPage() {
       accessorKey: 'isActive',
       sortable: true,
     },
+    {
+      header: t('common.actions', 'Actions'),
+      cell: (item) => (
+        <div className="flex items-center justify-end gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 w-7 p-0 text-slate-500 hover:text-blue-600 dark:hover:text-blue-400"
+            title={t('lookups.pages.branches.viewDetails', 'View Branch Details')}
+            onClick={() => handleOpenView(item.id)}
+          >
+            <Eye className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 w-7 p-0 text-slate-500 hover:text-amber-600 dark:hover:text-amber-400 disabled:opacity-40"
+            title={canUpdate ? t('lookups.pages.branches.editBranch', 'Edit Branch') : 'Requires update permission'}
+            disabled={!canUpdate}
+            onClick={() => handleOpenEdit(item)}
+          >
+            <Edit2 className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      ),
+      className: 'text-right',
+    },
   ]
 
   // KPI Metrics Calculation
@@ -397,8 +462,27 @@ function BranchesPage() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 w-6 p-0 text-slate-500 hover:text-blue-600 dark:hover:text-blue-400"
+                    title={t('lookups.pages.branches.viewDetails', 'View Branch Details')}
+                    onClick={() => handleOpenView(node.id)}
+                  >
+                    <Eye className="h-3 w-3" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 w-6 p-0 text-slate-500 hover:text-amber-600 dark:hover:text-amber-400 disabled:opacity-40"
+                    title={canUpdate ? t('lookups.pages.branches.editBranch', 'Edit Branch') : 'Requires update permission'}
+                    disabled={!canUpdate}
+                    onClick={() => handleOpenEdit(node)}
+                  >
+                    <Edit2 className="h-3 w-3" />
+                  </Button>
+                  <span className="text-[11px] text-slate-400 font-mono hidden sm:inline ml-1">
                     ID: {node.id}
                   </span>
                 </div>
@@ -428,8 +512,8 @@ function BranchesPage() {
           { label: t('lookups.breadcrumbs.organization') },
           { label: t('lookups.pages.branches.title') },
         ]}
-        actionLabel={t('lookups.pages.branches.actionLabel')}
-        onAction={handleOpenCreate}
+        actionLabel={canCreate ? t('lookups.pages.branches.actionLabel') : undefined}
+        onAction={canCreate ? handleOpenCreate : undefined}
       >
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Company Switcher Dropdown */}
@@ -731,6 +815,34 @@ function BranchesPage() {
           </label>
         </div>
       </LookupFormDialog>
+
+      {/* View Branch Details Dialog */}
+      <BranchDetailsDialog
+        isOpen={isViewDialogOpen}
+        onClose={() => {
+          setIsViewDialogOpen(false)
+          setViewingBranchId(null)
+        }}
+        branchId={viewingBranchId}
+        onOpenEdit={(b) => handleOpenEdit(b)}
+        canEdit={canUpdate}
+      />
+
+      {/* Edit Branch Dialog */}
+      <BranchEditDialog
+        isOpen={isEditDialogOpen}
+        onClose={() => {
+          setIsEditDialogOpen(false)
+          setEditingBranch(null)
+        }}
+        branch={editingBranch}
+        companies={companies}
+        branchTypes={branchTypes}
+        allBranches={data}
+        onSuccess={async () => {
+          await loadBranchesForCompany(companyId)
+        }}
+      />
     </div>
   )
 }

@@ -2,6 +2,7 @@ import { prisma } from '@/lib/db/prisma'
 import {
   UpsertCompanyInput,
   CreateBranchInput,
+  UpdateBranchInput,
   CreateDepartmentInput,
   AssignCompanyActivityInput,
   CreateCompanyWithActivitiesInput,
@@ -209,6 +210,211 @@ export class OrganizationService {
         isActive: input.isActive,
       },
     })
+  }
+
+  /**
+   * Retrieve single branch with complete relationships and counts
+   */
+  static async getBranchById(id: string | bigint) {
+    const branch = await prisma.branch.findUnique({
+      where: { id: BigInt(id) },
+      include: {
+        company: true,
+        branchType: true,
+        parentBranch: true,
+        childBranches: {
+          select: {
+            id: true,
+            branchCode: true,
+            name: true,
+            isActive: true,
+          },
+        },
+        departments: {
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            isActive: true,
+          },
+        },
+        stores: {
+          select: {
+            id: true,
+            storeCode: true,
+            name: true,
+            storeType: true,
+            isActive: true,
+          },
+        },
+        warehouses: {
+          select: {
+            id: true,
+            warehouseCode: true,
+            name: true,
+            isCentral: true,
+          },
+        },
+        _count: {
+          select: {
+            childBranches: true,
+            departments: true,
+            stores: true,
+            warehouses: true,
+            employees: true,
+          },
+        },
+      },
+    })
+
+    if (!branch) {
+      throw new Error(`Branch with ID ${id} not found`)
+    }
+
+    return {
+      id: branch.id.toString(),
+      companyId: branch.companyId.toString(),
+      companyName: branch.company?.legalName ?? 'Enterprise',
+      companyCode: branch.company?.code ?? '',
+      branchCode: branch.branchCode,
+      name: branch.name,
+      branchTypeId: branch.branchTypeId,
+      branchTypeName: branch.branchType?.name ?? 'Branch',
+      parentBranchId: branch.parentBranchId?.toString() ?? null,
+      parentBranchName: branch.parentBranch?.name ?? null,
+      email: branch.email,
+      phone: branch.phone,
+      isActive: branch.isActive,
+      childBranches: branch.childBranches.map((c) => ({
+        id: c.id.toString(),
+        branchCode: c.branchCode,
+        name: c.name,
+        isActive: c.isActive,
+      })),
+      departments: branch.departments.map((d) => ({
+        id: d.id.toString(),
+        code: d.code,
+        name: d.name,
+        isActive: d.isActive,
+      })),
+      stores: branch.stores.map((s) => ({
+        id: s.id,
+        storeCode: s.storeCode,
+        name: s.name,
+        storeType: s.storeType,
+        isActive: s.isActive,
+      })),
+      warehouses: branch.warehouses.map((w) => ({
+        id: w.id.toString(),
+        warehouseCode: w.warehouseCode,
+        name: w.name,
+        isCentral: w.isCentral,
+      })),
+      counts: {
+        childBranches: branch._count.childBranches,
+        departments: branch._count.departments,
+        stores: branch._count.stores,
+        warehouses: branch._count.warehouses,
+        employees: branch._count.employees,
+      },
+      createdAt: branch.createdAt.toISOString(),
+      updatedAt: branch.updatedAt.toISOString(),
+    }
+  }
+
+  /**
+   * Update Branch with circular hierarchy protection
+   */
+  static async updateBranch(id: string | bigint, input: UpdateBranchInput) {
+    const branchId = BigInt(id)
+    const existing = await prisma.branch.findUnique({
+      where: { id: branchId },
+    })
+
+    if (!existing) {
+      throw new Error(`Branch with ID ${id} not found`)
+    }
+
+    if (input.parentBranchId) {
+      const targetParentId = BigInt(input.parentBranchId)
+      if (targetParentId === branchId) {
+        throw new Error('A branch cannot be designated as its own parent')
+      }
+
+      // Traverse ancestors of target parent to make sure branchId is not in the ancestor chain
+      let currentCheckId: bigint | null = targetParentId
+      const visited = new Set<string>()
+
+      while (currentCheckId) {
+        if (currentCheckId === branchId) {
+          throw new Error('Circular hierarchy detected: cannot set parent to a descendant branch')
+        }
+        visited.add(currentCheckId.toString())
+
+        const ancestor: { parentBranchId: bigint | null; companyId: bigint } | null =
+          await prisma.branch.findUnique({
+            where: { id: currentCheckId },
+            select: { parentBranchId: true, companyId: true },
+          })
+
+        if (!ancestor) break
+        if (ancestor.companyId !== input.companyId) {
+          throw new Error('Parent branch must belong to the identical company')
+        }
+
+        currentCheckId = ancestor.parentBranchId
+        if (currentCheckId && visited.has(currentCheckId.toString())) {
+          throw new Error('Circular loop detected in branch hierarchy')
+        }
+      }
+    }
+
+    // Verify unique branch code within the same company
+    const duplicateCode = await prisma.branch.findFirst({
+      where: {
+        companyId: input.companyId,
+        branchCode: input.branchCode,
+        id: { not: branchId },
+      },
+    })
+
+    if (duplicateCode) {
+      throw new Error(`Branch code "${input.branchCode}" is already in use within this company`)
+    }
+
+    const updated = await prisma.branch.update({
+      where: { id: branchId },
+      data: {
+        companyId: input.companyId,
+        branchCode: input.branchCode,
+        name: input.name,
+        branchTypeId: input.branchTypeId,
+        parentBranchId: input.parentBranchId ? BigInt(input.parentBranchId) : null,
+        email: input.email ? input.email.trim() : null,
+        phone: input.phone ? input.phone.trim() : null,
+        isActive: input.isActive,
+      },
+      include: {
+        branchType: true,
+        parentBranch: true,
+      },
+    })
+
+    return {
+      id: updated.id.toString(),
+      companyId: updated.companyId.toString(),
+      branchCode: updated.branchCode,
+      name: updated.name,
+      branchTypeId: updated.branchTypeId,
+      branchTypeName: updated.branchType?.name ?? 'Branch',
+      parentBranchId: updated.parentBranchId?.toString() ?? null,
+      parentBranchName: updated.parentBranch?.name ?? null,
+      email: updated.email,
+      phone: updated.phone,
+      isActive: updated.isActive,
+      createdAt: updated.createdAt.toISOString(),
+      updatedAt: updated.updatedAt.toISOString(),
+    }
   }
 
   /**

@@ -20,8 +20,20 @@ export const createBranchSchema = z.object({
   name: z.string().min(2).max(150),
   branchTypeId: z.number().int().positive(),
   parentBranchId: z.union([z.string(), z.bigint(), z.number()]).transform((v) => BigInt(v)).optional().nullable(),
-  email: z.string().email().max(150).optional().nullable(),
-  phone: z.string().max(30).optional().nullable(),
+  email: z.string().email().max(150).optional().nullable().or(z.literal('')),
+  phone: z.string().max(30).optional().nullable().or(z.literal('')),
+  isActive: z.boolean().default(true),
+})
+
+export const updateBranchSchema = z.object({
+  id: z.union([z.string(), z.bigint(), z.number()]).transform((v) => BigInt(v)),
+  companyId: z.union([z.string(), z.bigint(), z.number()]).transform((v) => BigInt(v)),
+  branchCode: z.string().min(2).max(30).regex(/^[A-Z0-9_-]+$/, 'Branch code must be alphanumeric'),
+  name: z.string().min(2).max(150),
+  branchTypeId: z.number().int().positive(),
+  parentBranchId: z.union([z.string(), z.bigint(), z.number()]).transform((v) => BigInt(v)).optional().nullable(),
+  email: z.string().email().max(150).optional().nullable().or(z.literal('')),
+  phone: z.string().max(30).optional().nullable().or(z.literal('')),
   isActive: z.boolean().default(true),
 })
 
@@ -78,6 +90,7 @@ export const createCompanyWithActivitiesSchema = z
 
 export type UpsertCompanyInput = z.infer<typeof upsertCompanySchema>
 export type CreateBranchInput = z.infer<typeof createBranchSchema>
+export type UpdateBranchInput = z.infer<typeof updateBranchSchema>
 export type CreateDepartmentInput = z.infer<typeof createDepartmentSchema>
 export type AssignCompanyActivityInput = z.infer<typeof assignCompanyActivitySchema>
 export type CreateCompanyWithActivitiesInput = z.infer<typeof createCompanyWithActivitiesSchema>

@@ -1,10 +1,12 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { OrganizationService } from '../services/organization.service'
+import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server'
 import {
   upsertCompanySchema,
   createCompanyWithActivitiesSchema,
   createBranchSchema,
+  updateBranchSchema,
   createDepartmentSchema,
   assignCompanyActivitySchema,
 } from '../schemas/organization.schema'
@@ -30,7 +32,32 @@ export const getCompanyProfileServerFn = createServerFn({ method: 'GET' })
 export const createBranchServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => createBranchSchema.parse(data))
   .handler(async ({ data }) => {
+    await authorizeOperation({
+      requiredPermission: 'organization.branch.create',
+      throwOnDenied: false,
+    })
     return OrganizationService.createBranch(data)
+  })
+
+export const getBranchByIdServerFn = createServerFn({ method: 'GET' })
+  .validator((id: unknown) => String(id))
+  .handler(async ({ data }) => {
+    await authorizeOperation({
+      requiredPermission: 'organization.branch.view',
+      throwOnDenied: false,
+    })
+    return OrganizationService.getBranchById(data)
+  })
+
+export const updateBranchServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => updateBranchSchema.parse(data))
+  .handler(async ({ data }) => {
+    await authorizeOperation({
+      requiredPermission: 'organization.branch.update',
+      branchId: data.id ? data.id.toString() : undefined,
+      throwOnDenied: false,
+    })
+    return OrganizationService.updateBranch(data.id, data)
   })
 
 export const getBranchTreeServerFn = createServerFn({ method: 'GET' })

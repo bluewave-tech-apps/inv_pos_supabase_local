@@ -35,6 +35,7 @@ import {
   ArrowRightLeft,
   Bookmark,
   History,
+  GitBranch,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -276,6 +277,53 @@ export function AppSidebar({
       items: [{ to: "/events", labelKey: "nav.events", icon: CalendarDays }],
     },
     {
+      titleKey: "nav.sectionOrganization",
+      items: [
+        {
+          to: "/lookups/organization/company",
+          labelKey: "nav.lookupsCompany",
+          icon: Building2,
+          requiredPermission: "organization.company.view",
+        },
+        {
+          to: "/lookups/organization/branches",
+          labelKey: "nav.lookupsBranches",
+          icon: GitBranch,
+          requiredPermission: "organization.branch.view",
+        },
+        {
+          to: "/lookups/organization/branch-types",
+          labelKey: "nav.lookupsBranchTypes",
+          icon: Layers,
+          requiredPermission: "organization.branch.view",
+        },
+        {
+          to: "/lookups/organization/departments",
+          labelKey: "nav.lookupsDepartments",
+          icon: FolderTree,
+          requiredPermission: "organization.branch.view",
+        },
+        {
+          to: "/lookups/organization/business-activities",
+          labelKey: "nav.lookupsBusinessActivities",
+          icon: Activity,
+          requiredPermission: "organization.company.view",
+        },
+        {
+          to: "/lookups/organization/stores",
+          labelKey: "nav.lookupsStores",
+          icon: Store,
+          requiredPermission: "organization.store.view",
+        },
+        {
+          to: "/lookups/organization/stores/approvals",
+          labelKey: "nav.lookupsStoreApprovals",
+          icon: Scale,
+          requiredPermission: "organization.store.approve_assignment",
+        },
+      ],
+    },
+    {
       titleKey: "nav.sectionStaff",
       items: [
         {
@@ -305,11 +353,6 @@ export function AppSidebar({
           to: "/lookups/geography/countries",
           labelKey: "nav.lookupsGeography",
           icon: Globe,
-        },
-        {
-          to: "/lookups/organization/company",
-          labelKey: "nav.lookupsOrganization",
-          icon: Building2,
         },
         {
           to: "/lookups/warehouse/warehouses",
@@ -351,11 +394,17 @@ export function AppSidebar({
       return (
         currentPath === "/stock-balance" || currentPath === "/stock-balance/"
       );
-    if (to === "/lookups") return currentPath === "/lookups";
+    if (to === "/lookups")
+      return currentPath === "/lookups" || currentPath === "/lookups/";
+    if (to === "/lookups/organization/stores") {
+      return (
+        currentPath === "/lookups/organization/stores" ||
+        (currentPath.startsWith("/lookups/organization/stores/") &&
+          !currentPath.startsWith("/lookups/organization/stores/approvals"))
+      );
+    }
     if (to.startsWith("/lookups/geography"))
       return currentPath.startsWith("/lookups/geography");
-    if (to.startsWith("/lookups/organization"))
-      return currentPath.startsWith("/lookups/organization");
     if (to.startsWith("/lookups/warehouse"))
       return currentPath.startsWith("/lookups/warehouse");
     if (to.startsWith("/lookups/measurements"))
