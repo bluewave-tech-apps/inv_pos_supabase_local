@@ -185,5 +185,222 @@ describe('US4: Granular Stock Reservation Lifecycle Management', () => {
     });
     expect(expiredRes.status).toBe('EXPIRED');
   });
+
+  it('should auto-allocate across warehouse bins (largest first) when locationId is omitted', async () => {
+    // 1. Create a dedicated product variant and item for this multi-bin test
+    const binProduct = await prisma.product.create({
+      data: {
+        companyId,
+        productCode: `PRD-BIN-${suffix}`,
+        name: `Bin Test Product ${suffix}`,
+        categoryId: (await prisma.productCategory.findFirstOrThrow({ where: { companyId } })).id,
+        productType: 'STOCKABLE',
+        status: 'ACTIVE',
+        baseUomId: (await prisma.unitOfMeasure.findFirstOrThrow({ where: { isActive: true } })).id,
+        primarySku: `SKU-BIN-${suffix}`,
+      },
+    });
+
+    const binVariant = await prisma.productVariant.create({
+      data: {
+        productId: binProduct.id,
+        companyId,
+        variantCode: `VAR-BIN-${suffix}`,
+        variantName: 'Default Variant',
+        sku: `VSKU-BIN-${suffix}`,
+        baseUomId: binProduct.baseUomId,
+        isActive: true,
+      },
+    });
+
+    const binItem = await prisma.inventoryItem.create({
+      data: {
+        companyId,
+        productVariantId: binVariant.id,
+        inventoryCode: `INV-BIN-${suffix}`,
+        stockUomId: binProduct.baseUomId,
+        status: 'ACTIVE',
+      },
+    });
+
+    // 2. Create two locations in the warehouse
+    const locA = await prisma.warehouseLocation.create({
+      data: {
+        warehouseId,
+        locationCode: `LOC-A-${suffix}`,
+        name: `Bin A ${suffix}`,
+        locationTypeId: 7,
+      },
+    });
+    const locB = await prisma.warehouseLocation.create({
+      data: {
+        warehouseId,
+        locationCode: `LOC-B-${suffix}`,
+        name: `Bin B ${suffix}`,
+        locationTypeId: 7,
+      },
+    });
+
+    // 3. Put 20 units in locA and 50 units in locB
+    await postingEngine.postTransaction({
+      companyId: companyId.toString(),
+      warehouseId: warehouseId.toString(),
+      transactionType: 'OPENING_BALANCE',
+      idempotencyKey: `idemp-res-bin-a-${suffix}`,
+      lines: [
+        {
+          inventoryItemId: binItem.id.toString(),
+          warehouseId: warehouseId.toString(),
+          locationId: locA.id.toString(),
+          stockStatus: 'AVAILABLE',
+          quantity: '20.0000',
+          direction: 'IN',
+        },
+      ],
+    });
+
+    await postingEngine.postTransaction({
+      companyId: companyId.toString(),
+      warehouseId: warehouseId.toString(),
+      transactionType: 'OPENING_BALANCE',
+      idempotencyKey: `idemp-res-bin-b-${suffix}`,
+      lines: [
+        {
+          inventoryItemId: binItem.id.toString(),
+          warehouseId: warehouseId.toString(),
+          locationId: locB.id.toString(),
+          stockStatus: 'AVAILABLE',
+          quantity: '50.0000',
+          direction: 'IN',
+        },
+      ],
+    });
+
+    // 4. Reserve 40 units at warehouse level without specifying location
+    const res = await reservationService.createReservation({
+      companyId: companyId.toString(),
+      referenceType: 'POS_ORDER',
+      expiresAt: new Date(Date.now() + 3600 * 1000).toISOString(),
+      lines: [
+        {
+          inventoryItemId: binItem.id.toString(),
+          warehouseId: warehouseId.toString(),
+          quantityRequested: '40.0000',
+        },
+      ],
+    });
+
+    expect(res.status).toBe('ACTIVE');
+    // Should allocate all 40 from Loc B (which had 50 units, the largest available)
+    expect(res.lines).toHaveLength(1);
+    expect(res.lines[0].locationId).toBe(locB.id.toString());
+    expect(Number(res.lines[0].quantityReserved)).toBe(40.0);
+
+    // Verify Loc B balance has 40 reserved
+    const balB = await prisma.stockBalance.findFirstOrThrow({
+      where: { companyId, inventoryItemId: binItem.id, warehouseId, locationId: locB.id },
+    });
+    expect(Number(balB.quantityReserved)).toBe(40.0);
+  });
+
+  it('should return detailed ERP diagnostic error when stock is QUARANTINED', async () => {
+    // 1. Create a quarantined-only item
+    const qProduct = await prisma.product.create({
+      data: {
+        companyId,
+        productCode: `PRD-Q-${suffix}`,
+        name: `Quarantined Test Product ${suffix}`,
+        categoryId: (await prisma.productCategory.findFirstOrThrow({ where: { companyId } })).id,
+        productType: 'STOCKABLE',
+        status: 'ACTIVE',
+        baseUomId: (await prisma.unitOfMeasure.findFirstOrThrow({ where: { isActive: true } })).id,
+        primarySku: `SKU-Q-${suffix}`,
+      },
+    });
+
+    const qVariant = await prisma.productVariant.create({
+      data: {
+        productId: qProduct.id,
+        companyId,
+        variantCode: `VAR-Q-${suffix}`,
+        variantName: 'Default Variant',
+        sku: `VSKU-Q-${suffix}`,
+        baseUomId: qProduct.baseUomId,
+        isActive: true,
+      },
+    });
+
+    const qItem = await prisma.inventoryItem.create({
+      data: {
+        companyId,
+        productVariantId: qVariant.id,
+        inventoryCode: `INV-Q-${suffix}`,
+        stockUomId: qProduct.baseUomId,
+        status: 'ACTIVE',
+      },
+    });
+
+    // Seed 15 units with QUARANTINED status
+    await postingEngine.postTransaction({
+      companyId: companyId.toString(),
+      warehouseId: warehouseId.toString(),
+      transactionType: 'OPENING_BALANCE',
+      idempotencyKey: `idemp-quarantine-seed-${suffix}`,
+      lines: [
+        {
+          inventoryItemId: qItem.id.toString(),
+          warehouseId: warehouseId.toString(),
+          stockStatus: 'QUARANTINED',
+          quantity: '15.0000',
+          direction: 'IN',
+        },
+      ],
+    });
+
+    // Attempting to reserve should throw rich diagnostic error explaining QUARANTINED status
+    await expect(
+      reservationService.createReservation({
+        companyId: companyId.toString(),
+        referenceType: 'POS_ORDER',
+        expiresAt: new Date(Date.now() + 3600 * 1000).toISOString(),
+        lines: [
+          {
+            inventoryItemId: qItem.id.toString(),
+            warehouseId: warehouseId.toString(),
+            quantityRequested: '5.0000',
+          },
+        ],
+      })
+    ).rejects.toThrow(/QUARANTINED/);
+  });
+
+  it('should successfully reserve Item 259 at Warehouse 492 without location specified', async () => {
+    const res = await reservationService.createReservation({
+      companyId: '1',
+      referenceType: 'POS_ORDER',
+      referenceId: 'TEST-USER-FIX-259',
+      expiresAt: new Date(Date.now() + 3600 * 1000).toISOString(),
+      notes: 'Verification test for user request',
+      lines: [
+        {
+          inventoryItemId: '259',
+          warehouseId: '492',
+          quantityRequested: '10.0000',
+        },
+      ],
+    });
+
+    expect(res.status).toBe('ACTIVE');
+    expect(res.lines).toHaveLength(1);
+    expect(res.lines[0].inventoryItemId).toBe('259');
+    expect(res.lines[0].locationId).toBe('468'); // Auto-allocated to Rack 01!
+    expect(Number(res.lines[0].quantityReserved)).toBe(10.0);
+
+    // Release this test reservation so warehouse stock remains clean
+    await reservationService.releaseReservation({
+      reservationId: res.id,
+      reason: 'Cleanup verification test reservation',
+    });
+  });
 });
 

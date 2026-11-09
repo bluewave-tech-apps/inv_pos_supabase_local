@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react'
-import { Link, useRouterState } from '@tanstack/react-router'
-import { useTranslation } from 'react-i18next'
-import { motion, AnimatePresence } from 'framer-motion'
+import React, { useState, useEffect } from "react";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   Activity,
   Boxes,
@@ -35,41 +35,46 @@ import {
   ArrowRightLeft,
   Bookmark,
   History,
-} from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { useLanguage } from '@/lib/i18n/useLanguage'
-import { cn } from '@/lib/utils'
-import { useUIStore } from '@/stores/ui.store'
-import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
-import { useSecurityRealtimeListener } from '@/modules/rbac/services/realtime-invalidation'
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { useLanguage } from "@/lib/i18n/useLanguage";
+import { cn } from "@/lib/utils";
+import { useUIStore } from "@/stores/ui.store";
+import { useAuthorization } from "@/modules/rbac/hooks/useAuthorization";
+import { useSecurityRealtimeListener } from "@/modules/rbac/services/realtime-invalidation";
 
 interface AppSidebarProps {
-  isCollapsed?: boolean
-  isMobileOpen?: boolean
-  onToggleCollapse?: () => void
-  onCloseMobile?: () => void
+  isCollapsed?: boolean;
+  isMobileOpen?: boolean;
+  onToggleCollapse?: () => void;
+  onCloseMobile?: () => void;
 }
 
 interface NavItem {
-  to: string
-  labelKey: string
-  icon: React.ElementType
-  badge?: string
-  requiredPermission?: string
+  to: string;
+  labelKey: string;
+  icon: React.ElementType;
+  badge?: string;
+  requiredPermission?: string;
 }
 
 interface NavSection {
-  titleKey: string
-  items: NavItem[]
+  titleKey: string;
+  items: NavItem[];
 }
 
 interface SecuritySubItem {
-  to: string
-  labelKey: string
-  icon: React.ElementType
-  requiredPermission: string
-  badge?: string
+  to: string;
+  labelKey: string;
+  icon: React.ElementType;
+  requiredPermission: string;
+  badge?: string;
 }
 
 export function AppSidebar({
@@ -78,148 +83,287 @@ export function AppSidebar({
   onToggleCollapse: propOnToggleCollapse,
   onCloseMobile: propOnCloseMobile,
 }: AppSidebarProps = {}) {
-  const uiStore = useUIStore()
-  const isCollapsed = propIsCollapsed ?? uiStore.isSidebarCollapsed
-  const isMobileOpen = propIsMobileOpen ?? uiStore.isMobileSidebarOpen
-  const onToggleCollapse = propOnToggleCollapse ?? uiStore.toggleSidebarCollapse
-  const onCloseMobile = propOnCloseMobile ?? (() => uiStore.setMobileSidebarOpen(false))
+  const uiStore = useUIStore();
+  const isCollapsed = propIsCollapsed ?? uiStore.isSidebarCollapsed;
+  const isMobileOpen = propIsMobileOpen ?? uiStore.isMobileSidebarOpen;
+  const onToggleCollapse =
+    propOnToggleCollapse ?? uiStore.toggleSidebarCollapse;
+  const onCloseMobile =
+    propOnCloseMobile ?? (() => uiStore.setMobileSidebarOpen(false));
 
-  const { t } = useTranslation()
-  const { isRtl } = useLanguage()
-  const routerState = useRouterState()
-  const currentPath = routerState.location.pathname
+  const { t } = useTranslation();
+  const { isRtl } = useLanguage();
+  const routerState = useRouterState();
+  const currentPath = routerState.location.pathname;
 
-  const { profile, hasPermission, isLoading: isAuthLoading } = useAuthorization()
-  useSecurityRealtimeListener()
+  const {
+    profile,
+    hasPermission,
+    isLoading: isAuthLoading,
+  } = useAuthorization();
+  useSecurityRealtimeListener();
 
   const isSuperAdmin =
-    profile?.effectivePermissions?.includes('*') ||
-    profile?.effectivePermissions?.includes('system.super_admin') ||
-    (profile?.roles || []).some((r) => r.roleKey === 'super_admin')
+    profile?.effectivePermissions?.includes("*") ||
+    profile?.effectivePermissions?.includes("system.super_admin") ||
+    (profile?.roles || []).some((r) => r.roleKey === "super_admin");
 
-  const [isSecurityExpanded, setIsSecurityExpanded] = useState(false)
+  const [isSecurityExpanded, setIsSecurityExpanded] = useState(false);
 
   // Auto-expand Settings & Security group when active route matches
   useEffect(() => {
-    if (currentPath.startsWith('/settings/security')) {
-      setIsSecurityExpanded(true)
+    if (currentPath.startsWith("/settings/security")) {
+      setIsSecurityExpanded(true);
     }
-  }, [currentPath])
+  }, [currentPath]);
 
   // Granular Security Sub-items for Enterprise RBAC
   const securitySubItems: SecuritySubItem[] = [
-    { to: '/settings/security', labelKey: 'nav.security', icon: ShieldCheck, requiredPermission: 'security.overview.view' },
-    { to: '/settings/security/role-matrix', labelKey: 'nav.roleMatrix', icon: Grid3X3, requiredPermission: 'security.matrix.view' },
-    { to: '/settings/security/roles', labelKey: 'nav.roles', icon: KeyRound, requiredPermission: 'security.roles.view' },
-    { to: '/settings/security/permissions', labelKey: 'nav.permissions', icon: KeyRound, requiredPermission: 'security.permissions.view' },
-    { to: '/settings/security/assignments', labelKey: 'nav.assignments', icon: Users, requiredPermission: 'security.assignments.view' },
-    { to: '/settings/security/overrides', labelKey: 'nav.overrides', icon: ShieldAlert, requiredPermission: 'security.overrides.view' },
-    { to: '/settings/security/approval-policies', labelKey: 'nav.approvalPolicies', icon: Scale, requiredPermission: 'security.approval_policies.view' },
-    { to: '/settings/security/audit-logs', labelKey: 'nav.auditLogs', icon: Activity, requiredPermission: 'security.audit_logs.view' },
-    { to: '/settings/security/modules', labelKey: 'nav.modules', icon: Layers, requiredPermission: 'security.modules.view' },
-    { to: '/settings/security/screens', labelKey: 'nav.screens', icon: LayoutGrid, requiredPermission: 'security.screens.view' },
-  ]
+    {
+      to: "/settings/security",
+      labelKey: "nav.security",
+      icon: ShieldCheck,
+      requiredPermission: "security.overview.view",
+    },
+    {
+      to: "/settings/security/role-matrix",
+      labelKey: "nav.roleMatrix",
+      icon: Grid3X3,
+      requiredPermission: "security.matrix.view",
+    },
+    {
+      to: "/settings/security/roles",
+      labelKey: "nav.roles",
+      icon: KeyRound,
+      requiredPermission: "security.roles.view",
+    },
+    {
+      to: "/settings/security/permissions",
+      labelKey: "nav.permissions",
+      icon: KeyRound,
+      requiredPermission: "security.permissions.view",
+    },
+    {
+      to: "/settings/security/assignments",
+      labelKey: "nav.assignments",
+      icon: Users,
+      requiredPermission: "security.assignments.view",
+    },
+    {
+      to: "/settings/security/overrides",
+      labelKey: "nav.overrides",
+      icon: ShieldAlert,
+      requiredPermission: "security.overrides.view",
+    },
+    {
+      to: "/settings/security/approval-policies",
+      labelKey: "nav.approvalPolicies",
+      icon: Scale,
+      requiredPermission: "security.approval_policies.view",
+    },
+    {
+      to: "/settings/security/audit-logs",
+      labelKey: "nav.auditLogs",
+      icon: Activity,
+      requiredPermission: "security.audit_logs.view",
+    },
+    {
+      to: "/settings/security/modules",
+      labelKey: "nav.modules",
+      icon: Layers,
+      requiredPermission: "security.modules.view",
+    },
+    {
+      to: "/settings/security/screens",
+      labelKey: "nav.screens",
+      icon: LayoutGrid,
+      requiredPermission: "security.screens.view",
+    },
+  ];
 
-  const isSettingsExpandedDefault = currentPath.startsWith('/settings') || currentPath.startsWith('/admin')
-  const [isSettingsExpanded, setIsSettingsExpanded] = useState(isSettingsExpandedDefault)
+  const isSettingsExpandedDefault =
+    currentPath.startsWith("/settings") || currentPath.startsWith("/admin");
+  const [isSettingsExpanded, setIsSettingsExpanded] = useState(
+    isSettingsExpandedDefault,
+  );
 
   useEffect(() => {
-    if (currentPath.startsWith('/settings') || currentPath.startsWith('/admin')) {
-      setIsSettingsExpanded(true)
+    if (
+      currentPath.startsWith("/settings") ||
+      currentPath.startsWith("/admin")
+    ) {
+      setIsSettingsExpanded(true);
     }
-  }, [currentPath])
+  }, [currentPath]);
 
   // Security items strictly visible to super_admin
-  const allowedSecurityItems = isSuperAdmin ? securitySubItems : []
+  const allowedSecurityItems = isSuperAdmin ? securitySubItems : [];
 
   const navSections: NavSection[] = [
     {
-      titleKey: 'nav.sectionCore',
-      items: [{ to: '/', labelKey: 'nav.dashboard', icon: Activity }],
+      titleKey: "nav.sectionCore",
+      items: [{ to: "/", labelKey: "nav.dashboard", icon: Activity }],
     },
     {
-      titleKey: 'nav.sectionInventory',
+      titleKey: "nav.sectionInventory",
       items: [
-        { to: '/products', labelKey: 'nav.products', icon: Package, requiredPermission: 'products.product.view' },
-        { to: '/inventory', labelKey: 'nav.inventory', icon: Boxes },
-        { to: '/inventory/batches', labelKey: 'nav.batches', icon: Layers, requiredPermission: 'inventory.items.view' },
-        { to: '/inventory/serials', labelKey: 'nav.serials', icon: Barcode, requiredPermission: 'inventory.items.view' },
-        { to: '/inventory/movements', labelKey: 'nav.movements', icon: Truck },
-        { to: '/inventory/suppliers', labelKey: 'nav.suppliers', icon: Users },
+        {
+          to: "/products",
+          labelKey: "nav.products",
+          icon: Package,
+          requiredPermission: "products.product.view",
+        },
+        { to: "/inventory", labelKey: "nav.inventory", icon: Boxes },
+        {
+          to: "/inventory/batches",
+          labelKey: "nav.batches",
+          icon: Layers,
+          requiredPermission: "inventory.items.view",
+        },
+        {
+          to: "/inventory/serials",
+          labelKey: "nav.serials",
+          icon: Barcode,
+          requiredPermission: "inventory.items.view",
+        },
+        { to: "/inventory/movements", labelKey: "nav.movements", icon: Truck },
+        { to: "/inventory/suppliers", labelKey: "nav.suppliers", icon: Users },
       ],
     },
     {
-      titleKey: 'nav.sectionStockBalance',
+      titleKey: "nav.sectionStockBalance",
       items: [
-        { to: '/stock-balance', labelKey: 'nav.stockBalances', icon: Boxes, requiredPermission: 'inventory.stock.view' },
-        { to: '/stock-balance/transactions', labelKey: 'nav.stockTransactions', icon: ArrowRightLeft, requiredPermission: 'inventory.stock.view' },
-        { to: '/stock-balance/reservations', labelKey: 'nav.stockReservations', icon: Bookmark, requiredPermission: 'inventory.stock.view' },
-        { to: '/stock-balance/ledger', labelKey: 'nav.stockLedger', icon: History, requiredPermission: 'inventory.stock.view' },
-        { to: '/stock-balance/reconciliation', labelKey: 'nav.stockReconciliation', icon: Scale, requiredPermission: 'inventory.stock.view' },
-        { to: '/stock-balance/store-availability', labelKey: 'nav.storeAvailability', icon: Store, requiredPermission: 'inventory.stock.view' },
+        {
+          to: "/stock-balance",
+          labelKey: "nav.stockBalances",
+          icon: Boxes,
+          requiredPermission: "inventory.stock.view",
+        },
+        {
+          to: "/stock-balance/transactions",
+          labelKey: "nav.stockTransactions",
+          icon: ArrowRightLeft,
+          requiredPermission: "inventory.stock.view",
+        },
+        {
+          to: "/stock-balance/reservations",
+          labelKey: "nav.stockReservations",
+          icon: Bookmark,
+          requiredPermission: "inventory.stock.view",
+        },
+        {
+          to: "/stock-balance/ledger",
+          labelKey: "nav.stockLedger",
+          icon: History,
+          requiredPermission: "inventory.stock.view",
+        },
+        {
+          to: "/stock-balance/reconciliation",
+          labelKey: "nav.stockReconciliation",
+          icon: Scale,
+          requiredPermission: "inventory.stock.view",
+        },
+        {
+          to: "/stock-balance/store-availability",
+          labelKey: "nav.storeAvailability",
+          icon: Store,
+          requiredPermission: "inventory.stock.view",
+        },
       ],
     },
     {
-      titleKey: 'nav.sectionRestaurant',
+      titleKey: "nav.sectionCalendar",
+      items: [{ to: "/events", labelKey: "nav.events", icon: CalendarDays }],
+    },
+    {
+      titleKey: "nav.sectionStaff",
       items: [
-        { to: '/restaurant/pos', labelKey: 'nav.restaurantPos', icon: Store, badge: 'Live' },
-        { to: '/restaurant/menu', labelKey: 'nav.menu', icon: UtensilsCrossed },
-        { to: '/restaurant/kitchen', labelKey: 'nav.kitchen', icon: ChefHat },
-        { to: '/restaurant/tables', labelKey: 'nav.tables', icon: Grid3X3 },
+        {
+          to: "/employees",
+          labelKey: "nav.employees",
+          icon: Users,
+          requiredPermission: "employees.profiles.view",
+        },
+        {
+          to: "/employees/invite",
+          labelKey: "nav.inviteStaff",
+          icon: Users,
+          requiredPermission: "employees.profiles.create",
+        },
       ],
     },
     {
-      titleKey: 'nav.sectionCalendar',
-      items: [{ to: '/events', labelKey: 'nav.events', icon: CalendarDays }],
-    },
-    {
-      titleKey: 'nav.sectionStaff',
+      titleKey: "nav.sectionLookups",
       items: [
-        { to: '/employees', labelKey: 'nav.employees', icon: Users, requiredPermission: 'employees.profiles.view' },
-        { to: '/employees/invite', labelKey: 'nav.inviteStaff', icon: Users, requiredPermission: 'employees.profiles.create' },
+        {
+          to: "/lookups",
+          labelKey: "nav.lookupsHub",
+          icon: FolderTree,
+          badge: "Hub",
+        },
+        {
+          to: "/lookups/geography/countries",
+          labelKey: "nav.lookupsGeography",
+          icon: Globe,
+        },
+        {
+          to: "/lookups/organization/company",
+          labelKey: "nav.lookupsOrganization",
+          icon: Building2,
+        },
+        {
+          to: "/lookups/warehouse/warehouses",
+          labelKey: "nav.lookupsWarehouse",
+          icon: Warehouse,
+        },
+        {
+          to: "/lookups/measurements/units",
+          labelKey: "nav.lookupsMeasurements",
+          icon: Scale,
+        },
+        {
+          to: "/lookups/financial/currencies",
+          labelKey: "nav.lookupsFinancial",
+          icon: Coins,
+        },
       ],
     },
     {
-      titleKey: 'nav.sectionLookups',
-      items: [
-        { to: '/lookups', labelKey: 'nav.lookupsHub', icon: FolderTree, badge: 'Hub' },
-        { to: '/lookups/geography/countries', labelKey: 'nav.lookupsGeography', icon: Globe },
-        { to: '/lookups/organization/company', labelKey: 'nav.lookupsOrganization', icon: Building2 },
-        { to: '/lookups/warehouse/warehouses', labelKey: 'nav.lookupsWarehouse', icon: Warehouse },
-        { to: '/lookups/measurements/units', labelKey: 'nav.lookupsMeasurements', icon: Scale },
-        { to: '/lookups/financial/currencies', labelKey: 'nav.lookupsFinancial', icon: Coins },
-      ],
+      titleKey: "nav.sectionSystem",
+      items: [{ to: "/admin", labelKey: "nav.admin", icon: Settings }],
     },
-    {
-      titleKey: 'nav.sectionSystem',
-      items: [
-        { to: '/admin', labelKey: 'nav.admin', icon: Settings },
-      ],
-    },
-  ]
+  ];
 
   const filteredNavSections = navSections
     .map((section) => ({
       ...section,
       items: section.items.filter((item) => {
-        if (!item.requiredPermission) return true
-        if (isAuthLoading) return true
-        return hasPermission(item.requiredPermission)
+        if (!item.requiredPermission) return true;
+        if (isAuthLoading) return true;
+        return hasPermission(item.requiredPermission);
       }),
     }))
-    .filter((section) => section.items.length > 0)
+    .filter((section) => section.items.length > 0);
 
   const isItemActive = (to: string) => {
-    if (to === '/') return currentPath === '/'
-    if (to === '/stock-balance') return currentPath === '/stock-balance' || currentPath === '/stock-balance/'
-    if (to === '/lookups') return currentPath === '/lookups'
-    if (to.startsWith('/lookups/geography')) return currentPath.startsWith('/lookups/geography')
-    if (to.startsWith('/lookups/organization')) return currentPath.startsWith('/lookups/organization')
-    if (to.startsWith('/lookups/warehouse')) return currentPath.startsWith('/lookups/warehouse')
-    if (to.startsWith('/lookups/measurements')) return currentPath.startsWith('/lookups/measurements')
-    if (to.startsWith('/lookups/financial')) return currentPath.startsWith('/lookups/financial')
-    return currentPath.startsWith(to)
-  }
+    if (to === "/") return currentPath === "/";
+    if (to === "/stock-balance")
+      return (
+        currentPath === "/stock-balance" || currentPath === "/stock-balance/"
+      );
+    if (to === "/lookups") return currentPath === "/lookups";
+    if (to.startsWith("/lookups/geography"))
+      return currentPath.startsWith("/lookups/geography");
+    if (to.startsWith("/lookups/organization"))
+      return currentPath.startsWith("/lookups/organization");
+    if (to.startsWith("/lookups/warehouse"))
+      return currentPath.startsWith("/lookups/warehouse");
+    if (to.startsWith("/lookups/measurements"))
+      return currentPath.startsWith("/lookups/measurements");
+    if (to.startsWith("/lookups/financial"))
+      return currentPath.startsWith("/lookups/financial");
+    return currentPath.startsWith(to);
+  };
 
   const renderNavContent = (isMobile = false) => (
     <div className="flex h-full flex-col justify-between overflow-y-auto overflow-x-hidden p-3 scrollbar-thin">
@@ -227,21 +371,25 @@ export function AppSidebar({
       <div className="space-y-4">
         <div
           className={cn(
-            'flex items-center gap-3 px-1 py-2',
-            isCollapsed && !isMobile ? 'justify-center' : 'justify-between',
+            "flex items-center gap-3 px-1 py-2",
+            isCollapsed && !isMobile ? "justify-center" : "justify-between",
           )}
         >
-          <Link to="/" onClick={onCloseMobile} className="flex items-center gap-2.5">
+          <Link
+            to="/"
+            onClick={onCloseMobile}
+            className="flex items-center gap-2.5"
+          >
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-400 text-slate-950 font-mono text-sm font-black shadow-md transition-transform hover:scale-105">
               CK
             </div>
             {(!isCollapsed || isMobile) && (
               <div className="flex flex-col">
                 <span className="text-xs font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
-                  {t('app.name')}
+                  {t("app.name")}
                 </span>
                 <span className="font-mono text-[9px] uppercase tracking-widest text-amber-600 dark:text-amber-400 font-semibold">
-                  {t('app.sub')}
+                  {t("app.sub")}
                 </span>
               </div>
             )}
@@ -272,8 +420,8 @@ export function AppSidebar({
 
                 <div className="space-y-0.5">
                   {section.items.map((item) => {
-                    const active = isItemActive(item.to)
-                    const Icon = item.icon
+                    const active = isItemActive(item.to);
+                    const Icon = item.icon;
 
                     const linkElement = (
                       <Link
@@ -281,20 +429,22 @@ export function AppSidebar({
                         to={item.to}
                         onClick={onCloseMobile}
                         className={cn(
-                          'group flex items-center rounded-md px-2.5 py-2 text-xs font-medium transition-all duration-150',
+                          "group flex items-center rounded-md px-2.5 py-2 text-xs font-medium transition-all duration-150",
                           active
-                            ? 'bg-amber-400/15 text-amber-700 dark:text-amber-400 dark:bg-amber-400/10 border border-amber-400/40 dark:border-amber-400/30 shadow-sm font-semibold'
-                            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200 border border-transparent',
-                          isCollapsed && !isMobile ? 'justify-center px-0' : 'justify-between',
+                            ? "bg-amber-400/15 text-amber-700 dark:text-amber-400 dark:bg-amber-400/10 border border-amber-400/40 dark:border-amber-400/30 shadow-sm font-semibold"
+                            : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200 border border-transparent",
+                          isCollapsed && !isMobile
+                            ? "justify-center px-0"
+                            : "justify-between",
                         )}
                       >
                         <div className="flex items-center gap-2.5">
                           <Icon
                             className={cn(
-                              'h-4 w-4 shrink-0 transition-colors',
+                              "h-4 w-4 shrink-0 transition-colors",
                               active
-                                ? 'text-amber-600 dark:text-amber-400'
-                                : 'text-slate-400 group-hover:text-amber-600 dark:group-hover:text-amber-400/80',
+                                ? "text-amber-600 dark:text-amber-400"
+                                : "text-slate-400 group-hover:text-amber-600 dark:group-hover:text-amber-400/80",
                             )}
                           />
                           {(!isCollapsed || isMobile) && (
@@ -308,25 +458,27 @@ export function AppSidebar({
                           </span>
                         )}
                       </Link>
-                    )
+                    );
 
                     if (isCollapsed && !isMobile) {
                       return (
                         <Tooltip key={item.to}>
                           <TooltipTrigger asChild>{linkElement}</TooltipTrigger>
-                          <TooltipContent side={isRtl ? 'left' : 'right'} className="font-sans">
+                          <TooltipContent
+                            side={isRtl ? "left" : "right"}
+                            className="font-sans"
+                          >
                             {t(item.labelKey)}
                           </TooltipContent>
                         </Tooltip>
-                      )
+                      );
                     }
 
-                    return linkElement
+                    return linkElement;
                   })}
                 </div>
               </div>
-
-              </React.Fragment>
+            </React.Fragment>
           ))}
 
           {/* Dedicated Settings > Security Section strictly for Super Admin */}
@@ -334,7 +486,7 @@ export function AppSidebar({
             <div className="space-y-1 pt-2 border-t border-slate-200/60 dark:border-slate-800/60">
               {(!isCollapsed || isMobile) && (
                 <div className="px-2 pb-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                  {t('nav.sectionSettings', 'Settings')}
+                  {t("nav.sectionSettings", "Settings")}
                 </div>
               )}
 
@@ -344,17 +496,21 @@ export function AppSidebar({
                     <Link
                       to="/settings/security"
                       className={cn(
-                        'group flex items-center justify-center rounded-md p-2 text-xs font-medium transition-all duration-150',
-                        currentPath.startsWith('/settings') || currentPath.startsWith('/admin')
-                          ? 'bg-amber-400/15 text-amber-600 dark:text-amber-400 border border-amber-400/40 shadow-sm'
-                          : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200 border border-transparent',
+                        "group flex items-center justify-center rounded-md p-2 text-xs font-medium transition-all duration-150",
+                        currentPath.startsWith("/settings") ||
+                          currentPath.startsWith("/admin")
+                          ? "bg-amber-400/15 text-amber-600 dark:text-amber-400 border border-amber-400/40 shadow-sm"
+                          : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200 border border-transparent",
                       )}
                     >
                       <Settings className="h-4 w-4" />
                     </Link>
                   </TooltipTrigger>
-                  <TooltipContent side={isRtl ? 'left' : 'right'} className="font-sans">
-                    Settings &bull; {t('nav.sectionSecurity')}
+                  <TooltipContent
+                    side={isRtl ? "left" : "right"}
+                    className="font-sans"
+                  >
+                    Settings &bull; {t("nav.sectionSecurity")}
                   </TooltipContent>
                 </Tooltip>
               ) : (
@@ -364,28 +520,32 @@ export function AppSidebar({
                     type="button"
                     onClick={() => setIsSettingsExpanded(!isSettingsExpanded)}
                     className={cn(
-                      'group flex w-full items-center justify-between rounded-md px-2.5 py-2 text-xs font-medium transition-all duration-150',
-                      currentPath.startsWith('/settings') || currentPath.startsWith('/admin')
-                        ? 'bg-amber-400/15 text-amber-700 dark:text-amber-400 dark:bg-amber-400/10 border border-amber-400/40 dark:border-amber-400/30 shadow-sm font-semibold'
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200 border border-transparent',
+                      "group flex w-full items-center justify-between rounded-md px-2.5 py-2 text-xs font-medium transition-all duration-150",
+                      currentPath.startsWith("/settings") ||
+                        currentPath.startsWith("/admin")
+                        ? "bg-amber-400/15 text-amber-700 dark:text-amber-400 dark:bg-amber-400/10 border border-amber-400/40 dark:border-amber-400/30 shadow-sm font-semibold"
+                        : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200 border border-transparent",
                     )}
                   >
                     <div className="flex items-center gap-2.5">
                       <Settings
                         className={cn(
-                          'h-4 w-4 shrink-0 transition-colors',
-                          currentPath.startsWith('/settings') || currentPath.startsWith('/admin')
-                            ? 'text-amber-600 dark:text-amber-400'
-                            : 'text-slate-400 group-hover:text-amber-600 dark:group-hover:text-amber-400/80',
+                          "h-4 w-4 shrink-0 transition-colors",
+                          currentPath.startsWith("/settings") ||
+                            currentPath.startsWith("/admin")
+                            ? "text-amber-600 dark:text-amber-400"
+                            : "text-slate-400 group-hover:text-amber-600 dark:group-hover:text-amber-400/80",
                         )}
                       />
-                      <span className="truncate">{t('nav.sectionSettings', 'Settings')}</span>
+                      <span className="truncate">
+                        {t("nav.sectionSettings", "Settings")}
+                      </span>
                     </div>
 
                     <ChevronDown
                       className={cn(
-                        'h-3.5 w-3.5 text-slate-400 transition-transform duration-200',
-                        isSettingsExpanded && 'rotate-180 text-amber-500',
+                        "h-3.5 w-3.5 text-slate-400 transition-transform duration-200",
+                        isSettingsExpanded && "rotate-180 text-amber-500",
                       )}
                     />
                   </button>
@@ -395,7 +555,7 @@ export function AppSidebar({
                     {isSettingsExpanded && (
                       <motion.div
                         initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
+                        animate={{ opacity: 1, height: "auto" }}
                         exit={{ opacity: 0, height: 0 }}
                         transition={{ duration: 0.2 }}
                         className="overflow-hidden pl-3 ml-2 border-l border-amber-500/30 dark:border-amber-400/20 space-y-1 pt-1"
@@ -403,17 +563,21 @@ export function AppSidebar({
                         {/* Nested Security & Access Control Trigger */}
                         <button
                           type="button"
-                          onClick={() => setIsSecurityExpanded(!isSecurityExpanded)}
+                          onClick={() =>
+                            setIsSecurityExpanded(!isSecurityExpanded)
+                          }
                           className={cn(
-                            'group flex w-full items-center justify-between rounded-md px-2 py-1.5 text-xs font-medium transition-all duration-150',
-                            currentPath.startsWith('/settings/security')
-                              ? 'bg-amber-400/20 text-amber-800 dark:text-amber-300 font-semibold'
-                              : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200',
+                            "group flex w-full items-center justify-between rounded-md px-2 py-1.5 text-xs font-medium transition-all duration-150",
+                            currentPath.startsWith("/settings/security")
+                              ? "bg-amber-400/20 text-amber-800 dark:text-amber-300 font-semibold"
+                              : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200",
                           )}
                         >
                           <div className="flex items-center gap-2">
                             <ShieldCheck className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-                            <span className="truncate">{t('nav.sectionSecurity', 'Security')}</span>
+                            <span className="truncate">
+                              {t("nav.sectionSecurity", "Security")}
+                            </span>
                           </div>
 
                           <div className="flex items-center gap-1">
@@ -422,8 +586,9 @@ export function AppSidebar({
                             </span>
                             <ChevronDown
                               className={cn(
-                                'h-3 w-3 text-slate-400 transition-transform duration-200',
-                                isSecurityExpanded && 'rotate-180 text-amber-500',
+                                "h-3 w-3 text-slate-400 transition-transform duration-200",
+                                isSecurityExpanded &&
+                                  "rotate-180 text-amber-500",
                               )}
                             />
                           </div>
@@ -434,14 +599,14 @@ export function AppSidebar({
                           {isSecurityExpanded && (
                             <motion.div
                               initial={{ opacity: 0, height: 0 }}
-                              animate={{ opacity: 1, height: 'auto' }}
+                              animate={{ opacity: 1, height: "auto" }}
                               exit={{ opacity: 0, height: 0 }}
                               transition={{ duration: 0.2 }}
                               className="overflow-hidden pl-3 ml-1.5 border-l border-amber-500/20 space-y-0.5 pt-0.5"
                             >
                               {allowedSecurityItems.map((subItem) => {
-                                const isSubActive = currentPath === subItem.to
-                                const SubIcon = subItem.icon
+                                const isSubActive = currentPath === subItem.to;
+                                const SubIcon = subItem.icon;
 
                                 return (
                                   <Link
@@ -449,25 +614,27 @@ export function AppSidebar({
                                     to={subItem.to}
                                     onClick={onCloseMobile}
                                     className={cn(
-                                      'group flex items-center justify-between rounded-md px-2 py-1.5 text-[11px] font-medium transition-all duration-150',
+                                      "group flex items-center justify-between rounded-md px-2 py-1.5 text-[11px] font-medium transition-all duration-150",
                                       isSubActive
-                                        ? 'bg-amber-400/20 text-amber-800 dark:text-amber-300 font-semibold border-l-2 border-amber-500 pl-1.5'
-                                        : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200',
+                                        ? "bg-amber-400/20 text-amber-800 dark:text-amber-300 font-semibold border-l-2 border-amber-500 pl-1.5"
+                                        : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200",
                                     )}
                                   >
                                     <div className="flex items-center gap-2">
                                       <SubIcon
                                         className={cn(
-                                          'h-3.5 w-3.5 shrink-0 transition-colors',
+                                          "h-3.5 w-3.5 shrink-0 transition-colors",
                                           isSubActive
-                                            ? 'text-amber-600 dark:text-amber-400'
-                                            : 'text-slate-400 group-hover:text-amber-500',
+                                            ? "text-amber-600 dark:text-amber-400"
+                                            : "text-slate-400 group-hover:text-amber-500",
                                         )}
                                       />
-                                      <span className="truncate">{t(subItem.labelKey)}</span>
+                                      <span className="truncate">
+                                        {t(subItem.labelKey)}
+                                      </span>
                                     </div>
                                   </Link>
-                                )
+                                );
                               })}
                             </motion.div>
                           )}
@@ -478,15 +645,15 @@ export function AppSidebar({
                           to="/admin"
                           onClick={onCloseMobile}
                           className={cn(
-                            'group flex items-center justify-between rounded-md px-2 py-1.5 text-[11px] font-medium transition-all duration-150',
-                            currentPath === '/admin'
-                              ? 'bg-amber-400/20 text-amber-800 dark:text-amber-300 font-semibold border-l-2 border-amber-500 pl-1.5'
-                              : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200',
+                            "group flex items-center justify-between rounded-md px-2 py-1.5 text-[11px] font-medium transition-all duration-150",
+                            currentPath === "/admin"
+                              ? "bg-amber-400/20 text-amber-800 dark:text-amber-300 font-semibold border-l-2 border-amber-500 pl-1.5"
+                              : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200",
                           )}
                         >
                           <div className="flex items-center gap-2">
                             <Activity className="h-3.5 w-3.5 text-slate-400 group-hover:text-amber-500 shrink-0" />
-                            <span className="truncate">{t('nav.admin')}</span>
+                            <span className="truncate">{t("nav.admin")}</span>
                           </div>
                         </Link>
                       </motion.div>
@@ -496,20 +663,21 @@ export function AppSidebar({
               )}
             </div>
           )}
-
         </nav>
       </div>
 
       {/* Bottom Telemetry & Status Badges */}
       <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-[#1e2638]">
-        {(!isCollapsed || isMobile) ? (
+        {!isCollapsed || isMobile ? (
           <div className="rounded-lg bg-slate-100 dark:bg-[#0b0e14]/90 p-2.5 border border-slate-200 dark:border-[#1e2638] space-y-2 font-mono text-[10px]">
             <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
               <span className="flex items-center gap-1.5">
                 <Radio className="h-3 w-3 text-emerald-500 dark:text-emerald-400 animate-pulse" />
                 <span>RUNTIME</span>
               </span>
-              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">ACTIVE</span>
+              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                ACTIVE
+              </span>
             </div>
 
             <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
@@ -525,7 +693,9 @@ export function AppSidebar({
                 <Layers className="h-3 w-3 text-purple-500 dark:text-purple-400" />
                 <span>SUPABASE</span>
               </span>
-              <span className="text-amber-600 dark:text-amber-400 font-semibold">:8001</span>
+              <span className="text-amber-600 dark:text-amber-400 font-semibold">
+                :8001
+              </span>
             </div>
           </div>
         ) : (
@@ -536,8 +706,8 @@ export function AppSidebar({
                   <Radio className="h-3.5 w-3.5 text-emerald-500 dark:text-emerald-400 animate-pulse" />
                 </div>
               </TooltipTrigger>
-              <TooltipContent side={isRtl ? 'left' : 'right'}>
-                {t('app.localRuntime')}
+              <TooltipContent side={isRtl ? "left" : "right"}>
+                {t("app.localRuntime")}
               </TooltipContent>
             </Tooltip>
           </div>
@@ -551,33 +721,39 @@ export function AppSidebar({
               size="sm"
               onClick={onToggleCollapse}
               className={cn(
-                'w-full text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-[#1a2334] text-xs font-mono',
-                isCollapsed && 'px-0 justify-center',
+                "w-full text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-[#1a2334] text-xs font-mono",
+                isCollapsed && "px-0 justify-center",
               )}
             >
               {isRtl ? (
-                isCollapsed ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4 mr-1" />
+                isCollapsed ? (
+                  <ChevronLeft className="h-4 w-4" />
+                ) : (
+                  <ChevronRight className="h-4 w-4 mr-1" />
+                )
+              ) : isCollapsed ? (
+                <ChevronRight className="h-4 w-4" />
               ) : (
-                isCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4 mr-1" />
+                <ChevronLeft className="h-4 w-4 mr-1" />
               )}
-              {!isCollapsed && (
-                <span>{t('navbar.toggleSidebar')}</span>
-              )}
+              {!isCollapsed && <span>{t("navbar.toggleSidebar")}</span>}
             </Button>
           </div>
         )}
       </div>
     </div>
-  )
+  );
 
   return (
     <TooltipProvider delayDuration={200}>
       {/* Desktop Persistent Icon-Rail / Expanded Sidebar */}
       <aside
         className={cn(
-          'hidden md:flex flex-col shrink-0 bg-white dark:bg-[#0f1420] transition-all duration-300 ease-in-out z-30 sticky top-0 h-screen',
-          isRtl ? 'border-l border-slate-200 dark:border-[#222d42]' : 'border-r border-slate-200 dark:border-[#222d42]',
-          isCollapsed ? 'w-16' : 'w-60',
+          "hidden md:flex flex-col shrink-0 bg-white dark:bg-[#0f1420] transition-all duration-300 ease-in-out z-30 sticky top-0 h-screen",
+          isRtl
+            ? "border-l border-slate-200 dark:border-[#222d42]"
+            : "border-r border-slate-200 dark:border-[#222d42]",
+          isCollapsed ? "w-16" : "w-60",
         )}
       >
         {renderNavContent(false)}
@@ -599,13 +775,15 @@ export function AppSidebar({
 
             {/* Drawer */}
             <motion.div
-              initial={{ x: isRtl ? '100%' : '-100%' }}
+              initial={{ x: isRtl ? "100%" : "-100%" }}
               animate={{ x: 0 }}
-              exit={{ x: isRtl ? '100%' : '-100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 250 }}
+              exit={{ x: isRtl ? "100%" : "-100%" }}
+              transition={{ type: "spring", damping: 25, stiffness: 250 }}
               className={cn(
-                'relative z-10 flex h-full w-72 flex-col bg-white dark:bg-[#0f1420] shadow-2xl',
-                isRtl ? 'mr-auto border-l border-slate-200 dark:border-[#222d42]' : 'ml-auto border-r border-slate-200 dark:border-[#222d42]',
+                "relative z-10 flex h-full w-72 flex-col bg-white dark:bg-[#0f1420] shadow-2xl",
+                isRtl
+                  ? "mr-auto border-l border-slate-200 dark:border-[#222d42]"
+                  : "ml-auto border-r border-slate-200 dark:border-[#222d42]",
               )}
             >
               {renderNavContent(true)}
@@ -614,5 +792,5 @@ export function AppSidebar({
         )}
       </AnimatePresence>
     </TooltipProvider>
-  )
+  );
 }

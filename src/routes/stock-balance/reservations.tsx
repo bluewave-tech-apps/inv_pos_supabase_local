@@ -26,6 +26,7 @@ import {
   expireOverdueReservationsServerFn,
   releaseStockReservationServerFn,
 } from '@/modules/stock-balance/api/stock-reservations.server'
+import { listWarehousesForStockServerFn } from '@/modules/stock-balance/api/stock-transactions.server'
 
 export const Route = createFileRoute('/stock-balance/reservations')({
   component: StockReservationsPage,
@@ -52,6 +53,11 @@ function StockReservationsPage() {
           referenceType: refTypeFilter || undefined,
         },
       }),
+  })
+
+  const { data: warehouses = [] } = useQuery<Array<{ id: string; name: string; warehouseCode: string }>>({
+    queryKey: ['stock-warehouses-dropdown'],
+    queryFn: () => listWarehousesForStockServerFn(),
   })
 
   const handleExpireOverdue = async () => {
@@ -155,6 +161,7 @@ function StockReservationsPage() {
           isOpen={isCreateOpen}
           onClose={() => setIsCreateOpen(false)}
           onSuccess={() => refetch()}
+          warehouses={warehouses}
         />
 
         {/* Fulfill Modal */}
