@@ -238,3 +238,4 @@ export const ComplianceMatrixTable: React.FC<ComplianceMatrixTableProps> = ({
     </Card>
   );
 };
+

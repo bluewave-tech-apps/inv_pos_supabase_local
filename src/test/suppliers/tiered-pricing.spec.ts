@@ -211,3 +211,4 @@ describe('US5: Historical Supplier Pricing & Tiered Breaks', () => {
     ).rejects.toThrow(/conflicting active approved price agreement already exists/i);
   });
 });
+

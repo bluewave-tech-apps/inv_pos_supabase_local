@@ -174,3 +174,4 @@ export const VendorLeaderboardTable: React.FC<VendorLeaderboardTableProps> = ({
     </Card>
   );
 };
+

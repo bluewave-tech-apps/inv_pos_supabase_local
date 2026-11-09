@@ -96,3 +96,4 @@ export const SupplierProductsTab: React.FC<SupplierProductsTabProps> = ({ suppli
     </div>
   );
 };
+

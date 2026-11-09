@@ -182,3 +182,4 @@ export const SupplierAuditTab: React.FC<SupplierAuditTabProps> = ({ supplier }) 
     </div>
   );
 };
+

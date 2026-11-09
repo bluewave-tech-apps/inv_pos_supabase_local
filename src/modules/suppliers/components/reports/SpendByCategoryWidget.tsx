@@ -96,3 +96,4 @@ export const SpendByCategoryWidget: React.FC<SpendByCategoryWidgetProps> = ({
     </Card>
   );
 };
+

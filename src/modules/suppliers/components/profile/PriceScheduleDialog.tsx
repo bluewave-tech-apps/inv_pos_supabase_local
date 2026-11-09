@@ -252,3 +252,4 @@ export const PriceScheduleDialog: React.FC<PriceScheduleDialogProps> = ({
     </Dialog>
   );
 };
+

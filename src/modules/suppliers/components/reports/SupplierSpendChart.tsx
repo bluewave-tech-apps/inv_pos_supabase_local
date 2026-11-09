@@ -99,3 +99,4 @@ export const SupplierSpendChart: React.FC<SupplierSpendChartProps> = ({
     </Card>
   );
 };
+

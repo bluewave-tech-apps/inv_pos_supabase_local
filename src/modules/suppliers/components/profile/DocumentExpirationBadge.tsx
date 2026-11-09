@@ -60,3 +60,4 @@ export const DocumentExpirationBadge: React.FC<DocumentExpirationBadgeProps> = (
     </span>
   );
 };
+

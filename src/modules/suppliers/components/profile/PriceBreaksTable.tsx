@@ -203,3 +203,4 @@ export const PriceBreaksTable: React.FC<PriceBreaksTableProps> = ({
     </div>
   );
 };
+

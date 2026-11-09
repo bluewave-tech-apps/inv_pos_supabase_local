@@ -47,3 +47,4 @@ export function mapScoreToGrade(score: number): 'A' | 'B' | 'C' | 'D' | 'F' {
   if (score >= 60) return 'D';
   return 'F';
 }
+

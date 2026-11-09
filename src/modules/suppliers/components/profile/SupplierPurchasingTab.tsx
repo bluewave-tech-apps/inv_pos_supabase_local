@@ -253,3 +253,4 @@ export const SupplierPurchasingTab: React.FC<SupplierPurchasingTabProps> = ({ su
     </div>
   );
 };
+

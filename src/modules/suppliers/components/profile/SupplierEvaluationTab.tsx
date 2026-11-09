@@ -371,3 +371,4 @@ export const SupplierEvaluationTab: React.FC<SupplierEvaluationTabProps> = ({
     </div>
   );
 };
+

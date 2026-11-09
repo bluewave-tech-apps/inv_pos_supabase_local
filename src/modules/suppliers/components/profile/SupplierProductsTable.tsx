@@ -184,3 +184,4 @@ export const SupplierProductsTable: React.FC<SupplierProductsTableProps> = ({
     </div>
   );
 };
+

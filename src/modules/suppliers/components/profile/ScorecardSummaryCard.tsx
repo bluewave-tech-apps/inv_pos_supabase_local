@@ -269,3 +269,4 @@ export const ScorecardSummaryCard: React.FC<ScorecardSummaryCardProps> = ({
     </Card>
   );
 };
+
