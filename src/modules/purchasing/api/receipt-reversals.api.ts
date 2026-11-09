@@ -10,7 +10,7 @@ import { getTenantContext } from '@/modules/products/api/tenant-context.server';
 import { ReceiptReversalService } from '../services/receipt-reversal.service';
 import { CreateReceiptReversalRequestSchema } from '../schemas/receipt-reversal.schema';
 
-const reversalService = new ReceiptReversalService();
+const getReversalService = () => new ReceiptReversalService();
 
 /**
  * Create and post a compensating goods receipt reversal
@@ -19,7 +19,7 @@ export const createReceiptReversalServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CreateReceiptReversalRequestSchema.parse(data))
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
-    return await reversalService.createAndPostReversal(
+    return await getReversalService().createAndPostReversal(
       {
         ...data,
         companyId: ctx.companyId.toString(),
@@ -34,6 +34,6 @@ export const createReceiptReversalServerFn = createServerFn({ method: 'POST' })
 export const getReversalsForReceiptServerFn = createServerFn({ method: 'GET' })
   .validator((receiptId: unknown) => z.string().min(1).parse(receiptId))
   .handler(async ({ data: receiptId }) => {
-    return await reversalService.getReversalsForReceipt(receiptId);
+    return await getReversalService().getReversalsForReceipt(receiptId);
   });
 

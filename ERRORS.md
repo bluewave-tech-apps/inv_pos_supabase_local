@@ -45,3 +45,33 @@
 
 ---
 
+## [2026-11-09 18:14] - Client Bundle Prisma Leak via Zustand Stores & TanStack Router Route Exports
+
+- **Type**: Runtime & Process
+- **Severity**: Critical
+- **File**: `src/modules/purchasing/stores/purchase-order.store.ts:9`, `src/modules/purchasing/stores/purchase-receive.store.ts:9`, `src/routes/purchasing/**/*.tsx`
+- **Agent**: @debugger & @frontend-developer
+- **Root Cause**:
+  1. Zustand stores (`purchase-order.store.ts` and `purchase-receive.store.ts`) imported backend services (`PurchaseOrderService` and `PurchaseReceiveService`) solely to use static calculation methods (`calculateLineFinancials`, `calculateOrderTotals`, `calculateBaseQuantity`). Importing these services dragged `@/lib/db/prisma`, `@prisma/client`, and Node built-in dependencies (`node:url`, `node:path`, `node:crypto`) directly into the browser client bundle, crashing at runtime with `__banner_node_url.fileURLToPath is not a function`.
+  2. Route components in `src/routes/purchasing/**/*.tsx` had `export function PageName()` alongside `export const Route = createFileRoute(...)`, causing TanStack Router to issue code-splitting warnings because extra exported components are not code-split.
+- **Error Message**:
+  ```
+  Module "node:url" has been externalized for browser compatibility. Cannot access "node:url.fileURLToPath" in client code.
+  @prisma_client_runtime_client.js?v=a5fe12ab:2569 Uncaught TypeError: __banner_node_url.fileURLToPath is not a function
+      at @prisma_client_runtime_client.js?v=a5fe12ab:2569:36
+
+  [tanstack-router] These exports from ".../src/routes/purchasing/dashboard.tsx" will not be code-split and will increase your bundle size:
+  - PurchasingDashboardPage
+  ```
+- **Fix Applied**:
+  1. Extracted client-safe calculation logic into a standalone utility file [src/modules/purchasing/utils/purchasing-calculations.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/modules/purchasing/utils/purchasing-calculations.ts).
+  2. Refactored [src/modules/purchasing/stores/purchase-order.store.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/modules/purchasing/stores/purchase-order.store.ts) and [src/modules/purchasing/stores/purchase-receive.store.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/modules/purchasing/stores/purchase-receive.store.ts) to import exclusively from `purchasing-calculations.ts`.
+  3. Delegated calculations in [src/modules/purchasing/services/purchase-order.service.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/modules/purchasing/services/purchase-order.service.ts) and [src/modules/purchasing/services/purchase-receive.service.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/modules/purchasing/services/purchase-receive.service.ts) to `purchasing-calculations.ts`.
+  4. Switched top-level service instantiations in purchasing `.api.ts` server functions to lazy getter instantiation (`getPoService`, etc.), ensuring zero top-level instantiation in client stubs.
+  5. Converted static Prisma imports in [src/routes/api/events.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/routes/api/events.ts) to dynamic `await import()` inside server handlers to protect browser route definitions.
+  6. Removed `export` from page component functions across all route files under `src/routes/purchasing/`, ensuring only `Route` is exported.
+- **Prevention**: Client-side stores and components must never import server-side service classes. Pure math/calculation functions should live in client-safe utility files (`utils/*.ts`). Route files in TanStack Router must only export `Route`.
+- **Status**: Fixed
+
+---
+

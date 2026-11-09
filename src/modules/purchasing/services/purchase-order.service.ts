@@ -17,6 +17,10 @@ import type {
   PurchaseOrderStatus,
 } from '../types/purchasing.types';
 import { CreatePurchaseOrderRequestSchema } from '../schemas/purchase-order.schema';
+import {
+  calculateLineFinancials,
+  calculateOrderTotals,
+} from '../utils/purchasing-calculations';
 
 export class PurchaseOrderService {
   /**
@@ -30,46 +34,7 @@ export class PurchaseOrderService {
     discountValue?: string;
     taxRatePercent?: string;
   }): PurchaseOrderLineCalculationResult {
-    const qty = new Decimal(input.orderedQuantity || '0');
-    const price = new Decimal(input.unitPrice || '0');
-    const factor = new Decimal(input.conversionFactor || '1.000000');
-    const discVal = new Decimal(input.discountValue || '0');
-    const taxRate = new Decimal(input.taxRatePercent || '0');
-
-    // 1. Base UOM quantity
-    const orderedBaseQuantity = qty.times(factor);
-
-    // 2. Gross Amount
-    const grossAmount = qty.times(price);
-
-    // 3. Discount Amount
-    let discountAmount = new Decimal(0);
-    if (input.discountType === 'PERCENTAGE') {
-      discountAmount = grossAmount.times(discVal.dividedBy(100));
-    } else if (input.discountType === 'FIXED_AMOUNT') {
-      discountAmount = Decimal.min(discVal, grossAmount);
-    }
-
-    // 4. Taxable Amount (Gross minus Discount)
-    const taxableAmount = grossAmount.minus(discountAmount);
-
-    // 5. Tax Amount (e.g., 14% Egyptian VAT)
-    const taxAmount = taxableAmount.times(taxRate.dividedBy(100));
-
-    // 6. Net Line Total
-    const lineTotal = taxableAmount.plus(taxAmount);
-
-    return {
-      orderedQuantity: qty.toFixed(4),
-      orderedBaseQuantity: orderedBaseQuantity.toFixed(4),
-      unitPrice: price.toFixed(4),
-      conversionFactor: factor.toFixed(6),
-      grossAmount: grossAmount.toFixed(4),
-      discountAmount: discountAmount.toFixed(4),
-      taxableAmount: taxableAmount.toFixed(4),
-      taxAmount: taxAmount.toFixed(4),
-      lineTotal: lineTotal.toFixed(4),
-    };
+    return calculateLineFinancials(input);
   }
 
   /**
@@ -83,24 +48,7 @@ export class PurchaseOrderService {
       lineTotal: string;
     }>
   ): PurchaseOrderTotalsCalculationResult {
-    let subtotal = new Decimal(0);
-    let discountAmount = new Decimal(0);
-    let taxAmount = new Decimal(0);
-    let grandTotal = new Decimal(0);
-
-    for (const line of lines) {
-      subtotal = subtotal.plus(line.grossAmount);
-      discountAmount = discountAmount.plus(line.discountAmount);
-      taxAmount = taxAmount.plus(line.taxAmount);
-      grandTotal = grandTotal.plus(line.lineTotal);
-    }
-
-    return {
-      subtotal: subtotal.toFixed(4),
-      discountAmount: discountAmount.toFixed(4),
-      taxAmount: taxAmount.toFixed(4),
-      grandTotal: grandTotal.toFixed(4),
-    };
+    return calculateOrderTotals(lines);
   }
 
   /**

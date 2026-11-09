@@ -6,7 +6,10 @@
 
 import { create } from 'zustand';
 import Decimal from 'decimal.js';
-import { PurchaseOrderService } from '../services/purchase-order.service';
+import {
+  calculateLineFinancials,
+  calculateOrderTotals,
+} from '../utils/purchasing-calculations';
 import type { PurchaseOrderLineInput } from '../schemas/purchase-order.schema';
 
 export interface DraftPOLine extends PurchaseOrderLineInput {
@@ -85,7 +88,7 @@ export const usePurchaseOrderStore = create<PurchaseOrderStoreState>((set, get) 
     const { lines } = get();
     const nextLineNumber = lines.length + 1;
 
-    const calc = PurchaseOrderService.calculateLineFinancials({
+    const calc = calculateLineFinancials({
       orderedQuantity: lineData.orderedQuantity,
       unitPrice: lineData.unitPrice,
       conversionFactor: lineData.conversionFactor,
@@ -115,7 +118,7 @@ export const usePurchaseOrderStore = create<PurchaseOrderStoreState>((set, get) 
 
     const target = { ...lines[index], ...updatedFields };
 
-    const calc = PurchaseOrderService.calculateLineFinancials({
+    const calc = calculateLineFinancials({
       orderedQuantity: target.orderedQuantity,
       unitPrice: target.unitPrice,
       conversionFactor: target.conversionFactor,
@@ -148,7 +151,7 @@ export const usePurchaseOrderStore = create<PurchaseOrderStoreState>((set, get) 
 
   recalculateTotals: () => {
     const { lines } = get();
-    const totals = PurchaseOrderService.calculateOrderTotals(
+    const totals = calculateOrderTotals(
       lines.map((l) => ({
         grossAmount: l.grossAmount || '0',
         discountAmount: l.discountAmount || '0',

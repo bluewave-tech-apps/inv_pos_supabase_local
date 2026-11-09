@@ -42,7 +42,7 @@ export const Route = createFileRoute('/purchasing/receipts/')({
   component: PurchaseReceiptsListPage,
 });
 
-export function PurchaseReceiptsListPage() {
+function PurchaseReceiptsListPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [page, setPage] = useState(1);

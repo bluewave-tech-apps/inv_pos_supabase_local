@@ -18,7 +18,7 @@ import {
   ClosePurchaseOrderRequestSchema,
 } from '../schemas/purchase-order.schema';
 
-const poService = new PurchaseOrderService();
+const getPoService = () => new PurchaseOrderService();
 
 /**
  * Create a new draft Purchase Order
@@ -27,7 +27,7 @@ export const createPurchaseOrderServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CreatePurchaseOrderRequestSchema.parse(data))
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
-    return await poService.createPurchaseOrder(
+    return await getPoService().createPurchaseOrder(
       {
         ...data,
         companyId: ctx.companyId.toString(),
@@ -42,7 +42,7 @@ export const createPurchaseOrderServerFn = createServerFn({ method: 'POST' })
 export const getPurchaseOrderServerFn = createServerFn({ method: 'GET' })
   .validator((id: unknown) => z.string().min(1).parse(id))
   .handler(async ({ data: id }) => {
-    return await poService.getPurchaseOrderById(id);
+    return await getPoService().getPurchaseOrderById(id);
   });
 
 /**
@@ -52,7 +52,7 @@ export const listPurchaseOrdersServerFn = createServerFn({ method: 'GET' })
   .validator((data: unknown) => PurchaseOrderFilterSchema.parse(data || {}))
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
-    return await poService.listPurchaseOrders({
+    return await getPoService().listPurchaseOrders({
       ...data,
       companyId: ctx.companyId.toString(),
     });
@@ -65,7 +65,7 @@ export const submitPurchaseOrderServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => SubmitPurchaseOrderRequestSchema.parse(data))
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
-    return await poService.submitPurchaseOrder(
+    return await getPoService().submitPurchaseOrder(
       data.purchaseOrderId,
       data.comments,
       ctx.employeeId ? ctx.employeeId.toString() : undefined
@@ -79,7 +79,7 @@ export const approvePurchaseOrderServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => ApprovePurchaseOrderRequestSchema.parse(data))
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
-    return await poService.approvePurchaseOrder(
+    return await getPoService().approvePurchaseOrder(
       data.purchaseOrderId,
       data.comments,
       ctx.employeeId ? ctx.employeeId.toString() : undefined
@@ -93,7 +93,7 @@ export const rejectPurchaseOrderServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => RejectPurchaseOrderRequestSchema.parse(data))
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
-    return await poService.rejectPurchaseOrder(
+    return await getPoService().rejectPurchaseOrder(
       data.purchaseOrderId,
       data.rejectionReason,
       ctx.employeeId ? ctx.employeeId.toString() : undefined
@@ -107,7 +107,7 @@ export const revisePurchaseOrderServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => RevisePurchaseOrderRequestSchema.parse(data))
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
-    return await poService.revisePurchaseOrder(
+    return await getPoService().revisePurchaseOrder(
       data,
       ctx.employeeId ? ctx.employeeId.toString() : undefined
     );
@@ -119,7 +119,7 @@ export const revisePurchaseOrderServerFn = createServerFn({ method: 'POST' })
 export const getPurchaseOrderRevisionsServerFn = createServerFn({ method: 'GET' })
   .validator((poId: unknown) => z.string().min(1).parse(poId))
   .handler(async ({ data: poId }) => {
-    return await poService.getPurchaseOrderRevisions(poId);
+    return await getPoService().getPurchaseOrderRevisions(poId);
   });
 
 /**
@@ -129,7 +129,7 @@ export const closePurchaseOrderServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => ClosePurchaseOrderRequestSchema.parse(data))
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
-    return await poService.closePurchaseOrder(
+    return await getPoService().closePurchaseOrder(
       data.purchaseOrderId,
       data.closureReason,
       ctx.employeeId ? ctx.employeeId.toString() : undefined

@@ -23,6 +23,7 @@ import {
   CreatePurchaseReceiptRequestSchema,
   PostPurchaseReceiptRequestSchema,
 } from '../schemas/purchase-receipt.schema';
+import { calculateBaseQuantity } from '../utils/purchasing-calculations';
 
 export class PurchaseReceiveService {
   private stockPostingEngine = new StockPostingEngine();
@@ -36,9 +37,7 @@ export class PurchaseReceiveService {
     receivedQuantity: string;
     conversionFactorSnapshot: string;
   }): string {
-    const qty = new Decimal(input.receivedQuantity || '0');
-    const factor = new Decimal(input.conversionFactorSnapshot || '1.000000');
-    return qty.times(factor).toFixed(4);
+    return calculateBaseQuantity(input);
   }
 
   /**

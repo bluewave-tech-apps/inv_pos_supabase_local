@@ -30,7 +30,7 @@ export const Route = createFileRoute('/purchasing/reports/')({
   component: PurchasingReportsHubPage,
 });
 
-export function PurchasingReportsHubPage() {
+function PurchasingReportsHubPage() {
   const [activeTab, setActiveTab] = useState<'SUPPLIERS' | 'DAMAGED'>('SUPPLIERS');
 
   const {

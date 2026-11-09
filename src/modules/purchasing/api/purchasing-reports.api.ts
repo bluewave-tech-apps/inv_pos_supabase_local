@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { getTenantContext } from '@/modules/products/api/tenant-context.server';
 import { PurchasingReportsService } from '../services/purchasing-reports.service';
 
-const reportsService = new PurchasingReportsService();
+const getReportsService = () => new PurchasingReportsService();
 
 /**
  * Fetch executive dashboard KPIs
@@ -24,7 +24,7 @@ export const getPurchasingDashboardKPIsServerFn = createServerFn({ method: 'GET'
   )
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
-    return await reportsService.getDashboardKPIs(
+    return await getReportsService().getDashboardKPIs(
       ctx.companyId.toString(),
       data.branchId
     );
@@ -36,7 +36,7 @@ export const getPurchasingDashboardKPIsServerFn = createServerFn({ method: 'GET'
 export const getSupplierScorecardsServerFn = createServerFn({ method: 'GET' })
   .handler(async () => {
     const ctx = await getTenantContext();
-    return await reportsService.getSupplierScorecards(ctx.companyId.toString());
+    return await getReportsService().getSupplierScorecards(ctx.companyId.toString());
   });
 
 /**
@@ -45,6 +45,6 @@ export const getSupplierScorecardsServerFn = createServerFn({ method: 'GET' })
 export const getDamagedGoodsBreakdownServerFn = createServerFn({ method: 'GET' })
   .handler(async () => {
     const ctx = await getTenantContext();
-    return await reportsService.getDamagedGoodsBreakdown(ctx.companyId.toString());
+    return await getReportsService().getDamagedGoodsBreakdown(ctx.companyId.toString());
   });
 

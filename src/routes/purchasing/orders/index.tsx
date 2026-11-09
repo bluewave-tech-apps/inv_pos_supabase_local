@@ -39,7 +39,7 @@ export const Route = createFileRoute('/purchasing/orders/')({
   component: PurchaseOrdersListPage,
 });
 
-export function PurchaseOrdersListPage() {
+function PurchaseOrdersListPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [page, setPage] = useState(1);

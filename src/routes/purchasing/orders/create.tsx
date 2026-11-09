@@ -31,7 +31,7 @@ export const Route = createFileRoute('/purchasing/orders/create')({
   component: CreatePurchaseOrderPage,
 });
 
-export function CreatePurchaseOrderPage() {
+function CreatePurchaseOrderPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);

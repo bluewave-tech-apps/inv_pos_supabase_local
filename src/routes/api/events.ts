@@ -1,12 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { prisma } from '@/lib/db/prisma'
-import { processOutboxQueue } from '@/lib/events/outbox'
 import { defaultSecurityHeaders } from '@/lib/security/headers'
 
 export const Route = createFileRoute('/api/events')({
   server: {
     handlers: {
       GET: async () => {
+        const { prisma } = await import('@/lib/db/prisma')
         const outbox = await prisma.eventOutbox.findMany({
           orderBy: { createdAt: 'desc' },
           take: 20,
@@ -21,6 +20,7 @@ export const Route = createFileRoute('/api/events')({
         })
       },
       POST: async () => {
+        const { processOutboxQueue } = await import('@/lib/events/outbox')
         const processed = await processOutboxQueue(50)
         return new Response(
           JSON.stringify({ success: true, processedCount: processed }),

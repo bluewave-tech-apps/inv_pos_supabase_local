@@ -29,7 +29,7 @@ export const Route = createFileRoute('/purchasing/reports/price-variance')({
   component: PriceVarianceReportPage,
 });
 
-export function PriceVarianceReportPage() {
+function PriceVarianceReportPage() {
   const [page, setPage] = useState(1);
   const pageSize = 20;
 

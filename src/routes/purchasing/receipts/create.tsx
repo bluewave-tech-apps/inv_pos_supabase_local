@@ -47,7 +47,7 @@ export const Route = createFileRoute('/purchasing/receipts/create')({
   component: CreatePurchaseReceiptPage,
 });
 
-export function CreatePurchaseReceiptPage() {
+function CreatePurchaseReceiptPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const searchParams = Route.useSearch();

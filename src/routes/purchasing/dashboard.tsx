@@ -32,7 +32,7 @@ export const Route = createFileRoute('/purchasing/dashboard')({
   component: PurchasingDashboardPage,
 });
 
-export function PurchasingDashboardPage() {
+function PurchasingDashboardPage() {
   const {
     data: kpis,
     isLoading: isLoadingKPIs,

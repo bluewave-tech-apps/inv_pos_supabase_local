@@ -31,7 +31,7 @@ export const Route = createFileRoute('/purchasing/settings')({
   component: PurchasingSettingsPage,
 });
 
-export function PurchasingSettingsPage() {
+function PurchasingSettingsPage() {
   const queryClient = useQueryClient();
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);

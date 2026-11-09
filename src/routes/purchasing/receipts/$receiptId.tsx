@@ -60,7 +60,7 @@ export const Route = createFileRoute('/purchasing/receipts/$receiptId')({
   component: PurchaseReceiptDetailsPage,
 });
 
-export function PurchaseReceiptDetailsPage() {
+function PurchaseReceiptDetailsPage() {
   const { receiptId } = useParams({ from: '/purchasing/receipts/$receiptId' });
   const queryClient = useQueryClient();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);

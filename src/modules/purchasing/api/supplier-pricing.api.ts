@@ -10,7 +10,7 @@ import { getTenantContext } from '@/modules/products/api/tenant-context.server';
 import { SupplierPricingService } from '../services/supplier-pricing.service';
 import type { PriceVarianceFilter } from '../types/purchasing.types';
 
-const pricingService = new SupplierPricingService();
+const getPricingService = () => new SupplierPricingService();
 
 const PriceVarianceFilterSchema = z.object({
   supplierId: z.string().optional(),
@@ -36,7 +36,7 @@ export const getContractedPriceServerFn = createServerFn({ method: 'GET' })
       .parse(params)
   )
   .handler(async ({ data }) => {
-    return await pricingService.getContractedPrice(data);
+    return await getPricingService().getContractedPrice(data);
   });
 
 /**
@@ -46,7 +46,7 @@ export const getPriceVariancesServerFn = createServerFn({ method: 'GET' })
   .validator((filter: unknown) => PriceVarianceFilterSchema.parse(filter || {}))
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
-    return await pricingService.getPriceVariances({
+    return await getPricingService().getPriceVariances({
       ...data,
       companyId: ctx.companyId.toString(),
     });

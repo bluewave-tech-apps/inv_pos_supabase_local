@@ -56,7 +56,7 @@ export const Route = createFileRoute('/purchasing/orders/$orderId')({
   component: PurchaseOrderDetailPage,
 });
 
-export function PurchaseOrderDetailPage() {
+function PurchaseOrderDetailPage() {
   const { orderId } = Route.useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();

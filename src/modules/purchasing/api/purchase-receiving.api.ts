@@ -14,7 +14,7 @@ import {
   PostPurchaseReceiptRequestSchema,
 } from '../schemas/purchase-receipt.schema';
 
-const receiveService = new PurchaseReceiveService();
+const getReceiveService = () => new PurchaseReceiveService();
 
 /**
  * Look up remaining balances of approved PO lines for goods receiving dock
@@ -22,7 +22,7 @@ const receiveService = new PurchaseReceiveService();
 export const getPOLineBalancesServerFn = createServerFn({ method: 'GET' })
   .validator((poId: unknown) => z.string().min(1).parse(poId))
   .handler(async ({ data: poId }) => {
-    return await receiveService.getPOLineBalances(poId);
+    return await getReceiveService().getPOLineBalances(poId);
   });
 
 /**
@@ -32,7 +32,7 @@ export const createPurchaseReceiptServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CreatePurchaseReceiptRequestSchema.parse(data))
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
-    return await receiveService.createPurchaseReceipt(
+    return await getReceiveService().createPurchaseReceipt(
       {
         ...data,
         companyId: ctx.companyId.toString(),
@@ -47,7 +47,7 @@ export const createPurchaseReceiptServerFn = createServerFn({ method: 'POST' })
 export const getPurchaseReceiptServerFn = createServerFn({ method: 'GET' })
   .validator((id: unknown) => z.string().min(1).parse(id))
   .handler(async ({ data: id }) => {
-    return await receiveService.getPurchaseReceiptById(id);
+    return await getReceiveService().getPurchaseReceiptById(id);
   });
 
 /**
@@ -57,7 +57,7 @@ export const listPurchaseReceiptsServerFn = createServerFn({ method: 'GET' })
   .validator((data: unknown) => PurchaseReceiptFilterSchema.parse(data || {}))
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
-    return await receiveService.listPurchaseReceipts({
+    return await getReceiveService().listPurchaseReceipts({
       ...data,
       companyId: ctx.companyId.toString(),
     });
@@ -70,7 +70,7 @@ export const postPurchaseReceiptServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => PostPurchaseReceiptRequestSchema.parse(data))
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
-    return await receiveService.postPurchaseReceipt(
+    return await getReceiveService().postPurchaseReceipt(
       data,
       ctx.employeeId ? ctx.employeeId.toString() : undefined
     );

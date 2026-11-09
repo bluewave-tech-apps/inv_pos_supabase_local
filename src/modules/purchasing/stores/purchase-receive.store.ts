@@ -6,7 +6,7 @@
 
 import { create } from 'zustand';
 import Decimal from 'decimal.js';
-import { PurchaseReceiveService } from '../services/purchase-receive.service';
+import { calculateBaseQuantity } from '../utils/purchasing-calculations';
 import type { TrackingItemInput } from '../schemas/purchase-receipt.schema';
 
 export interface ReceivingLineState {
@@ -176,7 +176,7 @@ export const usePurchaseReceiveStore = create<PurchaseReceiveStoreState>((set, g
 
     const line = { ...lines[index] };
     line.receivedQuantity = receivedQuantity;
-    const baseQty = PurchaseReceiveService.calculateBaseQuantity({
+    const baseQty = calculateBaseQuantity({
       receivedQuantity,
       conversionFactorSnapshot: line.conversionFactorSnapshot,
     });
@@ -205,7 +205,7 @@ export const usePurchaseReceiveStore = create<PurchaseReceiveStoreState>((set, g
     line.receivingUomName = uomName;
     line.conversionFactorSnapshot = conversionFactor;
 
-    const baseQty = PurchaseReceiveService.calculateBaseQuantity({
+    const baseQty = calculateBaseQuantity({
       receivedQuantity: line.receivedQuantity,
       conversionFactorSnapshot: conversionFactor,
     });
