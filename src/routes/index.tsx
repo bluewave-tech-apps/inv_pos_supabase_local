@@ -128,10 +128,10 @@ function DashboardPage() {
 
           <div className="flex items-center gap-2">
             <Link
-              to="/restaurant/pos"
+              to="/purchasing/dashboard"
               className="rounded-md bg-amber-400 px-4 py-2 text-xs font-bold text-slate-950 transition-transform hover:bg-amber-300 active:scale-95 shadow-sm"
             >
-              Launch POS Terminal
+              Purchasing Hub
             </Link>
           </div>
         </div>
