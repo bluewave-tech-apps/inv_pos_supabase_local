@@ -20,8 +20,10 @@ import {
 } from '@/components/ui/popover'
 import {
   listWarehouseLocationsServerFn,
-  type WarehouseLocationLookupDTO,
 } from '../../api/stock-lookups.server'
+import type {
+  WarehouseLocationLookupDTO,
+} from '../../types/stock-lookups.types'
 
 export interface WarehouseLocationComboboxProps {
   value?: string

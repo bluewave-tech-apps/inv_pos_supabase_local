@@ -33,7 +33,12 @@ export function useSecurityRealtimeListener() {
           queryClient.invalidateQueries({ queryKey: ['security'] })
         }
       })
-      .subscribe()
+      .subscribe((status, err) => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          // Log non-fatal warning so application continues working gracefully if Realtime is unreachable
+          console.warn('[Realtime] Security channel notice:', status, err?.message || '')
+        }
+      })
 
     return () => {
       supabase.removeChannel(channel)
@@ -47,12 +52,15 @@ export function useSecurityRealtimeListener() {
 export async function broadcastPermissionInvalidation(targetEmployeeId?: string) {
   if (!supabase) return
 
-  const channel = supabase.channel(REALTIME_SECURITY_CHANNEL)
-  await channel.subscribe()
-  await channel.send({
-    type: 'broadcast',
-    event: 'permission_invalidated',
-    payload: { employeeId: targetEmployeeId, timestamp: new Date().toISOString() },
-  })
+  try {
+    const channel = supabase.channel(REALTIME_SECURITY_CHANNEL)
+    await channel.subscribe()
+    await channel.send({
+      type: 'broadcast',
+      event: 'permission_invalidated',
+      payload: { employeeId: targetEmployeeId, timestamp: new Date().toISOString() },
+    })
+  } catch (err: any) {
+    console.warn('[Realtime] Failed to broadcast permission invalidation:', err?.message || err)
+  }
 }
-

@@ -9,7 +9,7 @@ import {
   searchInventoryItemsLookup,
   listCategoriesForStock,
   listWarehouseLocations,
-} from '@/modules/stock-balance/api/stock-lookups.server'
+} from '@/modules/stock-balance/services/stock-lookups.service'
 
 describe('Stock Lookups & Row Validation Engine', () => {
   let companyId: bigint

@@ -32,9 +32,11 @@ import {
 import {
   searchInventoryItemsLookupServerFn,
   listCategoriesForStockServerFn,
-  type InventoryItemLookupDTO,
-  type StockCategoryLookupDTO,
 } from '../../api/stock-lookups.server'
+import type {
+  InventoryItemLookupDTO,
+  StockCategoryLookupDTO,
+} from '../../types/stock-lookups.types'
 
 export interface VirtualItemComboboxProps {
   value?: string
