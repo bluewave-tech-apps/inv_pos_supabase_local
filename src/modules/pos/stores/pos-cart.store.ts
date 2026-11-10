@@ -1,0 +1,258 @@
+/**
+ * POS Active Cart & Discount Overrides Zustand Store
+ * Feature: 010-transactions-management (US1: T017)
+ */
+
+import { create } from 'zustand';
+import Decimal from 'decimal.js';
+
+export interface POSCartItem {
+  inventoryItemId: string;
+  sku: string;
+  name: string;
+  unitOfMeasureId: string;
+  unitSymbol: string;
+  quantity: string;
+  unitPrice: string;
+  discountAmount: string;
+  taxRatePercent: string;
+  taxAmount: string;
+  lineTotal: string;
+  availableStock: string;
+  isManualPriceOverride?: boolean;
+  notes?: string;
+}
+
+interface POSCartState {
+  selectedTerminalId: string | null;
+  selectedSessionId: string | null;
+  selectedWarehouseId: string | null;
+  customerId: string | null;
+  customerName: string | null;
+  customerDiscountPercent: string;
+  availableStoreCredit: string;
+  items: POSCartItem[];
+  overrideReason: string;
+  approvedByEmployeeId: string;
+
+  setTerminalSession: (params: {
+    terminalId: string | null;
+    sessionId: string | null;
+    warehouseId: string | null;
+  }) => void;
+  setCustomer: (params: {
+    customerId: string | null;
+    customerName: string | null;
+    discountPercent?: string;
+    availableStoreCredit?: string;
+    applyGroupDiscountToCart?: boolean;
+  }) => void;
+  addItem: (item: {
+    inventoryItemId: string;
+    sku: string;
+    name: string;
+    unitOfMeasureId: string;
+    unitSymbol: string;
+    unitPrice: string;
+    availableStock: string;
+    taxRatePercent?: string;
+  }) => void;
+  updateItemQuantity: (inventoryItemId: string, quantity: string) => void;
+  updateItemDiscount: (inventoryItemId: string, discountAmount: string) => void;
+  updateItemPrice: (inventoryItemId: string, unitPrice: string) => void;
+  removeItem: (inventoryItemId: string) => void;
+  setOverrideApproval: (reason: string, approvedByEmployeeId: string) => void;
+  clearCart: () => void;
+  getTotals: () => {
+    subtotal: string;
+    discountTotal: string;
+    taxTotal: string;
+    grandTotal: string;
+  };
+}
+
+function recalcItem(item: POSCartItem): POSCartItem {
+  const qty = new Decimal(item.quantity || '0');
+  const price = new Decimal(item.unitPrice || '0');
+  const disc = new Decimal(item.discountAmount || '0');
+  const taxPct = new Decimal(item.taxRatePercent || '0');
+
+  const gross = qty.times(price);
+  const cappedDisc = Decimal.min(disc, gross);
+  const taxable = Decimal.max(0, gross.minus(cappedDisc));
+  const tax = taxable.times(taxPct).dividedBy(100).toDecimalPlaces(4, Decimal.ROUND_HALF_UP);
+  const total = taxable.plus(tax).toDecimalPlaces(4, Decimal.ROUND_HALF_UP);
+
+  return {
+    ...item,
+    quantity: qty.toFixed(4),
+    unitPrice: price.toFixed(4),
+    discountAmount: cappedDisc.toFixed(4),
+    taxAmount: tax.toFixed(4),
+    lineTotal: total.toFixed(4),
+  };
+}
+
+export const usePOSCartStore = create<POSCartState>((set, get) => ({
+  selectedTerminalId: null,
+  selectedSessionId: null,
+  selectedWarehouseId: null,
+  customerId: null,
+  customerName: null,
+  customerDiscountPercent: '0.00',
+  availableStoreCredit: '0.0000',
+  items: [],
+  overrideReason: '',
+  approvedByEmployeeId: '',
+
+  setTerminalSession: ({ terminalId, sessionId, warehouseId }) =>
+    set({
+      selectedTerminalId: terminalId,
+      selectedSessionId: sessionId,
+      selectedWarehouseId: warehouseId,
+    }),
+
+  setCustomer: ({
+    customerId,
+    customerName,
+    discountPercent = '0.00',
+    availableStoreCredit = '0.0000',
+    applyGroupDiscountToCart = false,
+  }) =>
+    set((state) => {
+      const pct = new Decimal(discountPercent || '0');
+      const nextItems = applyGroupDiscountToCart
+        ? state.items.map((item) => {
+            if (item.isManualPriceOverride) return item;
+            const gross = new Decimal(item.quantity).times(new Decimal(item.unitPrice));
+            const disc = gross.times(pct).dividedBy(100).toFixed(4);
+            return recalcItem({ ...item, discountAmount: disc });
+          })
+        : state.items;
+
+      return {
+        customerId,
+        customerName,
+        customerDiscountPercent: pct.toFixed(2),
+        availableStoreCredit,
+        items: nextItems,
+      };
+    }),
+
+  addItem: (input) =>
+    set((state) => {
+      const existingIdx = state.items.findIndex(
+        (i) => i.inventoryItemId === input.inventoryItemId
+      );
+      const pct = new Decimal(state.customerDiscountPercent || '0');
+
+      if (existingIdx >= 0) {
+        const current = state.items[existingIdx];
+        const nextQty = new Decimal(current.quantity).plus(1);
+        const gross = nextQty.times(new Decimal(current.unitPrice));
+        const disc = current.isManualPriceOverride
+          ? current.discountAmount
+          : gross.times(pct).dividedBy(100).toFixed(4);
+
+        const updated = recalcItem({
+          ...current,
+          quantity: nextQty.toFixed(4),
+          discountAmount: disc,
+        });
+
+        const nextList = [...state.items];
+        nextList[existingIdx] = updated;
+        return { items: nextList };
+      }
+
+      const gross = new Decimal(input.unitPrice);
+      const disc = gross.times(pct).dividedBy(100).toFixed(4);
+      const newItem = recalcItem({
+        inventoryItemId: input.inventoryItemId,
+        sku: input.sku,
+        name: input.name,
+        unitOfMeasureId: input.unitOfMeasureId,
+        unitSymbol: input.unitSymbol,
+        quantity: '1.0000',
+        unitPrice: input.unitPrice,
+        discountAmount: disc,
+        taxRatePercent: input.taxRatePercent || '0.00',
+        taxAmount: '0.0000',
+        lineTotal: input.unitPrice,
+        availableStock: input.availableStock,
+        isManualPriceOverride: false,
+      });
+
+      return { items: [...state.items, newItem] };
+    }),
+
+  updateItemQuantity: (inventoryItemId, quantity) =>
+    set((state) => ({
+      items: state.items.map((item) =>
+        item.inventoryItemId === inventoryItemId
+          ? recalcItem({ ...item, quantity })
+          : item
+      ),
+    })),
+
+  updateItemDiscount: (inventoryItemId, discountAmount) =>
+    set((state) => ({
+      items: state.items.map((item) =>
+        item.inventoryItemId === inventoryItemId
+          ? recalcItem({ ...item, discountAmount, isManualPriceOverride: true })
+          : item
+      ),
+    })),
+
+  updateItemPrice: (inventoryItemId, unitPrice) =>
+    set((state) => ({
+      items: state.items.map((item) =>
+        item.inventoryItemId === inventoryItemId
+          ? recalcItem({ ...item, unitPrice, isManualPriceOverride: true })
+          : item
+      ),
+    })),
+
+  removeItem: (inventoryItemId) =>
+    set((state) => ({
+      items: state.items.filter((i) => i.inventoryItemId !== inventoryItemId),
+    })),
+
+  setOverrideApproval: (overrideReason, approvedByEmployeeId) =>
+    set({ overrideReason, approvedByEmployeeId }),
+
+  clearCart: () =>
+    set({
+      items: [],
+      customerId: null,
+      customerName: null,
+      customerDiscountPercent: '0.00',
+      availableStoreCredit: '0.0000',
+      overrideReason: '',
+      approvedByEmployeeId: '',
+    }),
+
+  getTotals: () => {
+    const { items } = get();
+    let subtotal = new Decimal(0);
+    let discountTotal = new Decimal(0);
+    let taxTotal = new Decimal(0);
+    let grandTotal = new Decimal(0);
+
+    for (const item of items) {
+      const gross = new Decimal(item.quantity).times(new Decimal(item.unitPrice));
+      subtotal = subtotal.plus(gross);
+      discountTotal = discountTotal.plus(new Decimal(item.discountAmount));
+      taxTotal = taxTotal.plus(new Decimal(item.taxAmount));
+      grandTotal = grandTotal.plus(new Decimal(item.lineTotal));
+    }
+
+    return {
+      subtotal: subtotal.toFixed(4),
+      discountTotal: discountTotal.toFixed(4),
+      taxTotal: taxTotal.toFixed(4),
+      grandTotal: grandTotal.toFixed(4),
+    };
+  },
+}));
+

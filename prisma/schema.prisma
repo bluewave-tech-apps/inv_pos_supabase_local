@@ -176,6 +176,22 @@ model Company {
   inventoryLedgerEntries    InventoryLedgerEntry[]
   stockReservations         StockReservation[]
   stockReconciliations      StockReconciliation[]
+  transactionTypes          TransactionType[]
+  documentSequences         DocumentSequence[]
+  customerGroups            CustomerGroup[]
+  customers                 Customer[]
+  customerCredits           CustomerCredit[]
+  posTerminals              PosTerminal[]
+  posSessions               PosSession[]
+  salesOrders               SalesOrder[]
+  salesInvoices             SalesInvoice[]
+  salesReturns              SalesReturn[]
+  salesExchanges            SalesExchange[]
+  purchaseReturns           PurchaseReturn[]
+  paymentTransactions       PaymentTransaction[]
+  refundTransactions        RefundTransaction[]
+  invoiceTemplates          InvoiceTemplate[]
+  documentPrintLogs         DocumentPrintLog[]
 
   @@index([countryId])
   @@index([defaultCurrencyId])
@@ -222,6 +238,13 @@ model Branch {
   assignmentScopes    AssignmentScope[]
   permissionOverrides UserPermissionOverride[]
   approvalPolicies    ApprovalPolicy[]
+  documentSequences   DocumentSequence[]
+  posTerminals        PosTerminal[]
+  salesOrders         SalesOrder[]
+  salesInvoices       SalesInvoice[]
+  salesReturns        SalesReturn[]
+  purchaseReturns     PurchaseReturn[]
+  paymentTransactions PaymentTransaction[]
 
   @@unique([companyId, branchCode])
   @@index([parentBranchId])
@@ -340,6 +363,12 @@ model Warehouse {
   purchaseOrders              PurchaseOrder[]
   purchaseReceipts            PurchaseReceipt[]
   purchaseReceiptReversals    PurchaseReceiptReversal[]
+  posTerminals                PosTerminal[]
+  salesOrderLines             SalesOrderLine[]
+  salesInvoices               SalesInvoice[]
+  salesInvoiceLines           SalesInvoiceLine[]
+  salesReturnLines            SalesReturnLine[]
+  purchaseReturnLines         PurchaseReturnLine[]
 
   @@unique([branchId, warehouseCode])
   @@index([isCentral])
@@ -422,6 +451,8 @@ model WarehouseLocation {
   receiptDamagedLines         PurchaseReceiptLine[]           @relation("ReceiptDamagedLoc")
   receiptTrackingItems        PurchaseReceiptTrackingItem[]
   receiptReversalLines        PurchaseReceiptReversalLine[]
+  salesInvoiceLines           SalesInvoiceLine[]
+  salesReturnLines            SalesReturnLine[]
 
   @@unique([warehouseId, locationCode])
   @@unique([id, warehouseId])
@@ -502,6 +533,7 @@ model UnitOfMeasure {
   supplierPricing SupplierProductPricing[]
   purchaseOrderLines PurchaseOrderLine[]
   purchaseReceiptLines PurchaseReceiptLine[]
+  salesInvoiceLines SalesInvoiceLine[]
 
   @@index([categoryId, isActive])
   @@map("units_of_measure")
@@ -530,6 +562,9 @@ model Currency {
   supplierProductPrices    SupplierProductPrice[]
   purchaseOrders           PurchaseOrder[]
   stores                   Store[]
+  salesOrders              SalesOrder[]
+  salesInvoices            SalesInvoice[]
+  paymentTransactions      PaymentTransaction[]
 
   @@map("currencies")
 }
@@ -757,6 +792,19 @@ model Employee {
   documentsVerified                SupplierDocument[]       @relation("DocVerifiedBy")
   evaluationsEvaluated             SupplierEvaluation[]     @relation("EvaluationEvaluatedBy")
   evaluationsApproved              SupplierEvaluation[]     @relation("EvaluationApprovedBy")
+  posSessionsAsCashier             PosSession[]             @relation("PosSessionCashier")
+  posSessionsReconciled            PosSession[]             @relation("PosSessionReconciledBy")
+  posCashMovementsAuthorized       PosSessionCashMovement[] @relation("PosCashMovementAuthorizedBy")
+  salesOrdersCreated               SalesOrder[]             @relation("SalesOrderCreatedBy")
+  salesInvoicesCashier             SalesInvoice[]           @relation("SalesInvoiceCashier")
+  salesReturnsCreated              SalesReturn[]            @relation("SalesReturnCreatedBy")
+  salesReturnsApproved             SalesReturn[]            @relation("SalesReturnApprovedBy")
+  salesReturnInspections           SalesReturnInspection[]  @relation("SalesReturnInspector")
+  purchaseReturnsCreated           PurchaseReturn[]         @relation("PurchaseReturnCreatedBy")
+  purchaseReturnsApproved          PurchaseReturn[]         @relation("PurchaseReturnApprovedBy")
+  paymentsReceived                 PaymentTransaction[]     @relation("PaymentReceivedBy")
+  refundsApproved                  RefundTransaction[]      @relation("RefundApprovedBy")
+  documentPrintLogs                DocumentPrintLog[]       @relation("DocumentPrintedBy")
 
   @@index([status, primaryBranchId])
   @@map("employees")
@@ -1043,6 +1091,8 @@ model Store {
   tables            RestaurantTable[]
   orders            Order[]
   events            CalendarEvent[]
+  posTerminals      PosTerminal[]
+  salesInvoices     SalesInvoice[]
 
   @@unique([branchId, storeCode])
   @@index([branchId])
@@ -1707,6 +1757,10 @@ model InventoryItem {
   purchaseOrderLines PurchaseOrderLine[]
   purchaseReceiptLines PurchaseReceiptLine[]
   purchaseReceiptTrackingItems PurchaseReceiptTrackingItem[]
+  salesOrderLines    SalesOrderLine[]
+  salesInvoiceLines  SalesInvoiceLine[]
+  salesReturnLines   SalesReturnLine[]
+  purchaseReturnLines PurchaseReturnLine[]
 
   @@unique([companyId, productVariantId])
   @@unique([companyId, inventoryCode])
@@ -1864,6 +1918,7 @@ model InventoryBatch {
   ledgerEntries     InventoryLedgerEntry[]
   reservationLines  StockReservationLine[]
   reconciliationLines StockReconciliationLine[]
+  salesInvoiceLines SalesInvoiceLine[]
 
   @@unique([companyId, inventoryItemId, batchNumber])
   @@index([inventoryItemId, status])
@@ -2075,6 +2130,9 @@ model InventoryTransaction {
   reconciliationAudit  StockReconciliation?       @relation("ReconciliationAdjustmentTx")
   purchaseReceipt      PurchaseReceipt?
   purchaseReceiptReversal PurchaseReceiptReversal?
+  salesInvoice         SalesInvoice?
+  salesReturn          SalesReturn?
+  purchaseReturn       PurchaseReturn?
 
   @@unique([companyId, transactionNumber])
   @@index([companyId, warehouseId, status])
@@ -2366,6 +2424,8 @@ model Supplier {
   priceVariances     PurchasePriceVariance[]
   batches            InventoryBatch[]
   reorderPolicies    InventoryReorderPolicy[]
+  purchaseReturns    PurchaseReturn[]
+  paymentTransactions PaymentTransaction[]
 
   @@index([companyId, isActive])
   @@index([companyId, status])
@@ -2683,6 +2743,7 @@ model PurchaseOrder {
   revisions            PurchaseOrderRevision[]
   receipts             PurchaseReceipt[]
   reversals            PurchaseReceiptReversal[]
+  purchaseReturns      PurchaseReturn[]
 
   @@index([companyId, status])
   @@index([branchId, warehouseId])
@@ -2794,6 +2855,7 @@ model PurchaseReceipt {
 
   lines                  PurchaseReceiptLine[]
   reversals              PurchaseReceiptReversal[]
+  purchaseReturns        PurchaseReturn[]
 
   @@index([companyId, status])
   @@index([purchaseOrderId, status])
@@ -2843,6 +2905,7 @@ model PurchaseReceiptLine {
   trackingItems               PurchaseReceiptTrackingItem[]
   priceVariances              PurchasePriceVariance[]
   reversalLines               PurchaseReceiptReversalLine[]
+  purchaseReturnLines         PurchaseReturnLine[]
 
   @@unique([purchaseReceiptId, lineNumber])
   @@index([purchaseReceiptId, productId, variantId])
@@ -2993,3 +3056,749 @@ model PurchasingSettings {
 
   @@map("purchasing_settings")
 }
+
+// =============================================================================
+// PHASE H (PHASE 10): ENTERPRISE TRANSACTIONS MANAGEMENT SYSTEM
+// =============================================================================
+
+enum TransactionCategory {
+  SALES
+  PURCHASING
+  INVENTORY
+  FINANCIAL
+  RETURN
+  TRANSFER
+}
+
+enum FinancialImpact {
+  DEBIT
+  CREDIT
+  NONE
+}
+
+enum PosSessionStatus {
+  OPEN
+  CLOSED
+  RECONCILED
+}
+
+enum CashMovementType {
+  OPENING_FLOAT
+  CASH_SALE
+  CASH_REFUND
+  CASH_IN
+  CASH_OUT
+}
+
+enum SalesOrderStatus {
+  DRAFT
+  CONFIRMED
+  PARTIALLY_FULFILLED
+  FULFILLED
+  CANCELLED
+}
+
+enum SalesInvoiceStatus {
+  DRAFT
+  POSTED
+  CANCELLED
+  REVERSED
+}
+
+enum InvoicePaymentStatus {
+  UNPAID
+  PARTIALLY_PAID
+  PAID
+  REFUNDED
+}
+
+enum SalesReturnStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  POSTED
+  REJECTED
+}
+
+enum ReturnProductCondition {
+  GOOD
+  DAMAGED
+  DEFECTIVE
+  QUARANTINE
+  EXPIRED
+  MISSING_PARTS
+}
+
+enum ReturnDisposition {
+  RESTOCK_SELLABLE
+  RESTOCK_DAMAGED
+  MOVE_TO_QUARANTINE
+  RETURN_TO_SUPPLIER
+  WRITE_OFF_PENDING
+  SCRAP_AFTER_APPROVAL
+}
+
+enum PurchaseReturnStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  POSTED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  BANK_TRANSFER
+  MOBILE_WALLET
+  STORE_CREDIT
+  OTHER
+}
+
+enum PaymentTransactionType {
+  CUSTOMER_PAYMENT
+  SUPPLIER_PAYMENT
+  CUSTOMER_REFUND
+  SUPPLIER_REFUND
+}
+
+enum PaymentTransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REVERSED
+}
+
+enum DocumentLayoutFormat {
+  A4
+  A5
+  THERMAL_80MM
+  THERMAL_58MM
+}
+
+enum PrintType {
+  ORIGINAL
+  REPRINT
+}
+
+model TransactionType {
+  id                Int                 @id @default(autoincrement())
+  companyId         BigInt              @map("company_id")
+  code              String              @db.VarChar(50)
+  name              String              @db.VarChar(100)
+  category          TransactionCategory
+  sourceModule      String              @map("source_module") @db.VarChar(50)
+  inventoryImpact   String              @default("NONE") @map("inventory_impact") @db.VarChar(10)
+  financialImpact   FinancialImpact     @default(NONE) @map("financial_impact")
+  requiresApproval  Boolean             @default(false) @map("requires_approval")
+  approvalThreshold Decimal?            @map("approval_threshold") @db.Decimal(18, 4)
+  supportsReversal  Boolean             @default(true) @map("supports_reversal")
+  isActive          Boolean             @default(true) @map("is_active")
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, code])
+  @@index([companyId, category, isActive])
+  @@map("transaction_types")
+}
+
+model DocumentSequence {
+  id            BigInt   @id @default(autoincrement())
+  companyId     BigInt   @map("company_id")
+  branchId      BigInt?  @map("branch_id")
+  terminalId    String?  @map("terminal_id")
+  documentType  String   @map("document_type") @db.VarChar(50)
+  prefix        String   @db.VarChar(20)
+  suffix        String?  @db.VarChar(20)
+  currentVal    BigInt   @default(0) @map("current_val")
+  paddingLength Int      @default(6) @map("padding_length")
+  yearlyReset   Boolean  @default(true) @map("yearly_reset")
+  lastResetYear Int?     @map("last_reset_year")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company  Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  branch   Branch?      @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  terminal PosTerminal? @relation(fields: [terminalId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, branchId, terminalId, documentType])
+  @@index([companyId, documentType])
+  @@map("document_sequences")
+}
+
+model CustomerGroup {
+  id              BigInt   @id @default(autoincrement())
+  companyId       BigInt   @map("company_id")
+  code            String   @db.VarChar(50)
+  name            String   @db.VarChar(100)
+  discountPercent Decimal  @default(0.00) @map("discount_percent") @db.Decimal(5, 2)
+  priority        Int      @default(1)
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company   Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  customers Customer[]
+
+  @@unique([companyId, code])
+  @@index([companyId, isActive])
+  @@map("customer_groups")
+}
+
+model Customer {
+  id               BigInt   @id @default(autoincrement())
+  companyId        BigInt   @map("company_id")
+  customerGroupId  BigInt?  @map("customer_group_id")
+  customerCode     String   @map("customer_code") @db.VarChar(50)
+  name             String   @db.VarChar(150)
+  taxId            String?  @map("tax_id") @db.VarChar(50)
+  phone            String?  @db.VarChar(30)
+  email            String?  @db.VarChar(150)
+  paymentTerms     String?  @map("payment_terms") @db.VarChar(100)
+  creditLimit      Decimal  @default(0.0000) @map("credit_limit") @db.Decimal(18, 4)
+  currentBalance   Decimal  @default(0.0000) @map("current_balance") @db.Decimal(18, 4)
+  allowCreditSales Boolean  @default(false) @map("allow_credit_sales")
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company             Company              @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  customerGroup       CustomerGroup?       @relation(fields: [customerGroupId], references: [id], onDelete: SetNull)
+  credits             CustomerCredit[]
+  salesOrders         SalesOrder[]
+  salesInvoices       SalesInvoice[]
+  salesReturns        SalesReturn[]
+  paymentTransactions PaymentTransaction[]
+
+  @@unique([companyId, customerCode])
+  @@index([companyId, isActive])
+  @@index([phone])
+  @@index([email])
+  @@map("customers")
+}
+
+model CustomerCredit {
+  id                 BigInt    @id @default(autoincrement())
+  companyId          BigInt    @map("company_id")
+  customerId         BigInt    @map("customer_id")
+  sourceDocumentType String    @map("source_document_type") @db.VarChar(50)
+  sourceDocumentId   BigInt    @map("source_document_id")
+  originalAmount     Decimal   @map("original_amount") @db.Decimal(18, 4)
+  remainingAmount    Decimal   @map("remaining_amount") @db.Decimal(18, 4)
+  expiryDate         DateTime? @map("expiry_date") @db.Date
+  status             String    @default("ACTIVE") @db.VarChar(30)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, customerId, status])
+  @@map("customer_credits")
+}
+
+model PosTerminal {
+  id                  String   @id @default(uuid())
+  companyId           BigInt   @map("company_id")
+  branchId            BigInt   @map("branch_id")
+  storeId             String   @map("store_id")
+  assignedWarehouseId BigInt   @map("assigned_warehouse_id")
+  terminalCode        String   @map("terminal_code") @db.VarChar(50)
+  name                String   @db.VarChar(100)
+  receiptHeader       String?  @map("receipt_header") @db.Text
+  receiptFooter       String?  @map("receipt_footer") @db.Text
+  ipAddress           String?  @map("ip_address") @db.VarChar(45)
+  isActive            Boolean  @default(true) @map("is_active")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company            @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  branch            Branch             @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  store             Store              @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  assignedWarehouse Warehouse          @relation(fields: [assignedWarehouseId], references: [id], onDelete: Restrict)
+  sessions          PosSession[]
+  salesInvoices     SalesInvoice[]
+  documentSequences DocumentSequence[]
+
+  @@unique([storeId, terminalCode])
+  @@index([companyId, branchId, isActive])
+  @@map("pos_terminals")
+}
+
+model PosSession {
+  id                     BigInt           @id @default(autoincrement())
+  companyId              BigInt           @map("company_id")
+  terminalId             String           @map("terminal_id")
+  cashierEmployeeId      BigInt           @map("cashier_employee_id")
+  openedAt               DateTime         @default(now()) @map("opened_at") @db.Timestamptz(6)
+  closedAt               DateTime?        @map("closed_at") @db.Timestamptz(6)
+  status                 PosSessionStatus @default(OPEN)
+  openingFloat           Decimal          @default(0.0000) @map("opening_float") @db.Decimal(18, 4)
+  expectedCash           Decimal          @default(0.0000) @map("expected_cash") @db.Decimal(18, 4)
+  actualCash             Decimal?         @map("actual_cash") @db.Decimal(18, 4)
+  cashVariance           Decimal?         @map("cash_variance") @db.Decimal(18, 4)
+  totalSales             Decimal          @default(0.0000) @map("total_sales") @db.Decimal(18, 4)
+  totalReturns           Decimal          @default(0.0000) @map("total_returns") @db.Decimal(18, 4)
+  closingNotes           String?          @map("closing_notes") @db.Text
+  reconciledByEmployeeId BigInt?          @map("reconciled_by_employee_id")
+  reconciledAt           DateTime?        @map("reconciled_at") @db.Timestamptz(6)
+  createdAt              DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company              Company                  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  terminal             PosTerminal              @relation(fields: [terminalId], references: [id], onDelete: Restrict)
+  cashierEmployee      Employee                 @relation("PosSessionCashier", fields: [cashierEmployeeId], references: [id], onDelete: Restrict)
+  reconciledByEmployee Employee?                @relation("PosSessionReconciledBy", fields: [reconciledByEmployeeId], references: [id], onDelete: SetNull)
+  cashMovements        PosSessionCashMovement[]
+  salesInvoices        SalesInvoice[]
+  paymentTransactions  PaymentTransaction[]
+
+  @@index([terminalId, status])
+  @@index([cashierEmployeeId, openedAt])
+  @@map("pos_sessions")
+}
+
+model PosSessionCashMovement {
+  id                     BigInt           @id @default(autoincrement())
+  posSessionId           BigInt           @map("pos_session_id")
+  movementType           CashMovementType @map("movement_type")
+  amount                 Decimal          @db.Decimal(18, 4)
+  paymentTransactionId   BigInt?          @map("payment_transaction_id")
+  reason                 String?          @db.Text
+  authorizedByEmployeeId BigInt?          @map("authorized_by_employee_id")
+  createdAt              DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  posSession           PosSession          @relation(fields: [posSessionId], references: [id], onDelete: Cascade)
+  paymentTransaction   PaymentTransaction? @relation(fields: [paymentTransactionId], references: [id], onDelete: SetNull)
+  authorizedByEmployee Employee?           @relation("PosCashMovementAuthorizedBy", fields: [authorizedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([posSessionId, createdAt])
+  @@map("pos_session_cash_movements")
+}
+
+model SalesOrder {
+  id                  BigInt           @id @default(autoincrement())
+  companyId           BigInt           @map("company_id")
+  branchId            BigInt           @map("branch_id")
+  customerId          BigInt           @map("customer_id")
+  orderNumber         String           @map("order_number") @db.VarChar(50)
+  orderDate           DateTime         @map("order_date") @db.Date
+  deliveryDate        DateTime?        @map("delivery_date") @db.Date
+  status              SalesOrderStatus @default(DRAFT)
+  currencyId          Int              @map("currency_id") @db.SmallInt
+  exchangeRate        Decimal          @default(1.000000) @map("exchange_rate") @db.Decimal(18, 6)
+  subtotal            Decimal          @db.Decimal(18, 4)
+  discountTotal       Decimal          @default(0.0000) @map("discount_total") @db.Decimal(18, 4)
+  taxTotal            Decimal          @default(0.0000) @map("tax_total") @db.Decimal(18, 4)
+  grandTotal          Decimal          @map("grand_total") @db.Decimal(18, 4)
+  notes               String?          @db.Text
+  createdByEmployeeId BigInt           @map("created_by_employee_id")
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  branch            Branch           @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  customer          Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  currency          Currency         @relation(fields: [currencyId], references: [id], onDelete: Restrict)
+  createdByEmployee Employee         @relation("SalesOrderCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: Restrict)
+  lines             SalesOrderLine[]
+  salesInvoices     SalesInvoice[]
+
+  @@unique([companyId, orderNumber])
+  @@index([companyId, branchId, status])
+  @@index([customerId, orderDate])
+  @@map("sales_orders")
+}
+
+model SalesOrderLine {
+  id                BigInt  @id @default(autoincrement())
+  salesOrderId      BigInt  @map("sales_order_id")
+  inventoryItemId   BigInt  @map("inventory_item_id")
+  warehouseId       BigInt  @map("warehouse_id")
+  orderedQuantity   Decimal @map("ordered_quantity") @db.Decimal(18, 4)
+  fulfilledQuantity Decimal @default(0.0000) @map("fulfilled_quantity") @db.Decimal(18, 4)
+  reservedQuantity  Decimal @default(0.0000) @map("reserved_quantity") @db.Decimal(18, 4)
+  unitPrice         Decimal @map("unit_price") @db.Decimal(18, 4)
+  discountPercent   Decimal @default(0.00) @map("discount_percent") @db.Decimal(5, 2)
+  taxRate           Decimal @default(0.00) @map("tax_rate") @db.Decimal(5, 2)
+  lineTotal         Decimal @map("line_total") @db.Decimal(18, 4)
+
+  salesOrder    SalesOrder    @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  warehouse     Warehouse     @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+
+  @@index([salesOrderId])
+  @@index([inventoryItemId, warehouseId])
+  @@map("sales_order_lines")
+}
+
+model SalesInvoice {
+  id                     BigInt               @id @default(autoincrement())
+  companyId              BigInt               @map("company_id")
+  branchId               BigInt               @map("branch_id")
+  storeId                String?              @map("store_id")
+  warehouseId            BigInt               @map("warehouse_id")
+  posTerminalId          String?              @map("pos_terminal_id")
+  posSessionId           BigInt?              @map("pos_session_id")
+  salesOrderId           BigInt?              @map("sales_order_id")
+  customerId             BigInt?              @map("customer_id")
+  invoiceNumber          String               @map("invoice_number") @db.VarChar(50)
+  invoiceDate            DateTime             @map("invoice_date") @db.Date
+  status                 SalesInvoiceStatus   @default(DRAFT)
+  paymentStatus          InvoicePaymentStatus @default(UNPAID) @map("payment_status")
+  currencyId             Int                  @map("currency_id") @db.SmallInt
+  exchangeRate           Decimal              @default(1.000000) @map("exchange_rate") @db.Decimal(18, 6)
+  subtotal               Decimal              @db.Decimal(18, 4)
+  discountAmount         Decimal              @default(0.0000) @map("discount_amount") @db.Decimal(18, 4)
+  taxAmount              Decimal              @default(0.0000) @map("tax_amount") @db.Decimal(18, 4)
+  grandTotal             Decimal              @map("grand_total") @db.Decimal(18, 4)
+  paidAmount             Decimal              @default(0.0000) @map("paid_amount") @db.Decimal(18, 4)
+  outstandingAmount      Decimal              @map("outstanding_amount") @db.Decimal(18, 4)
+  idempotencyKey         String?              @unique @map("idempotency_key") @db.VarChar(128)
+  inventoryTransactionId BigInt?              @unique @map("inventory_transaction_id")
+  cashierEmployeeId      BigInt               @map("cashier_employee_id")
+  notes                  String?              @db.Text
+  postedAt               DateTime?            @map("posted_at") @db.Timestamptz(6)
+  createdAt              DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company              Company               @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  branch               Branch                @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  store                Store?                @relation(fields: [storeId], references: [id], onDelete: SetNull)
+  warehouse            Warehouse             @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  posTerminal          PosTerminal?          @relation(fields: [posTerminalId], references: [id], onDelete: SetNull)
+  posSession           PosSession?           @relation(fields: [posSessionId], references: [id], onDelete: SetNull)
+  salesOrder           SalesOrder?           @relation(fields: [salesOrderId], references: [id], onDelete: SetNull)
+  customer             Customer?             @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  currency             Currency              @relation(fields: [currencyId], references: [id], onDelete: Restrict)
+  inventoryTransaction InventoryTransaction? @relation(fields: [inventoryTransactionId], references: [id], onDelete: Restrict)
+  cashierEmployee      Employee              @relation("SalesInvoiceCashier", fields: [cashierEmployeeId], references: [id], onDelete: Restrict)
+  lines                SalesInvoiceLine[]
+  returns              SalesReturn[]
+  paymentAllocations   PaymentAllocation[]
+  replacementExchange  SalesExchange?        @relation("ReplacementInvoiceExchange")
+
+  @@unique([companyId, invoiceNumber])
+  @@index([companyId, branchId, invoiceDate])
+  @@index([customerId, paymentStatus])
+  @@index([posSessionId])
+  @@map("sales_invoices")
+}
+
+model SalesInvoiceLine {
+  id                BigInt  @id @default(autoincrement())
+  salesInvoiceId    BigInt  @map("sales_invoice_id")
+  inventoryItemId   BigInt  @map("inventory_item_id")
+  warehouseId       BigInt  @map("warehouse_id")
+  locationId        BigInt? @map("location_id")
+  batchId           BigInt? @map("batch_id")
+  quantity          Decimal @db.Decimal(18, 4)
+  unitOfMeasureId   BigInt  @map("unit_of_measure_id")
+  unitPrice         Decimal @map("unit_price") @db.Decimal(18, 4)
+  unitCostSnapshot  Decimal @default(0.0000) @map("unit_cost_snapshot") @db.Decimal(18, 4)
+  discountAmount    Decimal @default(0.0000) @map("discount_amount") @db.Decimal(18, 4)
+  taxAmount         Decimal @default(0.0000) @map("tax_amount") @db.Decimal(18, 4)
+  lineTotal         Decimal @map("line_total") @db.Decimal(18, 4)
+  returnedQuantity  Decimal @default(0.0000) @map("returned_quantity") @db.Decimal(18, 4)
+
+  salesInvoice    SalesInvoice       @relation(fields: [salesInvoiceId], references: [id], onDelete: Cascade)
+  inventoryItem   InventoryItem      @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  warehouse       Warehouse          @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  location        WarehouseLocation? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  batch           InventoryBatch?    @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  unitOfMeasure   UnitOfMeasure      @relation(fields: [unitOfMeasureId], references: [id], onDelete: Restrict)
+  returnLines     SalesReturnLine[]
+
+  @@index([salesInvoiceId])
+  @@index([inventoryItemId, warehouseId])
+  @@map("sales_invoice_lines")
+}
+
+model SalesReturn {
+  id                     BigInt            @id @default(autoincrement())
+  companyId              BigInt            @map("company_id")
+  branchId               BigInt            @map("branch_id")
+  originalSalesInvoiceId BigInt            @map("original_sales_invoice_id")
+  customerId             BigInt?           @map("customer_id")
+  returnNumber           String            @map("return_number") @db.VarChar(50)
+  returnDate             DateTime          @map("return_date") @db.Date
+  status                 SalesReturnStatus @default(DRAFT)
+  totalRefundAmount      Decimal           @map("total_refund_amount") @db.Decimal(18, 4)
+  isRefunded             Boolean           @default(false) @map("is_refunded")
+  idempotencyKey         String?           @unique @map("idempotency_key") @db.VarChar(128)
+  inventoryTransactionId BigInt?           @unique @map("inventory_transaction_id")
+  createdByEmployeeId    BigInt            @map("created_by_employee_id")
+  approvedByEmployeeId   BigInt?           @map("approved_by_employee_id")
+  approvedAt             DateTime?         @map("approved_at") @db.Timestamptz(6)
+  rejectionReason        String?           @map("rejection_reason") @db.Text
+  createdAt              DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company              Company                  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  branch               Branch                   @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  originalSalesInvoice SalesInvoice             @relation(fields: [originalSalesInvoiceId], references: [id], onDelete: Restrict)
+  customer             Customer?                @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  inventoryTransaction InventoryTransaction?    @relation(fields: [inventoryTransactionId], references: [id], onDelete: Restrict)
+  createdByEmployee    Employee                 @relation("SalesReturnCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: Restrict)
+  approvedByEmployee   Employee?                @relation("SalesReturnApprovedBy", fields: [approvedByEmployeeId], references: [id], onDelete: SetNull)
+  lines                SalesReturnLine[]
+  inspections          SalesReturnInspection[]
+  exchange             SalesExchange?
+  refundTransactions   RefundTransaction[]
+
+  @@unique([companyId, returnNumber])
+  @@index([companyId, branchId, status])
+  @@index([originalSalesInvoiceId])
+  @@map("sales_returns")
+}
+
+model SalesReturnLine {
+  id                     BigInt                 @id @default(autoincrement())
+  salesReturnId          BigInt                 @map("sales_return_id")
+  salesInvoiceLineId     BigInt                 @map("sales_invoice_line_id")
+  inventoryItemId        BigInt                 @map("inventory_item_id")
+  quantity               Decimal                @db.Decimal(18, 4)
+  condition              ReturnProductCondition
+  disposition            ReturnDisposition
+  destinationWarehouseId BigInt                 @map("destination_warehouse_id")
+  destinationLocationId  BigInt?                @map("destination_location_id")
+  originalUnitPrice      Decimal                @map("original_unit_price") @db.Decimal(18, 4)
+  refundTaxAmount        Decimal                @map("refund_tax_amount") @db.Decimal(18, 4)
+  refundLineTotal        Decimal                @map("refund_line_total") @db.Decimal(18, 4)
+  reasonNotes            String?                @map("reason_notes") @db.Text
+
+  salesReturn          SalesReturn             @relation(fields: [salesReturnId], references: [id], onDelete: Cascade)
+  salesInvoiceLine     SalesInvoiceLine        @relation(fields: [salesInvoiceLineId], references: [id], onDelete: Restrict)
+  inventoryItem        InventoryItem           @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  destinationWarehouse Warehouse               @relation(fields: [destinationWarehouseId], references: [id], onDelete: Restrict)
+  destinationLocation  WarehouseLocation?      @relation(fields: [destinationLocationId], references: [id], onDelete: SetNull)
+  inspections          SalesReturnInspection[]
+
+  @@index([salesReturnId])
+  @@index([salesInvoiceLineId])
+  @@map("sales_return_lines")
+}
+
+model SalesReturnInspection {
+  id                     BigInt                 @id @default(autoincrement())
+  salesReturnId          BigInt                 @map("sales_return_id")
+  salesReturnLineId      BigInt                 @map("sales_return_line_id")
+  inspectorEmployeeId    BigInt                 @map("inspector_employee_id")
+  inspectionDate         DateTime               @default(now()) @map("inspection_date") @db.Timestamptz(6)
+  condition              ReturnProductCondition
+  recommendedDisposition ReturnDisposition      @map("recommended_disposition")
+  notes                  String?                @db.Text
+  createdAt              DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  salesReturn       SalesReturn     @relation(fields: [salesReturnId], references: [id], onDelete: Cascade)
+  salesReturnLine   SalesReturnLine @relation(fields: [salesReturnLineId], references: [id], onDelete: Cascade)
+  inspectorEmployee Employee        @relation("SalesReturnInspector", fields: [inspectorEmployeeId], references: [id], onDelete: Restrict)
+
+  @@index([salesReturnId])
+  @@index([salesReturnLineId])
+  @@map("sales_return_inspections")
+}
+
+model SalesExchange {
+  id                     BigInt   @id @default(autoincrement())
+  companyId              BigInt   @map("company_id")
+  salesReturnId          BigInt   @unique @map("sales_return_id")
+  replacementInvoiceId   BigInt   @unique @map("replacement_invoice_id")
+  returnCreditAmount     Decimal  @map("return_credit_amount") @db.Decimal(18, 4)
+  replacementTotalAmount Decimal  @map("replacement_total_amount") @db.Decimal(18, 4)
+  netDifference          Decimal  @map("net_difference") @db.Decimal(18, 4)
+  idempotencyKey         String?  @unique @map("idempotency_key") @db.VarChar(128)
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company            Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  salesReturn        SalesReturn  @relation(fields: [salesReturnId], references: [id], onDelete: Restrict)
+  replacementInvoice SalesInvoice @relation("ReplacementInvoiceExchange", fields: [replacementInvoiceId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, createdAt])
+  @@map("sales_exchanges")
+}
+
+model PurchaseReturn {
+  id                     BigInt               @id @default(autoincrement())
+  companyId              BigInt               @map("company_id")
+  branchId               BigInt               @map("branch_id")
+  purchaseOrderId        BigInt?              @map("purchase_order_id")
+  purchaseReceiptId      BigInt               @map("purchase_receipt_id")
+  supplierId             BigInt               @map("supplier_id")
+  returnNumber           String               @map("return_number") @db.VarChar(50)
+  returnDate             DateTime             @map("return_date") @db.Date
+  status                 PurchaseReturnStatus @default(DRAFT)
+  totalCost              Decimal              @map("total_cost") @db.Decimal(18, 4)
+  supplierCreditNoteRef  String?              @map("supplier_credit_note_ref") @db.VarChar(100)
+  idempotencyKey         String?              @unique @map("idempotency_key") @db.VarChar(128)
+  inventoryTransactionId BigInt?              @unique @map("inventory_transaction_id")
+  createdByEmployeeId    BigInt               @map("created_by_employee_id")
+  approvedByEmployeeId   BigInt?              @map("approved_by_employee_id")
+  notes                  String?              @db.Text
+  createdAt              DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company              Company               @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  branch               Branch                @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  purchaseOrder        PurchaseOrder?        @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  purchaseReceipt      PurchaseReceipt       @relation(fields: [purchaseReceiptId], references: [id], onDelete: Restrict)
+  supplier             Supplier              @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  inventoryTransaction InventoryTransaction? @relation(fields: [inventoryTransactionId], references: [id], onDelete: Restrict)
+  createdByEmployee    Employee              @relation("PurchaseReturnCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: Restrict)
+  approvedByEmployee   Employee?             @relation("PurchaseReturnApprovedBy", fields: [approvedByEmployeeId], references: [id], onDelete: SetNull)
+  lines                PurchaseReturnLine[]
+  paymentAllocations   PaymentAllocation[]
+
+  @@unique([companyId, returnNumber])
+  @@index([companyId, branchId, status])
+  @@index([purchaseReceiptId])
+  @@index([supplierId, returnDate])
+  @@map("purchase_returns")
+}
+
+model PurchaseReturnLine {
+  id                    BigInt  @id @default(autoincrement())
+  purchaseReturnId      BigInt  @map("purchase_return_id")
+  purchaseReceiptLineId BigInt  @map("purchase_receipt_line_id")
+  inventoryItemId       BigInt  @map("inventory_item_id")
+  warehouseId           BigInt  @map("warehouse_id")
+  quantity              Decimal @db.Decimal(18, 4)
+  unitCost              Decimal @map("unit_cost") @db.Decimal(18, 4)
+  lineTotal             Decimal @map("line_total") @db.Decimal(18, 4)
+  reason                String? @db.Text
+
+  purchaseReturn      PurchaseReturn      @relation(fields: [purchaseReturnId], references: [id], onDelete: Cascade)
+  purchaseReceiptLine PurchaseReceiptLine @relation(fields: [purchaseReceiptLineId], references: [id], onDelete: Restrict)
+  inventoryItem       InventoryItem       @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  warehouse           Warehouse           @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+
+  @@index([purchaseReturnId])
+  @@index([purchaseReceiptLineId])
+  @@map("purchase_return_lines")
+}
+
+model PaymentTransaction {
+  id                   BigInt                   @id @default(autoincrement())
+  companyId            BigInt                   @map("company_id")
+  branchId             BigInt                   @map("branch_id")
+  paymentNumber        String                   @map("payment_number") @db.VarChar(50)
+  paymentType          PaymentTransactionType   @map("payment_type")
+  paymentMethod        PaymentMethod            @map("payment_method")
+  customerId           BigInt?                  @map("customer_id")
+  supplierId           BigInt?                  @map("supplier_id")
+  posSessionId         BigInt?                  @map("pos_session_id")
+  amount               Decimal                  @db.Decimal(18, 4)
+  currencyId           Int                      @map("currency_id") @db.SmallInt
+  exchangeRate         Decimal                  @default(1.000000) @map("exchange_rate") @db.Decimal(18, 6)
+  paymentReference     String?                  @map("payment_reference") @db.VarChar(100)
+  status               PaymentTransactionStatus @default(COMPLETED)
+  idempotencyKey       String?                  @unique @map("idempotency_key") @db.VarChar(128)
+  reversedPaymentId    BigInt?                  @unique @map("reversed_payment_id")
+  receivedByEmployeeId BigInt                   @map("received_by_employee_id")
+  createdAt            DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company              Company                  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  branch               Branch                   @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  customer             Customer?                @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  supplier             Supplier?                @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  posSession           PosSession?              @relation(fields: [posSessionId], references: [id], onDelete: SetNull)
+  currency             Currency                 @relation(fields: [currencyId], references: [id], onDelete: Restrict)
+  reversedPayment      PaymentTransaction?      @relation("PaymentReversalLink", fields: [reversedPaymentId], references: [id], onDelete: Restrict)
+  reversalOriginOf     PaymentTransaction?      @relation("PaymentReversalLink")
+  receivedByEmployee   Employee                 @relation("PaymentReceivedBy", fields: [receivedByEmployeeId], references: [id], onDelete: Restrict)
+  allocations          PaymentAllocation[]
+  refundTransaction    RefundTransaction?
+  sessionCashMovements PosSessionCashMovement[]
+
+  @@unique([companyId, paymentNumber])
+  @@index([companyId, branchId, paymentType, createdAt])
+  @@index([customerId, status])
+  @@index([supplierId, status])
+  @@map("payment_transactions")
+}
+
+model PaymentAllocation {
+  id                   BigInt   @id @default(autoincrement())
+  paymentTransactionId BigInt   @map("payment_transaction_id")
+  salesInvoiceId       BigInt?  @map("sales_invoice_id")
+  purchaseReturnId     BigInt?  @map("purchase_return_id")
+  allocatedAmount      Decimal  @map("allocated_amount") @db.Decimal(18, 4)
+  allocatedAt          DateTime @default(now()) @map("allocated_at") @db.Timestamptz(6)
+
+  paymentTransaction PaymentTransaction @relation(fields: [paymentTransactionId], references: [id], onDelete: Cascade)
+  salesInvoice       SalesInvoice?      @relation(fields: [salesInvoiceId], references: [id], onDelete: Restrict)
+  purchaseReturn     PurchaseReturn?    @relation(fields: [purchaseReturnId], references: [id], onDelete: Restrict)
+
+  @@index([paymentTransactionId])
+  @@index([salesInvoiceId])
+  @@index([purchaseReturnId])
+  @@map("payment_allocations")
+}
+
+model RefundTransaction {
+  id                   BigInt   @id @default(autoincrement())
+  companyId            BigInt   @map("company_id")
+  paymentTransactionId BigInt   @unique @map("payment_transaction_id")
+  salesReturnId        BigInt?  @map("sales_return_id")
+  refundReason         String?  @map("refund_reason") @db.Text
+  approvedByEmployeeId BigInt   @map("approved_by_employee_id")
+  approvedAt           DateTime @default(now()) @map("approved_at") @db.Timestamptz(6)
+
+  company            Company            @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  paymentTransaction PaymentTransaction @relation(fields: [paymentTransactionId], references: [id], onDelete: Restrict)
+  salesReturn        SalesReturn?       @relation(fields: [salesReturnId], references: [id], onDelete: SetNull)
+  approvedByEmployee Employee           @relation("RefundApprovedBy", fields: [approvedByEmployeeId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, approvedAt])
+  @@index([salesReturnId])
+  @@map("refund_transactions")
+}
+
+model InvoiceTemplate {
+  id               BigInt               @id @default(autoincrement())
+  companyId        BigInt               @map("company_id")
+  templateName     String               @map("template_name") @db.VarChar(100)
+  documentType     String               @map("document_type") @db.VarChar(50)
+  layoutFormat     DocumentLayoutFormat @map("layout_format")
+  logoUrl          String?              @map("logo_url") @db.VarChar(255)
+  headerText       String?              @map("header_text") @db.Text
+  footerText       String?              @map("footer_text") @db.Text
+  returnPolicyText String?              @map("return_policy_text") @db.Text
+  showTaxBreakdown Boolean              @default(true) @map("show_tax_breakdown")
+  showQrCode       Boolean              @default(true) @map("show_qr_code")
+  isDefault        Boolean              @default(false) @map("is_default")
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company   Company            @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  printLogs DocumentPrintLog[]
+
+  @@index([companyId, documentType, isDefault])
+  @@map("invoice_templates")
+}
+
+model DocumentPrintLog {
+  id                  BigInt    @id @default(autoincrement())
+  companyId           BigInt    @map("company_id")
+  documentType        String    @map("document_type") @db.VarChar(50)
+  documentId          BigInt    @map("document_id")
+  templateId          BigInt?   @map("template_id")
+  printType           PrintType @map("print_type")
+  copyCount           Int       @default(1) @map("copy_count")
+  printerName         String?   @map("printer_name") @db.VarChar(100)
+  printedByEmployeeId BigInt    @map("printed_by_employee_id")
+  printedAt           DateTime  @default(now()) @map("printed_at") @db.Timestamptz(6)
+  printStatus         String    @default("SUCCESS") @map("print_status") @db.VarChar(30)
+
+  company           Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  template          InvoiceTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  printedByEmployee Employee         @relation("DocumentPrintedBy", fields: [printedByEmployeeId], references: [id], onDelete: Restrict)
+
+  @@index([documentType, documentId])
+  @@index([printedAt])
+  @@map("document_print_logs")
+}
+

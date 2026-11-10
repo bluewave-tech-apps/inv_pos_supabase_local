@@ -1,0 +1,123 @@
+/**
+ * Point of Sale (POS) & Customer Zod Validation Schemas
+ * Feature: 010-transactions-management
+ */
+
+import { z } from 'zod';
+
+export const PaymentMethodSchema = z.enum([
+  'CASH',
+  'CARD',
+  'BANK_TRANSFER',
+  'MOBILE_WALLET',
+  'STORE_CREDIT',
+  'OTHER',
+]);
+
+export const POSCartItemInputSchema = z.object({
+  inventoryItemId: z.string(),
+  quantity: z.string().refine((val) => Number(val) > 0, 'Quantity must be positive'),
+  unitOfMeasureId: z.union([z.number().int(), z.string()]).transform((v) => String(v)),
+  unitPrice: z.string().refine((val) => Number(val) >= 0, 'Price cannot be negative'),
+  discountAmount: z.string().default('0.0000'),
+  taxRatePercent: z.string().default('0.00'),
+  taxAmount: z.string().optional(),
+  locationId: z.string().optional().nullable(),
+  batchId: z.string().optional().nullable(),
+  serialNumbers: z.array(z.string()).optional(),
+  notes: z.string().optional().nullable(),
+});
+
+export const POSPaymentInputSchema = z.object({
+  paymentMethod: PaymentMethodSchema,
+  amount: z.string().refine((val) => Number(val) > 0, 'Amount must be positive'),
+  paymentReference: z.string().optional().nullable(),
+});
+
+export const POSCheckoutRequestSchema = z.object({
+  companyId: z.string().optional(),
+  posTerminalId: z.string().min(1, 'Terminal ID is required'),
+  posSessionId: z.string().min(1, 'Session ID is required'),
+  customerId: z.string().optional().nullable(),
+  currencyId: z.number().int().optional(),
+  exchangeRate: z.string().default('1.000000'),
+  items: z.array(POSCartItemInputSchema).min(1, 'Cart cannot be empty'),
+  payments: z.array(POSPaymentInputSchema).min(1, 'At least one payment method is required'),
+  idempotencyKey: z.string().min(1, 'Idempotency key is required'),
+  receiptTemplateId: z.string().optional().nullable(),
+  allowPartialPayment: z.boolean().default(false),
+  overrideReason: z.string().optional().nullable(),
+  approvedByEmployeeId: z.string().optional().nullable(),
+  notes: z.string().optional().nullable(),
+});
+
+export const OpenPOSSessionRequestSchema = z.object({
+  companyId: z.string().optional(),
+  posTerminalId: z.string().min(1, 'Terminal ID is required'),
+  cashierEmployeeId: z.string().optional(),
+  openingFloat: z.string().refine((val) => Number(val) >= 0, 'Opening float cannot be negative'),
+  notes: z.string().optional().nullable(),
+});
+
+export const ClosePOSSessionRequestSchema = z.object({
+  companyId: z.string().optional(),
+  posSessionId: z.string().min(1, 'Session ID is required'),
+  actualCash: z.string().refine((val) => Number(val) >= 0, 'Actual cash cannot be negative'),
+  cashDenominations: z.record(z.string(), z.number().int()).optional().nullable(),
+  closingNotes: z.string().optional().nullable(),
+  closedByEmployeeId: z.string().optional(),
+});
+
+export const ReconcilePOSSessionRequestSchema = z.object({
+  companyId: z.string().optional(),
+  posSessionId: z.string().min(1, 'Session ID is required'),
+  managerEmployeeId: z.string().min(1, 'Manager Employee ID is required'),
+  notes: z.string().optional().nullable(),
+});
+
+export const POSCashMovementRequestSchema = z.object({
+  companyId: z.string().optional(),
+  posSessionId: z.string().min(1, 'Session ID is required'),
+  movementType: z.enum(['CASH_IN', 'CASH_OUT']),
+  amount: z.string().refine((val) => Number(val) > 0, 'Amount must be positive'),
+  reason: z.string().min(3, 'Reason is required'),
+  recordedByEmployeeId: z.string().optional(),
+  approvedByEmployeeId: z.string().optional().nullable(),
+});
+
+export const CreatePosTerminalSchema = z.object({
+  companyId: z.string().optional(),
+  branchId: z.string(),
+  storeId: z.string(),
+  defaultWarehouseId: z.string(),
+  code: z.string().min(2).max(30),
+  name: z.string().min(2).max(100),
+  deviceIdentifier: z.string().optional().nullable(),
+  isActive: z.boolean().default(true),
+});
+
+export const CreateCustomerSchema = z.object({
+  companyId: z.string().optional(),
+  branchId: z.string().optional().nullable(),
+  customerGroupId: z.string().optional().nullable(),
+  code: z.string().min(2).max(50),
+  name: z.string().min(2).max(200),
+  email: z.string().email().optional().nullable(),
+  phone: z.string().optional().nullable(),
+  taxId: z.string().optional().nullable(),
+  creditLimit: z.string().default('0.0000'),
+  paymentTermsDays: z.number().int().default(0),
+  billingAddress: z.string().optional().nullable(),
+  shippingAddress: z.string().optional().nullable(),
+});
+
+export type POSCartItemInput = z.infer<typeof POSCartItemInputSchema>;
+export type POSPaymentInput = z.infer<typeof POSPaymentInputSchema>;
+export type POSCheckoutRequest = z.infer<typeof POSCheckoutRequestSchema>;
+export type OpenPOSSessionRequest = z.infer<typeof OpenPOSSessionRequestSchema>;
+export type ClosePOSSessionRequest = z.infer<typeof ClosePOSSessionRequestSchema>;
+export type ReconcilePOSSessionRequest = z.infer<typeof ReconcilePOSSessionRequestSchema>;
+export type POSCashMovementRequest = z.infer<typeof POSCashMovementRequestSchema>;
+export type CreatePosTerminalInput = z.infer<typeof CreatePosTerminalSchema>;
+export type CreateCustomerInput = z.infer<typeof CreateCustomerSchema>;
+

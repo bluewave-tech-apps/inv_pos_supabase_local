@@ -30,13 +30,15 @@ export class StockPostingEngine implements IStockPostingEngine {
    */
   async postTransaction(
     request: PostInventoryTransactionRequest,
-    actorEmployeeId?: string
+    actorEmployeeId?: string,
+    externalTx?: Prisma.TransactionClient
   ): Promise<PostInventoryTransactionResult> {
     // 1. Validate request schema
     const validated = PostInventoryTransactionRequestSchema.parse(request);
 
     // 2. Idempotency Check
-    const existingTx = await prisma.inventoryTransaction.findUnique({
+    const rootClient = externalTx ?? prisma;
+    const existingTx = await rootClient.inventoryTransaction.findUnique({
       where: { idempotencyKey: validated.idempotencyKey },
       include: {
         lines: true,
@@ -77,7 +79,7 @@ export class StockPostingEngine implements IStockPostingEngine {
     });
 
     // 4. ACID Transaction with Pessimistic Row Locking
-    return await prisma.$transaction(async (tx) => {
+    const executePosting = async (tx: Prisma.TransactionClient): Promise<PostInventoryTransactionResult> => {
       // 4a. Create Transaction Header in SUBMITTED state
       const createdTx = await tx.inventoryTransaction.create({
         data: {
@@ -293,7 +295,12 @@ export class StockPostingEngine implements IStockPostingEngine {
         ledgerEntriesCount: ledgerEntryIds.length,
         ledgerEntryIds,
       };
-    });
+    };
+
+    if (externalTx) {
+      return await executePosting(externalTx);
+    }
+    return await prisma.$transaction(async (tx) => executePosting(tx));
   }
 
   /**

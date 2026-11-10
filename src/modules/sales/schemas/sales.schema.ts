@@ -1,0 +1,86 @@
+/**
+ * Internal B2B Sales Orders, Split Warehouse Fulfillment & Invoicing Schemas
+ * Feature: 010-transactions-management (US2)
+ */
+
+import { z } from 'zod';
+
+export const SalesOrderLineInputSchema = z.object({
+  inventoryItemId: z.string(),
+  warehouseId: z.string(),
+  orderedQuantity: z.string().refine((val) => Number(val) > 0, 'Quantity must be positive'),
+  unitPrice: z.string().refine((val) => Number(val) >= 0, 'Price cannot be negative'),
+  discountPercent: z.string().default('0.00'),
+  taxRate: z.string().default('0.00'),
+});
+
+export const CreateSalesOrderRequestSchema = z.object({
+  companyId: z.string().optional(),
+  customerId: z.string(),
+  branchId: z.string(),
+  orderDate: z.string().optional(),
+  deliveryDate: z.string().optional().nullable(),
+  currencyId: z.number().int().optional(),
+  exchangeRate: z.string().default('1.000000'),
+  lines: z.array(SalesOrderLineInputSchema).min(1, 'Order must contain at least one line'),
+  notes: z.string().optional().nullable(),
+});
+
+export const ConfirmSalesOrderRequestSchema = z.object({
+  companyId: z.string().optional(),
+  salesOrderId: z.string(),
+  reservationExpiryHours: z.number().int().default(72),
+});
+
+export const FulfillSalesOrderRequestSchema = z.object({
+  companyId: z.string().optional(),
+  salesOrderId: z.string(),
+  fulfillments: z
+    .array(
+      z.object({
+        salesOrderLineId: z.string(),
+        warehouseId: z.string(),
+        fulfillQuantity: z.string().refine((val) => Number(val) > 0, 'Quantity must be positive'),
+        locationId: z.string().optional().nullable(),
+        batchId: z.string().optional().nullable(),
+      })
+    )
+    .min(1, 'At least one fulfillment line is required'),
+  generateInvoice: z.boolean().default(true),
+  idempotencyKey: z.string().min(1, 'Idempotency key is required'),
+});
+
+export const CreateSalesInvoiceRequestSchema = z.object({
+  companyId: z.string().optional(),
+  customerId: z.string(),
+  branchId: z.string(),
+  warehouseId: z.string(),
+  invoiceDate: z.string().optional(),
+  currencyId: z.number().int().optional(),
+  exchangeRate: z.string().default('1.000000'),
+  salesOrderId: z.string().optional().nullable(),
+  items: z
+    .array(
+      z.object({
+        inventoryItemId: z.string(),
+        warehouseId: z.string().optional(),
+        quantity: z.string().refine((val) => Number(val) > 0, 'Quantity must be positive'),
+        unitOfMeasureId: z.union([z.number().int(), z.string()]).transform((v) => String(v)),
+        unitPrice: z.string().refine((val) => Number(val) >= 0, 'Price cannot be negative'),
+        discountAmount: z.string().default('0.0000'),
+        taxAmount: z.string().default('0.0000'),
+        locationId: z.string().optional().nullable(),
+        batchId: z.string().optional().nullable(),
+      })
+    )
+    .min(1, 'Invoice must contain at least one line item'),
+  notes: z.string().optional().nullable(),
+  idempotencyKey: z.string().min(1, 'Idempotency key is required'),
+});
+
+export type SalesOrderLineInput = z.infer<typeof SalesOrderLineInputSchema>;
+export type CreateSalesOrderRequest = z.infer<typeof CreateSalesOrderRequestSchema>;
+export type ConfirmSalesOrderRequest = z.infer<typeof ConfirmSalesOrderRequestSchema>;
+export type FulfillSalesOrderRequest = z.infer<typeof FulfillSalesOrderRequestSchema>;
+export type CreateSalesInvoiceRequest = z.infer<typeof CreateSalesInvoiceRequestSchema>;
+
