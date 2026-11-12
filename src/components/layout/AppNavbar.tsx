@@ -110,9 +110,29 @@ export function AppNavbar({
     if (currentPath === "/") return t("nav.dashboard");
     if (currentPath.startsWith("/inventory/movements"))
       return t("nav.movements");
-    if (currentPath.startsWith("/inventory/suppliers"))
-      return t("nav.suppliers");
     if (currentPath.startsWith("/inventory")) return t("nav.inventory");
+
+    if (currentPath.startsWith("/suppliers/new"))
+      return `${t("nav.sectionSuppliers", "Suppliers")} • ${t("suppliers.newSupplier", "Register Supplier")}`;
+    if (currentPath.startsWith("/suppliers/reports"))
+      return `${t("nav.sectionSuppliers", "Suppliers")} • ${t("nav.supplierReports", "Reports & Analytics")}`;
+    if (currentPath.startsWith("/suppliers/") && currentPath !== "/suppliers/")
+      return `${t("nav.sectionSuppliers", "Suppliers")} • ${t("suppliers.editSupplier", "Supplier Profile")}`;
+    if (currentPath.startsWith("/suppliers"))
+      return t("nav.sectionSuppliers", "Suppliers & Vendors");
+
+    if (currentPath.startsWith("/purchasing/orders/create"))
+      return `${t("nav.sectionPurchasing", "Purchasing")} • ${t("nav.createPurchaseOrder", "Create PO")}`;
+    if (currentPath.startsWith("/purchasing/orders"))
+      return `${t("nav.sectionPurchasing", "Purchasing")} • ${t("nav.purchaseOrders", "Purchase Orders")}`;
+    if (currentPath.startsWith("/purchasing/receipts"))
+      return `${t("nav.sectionPurchasing", "Purchasing")} • ${t("nav.goodsReceipts", "Goods Receipts")}`;
+    if (currentPath.startsWith("/purchasing/reports"))
+      return `${t("nav.sectionPurchasing", "Purchasing")} • ${t("nav.purchasingReports", "Reports")}`;
+    if (currentPath.startsWith("/purchasing/dashboard"))
+      return `${t("nav.sectionPurchasing", "Purchasing")} • ${t("nav.purchasingDashboard", "Dashboard")}`;
+    if (currentPath.startsWith("/purchasing"))
+      return t("nav.sectionPurchasing", "Purchasing & Procurement");
     if (currentPath.startsWith("/events")) return t("nav.events");
     if (currentPath.startsWith("/settings/security/role-matrix"))
       return `${t("nav.sectionSecurity")} • ${t("nav.roleMatrix")}`;

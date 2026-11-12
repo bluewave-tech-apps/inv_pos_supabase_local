@@ -4,7 +4,8 @@
  * @module modules/purchasing/components/orders/PurchaseOrderLineItemsTable
  */
 
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   Table,
   TableBody,
@@ -16,11 +17,21 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Trash2, Plus, ShieldCheck, Tag } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { VirtualCombobox, type VirtualComboboxOption } from '@/components/ui/virtual-combobox';
+import { Trash2, Plus, ShieldCheck, Tag, Sparkles, Scale, Layers } from 'lucide-react';
 import type { DraftPOLine } from '../../stores/purchase-order.store';
+import {
+  listPurchasingProductsServerFn,
+  listPurchasingProductVariantsServerFn,
+  lookupProductUomsAndConversionsServerFn,
+} from '@/modules/purchasing/api/purchase-orders.api';
+import { getContractedPriceServerFn } from '@/modules/purchasing/api/supplier-pricing.api';
 
 interface PurchaseOrderLineItemsTableProps {
   lines: DraftPOLine[];
+  supplierId?: string;
+  orderDate?: string;
   onAddLine?: (line: Omit<DraftPOLine, 'lineNumber'>) => void;
   onRemoveLine?: (index: number) => void;
   isReadOnly?: boolean;
@@ -29,6 +40,8 @@ interface PurchaseOrderLineItemsTableProps {
 
 export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTableProps> = ({
   lines,
+  supplierId,
+  orderDate,
   onAddLine,
   onRemoveLine,
   isReadOnly = false,
@@ -38,29 +51,253 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
   const [showAddForm, setShowAddForm] = useState(false);
   const [productId, setProductId] = useState('');
   const [productName, setProductName] = useState('');
+  const [variantId, setVariantId] = useState('');
+  const [variantName, setVariantName] = useState('');
   const [sku, setSku] = useState('');
   const [purchaseUomId, setPurchaseUomId] = useState('');
-  const [uomName, setUomName] = useState('Piece');
+  const [uomName, setUomName] = useState('');
   const [conversionFactor, setConversionFactor] = useState('1.000000');
+  const [isConversionCustom, setIsConversionCustom] = useState(false);
   const [orderedQuantity, setOrderedQuantity] = useState('1.0000');
   const [unitPrice, setUnitPrice] = useState('0.0000');
+  const [hasContractPrice, setHasContractPrice] = useState(false);
   const [discountType, setDiscountType] = useState<'PERCENTAGE' | 'FIXED_AMOUNT' | null>(null);
   const [discountValue, setDiscountValue] = useState('0.0000');
   const [taxRatePercent, setTaxRatePercent] = useState('14.0000');
   const [isInspectionRequired, setIsInspectionRequired] = useState(false);
   const [notes, setNotes] = useState('');
 
+  // 1. Query all active products
+  const { data: products = [], isLoading: isLoadingProducts } = useQuery({
+    queryKey: ['purchasing-products'],
+    queryFn: () => listPurchasingProductsServerFn(),
+    enabled: showAddForm,
+  });
+
+  const selectedProduct = useMemo(() => {
+    return products.find((p) => p.id === productId) || null;
+  }, [products, productId]);
+
+  // 2. Query variants if selected product has variants
+  const { data: variants = [], isLoading: isLoadingVariants } = useQuery({
+    queryKey: ['purchasing-product-variants', productId],
+    queryFn: () => listPurchasingProductVariantsServerFn({ data: productId }),
+    enabled: !!productId && !!selectedProduct?.hasVariants,
+  });
+
+  // 3. Query UOMs & unit conversions for selected product/variant
+  const { data: uomData, isLoading: isLoadingUoms } = useQuery({
+    queryKey: ['purchasing-product-uoms', productId, variantId],
+    queryFn: () =>
+      lookupProductUomsAndConversionsServerFn({
+        data: { productId, variantId: variantId || null },
+      }),
+    enabled: !!productId,
+  });
+
+  // 4. Query contracted price if supplier & product & UOM are known
+  const { data: contractPrice } = useQuery({
+    queryKey: ['supplier-contract-price', supplierId, productId, variantId, purchaseUomId],
+    queryFn: () =>
+      getContractedPriceServerFn({
+        data: {
+          supplierId: supplierId!,
+          productId,
+          variantId: variantId || null,
+          uomId: purchaseUomId,
+        },
+      }),
+    enabled: !!supplierId && !!productId && !!purchaseUomId,
+  });
+
+  // Automatically apply contracted supplier price when available
+  useEffect(() => {
+    if (contractPrice?.unitPrice) {
+      setUnitPrice(contractPrice.unitPrice);
+      setHasContractPrice(true);
+    } else {
+      setHasContractPrice(false);
+    }
+  }, [contractPrice]);
+
+  // Format Products for VirtualCombobox
+  const productOptions: VirtualComboboxOption[] = useMemo(() => {
+    return products.map((p) => ({
+      value: p.id,
+      label: `[${p.productCode}] ${p.name}`,
+      code: p.productCode,
+      subLabel: `SKU: ${p.primarySku} • Cat: ${p.categoryName}`,
+      badge: p.hasVariants ? `${p.variantCount} Variants` : 'Single Item',
+      keywords: [p.productCode, p.name, p.primarySku, p.categoryName],
+    }));
+  }, [products]);
+
+  // Format Variants for VirtualCombobox
+  const variantOptions: VirtualComboboxOption[] = useMemo(() => {
+    return variants.map((v) => ({
+      value: v.id,
+      label: `[${v.sku}] ${v.variantName}`,
+      code: v.sku,
+      subLabel: v.attributesSummary || undefined,
+      badge: v.variantCode,
+      keywords: [v.sku, v.variantName, v.variantCode, v.attributesSummary || ''],
+    }));
+  }, [variants]);
+
+  // Format UOM Options (Base UOM + Configured Conversions first, followed by others)
+  const uomOptions: VirtualComboboxOption[] = useMemo(() => {
+    if (!uomData) return [];
+
+    const options: VirtualComboboxOption[] = [];
+
+    // Base UOM
+    if (uomData.baseUom) {
+      options.push({
+        value: uomData.baseUom.id,
+        label: `${uomData.baseUom.name} (${uomData.baseUom.code})`,
+        code: uomData.baseUom.code,
+        subLabel: 'Product Base Inventory Unit (1:1 Ratio)',
+        badge: 'Base Unit',
+        keywords: [uomData.baseUom.name, uomData.baseUom.code, 'base'],
+      });
+    }
+
+    // Configured Conversions
+    const configuredToIds = new Set<string>();
+    if (uomData.conversions && uomData.conversions.length > 0) {
+      uomData.conversions.forEach((conv) => {
+        configuredToIds.add(conv.toUomId);
+        options.push({
+          value: conv.toUomId,
+          label: `${conv.toUomName} (${conv.toUomCode})`,
+          code: conv.toUomCode,
+          subLabel: `Configured Conversion: 1 ${conv.toUomName} = ${conv.conversionFactor} Base Units`,
+          badge: `Factor: x${Number(conv.conversionFactor)}`,
+          keywords: [conv.toUomName, conv.toUomCode, 'conversion'],
+        });
+      });
+    }
+
+    // Other Global UOMs
+    if (uomData.allUoms) {
+      uomData.allUoms.forEach((u) => {
+        if (u.id === uomData.baseUom?.id || configuredToIds.has(u.id)) {
+          return; // Skip already included
+        }
+        options.push({
+          value: u.id,
+          label: `${u.name} (${u.code})`,
+          code: u.code,
+          subLabel: `Category: ${u.categoryName} • Custom Conversion`,
+          badge: 'Standard UOM',
+          keywords: [u.name, u.code, u.categoryName],
+        });
+      });
+    }
+
+    return options;
+  }, [uomData]);
+
+  // Handle Product Selection
+  const handleProductChange = (newProductId: string) => {
+    setProductId(newProductId);
+    setVariantId('');
+    setVariantName('');
+    setPurchaseUomId('');
+    setUomName('');
+    setConversionFactor('1.000000');
+    setIsConversionCustom(false);
+
+    const prod = products.find((p) => p.id === newProductId);
+    if (prod) {
+      setProductName(prod.name);
+      if (!prod.hasVariants) {
+        // Standalone product: auto-fill SKU & default Base UOM
+        setSku(prod.primarySku);
+        setPurchaseUomId(prod.baseUomId);
+        setUomName(prod.baseUomName);
+      } else {
+        setSku('');
+      }
+    } else {
+      setProductName('');
+      setSku('');
+    }
+  };
+
+  // Handle Variant Selection
+  const handleVariantChange = (newVariantId: string) => {
+    setVariantId(newVariantId);
+    const variant = variants.find((v) => v.id === newVariantId);
+    if (variant) {
+      setVariantName(variant.variantName);
+      setSku(variant.sku);
+      if (variant.baseUomId) {
+        setPurchaseUomId(variant.baseUomId);
+        setUomName(variant.baseUomName || 'Base');
+        setConversionFactor('1.000000');
+      }
+    } else {
+      setVariantName('');
+      setSku('');
+    }
+  };
+
+  // Handle UOM Selection & Conversion Factor Calculation
+  const handleUomChange = (newUomId: string) => {
+    setPurchaseUomId(newUomId);
+    if (!uomData || !newUomId) return;
+
+    // Is it Base UOM?
+    if (uomData.baseUom && uomData.baseUom.id === newUomId) {
+      setUomName(uomData.baseUom.name);
+      setConversionFactor('1.000000');
+      setIsConversionCustom(false);
+      return;
+    }
+
+    // Is it a configured conversion?
+    const conv = uomData.conversions?.find((c) => c.toUomId === newUomId);
+    if (conv) {
+      setUomName(conv.toUomName);
+      setConversionFactor(conv.conversionFactor);
+      setIsConversionCustom(false);
+      return;
+    }
+
+    // Other UOM
+    const standardUom = uomData.allUoms?.find((u) => u.id === newUomId);
+    if (standardUom) {
+      setUomName(standardUom.name);
+      setConversionFactor('1.000000');
+      setIsConversionCustom(true);
+    }
+  };
+
+  // Calculated Base Qty for live preview
+  const liveBaseQuantity = useMemo(() => {
+    const qty = Number(orderedQuantity) || 0;
+    const factor = Number(conversionFactor) || 1;
+    return (qty * factor).toFixed(2);
+  }, [orderedQuantity, conversionFactor]);
+
+  // Form Submit
   const handleAddLineSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!productId || !purchaseUomId || Number(orderedQuantity) <= 0) return;
 
+    const fullDescription = variantName
+      ? `${productName} (${variantName})`
+      : productName;
+
     if (onAddLine) {
       onAddLine({
         productId,
-        productName,
+        productName: fullDescription,
+        variantId: variantId || null,
         sku,
         purchaseUomId,
-        uomName,
+        uomName: uomName || 'Unit',
         conversionFactor,
         orderedQuantity,
         unitPrice,
@@ -75,10 +312,16 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
     // Reset Form
     setProductId('');
     setProductName('');
+    setVariantId('');
+    setVariantName('');
     setSku('');
     setPurchaseUomId('');
+    setUomName('');
+    setConversionFactor('1.000000');
+    setIsConversionCustom(false);
     setOrderedQuantity('1.0000');
     setUnitPrice('0.0000');
+    setHasContractPrice(false);
     setDiscountType(null);
     setDiscountValue('0.0000');
     setIsInspectionRequired(false);
@@ -112,99 +355,178 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
       {showAddForm && (
         <form
           onSubmit={handleAddLineSubmit}
-          className="p-4 border rounded-lg bg-muted/40 space-y-4"
+          className="p-5 border rounded-lg bg-card/60 border-border/80 shadow-md space-y-4"
         >
-          <div className="font-medium text-sm text-foreground">New Order Line Item</div>
+          <div className="flex items-center justify-between pb-2 border-b border-border/50">
+            <span className="font-semibold text-sm text-foreground flex items-center gap-2">
+              <Plus className="w-4 h-4 text-primary" />
+              New Order Line Item
+            </span>
+            {hasContractPrice && (
+              <Badge variant="outline" className="bg-emerald-500/10 text-emerald-500 border-emerald-500/30 text-[11px] gap-1">
+                <Sparkles className="w-3 h-3" />
+                Pre-negotiated Supplier Contract Rate
+              </Badge>
+            )}
+          </div>
+
+          {/* Row 1: Cascading Product & Variant Selection */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
-              <label className="text-xs font-medium text-muted-foreground">Product ID</label>
-              <Input
-                placeholder="Product ID (e.g. 1)"
+              <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                Product *
+              </label>
+              <VirtualCombobox
+                options={productOptions}
                 value={productId}
-                onChange={(e) => setProductId(e.target.value)}
-                required
+                onChange={handleProductChange}
+                isLoading={isLoadingProducts}
+                placeholder="Search Product..."
+                searchPlaceholder="Search product by code, name, or primary SKU..."
+                emptyText="No active products found."
               />
             </div>
+
             <div>
-              <label className="text-xs font-medium text-muted-foreground">Product Name</label>
-              <Input
-                placeholder="Name of Product"
-                value={productName}
-                onChange={(e) => setProductName(e.target.value)}
-              />
+              <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                Variant {selectedProduct?.hasVariants && '*'}
+              </label>
+              {selectedProduct?.hasVariants ? (
+                <VirtualCombobox
+                  options={variantOptions}
+                  value={variantId}
+                  onChange={handleVariantChange}
+                  isLoading={isLoadingVariants}
+                  placeholder="Select Variant..."
+                  searchPlaceholder="Search variant by SKU or attribute..."
+                  emptyText="No active variants found for this product."
+                />
+              ) : (
+                <Input
+                  disabled
+                  value={productId ? 'Single Item (No variants)' : 'Select product first'}
+                  className="bg-muted/30 text-muted-foreground text-xs"
+                />
+              )}
             </div>
+
             <div>
-              <label className="text-xs font-medium text-muted-foreground">SKU / Code</label>
+              <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                SKU / Code
+              </label>
               <Input
-                placeholder="SKU-1234"
+                readOnly
+                placeholder="Auto-filled from selection"
                 value={sku}
-                onChange={(e) => setSku(e.target.value)}
+                className="font-mono bg-muted/40 font-medium text-xs text-foreground"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {/* Row 2: UOM & Quantities */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
             <div>
-              <label className="text-xs font-medium text-muted-foreground">Purchase UOM ID</label>
-              <Input
-                placeholder="UOM ID (e.g. 1)"
+              <label className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1.5">
+                <Scale className="w-3.5 h-3.5" />
+                Purchase UOM *
+              </label>
+              <VirtualCombobox
+                options={uomOptions}
                 value={purchaseUomId}
-                onChange={(e) => setPurchaseUomId(e.target.value)}
-                required
+                onChange={handleUomChange}
+                isLoading={isLoadingUoms}
+                disabled={!productId}
+                placeholder={productId ? 'Select Purchase UOM...' : 'Select product first'}
+                searchPlaceholder="Search UOMs & conversions..."
+                emptyText="No UOMs available."
               />
             </div>
+
             <div>
-              <label className="text-xs font-medium text-muted-foreground">UOM Name</label>
-              <Input
-                placeholder="Carton, Piece, etc."
-                value={uomName}
-                onChange={(e) => setUomName(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-muted-foreground">Conversion Factor</label>
+              <label className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center justify-between">
+                <span>Conversion Factor</span>
+                {!isConversionCustom && purchaseUomId && (
+                  <span className="text-[10px] text-muted-foreground">Locked</span>
+                )}
+              </label>
               <Input
                 type="number"
                 step="any"
+                readOnly={!isConversionCustom}
                 value={conversionFactor}
                 onChange={(e) => setConversionFactor(e.target.value)}
+                className={cn(
+                  'font-mono text-xs',
+                  !isConversionCustom && 'bg-muted/40 cursor-default'
+                )}
                 required
               />
             </div>
+
             <div>
-              <label className="text-xs font-medium text-muted-foreground">Ordered Qty</label>
+              <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                Ordered Qty
+              </label>
               <Input
                 type="number"
                 step="any"
+                min="0.0001"
                 value={orderedQuantity}
                 onChange={(e) => setOrderedQuantity(e.target.value)}
+                className="font-mono text-xs font-semibold"
                 required
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center justify-between">
+                <span>Calculated Base Qty</span>
+                <span className="text-[10px] text-muted-foreground">{uomData?.baseUom?.code || 'Base'}</span>
+              </label>
+              <Input
+                readOnly
+                value={liveBaseQuantity}
+                className="font-mono text-xs bg-muted/30 font-semibold text-primary"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {/* Row 3: Pricing, Discounts, VAT & Inspection */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
             <div>
-              <label className="text-xs font-medium text-muted-foreground">Unit Price ({currencyCode})</label>
+              <label className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1">
+                <Tag className="w-3 h-3" />
+                Unit Price ({currencyCode}) *
+              </label>
               <Input
                 type="number"
                 step="any"
+                min="0"
                 value={unitPrice}
-                onChange={(e) => setUnitPrice(e.target.value)}
+                onChange={(e) => {
+                  setUnitPrice(e.target.value);
+                  setHasContractPrice(false);
+                }}
+                className="font-mono text-xs font-medium"
                 required
               />
             </div>
+
             <div>
-              <label className="text-xs font-medium text-muted-foreground">Discount Value</label>
+              <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                Discount
+              </label>
               <div className="flex gap-1.5">
                 <Input
                   type="number"
                   step="any"
+                  min="0"
                   value={discountValue}
                   onChange={(e) => setDiscountValue(e.target.value)}
+                  className="font-mono text-xs"
                 />
                 <select
-                  className="text-xs border rounded-md px-2 bg-background text-foreground"
+                  className="text-xs border rounded-md px-2 bg-background text-foreground shrink-0 border-input"
                   value={discountType || ''}
                   onChange={(e) => setDiscountType((e.target.value as any) || null)}
                 >
@@ -214,15 +536,20 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
                 </select>
               </div>
             </div>
+
             <div>
-              <label className="text-xs font-medium text-muted-foreground">Tax Rate (%)</label>
+              <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                Tax Rate (%)
+              </label>
               <Input
                 type="number"
                 step="any"
                 value={taxRatePercent}
                 onChange={(e) => setTaxRatePercent(e.target.value)}
+                className="font-mono text-xs"
               />
             </div>
+
             <div className="flex items-center gap-2 pt-6">
               <input
                 type="checkbox"
@@ -237,7 +564,7 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-border/40">
             <Button
               type="button"
               variant="ghost"
@@ -246,7 +573,11 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
             >
               Cancel
             </Button>
-            <Button type="submit" size="sm">
+            <Button
+              type="submit"
+              size="sm"
+              disabled={!productId || !purchaseUomId || (selectedProduct?.hasVariants ? !variantId : false)}
+            >
               Add Item
             </Button>
           </div>
@@ -350,4 +681,3 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
     </div>
   );
 };
-

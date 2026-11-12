@@ -139,9 +139,9 @@ export function CommandSearchDialog({
           </CommandItem>
 
           <CommandItem
-            onSelect={() => handleSelectRoute("/inventory/suppliers")}
+            onSelect={() => handleSelectRoute("/suppliers")}
           >
-            <Users className="mr-2 h-4 w-4 text-sky-400" />
+            <Truck className="mr-2 h-4 w-4 text-sky-400" />
             <span>{t("nav.suppliers")}</span>
           </CommandItem>
 
@@ -284,6 +284,34 @@ export function CommandSearchDialog({
                   </CommandItem>
                 </>
               )}
+            </CommandGroup>
+            <CommandSeparator />
+          </>
+        )}
+
+        {/* Suppliers & Vendors */}
+        {(isSuperAdmin ||
+          isAuthLoading ||
+          hasPermission("suppliers.supplier.view") ||
+          hasPermission("purchasing.supplier.manage")) && (
+          <>
+            <CommandGroup
+              heading={t("nav.sectionSuppliers", "Suppliers & Vendors")}
+            >
+              <CommandItem onSelect={() => handleSelectRoute("/suppliers")}>
+                <Truck className="mr-2 h-4 w-4 text-sky-400" />
+                <span>{t("nav.suppliers", "Suppliers Directory")}</span>
+              </CommandItem>
+              <CommandItem onSelect={() => handleSelectRoute("/suppliers/new")}>
+                <Plus className="mr-2 h-4 w-4 text-emerald-500" />
+                <span>{t("suppliers.newSupplier", "Register Supplier")}</span>
+              </CommandItem>
+              <CommandItem
+                onSelect={() => handleSelectRoute("/suppliers/reports")}
+              >
+                <TrendingUp className="mr-2 h-4 w-4 text-sky-400" />
+                <span>{t("nav.supplierReports", "Supplier Reports & Analytics")}</span>
+              </CommandItem>
             </CommandGroup>
             <CommandSeparator />
           </>
