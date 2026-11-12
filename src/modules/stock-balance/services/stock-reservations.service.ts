@@ -5,6 +5,7 @@
 
 import Decimal from 'decimal.js';
 import { prisma } from '@/lib/db/prisma';
+import type { Prisma } from '../../../generated/prisma/client';
 import { StockPostingEngine } from './stock-posting-engine.service';
 import {
   CreateReservationRequestSchema,
@@ -28,7 +29,8 @@ export class StockReservationsService implements IStockReservationsService {
    */
   async createReservation(
     requestInput: CreateReservationRequest,
-    actorEmployeeId?: string
+    actorEmployeeId?: string,
+    externalTx?: Prisma.TransactionClient
   ): Promise<ReservationDTO> {
     const validated = CreateReservationRequestSchema.parse(requestInput);
     const companyIdBigInt = BigInt(validated.companyId);
@@ -39,7 +41,25 @@ export class StockReservationsService implements IStockReservationsService {
       Math.random() * 900 + 100
     )}`;
 
-    return await prisma.$transaction(async (tx) => {
+    const executeCreate = async (tx: Prisma.TransactionClient): Promise<ReservationDTO> => {
+      // Block reservations against Virtual Transit Warehouse
+      const uniqueWhIds = Array.from(new Set(validated.lines.map((l) => BigInt(l.warehouseId))));
+      const transitWarehouses = await tx.warehouse.findMany({
+        where: {
+          id: { in: uniqueWhIds },
+          OR: [
+            { warehouseCode: 'WH-TRANSIT-VIRTUAL' },
+            { transitWarehouseSettings: { some: {} } },
+          ],
+        },
+        select: { id: true, warehouseCode: true },
+      });
+      if (transitWarehouses.length > 0) {
+        throw new Error(
+          `Cannot reserve stock in Virtual Transit Warehouse (${transitWarehouses[0].warehouseCode}). Stock in transit is unavailable for sales or reservations.`
+        );
+      }
+
       // Create Header
       const reservation = await tx.stockReservation.create({
         data: {
@@ -67,25 +87,26 @@ export class StockReservationsService implements IStockReservationsService {
         let lockedRows: any[];
         if (locId !== null) {
           lockedRows = await tx.$queryRaw`
-            SELECT id, location_id, quantity_on_hand, quantity_reserved, is_negative_override, version 
+            SELECT id, location_id, batch_id, quantity_on_hand, quantity_reserved, is_negative_override, version 
             FROM public.stock_balances 
             WHERE company_id = ${companyIdBigInt}
               AND inventory_item_id = ${itemId}
               AND warehouse_id = ${whId}
               AND location_id IS NOT DISTINCT FROM ${locId}
-              AND batch_id IS NOT DISTINCT FROM ${batchId}
+              AND (${batchId}::bigint IS NULL OR batch_id = ${batchId})
               AND stock_status = 'AVAILABLE'::"StockStatus"
+            ORDER BY (quantity_on_hand - quantity_reserved) DESC, id ASC
             FOR UPDATE
           `;
         } else {
-          // Auto-allocate across available locations in the warehouse, largest available first
+          // Auto-allocate across available locations/batches in the warehouse, largest available first
           lockedRows = await tx.$queryRaw`
-            SELECT id, location_id, quantity_on_hand, quantity_reserved, is_negative_override, version 
+            SELECT id, location_id, batch_id, quantity_on_hand, quantity_reserved, is_negative_override, version 
             FROM public.stock_balances 
             WHERE company_id = ${companyIdBigInt}
               AND inventory_item_id = ${itemId}
               AND warehouse_id = ${whId}
-              AND batch_id IS NOT DISTINCT FROM ${batchId}
+              AND (${batchId}::bigint IS NULL OR batch_id = ${batchId})
               AND stock_status = 'AVAILABLE'::"StockStatus"
             ORDER BY (quantity_on_hand - quantity_reserved) DESC, id ASC
             FOR UPDATE
@@ -193,13 +214,14 @@ export class StockReservationsService implements IStockReservationsService {
 
           // Create Reservation Line
           const rowLocId = row.location_id ? BigInt(row.location_id) : null;
+          const rowBatchId = row.batch_id ? BigInt(row.batch_id) : batchId;
           const resLine = await tx.stockReservationLine.create({
             data: {
               reservationId: reservation.id,
               inventoryItemId: itemId,
               warehouseId: whId,
               locationId: rowLocId,
-              batchId: batchId,
+              batchId: rowBatchId,
               quantityRequested: (availableRows.length === 1 ? requestedQty : allocFromRow).toFixed(4) as any,
               quantityReserved: allocFromRow.toFixed(4) as any,
               quantityFulfilled: '0.0000' as any,
@@ -211,7 +233,13 @@ export class StockReservationsService implements IStockReservationsService {
       }
 
       return this.mapReservationDto(reservation.id, tx);
-    });
+    };
+
+    if (externalTx) {
+      return await executeCreate(externalTx);
+    }
+
+    return await prisma.$transaction(executeCreate);
   }
 
   /**
@@ -360,12 +388,14 @@ export class StockReservationsService implements IStockReservationsService {
    */
   async releaseReservation(
     requestInput: ReleaseReservationRequest,
-    actorEmployeeId?: string
+    actorEmployeeId?: string,
+    externalTx?: Prisma.TransactionClient
   ): Promise<ReservationDTO> {
     const validated = ReleaseReservationRequestSchema.parse(requestInput);
     const reservationIdBigInt = BigInt(validated.reservationId);
+    const dbClient = externalTx ?? prisma;
 
-    const reservation = await prisma.stockReservation.findUnique({
+    const reservation = await dbClient.stockReservation.findUnique({
       where: { id: reservationIdBigInt },
       include: { lines: true },
     });
@@ -383,7 +413,7 @@ export class StockReservationsService implements IStockReservationsService {
       throw new Error(`Cannot release reservation in ${reservation.status} state.`);
     }
 
-    return await prisma.$transaction(async (tx) => {
+    const executeRelease = async (tx: Prisma.TransactionClient): Promise<ReservationDTO> => {
       for (const line of reservation.lines) {
         let releaseQty: Decimal;
 
@@ -459,7 +489,13 @@ export class StockReservationsService implements IStockReservationsService {
       });
 
       return this.mapReservationDto(reservationIdBigInt, tx);
-    });
+    };
+
+    if (externalTx) {
+      return await executeRelease(externalTx);
+    }
+
+    return await prisma.$transaction(executeRelease);
   }
 
   /**

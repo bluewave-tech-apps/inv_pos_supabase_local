@@ -247,5 +247,17 @@ export const STANDARD_MODULES: RegisteredModule[] = [
     displayOrder: 185,
     isNavVisible: true,
   },
+  {
+    id: 24,
+    key: 'transfers',
+    name: 'Inventory Transfers',
+    description: 'Three-step inter-warehouse transfers, transit warehouse custody, picking, dispatch, receiving, and shortage reconciliation',
+    icon: 'Truck',
+    routePrefix: '/inventory/transfers',
+    displayOrder: 25,
+    isNavVisible: true,
+    parentModuleKey: 'inventory',
+  },
 ]
+
 

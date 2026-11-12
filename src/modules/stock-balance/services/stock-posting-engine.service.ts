@@ -80,6 +80,35 @@ export class StockPostingEngine implements IStockPostingEngine {
 
     // 4. ACID Transaction with Pessimistic Row Locking
     const executePosting = async (tx: Prisma.TransactionClient): Promise<PostInventoryTransactionResult> => {
+      // Block POS / Sales Issue and Purchase Receipt against Virtual Transit Warehouse
+      if (
+        validated.transactionType === 'SALES_ISSUE' ||
+        validated.transactionType === 'PURCHASE_RECEIPT'
+      ) {
+        const involvedWhIds = Array.from(
+          new Set([
+            warehouseIdBigInt,
+            ...(destWarehouseIdBigInt ? [destWarehouseIdBigInt] : []),
+            ...sortedLines.map((l) => BigInt(l.warehouseId)),
+          ])
+        );
+        const transitWh = await tx.warehouse.findFirst({
+          where: {
+            id: { in: involvedWhIds },
+            OR: [
+              { warehouseCode: 'WH-TRANSIT-VIRTUAL' },
+              { transitWarehouseSettings: { some: {} } },
+            ],
+          },
+          select: { warehouseCode: true },
+        });
+        if (transitWh) {
+          throw new Error(
+            `Cannot execute ${validated.transactionType} against Virtual Transit Warehouse (${transitWh.warehouseCode}).`
+          );
+        }
+      }
+
       // 4a. Create Transaction Header in SUBMITTED state
       const createdTx = await tx.inventoryTransaction.create({
         data: {
