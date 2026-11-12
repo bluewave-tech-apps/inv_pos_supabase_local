@@ -239,7 +239,6 @@ export function AppSidebar({
           requiredPermission: "inventory.items.view",
         },
         { to: "/inventory/movements", labelKey: "nav.movements", icon: Truck },
-        { to: "/inventory/suppliers", labelKey: "nav.suppliers", icon: Users },
       ],
     },
     {

@@ -1,0 +1,359 @@
+import * as React from 'react'
+import { Check, ChevronsUpDown, Search, X, Loader2 } from 'lucide-react'
+import { useVirtualizer } from '@tanstack/react-virtual'
+import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
+
+export interface VirtualComboboxOption {
+  value: string
+  label: string
+  code?: string
+  subLabel?: string
+  badge?: string
+  badgeVariant?: 'default' | 'success' | 'secondary' | 'warning' | 'outline'
+  keywords?: string[]
+  disabled?: boolean
+}
+
+export interface VirtualComboboxProps {
+  options: VirtualComboboxOption[]
+  value?: string | null
+  onChange: (value: string) => void
+  placeholder?: string
+  searchPlaceholder?: string
+  emptyText?: string
+  disabled?: boolean
+  isLoading?: boolean
+  allowClear?: boolean
+  clearLabel?: string
+  className?: string
+  triggerClassName?: string
+  popoverWidth?: string | number
+  error?: boolean
+  id?: string
+}
+
+export function VirtualCombobox({
+  options,
+  value,
+  onChange,
+  placeholder = 'Select an option...',
+  searchPlaceholder = 'Type to search...',
+  emptyText = 'No matching results found.',
+  disabled = false,
+  isLoading = false,
+  allowClear = true,
+  clearLabel = 'None (Clear selection)',
+  className,
+  triggerClassName,
+  popoverWidth,
+  error = false,
+  id,
+}: VirtualComboboxProps) {
+  const [open, setOpen] = React.useState(false)
+  const [search, setSearch] = React.useState('')
+  const [focusedIndex, setFocusedIndex] = React.useState(0)
+  const listRef = React.useRef<HTMLDivElement>(null)
+
+  // Find selected option
+  const selectedOption = React.useMemo(() => {
+    if (!value) return null
+    return options.find((opt) => opt.value === value) || null
+  }, [options, value])
+
+  // Filter options based on search query
+  const filteredOptions = React.useMemo(() => {
+    if (!search.trim()) return options
+    const query = search.toLowerCase().trim()
+    return options.filter((opt) => {
+      if (opt.label.toLowerCase().includes(query)) return true
+      if (opt.code && opt.code.toLowerCase().includes(query)) return true
+      if (opt.subLabel && opt.subLabel.toLowerCase().includes(query)) return true
+      if (opt.badge && opt.badge.toLowerCase().includes(query)) return true
+      if (opt.keywords?.some((k) => k.toLowerCase().includes(query))) return true
+      return false
+    })
+  }, [options, search])
+
+  // Virtualizer for smooth rendering of thousands of options
+  const rowVirtualizer = useVirtualizer({
+    count: filteredOptions.length,
+    getScrollElement: () => listRef.current,
+    estimateSize: () => 48,
+    overscan: 8,
+  })
+
+  // Reset search when opening/closing
+  React.useEffect(() => {
+    if (!open) {
+      setSearch('')
+      setFocusedIndex(0)
+    }
+  }, [open])
+
+  // Keep focused item within bounds
+  React.useEffect(() => {
+    if (focusedIndex >= filteredOptions.length) {
+      setFocusedIndex(Math.max(0, filteredOptions.length - 1))
+    }
+  }, [filteredOptions.length, focusedIndex])
+
+  const handleSelect = (val: string) => {
+    onChange(val)
+    setOpen(false)
+  }
+
+  const handleClear = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    onChange('')
+  }
+
+  // Keyboard navigation
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (!open) {
+      if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === ' ') {
+        e.preventDefault()
+        setOpen(true)
+      }
+      return
+    }
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setFocusedIndex((prev) => {
+        const next = prev + 1 >= filteredOptions.length ? 0 : prev + 1
+        rowVirtualizer.scrollToIndex(next, { align: 'auto' })
+        return next
+      })
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setFocusedIndex((prev) => {
+        const next = prev - 1 < 0 ? Math.max(0, filteredOptions.length - 1) : prev - 1
+        rowVirtualizer.scrollToIndex(next, { align: 'auto' })
+        return next
+      })
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      const item = filteredOptions[focusedIndex]
+      if (item && !item.disabled) {
+        handleSelect(item.value)
+      }
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      setOpen(false)
+    }
+  }
+
+  return (
+    <div className={cn('relative w-full', className)}>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            id={id}
+            type="button"
+            variant="outline"
+            role="combobox"
+            aria-expanded={open}
+            disabled={disabled || isLoading}
+            onKeyDown={handleKeyDown}
+            className={cn(
+              'w-full justify-between font-normal text-left h-9 px-3 text-sm bg-background border transition-colors',
+              error
+                ? 'border-destructive focus:ring-destructive'
+                : 'border-input hover:border-slate-400 dark:hover:border-slate-600',
+              !selectedOption && 'text-muted-foreground',
+              disabled && 'opacity-50 cursor-not-allowed',
+              triggerClassName
+            )}
+          >
+            <span className="truncate flex-1 pr-2">
+              {isLoading ? (
+                <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Loading...
+                </span>
+              ) : selectedOption ? (
+                <span className="inline-flex items-center gap-2 truncate">
+                  <span className="truncate text-foreground font-medium">
+                    {selectedOption.label}
+                  </span>
+                  {selectedOption.badge && (
+                    <span className="shrink-0 px-1.5 py-0.5 bg-primary/10 text-primary dark:bg-primary/20 text-[10px] font-semibold rounded">
+                      {selectedOption.badge}
+                    </span>
+                  )}
+                </span>
+              ) : (
+                placeholder
+              )}
+            </span>
+
+            <div className="flex items-center gap-1 shrink-0 text-muted-foreground">
+              {allowClear && selectedOption && !disabled && (
+                <span
+                  role="button"
+                  tabIndex={0}
+                  onClick={handleClear}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      onChange('')
+                    }
+                  }}
+                  className="p-0.5 rounded-sm hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                  title="Clear selection"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </span>
+              )}
+              <ChevronsUpDown className="h-4 w-4 opacity-50" />
+            </div>
+          </Button>
+        </PopoverTrigger>
+
+        <PopoverContent
+          className="w-[--radix-popover-trigger-width] min-w-[300px] p-0 shadow-xl border border-slate-200 dark:border-[#222d42] bg-popover"
+          align="start"
+          style={popoverWidth ? { width: popoverWidth } : undefined}
+        >
+          {/* Search Input Header */}
+          <div className="flex items-center border-b border-border/60 px-3 py-2 bg-muted/20">
+            <Search className="h-4 w-4 text-muted-foreground shrink-0 mr-2" />
+            <input
+              type="text"
+              className="w-full bg-transparent text-sm placeholder:text-muted-foreground focus:outline-none"
+              placeholder={searchPlaceholder}
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setFocusedIndex(0)
+              }}
+              onKeyDown={handleKeyDown}
+              autoFocus
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="text-muted-foreground hover:text-foreground p-0.5"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* List Area */}
+          <div
+            ref={listRef}
+            className="max-h-72 overflow-y-auto p-1 divide-y divide-border/20"
+            tabIndex={-1}
+          >
+            {allowClear && !search && (
+              <div
+                onClick={() => handleSelect('')}
+                className={cn(
+                  'flex items-center gap-2 px-3 py-2 text-xs rounded-md cursor-pointer transition-colors text-muted-foreground hover:bg-muted/60',
+                  !value && 'bg-muted/40 font-medium text-foreground'
+                )}
+              >
+                <Check
+                  className={cn(
+                    'h-3.5 w-3.5 shrink-0',
+                    !value ? 'opacity-100 text-primary' : 'opacity-0'
+                  )}
+                />
+                <span className="italic">{clearLabel}</span>
+              </div>
+            )}
+
+            {filteredOptions.length === 0 ? (
+              <div className="py-6 text-center text-xs text-muted-foreground">
+                {emptyText}
+              </div>
+            ) : (
+              <div
+                style={{
+                  height: `${rowVirtualizer.getTotalSize()}px`,
+                  width: '100%',
+                  position: 'relative',
+                }}
+              >
+                {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+                  const option = filteredOptions[virtualRow.index]
+                  const isSelected = option.value === value
+                  const isFocused = virtualRow.index === focusedIndex
+
+                  return (
+                    <div
+                      key={option.value}
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        width: '100%',
+                        height: `${virtualRow.size}px`,
+                        transform: `translateY(${virtualRow.start}px)`,
+                      }}
+                      className="px-0.5 py-0.5"
+                    >
+                      <div
+                        onClick={() => {
+                          if (!option.disabled) {
+                            handleSelect(option.value)
+                          }
+                        }}
+                        onMouseEnter={() => setFocusedIndex(virtualRow.index)}
+                        className={cn(
+                          'flex items-center justify-between px-2.5 py-1.5 h-full rounded-md text-xs cursor-pointer transition-colors',
+                          isFocused && 'bg-accent/60 text-accent-foreground',
+                          isSelected && 'bg-primary/10 dark:bg-primary/20 text-primary font-medium',
+                          option.disabled && 'opacity-40 cursor-not-allowed'
+                        )}
+                      >
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                          <Check
+                            className={cn(
+                              'h-3.5 w-3.5 shrink-0',
+                              isSelected ? 'opacity-100 text-primary font-bold' : 'opacity-0'
+                            )}
+                          />
+                          <div className="flex flex-col min-w-0 flex-1">
+                            <span
+                              className={cn(
+                                'truncate',
+                                isSelected ? 'font-semibold text-foreground' : 'text-slate-800 dark:text-slate-200'
+                              )}
+                            >
+                              {option.label}
+                            </span>
+                            {option.subLabel && (
+                              <span className="text-[11px] text-muted-foreground truncate">
+                                {option.subLabel}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {option.badge && (
+                          <span className="ml-2 shrink-0 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                            {option.badge}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        </PopoverContent>
+      </Popover>
+    </div>
+  )
+}
+

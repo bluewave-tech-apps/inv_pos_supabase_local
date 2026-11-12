@@ -12,10 +12,11 @@ import {
 } from '../services/purchase-return.service';
 
 export const createPurchaseReturnServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(
-    CreatePurchaseReturnRequestSchema.extend({
-      createdByEmployeeId: z.string().optional(),
-    })
+  .validator(
+    (input: unknown) =>
+      CreatePurchaseReturnRequestSchema.extend({
+        createdByEmployeeId: z.string().optional(),
+      }).parse(input)
   )
   .handler(async ({ data }) => {
     const { createdByEmployeeId, ...payload } = data;
@@ -23,22 +24,26 @@ export const createPurchaseReturnServerFn = createServerFn({ method: 'POST' })
   });
 
 export const approvePurchaseReturnServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(
-    z.object({
-      purchaseReturnId: z.string().min(1),
-      approverEmployeeId: z.string().min(1),
-      notes: z.string().optional(),
-    })
+  .validator(
+    (input: unknown) =>
+      z
+        .object({
+          purchaseReturnId: z.string().min(1),
+          approverEmployeeId: z.string().min(1),
+          notes: z.string().optional(),
+        })
+        .parse(input)
   )
   .handler(async ({ data }) => {
     return await purchaseReturnService.approvePurchaseReturn(data);
   });
 
 export const postPurchaseReturnServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(
-    PostPurchaseReturnRequestSchema.extend({
-      actorEmployeeId: z.string().optional(),
-    })
+  .validator(
+    (input: unknown) =>
+      PostPurchaseReturnRequestSchema.extend({
+        actorEmployeeId: z.string().optional(),
+      }).parse(input)
   )
   .handler(async ({ data }) => {
     const { actorEmployeeId, ...payload } = data;
@@ -46,14 +51,17 @@ export const postPurchaseReturnServerFn = createServerFn({ method: 'POST' })
   });
 
 export const listPurchaseReturnsServerFn = createServerFn({ method: 'GET' })
-  .inputValidator(
-    z.object({
-      companyId: z.string().min(1),
-      branchId: z.string().optional(),
-      supplierId: z.string().optional(),
-      status: z.string().optional(),
-      limit: z.number().int().positive().max(200).optional(),
-    })
+  .validator(
+    (input: unknown) =>
+      z
+        .object({
+          companyId: z.string().min(1),
+          branchId: z.string().optional(),
+          supplierId: z.string().optional(),
+          status: z.string().optional(),
+          limit: z.number().int().positive().max(200).optional(),
+        })
+        .parse(input)
   )
   .handler(async ({ data }) => {
     return await purchaseReturnService.listPurchaseReturns(data);

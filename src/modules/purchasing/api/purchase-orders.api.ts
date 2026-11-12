@@ -6,6 +6,7 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { prisma } from '@/lib/db/prisma';
 import { getTenantContext } from '@/modules/products/api/tenant-context.server';
 import { PurchaseOrderService } from '../services/purchase-order.service';
 import {
@@ -135,3 +136,223 @@ export const closePurchaseOrderServerFn = createServerFn({ method: 'POST' })
       ctx.employeeId ? ctx.employeeId.toString() : undefined
     );
   });
+
+/**
+ * Lookup active branches for PO Header selection
+ */
+export const listPurchasingBranchesServerFn = createServerFn({ method: 'GET' })
+  .handler(async () => {
+    const ctx = await getTenantContext();
+    const branches = await prisma.branch.findMany({
+      where: { companyId: ctx.companyId, isActive: true },
+      include: { branchType: true },
+      orderBy: { name: 'asc' },
+    });
+    return branches.map((b) => ({
+      id: b.id.toString(),
+      branchCode: b.branchCode,
+      name: b.name,
+      branchTypeName: b.branchType?.name ?? 'Branch',
+      email: b.email,
+      phone: b.phone,
+    }));
+  });
+
+/**
+ * Lookup active warehouses scoped to a specific branch for PO Header
+ */
+export const listPurchasingWarehousesServerFn = createServerFn({ method: 'GET' })
+  .validator((branchId: unknown) => (typeof branchId === 'string' && branchId ? branchId : undefined))
+  .handler(async ({ data: branchId }) => {
+    if (!branchId) return [];
+    const warehouses = await prisma.warehouse.findMany({
+      where: {
+        branchId: BigInt(branchId),
+        warehouseStatus: { isActive: true },
+      },
+      include: {
+        warehouseType: true,
+        warehouseStatus: true,
+      },
+      orderBy: { name: 'asc' },
+    });
+    return warehouses.map((w) => ({
+      id: w.id.toString(),
+      warehouseCode: w.warehouseCode,
+      name: w.name,
+      warehouseTypeName: w.warehouseType?.name ?? 'Standard',
+      warehouseStatusName: w.warehouseStatus?.name ?? 'Active',
+      isCentral: w.isCentral,
+    }));
+  });
+
+/**
+ * Lookup active suppliers eligible for commercial procurement
+ */
+export const listPurchasingSuppliersServerFn = createServerFn({ method: 'GET' })
+  .handler(async () => {
+    const ctx = await getTenantContext();
+    const suppliers = await prisma.supplier.findMany({
+      where: {
+        companyId: ctx.companyId,
+        isActive: true,
+        status: 'ACTIVE',
+      },
+      orderBy: { name: 'asc' },
+    });
+    return suppliers.map((s) => ({
+      id: s.id.toString(),
+      code: s.code,
+      name: s.name,
+      paymentTerms: s.paymentTerms,
+      paymentMode: s.paymentMode,
+      taxNumber: s.taxNumber,
+      complianceStatus: s.complianceStatus,
+      rating: s.rating,
+    }));
+  });
+
+/**
+ * Lookup active products with base UOM and variant summary for PO Line selection
+ */
+export const listPurchasingProductsServerFn = createServerFn({ method: 'GET' })
+  .handler(async () => {
+    const ctx = await getTenantContext();
+    const products = await prisma.product.findMany({
+      where: {
+        companyId: ctx.companyId,
+        status: 'ACTIVE',
+        deletedAt: null,
+      },
+      include: {
+        category: { select: { name: true } },
+        baseUom: { select: { id: true, code: true, name: true } },
+        variants: {
+          where: { isActive: true, deletedAt: null },
+          select: { id: true },
+        },
+      },
+      orderBy: { name: 'asc' },
+    });
+    return products.map((p) => ({
+      id: p.id.toString(),
+      productCode: p.productCode,
+      name: p.name,
+      primarySku: p.primarySku,
+      hasVariants: p.hasVariants && p.variants.length > 0,
+      variantCount: p.variants.length,
+      categoryName: p.category?.name ?? 'General',
+      baseUomId: p.baseUom.id.toString(),
+      baseUomCode: p.baseUom.code,
+      baseUomName: p.baseUom.name,
+    }));
+  });
+
+/**
+ * Lookup active variants for a selected product
+ */
+export const listPurchasingProductVariantsServerFn = createServerFn({ method: 'GET' })
+  .validator((productId: unknown) => z.string().min(1).parse(productId))
+  .handler(async ({ data: productId }) => {
+    const variants = await prisma.productVariant.findMany({
+      where: {
+        productId: BigInt(productId),
+        isActive: true,
+        deletedAt: null,
+      },
+      include: {
+        baseUom: { select: { id: true, code: true, name: true } },
+        attributeValues: {
+          include: {
+            attribute: { select: { name: true } },
+            attributeValue: { select: { value: true } },
+          },
+        },
+      },
+      orderBy: { variantName: 'asc' },
+    });
+    return variants.map((v) => ({
+      id: v.id.toString(),
+      productId: v.productId.toString(),
+      variantCode: v.variantCode,
+      variantName: v.variantName,
+      sku: v.sku,
+      baseUomId: v.baseUom ? v.baseUom.id.toString() : null,
+      baseUomCode: v.baseUom?.code ?? null,
+      baseUomName: v.baseUom?.name ?? null,
+      attributesSummary: v.attributeValues
+        .map((av) => `${av.attribute.name}: ${av.attributeValue.value}`)
+        .join(', '),
+    }));
+  });
+
+/**
+ * Lookup Product Base UOM, configured ProductUnitConversions, and all active global UOMs
+ */
+export const lookupProductUomsAndConversionsServerFn = createServerFn({ method: 'GET' })
+  .validator((input: unknown) =>
+    z
+      .object({
+        productId: z.string().min(1),
+        variantId: z.string().nullable().optional(),
+      })
+      .parse(input)
+  )
+  .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
+    const productId = BigInt(data.productId);
+    const variantId = data.variantId ? BigInt(data.variantId) : null;
+
+    const product = await prisma.product.findUnique({
+      where: { id: productId },
+      include: { baseUom: true },
+    });
+
+    const allUoms = await prisma.unitOfMeasure.findMany({
+      where: { isActive: true },
+      include: { category: true },
+      orderBy: [{ isBaseUnit: 'desc' }, { name: 'asc' }],
+    });
+
+    const conversions = await prisma.productUnitConversion.findMany({
+      where: {
+        companyId: ctx.companyId,
+        productId,
+        ...(variantId ? { variantId } : {}),
+        isActive: true,
+      },
+      include: {
+        fromUom: true,
+        toUom: true,
+      },
+    });
+
+    return {
+      baseUom: product?.baseUom
+        ? {
+            id: product.baseUom.id.toString(),
+            code: product.baseUom.code,
+            name: product.baseUom.name,
+          }
+        : null,
+      conversions: conversions.map((c) => ({
+        id: c.id.toString(),
+        fromUomId: c.fromUomId.toString(),
+        fromUomCode: c.fromUom.code,
+        fromUomName: c.fromUom.name,
+        toUomId: c.toUomId.toString(),
+        toUomCode: c.toUom.code,
+        toUomName: c.toUom.name,
+        conversionFactor: c.conversionFactor.toString(),
+      })),
+      allUoms: allUoms.map((u) => ({
+        id: u.id.toString(),
+        code: u.code,
+        name: u.name,
+        symbol: u.symbol,
+        isBaseUnit: u.isBaseUnit,
+        categoryName: u.category?.name ?? 'General',
+      })),
+    };
+  });
+

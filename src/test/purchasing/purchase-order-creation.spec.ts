@@ -83,6 +83,8 @@ describe('US1: Purchase Order Creation, UOM Conversion & Financial Calculations'
         companyId: company.id,
         code: `SUP-TEST-${suffix}`,
         name: `Test Supplier ${suffix}`,
+        status: 'ACTIVE',
+        isActive: true,
         paymentTerms: 'NET 30',
         creditLimit: 500000,
       },

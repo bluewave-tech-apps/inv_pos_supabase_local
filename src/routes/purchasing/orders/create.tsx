@@ -4,9 +4,9 @@
  * @module routes/purchasing/orders/create
  */
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { createFileRoute, useNavigate, Link } from '@tanstack/react-router';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   ShoppingBag,
@@ -22,10 +22,17 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { VirtualCombobox, type VirtualComboboxOption } from '@/components/ui/virtual-combobox';
+import { DatePicker } from '@/components/ui/date-picker';
 import { usePurchaseOrderStore } from '@/modules/purchasing/stores/purchase-order.store';
 import { PurchaseOrderLineItemsTable } from '@/modules/purchasing/components/orders/PurchaseOrderLineItemsTable';
 import { PurchaseOrderFinancialSummary } from '@/modules/purchasing/components/orders/PurchaseOrderFinancialSummary';
-import { createPurchaseOrderServerFn } from '@/modules/purchasing/api/purchase-orders.api';
+import {
+  createPurchaseOrderServerFn,
+  listPurchasingBranchesServerFn,
+  listPurchasingWarehousesServerFn,
+  listPurchasingSuppliersServerFn,
+} from '@/modules/purchasing/api/purchase-orders.api';
 
 export const Route = createFileRoute('/purchasing/orders/create')({
   component: CreatePurchaseOrderPage,
@@ -55,6 +62,81 @@ function CreatePurchaseOrderPage() {
     removeLine,
     clearStore,
   } = usePurchaseOrderStore();
+
+  // Queries for lookups
+  const { data: branches = [], isLoading: isLoadingBranches } = useQuery({
+    queryKey: ['purchasing-branches'],
+    queryFn: () => listPurchasingBranchesServerFn(),
+  });
+
+  const { data: warehouses = [], isLoading: isLoadingWarehouses } = useQuery({
+    queryKey: ['purchasing-warehouses', branchId],
+    queryFn: () => listPurchasingWarehousesServerFn({ data: branchId }),
+    enabled: !!branchId,
+  });
+
+  const { data: suppliers = [], isLoading: isLoadingSuppliers } = useQuery({
+    queryKey: ['purchasing-suppliers'],
+    queryFn: () => listPurchasingSuppliersServerFn(),
+  });
+
+  // Transform branches to options
+  const branchOptions: VirtualComboboxOption[] = useMemo(() => {
+    return branches.map((b) => ({
+      value: b.id,
+      label: `[${b.branchCode}] ${b.name}`,
+      code: b.branchCode,
+      subLabel: b.branchTypeName ? `Type: ${b.branchTypeName}` : (b.email ?? undefined),
+      badge: 'Active',
+      keywords: [b.branchCode, b.name, b.branchTypeName],
+    }));
+  }, [branches]);
+
+  // Transform warehouses to options
+  const warehouseOptions: VirtualComboboxOption[] = useMemo(() => {
+    return warehouses.map((w) => ({
+      value: w.id,
+      label: `[${w.warehouseCode}] ${w.name}`,
+      code: w.warehouseCode,
+      subLabel: `${w.warehouseTypeName}${w.isCentral ? ' • Central' : ''}`,
+      badge: w.isCentral ? 'Central' : w.warehouseStatusName,
+      keywords: [w.warehouseCode, w.name, w.warehouseTypeName],
+    }));
+  }, [warehouses]);
+
+  // Transform suppliers to options
+  const supplierOptions: VirtualComboboxOption[] = useMemo(() => {
+    return suppliers.map((s) => ({
+      value: s.id,
+      label: `[${s.code}] ${s.name}`,
+      code: s.code,
+      subLabel: [
+        s.taxNumber ? `Tax: ${s.taxNumber}` : null,
+        s.paymentTerms ? `Terms: ${s.paymentTerms}` : null,
+      ]
+        .filter(Boolean)
+        .join(' • '),
+      badge: s.complianceStatus || 'Active',
+      keywords: [s.code, s.name, s.taxNumber || ''],
+    }));
+  }, [suppliers]);
+
+  // Handle branch change with single-warehouse integrity cascading
+  const handleBranchChange = (newBranchId: string) => {
+    setHeader({
+      branchId: newBranchId,
+      warehouseId: '', // Reset receiving warehouse when branch changes
+    });
+  };
+
+  // Handle supplier change with smart payment terms prefill
+  const handleSupplierChange = (newSupplierId: string) => {
+    const selected = suppliers.find((s) => s.id === newSupplierId);
+    setHeader({
+      supplierId: newSupplierId,
+      paymentTerms: !paymentTerms && selected?.paymentTerms ? selected.paymentTerms : paymentTerms,
+    });
+  };
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -167,39 +249,49 @@ function CreatePurchaseOrderPage() {
           <div>
             <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
               <Building className="w-3.5 h-3.5" />
-              Branch ID *
+              Branch *
             </label>
-            <Input
-              placeholder="Branch ID (e.g. 1)"
+            <VirtualCombobox
+              options={branchOptions}
               value={branchId}
-              onChange={(e) => setHeader({ branchId: e.target.value })}
-              required
+              onChange={handleBranchChange}
+              isLoading={isLoadingBranches}
+              placeholder="Select Branch..."
+              searchPlaceholder="Search by branch code or name..."
+              emptyText="No matching branches found."
             />
           </div>
 
           <div>
             <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
               <WarehouseIcon className="w-3.5 h-3.5" />
-              Receiving Warehouse ID *
+              Receiving Warehouse *
             </label>
-            <Input
-              placeholder="Warehouse ID (e.g. 1)"
+            <VirtualCombobox
+              options={warehouseOptions}
               value={warehouseId}
-              onChange={(e) => setHeader({ warehouseId: e.target.value })}
-              required
+              onChange={(val) => setHeader({ warehouseId: val })}
+              isLoading={isLoadingWarehouses}
+              disabled={!branchId}
+              placeholder={branchId ? 'Select Receiving Warehouse...' : 'Select a Branch first'}
+              searchPlaceholder="Search warehouse code or name..."
+              emptyText={branchId ? 'No warehouses in this branch.' : 'Please select a branch first.'}
             />
           </div>
 
           <div>
             <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
               <Users className="w-3.5 h-3.5" />
-              Supplier ID *
+              Supplier *
             </label>
-            <Input
-              placeholder="Supplier ID (e.g. 1)"
+            <VirtualCombobox
+              options={supplierOptions}
               value={supplierId}
-              onChange={(e) => setHeader({ supplierId: e.target.value })}
-              required
+              onChange={handleSupplierChange}
+              isLoading={isLoadingSuppliers}
+              placeholder="Select Supplier..."
+              searchPlaceholder="Search by supplier code, name, tax #..."
+              emptyText="No active suppliers found."
             />
           </div>
 
@@ -208,11 +300,10 @@ function CreatePurchaseOrderPage() {
               <Calendar className="w-3.5 h-3.5" />
               Order Date *
             </label>
-            <Input
-              type="date"
+            <DatePicker
               value={orderDate}
-              onChange={(e) => setHeader({ orderDate: e.target.value })}
-              required
+              onChange={(val) => setHeader({ orderDate: val })}
+              placeholder="Pick Order Date"
             />
           </div>
 
@@ -221,10 +312,12 @@ function CreatePurchaseOrderPage() {
               <Calendar className="w-3.5 h-3.5" />
               Expected Delivery Date
             </label>
-            <Input
-              type="date"
+            <DatePicker
               value={expectedDeliveryDate}
-              onChange={(e) => setHeader({ expectedDeliveryDate: e.target.value })}
+              minDate={orderDate}
+              onChange={(val) => setHeader({ expectedDeliveryDate: val })}
+              placeholder="Pick Delivery Date"
+              allowClear
             />
           </div>
 
@@ -268,6 +361,8 @@ function CreatePurchaseOrderPage() {
       {/* Line Items Table */}
       <PurchaseOrderLineItemsTable
         lines={lines}
+        supplierId={supplierId}
+        orderDate={orderDate}
         onAddLine={addLine}
         onRemoveLine={removeLine}
       />

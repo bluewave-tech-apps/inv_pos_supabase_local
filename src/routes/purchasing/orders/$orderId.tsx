@@ -23,6 +23,7 @@ import {
   FileEdit,
   AlertCircle,
   Clock,
+  ExternalLink,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -254,7 +255,14 @@ function PurchaseOrderDetailPage() {
             <span className="text-xs text-muted-foreground flex items-center gap-1">
               <Users className="w-3.5 h-3.5" /> Supplier
             </span>
-            <div className="font-semibold text-foreground">{po.supplierName}</div>
+            <Link
+              to="/suppliers/$supplierId"
+              params={{ supplierId: po.supplierId }}
+              className="font-semibold text-foreground hover:text-primary transition-colors inline-flex items-center gap-1.5 group"
+            >
+              <span>{po.supplierName}</span>
+              <ExternalLink className="w-3 h-3 text-muted-foreground group-hover:text-primary transition-colors" />
+            </Link>
             <div className="text-xs font-mono text-muted-foreground">{po.supplierCode}</div>
           </CardContent>
         </Card>

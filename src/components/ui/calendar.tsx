@@ -1,0 +1,83 @@
+import * as React from 'react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { DayPicker, getDefaultClassNames } from 'react-day-picker'
+import { cn } from '@/lib/utils'
+import { buttonVariants } from '@/components/ui/button'
+
+export type CalendarProps = React.ComponentProps<typeof DayPicker>
+
+function Calendar({
+  className,
+  classNames,
+  showOutsideDays = true,
+  ...props
+}: CalendarProps) {
+  const defaultClassNames = getDefaultClassNames()
+
+  return (
+    <DayPicker
+      showOutsideDays={showOutsideDays}
+      className={cn('p-3', className)}
+      classNames={{
+        root: cn(defaultClassNames.root, 'bg-background text-foreground'),
+        months: cn(defaultClassNames.months, 'flex flex-col sm:flex-row gap-4 relative'),
+        month: cn(defaultClassNames.month, 'space-y-4'),
+        month_caption: cn(
+          defaultClassNames.month_caption,
+          'flex justify-center pt-1 relative items-center text-sm font-medium'
+        ),
+        caption_label: cn(defaultClassNames.caption_label, 'text-sm font-semibold text-foreground'),
+        nav: cn(defaultClassNames.nav, 'flex items-center gap-1'),
+        button_previous: cn(
+          buttonVariants({ variant: 'outline', size: 'icon' }),
+          'h-7 w-7 bg-transparent p-0 opacity-70 hover:opacity-100 absolute left-1'
+        ),
+        button_next: cn(
+          buttonVariants({ variant: 'outline', size: 'icon' }),
+          'h-7 w-7 bg-transparent p-0 opacity-70 hover:opacity-100 absolute right-1'
+        ),
+        month_grid: cn(defaultClassNames.month_grid, 'w-full border-collapse space-y-1'),
+        weekdays: cn(defaultClassNames.weekdays, 'flex'),
+        weekday: cn(
+          defaultClassNames.weekday,
+          'text-muted-foreground rounded-md w-8 font-normal text-[0.8rem] text-center'
+        ),
+        weeks: cn(defaultClassNames.weeks, 'w-full border-collapse space-y-1'),
+        week: cn(defaultClassNames.week, 'flex w-full mt-2'),
+        day: cn(
+          defaultClassNames.day,
+          'relative p-0 text-center text-sm focus-within:relative focus-within:z-20'
+        ),
+        day_button: cn(
+          buttonVariants({ variant: 'ghost' }),
+          'h-8 w-8 p-0 font-normal aria-selected:opacity-100 rounded-md hover:bg-muted hover:text-foreground transition-colors'
+        ),
+        selected: cn(
+          defaultClassNames.selected,
+          '[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary [&>button]:hover:text-primary-foreground [&>button]:font-semibold [&>button]:shadow-sm'
+        ),
+        today: cn(defaultClassNames.today, '[&>button]:border [&>button]:border-primary/50 [&>button]:font-bold [&>button]:text-primary'),
+        outside: cn(
+          defaultClassNames.outside,
+          'text-muted-foreground opacity-40 aria-selected:bg-accent/50 aria-selected:text-muted-foreground aria-selected:opacity-30'
+        ),
+        disabled: cn(defaultClassNames.disabled, 'text-muted-foreground opacity-30 cursor-not-allowed'),
+        hidden: cn(defaultClassNames.hidden, 'invisible'),
+        ...classNames,
+      }}
+      components={{
+        Chevron: ({ orientation, className: chevronClassName }) => {
+          if (orientation === 'left') {
+            return <ChevronLeft className={cn('h-4 w-4', chevronClassName)} />
+          }
+          return <ChevronRight className={cn('h-4 w-4', chevronClassName)} />
+        },
+      }}
+      {...props}
+    />
+  )
+}
+Calendar.displayName = 'Calendar'
+
+export { Calendar }
+
