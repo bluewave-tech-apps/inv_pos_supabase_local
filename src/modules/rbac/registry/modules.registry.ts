@@ -258,6 +258,17 @@ export const STANDARD_MODULES: RegisteredModule[] = [
     isNavVisible: true,
     parentModuleKey: 'inventory',
   },
+  {
+    id: 25,
+    key: 'price_lists',
+    name: 'Price Lists & Pricing Engine',
+    description: 'Centralized pricing engine, multi-scope price lists, versioning, quantity tiers, and POS pricing',
+    icon: 'BadgePercent',
+    routePrefix: '/products/price-lists',
+    displayOrder: 45,
+    isNavVisible: true,
+    parentModuleKey: 'products',
+  },
 ]
 
 

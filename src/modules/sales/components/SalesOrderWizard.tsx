@@ -5,9 +5,10 @@
 
 import React, { useState } from 'react';
 import Decimal from 'decimal.js';
-import { Plus, Trash2, Warehouse, CheckCircle2, FileText } from 'lucide-react';
+import { Plus, Trash2, Warehouse, CheckCircle2, FileText, Tag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 
 export interface SalesOrderWizardLine {
@@ -17,6 +18,12 @@ export interface SalesOrderWizardLine {
   unitPrice: string;
   discountPercent: string;
   taxRate: string;
+  priceListId?: string | null;
+  priceListVersionId?: string | null;
+  priceListCode?: string | null;
+  priceListName?: string | null;
+  priceSource?: string | null;
+  pricingSnapshot?: any | null;
 }
 
 interface SalesOrderWizardProps {
@@ -215,9 +222,16 @@ export function SalesOrderWizard({
                 </div>
 
                 <div className="col-span-2">
-                  <label className="text-[11px] text-muted-foreground block mb-1">
-                    Unit Price ($)
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[11px] text-muted-foreground block">
+                      Unit Price ($)
+                    </label>
+                    {line.priceListCode && (
+                      <Badge variant="outline" className="text-[9px] px-1 py-0 h-3.5">
+                        {line.priceListCode}
+                      </Badge>
+                    )}
+                  </div>
                   <Input
                     type="number"
                     min="0"

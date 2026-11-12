@@ -194,6 +194,9 @@ model Company {
   documentPrintLogs         DocumentPrintLog[]
   inventoryTransferSettings InventoryTransferSetting?
   inventoryTransfers        InventoryTransfer[]
+  priceLists                PriceList[]
+  priceListAssignments     PriceListAssignment[]
+  pricingSetting            PricingSetting?
 
   @@index([countryId])
   @@index([defaultCurrencyId])
@@ -543,6 +546,7 @@ model UnitOfMeasure {
   purchaseReceiptLines PurchaseReceiptLine[]
   salesInvoiceLines SalesInvoiceLine[]
   transferItems     InventoryTransferItem[]
+  priceListItems    PriceListItem[]
 
   @@index([categoryId, isActive])
   @@map("units_of_measure")
@@ -574,6 +578,7 @@ model Currency {
   salesOrders              SalesOrder[]
   salesInvoices            SalesInvoice[]
   paymentTransactions      PaymentTransaction[]
+  priceListVersions        PriceListVersion[]
 
   @@map("currencies")
 }
@@ -821,6 +826,14 @@ model Employee {
   transferExceptionsInvestigated   InventoryTransferException[]     @relation("TransferInvestigatorEmployee")
   transferExceptionsResolved       InventoryTransferException[]     @relation("TransferResolutionApproverEmployee")
   transferStatusHistoryActions     InventoryTransferStatusHistory[] @relation("TransferHistoryActorEmployee")
+  priceListsCreated                PriceList[]                      @relation("PriceListCreatedBy")
+  priceListsUpdated                PriceList[]                      @relation("PriceListUpdatedBy")
+  priceVersionsCreated             PriceListVersion[]               @relation("PriceVersionCreatedBy")
+  priceVersionsSubmitted           PriceListVersion[]               @relation("PriceVersionSubmittedBy")
+  priceVersionsApproved            PriceListVersion[]               @relation("PriceVersionApprovedBy")
+  priceVersionsPublished           PriceListVersion[]               @relation("PriceVersionPublishedBy")
+  priceAssignmentsCreated          PriceListAssignment[]            @relation("PriceAssignmentCreatedBy")
+  priceHistoryActions              PriceListVersionHistory[]        @relation("PriceHistoryActor")
 
   @@index([status, primaryBranchId])
   @@map("employees")
@@ -1335,6 +1348,7 @@ model Product {
   purchaseReceiptLines PurchaseReceiptLine[]
   reversalLines        PurchaseReceiptReversalLine[]
   priceVariances       PurchasePriceVariance[]
+  priceListItems       PriceListItem[]
 
   @@unique([companyId, productCode])
   @@unique([companyId, primarySku])
@@ -1378,6 +1392,7 @@ model ProductVariant {
   reversalLines   PurchaseReceiptReversalLine[]
   priceVariances  PurchasePriceVariance[]
   transferItems   InventoryTransferItem[]
+  priceListItems  PriceListItem[]
 
   @@unique([companyId, variantCode])
   @@unique([companyId, sku])
@@ -3452,10 +3467,21 @@ model SalesOrderLine {
   discountPercent   Decimal @default(0.00) @map("discount_percent") @db.Decimal(5, 2)
   taxRate           Decimal @default(0.00) @map("tax_rate") @db.Decimal(5, 2)
   lineTotal         Decimal @map("line_total") @db.Decimal(18, 4)
+  priceListId         BigInt?                 @map("price_list_id")
+  priceListVersionId  BigInt?                 @map("price_list_version_id")
+  priceListItemId     BigInt?                 @map("price_list_item_id")
+  quantityTierId      BigInt?                 @map("quantity_tier_id")
+  originalUnitPrice   Decimal?                @map("original_unit_price") @db.Decimal(18, 4)
+  pricingResolvedAt   DateTime?               @map("pricing_resolved_at") @db.Timestamptz(6)
+  pricingSnapshot     Json?                   @map("pricing_snapshot")
 
   salesOrder    SalesOrder    @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
   inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
   warehouse     Warehouse     @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  priceList           PriceList?              @relation(fields: [priceListId], references: [id], onDelete: Restrict)
+  priceListVersion    PriceListVersion?       @relation(fields: [priceListVersionId], references: [id], onDelete: Restrict)
+  priceListItem       PriceListItem?          @relation(fields: [priceListItemId], references: [id], onDelete: Restrict)
+  quantityTier        PriceListQuantityTier?  @relation(fields: [quantityTierId], references: [id], onDelete: SetNull)
 
   @@index([salesOrderId])
   @@index([inventoryItemId, warehouseId])
@@ -3530,6 +3556,13 @@ model SalesInvoiceLine {
   taxAmount         Decimal @default(0.0000) @map("tax_amount") @db.Decimal(18, 4)
   lineTotal         Decimal @map("line_total") @db.Decimal(18, 4)
   returnedQuantity  Decimal @default(0.0000) @map("returned_quantity") @db.Decimal(18, 4)
+  priceListId         BigInt?                 @map("price_list_id")
+  priceListVersionId  BigInt?                 @map("price_list_version_id")
+  priceListItemId     BigInt?                 @map("price_list_item_id")
+  quantityTierId      BigInt?                 @map("quantity_tier_id")
+  originalUnitPrice   Decimal?                @map("original_unit_price") @db.Decimal(18, 4)
+  pricingResolvedAt   DateTime?               @map("pricing_resolved_at") @db.Timestamptz(6)
+  pricingSnapshot     Json?                   @map("pricing_snapshot")
 
   salesInvoice    SalesInvoice       @relation(fields: [salesInvoiceId], references: [id], onDelete: Cascade)
   inventoryItem   InventoryItem      @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
@@ -3538,6 +3571,10 @@ model SalesInvoiceLine {
   batch           InventoryBatch?    @relation(fields: [batchId], references: [id], onDelete: SetNull)
   unitOfMeasure   UnitOfMeasure      @relation(fields: [unitOfMeasureId], references: [id], onDelete: Restrict)
   returnLines     SalesReturnLine[]
+  priceList           PriceList?              @relation(fields: [priceListId], references: [id], onDelete: Restrict)
+  priceListVersion    PriceListVersion?       @relation(fields: [priceListVersionId], references: [id], onDelete: Restrict)
+  priceListItem       PriceListItem?          @relation(fields: [priceListItemId], references: [id], onDelete: Restrict)
+  quantityTier        PriceListQuantityTier?  @relation(fields: [quantityTierId], references: [id], onDelete: SetNull)
 
   @@index([salesInvoiceId])
   @@index([inventoryItemId, warehouseId])
@@ -4196,5 +4233,186 @@ model InventoryTransferStatusHistory {
 
   @@index([transferId, createdAt])
   @@map("inventory_transfer_status_history")
+}
+
+// =============================================================================
+// FEATURE 012: PRICE LIST MANAGEMENT & CENTRALIZED PRICING ENGINE
+// =============================================================================
+
+model PriceList {
+  id                  BigInt                    @id @default(autoincrement())
+  companyId           BigInt                    @map("company_id")
+  code                String                    @db.VarChar(50)
+  name                String                    @db.VarChar(150)
+  description         String?                   @db.Text
+  type                String                    @db.VarChar(30)
+  status              String                    @default("ACTIVE") @db.VarChar(20)
+  allowManualOverride Boolean                   @default(false) @map("allow_manual_override")
+  isDefault           Boolean                   @default(false) @map("is_default")
+  createdByEmployeeId BigInt?                   @map("created_by_employee_id")
+  updatedByEmployeeId BigInt?                   @map("updated_by_employee_id")
+  createdAt           DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  archivedAt          DateTime?                 @map("archived_at") @db.Timestamptz(6)
+
+  company             Company                   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  createdByEmployee   Employee?                 @relation("PriceListCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  updatedByEmployee   Employee?                 @relation("PriceListUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+  versions            PriceListVersion[]
+  assignments         PriceListAssignment[]
+  history             PriceListVersionHistory[]
+  salesOrderLines     SalesOrderLine[]
+  salesInvoiceLines   SalesInvoiceLine[]
+  designatedAsDefaultInSettings PricingSetting[] @relation("DefaultPriceList")
+
+  @@unique([companyId, code], map: "uq_price_lists_company_code")
+  @@index([companyId, status])
+  @@index([companyId, type])
+  @@map("price_lists")
+}
+
+model PriceListVersion {
+  id                    BigInt                    @id @default(autoincrement())
+  priceListId           BigInt                    @map("price_list_id")
+  versionNumber         Int                       @map("version_number")
+  currencyId            Int                       @map("currency_id") @db.SmallInt
+  status                String                    @default("DRAFT") @db.VarChar(30)
+  effectiveFrom         DateTime                  @map("effective_from") @db.Timestamptz(6)
+  taxInclusive          Boolean                   @default(false) @map("tax_inclusive")
+  notes                 String?                   @db.Text
+  createdByEmployeeId   BigInt?                   @map("created_by_employee_id")
+  submittedByEmployeeId BigInt?                   @map("submitted_by_employee_id")
+  submittedAt           DateTime?                 @map("submitted_at") @db.Timestamptz(6)
+  approvedByEmployeeId  BigInt?                   @map("approved_by_employee_id")
+  approvedAt            DateTime?                 @map("approved_at") @db.Timestamptz(6)
+  publishedByEmployeeId BigInt?                   @map("published_by_employee_id")
+  publishedAt           DateTime?                 @map("published_at") @db.Timestamptz(6)
+  createdAt             DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime                  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  priceList             PriceList                 @relation(fields: [priceListId], references: [id], onDelete: Restrict)
+  currency              Currency                  @relation(fields: [currencyId], references: [id], onDelete: Restrict)
+  createdByEmployee     Employee?                 @relation("PriceVersionCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  submittedByEmployee   Employee?                 @relation("PriceVersionSubmittedBy", fields: [submittedByEmployeeId], references: [id], onDelete: SetNull)
+  approvedByEmployee    Employee?                 @relation("PriceVersionApprovedBy", fields: [approvedByEmployeeId], references: [id], onDelete: SetNull)
+  publishedByEmployee   Employee?                 @relation("PriceVersionPublishedBy", fields: [publishedByEmployeeId], references: [id], onDelete: SetNull)
+  items                 PriceListItem[]
+  history               PriceListVersionHistory[]
+  salesOrderLines       SalesOrderLine[]
+  salesInvoiceLines     SalesInvoiceLine[]
+
+  @@unique([priceListId, versionNumber], map: "uq_price_list_versions_number")
+  @@index([priceListId, status, effectiveFrom(sort: Desc)])
+  @@map("price_list_versions")
+}
+
+model PriceListItem {
+  id                 BigInt                  @id @default(autoincrement())
+  priceListVersionId BigInt                  @map("price_list_version_id")
+  productId          BigInt                  @map("product_id")
+  productVariantId   BigInt?                 @map("product_variant_id")
+  unitOfMeasureId    BigInt                  @map("unit_of_measure_id")
+  unitPrice          Decimal                 @map("unit_price") @db.Decimal(18, 4)
+  isActive           Boolean                 @default(true) @map("is_active")
+  createdAt          DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  version            PriceListVersion        @relation(fields: [priceListVersionId], references: [id], onDelete: Restrict)
+  product            Product                 @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variant            ProductVariant?         @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
+  unitOfMeasure      UnitOfMeasure           @relation(fields: [unitOfMeasureId], references: [id], onDelete: Restrict)
+  quantityTiers      PriceListQuantityTier[]
+  salesOrderLines    SalesOrderLine[]
+  salesInvoiceLines  SalesInvoiceLine[]
+
+  @@unique([priceListVersionId, productId, productVariantId, unitOfMeasureId], map: "uq_price_list_items_exact")
+  @@index([priceListVersionId, productId, productVariantId, unitOfMeasureId])
+  @@index([priceListVersionId, productId, unitOfMeasureId])
+  @@map("price_list_items")
+}
+
+model PriceListQuantityTier {
+  id                BigInt            @id @default(autoincrement())
+  priceListItemId   BigInt            @map("price_list_item_id")
+  tierSequence      Int               @default(1) @map("tier_sequence")
+  minQuantity       Decimal           @map("min_quantity") @db.Decimal(18, 4)
+  maxQuantity       Decimal?          @map("max_quantity") @db.Decimal(18, 4)
+  unitPrice         Decimal           @map("unit_price") @db.Decimal(18, 4)
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  priceListItem     PriceListItem     @relation(fields: [priceListItemId], references: [id], onDelete: Cascade)
+  salesOrderLines   SalesOrderLine[]
+  salesInvoiceLines SalesInvoiceLine[]
+
+  @@unique([priceListItemId, minQuantity], map: "uq_price_list_quantity_tiers_item_min")
+  @@index([priceListItemId, minQuantity, maxQuantity])
+  @@map("price_list_quantity_tiers")
+}
+
+model PriceListAssignment {
+  id                  BigInt    @id @default(autoincrement())
+  companyId           BigInt    @map("company_id")
+  priceListId         BigInt    @map("price_list_id")
+  scopeType           String    @map("scope_type") @db.VarChar(30)
+  targetId            String?   @map("target_id") @db.VarChar(100)
+  specificityRank     Int       @map("specificity_rank")
+  priority            Int       @default(1)
+  validFrom           DateTime  @default(now()) @map("valid_from") @db.Timestamptz(6)
+  validTo             DateTime? @map("valid_to") @db.Timestamptz(6)
+  isActive            Boolean   @default(true) @map("is_active")
+  createdByEmployeeId BigInt?   @map("created_by_employee_id")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company             Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  priceList           PriceList @relation(fields: [priceListId], references: [id], onDelete: Restrict)
+  createdByEmployee   Employee? @relation("PriceAssignmentCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, isActive, scopeType, specificityRank(sort: Desc), priority(sort: Desc)])
+  @@index([companyId, scopeType, targetId, isActive])
+  @@map("price_list_assignments")
+}
+
+model PriceListVersionHistory {
+  id                 BigInt            @id @default(autoincrement())
+  priceListId        BigInt            @map("price_list_id")
+  priceListVersionId BigInt?           @map("price_list_version_id")
+  action             String            @db.VarChar(50)
+  actorEmployeeId    BigInt?           @map("actor_employee_id")
+  notes              String?           @db.Text
+  diffPayload        Json?             @map("diff_payload")
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  priceList          PriceList         @relation(fields: [priceListId], references: [id], onDelete: Cascade)
+  version            PriceListVersion? @relation(fields: [priceListVersionId], references: [id], onDelete: SetNull)
+  actorEmployee      Employee?         @relation("PriceHistoryActor", fields: [actorEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([priceListId, createdAt])
+  @@index([priceListVersionId, createdAt])
+  @@map("price_list_version_history")
+}
+
+model PricingSetting {
+  id                                 BigInt     @id @default(autoincrement())
+  companyId                          BigInt     @unique(map: "uq_pricing_settings_company") @map("company_id")
+  variantFallbackToProduct           Boolean    @default(true) @map("variant_fallback_to_product")
+  missingPriceBehavior               String     @default("BLOCK_SALE") @map("missing_price_behavior") @db.VarChar(30)
+  customerGroupPricingEnabled        Boolean    @default(true) @map("customer_group_pricing_enabled")
+  quantityTiersEnabled               Boolean    @default(true) @map("quantity_tiers_enabled")
+  requireCustomerChangeConfirmation  Boolean    @default(true) @map("require_customer_change_confirmation")
+  allowPriceOverride                 Boolean    @default(false) @map("allow_price_override")
+  requirePriceOverrideReason         Boolean    @default(true) @map("require_price_override_reason")
+  allowZeroPrice                     Boolean    @default(false) @map("allow_zero_price")
+  offlinePricingEnabled              Boolean    @default(true) @map("offline_pricing_enabled")
+  offlinePricingTtlHours             Int        @default(24) @map("offline_pricing_ttl_hours")
+  defaultPriceListId                 BigInt?    @map("default_price_list_id")
+  createdAt                          DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                          DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company                            Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  defaultPriceList                   PriceList? @relation("DefaultPriceList", fields: [defaultPriceListId], references: [id], onDelete: SetNull)
+
+  @@map("pricing_settings")
 }
 

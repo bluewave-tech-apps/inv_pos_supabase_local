@@ -216,6 +216,13 @@ export class PosSalesService {
           batchId: string | null;
           serialNumbers?: string[];
           notes?: string | null;
+          priceListId?: bigint | null;
+          priceListVersionId?: bigint | null;
+          basePrice?: Decimal | null;
+          priceSource?: string | null;
+          pricingSnapshot?: any | null;
+          manualPriceReason?: string | null;
+          approvedByUserId?: bigint | null;
         }> = [];
 
         for (let idx = 0; idx < validated.items.length; idx++) {
@@ -299,6 +306,13 @@ export class PosSalesService {
             batchId: itemInput.batchId ?? null,
             serialNumbers: itemInput.serialNumbers,
             notes: itemInput.notes,
+            priceListId: itemInput.priceListId ? BigInt(itemInput.priceListId) : null,
+            priceListVersionId: itemInput.priceListVersionId ? BigInt(itemInput.priceListVersionId) : null,
+            basePrice: itemInput.basePrice ? toDecimal(itemInput.basePrice) : null,
+            priceSource: itemInput.priceSource ?? null,
+            pricingSnapshot: itemInput.pricingSnapshot ?? undefined,
+            manualPriceReason: itemInput.manualPriceReason ?? null,
+            approvedByUserId: itemInput.approvedByUserId ? BigInt(itemInput.approvedByUserId) : null,
           });
         }
 
@@ -394,6 +408,13 @@ export class PosSalesService {
                 discountAmount: new Prisma.Decimal(formatDecimal4(l.discountAmount)),
                 taxAmount: new Prisma.Decimal(formatDecimal4(l.taxAmount)),
                 lineTotal: new Prisma.Decimal(formatDecimal4(l.lineTotal)),
+                priceListId: l.priceListId,
+                priceListVersionId: l.priceListVersionId,
+                basePrice: l.basePrice ? new Prisma.Decimal(l.basePrice.toFixed(4)) : null,
+                priceSource: l.priceSource as any,
+                pricingSnapshot: l.pricingSnapshot ?? undefined,
+                manualPriceReason: l.manualPriceReason,
+                approvedByUserId: l.approvedByUserId,
               })),
             },
           },

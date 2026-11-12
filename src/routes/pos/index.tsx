@@ -110,6 +110,13 @@ function POSTerminalCashierPage() {
             discountAmount: i.discountAmount,
             taxRatePercent: i.taxRatePercent,
             taxAmount: i.taxAmount,
+            priceListId: i.priceListId,
+            priceListVersionId: i.priceListVersionId,
+            basePrice: i.basePrice,
+            priceSource: i.priceSource,
+            pricingSnapshot: i.pricingSnapshot,
+            manualPriceReason: i.manualPriceReason,
+            approvedByUserId: i.approvedByUserId,
           })),
           payments: payments.map((p) => ({
             paymentMethod: p.paymentMethod,

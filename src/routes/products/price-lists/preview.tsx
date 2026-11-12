@@ -1,0 +1,121 @@
+/**
+ * Pricing Engine Preview & Simulation Route
+ * Feature: 012-price-list-engine (US7: T069)
+ * @module routes/products/price-lists/preview
+ */
+
+import React, { useState } from 'react'
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { useQuery } from '@tanstack/react-query'
+import {
+  ChevronLeft,
+  Sliders,
+  Layers,
+  GitCompare,
+  Sparkles,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { PricingSimulatorForm } from '@/modules/pricing/components/PricingSimulatorForm'
+import { PricingDiagnosticCard } from '@/modules/pricing/components/PricingDiagnosticCard'
+import { PriceVersionDiffCard } from '@/modules/pricing/components/PriceVersionDiffCard'
+import { previewPricingServerFn } from '@/modules/pricing/api/pricing-resolution.api'
+import { listPriceListsServerFn } from '@/modules/pricing/api/price-lists.api'
+import type { PricingResolutionContext } from '@/modules/pricing/types/pricing.types'
+import type { PricingSimulationResult } from '@/modules/pricing/services/pricing-preview.service'
+
+export const Route = createFileRoute('/products/price-lists/preview')({
+  component: PricingPreviewPage,
+})
+
+function PricingPreviewPage() {
+  const [simulation, setSimulation] = useState<PricingSimulationResult | null>(null)
+  const [isSimulating, setIsSimulating] = useState(false)
+  const [simulationError, setSimulationError] = useState<string | null>(null)
+
+  const { data: priceLists = [] } = useQuery({
+    queryKey: ['price-lists-for-diff'],
+    queryFn: () => listPriceListsServerFn(),
+  })
+
+  // Extract versions for comparison
+  const allVersions = priceLists.flatMap((pl: any) =>
+    (pl.versions || []).map((v: any) => ({
+      id: v.id,
+      versionNumber: v.versionNumber,
+      status: v.status,
+    }))
+  )
+
+  const handleSimulate = async (context: PricingResolutionContext) => {
+    setIsSimulating(true)
+    setSimulationError(null)
+    try {
+      const res = await previewPricingServerFn({ data: context })
+      setSimulation(res)
+    } catch (err: any) {
+      setSimulationError(err?.message || 'Pricing simulation failed.')
+    } finally {
+      setIsSimulating(false)
+    }
+  }
+
+  return (
+    <div className="container mx-auto p-4 sm:p-6 space-y-6 max-w-6xl">
+      {/* Navigation & Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4">
+        <div>
+          <Link
+            to="/products/price-lists"
+            className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 mb-1"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" /> Back to Price Lists
+          </Link>
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-5 w-5 text-primary" />
+            <h1 className="text-xl font-bold tracking-tight">Pricing Engine Simulator & Diagnostics</h1>
+          </div>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Test resolution behavior across multi-tier scopes and inspect version pricing diffs.
+          </p>
+        </div>
+      </div>
+
+      <Tabs defaultValue="simulator" className="space-y-4">
+        <TabsList className="grid w-full sm:w-[400px] grid-cols-2">
+          <TabsTrigger value="simulator" className="text-xs gap-1.5">
+            <Sliders className="h-3.5 w-3.5" /> What-If Simulator
+          </TabsTrigger>
+          <TabsTrigger value="diff" className="text-xs gap-1.5">
+            <GitCompare className="h-3.5 w-3.5" /> Version Comparison
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="simulator" className="space-y-4">
+          <PricingSimulatorForm onSimulate={handleSimulate} isLoading={isSimulating} />
+
+          {simulationError && (
+            <div className="p-3 bg-destructive/10 text-destructive rounded-lg text-xs">
+              {simulationError}
+            </div>
+          )}
+
+          <PricingDiagnosticCard simulation={simulation} />
+        </TabsContent>
+
+        <TabsContent value="diff" className="space-y-4">
+          <PriceVersionDiffCard
+            availableVersions={
+              allVersions.length > 0
+                ? allVersions
+                : [
+                    { id: '1', versionNumber: 1, status: 'PUBLISHED' },
+                    { id: '2', versionNumber: 2, status: 'DRAFT' },
+                  ]
+            }
+          />
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+}

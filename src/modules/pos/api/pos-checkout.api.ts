@@ -115,11 +115,22 @@ export const recalculatePOSCartForCustomerServerFn = createServerFn({ method: 'P
       .object({
         companyId: z.string().optional(),
         customerId: z.string().nullable(),
+        customerGroupIds: z.array(z.string()).optional(),
+        posTerminalId: z.string().optional(),
+        storeId: z.string().optional(),
+        branchId: z.string().optional(),
         items: z.array(
           z.object({
             inventoryItemId: z.string(),
+            productId: z.string().optional(),
+            productVariantId: z.string().optional().nullable(),
+            unitOfMeasureId: z.string().optional(),
+            name: z.string().optional(),
             quantity: z.string(),
             unitPrice: z.string(),
+            currentPriceListCode: z.string().optional().nullable(),
+            manualPrice: z.string().optional().nullable(),
+            manualPriceReason: z.string().optional().nullable(),
           })
         ),
       })
@@ -127,10 +138,101 @@ export const recalculatePOSCartForCustomerServerFn = createServerFn({ method: 'P
   )
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
-    return await customerService.recalculateCartPricesForCustomer({
-      companyId: data.companyId || ctx.companyId,
-      customerId: data.customerId,
-      items: data.items,
+    const companyId = data.companyId || ctx.companyId.toString();
+
+    // Use centralized PosPricingService
+    const { PosPricingService } = await import('../services/pos-pricing.service');
+    const diff = await PosPricingService.calculateCustomerChangePriceDiff({
+      companyId,
+      newCustomerId: data.customerId,
+      newCustomerGroupIds: data.customerGroupIds,
+      posTerminalId: data.posTerminalId,
+      storeId: data.storeId,
+      branchId: data.branchId,
+      items: data.items.map((i) => ({
+        inventoryItemId: i.inventoryItemId,
+        productId: i.productId || i.inventoryItemId,
+        productVariantId: i.productVariantId,
+        unitOfMeasureId: i.unitOfMeasureId || '1',
+        name: i.name || `Item #${i.inventoryItemId}`,
+        quantity: i.quantity,
+        currentUnitPrice: i.unitPrice,
+        currentPriceListCode: i.currentPriceListCode,
+        manualPrice: i.manualPrice,
+        manualPriceReason: i.manualPriceReason,
+      })),
     });
+
+    return diff;
   });
+
+export const validatePosCheckoutPricingServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) =>
+    z
+      .object({
+        companyId: z.string().optional(),
+        customerId: z.string().optional().nullable(),
+        posTerminalId: z.string().optional().nullable(),
+        storeId: z.string().optional().nullable(),
+        branchId: z.string().optional().nullable(),
+        items: z.array(
+          z.object({
+            inventoryItemId: z.string(),
+            productId: z.string().optional(),
+            productVariantId: z.string().optional().nullable(),
+            unitOfMeasureId: z.string().optional(),
+            quantity: z.string(),
+            unitPrice: z.string(),
+            isManualPriceOverride: z.boolean().optional(),
+            manualPriceReason: z.string().optional().nullable(),
+            approvedByEmployeeId: z.string().optional().nullable(),
+          })
+        ),
+      })
+      .parse(data)
+  )
+  .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
+    const companyId = data.companyId || ctx.companyId.toString();
+    const { PosPricingService } = await import('../services/pos-pricing.service');
+
+    const validationErrors: string[] = [];
+    const snapshots: Record<string, any> = {};
+
+    for (const item of data.items) {
+      const res = await PosPricingService.resolveScannedItemPrice({
+        companyId,
+        productId: item.productId || item.inventoryItemId,
+        productVariantId: item.productVariantId,
+        unitOfMeasureId: item.unitOfMeasureId || '1',
+        quantity: item.quantity,
+        customerId: data.customerId,
+        posTerminalId: data.posTerminalId,
+        storeId: data.storeId,
+        branchId: data.branchId,
+        manualPrice: item.isManualPriceOverride ? item.unitPrice : undefined,
+        manualPriceReason: item.manualPriceReason ?? undefined,
+      });
+
+      if (res.status === 'CONFLICT') {
+        validationErrors.push(`Pricing conflict for item ${item.inventoryItemId}: ${res.conflictDetails?.message}`);
+      } else if (res.status === 'UNRESOLVED' && !item.isManualPriceOverride) {
+        validationErrors.push(`Price missing for item ${item.inventoryItemId}`);
+      } else if (res.status === 'RESOLVED') {
+        snapshots[item.inventoryItemId] = res.snapshot;
+        if (!item.isManualPriceOverride && Number(item.unitPrice) !== Number(res.finalUnitPrice)) {
+          validationErrors.push(
+            `Cart price ${item.unitPrice} does not match authoritative price ${res.finalUnitPrice} for item ${item.inventoryItemId}`
+          );
+        }
+      }
+    }
+
+    return {
+      isValid: validationErrors.length === 0,
+      validationErrors,
+      snapshots,
+    };
+  });
+
 

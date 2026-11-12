@@ -26,6 +26,13 @@ export const POSCartItemInputSchema = z.object({
   batchId: z.string().optional().nullable(),
   serialNumbers: z.array(z.string()).optional(),
   notes: z.string().optional().nullable(),
+  priceListId: z.string().optional().nullable(),
+  priceListVersionId: z.string().optional().nullable(),
+  basePrice: z.string().optional().nullable(),
+  priceSource: z.string().optional().nullable(),
+  pricingSnapshot: z.any().optional().nullable(),
+  manualPriceReason: z.string().optional().nullable(),
+  approvedByUserId: z.string().optional().nullable(),
 });
 
 export const POSPaymentInputSchema = z.object({

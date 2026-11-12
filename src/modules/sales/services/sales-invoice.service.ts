@@ -131,6 +131,19 @@ export class SalesInvoiceService {
 
       const now = validated.invoiceDate ? new Date(validated.invoiceDate) : new Date();
 
+      let orderLinesMap = new Map<string, any>();
+      if (validated.salesOrderId) {
+        const so = await tx.salesOrder.findUnique({
+          where: { id: BigInt(validated.salesOrderId) },
+          include: { lines: true },
+        });
+        if (so) {
+          so.lines.forEach((sol) => {
+            orderLinesMap.set(sol.inventoryItemId.toString(), sol);
+          });
+        }
+      }
+
       const createdInvoice = await tx.salesInvoice.create({
         data: {
           companyId,
@@ -155,20 +168,46 @@ export class SalesInvoiceService {
           notes: validated.notes ?? null,
           postedAt: new Date(),
           lines: {
-            create: lineCalcs.map(({ item, calc }) => ({
-              inventoryItemId: BigInt(item.inventoryItemId),
-              warehouseId: item.warehouseId ? BigInt(item.warehouseId) : headerWarehouseId,
-              locationId: item.locationId ? BigInt(item.locationId) : null,
-              batchId: item.batchId ? BigInt(item.batchId) : null,
-              quantity: new Prisma.Decimal(formatDecimal4(item.quantity)),
-              unitOfMeasureId: BigInt(item.unitOfMeasureId),
-              unitPrice: new Prisma.Decimal(formatDecimal4(item.unitPrice)),
-              unitCostSnapshot: new Prisma.Decimal('0.0000'),
-              discountAmount: new Prisma.Decimal(calc.discountAmount),
-              taxAmount: new Prisma.Decimal(calc.taxAmount),
-              lineTotal: new Prisma.Decimal(calc.lineTotal),
-              returnedQuantity: new Prisma.Decimal('0.0000'),
-            })),
+            create: lineCalcs.map(({ item, calc }) => {
+              const soLine = orderLinesMap.get(item.inventoryItemId);
+              const priceListId = item.priceListId
+                ? BigInt(item.priceListId)
+                : (soLine?.priceListId ?? null);
+              const priceListVersionId = item.priceListVersionId
+                ? BigInt(item.priceListVersionId)
+                : (soLine?.priceListVersionId ?? null);
+              const basePrice = item.basePrice
+                ? new Prisma.Decimal(formatDecimal4(item.basePrice))
+                : (soLine?.basePrice ?? null);
+              const priceSource = item.priceSource ?? soLine?.priceSource ?? null;
+              const pricingSnapshot = item.pricingSnapshot ?? soLine?.pricingSnapshot ?? undefined;
+              const manualPriceReason = item.manualPriceReason ?? soLine?.manualPriceReason ?? null;
+              const approvedByUserId = item.approvedByUserId
+                ? BigInt(item.approvedByUserId)
+                : (soLine?.approvedByUserId ?? null);
+
+              return {
+                inventoryItemId: BigInt(item.inventoryItemId),
+                warehouseId: item.warehouseId ? BigInt(item.warehouseId) : headerWarehouseId,
+                locationId: item.locationId ? BigInt(item.locationId) : null,
+                batchId: item.batchId ? BigInt(item.batchId) : null,
+                quantity: new Prisma.Decimal(formatDecimal4(item.quantity)),
+                unitOfMeasureId: BigInt(item.unitOfMeasureId),
+                unitPrice: new Prisma.Decimal(formatDecimal4(item.unitPrice)),
+                unitCostSnapshot: new Prisma.Decimal('0.0000'),
+                discountAmount: new Prisma.Decimal(calc.discountAmount),
+                taxAmount: new Prisma.Decimal(calc.taxAmount),
+                lineTotal: new Prisma.Decimal(calc.lineTotal),
+                returnedQuantity: new Prisma.Decimal('0.0000'),
+                priceListId,
+                priceListVersionId,
+                basePrice,
+                priceSource: priceSource as any,
+                pricingSnapshot,
+                manualPriceReason,
+                approvedByUserId,
+              };
+            }),
           },
         },
       });

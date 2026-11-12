@@ -4,12 +4,15 @@
  */
 
 import React, { useState } from 'react';
-import { ShoppingCart, Trash2, UserCheck, Percent, CreditCard } from 'lucide-react';
+import { ShoppingCart, Trash2, UserCheck, Percent, CreditCard, Tag, Layers } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { usePOSCartStore } from '../stores/pos-cart.store';
+import { usePOSCartStore, type POSCartItem } from '../stores/pos-cart.store';
+import { CustomerChangeConfirmationModal } from './CustomerChangeConfirmationModal';
+import { PosPriceOverrideDialog } from './PosPriceOverrideDialog';
+import { recalculatePOSCartForCustomerServerFn } from '../api/pos-checkout.api';
 
 interface POSCartProps {
   customers: Array<{
@@ -29,7 +32,9 @@ export function POSCart({ customers, onProceedToPayment }: POSCartProps) {
     customerName,
     customerDiscountPercent,
     availableStoreCredit,
+    selectedTerminalId,
     setCustomer,
+    setPendingCustomerChange,
     updateItemQuantity,
     updateItemDiscount,
     removeItem,
@@ -37,24 +42,57 @@ export function POSCart({ customers, onProceedToPayment }: POSCartProps) {
     getTotals,
   } = usePOSCartStore();
 
-  const [pendingCustomer, setPendingCustomer] = useState<{
-    id: string;
-    name: string;
-    discountPercent: string;
-    availableCreditBalance: string;
-  } | null>(null);
+  const [overrideItem, setOverrideItem] = useState<POSCartItem | null>(null);
+  const [overrideDialogOpen, setOverrideDialogOpen] = useState(false);
+  const [isRecalculating, setIsRecalculating] = useState(false);
 
   const totals = getTotals();
 
-  const handleSelectCustomer = (e: React.ChangeEvent<HTMLSelectElement>) => {
+  const handleSelectCustomer = async (e: React.ChangeEvent<HTMLSelectElement>) => {
     const val = e.target.value;
     if (!val) {
+      if (items.length > 0) {
+        setIsRecalculating(true);
+        try {
+          const diff = await recalculatePOSCartForCustomerServerFn({
+            data: {
+              customerId: null,
+              posTerminalId: selectedTerminalId || undefined,
+              items: items.map((i) => ({
+                inventoryItemId: i.inventoryItemId,
+                productId: i.productId || i.inventoryItemId,
+                productVariantId: i.productVariantId,
+                unitOfMeasureId: i.unitOfMeasureId,
+                name: i.name,
+                quantity: i.quantity,
+                unitPrice: i.unitPrice,
+                currentPriceListCode: i.priceListCode,
+                manualPrice: i.isManualPriceOverride ? i.unitPrice : undefined,
+                manualPriceReason: i.manualPriceReason,
+              })),
+            },
+          });
+
+          if (diff && diff.hasPriceChanges) {
+            setPendingCustomerChange({
+              customerId: null,
+              customerName: 'Walk-In Customer',
+              diff,
+            });
+            return;
+          }
+        } catch (err) {
+          console.error('Error calculating customer price diff:', err);
+        } finally {
+          setIsRecalculating(false);
+        }
+      }
+
       setCustomer({
         customerId: null,
         customerName: null,
         discountPercent: '0.00',
         availableStoreCredit: '0.0000',
-        applyGroupDiscountToCart: true,
       });
       return;
     }
@@ -62,21 +100,65 @@ export function POSCart({ customers, onProceedToPayment }: POSCartProps) {
     const found = customers.find((c) => c.id === val);
     if (!found) return;
 
-    if (items.length > 0 && Number(found.discountPercent) > 0) {
-      setPendingCustomer(found);
-    } else {
-      setCustomer({
-        customerId: found.id,
-        customerName: found.name,
-        discountPercent: found.discountPercent,
-        availableStoreCredit: found.availableCreditBalance,
-        applyGroupDiscountToCart: true,
-      });
+    if (items.length > 0) {
+      setIsRecalculating(true);
+      try {
+        const diff = await recalculatePOSCartForCustomerServerFn({
+          data: {
+            customerId: found.id,
+            posTerminalId: selectedTerminalId || undefined,
+            items: items.map((i) => ({
+              inventoryItemId: i.inventoryItemId,
+              productId: i.productId || i.inventoryItemId,
+              productVariantId: i.productVariantId,
+              unitOfMeasureId: i.unitOfMeasureId,
+              name: i.name,
+              quantity: i.quantity,
+              unitPrice: i.unitPrice,
+              currentPriceListCode: i.priceListCode,
+              manualPrice: i.isManualPriceOverride ? i.unitPrice : undefined,
+              manualPriceReason: i.manualPriceReason,
+            })),
+          },
+        });
+
+        if (diff && diff.hasPriceChanges) {
+          setPendingCustomerChange({
+            customerId: found.id,
+            customerName: found.name,
+            diff,
+          });
+          return;
+        }
+      } catch (err) {
+        console.error('Error calculating customer price diff:', err);
+      } finally {
+        setIsRecalculating(false);
+      }
     }
+
+    setCustomer({
+      customerId: found.id,
+      customerName: found.name,
+      discountPercent: found.discountPercent,
+      availableStoreCredit: found.availableCreditBalance,
+    });
+  };
+
+  const handleOpenOverride = (item: POSCartItem) => {
+    setOverrideItem(item);
+    setOverrideDialogOpen(true);
   };
 
   return (
     <Card className="h-full flex flex-col">
+      <CustomerChangeConfirmationModal />
+      <PosPriceOverrideDialog
+        item={overrideItem}
+        open={overrideDialogOpen}
+        onOpenChange={setOverrideDialogOpen}
+      />
+
       <CardHeader className="pb-3 border-b">
         <div className="flex items-center justify-between">
           <CardTitle className="text-base flex items-center gap-2">
@@ -97,6 +179,7 @@ export function POSCart({ customers, onProceedToPayment }: POSCartProps) {
             <select
               value={customerId || ''}
               onChange={handleSelectCustomer}
+              disabled={isRecalculating}
               className="flex-1 h-8 rounded-md border bg-background px-2 text-xs"
             >
               <option value="">Walk-In Retail Customer</option>
@@ -111,58 +194,13 @@ export function POSCart({ customers, onProceedToPayment }: POSCartProps) {
           {customerId && (
             <div className="flex items-center justify-between text-xs bg-muted/50 px-2.5 py-1.5 rounded">
               <span>
-                Customer: <strong>{customerName}</strong> ({customerDiscountPercent}% disc)
+                Customer: <strong>{customerName}</strong>
               </span>
               {Number(availableStoreCredit) > 0 && (
                 <Badge variant="secondary" className="text-[10px]">
                   Credit: ${Number(availableStoreCredit).toFixed(2)}
                 </Badge>
               )}
-            </div>
-          )}
-
-          {/* Customer Mid-Cart Price Recalculation Prompt */}
-          {pendingCustomer && (
-            <div className="p-2.5 rounded-md border border-amber-300 bg-amber-500/10 text-xs space-y-2">
-              <p className="font-medium text-amber-800 dark:text-amber-300">
-                Apply {pendingCustomer.name}&apos;s {pendingCustomer.discountPercent}% group discount to{' '}
-                {items.length} existing cart item(s)?
-              </p>
-              <div className="flex items-center gap-2 justify-end">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-7 text-xs"
-                  onClick={() => {
-                    setCustomer({
-                      customerId: pendingCustomer.id,
-                      customerName: pendingCustomer.name,
-                      discountPercent: pendingCustomer.discountPercent,
-                      availableStoreCredit: pendingCustomer.availableCreditBalance,
-                      applyGroupDiscountToCart: false,
-                    });
-                    setPendingCustomer(null);
-                  }}
-                >
-                  Keep Current Prices
-                </Button>
-                <Button
-                  size="sm"
-                  className="h-7 text-xs"
-                  onClick={() => {
-                    setCustomer({
-                      customerId: pendingCustomer.id,
-                      customerName: pendingCustomer.name,
-                      discountPercent: pendingCustomer.discountPercent,
-                      availableStoreCredit: pendingCustomer.availableCreditBalance,
-                      applyGroupDiscountToCart: true,
-                    });
-                    setPendingCustomer(null);
-                  }}
-                >
-                  Recalculate Cart
-                </Button>
-              </div>
             </div>
           )}
         </div>
@@ -182,14 +220,40 @@ export function POSCart({ customers, onProceedToPayment }: POSCartProps) {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="font-medium text-foreground">{item.name}</div>
-                  <div className="text-muted-foreground font-mono text-[11px]">
-                    {item.sku} • ${Number(item.unitPrice).toFixed(2)} / {item.unitSymbol}
+                  <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                    <span className="text-muted-foreground font-mono text-[11px]">
+                      {item.sku} • ${Number(item.unitPrice).toFixed(2)} / {item.unitSymbol}
+                    </span>
+                    {item.priceListCode && (
+                      <Badge variant="outline" className="text-[10px] px-1 py-0 h-4">
+                        {item.priceListCode}
+                      </Badge>
+                    )}
+                    {item.priceSource === 'PRODUCT_FALLBACK' && (
+                      <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4 bg-amber-500/10 text-amber-600">
+                        Fallback
+                      </Badge>
+                    )}
+                    {item.isManualPriceOverride && (
+                      <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4 bg-purple-500/10 text-purple-600">
+                        Override
+                      </Badge>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
                   <span className="font-bold text-sm">
                     ${Number(item.lineTotal).toFixed(2)}
                   </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    title="Manual Price Override"
+                    onClick={() => handleOpenOverride(item)}
+                    className="h-6 w-6 p-0 text-muted-foreground hover:text-primary"
+                  >
+                    <Tag className="w-3.5 h-3.5" />
+                  </Button>
                   <Button
                     variant="ghost"
                     size="sm"

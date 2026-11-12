@@ -8,19 +8,56 @@ import Decimal from 'decimal.js';
 
 export interface POSCartItem {
   inventoryItemId: string;
+  productId?: string;
+  productVariantId?: string | null;
   sku: string;
   name: string;
   unitOfMeasureId: string;
   unitSymbol: string;
   quantity: string;
   unitPrice: string;
+  basePrice?: string;
   discountAmount: string;
   taxRatePercent: string;
   taxAmount: string;
   lineTotal: string;
   availableStock: string;
   isManualPriceOverride?: boolean;
+  manualPriceReason?: string | null;
+  approvedByUserId?: string | null;
+  priceListId?: string | null;
+  priceListVersionId?: string | null;
+  priceListCode?: string | null;
+  priceListName?: string | null;
+  priceSource?: 'VARIANT' | 'PRODUCT_FALLBACK' | 'DEFAULT_PRICE_LIST' | 'MANUAL_OVERRIDE';
+  pricingSnapshot?: any | null;
   notes?: string;
+}
+
+export interface PendingCustomerChangeState {
+  customerId: string | null;
+  customerName: string | null;
+  diff: {
+    hasPriceChanges: boolean;
+    totalOldSubtotal: string;
+    totalNewSubtotal: string;
+    totalVariance: string;
+    linesDiff: Array<{
+      inventoryItemId: string;
+      name: string;
+      quantity: string;
+      oldUnitPrice: string;
+      newUnitPrice: string;
+      priceDiff: string;
+      oldLineTotal: string;
+      newLineTotal: string;
+      percentChange: string;
+      oldPriceListCode: string | null;
+      newPriceListCode: string | null;
+      newSnapshot: any | null;
+      status: 'RESOLVED' | 'UNRESOLVED' | 'CONFLICT';
+    }>;
+  };
 }
 
 interface POSCartState {
@@ -34,6 +71,7 @@ interface POSCartState {
   items: POSCartItem[];
   overrideReason: string;
   approvedByEmployeeId: string;
+  pendingCustomerChange: PendingCustomerChangeState | null;
 
   setTerminalSession: (params: {
     terminalId: string | null;
@@ -47,19 +85,44 @@ interface POSCartState {
     availableStoreCredit?: string;
     applyGroupDiscountToCart?: boolean;
   }) => void;
+  setPendingCustomerChange: (pending: PendingCustomerChangeState | null) => void;
+  applyPendingCustomerChange: () => void;
+  revertPendingCustomerChange: () => void;
   addItem: (item: {
     inventoryItemId: string;
+    productId?: string;
+    productVariantId?: string | null;
     sku: string;
     name: string;
     unitOfMeasureId: string;
     unitSymbol: string;
     unitPrice: string;
+    basePrice?: string;
     availableStock: string;
     taxRatePercent?: string;
+    priceListId?: string | null;
+    priceListVersionId?: string | null;
+    priceListCode?: string | null;
+    priceListName?: string | null;
+    priceSource?: 'VARIANT' | 'PRODUCT_FALLBACK' | 'DEFAULT_PRICE_LIST' | 'MANUAL_OVERRIDE';
+    pricingSnapshot?: any | null;
   }) => void;
   updateItemQuantity: (inventoryItemId: string, quantity: string) => void;
   updateItemDiscount: (inventoryItemId: string, discountAmount: string) => void;
   updateItemPrice: (inventoryItemId: string, unitPrice: string) => void;
+  updateItemPriceOverride: (
+    inventoryItemId: string,
+    unitPrice: string,
+    reason: string,
+    approvedByUserId?: string
+  ) => void;
+  setCartItemSnapshot: (
+    inventoryItemId: string,
+    snapshot: any,
+    priceListCode?: string,
+    priceListName?: string,
+    priceSource?: any
+  ) => void;
   removeItem: (inventoryItemId: string) => void;
   setOverrideApproval: (reason: string, approvedByEmployeeId: string) => void;
   clearCart: () => void;
@@ -104,6 +167,7 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
   items: [],
   overrideReason: '',
   approvedByEmployeeId: '',
+  pendingCustomerChange: null,
 
   setTerminalSession: ({ terminalId, sessionId, warehouseId }) =>
     set({
@@ -111,6 +175,39 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
       selectedSessionId: sessionId,
       selectedWarehouseId: warehouseId,
     }),
+
+  setPendingCustomerChange: (pending) => set({ pendingCustomerChange: pending }),
+
+  applyPendingCustomerChange: () =>
+    set((state) => {
+      if (!state.pendingCustomerChange) return {}
+
+      const diffMap = new Map(
+        state.pendingCustomerChange.diff.linesDiff.map((l) => [l.inventoryItemId, l])
+      )
+
+      const updatedItems = state.items.map((item) => {
+        if (item.isManualPriceOverride) return item
+        const diffLine = diffMap.get(item.inventoryItemId)
+        if (!diffLine || diffLine.status !== 'RESOLVED') return item
+
+        return recalcItem({
+          ...item,
+          unitPrice: diffLine.newUnitPrice,
+          priceListCode: diffLine.newPriceListCode,
+          pricingSnapshot: diffLine.newSnapshot,
+        })
+      })
+
+      return {
+        customerId: state.pendingCustomerChange.customerId,
+        customerName: state.pendingCustomerChange.customerName,
+        items: updatedItems,
+        pendingCustomerChange: null,
+      }
+    }),
+
+  revertPendingCustomerChange: () => set({ pendingCustomerChange: null }),
 
   setCustomer: ({
     customerId,
@@ -169,18 +266,27 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
       const disc = gross.times(pct).dividedBy(100).toFixed(4);
       const newItem = recalcItem({
         inventoryItemId: input.inventoryItemId,
+        productId: input.productId,
+        productVariantId: input.productVariantId,
         sku: input.sku,
         name: input.name,
         unitOfMeasureId: input.unitOfMeasureId,
         unitSymbol: input.unitSymbol,
         quantity: '1.0000',
         unitPrice: input.unitPrice,
+        basePrice: input.basePrice,
         discountAmount: disc,
         taxRatePercent: input.taxRatePercent || '0.00',
         taxAmount: '0.0000',
         lineTotal: input.unitPrice,
         availableStock: input.availableStock,
         isManualPriceOverride: false,
+        priceListId: input.priceListId,
+        priceListVersionId: input.priceListVersionId,
+        priceListCode: input.priceListCode,
+        priceListName: input.priceListName,
+        priceSource: input.priceSource,
+        pricingSnapshot: input.pricingSnapshot,
       });
 
       return { items: [...state.items, newItem] };
@@ -213,6 +319,37 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
       ),
     })),
 
+  updateItemPriceOverride: (inventoryItemId, unitPrice, reason, approvedByUserId) =>
+    set((state) => ({
+      items: state.items.map((item) =>
+        item.inventoryItemId === inventoryItemId
+          ? recalcItem({
+              ...item,
+              unitPrice,
+              isManualPriceOverride: true,
+              manualPriceReason: reason,
+              approvedByUserId: approvedByUserId ?? null,
+              priceSource: 'MANUAL_OVERRIDE',
+            })
+          : item
+      ),
+    })),
+
+  setCartItemSnapshot: (inventoryItemId, snapshot, priceListCode, priceListName, priceSource) =>
+    set((state) => ({
+      items: state.items.map((item) =>
+        item.inventoryItemId === inventoryItemId
+          ? {
+              ...item,
+              pricingSnapshot: snapshot,
+              priceListCode: priceListCode ?? item.priceListCode,
+              priceListName: priceListName ?? item.priceListName,
+              priceSource: priceSource ?? item.priceSource,
+            }
+          : item
+      ),
+    })),
+
   removeItem: (inventoryItemId) =>
     set((state) => ({
       items: state.items.filter((i) => i.inventoryItemId !== inventoryItemId),
@@ -230,6 +367,7 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
       availableStoreCredit: '0.0000',
       overrideReason: '',
       approvedByEmployeeId: '',
+      pendingCustomerChange: null,
     }),
 
   getTotals: () => {

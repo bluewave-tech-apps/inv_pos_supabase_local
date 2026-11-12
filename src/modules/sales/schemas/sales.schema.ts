@@ -12,6 +12,13 @@ export const SalesOrderLineInputSchema = z.object({
   unitPrice: z.string().refine((val) => Number(val) >= 0, 'Price cannot be negative'),
   discountPercent: z.string().default('0.00'),
   taxRate: z.string().default('0.00'),
+  priceListId: z.string().optional().nullable(),
+  priceListVersionId: z.string().optional().nullable(),
+  basePrice: z.string().optional().nullable(),
+  priceSource: z.string().optional().nullable(),
+  pricingSnapshot: z.any().optional().nullable(),
+  manualPriceReason: z.string().optional().nullable(),
+  approvedByUserId: z.string().optional().nullable(),
 });
 
 export const CreateSalesOrderRequestSchema = z.object({
@@ -43,6 +50,13 @@ export const FulfillSalesOrderRequestSchema = z.object({
         fulfillQuantity: z.string().refine((val) => Number(val) > 0, 'Quantity must be positive'),
         locationId: z.string().optional().nullable(),
         batchId: z.string().optional().nullable(),
+        priceListId: z.string().optional().nullable(),
+        priceListVersionId: z.string().optional().nullable(),
+        basePrice: z.string().optional().nullable(),
+        priceSource: z.string().optional().nullable(),
+        pricingSnapshot: z.any().optional().nullable(),
+        manualPriceReason: z.string().optional().nullable(),
+        approvedByUserId: z.string().optional().nullable(),
       })
     )
     .min(1, 'At least one fulfillment line is required'),
@@ -71,6 +85,13 @@ export const CreateSalesInvoiceRequestSchema = z.object({
         taxAmount: z.string().default('0.0000'),
         locationId: z.string().optional().nullable(),
         batchId: z.string().optional().nullable(),
+        priceListId: z.string().optional().nullable(),
+        priceListVersionId: z.string().optional().nullable(),
+        basePrice: z.string().optional().nullable(),
+        priceSource: z.string().optional().nullable(),
+        pricingSnapshot: z.any().optional().nullable(),
+        manualPriceReason: z.string().optional().nullable(),
+        approvedByUserId: z.string().optional().nullable(),
       })
     )
     .min(1, 'Invoice must contain at least one line item'),
