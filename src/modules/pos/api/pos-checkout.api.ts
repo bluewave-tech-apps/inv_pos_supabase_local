@@ -235,4 +235,82 @@ export const validatePosCheckoutPricingServerFn = createServerFn({ method: 'POST
     };
   });
 
+export const previewPOSPromotionsServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) =>
+    z
+      .object({
+        companyId: z.string().optional(),
+        branchId: z.string().default('1'),
+        storeId: z.string().optional().nullable(),
+        warehouseId: z.string().optional().nullable(),
+        posTerminalId: z.string().optional().nullable(),
+        customerId: z.string().optional().nullable(),
+        couponCodes: z.array(z.string()).default([]),
+        lines: z.array(
+          z.object({
+            lineId: z.string(),
+            inventoryItemId: z.string(),
+            productId: z.string().optional().nullable(),
+            variantId: z.string().optional().nullable(),
+            categoryId: z.string().optional().nullable(),
+            brandId: z.string().optional().nullable(),
+            quantity: z.union([z.string(), z.number()]),
+            unitPrice: z.union([z.string(), z.number()]),
+          })
+        ),
+      })
+      .parse(data)
+  )
+  .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
+    const { posPromotionService } = await import('../services/pos-promotion.service');
+    return await posPromotionService.previewCartPromotions({
+      ...data,
+      companyId: data.companyId || ctx.companyId.toString(),
+    });
+  });
+
+export const validatePOSCouponServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) =>
+    z
+      .object({
+        companyId: z.string().optional(),
+        code: z.string().min(1),
+        customerId: z.string().optional().nullable(),
+        branchId: z.string().optional().nullable(),
+      })
+      .parse(data)
+  )
+  .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
+    const { posPromotionService } = await import('../services/pos-promotion.service');
+    return await posPromotionService.validateCouponForPos({
+      ...data,
+      companyId: data.companyId || ctx.companyId.toString(),
+    });
+  });
+
+export const authorizePOSManualDiscountServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) =>
+    z
+      .object({
+        companyId: z.string().optional(),
+        branchId: z.string().default('1'),
+        approvedByEmployeeId: z.string().optional().nullable(),
+        cartSubtotal: z.union([z.string(), z.number()]),
+        manualDiscountAmount: z.union([z.string(), z.number()]),
+        appliedPromotionsCount: z.number().int().default(0),
+      })
+      .parse(data)
+  )
+  .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
+    const { posPromotionService } = await import('../services/pos-promotion.service');
+    return await posPromotionService.authorizeManualDiscount({
+      ...data,
+      companyId: data.companyId || ctx.companyId.toString(),
+      cashierEmployeeId: ctx.employeeId?.toString() ?? null,
+    });
+  });
+
 

@@ -28,6 +28,7 @@ interface ReturnItemWizardProps {
       returnedQuantity: string;
       returnableQuantity: string;
       unitPrice: string;
+      isGiftLine?: boolean;
     }>;
   };
   isSubmitting: boolean;
@@ -149,7 +150,14 @@ export function ReturnItemWizard({
                 className="p-3 rounded-lg border bg-muted/20 grid grid-cols-12 gap-3 items-end"
               >
                 <div className="col-span-3">
-                  <div className="font-medium text-xs">{line.itemName}</div>
+                  <div className="font-medium text-xs flex items-center gap-1.5">
+                    <span>{line.itemName}</span>
+                    {line.isGiftLine && (
+                      <Badge variant="secondary" className="text-[9px] py-0 px-1">
+                        FREE GIFT
+                      </Badge>
+                    )}
+                  </div>
                   <div className="text-[11px] font-mono text-muted-foreground">
                     {line.itemSku} • Sold: {Number(line.quantity).toFixed(0)} | Returnable:{' '}
                     <strong>{maxReturnable.toFixed(0)}</strong>

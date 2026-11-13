@@ -30,6 +30,11 @@ export const CreateSalesOrderRequestSchema = z.object({
   currencyId: z.number().int().optional(),
   exchangeRate: z.string().default('1.000000'),
   lines: z.array(SalesOrderLineInputSchema).min(1, 'Order must contain at least one line'),
+  couponCodes: z.array(z.string()).default([]),
+  applyPromotions: z.boolean().default(true),
+  channel: z
+    .enum(['POS', 'ONLINE_STORE', 'MOBILE_APP', 'DIRECT_SALES', 'B2B_WHOLESALE'])
+    .default('B2B_WHOLESALE'),
   notes: z.string().optional().nullable(),
 });
 
@@ -96,12 +101,17 @@ export const CreateSalesInvoiceRequestSchema = z.object({
     )
     .min(1, 'Invoice must contain at least one line item'),
   notes: z.string().optional().nullable(),
+  couponCodes: z.array(z.string()).default([]),
+  applyPromotions: z.boolean().default(true),
+  channel: z
+    .enum(['POS', 'ONLINE_STORE', 'MOBILE_APP', 'DIRECT_SALES', 'B2B_WHOLESALE'])
+    .default('B2B_WHOLESALE'),
   idempotencyKey: z.string().min(1, 'Idempotency key is required'),
 });
 
-export type SalesOrderLineInput = z.infer<typeof SalesOrderLineInputSchema>;
-export type CreateSalesOrderRequest = z.infer<typeof CreateSalesOrderRequestSchema>;
-export type ConfirmSalesOrderRequest = z.infer<typeof ConfirmSalesOrderRequestSchema>;
-export type FulfillSalesOrderRequest = z.infer<typeof FulfillSalesOrderRequestSchema>;
-export type CreateSalesInvoiceRequest = z.infer<typeof CreateSalesInvoiceRequestSchema>;
+export type SalesOrderLineInput = z.input<typeof SalesOrderLineInputSchema>;
+export type CreateSalesOrderRequest = z.input<typeof CreateSalesOrderRequestSchema>;
+export type ConfirmSalesOrderRequest = z.input<typeof ConfirmSalesOrderRequestSchema>;
+export type FulfillSalesOrderRequest = z.input<typeof FulfillSalesOrderRequestSchema>;
+export type CreateSalesInvoiceRequest = z.input<typeof CreateSalesInvoiceRequestSchema>;
 

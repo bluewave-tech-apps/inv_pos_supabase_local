@@ -197,6 +197,18 @@ model Company {
   priceLists                PriceList[]
   priceListAssignments     PriceListAssignment[]
   pricingSetting            PricingSetting?
+  promotions                Promotion[]
+  promotionVersions         PromotionVersion[]
+  couponCampaigns           CouponCampaign[]
+  coupons                   Coupon[]
+  couponReservations        CouponReservation[]
+  couponRedemptions         CouponRedemption[]
+  promotionApplications     PromotionApplication[]
+  promotionUsages           PromotionUsage[]
+  promotionReturnAdjustments PromotionReturnAdjustment[]
+  promotionSetting          PromotionSetting?
+  promotionAuditLogs        PromotionAuditLog[]
+  promotionCalculationLogs  PromotionCalculationLog[]
 
   @@index([countryId])
   @@index([defaultCurrencyId])
@@ -250,6 +262,10 @@ model Branch {
   salesReturns        SalesReturn[]
   purchaseReturns     PurchaseReturn[]
   paymentTransactions PaymentTransaction[]
+  promotionScopes     PromotionScope[]
+  couponRedemptions   CouponRedemption[]
+  promotionApplications PromotionApplication[]
+  promotionCalculationLogs PromotionCalculationLog[]
 
   @@unique([companyId, branchCode])
   @@index([parentBranchId])
@@ -377,6 +393,8 @@ model Warehouse {
   transitWarehouseSettings    InventoryTransferSetting[]      @relation("TransitWarehouseSettings")
   originTransfers             InventoryTransfer[]             @relation("TransferSourceWarehouse")
   destinationTransfers        InventoryTransfer[]             @relation("TransferDestinationWarehouse")
+  promotionScopes             PromotionScope[]
+  promotionRewardsGift        PromotionReward[]               @relation("RewardGiftWarehouse")
 
   @@unique([branchId, warehouseCode])
   @@index([isCentral])
@@ -579,6 +597,7 @@ model Currency {
   salesInvoices            SalesInvoice[]
   paymentTransactions      PaymentTransaction[]
   priceListVersions        PriceListVersion[]
+  promotions               Promotion[]
 
   @@map("currencies")
 }
@@ -834,6 +853,22 @@ model Employee {
   priceVersionsPublished           PriceListVersion[]               @relation("PriceVersionPublishedBy")
   priceAssignmentsCreated          PriceListAssignment[]            @relation("PriceAssignmentCreatedBy")
   priceHistoryActions              PriceListVersionHistory[]        @relation("PriceHistoryActor")
+  promotionsCreated                Promotion[]                      @relation("PromotionCreatedBy")
+  promotionsUpdated                Promotion[]                      @relation("PromotionUpdatedBy")
+  promotionVersionsCreated         PromotionVersion[]               @relation("PromotionVersionCreatedBy")
+  promotionVersionsSubmitted       PromotionVersion[]               @relation("PromotionVersionSubmittedBy")
+  promotionVersionsApproved        PromotionVersion[]               @relation("PromotionVersionApprovedBy")
+  promotionVersionsRejected        PromotionVersion[]               @relation("PromotionVersionRejectedBy")
+  promotionVersionsPublished       PromotionVersion[]               @relation("PromotionVersionPublishedBy")
+  couponCampaignsCreated           CouponCampaign[]                 @relation("CouponCampaignCreatedBy")
+  couponsDisabled                  Coupon[]                         @relation("CouponDisabledBy")
+  couponAssignmentsCreated         CouponAssignment[]               @relation("CouponAssignedBy")
+  couponRedemptionsCashier         CouponRedemption[]               @relation("CouponRedemptionCashier")
+  promotionApplicationsCashier     PromotionApplication[]           @relation("PromotionAppCashier")
+  promotionApplicationsApprover    PromotionApplication[]           @relation("PromotionAppApprover")
+  promotionReturnAdjustmentsActor  PromotionReturnAdjustment[]      @relation("PromotionReturnProcessedBy")
+  promotionSettingsUpdated         PromotionSetting[]               @relation("PromotionSettingUpdatedBy")
+  promotionAuditLogsActor          PromotionAuditLog[]              @relation("PromotionAuditActor")
 
   @@index([status, primaryBranchId])
   @@map("employees")
@@ -1123,6 +1158,7 @@ model Store {
   events            CalendarEvent[]
   posTerminals      PosTerminal[]
   salesInvoices     SalesInvoice[]
+  promotionScopes   PromotionScope[]
 
   @@unique([branchId, storeCode])
   @@index([branchId])
@@ -1266,6 +1302,8 @@ model ProductCategory {
   parentCategory ProductCategory?  @relation("CategoryHierarchy", fields: [parentCategoryId], references: [id], onDelete: Restrict)
   subcategories  ProductCategory[] @relation("CategoryHierarchy")
   products       Product[]
+  promotionConditions PromotionCondition[]
+  promotionRewards    PromotionReward[]
 
   @@unique([companyId, code])
   @@index([companyId, parentCategoryId])
@@ -1289,6 +1327,8 @@ model Brand {
 
   company  Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
   products Product[]
+  promotionConditions PromotionCondition[]
+  promotionRewards    PromotionReward[]
 
   @@unique([companyId, code])
   @@index([companyId, isActive])
@@ -1349,6 +1389,9 @@ model Product {
   reversalLines        PurchaseReceiptReversalLine[]
   priceVariances       PurchasePriceVariance[]
   priceListItems       PriceListItem[]
+  promotionConditions  PromotionCondition[]
+  promotionRewards     PromotionReward[]         @relation("RewardTargetProduct")
+  promotionGiftRewards PromotionReward[]         @relation("RewardGiftProduct")
 
   @@unique([companyId, productCode])
   @@unique([companyId, primarySku])
@@ -1393,6 +1436,9 @@ model ProductVariant {
   priceVariances  PurchasePriceVariance[]
   transferItems   InventoryTransferItem[]
   priceListItems  PriceListItem[]
+  promotionConditions PromotionCondition[]
+  promotionRewards    PromotionReward[]      @relation("RewardTargetVariant")
+  promotionGiftRewards PromotionReward[]     @relation("RewardGiftVariant")
 
   @@unique([companyId, variantCode])
   @@unique([companyId, sku])
@@ -1798,6 +1844,9 @@ model InventoryItem {
   transferPickingItems InventoryTransferPickingItem[]
   transferDispatchItems InventoryTransferDispatchItem[]
   transferReceiptItems InventoryTransferReceiptItem[]
+  promotionConditions PromotionCondition[]
+  promotionRewardsGift PromotionReward[]             @relation("RewardGiftInventoryItem")
+  promotionApplicationLines PromotionApplicationLine[]
 
   @@unique([companyId, productVariantId])
   @@unique([companyId, inventoryCode])
@@ -3284,6 +3333,7 @@ model CustomerGroup {
 
   company   Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
   customers Customer[]
+  promotionScopes PromotionScope[]
 
   @@unique([companyId, code])
   @@index([companyId, isActive])
@@ -3314,6 +3364,13 @@ model Customer {
   salesInvoices       SalesInvoice[]
   salesReturns        SalesReturn[]
   paymentTransactions PaymentTransaction[]
+  promotionScopes     PromotionScope[]
+  couponsAssigned     Coupon[]               @relation("CouponAssignedCustomer")
+  couponAssignments   CouponAssignment[]
+  couponReservations  CouponReservation[]
+  couponRedemptions   CouponRedemption[]
+  promotionApplications PromotionApplication[]
+  promotionUsages     PromotionUsage[]
 
   @@unique([companyId, customerCode])
   @@index([companyId, isActive])
@@ -3364,6 +3421,9 @@ model PosTerminal {
   sessions          PosSession[]
   salesInvoices     SalesInvoice[]
   documentSequences DocumentSequence[]
+  promotionScopes   PromotionScope[]
+  couponRedemptions CouponRedemption[]
+  promotionApplications PromotionApplication[]
 
   @@unique([storeId, terminalCode])
   @@index([companyId, branchId, isActive])
@@ -3434,6 +3494,11 @@ model SalesOrder {
   exchangeRate        Decimal          @default(1.000000) @map("exchange_rate") @db.Decimal(18, 6)
   subtotal            Decimal          @db.Decimal(18, 4)
   discountTotal       Decimal          @default(0.0000) @map("discount_total") @db.Decimal(18, 4)
+  promotionDiscountTotal Decimal       @default(0.0000) @map("promotion_discount_total") @db.Decimal(18, 4)
+  couponDiscountTotal    Decimal       @default(0.0000) @map("coupon_discount_total") @db.Decimal(18, 4)
+  manualDiscountTotal    Decimal       @default(0.0000) @map("manual_discount_total") @db.Decimal(18, 4)
+  promotionFallbackUsed  Boolean       @default(false) @map("promotion_fallback_used")
+  salesChannel        String           @default("DIRECT_SALES") @map("sales_channel") @db.VarChar(30)
   taxTotal            Decimal          @default(0.0000) @map("tax_total") @db.Decimal(18, 4)
   grandTotal          Decimal          @map("grand_total") @db.Decimal(18, 4)
   notes               String?          @db.Text
@@ -3448,6 +3513,9 @@ model SalesOrder {
   createdByEmployee Employee         @relation("SalesOrderCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: Restrict)
   lines             SalesOrderLine[]
   salesInvoices     SalesInvoice[]
+  promotionApplications PromotionApplication[]
+  couponRedemptions     CouponRedemption[]
+  couponReservations    CouponReservation[]
 
   @@unique([companyId, orderNumber])
   @@index([companyId, branchId, status])
@@ -3474,6 +3542,11 @@ model SalesOrderLine {
   originalUnitPrice   Decimal?                @map("original_unit_price") @db.Decimal(18, 4)
   pricingResolvedAt   DateTime?               @map("pricing_resolved_at") @db.Timestamptz(6)
   pricingSnapshot     Json?                   @map("pricing_snapshot")
+  isGiftLine               Boolean            @default(false) @map("is_gift_line")
+  sourcePromotionId        BigInt?            @map("source_promotion_id")
+  sourcePromotionVersionId BigInt?            @map("source_promotion_version_id")
+  promotionDiscountAmount  Decimal            @default(0.0000) @map("promotion_discount_amount") @db.Decimal(18, 4)
+  manualDiscountAmount     Decimal            @default(0.0000) @map("manual_discount_amount") @db.Decimal(18, 4)
 
   salesOrder    SalesOrder    @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
   inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
@@ -3482,6 +3555,9 @@ model SalesOrderLine {
   priceListVersion    PriceListVersion?       @relation(fields: [priceListVersionId], references: [id], onDelete: Restrict)
   priceListItem       PriceListItem?          @relation(fields: [priceListItemId], references: [id], onDelete: Restrict)
   quantityTier        PriceListQuantityTier?  @relation(fields: [quantityTierId], references: [id], onDelete: SetNull)
+  sourcePromotion         Promotion?          @relation("SalesOrderLineSourcePromo", fields: [sourcePromotionId], references: [id], onDelete: SetNull)
+  sourcePromotionVersion  PromotionVersion?   @relation("SalesOrderLineSourcePromoVersion", fields: [sourcePromotionVersionId], references: [id], onDelete: SetNull)
+  promotionApplicationLines PromotionApplicationLine[]
 
   @@index([salesOrderId])
   @@index([inventoryItemId, warehouseId])
@@ -3506,6 +3582,11 @@ model SalesInvoice {
   exchangeRate           Decimal              @default(1.000000) @map("exchange_rate") @db.Decimal(18, 6)
   subtotal               Decimal              @db.Decimal(18, 4)
   discountAmount         Decimal              @default(0.0000) @map("discount_amount") @db.Decimal(18, 4)
+  promotionDiscountTotal Decimal              @default(0.0000) @map("promotion_discount_total") @db.Decimal(18, 4)
+  couponDiscountTotal    Decimal              @default(0.0000) @map("coupon_discount_total") @db.Decimal(18, 4)
+  manualDiscountTotal    Decimal              @default(0.0000) @map("manual_discount_total") @db.Decimal(18, 4)
+  promotionFallbackUsed  Boolean              @default(false) @map("promotion_fallback_used")
+  salesChannel           String               @default("POS") @map("sales_channel") @db.VarChar(30)
   taxAmount              Decimal              @default(0.0000) @map("tax_amount") @db.Decimal(18, 4)
   grandTotal             Decimal              @map("grand_total") @db.Decimal(18, 4)
   paidAmount             Decimal              @default(0.0000) @map("paid_amount") @db.Decimal(18, 4)
@@ -3533,6 +3614,9 @@ model SalesInvoice {
   returns              SalesReturn[]
   paymentAllocations   PaymentAllocation[]
   replacementExchange  SalesExchange?        @relation("ReplacementInvoiceExchange")
+  promotionApplications PromotionApplication[]
+  couponRedemptions     CouponRedemption[]
+  couponReservations    CouponReservation[]
 
   @@unique([companyId, invoiceNumber])
   @@index([companyId, branchId, invoiceDate])
@@ -3563,6 +3647,11 @@ model SalesInvoiceLine {
   originalUnitPrice   Decimal?                @map("original_unit_price") @db.Decimal(18, 4)
   pricingResolvedAt   DateTime?               @map("pricing_resolved_at") @db.Timestamptz(6)
   pricingSnapshot     Json?                   @map("pricing_snapshot")
+  isGiftLine               Boolean            @default(false) @map("is_gift_line")
+  sourcePromotionId        BigInt?            @map("source_promotion_id")
+  sourcePromotionVersionId BigInt?            @map("source_promotion_version_id")
+  promotionDiscountAmount  Decimal            @default(0.0000) @map("promotion_discount_amount") @db.Decimal(18, 4)
+  manualDiscountAmount     Decimal            @default(0.0000) @map("manual_discount_amount") @db.Decimal(18, 4)
 
   salesInvoice    SalesInvoice       @relation(fields: [salesInvoiceId], references: [id], onDelete: Cascade)
   inventoryItem   InventoryItem      @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
@@ -3575,6 +3664,9 @@ model SalesInvoiceLine {
   priceListVersion    PriceListVersion?       @relation(fields: [priceListVersionId], references: [id], onDelete: Restrict)
   priceListItem       PriceListItem?          @relation(fields: [priceListItemId], references: [id], onDelete: Restrict)
   quantityTier        PriceListQuantityTier?  @relation(fields: [quantityTierId], references: [id], onDelete: SetNull)
+  sourcePromotion         Promotion?          @relation("SalesInvoiceLineSourcePromo", fields: [sourcePromotionId], references: [id], onDelete: SetNull)
+  sourcePromotionVersion  PromotionVersion?   @relation("SalesInvoiceLineSourcePromoVersion", fields: [sourcePromotionVersionId], references: [id], onDelete: SetNull)
+  promotionApplicationLines PromotionApplicationLine[]
 
   @@index([salesInvoiceId])
   @@index([inventoryItemId, warehouseId])
@@ -3591,6 +3683,8 @@ model SalesReturn {
   returnDate             DateTime          @map("return_date") @db.Date
   status                 SalesReturnStatus @default(DRAFT)
   totalRefundAmount      Decimal           @map("total_refund_amount") @db.Decimal(18, 4)
+  promotionClawbackTotal Decimal           @default(0.0000) @map("promotion_clawback_total") @db.Decimal(18, 4)
+  giftDeductionTotal     Decimal           @default(0.0000) @map("gift_deduction_total") @db.Decimal(18, 4)
   isRefunded             Boolean           @default(false) @map("is_refunded")
   idempotencyKey         String?           @unique @map("idempotency_key") @db.VarChar(128)
   inventoryTransactionId BigInt?           @unique @map("inventory_transaction_id")
@@ -3612,6 +3706,7 @@ model SalesReturn {
   inspections          SalesReturnInspection[]
   exchange             SalesExchange?
   refundTransactions   RefundTransaction[]
+  promotionReturnAdjustments PromotionReturnAdjustment[]
 
   @@unique([companyId, returnNumber])
   @@index([companyId, branchId, status])
@@ -3632,6 +3727,10 @@ model SalesReturnLine {
   originalUnitPrice      Decimal                @map("original_unit_price") @db.Decimal(18, 4)
   refundTaxAmount        Decimal                @map("refund_tax_amount") @db.Decimal(18, 4)
   refundLineTotal        Decimal                @map("refund_line_total") @db.Decimal(18, 4)
+  isGiftLine             Boolean                @default(false) @map("is_gift_line")
+  originalPromotionDiscount Decimal             @default(0.0000) @map("original_promotion_discount") @db.Decimal(18, 4)
+  promotionClawbackAmount   Decimal             @default(0.0000) @map("promotion_clawback_amount") @db.Decimal(18, 4)
+  giftDeductionAmount       Decimal             @default(0.0000) @map("gift_deduction_amount") @db.Decimal(18, 4)
   reasonNotes            String?                @map("reason_notes") @db.Text
 
   salesReturn          SalesReturn             @relation(fields: [salesReturnId], references: [id], onDelete: Cascade)
@@ -4264,6 +4363,8 @@ model PriceList {
   salesOrderLines     SalesOrderLine[]
   salesInvoiceLines   SalesInvoiceLine[]
   designatedAsDefaultInSettings PricingSetting[] @relation("DefaultPriceList")
+  promotionConditions PromotionCondition[]
+  promotionScopes     PromotionScope[]
 
   @@unique([companyId, code], map: "uq_price_lists_company_code")
   @@index([companyId, status])
@@ -4415,4 +4516,768 @@ model PricingSetting {
 
   @@map("pricing_settings")
 }
+
+// =============================================================================
+// PHASE N: PROMOTION & COUPON ENGINE (Feature 013)
+// =============================================================================
+
+enum PromotionType {
+  PERCENTAGE_DISCOUNT
+  FIXED_DISCOUNT
+  BUY_X_GET_Y
+  BUY_X_GET_DISCOUNT
+  BUNDLE_DEAL
+  SPEND_X_GET_DISCOUNT
+  VOLUME_TIER_DISCOUNT
+  FREE_GIFT
+  COUPON_BASED
+}
+
+enum PromotionStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  SCHEDULED
+  ACTIVE
+  PAUSED
+  EXPIRED
+  ARCHIVED
+}
+
+enum PromotionApprovalStatus {
+  NOT_SUBMITTED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum PromotionDiscountAllocationType {
+  PER_LINE
+  PROPORTIONAL_INVOICE
+  HIGHEST_PRICE_ITEM
+  LOWEST_PRICE_ITEM
+}
+
+enum PromotionReturnPolicy {
+  RETURN_ALL
+  RECALCULATE_ELIGIBILITY
+  KEEP_GIFT
+  DEDUCT_GIFT_VALUE
+}
+
+enum LogicalOperator {
+  AND
+  OR
+}
+
+enum PromotionConditionType {
+  PRODUCT
+  VARIANT
+  CATEGORY
+  BRAND
+  CART_SUBTOTAL
+  MIN_QUANTITY
+  CUSTOMER
+  CUSTOMER_GROUP
+  BRANCH
+  CHANNEL
+  DAY_TIME
+  PRICE_LIST
+}
+
+enum ConditionOperator {
+  EQUALS
+  NOT_EQUALS
+  IN
+  NOT_IN
+  GREATER_THAN
+  GREATER_THAN_OR_EQUAL
+  LESS_THAN
+  LESS_THAN_OR_EQUAL
+  BETWEEN
+}
+
+enum PromotionRewardType {
+  PERCENTAGE
+  FIXED_AMOUNT
+  FIXED_UNIT_PRICE
+  FREE_QUANTITY
+  FREE_GIFT_ITEM
+  BUY_X_GET_Y_FREE
+  BUY_X_GET_PERCENT_OFF
+  VOLUME_TIER
+}
+
+enum PromotionRewardTargetType {
+  ENTIRE_CART
+  SPECIFIC_PRODUCTS
+  SPECIFIC_CATEGORIES
+  SPECIFIC_BRANDS
+  CHEAPEST_ITEM
+  MOST_EXPENSIVE_ITEM
+  MATCHING_CONDITION_ITEMS
+}
+
+enum PromotionScopeType {
+  ALL_BRANCHES
+  BRANCH
+  STORE
+  WAREHOUSE
+  POS_TERMINAL
+  CUSTOMER_GROUP
+  CUSTOMER
+  PRICE_LIST
+}
+
+enum PromotionChannelType {
+  POS
+  ONLINE_STORE
+  MOBILE_APP
+  DIRECT_SALES
+  B2B_WHOLESALE
+  ALL
+}
+
+enum CouponCampaignType {
+  SINGLE_SHARED_CODE
+  UNIQUE_BULK_CODES
+  CUSTOMER_SPECIFIC
+  POS_INSTANT_COUPON
+}
+
+enum CouponStatus {
+  CREATED
+  ASSIGNED
+  RESERVED
+  REDEEMED
+  PARTIALLY_REDEEMED
+  EXPIRED
+  CANCELLED
+  DISABLED
+}
+
+enum CouponReservationStatus {
+  ACTIVE
+  CONSUMED
+  RELEASED
+  EXPIRED
+}
+
+enum GiftOutOfStockBehavior {
+  SKIP_GIFT
+  BLOCK_PROMOTION
+  SUBSTITUTE
+  ASK_CASHIER
+}
+
+enum FallbackCalculationBehavior {
+  BLOCK_PROMOTION
+  USE_LAST_SYNCED_SNAPSHOT
+  ALLOW_MANUAL_SUPERVISOR
+}
+
+enum CalculationResultStatus {
+  SUCCESS
+  NO_PROMOTIONS_MATCHED
+  COUPON_INVALID
+  OUT_OF_STOCK_GIFT
+  FALLBACK_APPLIED
+  ERROR
+}
+
+model Promotion {
+  id                     BigInt                  @id @default(autoincrement())
+  companyId              BigInt                  @map("company_id")
+  code                   String                  @db.VarChar(64)
+  name                   String                  @db.VarChar(200)
+  description            String?                 @db.Text
+  promotionType          PromotionType           @map("promotion_type")
+  status                 PromotionStatus         @default(DRAFT)
+  approvalStatus         PromotionApprovalStatus @default(NOT_SUBMITTED) @map("approval_status")
+  currentVersionNumber   Int                     @default(1) @map("current_version_number")
+  activeVersionId        BigInt?                 @map("active_version_id")
+  priority               Int                     @default(100)
+  stackingGroup          String?                 @map("stacking_group") @db.VarChar(64)
+  isStackable            Boolean                 @default(false) @map("is_stackable")
+  isExclusive            Boolean                 @default(false) @map("is_exclusive")
+  validFrom              DateTime                @map("valid_from") @db.Timestamptz(6)
+  validTo                DateTime                @map("valid_to") @db.Timestamptz(6)
+  timezone               String                  @default("UTC") @db.VarChar(64)
+  currencyId             Int?                    @map("currency_id") @db.SmallInt
+  maxTotalUses           Int?                    @map("max_total_uses")
+  maxUsesPerCustomer     Int?                    @map("max_uses_per_customer")
+  maxTotalDiscountBudget Decimal?                @map("max_total_discount_budget") @db.Decimal(18, 4)
+  currentTotalUses       Int                     @default(0) @map("current_total_uses")
+  currentDiscountSpent   Decimal                 @default(0.0000) @map("current_discount_spent") @db.Decimal(18, 4)
+  returnPolicy           PromotionReturnPolicy   @default(RECALCULATE_ELIGIBILITY) @map("return_policy")
+  createdByEmployeeId    BigInt?                 @map("created_by_employee_id")
+  updatedByEmployeeId    BigInt?                 @map("updated_by_employee_id")
+  deletedAt              DateTime?               @map("deleted_at") @db.Timestamptz(6)
+  createdAt              DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company            Company                   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  currency           Currency?                 @relation(fields: [currencyId], references: [id], onDelete: SetNull)
+  createdByEmployee  Employee?                 @relation("PromotionCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  updatedByEmployee  Employee?                 @relation("PromotionUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+  versions           PromotionVersion[]
+  exclusions         PromotionExclusion[]      @relation("PromotionExclusionsPrimary")
+  excludedBy         PromotionExclusion[]      @relation("PromotionExclusionsExcluded")
+  stackingRules      PromotionStackingRule[]   @relation("PromotionStackingPrimary")
+  compatibleWith     PromotionStackingRule[]   @relation("PromotionStackingCompatible")
+  couponCampaigns    CouponCampaign[]
+  couponRedemptions  CouponRedemption[]
+  applications       PromotionApplication[]
+  usages             PromotionUsage[]
+  returnAdjustments  PromotionReturnAdjustment[]
+  auditLogs          PromotionAuditLog[]
+  salesOrderLines    SalesOrderLine[]          @relation("SalesOrderLineSourcePromo")
+  salesInvoiceLines  SalesInvoiceLine[]        @relation("SalesInvoiceLineSourcePromo")
+
+  @@unique([companyId, code])
+  @@index([companyId, status, validFrom, validTo])
+  @@index([companyId, priority])
+  @@map("promotions")
+}
+
+model PromotionVersion {
+  id                  BigInt                          @id @default(autoincrement())
+  companyId           BigInt                          @map("company_id")
+  promotionId         BigInt                          @map("promotion_id")
+  versionNumber       Int                             @map("version_number")
+  status              PromotionStatus                 @default(DRAFT)
+  approvalStatus      PromotionApprovalStatus         @default(NOT_SUBMITTED) @map("approval_status")
+  isLocked            Boolean                         @default(false) @map("is_locked")
+  allocationType      PromotionDiscountAllocationType @default(PROPORTIONAL_INVOICE) @map("allocation_type")
+  discountCapAmount   Decimal?                        @map("discount_cap_amount") @db.Decimal(18, 4)
+  minCartSubtotal     Decimal?                        @map("min_cart_subtotal") @db.Decimal(18, 4)
+  minCartQuantity     Decimal?                        @map("min_cart_quantity") @db.Decimal(18, 4)
+  applyOncePerOrder   Boolean                         @default(false) @map("apply_once_per_order")
+  notes               String?                         @db.Text
+  snapshotJson        Json?                           @map("snapshot_json")
+  createdByEmployeeId BigInt?                         @map("created_by_employee_id")
+  submittedByEmployeeId BigInt?                       @map("submitted_by_employee_id")
+  submittedAt         DateTime?                       @map("submitted_at") @db.Timestamptz(6)
+  approvedByEmployeeId BigInt?                        @map("approved_by_employee_id")
+  approvedAt          DateTime?                       @map("approved_at") @db.Timestamptz(6)
+  rejectedByEmployeeId BigInt?                        @map("rejected_by_employee_id")
+  rejectedAt          DateTime?                       @map("rejected_at") @db.Timestamptz(6)
+  rejectionReason     String?                         @map("rejection_reason") @db.Text
+  publishedByEmployeeId BigInt?                       @map("published_by_employee_id")
+  publishedAt         DateTime?                       @map("published_at") @db.Timestamptz(6)
+  createdAt           DateTime                        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company            Company                     @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  promotion          Promotion                   @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  createdByEmployee  Employee?                   @relation("PromotionVersionCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  submittedByEmployee Employee?                  @relation("PromotionVersionSubmittedBy", fields: [submittedByEmployeeId], references: [id], onDelete: SetNull)
+  approvedByEmployee Employee?                   @relation("PromotionVersionApprovedBy", fields: [approvedByEmployeeId], references: [id], onDelete: SetNull)
+  rejectedByEmployee Employee?                   @relation("PromotionVersionRejectedBy", fields: [rejectedByEmployeeId], references: [id], onDelete: SetNull)
+  publishedByEmployee Employee?                  @relation("PromotionVersionPublishedBy", fields: [publishedByEmployeeId], references: [id], onDelete: SetNull)
+  conditionGroups    PromotionConditionGroup[]
+  rewards            PromotionReward[]
+  scopes             PromotionScope[]
+  channels           PromotionChannel[]
+  schedules          PromotionSchedule[]
+  applications       PromotionApplication[]
+  auditLogs          PromotionAuditLog[]
+  salesOrderLines    SalesOrderLine[]            @relation("SalesOrderLineSourcePromoVersion")
+  salesInvoiceLines  SalesInvoiceLine[]          @relation("SalesInvoiceLineSourcePromoVersion")
+
+  @@unique([promotionId, versionNumber])
+  @@index([companyId, promotionId, isLocked])
+  @@map("promotion_versions")
+}
+
+model PromotionConditionGroup {
+  id                 BigInt          @id @default(autoincrement())
+  promotionVersionId BigInt          @map("promotion_version_id")
+  parentGroupId      BigInt?         @map("parent_group_id")
+  logicalOperator    LogicalOperator @default(AND) @map("logical_operator")
+  sortOrder          Int             @default(0) @map("sort_order")
+
+  promotionVersion PromotionVersion          @relation(fields: [promotionVersionId], references: [id], onDelete: Cascade)
+  parentGroup      PromotionConditionGroup?  @relation("ConditionGroupTree", fields: [parentGroupId], references: [id], onDelete: Cascade)
+  childGroups      PromotionConditionGroup[] @relation("ConditionGroupTree")
+  conditions       PromotionCondition[]
+
+  @@index([promotionVersionId])
+  @@map("promotion_condition_groups")
+}
+
+model PromotionCondition {
+  id               BigInt                 @id @default(autoincrement())
+  conditionGroupId BigInt                 @map("condition_group_id")
+  conditionType    PromotionConditionType @map("condition_type")
+  operator         ConditionOperator
+  productId        BigInt?                @map("product_id")
+  variantId        BigInt?                @map("variant_id")
+  inventoryItemId  BigInt?                @map("inventory_item_id")
+  categoryId       BigInt?                @map("category_id")
+  brandId          BigInt?                @map("brand_id")
+  priceListId      BigInt?                @map("price_list_id")
+  numericValue     Decimal?               @map("numeric_value") @db.Decimal(18, 4)
+  numericMaxValue  Decimal?               @map("numeric_max_value") @db.Decimal(18, 4)
+  stringValue      String?                @map("string_value") @db.VarChar(255)
+  jsonValues       Json?                  @map("json_values")
+  minQuantity      Decimal?               @map("min_quantity") @db.Decimal(18, 4)
+  minAmount        Decimal?               @map("min_amount") @db.Decimal(18, 4)
+  isNegated        Boolean                @default(false) @map("is_negated")
+  sortOrder        Int                    @default(0) @map("sort_order")
+
+  conditionGroup PromotionConditionGroup @relation(fields: [conditionGroupId], references: [id], onDelete: Cascade)
+  product        Product?                @relation(fields: [productId], references: [id], onDelete: SetNull)
+  variant        ProductVariant?         @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  inventoryItem  InventoryItem?          @relation(fields: [inventoryItemId], references: [id], onDelete: SetNull)
+  category       ProductCategory?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  brand          Brand?                  @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  priceList      PriceList?              @relation(fields: [priceListId], references: [id], onDelete: SetNull)
+
+  @@index([conditionGroupId])
+  @@map("promotion_conditions")
+}
+
+model PromotionReward {
+  id                  BigInt                    @id @default(autoincrement())
+  promotionVersionId  BigInt                    @map("promotion_version_id")
+  rewardType          PromotionRewardType       @map("reward_type")
+  targetType          PromotionRewardTargetType @map("target_type")
+  targetProductId     BigInt?                   @map("target_product_id")
+  targetVariantId     BigInt?                   @map("target_variant_id")
+  targetCategoryId    BigInt?                   @map("target_category_id")
+  targetBrandId       BigInt?                   @map("target_brand_id")
+  discountPercent     Decimal?                  @map("discount_percent") @db.Decimal(7, 4)
+  discountAmount      Decimal?                  @map("discount_amount") @db.Decimal(18, 4)
+  fixedUnitPrice      Decimal?                  @map("fixed_unit_price") @db.Decimal(18, 4)
+  maxDiscountCap      Decimal?                  @map("max_discount_cap") @db.Decimal(18, 4)
+  buyQuantity         Decimal?                  @map("buy_quantity") @db.Decimal(18, 4)
+  getQuantity         Decimal?                  @map("get_quantity") @db.Decimal(18, 4)
+  giftProductId       BigInt?                   @map("gift_product_id")
+  giftVariantId       BigInt?                   @map("gift_variant_id")
+  giftInventoryItemId BigInt?                   @map("gift_inventory_item_id")
+  giftWarehouseId     BigInt?                   @map("gift_warehouse_id")
+  giftQuantity        Decimal?                  @map("gift_quantity") @db.Decimal(18, 4)
+  tierDefinitionJson  Json?                     @map("tier_definition_json")
+  sortOrder           Int                       @default(0) @map("sort_order")
+
+  promotionVersion  PromotionVersion @relation(fields: [promotionVersionId], references: [id], onDelete: Cascade)
+  targetProduct     Product?         @relation("RewardTargetProduct", fields: [targetProductId], references: [id], onDelete: SetNull)
+  targetVariant     ProductVariant?  @relation("RewardTargetVariant", fields: [targetVariantId], references: [id], onDelete: SetNull)
+  targetCategory    ProductCategory? @relation(fields: [targetCategoryId], references: [id], onDelete: SetNull)
+  targetBrand       Brand?           @relation(fields: [targetBrandId], references: [id], onDelete: SetNull)
+  giftProduct       Product?         @relation("RewardGiftProduct", fields: [giftProductId], references: [id], onDelete: SetNull)
+  giftVariant       ProductVariant?  @relation("RewardGiftVariant", fields: [giftVariantId], references: [id], onDelete: SetNull)
+  giftInventoryItem InventoryItem?   @relation("RewardGiftInventoryItem", fields: [giftInventoryItemId], references: [id], onDelete: SetNull)
+  giftWarehouse     Warehouse?       @relation("RewardGiftWarehouse", fields: [giftWarehouseId], references: [id], onDelete: SetNull)
+
+  @@index([promotionVersionId])
+  @@map("promotion_rewards")
+}
+
+model PromotionScope {
+  id                 BigInt             @id @default(autoincrement())
+  promotionVersionId BigInt             @map("promotion_version_id")
+  scopeType          PromotionScopeType @map("scope_type")
+  branchId           BigInt?            @map("branch_id")
+  storeId            String?            @map("store_id") @db.VarChar(64)
+  warehouseId        BigInt?            @map("warehouse_id")
+  posTerminalId      String?            @map("pos_terminal_id") @db.VarChar(64)
+  customerGroupId    BigInt?            @map("customer_group_id")
+  customerId         BigInt?            @map("customer_id")
+  priceListId        BigInt?            @map("price_list_id")
+  isExcluded         Boolean            @default(false) @map("is_excluded")
+
+  promotionVersion PromotionVersion @relation(fields: [promotionVersionId], references: [id], onDelete: Cascade)
+  branch           Branch?          @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  store            Store?           @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  warehouse        Warehouse?       @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  posTerminal      PosTerminal?     @relation(fields: [posTerminalId], references: [id], onDelete: Cascade)
+  customerGroup    CustomerGroup?   @relation(fields: [customerGroupId], references: [id], onDelete: Cascade)
+  customer         Customer?        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  priceList        PriceList?       @relation(fields: [priceListId], references: [id], onDelete: Cascade)
+
+  @@index([promotionVersionId, scopeType])
+  @@index([branchId])
+  @@map("promotion_scopes")
+}
+
+model PromotionChannel {
+  id                 BigInt               @id @default(autoincrement())
+  promotionVersionId BigInt               @map("promotion_version_id")
+  channel            PromotionChannelType
+  isAllowed          Boolean              @default(true) @map("is_allowed")
+
+  promotionVersion PromotionVersion @relation(fields: [promotionVersionId], references: [id], onDelete: Cascade)
+
+  @@unique([promotionVersionId, channel])
+  @@map("promotion_channels")
+}
+
+model PromotionExclusion {
+  id                  BigInt   @id @default(autoincrement())
+  promotionId         BigInt   @map("promotion_id")
+  excludedPromotionId BigInt   @map("excluded_promotion_id")
+  reason              String?  @db.VarChar(255)
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  promotion         Promotion @relation("PromotionExclusionsPrimary", fields: [promotionId], references: [id], onDelete: Cascade)
+  excludedPromotion Promotion @relation("PromotionExclusionsExcluded", fields: [excludedPromotionId], references: [id], onDelete: Cascade)
+
+  @@unique([promotionId, excludedPromotionId])
+  @@map("promotion_exclusions")
+}
+
+model PromotionStackingRule {
+  id                    BigInt   @id @default(autoincrement())
+  promotionId           BigInt   @map("promotion_id")
+  compatiblePromotionId BigInt?  @map("compatible_promotion_id")
+  stackingGroup         String?  @map("stacking_group") @db.VarChar(64)
+  maxCombinedCapPercent Decimal? @map("max_combined_cap_percent") @db.Decimal(5, 2)
+  maxCombinedCapAmount  Decimal? @map("max_combined_cap_amount") @db.Decimal(18, 4)
+  executionOrder        Int      @default(1) @map("execution_order")
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  promotion           Promotion  @relation("PromotionStackingPrimary", fields: [promotionId], references: [id], onDelete: Cascade)
+  compatiblePromotion Promotion? @relation("PromotionStackingCompatible", fields: [compatiblePromotionId], references: [id], onDelete: Cascade)
+
+  @@index([promotionId])
+  @@map("promotion_stacking_rules")
+}
+
+model PromotionSchedule {
+  id                 BigInt   @id @default(autoincrement())
+  promotionVersionId BigInt   @map("promotion_version_id")
+  dayOfWeek          Int?     @map("day_of_week") @db.SmallInt
+  startTimeLocal     String?  @map("start_time_local") @db.VarChar(8)
+  endTimeLocal       String?  @map("end_time_local") @db.VarChar(8)
+  isRecurring        Boolean  @default(true) @map("is_recurring")
+  specificDate       DateTime? @map("specific_date") @db.Date
+
+  promotionVersion PromotionVersion @relation(fields: [promotionVersionId], references: [id], onDelete: Cascade)
+
+  @@index([promotionVersionId])
+  @@map("promotion_schedules")
+}
+
+model CouponCampaign {
+  id                    BigInt             @id @default(autoincrement())
+  companyId             BigInt             @map("company_id")
+  promotionId           BigInt             @map("promotion_id")
+  name                  String             @db.VarChar(200)
+  campaignType          CouponCampaignType @map("campaign_type")
+  codePrefix            String?            @map("code_prefix") @db.VarChar(20)
+  codeLength            Int                @default(10) @map("code_length")
+  totalCodesCount       Int                @default(0) @map("total_codes_count")
+  maxUsesPerCoupon      Int                @default(1) @map("max_uses_per_coupon")
+  maxUsesPerCustomer    Int                @default(1) @map("max_uses_per_customer")
+  validFrom             DateTime           @map("valid_from") @db.Timestamptz(6)
+  validTo               DateTime           @map("valid_to") @db.Timestamptz(6)
+  isPrivate             Boolean            @default(false) @map("is_private")
+  status                String             @default("ACTIVE") @db.VarChar(30)
+  createdByEmployeeId   BigInt?            @map("created_by_employee_id")
+  createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  promotion         Promotion @relation(fields: [promotionId], references: [id], onDelete: Restrict)
+  createdByEmployee Employee? @relation("CouponCampaignCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  coupons           Coupon[]
+
+  @@index([companyId, promotionId])
+  @@map("coupon_campaigns")
+}
+
+model Coupon {
+  id                 BigInt       @id @default(autoincrement())
+  companyId          BigInt       @map("company_id")
+  campaignId         BigInt       @map("campaign_id")
+  code               String       @db.VarChar(64)
+  codeNormalized     String       @map("code_normalized") @db.VarChar(64)
+  status             CouponStatus @default(CREATED)
+  maxRedemptions     Int          @default(1) @map("max_redemptions")
+  currentRedemptions Int          @default(0) @map("current_redemptions")
+  reservedCount      Int          @default(0) @map("reserved_count")
+  assignedCustomerId BigInt?      @map("assigned_customer_id")
+  validFrom          DateTime     @map("valid_from") @db.Timestamptz(6)
+  validTo            DateTime     @map("valid_to") @db.Timestamptz(6)
+  disabledReason     String?      @map("disabled_reason") @db.Text
+  disabledByEmployeeId BigInt?    @map("disabled_by_employee_id")
+  disabledAt         DateTime?    @map("disabled_at") @db.Timestamptz(6)
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company            Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  campaign           CouponCampaign      @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  assignedCustomer   Customer?           @relation("CouponAssignedCustomer", fields: [assignedCustomerId], references: [id], onDelete: SetNull)
+  disabledByEmployee Employee?           @relation("CouponDisabledBy", fields: [disabledByEmployeeId], references: [id], onDelete: SetNull)
+  assignments        CouponAssignment[]
+  reservations       CouponReservation[]
+  redemptions        CouponRedemption[]
+
+  @@unique([companyId, codeNormalized])
+  @@index([companyId, campaignId, status])
+  @@index([assignedCustomerId])
+  @@map("coupons")
+}
+
+model CouponAssignment {
+  id                   BigInt    @id @default(autoincrement())
+  couponId             BigInt    @map("coupon_id")
+  customerId           BigInt    @map("customer_id")
+  assignedAt           DateTime  @default(now()) @map("assigned_at") @db.Timestamptz(6)
+  assignedByEmployeeId BigInt?   @map("assigned_by_employee_id")
+  isActive             Boolean   @default(true) @map("is_active")
+
+  coupon             Coupon    @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  customer           Customer  @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  assignedByEmployee Employee? @relation("CouponAssignedBy", fields: [assignedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@unique([couponId, customerId])
+  @@map("coupon_assignments")
+}
+
+model CouponReservation {
+  id               BigInt                  @id @default(autoincrement())
+  companyId        BigInt                  @map("company_id")
+  couponId         BigInt                  @map("coupon_id")
+  reservationToken String                  @unique @map("reservation_token") @db.VarChar(128)
+  customerId       BigInt?                 @map("customer_id")
+  salesOrderId     BigInt?                 @map("sales_order_id")
+  salesInvoiceId   BigInt?                 @map("sales_invoice_id")
+  channel          PromotionChannelType
+  status           CouponReservationStatus @default(ACTIVE)
+  expiresAt        DateTime                @map("expires_at") @db.Timestamptz(6)
+  releasedAt       DateTime?               @map("released_at") @db.Timestamptz(6)
+  consumedAt       DateTime?               @map("consumed_at") @db.Timestamptz(6)
+  createdAt        DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  coupon       Coupon        @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  customer     Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  salesOrder   SalesOrder?   @relation(fields: [salesOrderId], references: [id], onDelete: SetNull)
+  salesInvoice SalesInvoice? @relation(fields: [salesInvoiceId], references: [id], onDelete: SetNull)
+
+  @@index([couponId, status, expiresAt])
+  @@map("coupon_reservations")
+}
+
+model CouponRedemption {
+  id                BigInt               @id @default(autoincrement())
+  companyId         BigInt               @map("company_id")
+  couponId          BigInt               @map("coupon_id")
+  promotionId       BigInt               @map("promotion_id")
+  customerId        BigInt?              @map("customer_id")
+  salesOrderId      BigInt?              @map("sales_order_id")
+  salesInvoiceId    BigInt?              @map("sales_invoice_id")
+  branchId          BigInt?              @map("branch_id")
+  posTerminalId     String?              @map("pos_terminal_id") @db.VarChar(64)
+  cashierEmployeeId BigInt?              @map("cashier_employee_id")
+  channel           PromotionChannelType
+  discountAmount    Decimal              @map("discount_amount") @db.Decimal(18, 4)
+  idempotencyKey    String               @map("idempotency_key") @db.VarChar(128)
+  redeemedAt        DateTime             @default(now()) @map("redeemed_at") @db.Timestamptz(6)
+
+  company         Company       @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  coupon          Coupon        @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  promotion       Promotion     @relation(fields: [promotionId], references: [id], onDelete: Restrict)
+  customer        Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  salesOrder      SalesOrder?   @relation(fields: [salesOrderId], references: [id], onDelete: SetNull)
+  salesInvoice    SalesInvoice? @relation(fields: [salesInvoiceId], references: [id], onDelete: SetNull)
+  branch          Branch?       @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  posTerminal     PosTerminal?  @relation(fields: [posTerminalId], references: [id], onDelete: SetNull)
+  cashierEmployee Employee?     @relation("CouponRedemptionCashier", fields: [cashierEmployeeId], references: [id], onDelete: SetNull)
+
+  @@unique([companyId, idempotencyKey])
+  @@index([couponId, redeemedAt])
+  @@index([customerId])
+  @@map("coupon_redemptions")
+}
+
+model PromotionApplication {
+  id                 BigInt               @id @default(autoincrement())
+  companyId          BigInt               @map("company_id")
+  promotionId        BigInt               @map("promotion_id")
+  promotionVersionId BigInt               @map("promotion_version_id")
+  salesOrderId       BigInt?              @map("sales_order_id")
+  salesInvoiceId     BigInt?              @map("sales_invoice_id")
+  branchId           BigInt               @map("branch_id")
+  posTerminalId      String?              @map("pos_terminal_id") @db.VarChar(64)
+  customerId         BigInt?              @map("customer_id")
+  cashierEmployeeId  BigInt?              @map("cashier_employee_id")
+  approvedByEmployeeId BigInt?            @map("approved_by_employee_id")
+  channel            PromotionChannelType
+  couponCodeUsed     String?              @map("coupon_code_used") @db.VarChar(64)
+  originalSubtotal   Decimal              @map("original_subtotal") @db.Decimal(18, 4)
+  discountAmount     Decimal              @map("discount_amount") @db.Decimal(18, 4)
+  giftValueAmount    Decimal              @default(0.0000) @map("gift_value_amount") @db.Decimal(18, 4)
+  finalNetTotal      Decimal              @map("final_net_total") @db.Decimal(18, 4)
+  isManualOverride   Boolean              @default(false) @map("is_manual_override")
+  manualOverrideReason String?            @map("manual_override_reason") @db.Text
+  fallbackApplied    Boolean              @default(false) @map("fallback_applied")
+  snapshotJson       Json                 @map("snapshot_json")
+  appliedAt          DateTime             @default(now()) @map("applied_at") @db.Timestamptz(6)
+
+  company          Company                    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  promotion        Promotion                  @relation(fields: [promotionId], references: [id], onDelete: Restrict)
+  promotionVersion PromotionVersion           @relation(fields: [promotionVersionId], references: [id], onDelete: Restrict)
+  salesOrder       SalesOrder?                @relation(fields: [salesOrderId], references: [id], onDelete: SetNull)
+  salesInvoice     SalesInvoice?              @relation(fields: [salesInvoiceId], references: [id], onDelete: SetNull)
+  branch           Branch                     @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  posTerminal      PosTerminal?               @relation(fields: [posTerminalId], references: [id], onDelete: SetNull)
+  customer         Customer?                  @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  cashierEmployee  Employee?                  @relation("PromotionAppCashier", fields: [cashierEmployeeId], references: [id], onDelete: SetNull)
+  approvedByEmployee Employee?                @relation("PromotionAppApprover", fields: [approvedByEmployeeId], references: [id], onDelete: SetNull)
+  lines            PromotionApplicationLine[]
+  returnAdjustments PromotionReturnAdjustment[]
+
+  @@index([companyId, promotionId, appliedAt])
+  @@index([salesInvoiceId])
+  @@index([salesOrderId])
+  @@map("promotion_applications")
+}
+
+model PromotionApplicationLine {
+  id                     BigInt   @id @default(autoincrement())
+  promotionApplicationId BigInt   @map("promotion_application_id")
+  salesOrderLineId       BigInt?  @map("sales_order_line_id")
+  salesInvoiceLineId     BigInt?  @map("sales_invoice_line_id")
+  inventoryItemId        BigInt   @map("inventory_item_id")
+  quantity               Decimal  @db.Decimal(18, 4)
+  unitPriceBefore        Decimal  @map("unit_price_before") @db.Decimal(18, 4)
+  discountAllocated      Decimal  @map("discount_allocated") @db.Decimal(18, 4)
+  unitPriceAfter         Decimal  @map("unit_price_after") @db.Decimal(18, 4)
+  isGiftLine             Boolean  @default(false) @map("is_gift_line")
+  returnedQuantity       Decimal  @default(0.0000) @map("returned_quantity") @db.Decimal(18, 4)
+  reversedDiscountAmount Decimal  @default(0.0000) @map("reversed_discount_amount") @db.Decimal(18, 4)
+
+  promotionApplication PromotionApplication @relation(fields: [promotionApplicationId], references: [id], onDelete: Cascade)
+  salesOrderLine       SalesOrderLine?      @relation(fields: [salesOrderLineId], references: [id], onDelete: SetNull)
+  salesInvoiceLine     SalesInvoiceLine?    @relation(fields: [salesInvoiceLineId], references: [id], onDelete: SetNull)
+  inventoryItem        InventoryItem        @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+
+  @@index([promotionApplicationId])
+  @@index([salesInvoiceLineId])
+  @@map("promotion_application_lines")
+}
+
+model PromotionUsage {
+  id            BigInt   @id @default(autoincrement())
+  companyId     BigInt   @map("company_id")
+  promotionId   BigInt   @map("promotion_id")
+  customerId    BigInt?  @map("customer_id")
+  usesCount     Int      @default(0) @map("uses_count")
+  discountTotal Decimal  @default(0.0000) @map("discount_total") @db.Decimal(18, 4)
+  lastUsedAt    DateTime @default(now()) @map("last_used_at") @db.Timestamptz(6)
+
+  company   Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  promotion Promotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  customer  Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  @@unique([companyId, promotionId, customerId])
+  @@index([companyId, promotionId])
+  @@map("promotion_usages")
+}
+
+model PromotionReturnAdjustment {
+  id                      BigInt                @id @default(autoincrement())
+  companyId               BigInt                @map("company_id")
+  salesReturnId           BigInt                @map("sales_return_id")
+  promotionApplicationId  BigInt                @map("promotion_application_id")
+  promotionId             BigInt                @map("promotion_id")
+  appliedPolicy           PromotionReturnPolicy @map("applied_policy")
+  originalDiscountAmount  Decimal               @map("original_discount_amount") @db.Decimal(18, 4)
+  discountClawbackAmount  Decimal               @default(0.0000) @map("discount_clawback_amount") @db.Decimal(18, 4)
+  giftReturned            Boolean               @default(false) @map("gift_returned")
+  giftDeductionAmount     Decimal               @default(0.0000) @map("gift_deduction_amount") @db.Decimal(18, 4)
+  netRefundAdjustment     Decimal               @map("net_refund_adjustment") @db.Decimal(18, 4)
+  processedByEmployeeId   BigInt?               @map("processed_by_employee_id")
+  notes                   String?               @db.Text
+  createdAt               DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company              Company              @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  salesReturn          SalesReturn          @relation(fields: [salesReturnId], references: [id], onDelete: Cascade)
+  promotionApplication PromotionApplication @relation(fields: [promotionApplicationId], references: [id], onDelete: Restrict)
+  promotion            Promotion            @relation(fields: [promotionId], references: [id], onDelete: Restrict)
+  processedByEmployee  Employee?            @relation("PromotionReturnProcessedBy", fields: [processedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, salesReturnId])
+  @@index([promotionApplicationId])
+  @@map("promotion_return_adjustments")
+}
+
+model PromotionSetting {
+  id                             BigInt                      @id @default(autoincrement())
+  companyId                      BigInt                      @unique @map("company_id")
+  maxStackingDepth               Int                         @default(3) @map("max_stacking_depth")
+  maxCombinedDiscountPercent     Decimal                     @default(50.00) @map("max_combined_discount_percent") @db.Decimal(5, 2)
+  allowManualDiscountWithPromo   Boolean                     @default(false) @map("allow_manual_discount_with_promo")
+  manualDiscountRequiresApproval Boolean                     @default(true) @map("manual_discount_requires_approval")
+  maxManualDiscountPercent       Decimal                     @default(20.00) @map("max_manual_discount_percent") @db.Decimal(5, 2)
+  couponReservationTtlMinutes    Int                         @default(15) @map("coupon_reservation_ttl_minutes")
+  couponValidationRateLimitPerMin Int                        @default(30) @map("coupon_validation_rate_limit_per_min")
+  giftOutOfStockBehavior         GiftOutOfStockBehavior      @default(SKIP_GIFT) @map("gift_out_of_stock_behavior")
+  defaultReturnPolicy            PromotionReturnPolicy       @default(RECALCULATE_ELIGIBILITY) @map("default_return_policy")
+  fallbackCalculationBehavior    FallbackCalculationBehavior @default(USE_LAST_SYNCED_SNAPSHOT) @map("fallback_calculation_behavior")
+  requirePromotionApproval       Boolean                     @default(true) @map("require_promotion_approval")
+  autoExpireEnabled              Boolean                     @default(true) @map("auto_expire_enabled")
+  updatedByEmployeeId            BigInt?                     @map("updated_by_employee_id")
+  updatedAt                      DateTime                    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  updatedByEmployee Employee? @relation("PromotionSettingUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@map("promotion_settings")
+}
+
+model PromotionAuditLog {
+  id                 BigInt   @id @default(autoincrement())
+  companyId          BigInt   @map("company_id")
+  promotionId        BigInt?  @map("promotion_id")
+  promotionVersionId BigInt?  @map("promotion_version_id")
+  entityType         String   @map("entity_type") @db.VarChar(64)
+  entityId           String   @map("entity_id") @db.VarChar(64)
+  action             String   @db.VarChar(64)
+  actorEmployeeId    BigInt?  @map("actor_employee_id")
+  reason             String?  @db.Text
+  beforeState        Json?    @map("before_state")
+  afterState         Json?    @map("after_state")
+  ipAddress          String?  @map("ip_address") @db.VarChar(64)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company          Company           @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  promotion        Promotion?        @relation(fields: [promotionId], references: [id], onDelete: SetNull)
+  promotionVersion PromotionVersion? @relation(fields: [promotionVersionId], references: [id], onDelete: SetNull)
+  actorEmployee    Employee?         @relation("PromotionAuditActor", fields: [actorEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, entityType, createdAt])
+  @@index([promotionId, createdAt])
+  @@map("promotion_audit_logs")
+}
+
+model PromotionCalculationLog {
+  id                  BigInt                  @id @default(autoincrement())
+  companyId           BigInt                  @map("company_id")
+  branchId            BigInt?                 @map("branch_id")
+  channel             PromotionChannelType
+  correlationId       String                  @map("correlation_id") @db.VarChar(128)
+  isSimulation        Boolean                 @default(false) @map("is_simulation")
+  resultStatus        CalculationResultStatus @map("result_status")
+  durationMs          Int                     @map("duration_ms")
+  evaluatedPromosCount Int                    @default(0) @map("evaluated_promos_count")
+  appliedPromosCount  Int                     @default(0) @map("applied_promos_count")
+  totalDiscountAmount Decimal                 @default(0.0000) @map("total_discount_amount") @db.Decimal(18, 4)
+  requestSummaryJson  Json                    @map("request_summary_json")
+  responseSummaryJson Json                    @map("response_summary_json")
+  createdAt           DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  branch  Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, createdAt])
+  @@index([correlationId])
+  @@map("promotion_calculation_logs")
+}
+
 

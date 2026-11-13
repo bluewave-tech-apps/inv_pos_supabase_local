@@ -1,0 +1,111 @@
+import React, { useEffect, useState } from 'react'
+import { createFileRoute } from '@tanstack/react-router'
+import { generateSeoMeta } from '@/lib/seo/meta'
+import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
+import { PromotionDetailsTabs } from '@/modules/promotions/components/PromotionDetailsTabs'
+import { PromotionRouteErrorFallback } from '@/modules/promotions/components/PromotionErrorBoundary'
+import {
+  approvePromotionVersionServerFn,
+  archivePromotionServerFn,
+  createPromotionVersionServerFn,
+  getPromotionDetailServerFn,
+  pausePromotionServerFn,
+  publishPromotionVersionServerFn,
+  rejectPromotionVersionServerFn,
+  resumePromotionServerFn,
+  submitPromotionVersionServerFn,
+} from '@/modules/promotions/api/promotions.api'
+
+export const Route = createFileRoute('/promotions/$promotionId')({
+  head: () => ({
+    meta: generateSeoMeta({
+      title: 'Promotion Detail & Versions',
+      description: 'Inspect promotion versions, conditions, rewards, scope, and approval history.',
+    }),
+  }),
+  errorComponent: ({ error, reset }) => (
+    <PromotionRouteErrorFallback error={error as Error} reset={reset} />
+  ),
+  component: PromotionDetailRoute,
+})
+
+function PromotionDetailRoute() {
+  const { promotionId } = Route.useParams()
+  const [promotion, setPromotion] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
+
+  const load = async () => {
+    setLoading(true)
+    try {
+      const res = await getPromotionDetailServerFn({
+        data: { companyId: '1', promotionId },
+      })
+      setPromotion(res)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    load()
+  }, [promotionId])
+
+  return (
+    <ScreenGuard screenKey="promotions.catalog.detail">
+      <div className="p-6 max-w-7xl mx-auto">
+        {loading ? (
+          <div className="text-sm text-muted-foreground">Loading promotion details...</div>
+        ) : promotion ? (
+          <PromotionDetailsTabs
+            promotion={promotion}
+            onSubmit={async (versionId) => {
+              await submitPromotionVersionServerFn({
+                data: { companyId: '1', promotionId, versionId },
+              })
+              await load()
+            }}
+            onApprove={async (versionId) => {
+              await approvePromotionVersionServerFn({
+                data: { companyId: '1', promotionId, versionId },
+              })
+              await load()
+            }}
+            onReject={async (versionId, reason) => {
+              await rejectPromotionVersionServerFn({
+                data: { companyId: '1', promotionId, versionId, reason },
+              })
+              await load()
+            }}
+            onPublish={async (versionId) => {
+              await publishPromotionVersionServerFn({
+                data: { companyId: '1', promotionId, versionId },
+              })
+              await load()
+            }}
+            onPause={async () => {
+              await pausePromotionServerFn({ data: { companyId: '1', promotionId } })
+              await load()
+            }}
+            onResume={async () => {
+              await resumePromotionServerFn({ data: { companyId: '1', promotionId } })
+              await load()
+            }}
+            onArchive={async () => {
+              await archivePromotionServerFn({ data: { companyId: '1', promotionId } })
+              await load()
+            }}
+            onForkVersion={async (sourceVersionId) => {
+              await createPromotionVersionServerFn({
+                data: { companyId: '1', promotionId, sourceVersionId },
+              })
+              await load()
+            }}
+          />
+        ) : (
+          <div className="text-sm text-destructive">Promotion not found.</div>
+        )}
+      </div>
+    </ScreenGuard>
+  )
+}
+

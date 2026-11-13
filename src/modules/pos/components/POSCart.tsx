@@ -12,6 +12,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { usePOSCartStore, type POSCartItem } from '../stores/pos-cart.store';
 import { CustomerChangeConfirmationModal } from './CustomerChangeConfirmationModal';
 import { PosPriceOverrideDialog } from './PosPriceOverrideDialog';
+import { PosPromotionPanel } from './PosPromotionPanel';
 import { recalculatePOSCartForCustomerServerFn } from '../api/pos-checkout.api';
 
 interface POSCartProps {
@@ -298,6 +299,7 @@ export function POSCart({ customers, onProceedToPayment }: POSCartProps) {
 
       {/* Totals & Checkout CTA */}
       <div className="p-4 border-t bg-muted/20 space-y-3">
+        <PosPromotionPanel />
         <div className="space-y-1 text-xs">
           <div className="flex justify-between">
             <span className="text-muted-foreground">Subtotal</span>

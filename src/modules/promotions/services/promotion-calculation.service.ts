@@ -1,0 +1,653 @@
+import { randomUUID } from 'node:crypto'
+import Decimal from 'decimal.js'
+import { prisma } from '@/lib/db/prisma'
+import { toPromoDecimal } from '../utils/promotion-math'
+import {
+  PromotionCalculationRequestSchema,
+  type PromotionCalculationRequest,
+} from '../schemas/calculation.schema'
+import type {
+  PromotionCartLineInput,
+  PromotionChannelType,
+  PromotionEvaluationContext,
+} from '../types/promotions.types'
+import { conditionEvaluatorService } from './condition-evaluator.service'
+import { couponLifecycleService } from './coupon-lifecycle.service'
+import { discountAllocationService } from './discount-allocation.service'
+import { promotionAuditService } from './promotion-audit.service'
+import { promotionCacheService } from './promotion-cache.service'
+import { promotionSettingsService } from './promotion-settings.service'
+import { rewardEvaluatorService } from './reward-evaluator.service'
+import { stackingEngineService, type StackingCandidate } from './stacking-engine.service'
+
+export interface AppliedPromotionBreakdown {
+  promotionId: string
+  promotionVersionId: string
+  code: string
+  name: string
+  discountAmount: string
+  allocationType: string
+  couponCode?: string | null
+  couponId?: string | null
+}
+
+export interface CalculatedGiftLine {
+  promotionId: string
+  promotionVersionId: string
+  giftProductId?: string | null
+  giftVariantId?: string | null
+  giftInventoryItemId?: string | null
+  giftWarehouseId?: string | null
+  giftQuantity: string
+  stockAvailable: string
+  stockSufficient: boolean
+  giftPolicyApplied: string
+}
+
+export interface LineAllocationBreakdown {
+  lineId: string
+  inventoryItemId: string
+  quantity: string
+  unitPrice: string
+  originalSubtotal: string
+  discountAmount: string
+  netLineTotal: string
+  appliedPromotions: Array<{
+    promotionId: string
+    code: string
+    allocatedDiscount: string
+  }>
+}
+
+export interface PromotionCalculationResult {
+  correlationId: string
+  companyId: string
+  branchId: string
+  channel: PromotionChannelType
+  evaluatedAt: string
+  isSimulation: boolean
+  fallbackUsed: boolean
+  fallbackMessage?: string
+  originalSubtotal: string
+  totalDiscount: string
+  finalNetTotal: string
+  appliedPromotions: AppliedPromotionBreakdown[]
+  rejectedPromotions: Array<{
+    promotionId: string
+    code: string
+    name: string
+    reason: string
+  }>
+  giftLines: CalculatedGiftLine[]
+  lineAllocations: LineAllocationBreakdown[]
+  couponValidationResults: Array<{
+    code: string
+    codeNormalized: string
+    isValid: boolean
+    couponId?: string
+    promotionId?: string
+    reason?: string
+  }>
+}
+
+export class PromotionCalculationService {
+  private normalizeCartLines(
+    lines: PromotionCalculationRequest['lines']
+  ): PromotionCartLineInput[] {
+    return lines.map((line) => {
+      const qty = toPromoDecimal(line.quantity)
+      const unitPrice = toPromoDecimal(line.unitPrice ?? 0)
+      const computedSubtotal =
+        line.lineSubtotal !== undefined
+          ? toPromoDecimal(line.lineSubtotal)
+          : qty.mul(unitPrice)
+      const effectiveUnitPrice =
+        line.unitPrice !== undefined
+          ? unitPrice
+          : qty.gt(0)
+            ? computedSubtotal.div(qty)
+            : new Decimal(0)
+
+      return {
+        lineId: line.lineId,
+        inventoryItemId: line.inventoryItemId,
+        productId: line.productId ?? null,
+        variantId: line.variantId ?? null,
+        categoryId: line.categoryId ?? null,
+        brandId: line.brandId ?? null,
+        quantity: qty.toDecimalPlaces(4).toFixed(4),
+        unitPrice: effectiveUnitPrice.toDecimalPlaces(4).toFixed(4),
+        lineSubtotal: computedSubtotal.toDecimalPlaces(4).toFixed(4),
+      }
+    })
+  }
+
+  private async checkUsageLimits(
+    promo: any,
+    ctx: PromotionEvaluationContext
+  ): Promise<string | null> {
+    if (
+      promo.maxTotalUses == null &&
+      promo.maxUsesPerCustomer == null &&
+      promo.maxUsesPerBranch == null
+    ) {
+      return null
+    }
+
+    const usageModel = (prisma as any).promotionUsage
+    if (!usageModel?.findMany) {
+      return null
+    }
+
+    const rows: Array<{ customerId?: bigint | null; usesCount?: number }> =
+      await usageModel.findMany({
+        where: { companyId: BigInt(ctx.companyId), promotionId: BigInt(promo.id) },
+      })
+
+    if (promo.maxTotalUses != null) {
+      const totalUsed = rows.reduce((sum, r) => sum + Number(r.usesCount ?? 0), 0)
+      if (totalUsed >= Number(promo.maxTotalUses)) {
+        return `Promotion total usage cap (${promo.maxTotalUses}) reached`
+      }
+    }
+
+    if (promo.maxUsesPerCustomer != null && ctx.customerId) {
+      const custUsed = rows
+        .filter((r) => r.customerId != null && String(r.customerId) === String(ctx.customerId))
+        .reduce((sum, r) => sum + Number(r.usesCount ?? 0), 0)
+      if (custUsed >= Number(promo.maxUsesPerCustomer)) {
+        return `Customer usage cap (${promo.maxUsesPerCustomer}) reached`
+      }
+    }
+
+    return null
+  }
+
+  async calculate(
+    rawInput: zInput<PromotionCalculationRequest>
+  ): Promise<PromotionCalculationResult> {
+    const startedAt = Date.now()
+    const correlationId = randomUUID()
+    const input = PromotionCalculationRequestSchema.parse(rawInput)
+    const normalizedLines = this.normalizeCartLines(input.lines)
+    const evaluatedAt = input.evaluatedAt ? new Date(input.evaluatedAt) : new Date()
+    const cartSubtotalDec = normalizedLines.reduce(
+      (sum, l) => sum.plus(toPromoDecimal(l.lineSubtotal)),
+      new Decimal(0)
+    )
+    const originalSubtotal = cartSubtotalDec.toDecimalPlaces(4).toFixed(4)
+
+    const settings = await promotionSettingsService.getSettings(input.companyId)
+
+    try {
+      const ctx: PromotionEvaluationContext = {
+        companyId: input.companyId,
+        branchId: input.branchId,
+        storeId: input.storeId ?? null,
+        warehouseId: input.warehouseId ?? null,
+        posTerminalId: input.posTerminalId ?? null,
+        channel: input.channel,
+        customerId: input.customerId ?? null,
+        customerGroupId: input.customerGroupId ?? null,
+        priceListId: input.priceListId ?? null,
+        couponCodes: input.couponCodes,
+        evaluatedAt: evaluatedAt.toISOString(),
+        isSimulation: input.isSimulation,
+        cartSubtotal: originalSubtotal,
+        lines: normalizedLines,
+      }
+
+      // 1. Validate supplied coupons (read-only, zero DB mutation)
+      const couponValidationResults: PromotionCalculationResult['couponValidationResults'] = []
+      const validCouponsByPromotion = new Map<
+        string,
+        { code: string; codeNormalized: string; couponId: string }
+      >()
+
+      for (const rawCode of input.couponCodes) {
+        const v = await couponLifecycleService.validateCoupon({
+          companyId: input.companyId,
+          code: rawCode,
+          customerId: input.customerId ?? null,
+          channel: input.channel,
+        })
+        couponValidationResults.push({
+          code: rawCode,
+          codeNormalized: v.codeNormalized,
+          isValid: v.isValid,
+          couponId: v.couponId,
+          promotionId: v.promotionId,
+          reason: v.reason,
+        })
+        if (v.isValid && v.promotionId && v.couponId && !validCouponsByPromotion.has(v.promotionId)) {
+          validCouponsByPromotion.set(v.promotionId, {
+            code: rawCode,
+            codeNormalized: v.codeNormalized,
+            couponId: v.couponId,
+          })
+        }
+      }
+
+      // 2. Fetch active promotions via read-through cache
+      const activePromotions = await promotionCacheService.getActivePromotions(
+        input.companyId,
+        evaluatedAt
+      )
+
+      const rejectedPromotions: PromotionCalculationResult['rejectedPromotions'] = []
+      const candidates: Array<
+        StackingCandidate & { couponCode?: string | null; couponId?: string | null }
+      > = []
+
+      // 3. Evaluate scope, channel, schedule, coupon requirement, usage limits, conditions & rewards
+      for (const promo of activePromotions) {
+        const promoIdStr = String(promo.id)
+        const version =
+          promo.versions?.find((v: any) => String(v.id) === String(promo.activeVersionId)) ??
+          promo.versions?.[0]
+
+        if (!version) {
+          rejectedPromotions.push({
+            promotionId: promoIdStr,
+            code: promo.code,
+            name: promo.name,
+            reason: 'No locked active version found',
+          })
+          continue
+        }
+
+        const matchedCoupon = validCouponsByPromotion.get(promoIdStr)
+        if (promo.isCouponRequired && !matchedCoupon) {
+          rejectedPromotions.push({
+            promotionId: promoIdStr,
+            code: promo.code,
+            name: promo.name,
+            reason: 'Requires a valid coupon code',
+          })
+          continue
+        }
+
+        const usageFailure = await this.checkUsageLimits(promo, ctx)
+        if (usageFailure) {
+          rejectedPromotions.push({
+            promotionId: promoIdStr,
+            code: promo.code,
+            name: promo.name,
+            reason: usageFailure,
+          })
+          continue
+        }
+
+        const scopeRes = conditionEvaluatorService.evaluateScopesAndChannels(
+          version.scopes ?? [],
+          version.channels ?? [],
+          ctx
+        )
+        if (!scopeRes.matched) {
+          rejectedPromotions.push({
+            promotionId: promoIdStr,
+            code: promo.code,
+            name: promo.name,
+            reason: scopeRes.reasons.join('; ') || 'Scope or channel mismatch',
+          })
+          continue
+        }
+
+        const scheduleRes = conditionEvaluatorService.evaluateSchedules(
+          version.schedules ?? [],
+          ctx.evaluatedAt instanceof Date ? ctx.evaluatedAt.toISOString() : ctx.evaluatedAt
+        )
+        if (!scheduleRes.matched) {
+          rejectedPromotions.push({
+            promotionId: promoIdStr,
+            code: promo.code,
+            name: promo.name,
+            reason: scheduleRes.reasons.join('; ') || 'Outside schedule window',
+          })
+          continue
+        }
+
+        const topGroups = (version.conditionGroups ?? []).filter(
+          (g: any) => g.parentGroupId == null
+        )
+        let condMatched = true
+        let matchingLineIds: string[] = ctx.lines.map((l) => l.lineId)
+        const condReasons: string[] = []
+
+        if (topGroups.length > 0) {
+          const allMatching = new Set<string>()
+          for (const grp of topGroups) {
+            const cRes = conditionEvaluatorService.evaluateConditionTree(grp, ctx)
+            if (!cRes.matched) {
+              condMatched = false
+              condReasons.push(...cRes.reasons)
+            } else {
+              cRes.matchingLineIds.forEach((id) => allMatching.add(id))
+            }
+          }
+          matchingLineIds = allMatching.size > 0 ? Array.from(allMatching) : matchingLineIds
+        }
+
+        if (!condMatched) {
+          rejectedPromotions.push({
+            promotionId: promoIdStr,
+            code: promo.code,
+            name: promo.name,
+            reason: condReasons.join('; ') || 'Cart conditions not met',
+          })
+          continue
+        }
+
+        const rewardOut = rewardEvaluatorService.evaluateRewards(
+          version.rewards ?? [],
+          ctx,
+          matchingLineIds,
+          version.discountCapAmount
+        )
+
+        const discDec = toPromoDecimal(rewardOut.totalDiscount)
+        if (discDec.lte(0) && rewardOut.gifts.length === 0) {
+          rejectedPromotions.push({
+            promotionId: promoIdStr,
+            code: promo.code,
+            name: promo.name,
+            reason: 'Promotion yielded zero discount and no gifts',
+          })
+          continue
+        }
+
+        const excludedIds = (promo.exclusions ?? []).map((e: any) =>
+          String(e.excludedPromotionId)
+        )
+
+        candidates.push({
+          promotionId: promoIdStr,
+          promotionVersionId: String(version.id),
+          code: promo.code,
+          name: promo.name,
+          priority: Number(promo.priority ?? 100),
+          isStackable: Boolean(promo.isStackable),
+          isExclusive: Boolean(promo.isExclusive),
+          stackingGroup: promo.stackingGroup ?? null,
+          excludedPromotionIds: excludedIds,
+          discountAmount: rewardOut.totalDiscount,
+          allocationType: version.allocationType ?? 'PROPORTIONAL_INVOICE',
+          eligibleLineIds: rewardOut.eligibleLineIds,
+          perLineDirectDiscounts: rewardOut.perLineDirectDiscounts,
+          gifts: rewardOut.gifts,
+          couponCode: matchedCoupon?.codeNormalized ?? null,
+          couponId: matchedCoupon?.couponId ?? null,
+        })
+      }
+
+      // 4. Resolve stacking conflicts & global discount caps
+      const stackingDecision = stackingEngineService.resolveStacking({
+        candidates,
+        cartSubtotal: originalSubtotal,
+        maxStackingDepth: settings.maxStackingDepth,
+        maxCombinedDiscountPercent: settings.maxCombinedDiscountPercent,
+      })
+
+      rejectedPromotions.push(...stackingDecision.rejected)
+
+      // 5. Check gift inventory balances (read-only) & apply out-of-stock policy
+      const giftLines: CalculatedGiftLine[] = []
+      const acceptedAfterGiftCheck: typeof candidates = []
+
+      for (const acc of stackingDecision.accepted) {
+        const origCand = candidates.find((c) => c.promotionId === acc.promotionId)
+        let blockPromotionDueToGift = false
+
+        for (const gift of acc.gifts) {
+          let availableDec = new Decimal(0)
+          if (gift.giftInventoryItemId) {
+            const targetWarehouse = gift.giftWarehouseId ?? input.warehouseId ?? undefined
+            const bal = await prisma.stockBalance.findFirst({
+              where: {
+                inventoryItemId: BigInt(gift.giftInventoryItemId),
+                ...(targetWarehouse ? { warehouseId: BigInt(targetWarehouse) } : {}),
+              },
+            })
+            if (bal) {
+              availableDec = Decimal.max(
+                0,
+                toPromoDecimal(bal.quantityOnHand).minus(
+                  toPromoDecimal(bal.quantityReserved ?? 0)
+                )
+              )
+            }
+          }
+
+          const reqQty = toPromoDecimal(gift.giftQuantity)
+          const stockSufficient = availableDec.gte(reqQty)
+          const policy = settings.giftOutOfStockBehavior
+
+          if (!stockSufficient && ((policy as string) === 'BLOCK_PROMO' || policy === 'BLOCK_PROMOTION')) {
+            blockPromotionDueToGift = true
+            rejectedPromotions.push({
+              promotionId: acc.promotionId,
+              code: acc.code,
+              name: acc.name,
+              reason: `Gift item ${gift.giftInventoryItemId ?? 'unknown'} out of stock (required ${reqQty.toFixed(4)}, available ${availableDec.toFixed(4)})`,
+            })
+            break
+          }
+
+          if (stockSufficient || policy !== 'SKIP_GIFT') {
+            giftLines.push({
+              promotionId: acc.promotionId,
+              promotionVersionId: acc.promotionVersionId,
+              giftProductId: gift.giftProductId ?? null,
+              giftVariantId: gift.giftVariantId ?? null,
+              giftInventoryItemId: gift.giftInventoryItemId ?? null,
+              giftWarehouseId: gift.giftWarehouseId ?? input.warehouseId ?? null,
+              giftQuantity: reqQty.toDecimalPlaces(4).toFixed(4),
+              stockAvailable: availableDec.toDecimalPlaces(4).toFixed(4),
+              stockSufficient,
+              giftPolicyApplied: stockSufficient ? 'FULFILLED' : policy,
+            })
+          }
+        }
+
+        if (!blockPromotionDueToGift) {
+          acceptedAfterGiftCheck.push({
+            ...acc,
+            couponCode: origCand?.couponCode ?? null,
+            couponId: origCand?.couponId ?? null,
+          })
+        }
+      }
+
+      // 6. Allocate accepted discounts across cart lines with sequential remaining-subtotal clamping
+      const remainingLineSubtotals = new Map<string, Decimal>(
+        normalizedLines.map((l) => [l.lineId, toPromoDecimal(l.lineSubtotal)])
+      )
+      const linePromoMap = new Map<
+        string,
+        Array<{ promotionId: string; code: string; allocatedDiscount: string }>
+      >(normalizedLines.map((l) => [l.lineId, []]))
+      const appliedPromotions: AppliedPromotionBreakdown[] = []
+
+      for (const acc of acceptedAfterGiftCheck) {
+        const promoTargetLines = acc.eligibleLineIds.length
+          ? normalizedLines.filter((l) => acc.eligibleLineIds.includes(l.lineId))
+          : normalizedLines
+
+        const allocInputLines = promoTargetLines.map((l) => ({
+          lineId: l.lineId,
+          unitPrice: l.unitPrice,
+          quantity: l.quantity,
+          lineSubtotal: (remainingLineSubtotals.get(l.lineId) ?? new Decimal(0))
+            .toDecimalPlaces(4)
+            .toFixed(4),
+        }))
+
+        const allocated = discountAllocationService.allocateOrderDiscount({
+          totalDiscount: acc.discountAmount,
+          allocationType: acc.allocationType,
+          lines: allocInputLines,
+          perLineDirectDiscounts: acc.perLineDirectDiscounts,
+        })
+
+        let actualPromoDiscount = new Decimal(0)
+        for (const lineAlloc of allocated) {
+          const rem = remainingLineSubtotals.get(lineAlloc.lineId) ?? new Decimal(0)
+          const clamped = Decimal.min(rem, toPromoDecimal(lineAlloc.allocatedDiscount))
+          remainingLineSubtotals.set(lineAlloc.lineId, rem.minus(clamped))
+          actualPromoDiscount = actualPromoDiscount.plus(clamped)
+          if (clamped.gt(0)) {
+            linePromoMap.get(lineAlloc.lineId)?.push({
+              promotionId: acc.promotionId,
+              code: acc.code,
+              allocatedDiscount: clamped.toDecimalPlaces(4).toFixed(4),
+            })
+          }
+        }
+
+        appliedPromotions.push({
+          promotionId: acc.promotionId,
+          promotionVersionId: acc.promotionVersionId,
+          code: acc.code,
+          name: acc.name,
+          discountAmount: actualPromoDiscount.toDecimalPlaces(4).toFixed(4),
+          allocationType: acc.allocationType,
+          couponCode: acc.couponCode ?? null,
+          couponId: acc.couponId ?? null,
+        })
+      }
+
+      const lineAllocations: LineAllocationBreakdown[] = normalizedLines.map((l) => {
+        const orig = toPromoDecimal(l.lineSubtotal)
+        const net = remainingLineSubtotals.get(l.lineId) ?? orig
+        const disc = Decimal.max(0, orig.minus(net))
+        return {
+          lineId: l.lineId,
+          inventoryItemId: l.inventoryItemId,
+          quantity: String(l.quantity),
+          unitPrice: String(l.unitPrice),
+          originalSubtotal: orig.toDecimalPlaces(4).toFixed(4),
+          discountAmount: disc.toDecimalPlaces(4).toFixed(4),
+          netLineTotal: net.toDecimalPlaces(4).toFixed(4),
+          appliedPromotions: linePromoMap.get(l.lineId) ?? [],
+        }
+      })
+
+      const totalDiscountDec = appliedPromotions.reduce(
+        (sum, p) => sum.plus(toPromoDecimal(p.discountAmount)),
+        new Decimal(0)
+      )
+      const finalNetDec = Decimal.max(0, cartSubtotalDec.minus(totalDiscountDec))
+
+      const result: PromotionCalculationResult = {
+        correlationId,
+        companyId: input.companyId,
+        branchId: input.branchId,
+        channel: input.channel,
+        evaluatedAt: evaluatedAt.toISOString(),
+        isSimulation: input.isSimulation,
+        fallbackUsed: false,
+        originalSubtotal,
+        totalDiscount: totalDiscountDec.toDecimalPlaces(4).toFixed(4),
+        finalNetTotal: finalNetDec.toDecimalPlaces(4).toFixed(4),
+        appliedPromotions,
+        rejectedPromotions,
+        giftLines,
+        lineAllocations,
+        couponValidationResults,
+      }
+
+      // Structured telemetry logging (best-effort)
+      try {
+        await promotionAuditService.recordCalculationLog({
+          companyId: input.companyId,
+          branchId: input.branchId,
+          channel: input.channel,
+          correlationId,
+          isSimulation: input.isSimulation,
+          resultStatus: appliedPromotions.length > 0 ? 'SUCCESS' : 'NO_PROMOTIONS_MATCHED',
+          durationMs: Date.now() - startedAt,
+          evaluatedPromosCount: activePromotions.length,
+          appliedPromosCount: appliedPromotions.length,
+          totalDiscountAmount: result.totalDiscount,
+          requestSummary: {
+            lineCount: normalizedLines.length,
+            originalSubtotal,
+            couponCodes: input.couponCodes,
+            customerId: input.customerId ?? null,
+          },
+          responseSummary: {
+            appliedCodes: appliedPromotions.map((p) => p.code),
+            rejectedCount: rejectedPromotions.length,
+            giftCount: giftLines.length,
+            finalNetTotal: result.finalNetTotal,
+          },
+        })
+      } catch {
+        // Non-fatal calculation telemetry failure
+      }
+
+      return result
+    } catch (error) {
+      if (settings.fallbackCalculationBehavior === 'BLOCK_PROMOTION') {
+        throw error
+      }
+
+      const lineAllocations: LineAllocationBreakdown[] = normalizedLines.map((l) => ({
+        lineId: l.lineId,
+        inventoryItemId: l.inventoryItemId,
+        quantity: String(l.quantity),
+        unitPrice: String(l.unitPrice),
+        originalSubtotal: String(l.lineSubtotal),
+        discountAmount: '0.0000',
+        netLineTotal: String(l.lineSubtotal),
+        appliedPromotions: [],
+      }))
+
+      const fallbackRes: PromotionCalculationResult = {
+        correlationId,
+        companyId: input.companyId,
+        branchId: input.branchId,
+        channel: input.channel,
+        evaluatedAt: evaluatedAt.toISOString(),
+        isSimulation: input.isSimulation,
+        fallbackUsed: true,
+        fallbackMessage: error instanceof Error ? error.message : 'Promotion engine fallback activated',
+        originalSubtotal,
+        totalDiscount: '0.0000',
+        finalNetTotal: originalSubtotal,
+        appliedPromotions: [],
+        rejectedPromotions: [],
+        giftLines: [],
+        lineAllocations,
+        couponValidationResults: [],
+      }
+
+      try {
+        await promotionAuditService.recordCalculationLog({
+          companyId: input.companyId,
+          branchId: input.branchId,
+          channel: input.channel,
+          correlationId,
+          isSimulation: input.isSimulation,
+          resultStatus: 'FALLBACK_APPLIED',
+          durationMs: Date.now() - startedAt,
+          evaluatedPromosCount: 0,
+          appliedPromosCount: 0,
+          totalDiscountAmount: '0.0000',
+          requestSummary: { lineCount: normalizedLines.length, originalSubtotal },
+          responseSummary: { fallbackMessage: fallbackRes.fallbackMessage },
+        })
+      } catch {
+        // Ignore telemetry error during fallback
+      }
+
+      return fallbackRes
+    }
+  }
+}
+
+type zInput<T> = {
+  [K in keyof T]?: T[K]
+} & Pick<PromotionCalculationRequest, 'branchId' | 'lines'>
+
+export const promotionCalculationService = new PromotionCalculationService()

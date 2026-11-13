@@ -41,6 +41,10 @@ import {
   TrendingUp,
   LayoutDashboard,
   Plus,
+  Tag,
+  Ticket,
+  Play,
+  FileText,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -314,6 +318,71 @@ export function AppSidebar({
           labelKey: "nav.purchasingReports",
           icon: TrendingUp,
           requiredPermission: "purchasing.reports.view",
+        },
+      ],
+    },
+    {
+      titleKey: "nav.sectionPromotions",
+      items: [
+        {
+          to: "/promotions/dashboard",
+          labelKey: "nav.promotionDashboard",
+          icon: LayoutDashboard,
+          requiredPermission: "promotions.dashboard.view",
+        },
+        {
+          to: "/promotions",
+          labelKey: "nav.promotions",
+          icon: Tag,
+          requiredPermission: "promotions.promotion.view",
+          quickAction: {
+            to: "/promotions/create",
+            icon: Plus,
+            tooltipKey: "nav.promotionCreate",
+            requiredPermission: "promotions.promotion.create",
+          },
+        },
+        {
+          to: "/promotions/approvals",
+          labelKey: "nav.promotionApprovals",
+          icon: ShieldCheck,
+          requiredPermission: "promotions.promotion.approve",
+        },
+        {
+          to: "/promotions/simulator",
+          labelKey: "nav.promotionSimulator",
+          icon: Play,
+          requiredPermission: "promotions.simulator.run",
+        },
+        {
+          to: "/promotions/coupon-campaigns",
+          labelKey: "nav.couponCampaigns",
+          icon: Ticket,
+          requiredPermission: "promotions.coupon_campaign.view",
+        },
+        {
+          to: "/promotions/coupons",
+          labelKey: "nav.coupons",
+          icon: Barcode,
+          requiredPermission: "promotions.coupon.view",
+        },
+        {
+          to: "/promotions/reports",
+          labelKey: "nav.promotionReports",
+          icon: FileText,
+          requiredPermission: "promotions.reports.view",
+        },
+        {
+          to: "/promotions/audit-logs",
+          labelKey: "nav.promotionAuditLogs",
+          icon: History,
+          requiredPermission: "promotions.audit_log.view",
+        },
+        {
+          to: "/promotions/settings",
+          labelKey: "nav.promotionSettings",
+          icon: Settings,
+          requiredPermission: "promotions.settings.view",
         },
       ],
     },

@@ -21,6 +21,7 @@ import {
   type CreateSalesReturnRequest,
   type PostSalesReturnRequest,
 } from '../schemas/returns.schema';
+import { promotionReturnEvaluatorService } from '@/modules/promotions/services/promotion-return-evaluator.service';
 
 export class SalesReturnService {
   /**
@@ -171,6 +172,52 @@ export class SalesReturnService {
         });
       }
 
+      const priorReturnsAgg = tx.salesReturn?.aggregate
+        ? await tx.salesReturn.aggregate({
+            where: {
+              originalSalesInvoiceId: invoice.id,
+              status: { not: 'REJECTED' },
+            },
+            _sum: { totalRefundAmount: true },
+          })
+        : null;
+      const alreadyRefundedTotal =
+        priorReturnsAgg?._sum?.totalRefundAmount?.toString() ?? '0';
+
+      const promoReturnSummary =
+        await promotionReturnEvaluatorService.evaluateReturnForInvoiceInTx(tx, {
+          companyId: companyId.toString(),
+          salesInvoiceId: invoice.id.toString(),
+          originalInvoiceGrandTotal: invoice.grandTotal.toString(),
+          alreadyRefundedTotal,
+          grossReturnRefundTotal: totalRefundAmount.toFixed(4),
+          returnedLines: preparedLines.map((pl) => {
+            const origLine = invoice.lines.find(
+              (il: any) => il.id === pl.salesInvoiceLineId
+            );
+            return {
+              salesInvoiceLineId: pl.salesInvoiceLineId.toString(),
+              inventoryItemId: pl.inventoryItemId.toString(),
+              returnQuantity: pl.quantity.toFixed(4),
+              soldQuantity: origLine?.quantity?.toString() ?? pl.quantity.toFixed(4),
+              unitPrice: pl.originalUnitPrice.toFixed(4),
+              isGiftLine: Boolean(origLine?.isGiftLine),
+            };
+          }),
+          invoiceLinesSnapshot: invoice.lines.map((il: any) => ({
+            id: il.id.toString(),
+            inventoryItemId: il.inventoryItemId.toString(),
+            quantity: il.quantity.toString(),
+            unitPrice: il.unitPrice.toString(),
+            isGiftLine: Boolean(il.isGiftLine),
+          })),
+          policyOverride: validated.promotionReturnPolicyOverride,
+          giftReturned: validated.giftReturned,
+          giftFallbackValue: validated.giftFallbackValue,
+        });
+
+      const finalRefundAmount = toDecimal(promoReturnSummary.adjustedRefundTotal);
+
       const seq = await documentSequenceService.generateDocumentNumber(
         {
           companyId: companyId.toString(),
@@ -189,7 +236,7 @@ export class SalesReturnService {
           returnNumber: seq.documentNumber,
           returnDate: new Date(),
           status: 'APPROVED',
-          totalRefundAmount: new Prisma.Decimal(formatDecimal4(totalRefundAmount)),
+          totalRefundAmount: new Prisma.Decimal(formatDecimal4(finalRefundAmount)),
           isRefunded: false,
           idempotencyKey: validated.idempotencyKey,
           createdByEmployeeId: creatorEmpId,
@@ -229,6 +276,15 @@ export class SalesReturnService {
             recommendedDisposition: rLine.disposition,
             notes: rLine.reasonNotes ?? 'Initial return inspection',
           },
+        });
+      }
+
+      if (promoReturnSummary.adjustments.length > 0) {
+        await promotionReturnEvaluatorService.persistReturnAdjustmentsInTx(tx, {
+          companyId: companyId.toString(),
+          salesReturnId: createdReturn.id.toString(),
+          processedByEmployeeId: creatorEmpId.toString(),
+          summary: promoReturnSummary,
         });
       }
 

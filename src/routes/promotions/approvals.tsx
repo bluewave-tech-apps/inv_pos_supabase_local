@@ -1,0 +1,67 @@
+import React, { useEffect, useState } from 'react'
+import { createFileRoute } from '@tanstack/react-router'
+import { generateSeoMeta } from '@/lib/seo/meta'
+import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
+import { PromotionApprovalsQueue } from '@/modules/promotions/components/PromotionApprovalsQueue'
+import { PromotionRouteErrorFallback } from '@/modules/promotions/components/PromotionErrorBoundary'
+import {
+  approvePromotionVersionServerFn,
+  listPendingApprovalsServerFn,
+  rejectPromotionVersionServerFn,
+} from '@/modules/promotions/api/promotions.api'
+
+export const Route = createFileRoute('/promotions/approvals')({
+  head: () => ({
+    meta: generateSeoMeta({
+      title: 'Promotion Approvals Queue',
+      description: 'Review and approve or reject submitted promotion drafts.',
+    }),
+  }),
+  errorComponent: ({ error, reset }) => (
+    <PromotionRouteErrorFallback error={error as Error} reset={reset} />
+  ),
+  component: PromotionApprovalsRoute,
+})
+
+function PromotionApprovalsRoute() {
+  const [items, setItems] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+
+  const load = async () => {
+    setLoading(true)
+    try {
+      const res = await listPendingApprovalsServerFn({ data: { companyId: '1' } })
+      setItems(res)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    load()
+  }, [])
+
+  return (
+    <ScreenGuard screenKey="promotions.governance.approvals">
+      <div className="p-6 max-w-6xl mx-auto">
+        <PromotionApprovalsQueue
+          pendingItems={items}
+          isLoading={loading}
+          onApprove={async (promotionId, versionId) => {
+            await approvePromotionVersionServerFn({
+              data: { companyId: '1', promotionId, versionId },
+            })
+            await load()
+          }}
+          onReject={async (promotionId, versionId, reason) => {
+            await rejectPromotionVersionServerFn({
+              data: { companyId: '1', promotionId, versionId, reason },
+            })
+            await load()
+          }}
+        />
+      </div>
+    </ScreenGuard>
+  )
+}
+

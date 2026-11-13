@@ -19,6 +19,11 @@ import {
   CreateSalesInvoiceRequestSchema,
   type CreateSalesInvoiceRequest,
 } from '../schemas/sales.schema';
+import {
+  promotionCalculationService,
+  type PromotionCalculationResult,
+} from '@/modules/promotions/services/promotion-calculation.service';
+import { promotionApplicationService } from '@/modules/promotions/services/promotion-application.service';
 
 export class SalesInvoiceService {
   /**
@@ -80,18 +85,88 @@ export class SalesInvoiceService {
         currencyId = curr.id;
       }
 
-      const lineCalcs = validated.items.map((item) => {
+      let promoCalcResult: PromotionCalculationResult | null = null;
+      if (validated.applyPromotions !== false) {
+        const invRecords = await tx.inventoryItem.findMany({
+          where: {
+            id: { in: validated.items.map((it) => BigInt(it.inventoryItemId)) },
+            companyId,
+          },
+          include: { productVariant: { include: { product: true } } },
+        });
+        const invMap = new Map(invRecords.map((r) => [r.id.toString(), r]));
+
+        promoCalcResult = await promotionCalculationService.calculate({
+          companyId: companyId.toString(),
+          branchId: branch.id.toString(),
+          warehouseId: headerWarehouseId.toString(),
+          channel: validated.channel ?? 'B2B_WHOLESALE',
+          customerId: customerId.toString(),
+          customerGroupId: customer.customerGroupId ? customer.customerGroupId.toString() : null,
+          couponCodes: validated.couponCodes ?? [],
+          isSimulation: false,
+          lines: validated.items.map((it, idx) => {
+            const rec = invMap.get(it.inventoryItemId);
+            return {
+              lineId: `inv_line_${idx}`,
+              inventoryItemId: it.inventoryItemId,
+              productId: rec?.productVariant?.productId?.toString() ?? null,
+              variantId: rec?.productVariantId?.toString() ?? null,
+              categoryId: rec?.productVariant?.product?.categoryId?.toString() ?? null,
+              brandId: rec?.productVariant?.product?.brandId?.toString() ?? null,
+              quantity: it.quantity,
+              unitPrice: it.unitPrice,
+              lineSubtotal: new Decimal(it.quantity)
+                .times(new Decimal(it.unitPrice))
+                .toDecimalPlaces(4, Decimal.ROUND_HALF_UP)
+                .toFixed(4),
+            };
+          }),
+        });
+      }
+
+      const lineCalcs = validated.items.map((item, idx) => {
+        const lineId = `inv_line_${idx}`;
+        const promoAlloc = promoCalcResult?.lineAllocations.find((la) => la.lineId === lineId);
+        const promoDiscDec = new Decimal(promoAlloc?.discountAmount ?? '0');
+        const manualDiscDec = new Decimal(item.discountAmount ?? '0');
+        const grossDec = new Decimal(item.quantity).times(new Decimal(item.unitPrice));
+        const combinedDisc = Decimal.min(grossDec, promoDiscDec.plus(manualDiscDec)).toFixed(4);
+
         const calc = calculateTransactionLine({
           quantity: item.quantity,
           unitPrice: item.unitPrice,
-          discountAmount: item.discountAmount,
+          discountAmount: combinedDisc,
           taxAmount: item.taxAmount,
         });
         return {
+          lineId,
           item,
           calc,
+          promoDisc: promoDiscDec.toDecimalPlaces(4, Decimal.ROUND_HALF_UP).toFixed(4),
+          manualDisc: manualDiscDec.toDecimalPlaces(4, Decimal.ROUND_HALF_UP).toFixed(4),
         };
       });
+
+      const giftInvoiceLines =
+        promoCalcResult?.giftLines
+          .filter((g) => g.giftInventoryItemId && new Decimal(g.giftQuantity).gt(0))
+          .map((g, gi) => {
+            if (!g.stockSufficient) {
+              throw new Error(
+                `Insufficient warehouse stock for promotional gift item #${g.giftInventoryItemId}.`
+              );
+            }
+            return {
+              lineId: `inv_gift_${gi}_${g.giftInventoryItemId}`,
+              inventoryItemId: g.giftInventoryItemId!,
+              warehouseId: g.giftWarehouseId ?? headerWarehouseId.toString(),
+              quantity: g.giftQuantity,
+              unitOfMeasureId: validated.items[0].unitOfMeasureId,
+              sourcePromotionId: g.promotionId,
+              sourcePromotionVersionId: g.promotionVersionId,
+            };
+          }) ?? [];
 
       const docTotals = calculateDocumentTotals(
         lineCalcs.map((lc) => ({
@@ -168,47 +243,72 @@ export class SalesInvoiceService {
           notes: validated.notes ?? null,
           postedAt: new Date(),
           lines: {
-            create: lineCalcs.map(({ item, calc }) => {
-              const soLine = orderLinesMap.get(item.inventoryItemId);
-              const priceListId = item.priceListId
-                ? BigInt(item.priceListId)
-                : (soLine?.priceListId ?? null);
-              const priceListVersionId = item.priceListVersionId
-                ? BigInt(item.priceListVersionId)
-                : (soLine?.priceListVersionId ?? null);
-              const basePrice = item.basePrice
-                ? new Prisma.Decimal(formatDecimal4(item.basePrice))
-                : (soLine?.basePrice ?? null);
-              const priceSource = item.priceSource ?? soLine?.priceSource ?? null;
-              const pricingSnapshot = item.pricingSnapshot ?? soLine?.pricingSnapshot ?? undefined;
-              const manualPriceReason = item.manualPriceReason ?? soLine?.manualPriceReason ?? null;
-              const approvedByUserId = item.approvedByUserId
-                ? BigInt(item.approvedByUserId)
-                : (soLine?.approvedByUserId ?? null);
+            create: [
+              ...lineCalcs.map(({ item, calc, promoDisc, manualDisc }) => {
+                const soLine = orderLinesMap.get(item.inventoryItemId);
+                const priceListId = item.priceListId
+                  ? BigInt(item.priceListId)
+                  : (soLine?.priceListId ?? null);
+                const priceListVersionId = item.priceListVersionId
+                  ? BigInt(item.priceListVersionId)
+                  : (soLine?.priceListVersionId ?? null);
+                const basePrice = item.basePrice
+                  ? new Prisma.Decimal(formatDecimal4(item.basePrice))
+                  : (soLine?.basePrice ?? null);
+                const priceSource = item.priceSource ?? soLine?.priceSource ?? null;
+                const pricingSnapshot = item.pricingSnapshot ?? soLine?.pricingSnapshot ?? undefined;
+                const manualPriceReason = item.manualPriceReason ?? soLine?.manualPriceReason ?? null;
+                const approvedByUserId = item.approvedByUserId
+                  ? BigInt(item.approvedByUserId)
+                  : (soLine?.approvedByUserId ?? null);
 
-              return {
-                inventoryItemId: BigInt(item.inventoryItemId),
-                warehouseId: item.warehouseId ? BigInt(item.warehouseId) : headerWarehouseId,
-                locationId: item.locationId ? BigInt(item.locationId) : null,
-                batchId: item.batchId ? BigInt(item.batchId) : null,
-                quantity: new Prisma.Decimal(formatDecimal4(item.quantity)),
-                unitOfMeasureId: BigInt(item.unitOfMeasureId),
-                unitPrice: new Prisma.Decimal(formatDecimal4(item.unitPrice)),
+                return {
+                  inventoryItemId: BigInt(item.inventoryItemId),
+                  warehouseId: item.warehouseId ? BigInt(item.warehouseId) : headerWarehouseId,
+                  locationId: item.locationId ? BigInt(item.locationId) : null,
+                  batchId: item.batchId ? BigInt(item.batchId) : null,
+                  quantity: new Prisma.Decimal(formatDecimal4(item.quantity)),
+                  unitOfMeasureId: BigInt(item.unitOfMeasureId),
+                  unitPrice: new Prisma.Decimal(formatDecimal4(item.unitPrice)),
+                  unitCostSnapshot: new Prisma.Decimal('0.0000'),
+                  discountAmount: new Prisma.Decimal(calc.discountAmount),
+                  taxAmount: new Prisma.Decimal(calc.taxAmount),
+                  lineTotal: new Prisma.Decimal(calc.lineTotal),
+                  returnedQuantity: new Prisma.Decimal('0.0000'),
+                  priceListId,
+                  priceListVersionId,
+                  basePrice,
+                  priceSource: priceSource as any,
+                  pricingSnapshot,
+                  manualPriceReason,
+                  approvedByUserId,
+                  isGiftLine: false,
+                  promotionDiscountAmount: new Prisma.Decimal(promoDisc),
+                  manualDiscountAmount: new Prisma.Decimal(manualDisc),
+                };
+              }),
+              ...giftInvoiceLines.map((gl) => ({
+                inventoryItemId: BigInt(gl.inventoryItemId),
+                warehouseId: BigInt(gl.warehouseId),
+                quantity: new Prisma.Decimal(formatDecimal4(gl.quantity)),
+                unitOfMeasureId: BigInt(gl.unitOfMeasureId),
+                unitPrice: new Prisma.Decimal('0.0000'),
                 unitCostSnapshot: new Prisma.Decimal('0.0000'),
-                discountAmount: new Prisma.Decimal(calc.discountAmount),
-                taxAmount: new Prisma.Decimal(calc.taxAmount),
-                lineTotal: new Prisma.Decimal(calc.lineTotal),
+                discountAmount: new Prisma.Decimal('0.0000'),
+                taxAmount: new Prisma.Decimal('0.0000'),
+                lineTotal: new Prisma.Decimal('0.0000'),
                 returnedQuantity: new Prisma.Decimal('0.0000'),
-                priceListId,
-                priceListVersionId,
-                basePrice,
-                priceSource: priceSource as any,
-                pricingSnapshot,
-                manualPriceReason,
-                approvedByUserId,
-              };
-            }),
+                isGiftLine: true,
+                sourcePromotionId: BigInt(gl.sourcePromotionId),
+                sourcePromotionVersionId: BigInt(gl.sourcePromotionVersionId),
+                promotionDiscountAmount: new Prisma.Decimal('0.0000'),
+                manualDiscountAmount: new Prisma.Decimal('0.0000'),
+              })),
+            ],
           },
+        },
+        include: {
+          lines: true,
         },
       });
 
@@ -221,16 +321,61 @@ export class SalesInvoiceService {
           invoiceNumber: createdInvoice.invoiceNumber,
           idempotencyKey: validated.idempotencyKey,
           actorEmployeeId: actorEmpId!.toString(),
-          lines: validated.items.map((item) => ({
-            inventoryItemId: item.inventoryItemId,
-            warehouseId: item.warehouseId || headerWarehouseId.toString(),
-            locationId: item.locationId ?? null,
-            batchId: item.batchId ?? null,
-            quantity: formatDecimal4(item.quantity),
-          })),
+          lines: [
+            ...validated.items.map((item) => ({
+              inventoryItemId: item.inventoryItemId,
+              warehouseId: item.warehouseId || headerWarehouseId.toString(),
+              locationId: item.locationId ?? null,
+              batchId: item.batchId ?? null,
+              quantity: formatDecimal4(item.quantity),
+            })),
+            ...giftInvoiceLines.map((gl) => ({
+              inventoryItemId: gl.inventoryItemId,
+              warehouseId: gl.warehouseId,
+              locationId: null,
+              batchId: null,
+              quantity: formatDecimal4(gl.quantity),
+              notes: `Gift from promo ${gl.sourcePromotionId}`,
+            })),
+          ],
         },
         tx
       );
+
+      if (promoCalcResult && promoCalcResult.appliedPromotions.length > 0) {
+        const persistedLinks = [
+          ...lineCalcs.map((lc, i) => ({
+            lineId: lc.lineId,
+            salesInvoiceLineId: createdInvoice.lines[i]?.id.toString() ?? null,
+            inventoryItemId: lc.item.inventoryItemId,
+            quantity: formatDecimal4(lc.item.quantity),
+            unitPriceBefore: formatDecimal4(lc.item.unitPrice),
+            isGiftLine: false,
+          })),
+          ...giftInvoiceLines.map((gl, gi) => ({
+            lineId: gl.lineId,
+            salesInvoiceLineId: createdInvoice.lines[lineCalcs.length + gi]?.id.toString() ?? null,
+            inventoryItemId: gl.inventoryItemId,
+            quantity: formatDecimal4(gl.quantity),
+            unitPriceBefore: '0.0000',
+            isGiftLine: true,
+            sourcePromotionId: gl.sourcePromotionId,
+          })),
+        ];
+
+        await promotionApplicationService.persistApplicationsInTx(tx, {
+          companyId: companyId.toString(),
+          branchId: branch.id.toString(),
+          channel: validated.channel ?? 'B2B_WHOLESALE',
+          salesOrderId: validated.salesOrderId ?? null,
+          salesInvoiceId: createdInvoice.id.toString(),
+          customerId: customerId.toString(),
+          cashierEmployeeId: actorEmpId?.toString() ?? null,
+          idempotencyKey: validated.idempotencyKey,
+          calculationResult: promoCalcResult,
+          persistedLines: persistedLinks,
+        });
+      }
 
       const finalInvoice = await tx.salesInvoice.update({
         where: { id: createdInvoice.id },

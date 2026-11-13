@@ -50,6 +50,7 @@ function POSTerminalCashierPage() {
     customerId,
     availableStoreCredit,
     items,
+    appliedCoupons,
     setTerminalSession,
     clearCart,
     getTotals,
@@ -101,6 +102,7 @@ function POSTerminalCashierPage() {
           customerId,
           exchangeRate: '1.000000',
           allowPartialPayment: false,
+          couponCodes: appliedCoupons,
           idempotencyKey: `POS-${selectedTerminalId}-${Date.now()}`,
           items: items.map((i) => ({
             inventoryItemId: i.inventoryItemId,

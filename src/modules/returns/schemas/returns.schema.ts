@@ -44,6 +44,11 @@ export const CreateSalesReturnRequestSchema = z.object({
     .enum(['STORE_CREDIT', 'CASH_REFUND', 'BANK_REFUND', 'REPLACE_EXCHANGE'])
     .optional(),
   approvedByEmployeeId: z.string().optional().nullable(),
+  promotionReturnPolicyOverride: z
+    .enum(['RETURN_ALL', 'RECALCULATE_ELIGIBILITY', 'KEEP_GIFT', 'DEDUCT_GIFT_VALUE'])
+    .optional(),
+  giftReturned: z.boolean().optional(),
+  giftFallbackValue: z.union([z.string(), z.number()]).optional(),
   idempotencyKey: z.string().min(1, 'Idempotency key is required'),
 });
 

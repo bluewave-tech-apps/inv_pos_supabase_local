@@ -1,9 +1,9 @@
 export interface DomainEvent<TPayload = unknown> {
-  id: string
+  id?: string
   eventType: string
   aggregateType: string
   aggregateId: string
-  timestamp: string
+  timestamp?: string
   payload: TPayload
 }
 
@@ -49,9 +49,107 @@ export type CalendarEventScheduledPayload = {
   eventType: 'MEETING' | 'STAFF_SHIFT' | 'RESERVATION' | 'MAINTENANCE' | 'OTHER'
 }
 
+export type PromotionLifecyclePayload = {
+  companyId?: string
+  promotionId: string
+  promotionCode?: string
+  code?: string
+  promotionType?: string
+  versionId?: string
+  versionNumber?: number
+  status?: string
+  actorEmployeeId?: string | null
+  approvedByEmployeeId?: string | null
+  reason?: string | null
+}
+
+export type CouponGeneratedPayload = {
+  companyId: string
+  campaignId: string
+  promotionId?: string
+  generatedCount?: number
+  count?: number
+  actorEmployeeId?: string | null
+}
+
+export type CouponAssignedPayload = {
+  companyId?: string
+  couponId: string
+  code?: string
+  customerId: string
+  actorEmployeeId?: string | null
+}
+
+export type CouponReservationPayload = {
+  companyId?: string
+  reservationId?: string
+  reservationToken?: string
+  couponId: string
+  code?: string
+  expiresAt?: string
+  customerId?: string | null
+  salesChannel?: string
+  reason?: string | null
+}
+
+export type CouponRedeemedPayload = {
+  companyId?: string
+  redemptionId: string
+  couponId: string
+  code?: string
+  promotionId: string
+  promotionVersionId?: string
+  salesOrderId?: string | null
+  salesInvoiceId?: string | null
+  discountAmount: string
+}
+
+export type PromotionAppliedPayload = {
+  companyId?: string
+  promotionApplicationId?: string
+  promotionId?: string
+  promotionVersionId?: string
+  calculationReference?: string
+  salesOrderId?: string | null
+  salesInvoiceId?: string | null
+  salesChannel?: string
+  channel?: string
+  branchId?: string
+  discountAmount?: string
+  totalDiscountAmount?: string
+  appliedPromotionIds?: string[]
+  couponCodeUsed?: string | null
+}
+
+export type PromotionReturnedPayload = {
+  companyId: string
+  salesReturnId: string
+  salesInvoiceId?: string
+  policyApplied?: string
+  clawbackAmount?: string
+  giftDeductionAmount?: string
+  totalDiscountClawback?: string
+  totalGiftDeduction?: string
+  adjustedRefundTotal?: string
+}
+
 export type AppDomainEvent =
-  | DomainEvent<OrderPlacedPayload> & { eventType: 'order.placed' }
-  | DomainEvent<OrderStatusChangedPayload> & { eventType: 'order.status_changed' }
-  | DomainEvent<StockDeductedPayload> & { eventType: 'inventory.stock_deducted' }
-  | DomainEvent<TableStatusChangedPayload> & { eventType: 'restaurant.table_status_changed' }
-  | DomainEvent<CalendarEventScheduledPayload> & { eventType: 'calendar.event_scheduled' }
+  | (DomainEvent<OrderPlacedPayload> & { eventType: 'order.placed' })
+  | (DomainEvent<OrderStatusChangedPayload> & { eventType: 'order.status_changed' })
+  | (DomainEvent<StockDeductedPayload> & { eventType: 'inventory.stock_deducted' })
+  | (DomainEvent<TableStatusChangedPayload> & { eventType: 'restaurant.table_status_changed' })
+  | (DomainEvent<CalendarEventScheduledPayload> & { eventType: 'calendar.event_scheduled' })
+  | (DomainEvent<PromotionLifecyclePayload> & { eventType: 'promotion.created' })
+  | (DomainEvent<PromotionLifecyclePayload> & { eventType: 'promotion.submitted' })
+  | (DomainEvent<PromotionLifecyclePayload> & { eventType: 'promotion.approved' })
+  | (DomainEvent<PromotionLifecyclePayload> & { eventType: 'promotion.rejected' })
+  | (DomainEvent<PromotionLifecyclePayload> & { eventType: 'promotion.published' })
+  | (DomainEvent<PromotionLifecyclePayload> & { eventType: 'promotion.paused' })
+  | (DomainEvent<PromotionLifecyclePayload> & { eventType: 'promotion.expired' })
+  | (DomainEvent<CouponGeneratedPayload> & { eventType: 'coupon.generated' })
+  | (DomainEvent<CouponAssignedPayload> & { eventType: 'coupon.assigned' })
+  | (DomainEvent<CouponReservationPayload> & { eventType: 'coupon.reserved' })
+  | (DomainEvent<CouponRedeemedPayload> & { eventType: 'coupon.redeemed' })
+  | (DomainEvent<CouponReservationPayload> & { eventType: 'coupon.released' })
+  | (DomainEvent<PromotionAppliedPayload> & { eventType: 'promotion.applied' })
+  | (DomainEvent<PromotionReturnedPayload> & { eventType: 'promotion.returned' })

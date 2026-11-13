@@ -269,6 +269,17 @@ export const STANDARD_MODULES: RegisteredModule[] = [
     isNavVisible: true,
     parentModuleKey: 'products',
   },
+  {
+    id: 26,
+    key: 'promotions',
+    name: 'Promotions & Coupon Engine',
+    description: 'Enterprise commercial promotions, coupon campaigns, stacking governance, simulation, and ROI analytics',
+    icon: 'TicketPercent',
+    routePrefix: '/promotions',
+    displayOrder: 46,
+    isNavVisible: true,
+    parentModuleKey: 'sales',
+  },
 ]
 
 

@@ -26,6 +26,12 @@ import {
   formatDecimal4,
 } from '@/modules/transactions/utils/currency-math';
 import { POSCheckoutRequestSchema, type POSCheckoutRequest } from '../schemas/pos.schema';
+import {
+  promotionCalculationService,
+  type PromotionCalculationResult,
+} from '@/modules/promotions/services/promotion-calculation.service';
+import { promotionApplicationService } from '@/modules/promotions/services/promotion-application.service';
+import { posPromotionService } from './pos-promotion.service';
 
 export interface POSCheckoutResult {
   success: boolean;
@@ -44,6 +50,14 @@ export interface POSCheckoutResult {
   balanceDue: string;
   postedAt: string;
   paymentIds: string[];
+  appliedPromotions?: Array<{
+    promotionId: string;
+    code: string;
+    name: string;
+    discountAmount: string;
+    couponCode?: string | null;
+  }>;
+  promotionFallbackUsed?: boolean;
   printPayload: {
     receiptNumber: string;
     companyName: string;
@@ -199,30 +213,12 @@ export class PosSalesService {
           currencyId = fallbackCurrency.id;
         }
 
-        // 4. Calculate line financials & check discount governance
-        const computedLines: Array<{
-          lineNumber: number;
-          inventoryItemId: bigint;
-          itemName: string;
-          itemSku: string;
-          quantity: Decimal;
-          unitOfMeasureId: bigint;
-          unitPrice: Decimal;
-          discountAmount: Decimal;
-          taxAmount: Decimal;
-          lineTotal: Decimal;
-          unitCostSnapshot: Decimal;
-          locationId: string | null;
-          batchId: string | null;
-          serialNumbers?: string[];
-          notes?: string | null;
-          priceListId?: bigint | null;
-          priceListVersionId?: bigint | null;
-          basePrice?: Decimal | null;
-          priceSource?: string | null;
-          pricingSnapshot?: any | null;
-          manualPriceReason?: string | null;
-          approvedByUserId?: bigint | null;
+        // 4. Load items, evaluate centralized promotions & manual discount governance
+        const loadedItems: Array<{
+          idx: number;
+          lineId: string;
+          itemInput: (typeof validated.items)[number];
+          itemRecord: any;
         }> = [];
 
         for (let idx = 0; idx < validated.items.length; idx++) {
@@ -243,10 +239,124 @@ export class PosSalesService {
             throw new Error(`Inventory item #${itemInput.inventoryItemId} not found.`);
           }
 
+          loadedItems.push({
+            idx,
+            lineId: `pos_line_${idx}`,
+            itemInput,
+            itemRecord,
+          });
+        }
+
+        let promoCalcResult: PromotionCalculationResult | null = null;
+        if (validated.applyPromotions !== false) {
+          const customer = validated.customerId
+            ? await tx.customer.findUnique({
+                where: { id: BigInt(validated.customerId) },
+                select: { customerGroupId: true },
+              })
+            : null;
+
+          promoCalcResult = await promotionCalculationService.calculate({
+            companyId: companyId.toString(),
+            branchId: branchId.toString(),
+            warehouseId: warehouseId.toString(),
+            posTerminalId: terminal.id,
+            channel: validated.channel ?? 'POS',
+            customerId: validated.customerId ?? null,
+            customerGroupId: customer?.customerGroupId
+              ? customer.customerGroupId.toString()
+              : null,
+            couponCodes: validated.couponCodes ?? [],
+            isSimulation: false,
+            lines: loadedItems.map(({ lineId, itemInput, itemRecord }) => ({
+              lineId,
+              inventoryItemId: itemInput.inventoryItemId,
+              productId: itemRecord.productVariant?.productId?.toString() ?? null,
+              variantId: itemRecord.productVariantId?.toString() ?? null,
+              categoryId: itemRecord.productVariant?.product?.categoryId?.toString() ?? null,
+              brandId: itemRecord.productVariant?.product?.brandId?.toString() ?? null,
+              quantity: itemInput.quantity,
+              unitPrice: itemInput.unitPrice,
+              lineSubtotal: toDecimal(itemInput.quantity)
+                .times(toDecimal(itemInput.unitPrice))
+                .toDecimalPlaces(4, Decimal.ROUND_HALF_UP)
+                .toFixed(4),
+            })),
+          });
+        }
+
+        const totalManualDiscountDec = loadedItems.reduce(
+          (acc, x) => acc.plus(toDecimal(x.itemInput.discountAmount)),
+          new Decimal(0)
+        );
+        const grossSubtotalDec = loadedItems.reduce(
+          (acc, x) =>
+            acc.plus(toDecimal(x.itemInput.quantity).times(toDecimal(x.itemInput.unitPrice))),
+          new Decimal(0)
+        );
+
+        if (totalManualDiscountDec.gt(0) && validated.applyPromotions !== false) {
+          const authCheck = await posPromotionService.authorizeManualDiscount({
+            companyId: companyId.toString(),
+            branchId: branchId.toString(),
+            cashierEmployeeId: cashierEmpId.toString(),
+            approvedByEmployeeId: validated.approvedByEmployeeId ?? null,
+            cartSubtotal: grossSubtotalDec.toFixed(4),
+            manualDiscountAmount: totalManualDiscountDec.toFixed(4),
+            appliedPromotionsCount: promoCalcResult?.appliedPromotions.length ?? 0,
+          });
+          if (!authCheck.allowed) {
+            throw new Error(authCheck.reason || 'Manual discount is not authorized.');
+          }
+        }
+
+        const computedLines: Array<{
+          lineId: string;
+          lineNumber: number;
+          inventoryItemId: bigint;
+          itemName: string;
+          itemSku: string;
+          quantity: Decimal;
+          unitOfMeasureId: bigint;
+          unitPrice: Decimal;
+          discountAmount: Decimal;
+          promotionDiscountAmount: Decimal;
+          manualDiscountAmount: Decimal;
+          taxAmount: Decimal;
+          lineTotal: Decimal;
+          unitCostSnapshot: Decimal;
+          locationId: string | null;
+          batchId: string | null;
+          serialNumbers?: string[];
+          notes?: string | null;
+          priceListId?: bigint | null;
+          priceListVersionId?: bigint | null;
+          basePrice?: Decimal | null;
+          priceSource?: string | null;
+          pricingSnapshot?: any | null;
+          manualPriceReason?: string | null;
+          approvedByUserId?: bigint | null;
+          isGiftLine: boolean;
+          sourcePromotionId?: bigint | null;
+          sourcePromotionVersionId?: bigint | null;
+        }> = [];
+
+        for (const { idx, lineId, itemInput, itemRecord } of loadedItems) {
+          const promoAlloc = promoCalcResult?.lineAllocations.find(
+            (la) => la.lineId === lineId
+          );
+          const promoDiscDec = toDecimal(promoAlloc?.discountAmount ?? '0');
+          const manualDiscDec = toDecimal(itemInput.discountAmount ?? '0');
+          const grossLineDec = toDecimal(itemInput.quantity).times(toDecimal(itemInput.unitPrice));
+          const combinedDiscDec = Decimal.min(
+            grossLineDec,
+            promoDiscDec.plus(manualDiscDec)
+          );
+
           const lineCalc = calculateTransactionLine({
             quantity: itemInput.quantity,
             unitPrice: itemInput.unitPrice,
-            discountAmount: itemInput.discountAmount,
+            discountAmount: combinedDiscDec.toFixed(4),
             taxRatePercent: itemInput.taxRatePercent,
             taxAmount: itemInput.taxAmount,
           });
@@ -256,9 +366,9 @@ export class PosSalesService {
           const taxDec = toDecimal(lineCalc.taxAmount);
           const lineTotalDec = toDecimal(lineCalc.lineTotal);
 
-          // Discount governance check: if discount exceeds 20% of gross, require supervisor override
-          if (grossDec.greaterThan(0)) {
-            const discountRatio = discountDec.dividedBy(grossDec);
+          // Discount governance check for manual discount > 20%
+          if (grossDec.greaterThan(0) && manualDiscDec.greaterThan(0)) {
+            const discountRatio = manualDiscDec.dividedBy(grossDec);
             if (discountRatio.greaterThan(new Decimal('0.20'))) {
               if (!validated.approvedByEmployeeId) {
                 throw new Error(
@@ -288,6 +398,7 @@ export class PosSalesService {
             : new Decimal(0);
 
           computedLines.push({
+            lineId,
             lineNumber: idx + 1,
             inventoryItemId: itemRecord.id,
             itemName:
@@ -299,6 +410,8 @@ export class PosSalesService {
             unitOfMeasureId: BigInt(itemInput.unitOfMeasureId),
             unitPrice: toDecimal(itemInput.unitPrice),
             discountAmount: discountDec,
+            promotionDiscountAmount: promoDiscDec,
+            manualDiscountAmount: manualDiscDec,
             taxAmount: taxDec,
             lineTotal: lineTotalDec,
             unitCostSnapshot: costSnapshot,
@@ -313,7 +426,67 @@ export class PosSalesService {
             pricingSnapshot: itemInput.pricingSnapshot ?? undefined,
             manualPriceReason: itemInput.manualPriceReason ?? null,
             approvedByUserId: itemInput.approvedByUserId ? BigInt(itemInput.approvedByUserId) : null,
+            isGiftLine: false,
+            sourcePromotionId: null,
+            sourcePromotionVersionId: null,
           });
+        }
+
+        // Materialize Free Gift inventory lines (US6: T053)
+        if (promoCalcResult && promoCalcResult.giftLines.length > 0) {
+          for (const gift of promoCalcResult.giftLines) {
+            if (!gift.giftInventoryItemId) continue;
+            const giftQty = toDecimal(gift.giftQuantity);
+            if (giftQty.lte(0)) continue;
+            if (!gift.stockSufficient) {
+              throw new Error(
+                `Insufficient warehouse stock for promotional gift item #${gift.giftInventoryItemId}.`
+              );
+            }
+
+            const giftItemRecord = await tx.inventoryItem.findFirst({
+              where: { id: BigInt(gift.giftInventoryItemId), companyId },
+              include: {
+                productVariant: { include: { product: true } },
+              },
+            });
+            if (!giftItemRecord) {
+              throw new Error(`Promotional gift inventory item #${gift.giftInventoryItemId} not found.`);
+            }
+
+            const defaultUom =
+              giftItemRecord.stockUomId ??
+              (giftItemRecord as any).baseUnitId ??
+              loadedItems[0]?.itemRecord.stockUomId ??
+              loadedItems[0]?.itemInput.unitOfMeasureId ??
+              '1';
+            computedLines.push({
+              lineId: `gift_${gift.promotionId}_${gift.giftInventoryItemId}_${computedLines.length}`,
+              lineNumber: computedLines.length + 1,
+              inventoryItemId: giftItemRecord.id,
+              itemName: `${
+                giftItemRecord.productVariant?.product?.name ||
+                giftItemRecord.productVariant?.variantName ||
+                giftItemRecord.inventoryCode
+              } [FREE GIFT]`,
+              itemSku: giftItemRecord.productVariant?.sku || giftItemRecord.inventoryCode,
+              quantity: giftQty,
+              unitOfMeasureId: BigInt(defaultUom),
+              unitPrice: new Decimal(0),
+              discountAmount: new Decimal(0),
+              promotionDiscountAmount: new Decimal(0),
+              manualDiscountAmount: new Decimal(0),
+              taxAmount: new Decimal(0),
+              lineTotal: new Decimal(0),
+              unitCostSnapshot: new Decimal(0),
+              locationId: null,
+              batchId: null,
+              notes: `Free gift from promo ${gift.promotionId}`,
+              isGiftLine: true,
+              sourcePromotionId: BigInt(gift.promotionId),
+              sourcePromotionVersionId: BigInt(gift.promotionVersionId),
+            });
+          }
         }
 
         const docTotals = calculateDocumentTotals(
@@ -415,8 +588,16 @@ export class PosSalesService {
                 pricingSnapshot: l.pricingSnapshot ?? undefined,
                 manualPriceReason: l.manualPriceReason,
                 approvedByUserId: l.approvedByUserId,
+                isGiftLine: l.isGiftLine,
+                sourcePromotionId: l.sourcePromotionId,
+                sourcePromotionVersionId: l.sourcePromotionVersionId,
+                promotionDiscountAmount: new Prisma.Decimal(formatDecimal4(l.promotionDiscountAmount)),
+                manualDiscountAmount: new Prisma.Decimal(formatDecimal4(l.manualDiscountAmount)),
               })),
             },
+          },
+          include: {
+            lines: true,
           },
         });
 
@@ -450,6 +631,33 @@ export class PosSalesService {
             inventoryTransactionId: BigInt(stockPostResult.transactionId),
           },
         });
+
+        // 8b. Persist Promotion Applications, Redemptions & Outbox Events atomically
+        if (promoCalcResult && promoCalcResult.appliedPromotions.length > 0) {
+          await promotionApplicationService.persistApplicationsInTx(tx, {
+            companyId: companyId.toString(),
+            branchId: branchId.toString(),
+            channel: validated.channel ?? 'POS',
+            salesInvoiceId: createdInvoice.id.toString(),
+            posTerminalId: terminal.id,
+            customerId: validated.customerId ?? null,
+            cashierEmployeeId: cashierEmpId.toString(),
+            approvedByEmployeeId: validated.approvedByEmployeeId ?? null,
+            isManualOverride: totalManualDiscountDec.gt(0),
+            manualOverrideReason: validated.overrideReason ?? null,
+            idempotencyKey: validated.idempotencyKey,
+            calculationResult: promoCalcResult,
+            persistedLines: computedLines.map((cl, i) => ({
+              lineId: cl.lineId,
+              salesInvoiceLineId: createdInvoice.lines[i]?.id.toString() ?? null,
+              inventoryItemId: cl.inventoryItemId.toString(),
+              quantity: cl.quantity.toFixed(4),
+              unitPriceBefore: cl.unitPrice.toFixed(4),
+              isGiftLine: cl.isGiftLine,
+              sourcePromotionId: cl.sourcePromotionId?.toString() ?? null,
+            })),
+          });
+        }
 
         // If balanceDue > 0 and customerId provided, increment customer.currentBalance
         if (balanceDue.greaterThan(0) && validated.customerId) {
@@ -637,9 +845,17 @@ export class PosSalesService {
           balanceDue: formatDecimal4(balanceDue),
           postedAt: now.toISOString(),
           paymentIds,
+          appliedPromotions: promoCalcResult?.appliedPromotions.map((p) => ({
+            promotionId: p.promotionId,
+            code: p.code,
+            name: p.name,
+            discountAmount: p.discountAmount,
+            couponCode: p.couponCode ?? null,
+          })) ?? [],
+          promotionFallbackUsed: promoCalcResult?.fallbackUsed ?? false,
           printPayload: {
             receiptNumber: createdInvoice.invoiceNumber,
-            companyName: terminal.company.name,
+            companyName: terminal.company.commercialName || terminal.company.legalName,
             branchName: terminal.branch.name,
             cashierName,
             terminalCode: terminal.terminalCode,

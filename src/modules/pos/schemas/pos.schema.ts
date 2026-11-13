@@ -55,6 +55,11 @@ export const POSCheckoutRequestSchema = z.object({
   allowPartialPayment: z.boolean().default(false),
   overrideReason: z.string().optional().nullable(),
   approvedByEmployeeId: z.string().optional().nullable(),
+  couponCodes: z.array(z.string()).default([]),
+  applyPromotions: z.boolean().default(true),
+  channel: z
+    .enum(['POS', 'ONLINE_STORE', 'MOBILE_APP', 'DIRECT_SALES', 'B2B_WHOLESALE'])
+    .default('POS'),
   notes: z.string().optional().nullable(),
 });
 
@@ -120,7 +125,7 @@ export const CreateCustomerSchema = z.object({
 
 export type POSCartItemInput = z.infer<typeof POSCartItemInputSchema>;
 export type POSPaymentInput = z.infer<typeof POSPaymentInputSchema>;
-export type POSCheckoutRequest = z.infer<typeof POSCheckoutRequestSchema>;
+export type POSCheckoutRequest = z.input<typeof POSCheckoutRequestSchema>;
 export type OpenPOSSessionRequest = z.infer<typeof OpenPOSSessionRequestSchema>;
 export type ClosePOSSessionRequest = z.infer<typeof ClosePOSSessionRequestSchema>;
 export type ReconcilePOSSessionRequest = z.infer<typeof ReconcilePOSSessionRequestSchema>;
