@@ -167,6 +167,17 @@ export class OrganizationService {
   }
 
   /**
+   * Retrieve primary active company
+   */
+  static async getActiveCompany() {
+    return prisma.company.findFirst({
+      where: { isActive: true },
+      orderBy: { id: 'asc' },
+      include: { country: true, defaultCurrency: true },
+    })
+  }
+
+  /**
    * Retrieve primary company
    */
   static async getCompany(idOrCode: string | bigint) {

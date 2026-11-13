@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { DatePicker } from '@/components/ui/date-picker'
 import {
   Table,
   TableBody,
@@ -424,10 +425,9 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
                 <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
                   Effective From
                 </label>
-                <Input
-                  type="date"
+                <DatePicker
                   value={effectiveFrom}
-                  onChange={(e) => setEffectiveFrom(e.target.value)}
+                  onChange={setEffectiveFrom}
                   className="h-9 text-sm"
                 />
               </div>
@@ -523,10 +523,10 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
                   <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
                     Effective To (Optional)
                   </label>
-                  <Input
-                    type="date"
+                  <DatePicker
                     value={effectiveTo}
-                    onChange={(e) => setEffectiveTo(e.target.value)}
+                    onChange={setEffectiveTo}
+                    allowClear
                     className="h-9 text-sm"
                   />
                 </div>

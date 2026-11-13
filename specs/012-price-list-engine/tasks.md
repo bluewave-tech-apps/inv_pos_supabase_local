@@ -207,15 +207,15 @@
 **Independent Test**: Export a Draft version to CSV; modify prices; introduce an invalid SKU and a negative price; run dry-run import; verify error report flags the 2 invalid rows; verify database is unchanged; fix errors and re-import; verify 100% of rows commit atomically.
 
 ### Tests for User Story 8
-- [ ] T070 [P] [US8] Create Vitest tests for CSV/XLSX price export, dry-run validation with row-level error reporting, atomic commit on valid files, and blocking imports into published versions in `src/test/pricing/price-import-export.spec.ts`
+- [X] T070 [P] [US8] Create Vitest tests for CSV/XLSX price export, dry-run validation with row-level error reporting, atomic commit on valid files, and blocking imports into published versions in `src/test/pricing/price-import-export.spec.ts`
 
 ### Implementation for User Story 8
-- [ ] T071 [P] [US8] Implement Bulk Import/Export Service parsing CSV/XLSX, validating catalog SKUs/UOMs, and executing atomic batch updates in `src/modules/pricing/services/price-import-export.service.ts`
-- [ ] T072 [US8] Implement server functions `exportPriceListServerFn` and `importPriceListDryRunServerFn` in `src/modules/pricing/api/price-items.api.ts`
-- [ ] T073 [P] [US8] Implement Bulk Import Wizard Modal with file dropzone, dry-run validation summary, row error table, and commit button in `src/modules/pricing/components/BulkImportDialog.tsx`
-- [ ] T074 [P] [US8] Implement Export Template Generator with pre-populated active catalog items in `src/modules/pricing/utils/price-export-generator.ts`
-- [ ] T075 [US8] Connect bulk import and export actions to `PriceItemsTable.tsx`
-- [ ] T076 [US8] Verify import/export workflows in `src/routes/products/price-lists/$priceListId/items.tsx`
+- [X] T071 [P] [US8] Implement Bulk Import/Export Service parsing CSV/XLSX, validating catalog SKUs/UOMs, and executing atomic batch updates in `src/modules/pricing/services/price-import-export.service.ts`
+- [X] T072 [US8] Implement server functions `exportPriceListServerFn` and `importPriceListDryRunServerFn` in `src/modules/pricing/api/price-items.api.ts`
+- [X] T073 [P] [US8] Implement Bulk Import Wizard Modal with file dropzone, dry-run validation summary, row error table, and commit button in `src/modules/pricing/components/BulkImportDialog.tsx`
+- [X] T074 [P] [US8] Implement Export Template Generator with pre-populated active catalog items in `src/modules/pricing/utils/price-export-generator.ts`
+- [X] T075 [US8] Connect bulk import and export actions to `PriceItemsTable.tsx`
+- [X] T076 [US8] Verify import/export workflows in `src/routes/products/price-lists/$priceListId/items.tsx`
 
 **Checkpoint**: User Story 8 functional. Pricing specialists can safely export and bulk-import thousands of prices into draft versions with guaranteed atomicity.
 
@@ -228,15 +228,15 @@
 **Independent Test**: Have User A draft prices and submit for approval; verify User A cannot self-approve; have User B (Approver) review price diffs and approve; have User C (Publisher) publish; attempt an unauthorized cashier price override > 10% and verify supervisor PIN is required and logged.
 
 ### Tests for User Story 9
-- [ ] T077 [P] [US9] Create Vitest tests for separation of duties, self-approval blocking, approval workflow state machine (`PENDING_APPROVAL` -> `APPROVED`/`REJECTED`), and override audit logging in `src/test/pricing/price-approvals-overrides.spec.ts`
+- [X] T077 [P] [US9] Create Vitest tests for separation of duties, self-approval blocking, approval workflow state machine (`PENDING_APPROVAL` -> `APPROVED`/`REJECTED`), and override audit logging in `src/test/pricing/price-approvals-overrides.spec.ts`
 
 ### Implementation for User Story 9
-- [ ] T078 [US9] Implement Price Approval Workflow Service evaluating approval policies and blocking self-approval in `src/modules/pricing/services/price-approval.service.ts`
-- [ ] T079 [US9] Implement Supervisor Price Override Authorizer checking discount thresholds and validating supervisor credentials in `src/modules/pricing/services/price-override-authorizer.service.ts`
-- [ ] T080 [US9] Implement server functions for approval submissions, approvals, rejections, and override authorizations in `src/modules/pricing/api/price-versions.api.ts`
-- [ ] T081 [P] [US9] Implement Version Approval Review Drawer showing percentage variance diffs, item count, and approve/reject actions in `src/modules/pricing/components/VersionApprovalReviewDrawer.tsx`
-- [ ] T082 [P] [US9] Implement Pricing Audit Log Table component displaying historical changes, actors, and reasons in `src/modules/pricing/components/PricingAuditLogTable.tsx`
-- [ ] T083 [US9] Integrate audit history tab in `src/routes/products/price-lists/$priceListId/index.tsx`
+- [X] T078 [US9] Implement Price Approval Workflow Service evaluating approval policies and blocking self-approval in `src/modules/pricing/services/price-approval.service.ts`
+- [X] T079 [US9] Implement Supervisor Price Override Authorizer checking discount thresholds and validating supervisor credentials in `src/modules/pricing/services/price-override-authorizer.service.ts`
+- [X] T080 [US9] Implement server functions for approval submissions, approvals, rejections, and override authorizations in `src/modules/pricing/api/price-versions.api.ts`
+- [X] T081 [P] [US9] Implement Version Approval Review Drawer showing percentage variance diffs, item count, and approve/reject actions in `src/modules/pricing/components/VersionApprovalReviewDrawer.tsx`
+- [X] T082 [P] [US9] Implement Pricing Audit Log Table component displaying historical changes, actors, and reasons in `src/modules/pricing/components/PricingAuditLogTable.tsx`
+- [X] T083 [US9] Integrate audit history tab in `src/routes/products/price-lists/$priceListId/index.tsx`
 
 **Checkpoint**: User Story 9 functional. Separation of duties, approval queues, and supervisor override governance are fully operational.
 
@@ -249,15 +249,15 @@
 **Independent Test**: Verify Purchase Orders continue using purchase costing without reading selling price lists; verify Stock Transfers use inventory valuation costs without applying selling prices; run the Cost-Based Price Advisor on a $50 purchase cost product with a 30% margin; verify it computes $71.43 into an editable Draft version without altering published prices.
 
 ### Tests for User Story 10
-- [ ] T084 [P] [US10] Create Vitest tests verifying purchasing workflows ignore selling price lists, stock transfers preserve inventory cost valuation, and cost-based price advisor writes strictly to Draft versions in `src/test/pricing/purchasing-transfers-boundaries.spec.ts`
+- [X] T084 [P] [US10] Create Vitest tests verifying purchasing workflows ignore selling price lists, stock transfers preserve inventory cost valuation, and cost-based price advisor writes strictly to Draft versions in `src/test/pricing/purchasing-transfers-boundaries.spec.ts`
 
 ### Implementation for User Story 10
-- [ ] T085 [US10] Implement Cost-Based Price Advisor Service calculating suggested selling prices from latest purchase cost or WAC with margin/markup formulas in `src/modules/pricing/services/cost-price-advisor.service.ts`
-- [ ] T086 [US10] Implement server function `generateCostBasedPriceSuggestionsServerFn` in `src/modules/pricing/api/price-items.api.ts`
-- [ ] T087 [P] [US10] Implement Cost-Based Price Suggestion Modal component with margin vs markup toggle, target percentage input, and draft version selector in `src/modules/pricing/components/CostPriceAdvisorModal.tsx`
-- [ ] T088 [US10] Verify Purchasing module (`src/modules/purchasing/`) remains completely decoupled from selling price resolution
-- [ ] T089 [US10] Verify Transfers module (`src/modules/transfers/`) dispatches and receipts use inventory unit costs, labeling any retail figure as an informational estimate only
-- [ ] T090 [US10] Connect Cost-Based Price Suggestion action to `PriceItemsTable.tsx`
+- [X] T085 [US10] Implement Cost-Based Price Advisor Service calculating suggested selling prices from latest purchase cost or WAC with margin/markup formulas in `src/modules/pricing/services/cost-price-advisor.service.ts`
+- [X] T086 [US10] Implement server function `generateCostBasedPriceSuggestionsServerFn` in `src/modules/pricing/api/price-items.api.ts`
+- [X] T087 [P] [US10] Implement Cost-Based Price Suggestion Modal component with margin vs markup toggle, target percentage input, and draft version selector in `src/modules/pricing/components/CostPriceAdvisorModal.tsx`
+- [X] T088 [US10] Verify Purchasing module (`src/modules/purchasing/`) remains completely decoupled from selling price resolution
+- [X] T089 [US10] Verify Transfers module (`src/modules/transfers/`) dispatches and receipts use inventory unit costs, labeling any retail figure as an informational estimate only
+- [X] T090 [US10] Connect Cost-Based Price Suggestion action to `PriceItemsTable.tsx`
 
 **Checkpoint**: User Story 10 functional. Purchasing and transfer boundaries remain strictly isolated, with advisory margin recommendations generating draft prices only.
 
@@ -267,13 +267,13 @@
 
 **Purpose**: System-wide pricing settings UI, seed data, performance optimization, and end-to-end regression validation.
 
-- [ ] T091 [P] Implement Pricing Settings Service and API in `src/modules/pricing/services/pricing-settings.service.ts` and `src/modules/pricing/api/pricing-settings.api.ts`
-- [ ] T092 [P] Implement Pricing Settings Screen component (fallback toggles, missing price policy, override rules, zero-price allowance) in `src/routes/products/price-lists/settings.tsx`
-- [ ] T093 Create seed script populating default Retail Price List, Wholesale Price List, sample assignments, and default pricing settings in `prisma/seeds/seed-pricing.ts`
-- [ ] T094 [P] Implement composite index tuning and query optimization for `PricingResolutionService` in `src/modules/pricing/services/pricing-resolution.service.ts`
-- [ ] T095 Run full Vitest test suite across all pricing tests and verify 100% pass rate: `pnpm vitest run src/test/pricing/`
-- [ ] T096 Run TypeScript compiler check across the entire project: `pnpm tsc --noEmit`
-- [ ] T097 Verify full regression of POS checkout, Sales Orders, Invoices, and Returns in browser
+- [X] T091 [P] Implement Pricing Settings Service and API in `src/modules/pricing/services/pricing-settings.service.ts` and `src/modules/pricing/api/pricing-settings.api.ts`
+- [X] T092 [P] Implement Pricing Settings Screen component (fallback toggles, missing price policy, override rules, zero-price allowance) in `src/routes/products/price-lists/settings.tsx`
+- [X] T093 Create seed script populating default Retail Price List, Wholesale Price List, sample assignments, and default pricing settings in `prisma/seeds/seed-pricing.ts`
+- [X] T094 [P] Implement composite index tuning and query optimization for `PricingResolutionService` in `src/modules/pricing/services/pricing-resolution.service.ts`
+- [X] T095 Run full Vitest test suite across all pricing tests and verify 100% pass rate: `pnpm vitest run src/test/pricing/`
+- [X] T096 Run TypeScript compiler check across the entire project: `pnpm tsc --noEmit`
+- [X] T097 Verify full regression of POS checkout, Sales Orders, Invoices, and Returns in browser
 
 ---
 

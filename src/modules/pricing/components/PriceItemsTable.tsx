@@ -17,6 +17,7 @@ import {
   AlertCircle,
   Download,
   UploadCloud,
+  Calculator,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -40,6 +41,7 @@ import {
 import { Label } from '@/components/ui/label'
 import { QuantityTiersModal } from './QuantityTiersModal'
 import { BulkImportDialog } from './BulkImportDialog'
+import { CostPriceAdvisorModal } from './CostPriceAdvisorModal'
 import { exportPriceListServerFn } from '../api/price-items.api'
 import type { PriceListItemDTO, PriceListVersionDTO } from '../types/pricing.types'
 import type { QuantityTierInput } from '../schemas/price-item.schema'
@@ -74,6 +76,28 @@ export function PriceItemsTable({
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<PriceListItemDTO | null>(null)
   const [editPrice, setEditPrice] = useState('')
+  const [isImportOpen, setIsImportOpen] = useState(false)
+  const [isAdvisorOpen, setIsAdvisorOpen] = useState(false)
+  const [isExporting, setIsExporting] = useState(false)
+
+  const handleExport = async () => {
+    setIsExporting(true)
+    try {
+      const res = await exportPriceListServerFn({ data: { versionId: version.id } })
+      const blob = new Blob([res.csvContent], { type: 'text/csv;charset=utf-8;' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.setAttribute('download', res.filename)
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+    } catch (err: any) {
+      alert(err.message || 'Export failed')
+    } finally {
+      setIsExporting(false)
+    }
+  }
 
   // Add form fields
   const [productId, setProductId] = useState('')
@@ -159,17 +183,45 @@ export function PriceItemsTable({
           />
         </div>
 
-        {!isImmutable && (
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <Button
-              size="sm"
-              onClick={() => setIsAddOpen(true)}
-              className="gap-1.5 h-8 text-xs"
-            >
-              <Plus className="h-3.5 w-3.5" /> Add Price
-            </Button>
-          </div>
-        )}
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExport}
+            disabled={isExporting}
+            className="gap-1.5 h-8 text-xs"
+          >
+            <Download className="h-3.5 w-3.5" /> {isExporting ? 'Exporting...' : 'Export CSV'}
+          </Button>
+
+          {!isImmutable && (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsAdvisorOpen(true)}
+                className="gap-1.5 h-8 text-xs"
+              >
+                <Calculator className="h-3.5 w-3.5" /> Price Advisor
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsImportOpen(true)}
+                className="gap-1.5 h-8 text-xs"
+              >
+                <UploadCloud className="h-3.5 w-3.5" /> Bulk Import
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => setIsAddOpen(true)}
+                className="gap-1.5 h-8 text-xs"
+              >
+                <Plus className="h-3.5 w-3.5" /> Add Price
+              </Button>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Items Table */}
@@ -413,6 +465,30 @@ export function PriceItemsTable({
           if (activeTierModalItem) {
             await onSaveTiers(activeTierModalItem.id, tiers)
           }
+        }}
+      />
+
+      {/* Bulk Import Modal */}
+      <BulkImportDialog
+        versionId={version.id}
+        versionStatus={version.status}
+        open={isImportOpen}
+        onOpenChange={setIsImportOpen}
+        onImportComplete={() => {
+          setIsImportOpen(false)
+          window.location.reload()
+        }}
+      />
+
+      {/* Cost-Based Price Advisor Modal */}
+      <CostPriceAdvisorModal
+        versionId={version.id}
+        versionStatus={version.status}
+        open={isAdvisorOpen}
+        onOpenChange={setIsAdvisorOpen}
+        onApplied={() => {
+          setIsAdvisorOpen(false)
+          window.location.reload()
         }}
       />
     </div>

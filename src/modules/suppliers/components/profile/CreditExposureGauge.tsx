@@ -8,6 +8,7 @@ import React from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { AlertCircle, CheckCircle2, AlertTriangle, ShieldAlert } from 'lucide-react';
 import type { SupplierFinancialExposureDTO } from '../../types/supplier.types';
+import { useCompanyCurrency } from '@/modules/organization/hooks/useCompanyContext';
 
 interface CreditExposureGaugeProps {
   exposure: SupplierFinancialExposureDTO;
@@ -16,8 +17,10 @@ interface CreditExposureGaugeProps {
 
 export const CreditExposureGauge: React.FC<CreditExposureGaugeProps> = ({
   exposure,
-  currencyCode = 'SAR',
+  currencyCode: propCurrencyCode,
 }) => {
+  const companyCurrency = useCompanyCurrency();
+  const currencyCode = propCurrencyCode || companyCurrency.code;
   const creditLimit = parseFloat(exposure.creditLimit) || 0;
   const openCommitments = parseFloat(exposure.totalOpenCommitments) || 0;
   const availableCredit = parseFloat(exposure.availableCredit) || 0;

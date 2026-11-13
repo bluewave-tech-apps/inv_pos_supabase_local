@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { SupplierStatusBadge, ComplianceStatusBadge } from '../list/SupplierStatusBadge';
 import { SupplierStatusDialog } from '../list/SupplierStatusDialog';
 import { transitionSupplierStatusServerFn } from '../../api/suppliers.api';
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
 import type { SupplierDetailDTO, SupplierStatus } from '../../types/supplier.types';
 import {
   Building2,
@@ -35,7 +36,12 @@ interface SupplierOverviewTabProps {
 
 export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ supplier }) => {
   const queryClient = useQueryClient();
+  const { hasPermission } = useAuthorization();
   const [targetStatus, setTargetStatus] = useState<SupplierStatus | null>(null);
+
+  const canEdit = hasPermission('suppliers.supplier.edit') || hasPermission('suppliers.supplier.manage');
+  const canApprove = hasPermission('suppliers.supplier.approve') || hasPermission('suppliers.supplier.manage');
+  const canSuspend = hasPermission('suppliers.supplier.suspend') || hasPermission('suppliers.supplier.manage');
 
   const transitionMutation = useMutation({
     mutationFn: (payload: { toStatus: SupplierStatus; reason: string }) =>
@@ -72,7 +78,7 @@ export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ suppli
 
           {/* Action Buttons based on lifecycle state machine */}
           <div className="flex items-center gap-2 flex-wrap">
-            {supplier.status === 'DRAFT' && (
+            {supplier.status === 'DRAFT' && canEdit && (
               <Button
                 size="sm"
                 className="bg-amber-600 hover:bg-amber-700 text-white"
@@ -85,26 +91,30 @@ export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ suppli
 
             {supplier.status === 'PENDING_APPROVAL' && (
               <>
-                <Button
-                  size="sm"
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                  onClick={() => handleOpenTransition('ACTIVE')}
-                >
-                  <CheckCircle2 className="h-4 w-4 mr-1.5" />
-                  Approve Supplier
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleOpenTransition('DRAFT')}
-                >
-                  <RotateCcw className="h-4 w-4 mr-1.5" />
-                  Return to Draft
-                </Button>
+                {canApprove && (
+                  <Button
+                    size="sm"
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                    onClick={() => handleOpenTransition('ACTIVE')}
+                  >
+                    <CheckCircle2 className="h-4 w-4 mr-1.5" />
+                    Approve Supplier
+                  </Button>
+                )}
+                {canEdit && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleOpenTransition('DRAFT')}
+                  >
+                    <RotateCcw className="h-4 w-4 mr-1.5" />
+                    Return to Draft
+                  </Button>
+                )}
               </>
             )}
 
-            {supplier.status === 'ACTIVE' && (
+            {supplier.status === 'ACTIVE' && canSuspend && (
               <>
                 <Button
                   variant="outline"

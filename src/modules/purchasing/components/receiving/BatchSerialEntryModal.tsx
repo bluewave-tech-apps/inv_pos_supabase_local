@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Barcode, Plus, Trash2, Calendar, AlertCircle, CheckCircle2 } from 'lucide-react';
 import type { TrackingItemInput } from '../../schemas/purchase-receipt.schema';
+import { DatePicker } from '@/components/ui/date-picker';
 
 interface BatchSerialEntryModalProps {
   isOpen: boolean;
@@ -230,25 +231,25 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1 block flex items-center gap-1">
+                <label className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1">
                   <Calendar className="h-3 w-3" /> Manufacture Date
                 </label>
-                <Input
-                  type="date"
+                <DatePicker
                   value={manufactureDate}
-                  onChange={(e) => setManufactureDate(e.target.value)}
+                  onChange={setManufactureDate}
+                  allowClear
                   className="h-9 text-xs"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1 block flex items-center gap-1">
+                <label className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1">
                   <Calendar className="h-3 w-3" /> Expiry Date
                 </label>
-                <Input
-                  type="date"
+                <DatePicker
                   value={expiryDate}
-                  onChange={(e) => setExpiryDate(e.target.value)}
+                  onChange={setExpiryDate}
+                  allowClear
                   className="h-9 text-xs"
                 />
               </div>

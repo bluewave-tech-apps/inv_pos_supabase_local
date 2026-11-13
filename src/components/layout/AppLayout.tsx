@@ -65,22 +65,6 @@ export function AppLayout() {
         <div className="border-b border-slate-200 dark:border-[#1e2638] bg-white/90 dark:bg-[#0b0e14]/90 px-4 py-1 text-[11px] text-slate-500 dark:text-slate-400 transition-colors">
           <div className="mx-auto flex w-full items-center justify-between">
             <div className="flex items-center gap-3 sm:gap-4 font-mono text-[10px] sm:text-[11px]">
-              <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400/90 font-semibold">
-                <Radio className="h-3 w-3 animate-pulse text-emerald-500 dark:text-emerald-400" />
-                <span className="hidden sm:inline">
-                  {t("app.localRuntime")}
-                </span>
-                <span className="sm:hidden">RUNTIME</span>
-              </span>
-              <span className="text-slate-300 dark:text-slate-600">|</span>
-              <span className="flex items-center gap-1 text-slate-600 dark:text-slate-400">
-                <Database className="h-3 w-3 text-sky-500 dark:text-sky-400" />
-                <span className="hidden sm:inline">{t("app.prisma7")}</span>
-                <span className="sm:hidden">PRISMA</span>
-              </span>
-              <span className="hidden md:inline-block text-slate-300 dark:text-slate-600">
-                |
-              </span>
               <span className="hidden md:flex items-center gap-1 text-slate-600 dark:text-slate-400">
                 <Layers className="h-3 w-3 text-purple-500 dark:text-purple-400" />
                 <span>{t("app.eventOutbox")}</span>

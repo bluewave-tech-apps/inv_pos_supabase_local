@@ -29,6 +29,7 @@ import {
   searchCatalogProductsServerFn,
   listUnitOfMeasuresServerFn,
 } from '../../api/supplier-products.api';
+import { UomCombobox } from './UomCombobox';
 
 interface LinkProductDialogProps {
   supplierId: string;
@@ -214,23 +215,15 @@ export const LinkProductDialog: React.FC<LinkProductDialogProps> = ({
             <Label className="text-xs">
               Purchase Unit of Measure (UOM) <span className="text-destructive">*</span>
             </Label>
-            <Select
-              value={formData.purchaseUomId}
-              onValueChange={(val: string) => setFormData((p) => ({ ...p, purchaseUomId: val }))}
-            >
-              <SelectTrigger className="h-8 text-xs mt-1">
-                <SelectValue placeholder="Select Purchasing UOM" />
-              </SelectTrigger>
-              <SelectContent>
-                {uoms.map((u) => (
-                  <SelectItem key={u.id} value={u.id} className="text-xs">
-                    {u.name} ({u.code}) - {u.categoryName}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <span className="text-[10px] text-muted-foreground mt-0.5 block">
-              Must have an approved base conversion to the product's base inventory unit.
+            <div className="mt-1">
+              <UomCombobox
+                uoms={uoms}
+                value={formData.purchaseUomId}
+                onChange={(val: string) => setFormData((p) => ({ ...p, purchaseUomId: val }))}
+              />
+            </div>
+            <span className="text-[10px] text-muted-foreground mt-1 block">
+              Filter by category or search by code/name. Must have a conversion to the product's base unit.
             </span>
           </div>
 

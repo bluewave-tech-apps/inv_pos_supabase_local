@@ -24,6 +24,7 @@ import {
 import { listSuppliersServerFn, listSupplierCategoriesServerFn } from '@/modules/suppliers/api/suppliers.api';
 import { SupplierTable } from '@/modules/suppliers/components/list/SupplierTable';
 import { useSupplierListStore } from '@/modules/suppliers/stores/supplier-list.store';
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
 import type { SupplierStatus } from '@/modules/suppliers/types/supplier.types';
 
 export const Route = createFileRoute('/suppliers/')({
@@ -31,6 +32,7 @@ export const Route = createFileRoute('/suppliers/')({
 });
 
 function SuppliersCatalogPage() {
+  const { hasPermission } = useAuthorization();
   const {
     search,
     status,
@@ -103,19 +105,23 @@ function SuppliersCatalogPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/suppliers/reports">
-              <FileSpreadsheet className="h-4 w-4 mr-1.5" />
-              Reports & Analytics
-            </Link>
-          </Button>
+          {hasPermission('suppliers.reports.view') && (
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/suppliers/reports">
+                <FileSpreadsheet className="h-4 w-4 mr-1.5" />
+                Reports & Analytics
+              </Link>
+            </Button>
+          )}
 
-          <Button size="sm" asChild>
-            <Link to="/suppliers/new">
-              <Plus className="h-4 w-4 mr-1.5" />
-              Register Supplier
-            </Link>
-          </Button>
+          {hasPermission('suppliers.supplier.create') && (
+            <Button size="sm" asChild>
+              <Link to="/suppliers/new">
+                <Plus className="h-4 w-4 mr-1.5" />
+                Register Supplier
+              </Link>
+            </Button>
+          )}
         </div>
       </div>
 

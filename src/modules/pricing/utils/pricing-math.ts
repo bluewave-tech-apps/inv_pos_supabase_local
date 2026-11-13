@@ -222,3 +222,25 @@ export function calculatePriceFromMarkup(
 
   return { price: formatDecimal4(suggestedPrice) }
 }
+
+export const PricingMath = {
+  toDecimal,
+  formatDecimal4,
+  formatCurrency2,
+  isQuantityInTier,
+  validateQuantityTiersContinuity,
+  calculateLineTotal,
+  calculateVariance,
+  calculatePriceFromMargin,
+  calculatePriceFromMarkup,
+  calculateMarginPrice: (cost: Decimal | string | number, marginPercent: Decimal | string | number) => {
+    const res = calculatePriceFromMargin(cost, marginPercent)
+    if (res.error) throw new Error(res.error)
+    return new Decimal(res.price)
+  },
+  calculateMarkupPrice: (cost: Decimal | string | number, markupPercent: Decimal | string | number) => {
+    const res = calculatePriceFromMarkup(cost, markupPercent)
+    if (res.error) throw new Error(res.error)
+    return new Decimal(res.price)
+  },
+}

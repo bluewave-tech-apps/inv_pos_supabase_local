@@ -29,6 +29,11 @@ export const getCompanyProfileServerFn = createServerFn({ method: 'GET' })
     return OrganizationService.getCompany(data)
   })
 
+export const getActiveCompanyServerFn = createServerFn({ method: 'GET' })
+  .handler(async () => {
+    return OrganizationService.getActiveCompany()
+  })
+
 export const createBranchServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => createBranchSchema.parse(data))
   .handler(async ({ data }) => {

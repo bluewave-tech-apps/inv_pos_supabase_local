@@ -102,3 +102,39 @@ export const commitPriceListImportServerFn = createServerFn({ method: 'POST' })
     return await PriceImportExportService.commitImport(data)
   })
 
+export const generateCostBasedPriceSuggestionsServerFn = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      versionId: z.string().min(1),
+      companyId: z.string().optional().default('1'),
+      method: z.enum(['MARGIN', 'MARKUP']),
+      targetPercent: z.number().positive(),
+    })
+  )
+  .handler(async ({ data }) => {
+    const { CostPriceAdvisorService } = await import('../services/cost-price-advisor.service')
+    return await CostPriceAdvisorService.generateSuggestionsForVersion(data)
+  })
+
+export const applyCostBasedPriceSuggestionsServerFn = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      versionId: z.string().min(1),
+      companyId: z.string().optional().default('1'),
+      suggestions: z.array(
+        z.object({
+          productId: z.string(),
+          productVariantId: z.string().optional().nullable(),
+          unitOfMeasureId: z.string().optional(),
+          suggestedPrice: z.string(),
+        })
+      ),
+      actorEmployeeId: z.string().optional(),
+    })
+  )
+  .handler(async ({ data }) => {
+    const { CostPriceAdvisorService } = await import('../services/cost-price-advisor.service')
+    return await CostPriceAdvisorService.applySuggestionsToDraftVersion(data)
+  })
+
+

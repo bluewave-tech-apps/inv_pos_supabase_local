@@ -7,6 +7,7 @@ import { LookupFormDialog } from '@/components/lookups/LookupFormDialog'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Coins, ArrowRight, ShieldCheck, Search, Calendar } from 'lucide-react'
+import { DatePicker } from '@/components/ui/date-picker'
 import {
   listCurrenciesServerFn,
   listCurrencyRatesServerFn,
@@ -273,10 +274,9 @@ function ExchangeRatesPage() {
             <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
               {t('lookups.pages.exchangeRates.simDate')}
             </label>
-            <Input
-              type="date"
+            <DatePicker
               value={lookupDate}
-              onChange={(e) => setLookupDate(e.target.value)}
+              onChange={setLookupDate}
               className="h-8 font-mono text-xs bg-white dark:bg-[#161d2c]"
             />
           </div>
@@ -428,12 +428,10 @@ function ExchangeRatesPage() {
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 {t('lookups.pages.exchangeRates.fieldEffectiveFrom')} <span className="text-rose-500">*</span>
               </label>
-              <Input
-                type="date"
+              <DatePicker
                 value={formData.effectiveFrom}
-                onChange={(e) => setFormData({ ...formData, effectiveFrom: e.target.value })}
-                required
-                className="font-mono text-xs"
+                onChange={(val) => setFormData({ ...formData, effectiveFrom: val })}
+                className="h-8 font-mono text-xs"
               />
             </div>
 
@@ -441,11 +439,11 @@ function ExchangeRatesPage() {
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 {t('lookups.pages.exchangeRates.fieldEffectiveTo')}
               </label>
-              <Input
-                type="date"
+              <DatePicker
                 value={formData.effectiveTo}
-                onChange={(e) => setFormData({ ...formData, effectiveTo: e.target.value })}
-                className="font-mono text-xs"
+                onChange={(val) => setFormData({ ...formData, effectiveTo: val })}
+                allowClear
+                className="h-8 font-mono text-xs"
               />
             </div>
           </div>

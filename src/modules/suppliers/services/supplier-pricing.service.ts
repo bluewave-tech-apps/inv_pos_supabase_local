@@ -266,7 +266,7 @@ export class SupplierPricingService {
       id: schedule.id.toString(),
       supplierProductId: schedule.supplierProductId.toString(),
       currencyId: schedule.currencyId.toString(),
-      currencyCode: schedule.currency?.code || 'SAR',
+      currencyCode: schedule.currency?.code || 'EGP',
       effectiveFrom: schedule.effectiveFrom.toISOString(),
       effectiveTo: schedule.effectiveTo ? schedule.effectiveTo.toISOString() : null,
       status: schedule.status as PriceScheduleStatus,

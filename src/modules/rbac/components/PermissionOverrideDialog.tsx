@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { DatePicker } from '@/components/ui/date-picker'
 import {
   createPermissionOverrideSchema,
   type CreatePermissionOverrideInput,
@@ -314,20 +315,21 @@ export function PermissionOverrideDialog({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-300">{t('security.overrides.effectiveFrom')}</label>
-              <Input
-                type="date"
-                {...register('effectiveFrom')}
-                className="border-slate-800 bg-slate-900 text-white text-xs h-9"
+              <DatePicker
+                value={watch('effectiveFrom')}
+                onChange={(val) => setValue('effectiveFrom', val, { shouldValidate: true })}
+                className="h-9 text-xs"
               />
             </div>
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-300">
                 {t('security.overrides.effectiveUntil')} <span className="text-slate-500 font-normal">({t('security.overrides.optional')})</span>
               </label>
-              <Input
-                type="date"
-                {...register('effectiveTo')}
-                className="border-slate-800 bg-slate-900 text-white text-xs h-9"
+              <DatePicker
+                value={watch('effectiveTo')}
+                onChange={(val) => setValue('effectiveTo', val, { shouldValidate: true })}
+                allowClear
+                className="h-9 text-xs"
               />
               {errors.effectiveTo && (
                 <p className="text-[11px] text-rose-400">{errors.effectiveTo.message}</p>

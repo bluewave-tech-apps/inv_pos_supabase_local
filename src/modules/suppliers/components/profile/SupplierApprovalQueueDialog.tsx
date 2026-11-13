@@ -6,7 +6,8 @@
 
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { ShieldAlert, CheckCircle2, XCircle } from 'lucide-react';
+import { ShieldAlert, CheckCircle2, XCircle, Lock } from 'lucide-react';
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
 import { ApprovalDecisionModal } from './ApprovalDecisionModal';
 import type { SupplierDetailDTO } from '../../types/supplier.types';
 
@@ -17,6 +18,11 @@ interface SupplierApprovalQueueBannerProps {
 export const SupplierApprovalQueueBanner: React.FC<SupplierApprovalQueueBannerProps> = ({
   supplier,
 }) => {
+  const { hasPermission } = useAuthorization();
+  const canApprove =
+    hasPermission('suppliers.supplier.approve') ||
+    hasPermission('suppliers.supplier.manage');
+
   const [modalState, setModalState] = useState<{
     isOpen: boolean;
     decision: 'APPROVED' | 'REJECTED';
@@ -37,30 +43,39 @@ export const SupplierApprovalQueueBanner: React.FC<SupplierApprovalQueueBannerPr
           <div>
             <h4 className="text-sm font-semibold">Vendor Onboarding Awaiting Managerial Approval</h4>
             <p className="text-xs text-amber-800/80 dark:text-amber-300/80 mt-0.5">
-              This supplier profile has been submitted for enterprise activation. Under separation of duties, the submitter cannot self-authorize this request.
+              This supplier profile has been submitted for enterprise activation. Under separation of duties, the submitter cannot self-authorize this request unless holding bypass privileges.
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setModalState({ isOpen: true, decision: 'REJECTED' })}
-            className="h-8 text-xs text-rose-700 hover:text-rose-800 hover:bg-rose-50 border-rose-200 gap-1.5"
-          >
-            <XCircle className="h-3.5 w-3.5" />
-            Reject Onboarding
-          </Button>
+          {canApprove ? (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setModalState({ isOpen: true, decision: 'REJECTED' })}
+                className="h-8 text-xs text-rose-700 hover:text-rose-800 hover:bg-rose-50 border-rose-200 gap-1.5"
+              >
+                <XCircle className="h-3.5 w-3.5" />
+                Reject Onboarding
+              </Button>
 
-          <Button
-            size="sm"
-            onClick={() => setModalState({ isOpen: true, decision: 'APPROVED' })}
-            className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
-          >
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            Approve & Activate
-          </Button>
+              <Button
+                size="sm"
+                onClick={() => setModalState({ isOpen: true, decision: 'APPROVED' })}
+                className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Approve & Activate
+              </Button>
+            </>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 text-xs text-amber-800/70 dark:text-amber-400 bg-amber-100/60 dark:bg-amber-900/40 px-2.5 py-1 rounded-md font-medium">
+              <Lock className="h-3.5 w-3.5" />
+              Requires approval permission
+            </span>
+          )}
         </div>
       </div>
 

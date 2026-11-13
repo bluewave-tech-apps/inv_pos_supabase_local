@@ -96,7 +96,7 @@ export const ApprovalDecisionModal: React.FC<ApprovalDecisionModalProps> = ({
           <p className="text-xs text-muted-foreground">
             {isReject
               ? 'Please provide a formal rejection justification. This will be recorded immutably in the compliance audit trail.'
-              : 'You are issuing formal sign-off for this vendor document. Separation of duties prohibits self-approval of requests you created.'}
+              : 'You are issuing formal sign-off for this vendor document. Separation of duties prohibits self-approval of requests you created unless holding bypass privileges.'}
           </p>
 
           <div>

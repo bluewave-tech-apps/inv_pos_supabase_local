@@ -23,6 +23,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { getSupplierServerFn } from '@/modules/suppliers/api/suppliers.api';
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
 import { SupplierOverviewTab } from '@/modules/suppliers/components/profile/SupplierOverviewTab';
 import { SupplierContactsTab } from '@/modules/suppliers/components/profile/SupplierContactsTab';
 import { SupplierAddressesTab } from '@/modules/suppliers/components/profile/SupplierAddressesTab';
@@ -54,6 +55,7 @@ type TabType =
 function SupplierDetailPage() {
   const { supplierId } = useParams({ from: '/suppliers/$supplierId' });
   const [activeTab, setActiveTab] = useState<TabType>('overview');
+  const { hasPermission, isLoading: isAuthLoading } = useAuthorization();
 
   const {
     data: supplier,
@@ -89,18 +91,59 @@ function SupplierDetailPage() {
     );
   }
 
-  const tabs: Array<{ id: TabType; label: string; icon: React.ElementType; count?: number }> = [
-    { id: 'overview', label: 'Overview', icon: Truck },
-    { id: 'contacts', label: 'Contacts', icon: Users, count: supplier.contactsCount },
-    { id: 'addresses', label: 'Addresses', icon: MapPin, count: supplier.addressesCount },
-    { id: 'financials', label: 'Financial & Banking', icon: CreditCard, count: supplier.bankAccountsCount },
-    { id: 'products', label: 'Products & UOM', icon: Boxes, count: supplier.productsCount },
-    { id: 'pricing', label: 'Tiered Pricing', icon: Tag },
-    { id: 'documents', label: 'Compliance Docs', icon: FileText, count: supplier.documentsCount },
-    { id: 'evaluation', label: 'Evaluation & Scorecard', icon: Award },
-    { id: 'purchasing', label: 'Purchasing & Orders', icon: ShoppingBag },
-    { id: 'audit', label: 'Audit Trail', icon: History },
+  if (!isAuthLoading && !hasPermission('suppliers.supplier.view') && !hasPermission('suppliers.supplier.manage')) {
+    return (
+      <div className="p-8 max-w-lg mx-auto text-center space-y-4">
+        <div className="inline-flex p-3 rounded-full bg-rose-50 text-rose-600 dark:bg-rose-950/50">
+          <AlertCircle className="h-6 w-6" />
+        </div>
+        <h2 className="text-lg font-semibold text-foreground">Access Denied</h2>
+        <p className="text-sm text-muted-foreground">
+          You do not have the required permission (<code>suppliers.supplier.view</code>) to view this vendor profile.
+        </p>
+        <Button asChild variant="outline">
+          <Link to="/suppliers">Return to Directory</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  const allTabs: Array<{ id: TabType; label: string; icon: React.ElementType; count?: number; isVisible: boolean }> = [
+    { id: 'overview', label: 'Overview', icon: Truck, isVisible: true },
+    { id: 'contacts', label: 'Contacts', icon: Users, count: supplier.contactsCount, isVisible: true },
+    { id: 'addresses', label: 'Addresses', icon: MapPin, count: supplier.addressesCount, isVisible: true },
+    {
+      id: 'financials',
+      label: 'Financial & Banking',
+      icon: CreditCard,
+      count: supplier.bankAccountsCount,
+      isVisible: hasPermission('suppliers.financial.manage') || hasPermission('suppliers.bank.view') || hasPermission('suppliers.bank.manage') || hasPermission('suppliers.supplier.manage'),
+    },
+    { id: 'products', label: 'Products & UOM', icon: Boxes, count: supplier.productsCount, isVisible: true },
+    {
+      id: 'pricing',
+      label: 'Tiered Pricing',
+      icon: Tag,
+      isVisible: hasPermission('suppliers.price.manage') || hasPermission('suppliers.supplier.manage'),
+    },
+    {
+      id: 'documents',
+      label: 'Compliance Docs',
+      icon: FileText,
+      count: supplier.documentsCount,
+      isVisible: hasPermission('suppliers.document.view') || hasPermission('suppliers.document.manage') || hasPermission('suppliers.supplier.manage'),
+    },
+    {
+      id: 'evaluation',
+      label: 'Evaluation & Scorecard',
+      icon: Award,
+      isVisible: hasPermission('suppliers.evaluation.view') || hasPermission('suppliers.evaluation.manage') || hasPermission('suppliers.supplier.manage'),
+    },
+    { id: 'purchasing', label: 'Purchasing & Orders', icon: ShoppingBag, isVisible: true },
+    { id: 'audit', label: 'Audit Trail', icon: History, isVisible: true },
   ];
+
+  const tabs = allTabs.filter((t) => t.isVisible);
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">

@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
+import { DatePicker } from '@/components/ui/date-picker'
 import {
   Card,
   CardContent,
@@ -239,19 +240,21 @@ export function SerialRegistryTable({
 
                 <div className="space-y-1.5">
                   <Label>Warranty Start Date</Label>
-                  <Input
-                    type="date"
+                  <DatePicker
                     value={warrantyStart}
-                    onChange={(e) => setWarrantyStart(e.target.value)}
+                    onChange={setWarrantyStart}
+                    allowClear
+                    className="h-9"
                   />
                 </div>
 
                 <div className="space-y-1.5">
                   <Label>Warranty End Date</Label>
-                  <Input
-                    type="date"
+                  <DatePicker
                     value={warrantyEnd}
-                    onChange={(e) => setWarrantyEnd(e.target.value)}
+                    onChange={setWarrantyEnd}
+                    allowClear
+                    className="h-9"
                   />
                 </div>
               </div>

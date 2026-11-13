@@ -4,8 +4,8 @@
  * @module modules/suppliers/components/profile/PriceScheduleDialog
  */
 
-import React, { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import React, { useState, useEffect } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Dialog,
   DialogContent,
@@ -26,6 +26,9 @@ import {
 import { AlertCircle, Tag, Plus, Trash2 } from 'lucide-react';
 import { createPriceScheduleServerFn } from '../../api/supplier-pricing.api';
 import type { SupplierProductDTO } from '../../types/supplier.types';
+import { DatePicker } from '@/components/ui/date-picker';
+import { useCompanyCurrency } from '@/modules/organization/hooks/useCompanyContext';
+import { listCurrenciesServerFn } from '@/modules/finance/api/currency.server';
 
 interface PriceScheduleDialogProps {
   supplierId: string;
@@ -42,17 +45,32 @@ export const PriceScheduleDialog: React.FC<PriceScheduleDialogProps> = ({
   isOpen,
   onClose,
 }) => {
+  const companyCurrency = useCompanyCurrency();
   const queryClient = useQueryClient();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const { data: currencies = [] } = useQuery({
+    queryKey: ['currencies-list'],
+    queryFn: async () => {
+      return await listCurrenciesServerFn({ data: true });
+    },
+    enabled: isOpen,
+  });
 
   const [supplierProductId, setSupplierProductId] = useState(
     preselectedProductId || (products[0]?.id || '')
   );
-  const [currencyId, setCurrencyId] = useState('1'); // Default SAR / USD
+  const [currencyId, setCurrencyId] = useState(companyCurrency.id.toString());
   const [effectiveFrom, setEffectiveFrom] = useState(
     new Date().toISOString().split('T')[0]
   );
   const [effectiveTo, setEffectiveTo] = useState('');
+
+  useEffect(() => {
+    if (companyCurrency?.id) {
+      setCurrencyId(companyCurrency.id.toString());
+    }
+  }, [companyCurrency?.id]);
 
   const [priceBreaks, setPriceBreaks] = useState<
     Array<{ minQuantity: string; maxQuantity: string; unitPrice: string }>
@@ -144,33 +162,53 @@ export const PriceScheduleDialog: React.FC<PriceScheduleDialogProps> = ({
             </Select>
           </div>
 
-          {/* Date Range */}
-          <div className="grid grid-cols-2 gap-3">
+          {/* Currency & Date Range */}
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <Label className="text-xs">
+                Currency <span className="text-destructive">*</span>
+              </Label>
+              <Select value={currencyId} onValueChange={setCurrencyId}>
+                <SelectTrigger className="h-8 text-xs mt-1">
+                  <SelectValue placeholder="Currency" />
+                </SelectTrigger>
+                <SelectContent>
+                  {currencies.map((c: any) => (
+                    <SelectItem key={c.id} value={c.id.toString()} className="text-xs">
+                      {c.code} ({c.symbol})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
             <div>
               <Label htmlFor="effectiveFrom" className="text-xs">
-                Effective Start Date <span className="text-destructive">*</span>
+                Effective Start <span className="text-destructive">*</span>
               </Label>
-              <Input
-                id="effectiveFrom"
-                type="date"
-                value={effectiveFrom}
-                onChange={(e) => setEffectiveFrom(e.target.value)}
-                className="h-8 text-xs mt-1"
-                required
-              />
+              <div className="mt-1">
+                <DatePicker
+                  id="effectiveFrom"
+                  value={effectiveFrom}
+                  onChange={setEffectiveFrom}
+                  className="h-8 text-xs"
+                />
+              </div>
             </div>
 
             <div>
               <Label htmlFor="effectiveTo" className="text-xs">
-                Effective End Date (Optional)
+                Effective End (Optional)
               </Label>
-              <Input
-                id="effectiveTo"
-                type="date"
-                value={effectiveTo}
-                onChange={(e) => setEffectiveTo(e.target.value)}
-                className="h-8 text-xs mt-1"
-              />
+              <div className="mt-1">
+                <DatePicker
+                  id="effectiveTo"
+                  value={effectiveTo}
+                  onChange={setEffectiveTo}
+                  allowClear
+                  className="h-8 text-xs"
+                />
+              </div>
             </div>
           </div>
 

@@ -7,6 +7,7 @@
 import React from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { PieChart, Layers } from 'lucide-react';
+import { useCompanyCurrency } from '@/modules/organization/hooks/useCompanyContext';
 
 interface SpendByCategoryWidgetProps {
   spendByCategory: Array<{
@@ -30,8 +31,10 @@ const CATEGORY_COLORS = [
 
 export const SpendByCategoryWidget: React.FC<SpendByCategoryWidgetProps> = ({
   spendByCategory,
-  currencyCode = 'SAR',
+  currencyCode: propCurrencyCode,
 }) => {
+  const companyCurrency = useCompanyCurrency();
+  const currencyCode = propCurrencyCode || companyCurrency.code;
   return (
     <Card className="border border-border/80 shadow-xs">
       <CardHeader className="pb-3 flex flex-row items-center justify-between">

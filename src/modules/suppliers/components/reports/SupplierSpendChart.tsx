@@ -8,6 +8,7 @@ import React from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { DollarSign, TrendingUp, ShoppingBag, Building2 } from 'lucide-react';
 import type { SupplierSpendSummaryDTO } from '../../types/supplier.types';
+import { useCompanyCurrency } from '@/modules/organization/hooks/useCompanyContext';
 
 interface SupplierSpendChartProps {
   spendSummaries: SupplierSpendSummaryDTO[];
@@ -16,8 +17,10 @@ interface SupplierSpendChartProps {
 
 export const SupplierSpendChart: React.FC<SupplierSpendChartProps> = ({
   spendSummaries,
-  currencyCode = 'SAR',
+  currencyCode: propCurrencyCode,
 }) => {
+  const companyCurrency = useCompanyCurrency();
+  const currencyCode = propCurrencyCode || companyCurrency.code;
   const top10 = spendSummaries.slice(0, 10);
   const maxSpend = top10.length > 0 ? parseFloat(top10[0].totalSpendAmount) : 1;
 

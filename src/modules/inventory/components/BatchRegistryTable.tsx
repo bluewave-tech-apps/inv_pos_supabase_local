@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
+import { DatePicker } from '@/components/ui/date-picker'
 import {
   Card,
   CardContent,
@@ -154,26 +155,29 @@ export function BatchRegistryTable({
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
                   <Label>Manufacture Date</Label>
-                  <Input
-                    type="date"
+                  <DatePicker
                     value={manufactureDate}
-                    onChange={(e) => setManufactureDate(e.target.value)}
+                    onChange={setManufactureDate}
+                    allowClear
+                    className="h-9"
                   />
                 </div>
                 <div className="space-y-1.5">
                   <Label>Expiration Date</Label>
-                  <Input
-                    type="date"
+                  <DatePicker
                     value={expiryDate}
-                    onChange={(e) => setExpiryDate(e.target.value)}
+                    onChange={setExpiryDate}
+                    allowClear
+                    className="h-9"
                   />
                 </div>
                 <div className="space-y-1.5">
                   <Label>Retest Date</Label>
-                  <Input
-                    type="date"
+                  <DatePicker
                     value={retestDate}
-                    onChange={(e) => setRetestDate(e.target.value)}
+                    onChange={setRetestDate}
+                    allowClear
+                    className="h-9"
                   />
                 </div>
               </div>

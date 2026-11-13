@@ -83,7 +83,16 @@ export class SupplierService {
     }
 
     const creditLimitDecimal = new Decimal(validated.creditLimit || '0.0000');
-    const currencyId = validated.currencyId ? parseInt(validated.currencyId, 10) : null;
+    let currencyId = validated.currencyId ? parseInt(validated.currencyId, 10) : null;
+    if (!currencyId) {
+      const company = await prisma.company.findUnique({
+        where: { id: companyId },
+        select: { defaultCurrencyId: true },
+      });
+      if (company?.defaultCurrencyId) {
+        currencyId = company.defaultCurrencyId;
+      }
+    }
 
     const created = await prisma.supplier.create({
       data: {
@@ -297,6 +306,7 @@ export class SupplierService {
       include: {
         category: true,
         currency: true,
+        company: { include: { defaultCurrency: true } },
         contacts: { where: { isPrimary: true } },
         _count: {
           select: {
@@ -445,8 +455,8 @@ export class SupplierService {
     return {
       ...base,
       companyId: s.companyId.toString(),
-      currencyId: s.currencyId ? s.currencyId.toString() : null,
-      currencyCode: s.currency?.code ?? null,
+      currencyId: s.currencyId ? s.currencyId.toString() : s.company?.defaultCurrencyId ? s.company.defaultCurrencyId.toString() : null,
+      currencyCode: s.currency?.code ?? s.company?.defaultCurrency?.code ?? null,
       paymentTerms: s.paymentTerms ?? null,
       website: s.website ?? null,
       email: s.email ?? null,

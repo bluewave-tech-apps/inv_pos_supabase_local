@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { ArrowLeft, Building2, User, CreditCard, ShieldCheck, AlertCircle } from 'lucide-react';
 import { createSupplierServerFn, listSupplierCategoriesServerFn } from '@/modules/suppliers/api/suppliers.api';
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
 import type { SupplierType, PaymentMode } from '@/modules/suppliers/types/supplier.types';
 
 export const Route = createFileRoute('/suppliers/new')({
@@ -20,6 +21,7 @@ export const Route = createFileRoute('/suppliers/new')({
 
 function NewSupplierPage() {
   const navigate = useNavigate();
+  const { hasPermission, isLoading: isAuthLoading } = useAuthorization();
 
   // Form State
   const [code, setCode] = useState(`SUP-${Date.now().toString().slice(-6)}`);
@@ -86,6 +88,23 @@ function NewSupplierPage() {
       notes: notes.trim() || null,
     });
   };
+
+  if (!isAuthLoading && !hasPermission('suppliers.supplier.create')) {
+    return (
+      <div className="p-8 max-w-lg mx-auto text-center space-y-4">
+        <div className="inline-flex p-3 rounded-full bg-rose-50 text-rose-600 dark:bg-rose-950/50">
+          <AlertCircle className="h-6 w-6" />
+        </div>
+        <h2 className="text-lg font-semibold text-foreground">Access Denied</h2>
+        <p className="text-sm text-muted-foreground">
+          You do not have the required permission (<code className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded">suppliers.supplier.create</code>) to register new suppliers.
+        </p>
+        <Button asChild variant="outline">
+          <Link to="/suppliers">Return to Supplier Directory</Link>
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 max-w-4xl mx-auto space-y-6">

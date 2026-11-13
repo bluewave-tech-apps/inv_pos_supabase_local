@@ -205,6 +205,63 @@ describe('US7: Centralized Approval Workflow & Separation of Duties', () => {
     expect(currentReject.status).toBe(SupplierStatus.DRAFT);
   });
 
+  it('allows self-approval when the user holds suppliers.approval.bypass_sod privilege', async () => {
+    // Create supplier by Employee 1
+    const sBypass = await supplierService.createSupplier(
+      {
+        companyId: companyId.toString(),
+        code: `SUP-BYP-${suffix}`,
+        name: `Bypass SoD Test Vendor ${suffix}`,
+      },
+      employee1Id.toString()
+    );
+    const bypassSupplierId = BigInt(sBypass.id);
+
+    await supplierService.transitionStatus(
+      {
+        supplierId: sBypass.id,
+        toStatus: SupplierStatus.PENDING_APPROVAL,
+        reason: 'Submit for executive review',
+      },
+      employee1Id.toString()
+    );
+
+    // Employee 1 self-approves with bypass_sod privilege
+    const action = await approvalService.executeApprovalDecision(
+      {
+        documentType: 'SUPPLIER_ONBOARDING',
+        documentId: bypassSupplierId.toString(),
+        decision: 'APPROVED',
+        comments: 'Executive emergency self-authorization.',
+      },
+      {
+        companyId,
+        employeeId: employee1Id, // Same as submitter!
+        permissions: ['suppliers.supplier.approve', 'suppliers.approval.bypass_sod'],
+      }
+    );
+
+    expect(action.id).toBeDefined();
+    expect(action.action).toBe('APPROVED');
+    expect(action.approverEmployeeId).toBe(employee1Id.toString());
+
+    // Verify supplier is now ACTIVE
+    const current = await prisma.supplier.findUniqueOrThrow({
+      where: { id: bypassSupplierId },
+    });
+    expect(current.status).toBe(SupplierStatus.ACTIVE);
+
+    // Verify audit log includes bypass notation
+    const audit = await prisma.securityAuditLog.findFirst({
+      where: {
+        targetEntityId: bypassSupplierId.toString(),
+        eventType: 'SUPPLIER_APPROVAL_APPROVED',
+      },
+      orderBy: { id: 'desc' },
+    });
+    expect(audit?.reason).toContain('bypass_sod privilege');
+  });
+
   it('lists historical audit actions and pending approvals for a supplier', async () => {
     const history = await approvalService.listSupplierApprovalHistory(
       supplierId,

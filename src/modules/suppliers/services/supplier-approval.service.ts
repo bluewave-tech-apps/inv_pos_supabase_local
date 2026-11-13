@@ -60,10 +60,14 @@ export class SupplierApprovalService {
       context.companyId
     );
 
-    if (submitterEmployeeId && submitterEmployeeId === context.employeeId) {
-      throw new Error(
-        'SeparationOfDutiesError: Cannot approve your own request. Separation of duties prohibits self-approval.'
-      );
+    const isSelfApproval = submitterEmployeeId && submitterEmployeeId === context.employeeId;
+    if (isSelfApproval) {
+      const hasBypassPermission = context.permissions.includes('suppliers.approval.bypass_sod');
+      if (!hasBypassPermission) {
+        throw new Error(
+          'SeparationOfDutiesError: Cannot approve your own request. Separation of duties prohibits self-approval. A distinct approver with \'suppliers.supplier.approve\' permission is required unless holding \'suppliers.approval.bypass_sod\'.'
+        );
+      }
     }
 
     // Record formal approval action in approval_actions
@@ -120,7 +124,7 @@ export class SupplierApprovalService {
       supplierId: input.documentId,
       action: `APPROVAL_${input.decision}`,
       actorEmployeeId: context.employeeId,
-      details: `${input.decision} decision on ${input.documentType} (Action ID: ${actionRecord.id})`,
+      details: `${input.decision} decision on ${input.documentType} (Action ID: ${actionRecord.id})${isSelfApproval ? ' [Self-Approved via bypass_sod privilege]' : ''}`,
     });
 
     return {

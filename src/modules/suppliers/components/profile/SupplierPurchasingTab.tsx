@@ -23,12 +23,14 @@ import {
   getSupplierPurchasingMetricsServerFn,
 } from '../../api/supplier-purchasing.api';
 import type { SupplierDetailDTO } from '../../types/supplier.types';
+import { useCompanyCurrency } from '@/modules/organization/hooks/useCompanyContext';
 
 interface SupplierPurchasingTabProps {
   supplier: SupplierDetailDTO;
 }
 
 export const SupplierPurchasingTab: React.FC<SupplierPurchasingTabProps> = ({ supplier }) => {
+  const companyCurrency = useCompanyCurrency();
   const [activeSubView, setActiveSubView] = useState<'orders' | 'receipts'>('orders');
 
   // Purchasing metrics
@@ -57,7 +59,7 @@ export const SupplierPurchasingTab: React.FC<SupplierPurchasingTabProps> = ({ su
 
   const formatMoney = (val: string) => {
     const num = parseFloat(val) || 0;
-    return `${num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${supplier.currencyCode || 'SAR'}`;
+    return `${num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${supplier.currencyCode || companyCurrency.code}`;
   };
 
   return (

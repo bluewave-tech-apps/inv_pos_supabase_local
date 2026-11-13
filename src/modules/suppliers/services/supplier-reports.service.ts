@@ -88,7 +88,7 @@ export class SupplierReportsService {
           categoryName: po.supplier.category?.name || null,
           totalPurchaseOrders: 1,
           totalSpend: amount,
-          currencyCode: po.currency?.code || 'SAR',
+          currencyCode: po.currency?.code || 'EGP',
         });
       } else {
         existing.totalPurchaseOrders += 1;

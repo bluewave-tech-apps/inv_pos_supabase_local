@@ -33,6 +33,7 @@ import { SupplierSpendChart } from '@/modules/suppliers/components/reports/Suppl
 import { SpendByCategoryWidget } from '@/modules/suppliers/components/reports/SpendByCategoryWidget';
 import { ComplianceMatrixTable } from '@/modules/suppliers/components/reports/ComplianceMatrixTable';
 import { VendorLeaderboardTable } from '@/modules/suppliers/components/reports/VendorLeaderboardTable';
+import { useCompanyCurrency } from '@/modules/organization/hooks/useCompanyContext';
 import type {
   SupplierAnalyticsDashboardDTO,
   SupplierSpendSummaryDTO,
@@ -45,6 +46,7 @@ export const Route = createFileRoute('/suppliers/reports')({
 });
 
 function SupplierReportsPage() {
+  const companyCurrency = useCompanyCurrency();
   const [activeReportTab, setActiveReportTab] = useState<'spend' | 'compliance' | 'leaderboard'>('spend');
 
   // Query: Analytics Dashboard
@@ -227,7 +229,7 @@ function SupplierReportsPage() {
               <DollarSign className="h-4 w-4 text-emerald-500" />
             </div>
             <div className="text-lg font-bold font-mono text-foreground truncate">
-              {totalSpendNum.toLocaleString(undefined, { maximumFractionDigits: 0 })} SAR
+              {totalSpendNum.toLocaleString(undefined, { maximumFractionDigits: 0 })} {companyCurrency.code}
             </div>
             <p className="text-[10px] text-muted-foreground">Approved purchase orders</p>
           </CardContent>

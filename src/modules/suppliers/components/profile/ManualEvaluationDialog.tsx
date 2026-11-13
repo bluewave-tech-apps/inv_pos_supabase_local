@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import { createManualEvaluationServerFn } from '../../api/supplier-evaluations.api';
 import type { EvaluationCategory } from '../../types/supplier.types';
+import { DatePicker } from '@/components/ui/date-picker';
 
 interface EvaluationItemRowState {
   id: string;
@@ -219,24 +220,22 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
               <Label htmlFor="periodStart" className="text-xs">
                 Period Start Date *
               </Label>
-              <Input
+              <DatePicker
                 id="periodStart"
-                type="date"
                 value={periodStart}
-                onChange={(e) => setPeriodStart(e.target.value)}
-                className="text-sm"
+                onChange={setPeriodStart}
+                className="h-8 text-xs"
               />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="periodEnd" className="text-xs">
                 Period End Date *
               </Label>
-              <Input
+              <DatePicker
                 id="periodEnd"
-                type="date"
                 value={periodEnd}
-                onChange={(e) => setPeriodEnd(e.target.value)}
-                className="text-sm"
+                onChange={setPeriodEnd}
+                className="h-8 text-xs"
               />
             </div>
           </div>

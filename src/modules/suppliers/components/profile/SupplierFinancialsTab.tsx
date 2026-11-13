@@ -18,12 +18,14 @@ import { FinancialTermsCard } from './FinancialTermsCard';
 import { SupplierBankAccountsTable } from './SupplierBankAccountsTable';
 import { BankAccountDialog } from './BankAccountDialog';
 import type { SupplierDetailDTO } from '../../types/supplier.types';
+import { useCompanyCurrency } from '@/modules/organization/hooks/useCompanyContext';
 
 interface SupplierFinancialsTabProps {
   supplier: SupplierDetailDTO;
 }
 
 export const SupplierFinancialsTab: React.FC<SupplierFinancialsTabProps> = ({ supplier }) => {
+  const companyCurrency = useCompanyCurrency();
   const [isBankDialogOpen, setIsBankDialogOpen] = useState(false);
 
   // Fetch real-time credit exposure
@@ -45,7 +47,12 @@ export const SupplierFinancialsTab: React.FC<SupplierFinancialsTabProps> = ({ su
   return (
     <div className="space-y-6">
       {/* 1. Credit Exposure Gauge (if CREDIT or BOTH mode) */}
-      {exposure && <CreditExposureGauge exposure={exposure} currencyCode={supplier.currencyCode || 'SAR'} />}
+      {exposure && (
+        <CreditExposureGauge
+          exposure={exposure}
+          currencyCode={supplier.currencyCode || companyCurrency.code}
+        />
+      )}
 
       {/* 2. Financial & Commercial Terms */}
       <FinancialTermsCard supplier={supplier} />

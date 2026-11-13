@@ -17,6 +17,7 @@ import {
 import { useTransferDraftStore } from '../stores/transfer-draft.store';
 import { createTransferRequestServerFn } from '../api/transfer-requests.api';
 import { toTransferDecimal } from '../utils/transfer-math';
+import { DatePicker } from '@/components/ui/date-picker';
 
 export interface WarehouseOption {
   id: string;
@@ -257,22 +258,20 @@ export const TransferCreateForm: React.FC<TransferCreateFormProps> = ({
           <label className="mb-1 block text-xs font-medium text-slate-700">
             Expected Dispatch Date
           </label>
-          <input
-            type="date"
+          <DatePicker
             value={expectedShipDate}
-            onChange={(e) => setDates(e.target.value, expectedArrivalDate)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            onChange={(val) => setDates(val, expectedArrivalDate)}
+            className="h-9 text-sm"
           />
         </div>
         <div>
           <label className="mb-1 block text-xs font-medium text-slate-700">
             Expected Receipt Date
           </label>
-          <input
-            type="date"
+          <DatePicker
             value={expectedArrivalDate}
-            onChange={(e) => setDates(expectedShipDate, e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            onChange={(val) => setDates(expectedShipDate, val)}
+            className="h-9 text-sm"
           />
         </div>
         <div>

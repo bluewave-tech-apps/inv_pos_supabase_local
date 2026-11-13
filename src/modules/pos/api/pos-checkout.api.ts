@@ -22,9 +22,9 @@ export const executePOSCheckoutServerFn = createServerFn({ method: 'POST' })
     return await posSalesService.executeCheckout(
       {
         ...data,
-        companyId: data.companyId || ctx.companyId,
+        companyId: data.companyId || ctx.companyId.toString(),
       },
-      ctx.employeeId
+      ctx.employeeId ? ctx.employeeId.toString() : undefined
     );
   });
 
@@ -43,7 +43,7 @@ export const lookupPOSProductsServerFn = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
     return await posSalesService.lookupProductsForPOS({
-      companyId: data.companyId || ctx.companyId,
+      companyId: data.companyId || ctx.companyId.toString(),
       warehouseId: data.warehouseId,
       search: data.search,
       categoryId: data.categoryId,
@@ -66,8 +66,8 @@ export const listPOSTerminalsServerFn = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
     return await posTerminalService.listTerminals({
-      companyId: data?.companyId || ctx.companyId,
-      branchId: data?.branchId || ctx.branchId,
+      companyId: data?.companyId || ctx.companyId.toString(),
+      branchId: data?.branchId,
       storeId: data?.storeId,
       onlyActive: data?.onlyActive,
     });
@@ -77,7 +77,7 @@ export const createPOSTerminalServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CreatePosTerminalSchema.parse(data))
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
-    return await posTerminalService.createTerminal(data, ctx.companyId);
+    return await posTerminalService.createTerminal(data, ctx.companyId.toString());
   });
 
 export const listCustomersServerFn = createServerFn({ method: 'GET' })
@@ -95,7 +95,7 @@ export const listCustomersServerFn = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
     return await customerService.listCustomers({
-      companyId: data?.companyId || ctx.companyId,
+      companyId: data?.companyId || ctx.companyId.toString(),
       search: data?.search,
       onlyActive: data?.onlyActive,
       limit: data?.limit,
@@ -106,7 +106,7 @@ export const createCustomerServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CreateCustomerSchema.parse(data))
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
-    return await customerService.createCustomer(data, ctx.companyId);
+    return await customerService.createCustomer(data, ctx.companyId.toString());
   });
 
 export const recalculatePOSCartForCustomerServerFn = createServerFn({ method: 'POST' })

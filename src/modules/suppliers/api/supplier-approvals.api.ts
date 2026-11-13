@@ -8,6 +8,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { getTenantContext } from '@/modules/products/api/tenant-context.server';
 import { prisma } from '@/lib/db/prisma';
+import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server';
 import { SupplierApprovalService } from '../services/supplier-approval.service';
 
 const getApprovalService = () => new SupplierApprovalService();
@@ -32,10 +33,38 @@ export const executeApprovalDecisionServerFn = createServerFn({ method: 'POST' }
   .validator((data: unknown) => ExecuteApprovalSchema.parse(data))
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
+    const permissions: string[] = [];
+
+    if (ctx.employeeId) {
+      const requiredPermission =
+        data.documentType === 'SUPPLIER_SUSPENSION'
+          ? 'suppliers.supplier.suspend'
+          : 'suppliers.supplier.approve';
+
+      await authorizeOperation({
+        requiredPermission,
+        employeeId: ctx.employeeId.toString(),
+        throwOnDenied: true,
+      });
+      permissions.push(requiredPermission);
+
+      const canBypass = await authorizeOperation({
+        requiredPermission: 'suppliers.approval.bypass_sod',
+        employeeId: ctx.employeeId.toString(),
+        throwOnDenied: false,
+      });
+      if (canBypass.allowed) {
+        permissions.push('suppliers.approval.bypass_sod');
+      }
+    } else {
+      // Standalone / test context fallback
+      permissions.push('suppliers.supplier.approve');
+    }
+
     return await getApprovalService().executeApprovalDecision(data, {
       companyId: ctx.companyId,
       employeeId: ctx.employeeId || 1n,
-      permissions: ['suppliers.supplier.approve'],
+      permissions,
     });
   });
 

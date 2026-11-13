@@ -26,6 +26,7 @@ import {
 import { AlertCircle, FileText, Upload } from 'lucide-react';
 import { recordSupplierDocumentUploadServerFn } from '../../api/supplier-documents.api';
 import type { DocumentType } from '../../types/supplier.types';
+import { DatePicker } from '@/components/ui/date-picker';
 
 interface UploadDocumentDialogProps {
   supplierId: string;
@@ -171,26 +172,30 @@ export const UploadDocumentDialog: React.FC<UploadDocumentDialogProps> = ({
               <Label htmlFor="issueDate" className="text-xs">
                 Issue Date
               </Label>
-              <Input
-                id="issueDate"
-                type="date"
-                value={issueDate}
-                onChange={(e) => setIssueDate(e.target.value)}
-                className="h-8 text-xs mt-1"
-              />
+              <div className="mt-1">
+                <DatePicker
+                  id="issueDate"
+                  value={issueDate}
+                  onChange={setIssueDate}
+                  allowClear
+                  className="h-8 text-xs"
+                />
+              </div>
             </div>
 
             <div>
               <Label htmlFor="expDate" className="text-xs">
                 Expiration Date
               </Label>
-              <Input
-                id="expDate"
-                type="date"
-                value={expirationDate}
-                onChange={(e) => setExpirationDate(e.target.value)}
-                className="h-8 text-xs mt-1"
-              />
+              <div className="mt-1">
+                <DatePicker
+                  id="expDate"
+                  value={expirationDate}
+                  onChange={setExpirationDate}
+                  allowClear
+                  className="h-8 text-xs"
+                />
+              </div>
             </div>
           </div>
 

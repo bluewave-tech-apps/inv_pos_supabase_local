@@ -21,12 +21,14 @@ import { CreditCard, Edit2, ShieldCheck, AlertCircle } from 'lucide-react';
 import { updateSupplierFinancialsServerFn } from '../../api/supplier-banking.api';
 import { PaymentMode } from '../../types/supplier.types';
 import type { SupplierDetailDTO } from '../../types/supplier.types';
+import { useCompanyCurrency } from '@/modules/organization/hooks/useCompanyContext';
 
 interface FinancialTermsCardProps {
   supplier: SupplierDetailDTO;
 }
 
 export const FinancialTermsCard: React.FC<FinancialTermsCardProps> = ({ supplier }) => {
+  const companyCurrency = useCompanyCurrency();
   const queryClient = useQueryClient();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -170,7 +172,7 @@ export const FinancialTermsCard: React.FC<FinancialTermsCardProps> = ({ supplier
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="creditLimit" className="text-xs">
-                  Credit Limit ({supplier.currencyCode || 'SAR'})
+                  Credit Limit ({supplier.currencyCode || companyCurrency.code})
                 </Label>
                 <Input
                   id="creditLimit"
