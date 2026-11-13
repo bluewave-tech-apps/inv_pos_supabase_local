@@ -218,6 +218,15 @@ export class SalesReturnService {
 
       const finalRefundAmount = toDecimal(promoReturnSummary.adjustedRefundTotal);
 
+      if (invoice.salesChannelId) {
+        const channelSettings = await tx.salesChannelSettings.findUnique({
+          where: { salesChannelId: invoice.salesChannelId },
+        });
+        if (channelSettings?.allowReturns === false) {
+          throw new Error('Returns are disabled for this sales channel.');
+        }
+      }
+
       const seq = await documentSequenceService.generateDocumentNumber(
         {
           companyId: companyId.toString(),
@@ -233,6 +242,7 @@ export class SalesReturnService {
           branchId,
           originalSalesInvoiceId: invoice.id,
           customerId: invoice.customerId,
+          salesChannelId: invoice.salesChannelId ?? null,
           returnNumber: seq.documentNumber,
           returnDate: new Date(),
           status: 'APPROVED',
@@ -490,6 +500,7 @@ export class SalesReturnService {
           paymentNumber: paySeq.documentNumber,
           paymentType: 'CUSTOMER_REFUND',
           paymentMethod: refundMethod as any,
+          salesChannelId: salesReturn.salesChannelId ?? salesReturn.originalSalesInvoice?.salesChannelId ?? null,
           customerId: salesReturn.customerId,
           posSessionId: validated.posSessionId ? BigInt(validated.posSessionId) : null,
           amount: new Prisma.Decimal(formatDecimal4(totalRefundDec)),
@@ -640,6 +651,7 @@ export class SalesReturnService {
       customerId: ret.customerId ? ret.customerId.toString() : null,
       customerName: ret.customer?.name || 'Walk-In Customer',
       returnNumber: ret.returnNumber,
+      salesChannelId: ret.salesChannelId ?? null,
       returnDate: ret.returnDate.toISOString(),
       status: ret.status,
       totalRefundAmount: formatDecimal4(ret.totalRefundAmount.toString()),

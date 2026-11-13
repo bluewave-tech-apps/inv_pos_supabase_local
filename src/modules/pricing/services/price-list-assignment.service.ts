@@ -55,10 +55,17 @@ export class PriceListAssignmentService {
       }
 
       // 2. Validate COMPANY scope has null target, others have non-null target
-      if (input.scopeType === 'COMPANY' && input.targetId) {
+      const resolvedSalesChannelId =
+        input.salesChannelId ??
+        (input.scopeType === 'SALES_CHANNEL' ? (input.targetId ?? null) : null)
+      const resolvedTargetId =
+        input.targetId ??
+        (input.scopeType === 'SALES_CHANNEL' ? resolvedSalesChannelId : null)
+
+      if (input.scopeType === 'COMPANY' && resolvedTargetId) {
         throw new Error('INVALID_TARGET: Target ID must be null for COMPANY scope assignments.')
       }
-      if (input.scopeType !== 'COMPANY' && !input.targetId) {
+      if (input.scopeType !== 'COMPANY' && !resolvedTargetId) {
         throw new Error(`TARGET_REQUIRED: Target ID is required for ${input.scopeType} scope assignments.`)
       }
 
@@ -68,7 +75,9 @@ export class PriceListAssignmentService {
           companyId: companyIdBigInt,
           priceListId: priceListIdBigInt,
           scopeType: input.scopeType,
-          targetId: input.targetId ?? null,
+          targetId: resolvedTargetId ?? null,
+          salesChannelId: resolvedSalesChannelId,
+          isDefault: input.isDefault ?? false,
           specificityRank,
           priority: input.priority,
           validFrom: new Date(input.validFrom),
@@ -92,6 +101,8 @@ export class PriceListAssignmentService {
       priceListName: assignment.priceList?.name,
       scopeType: assignment.scopeType as ScopeType,
       targetId: assignment.targetId,
+      salesChannelId: assignment.salesChannelId ?? null,
+      isDefault: assignment.isDefault ?? false,
       specificityRank: assignment.specificityRank,
       priority: assignment.priority,
       validFrom: assignment.validFrom.toISOString(),
@@ -117,6 +128,7 @@ export class PriceListAssignmentService {
       where: { id: assignmentIdBigInt },
       data: {
         ...(input.priority !== undefined ? { priority: input.priority } : {}),
+        ...(input.isDefault !== undefined ? { isDefault: input.isDefault } : {}),
         ...(input.validFrom ? { validFrom: new Date(input.validFrom) } : {}),
         ...(input.validTo !== undefined ? { validTo: input.validTo ? new Date(input.validTo) : null } : {}),
         ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
@@ -134,6 +146,8 @@ export class PriceListAssignmentService {
       priceListName: updated.priceList?.name,
       scopeType: updated.scopeType as ScopeType,
       targetId: updated.targetId,
+      salesChannelId: updated.salesChannelId ?? null,
+      isDefault: updated.isDefault ?? false,
       specificityRank: updated.specificityRank,
       priority: updated.priority,
       validFrom: updated.validFrom.toISOString(),
@@ -204,6 +218,8 @@ export class PriceListAssignmentService {
       priceListName: a.priceList?.name,
       scopeType: a.scopeType as ScopeType,
       targetId: a.targetId,
+      salesChannelId: a.salesChannelId ?? null,
+      isDefault: a.isDefault ?? false,
       specificityRank: a.specificityRank,
       priority: a.priority,
       validFrom: a.validFrom.toISOString(),
@@ -324,9 +340,12 @@ export class PriceListAssignmentService {
       scopeConditions.push({ scopeType: 'BRANCH', targetId: context.branchId })
     }
 
-    // 7. Sales Channel
+    // 7. Sales Channel (supports both legacy targetId and dedicated salesChannelId column)
     if (context.salesChannelId) {
-      scopeConditions.push({ scopeType: 'SALES_CHANNEL', targetId: context.salesChannelId })
+      scopeConditions.push(
+        { scopeType: 'SALES_CHANNEL', targetId: context.salesChannelId },
+        { salesChannelId: context.salesChannelId }
+      )
     }
 
     const records = await p.priceListAssignment.findMany({
@@ -366,6 +385,8 @@ export class PriceListAssignmentService {
       priceListName: a.priceList?.name,
       scopeType: a.scopeType as ScopeType,
       targetId: a.targetId,
+      salesChannelId: a.salesChannelId ?? null,
+      isDefault: a.isDefault ?? false,
       specificityRank: a.specificityRank,
       priority: a.priority,
       validFrom: a.validFrom.toISOString(),

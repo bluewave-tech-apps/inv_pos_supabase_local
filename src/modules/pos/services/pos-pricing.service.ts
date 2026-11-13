@@ -7,6 +7,7 @@
  */
 
 import Decimal from 'decimal.js'
+import { prisma } from '@/lib/db/prisma'
 import { PricingResolutionService } from '@/modules/pricing/services/pricing-resolution.service'
 import type {
   PricingResolutionContext,
@@ -57,6 +58,42 @@ export interface CustomerChangePriceDiff {
 
 export class PosPricingService {
   /**
+   * Resolve effective sales channel UUID or code for pricing resolution
+   */
+  public static async resolveEffectiveSalesChannelId(
+    companyId: string,
+    posTerminalId?: string | null,
+    explicitChannelId?: string | null
+  ): Promise<string | undefined> {
+    if (explicitChannelId) return explicitChannelId
+    try {
+      const companyIdBigInt = BigInt(companyId)
+      if (posTerminalId) {
+        const term = await prisma.posTerminal.findUnique({
+          where: { id: posTerminalId },
+          select: { salesChannelId: true, salesChannel: true },
+        })
+        if (term?.salesChannelId) return term.salesChannelId
+        if (term?.salesChannel) {
+          const ch = await prisma.salesChannel.findFirst({
+            where: { companyId: companyIdBigInt, code: term.salesChannel, status: 'ACTIVE' },
+            select: { id: true },
+          })
+          if (ch?.id) return ch.id
+          return term.salesChannel
+        }
+      }
+      const defaultPos = await prisma.salesChannel.findFirst({
+        where: { companyId: companyIdBigInt, code: 'POS', status: 'ACTIVE' },
+        select: { id: true },
+      })
+      return defaultPos?.id ?? 'POS'
+    } catch {
+      return explicitChannelId ?? 'POS'
+    }
+  }
+
+  /**
    * Resolve pricing for a single scanned POS item
    */
   public static async resolveScannedItemPrice(params: {
@@ -68,11 +105,18 @@ export class PosPricingService {
     customerId?: string | null
     customerGroupIds?: string[]
     posTerminalId?: string | null
+    salesChannelId?: string | null
     storeId?: string | null
     branchId?: string | null
     manualPrice?: string | null
     manualPriceReason?: string | null
   }): Promise<PricingResolutionResult> {
+    const effectiveSalesChannelId = await this.resolveEffectiveSalesChannelId(
+      params.companyId,
+      params.posTerminalId,
+      params.salesChannelId
+    )
+
     const context: PricingResolutionContext = {
       companyId: params.companyId,
       productId: params.productId,
@@ -81,7 +125,7 @@ export class PosPricingService {
       quantity: params.quantity,
       customerId: params.customerId ?? undefined,
       customerGroupIds: params.customerGroupIds,
-      salesChannelId: 'POS',
+      salesChannelId: effectiveSalesChannelId,
       posTerminalId: params.posTerminalId ?? undefined,
       storeId: params.storeId ?? undefined,
       branchId: params.branchId ?? undefined,
@@ -103,6 +147,7 @@ export class PosPricingService {
     newCustomerId?: string | null
     newCustomerGroupIds?: string[]
     posTerminalId?: string | null
+    salesChannelId?: string | null
     storeId?: string | null
     branchId?: string | null
   }): Promise<CustomerChangePriceDiff> {
@@ -116,11 +161,17 @@ export class PosPricingService {
       }
     }
 
+    const effectiveSalesChannelId = await this.resolveEffectiveSalesChannelId(
+      params.companyId,
+      params.posTerminalId,
+      params.salesChannelId
+    )
+
     const bulkReq: BulkPricingResolutionRequest = {
       companyId: params.companyId,
       customerId: params.newCustomerId ?? undefined,
       customerGroupIds: params.newCustomerGroupIds,
-      salesChannelId: 'POS',
+      salesChannelId: effectiveSalesChannelId,
       posTerminalId: params.posTerminalId ?? undefined,
       storeId: params.storeId ?? undefined,
       branchId: params.branchId ?? undefined,

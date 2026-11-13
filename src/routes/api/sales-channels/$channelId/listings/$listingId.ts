@@ -45,7 +45,10 @@ export const Route = createFileRoute(
           )
 
           const ctx = await requireAuthorizedSalesChannelContext({
-            requiredPermission: 'sales_channels.listings.manage',
+            requiredPermission:
+              body.listingStatus === 'SUSPENDED'
+                ? 'sales_channels.listings.unpublish'
+                : 'sales_channels.listings.update',
             salesChannelId: params.channelId,
           })
 

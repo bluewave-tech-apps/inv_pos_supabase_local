@@ -156,6 +156,8 @@ export interface PriceListAssignmentDTO {
   scopeType: ScopeType
   targetId?: string | null
   targetName?: string | null
+  salesChannelId?: string | null
+  isDefault?: boolean
   specificityRank: number
   priority: number
   validFrom: string

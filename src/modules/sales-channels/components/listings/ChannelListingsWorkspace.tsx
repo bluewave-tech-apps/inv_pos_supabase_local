@@ -31,7 +31,7 @@ interface ChannelListingsWorkspaceProps {
 export function ChannelListingsWorkspace({ channelId }: ChannelListingsWorkspaceProps) {
   const queryClient = useQueryClient()
   const { hasPermission } = useAuthorization()
-  const canManage = hasPermission('sales_channels.listings.manage')
+  const canManage = hasPermission('sales_channels.listings.update')
 
   const {
     selectedListingIds,
@@ -176,7 +176,7 @@ export function ChannelListingsWorkspace({ channelId }: ChannelListingsWorkspace
               for centralized ACTIVE products and variants.
             </p>
           </div>
-          <PermissionGate permission="sales_channels.listings.manage">
+          <PermissionGate permission="sales_channels.listings.create">
             <Button
               size="sm"
               className="gap-1.5"

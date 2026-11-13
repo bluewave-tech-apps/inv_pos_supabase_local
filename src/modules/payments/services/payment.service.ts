@@ -12,6 +12,8 @@ import { paymentAllocationService } from './payment-allocation.service';
 import { transactionAuditService } from '@/modules/transactions/services/transaction-audit.service';
 import { transactionEventsService } from '@/modules/transactions/services/transaction-events.service';
 import { toDecimal, formatDecimal4 } from '@/modules/transactions/utils/currency-math';
+import { salesChannelPaymentService } from '@/modules/sales-channels/services/sales-channel-payment.service';
+import { salesChannelExecutionService } from '@/modules/sales-channels/services/sales-channel-execution.service';
 
 export const RecordCustomerPaymentSchema = z.object({
   companyId: z.string().min(1),
@@ -30,6 +32,9 @@ export const RecordCustomerPaymentSchema = z.object({
   exchangeRate: z.string().default('1.000000'),
   paymentReference: z.string().max(100).optional(),
   posSessionId: z.string().optional(),
+  salesChannelId: z.string().uuid().optional().nullable(),
+  salesChannelPaymentMethodId: z.string().uuid().optional().nullable(),
+  paymentMethodCode: z.string().optional().nullable(),
   allocations: z
     .array(
       z.object({
@@ -61,8 +66,8 @@ export const RecordSupplierPaymentSchema = z.object({
   idempotencyKey: z.string().min(4).max(128),
 });
 
-export type RecordCustomerPaymentRequest = z.infer<typeof RecordCustomerPaymentSchema>;
-export type RecordSupplierPaymentRequest = z.infer<typeof RecordSupplierPaymentSchema>;
+export type RecordCustomerPaymentRequest = z.input<typeof RecordCustomerPaymentSchema>;
+export type RecordSupplierPaymentRequest = z.input<typeof RecordSupplierPaymentSchema>;
 
 export class PaymentService {
   /**
@@ -117,6 +122,25 @@ export class PaymentService {
         tx
       );
 
+      let resolvedSalesChannelId = validated.salesChannelId ?? null;
+      if (!resolvedSalesChannelId && validated.allocations?.[0]?.salesInvoiceId) {
+        const inv = await tx.salesInvoice.findUnique({
+          where: { id: BigInt(validated.allocations[0].salesInvoiceId) },
+          select: { salesChannelId: true },
+        });
+        if (inv?.salesChannelId) {
+          resolvedSalesChannelId = inv.salesChannelId;
+        }
+      }
+
+      if (resolvedSalesChannelId) {
+        await salesChannelPaymentService.assertPaymentMethodAllowed({
+          companyId: validated.companyId,
+          channelId: resolvedSalesChannelId,
+          paymentMethodCode: validated.paymentMethodCode ?? validated.paymentMethod,
+        });
+      }
+
       const paymentAmountDec = toDecimal(validated.amount);
 
       const createdPayment = await tx.paymentTransaction.create({
@@ -126,6 +150,7 @@ export class PaymentService {
           paymentNumber: seq.documentNumber,
           paymentType: 'CUSTOMER_PAYMENT',
           paymentMethod: validated.paymentMethod as any,
+          salesChannelId: resolvedSalesChannelId,
           customerId,
           posSessionId: validated.posSessionId ? BigInt(validated.posSessionId) : null,
           amount: new Prisma.Decimal(formatDecimal4(paymentAmountDec)),
@@ -151,6 +176,21 @@ export class PaymentService {
           tx
         );
         totalAllocatedDec = toDecimal(allocationSummary.allocatedTotal);
+
+        // Check if any allocated invoice belongs to a sales order and is now fully paid
+        for (const alloc of validated.allocations) {
+          const inv = await tx.salesInvoice.findUnique({
+            where: { id: BigInt(alloc.salesInvoiceId) },
+            select: { salesOrderId: true, paymentStatus: true, salesChannelId: true },
+          });
+          if (inv?.salesOrderId && inv.paymentStatus === 'PAID') {
+            await salesChannelExecutionService.emitReadyForShipmentEventIfEligible(tx, {
+              companyId: validated.companyId,
+              salesOrderId: inv.salesOrderId.toString(),
+              triggerStage: 'ON_PAYMENT_CAPTURED',
+            });
+          }
+        }
       }
 
       // If there is unallocated advance payment, record a CustomerCredit

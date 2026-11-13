@@ -387,6 +387,35 @@ export function AppSidebar({
       ],
     },
     {
+      titleKey: "nav.sectionSalesChannels",
+      items: [
+        {
+          to: "/sales-channels",
+          labelKey: "nav.salesChannels",
+          icon: Store,
+          requiredPermission: "sales_channels.view",
+          quickAction: {
+            to: "/sales-channels/new",
+            icon: Plus,
+            tooltipKey: "nav.createSalesChannel",
+            requiredPermission: "sales_channels.create",
+          },
+        },
+        {
+          to: "/sales-channels/reports",
+          labelKey: "nav.salesChannelReports",
+          icon: TrendingUp,
+          requiredPermission: "sales_channels.reports.view",
+        },
+        {
+          to: "/sales-channels/audit-logs",
+          labelKey: "nav.salesChannelAuditLogs",
+          icon: History,
+          requiredPermission: "sales_channels.audit_logs.view",
+        },
+      ],
+    },
+    {
       titleKey: "nav.sectionSuppliers",
       items: [
         {
@@ -541,6 +570,14 @@ export function AppSidebar({
       return (
         currentPath === "/suppliers" ||
         (currentPath.startsWith("/suppliers/") && !currentPath.startsWith("/suppliers/reports"))
+      );
+    }
+    if (to === "/sales-channels") {
+      return (
+        currentPath === "/sales-channels" ||
+        (currentPath.startsWith("/sales-channels/") &&
+          !currentPath.startsWith("/sales-channels/reports") &&
+          !currentPath.startsWith("/sales-channels/audit-logs"))
       );
     }
     if (to.startsWith("/lookups/geography"))

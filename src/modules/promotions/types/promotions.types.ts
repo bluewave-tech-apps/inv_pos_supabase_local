@@ -77,6 +77,8 @@ export interface PromotionEvaluationContext {
   warehouseId?: string | null
   posTerminalId?: string | null
   channel: PromotionChannelType | string
+  salesChannelId?: string | null
+  salesChannelCode?: string | null
   customerId?: string | null
   customerGroupId?: string | null
   priceListId?: string | null

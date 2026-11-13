@@ -32,6 +32,7 @@ import {
   Plus,
   TrendingUp,
   LayoutDashboard,
+  History,
 } from "lucide-react";
 import { useAuthorization } from "@/modules/rbac/hooks/useAuthorization";
 import {
@@ -312,6 +313,61 @@ export function CommandSearchDialog({
                 <TrendingUp className="mr-2 h-4 w-4 text-sky-400" />
                 <span>{t("nav.supplierReports", "Supplier Reports & Analytics")}</span>
               </CommandItem>
+            </CommandGroup>
+            <CommandSeparator />
+          </>
+        )}
+
+        {/* Sales Channels */}
+        {(isSuperAdmin ||
+          isAuthLoading ||
+          hasPermission("sales_channels.view") ||
+          hasPermission("sales_channels.reports.view") ||
+          hasPermission("sales_channels.audit_logs.view")) && (
+          <>
+            <CommandGroup
+              heading={t("nav.sectionSalesChannels", "Sales Channels")}
+            >
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("sales_channels.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/sales-channels")}
+                >
+                  <Store className="mr-2 h-4 w-4 text-emerald-500" />
+                  <span>{t("nav.salesChannels", "Sales Channels")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("sales_channels.create")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/sales-channels/new")}
+                >
+                  <Plus className="mr-2 h-4 w-4 text-emerald-500" />
+                  <span>{t("nav.createSalesChannel", "Create Sales Channel")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("sales_channels.reports.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/sales-channels/reports")}
+                >
+                  <TrendingUp className="mr-2 h-4 w-4 text-emerald-500" />
+                  <span>{t("nav.salesChannelReports", "Sales Channel Reports")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("sales_channels.audit_logs.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/sales-channels/audit-logs")}
+                >
+                  <History className="mr-2 h-4 w-4 text-emerald-500" />
+                  <span>{t("nav.salesChannelAuditLogs", "Sales Channel Audit Logs")}</span>
+                </CommandItem>
+              )}
             </CommandGroup>
             <CommandSeparator />
           </>

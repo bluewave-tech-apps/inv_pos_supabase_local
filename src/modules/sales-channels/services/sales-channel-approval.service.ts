@@ -301,8 +301,12 @@ export class SalesChannelApprovalService {
 
     if (validated.decision === 'APPROVED') {
       const opType = existing.operationType as SalesChannelApprovalOperationType
-      if (!this.executors.has(opType) && opType === 'BULK_PUBLISH_LISTINGS') {
-        await import('./sales-channel-listing.service')
+      if (!this.executors.has(opType)) {
+        if (opType === 'BULK_PUBLISH_LISTINGS') {
+          await import('./sales-channel-listing.service')
+        } else if (opType === 'ALLOCATION_OVERRIDE') {
+          await import('./sales-channel-inventory.service')
+        }
       }
     }
 

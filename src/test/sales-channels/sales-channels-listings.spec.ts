@@ -52,24 +52,7 @@ describe('US2: Centralized Product & Variant Channel Listings', () => {
     }
     categoryId = category.id
 
-    let uom = await prisma.unitOfMeasure.findFirst({ where: { isActive: true } })
-    if (!uom) {
-      let uomCat = await prisma.unitCategory.findFirst()
-      if (!uomCat) {
-        uomCat = await prisma.unitCategory.create({
-          data: { code: `UOMCAT-${suffix}`, name: 'Units' },
-        })
-      }
-      uom = await prisma.unitOfMeasure.create({
-        data: {
-          categoryId: uomCat.id,
-          code: `EA-${suffix}`,
-          name: 'Each',
-          symbol: 'ea',
-          isBaseUnit: true,
-        },
-      })
-    }
+    const uom = await prisma.unitOfMeasure.findFirstOrThrow({ where: { isActive: true } })
     uomId = uom.id
 
     const [emp1, emp2] = await Promise.all([
@@ -417,7 +400,7 @@ describe('US2: Centralized Product & Variant Channel Listings', () => {
           decision: 'APPROVED',
         },
       })
-    ).rejects.toThrow(/SEPARATION_OF_DUTIES/)
+    ).rejects.toThrow(/Separation of duties/i)
 
     const decided = await salesChannelApprovalService.decideApprovalRequest({
       companyId,

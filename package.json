@@ -19,6 +19,7 @@
     "seed:egypt": "tsx scripts/seed-egypt-data.ts"
   },
   "dependencies": {
+    "@fleetbase/sdk": "^2.1.1",
     "@fullcalendar/core": "^6.1.15",
     "@fullcalendar/daygrid": "^6.1.15",
     "@fullcalendar/interaction": "^6.1.15",

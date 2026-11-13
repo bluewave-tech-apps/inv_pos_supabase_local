@@ -25,6 +25,7 @@ High-performance, enterprise-grade **Inventory & Point of Sale (POS)** starter b
 │  ├── inventory/    (API/Queries)     │        └─────────────────┬─────────────────┘
 │  ├── restaurant/   (API/Queries)     │                          │
 │  ├── rbac/         (Guards/Queries)  │                          │
+│  ├── sales-channels/ (Omnichannel)   │                          │
 │  └── events/       (Calendar/Queries)│                          │
 └───────────────────┬──────────────────┘                          │
                     │                                             │

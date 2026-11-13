@@ -75,12 +75,19 @@ export class ConditionEvaluatorService {
 
     // 1. Channel check
     if (channels.length > 0) {
+      const candidateChannels = [
+        ctx.channel,
+        ctx.salesChannelCode,
+        ctx.salesChannelId,
+      ].filter(Boolean) as string[]
+
       const explicitAllow = channels.some(
         (c) =>
-          (c.isAllowed ?? true) && (c.channel === 'ALL' || c.channel === ctx.channel)
+          (c.isAllowed ?? true) &&
+          (c.channel === 'ALL' || candidateChannels.includes(c.channel))
       )
       const explicitDeny = channels.some(
-        (c) => c.isAllowed === false && c.channel === ctx.channel
+        (c) => c.isAllowed === false && candidateChannels.includes(c.channel)
       )
       if (!explicitAllow || explicitDeny) {
         reasons.push(`Channel ${ctx.channel} is not enabled for this promotion`)

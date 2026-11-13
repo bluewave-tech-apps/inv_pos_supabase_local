@@ -24,6 +24,7 @@ import {
   type PromotionCalculationResult,
 } from '@/modules/promotions/services/promotion-calculation.service';
 import { promotionApplicationService } from '@/modules/promotions/services/promotion-application.service';
+import { salesChannelExecutionService } from '@/modules/sales-channels/services/sales-channel-execution.service';
 
 export class SalesInvoiceService {
   /**
@@ -207,16 +208,36 @@ export class SalesInvoiceService {
       const now = validated.invoiceDate ? new Date(validated.invoiceDate) : new Date();
 
       let orderLinesMap = new Map<string, any>();
+      let effectiveSalesChannel = (validated as any).salesChannel ?? validated.channel ?? 'DIRECT_SALES';
+      let effectiveSalesChannelId = (validated as any).salesChannelId ?? null;
+
       if (validated.salesOrderId) {
         const so = await tx.salesOrder.findUnique({
           where: { id: BigInt(validated.salesOrderId) },
           include: { lines: true },
         });
         if (so) {
+          effectiveSalesChannel = (validated as any).salesChannel ?? so.salesChannel ?? 'DIRECT_SALES';
+          effectiveSalesChannelId = (validated as any).salesChannelId ?? so.salesChannelId ?? null;
           so.lines.forEach((sol) => {
             orderLinesMap.set(sol.inventoryItemId.toString(), sol);
           });
         }
+      }
+
+      if (effectiveSalesChannelId) {
+        await salesChannelExecutionService.validateChannelCheckoutRules(tx, {
+          companyId: companyId.toString(),
+          channelId: effectiveSalesChannelId,
+          customerId: customerId.toString(),
+          orderTotal: docTotals.grandTotal,
+          currencyId,
+          items: validated.items.map((it) => ({
+            inventoryItemId: it.inventoryItemId,
+            warehouseId: it.warehouseId ?? headerWarehouseId.toString(),
+            quantity: it.quantity,
+          })),
+        });
       }
 
       const createdInvoice = await tx.salesInvoice.create({
@@ -225,6 +246,8 @@ export class SalesInvoiceService {
           branchId: branch.id,
           warehouseId: headerWarehouseId,
           salesOrderId: validated.salesOrderId ? BigInt(validated.salesOrderId) : null,
+          salesChannel: effectiveSalesChannel,
+          salesChannelId: effectiveSalesChannelId,
           customerId,
           invoiceNumber: seq.documentNumber,
           invoiceDate: now,
@@ -556,6 +579,8 @@ export class SalesInvoiceService {
       invoiceDate: inv.invoiceDate.toISOString(),
       status: inv.status,
       paymentStatus: inv.paymentStatus,
+      salesChannel: inv.salesChannel ?? null,
+      salesChannelId: inv.salesChannelId ?? null,
       subtotal: formatDecimal4(inv.subtotal.toString()),
       discountAmount: formatDecimal4(inv.discountAmount.toString()),
       taxAmount: formatDecimal4(inv.taxAmount.toString()),

@@ -23,6 +23,7 @@ import {
   FulfillSalesOrderRequestSchema,
   type FulfillSalesOrderRequest,
 } from '../schemas/sales.schema';
+import { salesChannelExecutionService } from '@/modules/sales-channels/services/sales-channel-execution.service';
 
 export class SalesFulfillmentService {
   /**
@@ -197,6 +198,15 @@ export class SalesFulfillmentService {
           )
         );
 
+        if (!allFullyFulfilled && order.salesChannelId) {
+          const orderSettings = await tx.salesChannelOrderSettings.findUnique({
+            where: { salesChannelId: order.salesChannelId },
+          });
+          if (orderSettings?.allowPartialFulfillment === false) {
+            throw new Error('Partial fulfillment is not permitted for this sales channel.');
+          }
+        }
+
         const nextOrderStatus = allFullyFulfilled ? 'FULFILLED' : 'PARTIALLY_FULFILLED';
 
         const updatedOrder = await tx.salesOrder.update({
@@ -228,6 +238,8 @@ export class SalesFulfillmentService {
             currencyId: order.currencyId,
             exchangeRate: order.exchangeRate.toString(),
             salesOrderId: order.id.toString(),
+            salesChannel: order.salesChannel,
+            salesChannelId: order.salesChannelId ?? null,
             items: invoiceLineInputs,
             notes: `Fulfillment of Sales Order ${order.orderNumber}`,
             idempotencyKey: validated.idempotencyKey,
@@ -235,6 +247,14 @@ export class SalesFulfillmentService {
           actorEmployeeId || order.createdByEmployeeId.toString(),
           tx
         );
+
+        if (order.salesChannelId) {
+          await salesChannelExecutionService.emitReadyForShipmentEventIfEligible(tx, {
+            companyId: order.companyId.toString(),
+            salesOrderId: order.id.toString(),
+            triggerStage: 'ON_FULFILLMENT_CREATED',
+          });
+        }
 
         // Reload order with newly linked invoice
         const finalOrder = await tx.salesOrder.findUniqueOrThrow({

@@ -22,13 +22,18 @@ export const CreateAssignmentRequestSchema = z
     priceListId: z.string().min(1, 'Price List ID is required'),
     scopeType: ScopeTypeEnum,
     targetId: z.string().optional().nullable(),
+    salesChannelId: z.string().uuid().optional().nullable(),
+    isDefault: z.boolean().default(false),
     priority: z.number().int().min(1, 'Priority must be at least 1').default(1),
     validFrom: z.string().datetime(),
     validTo: z.string().datetime().optional().nullable(),
     isActive: z.boolean().default(true),
   })
   .refine(
-    (data) => (data.scopeType === 'COMPANY' ? !data.targetId : Boolean(data.targetId)),
+    (data) =>
+      data.scopeType === 'COMPANY'
+        ? !data.targetId
+        : Boolean(data.targetId || (data.scopeType === 'SALES_CHANNEL' && data.salesChannelId)),
     {
       message: 'Target ID must be null for COMPANY scope and is required for non-company scopes',
       path: ['targetId'],
@@ -47,6 +52,7 @@ export const CreateAssignmentRequestSchema = z
 
 export const UpdateAssignmentRequestSchema = z.object({
   priority: z.number().int().min(1).optional(),
+  isDefault: z.boolean().optional(),
   validFrom: z.string().datetime().optional(),
   validTo: z.string().datetime().optional().nullable(),
   isActive: z.boolean().optional(),

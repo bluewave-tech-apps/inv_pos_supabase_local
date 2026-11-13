@@ -12,6 +12,7 @@ import {
 
 export interface AuthorizedSalesChannelContext extends TenantContext {
   employeeId: bigint
+  authUserId: string | null
   scope: AuthorizedEmployeeScope
 }
 
@@ -54,6 +55,7 @@ export async function requireAuthorizedSalesChannelContext(
   return {
     ...ctx,
     employeeId: ctx.employeeId,
+    authUserId: ctx.userId ?? null,
     scope,
   }
 }

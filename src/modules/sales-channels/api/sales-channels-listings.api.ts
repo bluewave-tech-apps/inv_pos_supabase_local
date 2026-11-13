@@ -124,7 +124,7 @@ export const createChannelListingServerFn = createServerFn({ method: 'POST' })
       requiredPermission:
         data.listingStatus === 'PUBLISHED'
           ? 'sales_channels.listings.publish'
-          : 'sales_channels.listings.manage',
+          : 'sales_channels.listings.create',
       salesChannelId: data.channelId,
     })
 
@@ -148,7 +148,7 @@ export const updateChannelListingServerFn = createServerFn({ method: 'POST' })
     )
 
     const ctx = await requireAuthorizedSalesChannelContext({
-      requiredPermission: 'sales_channels.listings.manage',
+      requiredPermission: 'sales_channels.listings.update',
       salesChannelId: data.channelId,
     })
 
@@ -220,7 +220,7 @@ export const suspendChannelListingServerFn = createServerFn({ method: 'POST' })
     )
 
     const ctx = await requireAuthorizedSalesChannelContext({
-      requiredPermission: 'sales_channels.listings.manage',
+      requiredPermission: 'sales_channels.listings.unpublish',
       salesChannelId: data.channelId,
     })
 

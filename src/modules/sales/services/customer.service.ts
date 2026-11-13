@@ -7,6 +7,7 @@ import Decimal from 'decimal.js';
 import { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/lib/db/prisma';
 import { CreateCustomerSchema, type CreateCustomerInput } from '@/modules/pos/schemas/pos.schema';
+import type { CustomerAddressDto } from '@/modules/sales-channels/types/sales-channels.types';
 
 export interface CustomerDTO {
   id: string;
@@ -211,6 +212,251 @@ export class CustomerService {
         netLineTotal: net.toFixed(4),
       };
     });
+  }
+
+  /**
+   * List active addresses for a customer
+   */
+  async listCustomerAddresses(companyId: string, customerId: string): Promise<CustomerAddressDto[]> {
+    const addresses = await prisma.customerAddress.findMany({
+      where: {
+        companyId: BigInt(companyId),
+        customerId: BigInt(customerId),
+        isActive: true,
+      },
+      include: {
+        address: true,
+        addressType: true,
+      },
+      orderBy: [
+        { isDefaultShipping: 'desc' },
+        { isDefaultBilling: 'desc' },
+        { id: 'asc' },
+      ],
+    });
+
+    return addresses.map((ca) => ({
+      id: ca.id.toString(),
+      companyId: ca.companyId.toString(),
+      customerId: ca.customerId.toString(),
+      addressId: ca.addressId.toString(),
+      addressTypeId: ca.addressTypeId,
+      addressTypeName: ca.addressType?.name ?? undefined,
+      label: ca.label,
+      isDefaultShipping: ca.isDefaultShipping,
+      isDefaultBilling: ca.isDefaultBilling,
+      countryId: ca.address.countryId,
+      regionId: ca.address.regionId ? ca.address.regionId.toString() : null,
+      cityName: ca.address.cityName || '',
+      district: ca.address.district,
+      street: ca.address.street || '',
+      postalCode: ca.address.postalCode,
+      createdAt: ca.createdAt.toISOString(),
+      updatedAt: ca.updatedAt.toISOString(),
+    }));
+  }
+
+  /**
+   * Create or update a customer address with single-default enforcement
+   */
+  async upsertCustomerAddress(params: {
+    companyId: string;
+    customerId: string;
+    customerAddressId?: string;
+    addressId?: string;
+    addressTypeId: number;
+    label?: string | null;
+    recipientName?: string | null;
+    recipientPhone?: string | null;
+    isDefaultShipping?: boolean;
+    isDefaultBilling?: boolean;
+    countryId: number;
+    regionId?: string | null;
+    cityName: string;
+    district?: string | null;
+    street: string;
+    postalCode?: string | null;
+  }): Promise<CustomerAddressDto> {
+    const companyIdBig = BigInt(params.companyId);
+    const customerIdBig = BigInt(params.customerId);
+
+    // Verify customer exists
+    const customer = await prisma.customer.findFirst({
+      where: { id: customerIdBig, companyId: companyIdBig },
+    });
+    if (!customer) {
+      throw new Error(`Customer #${params.customerId} not found.`);
+    }
+
+    return await prisma.$transaction(async (tx) => {
+      if (params.isDefaultShipping) {
+        await tx.customerAddress.updateMany({
+          where: { companyId: companyIdBig, customerId: customerIdBig, isDefaultShipping: true },
+          data: { isDefaultShipping: false },
+        });
+      }
+      if (params.isDefaultBilling) {
+        await tx.customerAddress.updateMany({
+          where: { companyId: companyIdBig, customerId: customerIdBig, isDefaultBilling: true },
+          data: { isDefaultBilling: false },
+        });
+      }
+
+      let addressIdBig: bigint;
+      if (params.addressId) {
+        addressIdBig = BigInt(params.addressId);
+        await tx.address.update({
+          where: { id: addressIdBig },
+          data: {
+            countryId: params.countryId,
+            regionId: params.regionId ? BigInt(params.regionId) : null,
+            cityName: params.cityName,
+            district: params.district ?? null,
+            street: params.street,
+            postalCode: params.postalCode ?? null,
+          },
+        });
+      } else {
+        const createdAddr = await tx.address.create({
+          data: {
+            countryId: params.countryId,
+            regionId: params.regionId ? BigInt(params.regionId) : null,
+            cityName: params.cityName,
+            district: params.district ?? null,
+            street: params.street,
+            postalCode: params.postalCode ?? null,
+          },
+        });
+        addressIdBig = createdAddr.id;
+      }
+
+      let caRecord;
+      if (params.customerAddressId) {
+        caRecord = await tx.customerAddress.update({
+          where: { id: BigInt(params.customerAddressId) },
+          data: {
+            addressTypeId: params.addressTypeId,
+            label: params.label ?? null,
+            recipientName: params.recipientName ?? null,
+            recipientPhone: params.recipientPhone ?? null,
+            isDefaultShipping: params.isDefaultShipping ?? false,
+            isDefaultBilling: params.isDefaultBilling ?? false,
+            isActive: true,
+          },
+          include: { address: true, addressType: true },
+        });
+      } else {
+        caRecord = await tx.customerAddress.upsert({
+          where: {
+            customerId_addressId: {
+              customerId: customerIdBig,
+              addressId: addressIdBig,
+            },
+          },
+          update: {
+            addressTypeId: params.addressTypeId,
+            label: params.label ?? null,
+            recipientName: params.recipientName ?? null,
+            recipientPhone: params.recipientPhone ?? null,
+            isDefaultShipping: params.isDefaultShipping ?? false,
+            isDefaultBilling: params.isDefaultBilling ?? false,
+            isActive: true,
+          },
+          create: {
+            companyId: companyIdBig,
+            customerId: customerIdBig,
+            addressId: addressIdBig,
+            addressTypeId: params.addressTypeId,
+            label: params.label ?? null,
+            recipientName: params.recipientName ?? null,
+            recipientPhone: params.recipientPhone ?? null,
+            isDefaultShipping: params.isDefaultShipping ?? false,
+            isDefaultBilling: params.isDefaultBilling ?? false,
+            isActive: true,
+          },
+          include: { address: true, addressType: true },
+        });
+      }
+
+      return {
+        id: caRecord.id.toString(),
+        companyId: caRecord.companyId.toString(),
+        customerId: caRecord.customerId.toString(),
+        addressId: caRecord.addressId.toString(),
+        addressTypeId: caRecord.addressTypeId,
+        addressTypeName: caRecord.addressType?.name ?? undefined,
+        label: caRecord.label,
+        isDefaultShipping: caRecord.isDefaultShipping,
+        isDefaultBilling: caRecord.isDefaultBilling,
+        countryId: caRecord.address.countryId,
+        regionId: caRecord.address.regionId ? caRecord.address.regionId.toString() : null,
+        cityName: caRecord.address.cityName || '',
+        district: caRecord.address.district,
+        street: caRecord.address.street || '',
+        postalCode: caRecord.address.postalCode,
+        createdAt: caRecord.createdAt.toISOString(),
+        updatedAt: caRecord.updatedAt.toISOString(),
+      };
+    });
+  }
+
+  /**
+   * Soft-delete customer address
+   */
+  async deleteCustomerAddress(params: {
+    companyId: string;
+    customerId: string;
+    customerAddressId: string;
+  }): Promise<void> {
+    await prisma.customerAddress.updateMany({
+      where: {
+        id: BigInt(params.customerAddressId),
+        companyId: BigInt(params.companyId),
+        customerId: BigInt(params.customerId),
+      },
+      data: {
+        isActive: false,
+        isDefaultShipping: false,
+        isDefaultBilling: false,
+      },
+    });
+  }
+
+  /**
+   * Validate customer eligibility and credit capacity for channel checkout
+   */
+  async validateCustomerForChannelOrder(params: {
+    companyId: string;
+    customerId: string;
+    orderAmount?: string;
+    allowCreditSales?: boolean;
+  }): Promise<{ isValid: boolean; customer: CustomerDTO; remainingCredit: string }> {
+    const customer = await this.getCustomerById(params.customerId, params.companyId);
+    if (!customer.isActive) {
+      throw new Error(`Customer #${customer.code} is inactive.`);
+    }
+
+    const creditLimitDec = new Decimal(customer.creditLimit);
+    const balanceDec = new Decimal(customer.currentBalance);
+    const remainingCreditDec = Decimal.max(0, creditLimitDec.minus(balanceDec));
+
+    if (params.allowCreditSales && params.orderAmount) {
+      const orderAmtDec = new Decimal(params.orderAmount);
+      if (customer.allowCreditSales === false) {
+        throw new Error(`Credit sales are not allowed for customer #${customer.code}.`);
+      }
+      if (remainingCreditDec.lessThan(orderAmtDec)) {
+        throw new Error(
+          `Customer credit limit exceeded: required ${orderAmtDec.toFixed(4)}, remaining available credit is ${remainingCreditDec.toFixed(4)}.`
+        );
+      }
+    }
+
+    return {
+      isValid: true,
+      customer,
+      remainingCredit: remainingCreditDec.toFixed(4),
+    };
   }
 
   private mapCustomerDTO(customer: any): CustomerDTO {

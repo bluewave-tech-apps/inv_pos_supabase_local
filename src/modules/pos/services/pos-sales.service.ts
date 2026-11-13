@@ -43,6 +43,7 @@ import { PosPricingService } from './pos-pricing.service';
 import { posAuthorizationService } from './pos-authorization.service';
 import { posAuditService } from './pos-audit.service';
 import { getPosGiftCardAdapter } from '../adapters/pos-gift-card.adapter';
+import { salesChannelExecutionService } from '@/modules/sales-channels/services/sales-channel-execution.service';
 import type { PosJsonObject, PosSuspendedCartDto } from '../types/pos.types';
 
 export interface POSCheckoutOptions {
@@ -326,6 +327,7 @@ export class PosSalesService {
         const companyId = terminal.companyId;
         const branchId = terminal.branchId;
         const defaultWarehouseId = terminal.assignedWarehouseId;
+        const effectiveSalesChannelId = validated.salesChannelId ?? terminal.salesChannelId ?? null;
         const cashierEmpId = actorEmployeeId
           ? BigInt(actorEmployeeId)
           : session.cashierEmployeeId;
@@ -1267,6 +1269,26 @@ export class PosSalesService {
         const balanceDue = Decimal.max(0, grandTotalDec.minus(netPaidAmount));
         const paymentStatus = balanceDue.isZero() ? 'PAID' : 'PARTIALLY_PAID';
 
+        if (effectiveSalesChannelId) {
+          await salesChannelExecutionService.validateChannelCheckoutRules(tx, {
+            companyId: companyId.toString(),
+            channelId: effectiveSalesChannelId,
+            customerId: validated.customerId ?? null,
+            orderTotal: formatDecimal4(grandTotalDec),
+            currencyId,
+            items: validated.items.map((it) => ({
+              inventoryItemId: it.inventoryItemId,
+              warehouseId: it.warehouseId ?? defaultWarehouseId.toString(),
+              quantity: it.quantity,
+            })),
+            payments: validated.payments.map((p) => ({
+              paymentMethodCode: p.paymentMethodCode ?? p.paymentMethod,
+              salesChannelPaymentMethodId: p.salesChannelPaymentMethodId ?? null,
+              amount: p.amount,
+            })),
+          });
+        }
+
         // 6. Generate concurrency-safe Invoice Number
         const seqResult = await documentSequenceService.generateDocumentNumber(
           {
@@ -1303,7 +1325,8 @@ export class PosSalesService {
             promotionDiscountTotal: new Prisma.Decimal(formatDecimal4(totalPromoDiscDec)),
             manualDiscountTotal: new Prisma.Decimal(formatDecimal4(totalManualDiscountDec)),
             promotionFallbackUsed: promoCalcResult?.fallbackUsed ?? false,
-            salesChannel: validated.channel ?? 'POS',
+            salesChannel: validated.channel ?? terminal.salesChannel ?? 'POS',
+            salesChannelId: effectiveSalesChannelId,
             taxAmount: new Prisma.Decimal(formatDecimal4(taxTotalDec)),
             grandTotal: new Prisma.Decimal(formatDecimal4(grandTotalDec)),
             paidAmount: new Prisma.Decimal(formatDecimal4(netPaidAmount)),
@@ -1498,6 +1521,7 @@ export class PosSalesService {
               paymentNumber: paySeq.documentNumber,
               paymentType: 'CUSTOMER_PAYMENT',
               paymentMethod: paymentInput.paymentMethod as any,
+              salesChannelId: effectiveSalesChannelId,
               status: 'COMPLETED',
               customerId: validated.customerId ? BigInt(validated.customerId) : null,
               posSessionId: session.id,

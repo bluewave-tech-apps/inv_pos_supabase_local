@@ -96,6 +96,7 @@ export const CreatePosTerminalInputSchema = z.object({
   defaultCurrencyId: z.number().int().positive().optional().nullable(),
   receiptTemplateId: z.string().optional().nullable(),
   salesChannel: z.string().trim().max(30).default('POS'),
+  salesChannelId: z.string().uuid().optional().nullable(),
   allowCashSales: z.boolean().default(true),
   allowCardSales: z.boolean().default(true),
   allowReturns: z.boolean().default(true),

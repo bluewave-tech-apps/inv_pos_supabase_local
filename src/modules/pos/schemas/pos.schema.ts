@@ -43,6 +43,8 @@ export const POSPaymentInputSchema = z.object({
   paymentMethod: PaymentMethodSchema,
   amount: z.string().refine((val) => Number(val) > 0, 'Amount must be positive'),
   paymentReference: z.string().optional().nullable(),
+  salesChannelPaymentMethodId: z.string().uuid().optional().nullable(),
+  paymentMethodCode: z.string().optional().nullable(),
 });
 
 export const POSCheckoutRequestSchema = z.object({
@@ -69,6 +71,7 @@ export const POSCheckoutRequestSchema = z.object({
   channel: z
     .enum(['POS', 'ONLINE_STORE', 'MOBILE_APP', 'DIRECT_SALES', 'B2B_WHOLESALE'])
     .default('POS'),
+  salesChannelId: z.string().uuid().optional().nullable(),
   notes: z.string().optional().nullable(),
   offlineClientOperationId: z.string().optional().nullable(),
   resumedFromSuspendedCartId: z.string().uuid().optional().nullable(),
@@ -117,6 +120,7 @@ export const CreatePosTerminalSchema = z.object({
   name: z.string().min(2).max(100),
   deviceIdentifier: z.string().optional().nullable(),
   isActive: z.boolean().default(true),
+  salesChannelId: z.string().uuid().optional().nullable(),
 });
 
 export const CreateCustomerSchema = z.object({

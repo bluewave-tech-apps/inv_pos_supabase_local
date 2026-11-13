@@ -129,7 +129,13 @@
     "posSuspendedCarts": "Suspended Carts",
     "posReturns": "POS Returns & Exchanges",
     "posHistory": "Order History",
-    "posOfflineQueue": "Offline Sync Queue"
+    "posOfflineQueue": "Offline Sync Queue",
+    "sectionSalesChannels": "Sales Channels",
+    "salesChannels": "Sales Channels",
+    "salesChannelsDashboard": "Channels Dashboard",
+    "createSalesChannel": "Create Sales Channel",
+    "salesChannelReports": "Channel Reports",
+    "salesChannelAuditLogs": "Channel Audit Logs"
   },
   "navbar": {
     "search": "Search",

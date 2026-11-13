@@ -19,6 +19,7 @@ import { promotionCacheService } from './promotion-cache.service'
 import { promotionSettingsService } from './promotion-settings.service'
 import { rewardEvaluatorService } from './reward-evaluator.service'
 import { stackingEngineService, type StackingCandidate } from './stacking-engine.service'
+import { salesChannelExecutionService } from '@/modules/sales-channels/services/sales-channel-execution.service'
 
 export interface AppliedPromotionBreakdown {
   promotionId: string
@@ -180,13 +181,58 @@ export class PromotionCalculationService {
     const settings = await promotionSettingsService.getSettings(input.companyId)
 
     try {
+      let effectiveChannel: string = input.channel
+      let effectiveSalesChannelId = input.salesChannelId ?? null
+      let effectiveSalesChannelCode = input.salesChannelCode ?? null
+
+      if (effectiveSalesChannelId) {
+        try {
+          const chCtx = await salesChannelExecutionService.resolveChannelContext(prisma, {
+            companyId: input.companyId,
+            channelId: effectiveSalesChannelId,
+          })
+          effectiveSalesChannelCode = chCtx.channel.code
+          const mappedChannel = (chCtx.channel.channelType as any)?.promotionChannelMap
+          if (mappedChannel) {
+            effectiveChannel = mappedChannel
+          }
+        } catch {
+          // Fallback to input.channel if channel lookup fails
+        }
+      } else if (input.posTerminalId) {
+        try {
+          const term = await prisma.posTerminal.findUnique({
+            where: { id: input.posTerminalId },
+            select: { salesChannelId: true, salesChannel: true },
+          })
+          if (term?.salesChannelId) {
+            effectiveSalesChannelId = term.salesChannelId
+            const chCtx = await salesChannelExecutionService.resolveChannelContext(prisma, {
+              companyId: input.companyId,
+              channelId: term.salesChannelId,
+            })
+            effectiveSalesChannelCode = chCtx.channel.code
+            const mappedChannel = (chCtx.channel.channelType as any)?.promotionChannelMap
+            if (mappedChannel) {
+              effectiveChannel = mappedChannel
+            }
+          } else if (term?.salesChannel) {
+            effectiveSalesChannelCode = term.salesChannel
+          }
+        } catch {
+          // Ignore lookup failure
+        }
+      }
+
       const ctx: PromotionEvaluationContext = {
         companyId: input.companyId,
         branchId: input.branchId,
         storeId: input.storeId ?? null,
         warehouseId: input.warehouseId ?? null,
         posTerminalId: input.posTerminalId ?? null,
-        channel: input.channel,
+        channel: effectiveChannel,
+        salesChannelId: effectiveSalesChannelId,
+        salesChannelCode: effectiveSalesChannelCode,
         customerId: input.customerId ?? null,
         customerGroupId: input.customerGroupId ?? null,
         priceListId: input.priceListId ?? null,

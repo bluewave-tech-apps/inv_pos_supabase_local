@@ -328,7 +328,7 @@ export class SalesChannelListingService {
         requiredPermission:
           validated.listingStatus === 'PUBLISHED'
             ? 'sales_channels.listings.publish'
-            : 'sales_channels.listings.manage',
+            : 'sales_channels.listings.create',
         salesChannelId: validated.channelId,
       })
     }
@@ -495,7 +495,7 @@ export class SalesChannelListingService {
         companyId,
         employeeId: actorEmployeeId,
         authUserId: params.authUserId,
-        requiredPermission: 'sales_channels.listings.manage',
+        requiredPermission: 'sales_channels.listings.update',
         salesChannelId: validated.channelId,
       })
     }
@@ -965,7 +965,7 @@ export class SalesChannelListingService {
     const permMap: Record<typeof targetStatus, string> = {
       PUBLISHED: 'sales_channels.listings.publish',
       UNPUBLISHED: 'sales_channels.listings.unpublish',
-      SUSPENDED: 'sales_channels.listings.manage',
+      SUSPENDED: 'sales_channels.listings.unpublish',
     }
 
     if (params.enforceRbac !== false) {

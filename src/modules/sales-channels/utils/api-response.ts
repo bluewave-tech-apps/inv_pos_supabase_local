@@ -86,7 +86,11 @@ export function jsonError(error: unknown, fallbackStatus = 400): Response {
     status = 409
   } else if (
     lower.includes('currency mismatch') ||
+    lower.includes('currency_mismatch') ||
     lower.includes('allow_negative_stock') ||
+    lower.includes('allocation_exceeds') ||
+    lower.includes('invalid_fulfillment') ||
+    lower.includes('payment_method_not_allowed') ||
     lower.includes('not active') ||
     lower.includes('cannot publish')
   ) {

@@ -35,6 +35,13 @@ export const CreateSalesOrderRequestSchema = z.object({
   channel: z
     .enum(['POS', 'ONLINE_STORE', 'MOBILE_APP', 'DIRECT_SALES', 'B2B_WHOLESALE'])
     .default('B2B_WHOLESALE'),
+  salesChannelId: z.string().uuid().optional().nullable(),
+  shippingAddressId: z.string().optional().nullable(),
+  deliveryMethodCode: z.string().max(50).optional().nullable(),
+  paymentMethodCode: z.string().optional().nullable(),
+  salesChannelPaymentMethodId: z.string().uuid().optional().nullable(),
+  autoConfirm: z.boolean().optional(),
+  enforceChannelRules: z.boolean().default(true),
   notes: z.string().optional().nullable(),
 });
 
@@ -42,6 +49,8 @@ export const ConfirmSalesOrderRequestSchema = z.object({
   companyId: z.string().optional(),
   salesOrderId: z.string(),
   reservationExpiryHours: z.number().int().default(72),
+  reservationExpiryMinutes: z.number().int().optional().nullable(),
+  enforceChannelRules: z.boolean().default(true),
 });
 
 export const FulfillSalesOrderRequestSchema = z.object({
@@ -106,6 +115,7 @@ export const CreateSalesInvoiceRequestSchema = z.object({
   channel: z
     .enum(['POS', 'ONLINE_STORE', 'MOBILE_APP', 'DIRECT_SALES', 'B2B_WHOLESALE'])
     .default('B2B_WHOLESALE'),
+  salesChannelId: z.string().uuid().optional().nullable(),
   idempotencyKey: z.string().min(1, 'Idempotency key is required'),
 });
 

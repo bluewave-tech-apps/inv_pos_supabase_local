@@ -16,7 +16,17 @@ import {
 import { SalesChannelOrderSettingsForm } from '@/modules/sales-channels/components/core/SalesChannelOrderSettingsForm'
 import { SalesChannelSettingsForm } from '@/modules/sales-channels/components/core/SalesChannelSettingsForm'
 import { SalesChannelStatusBadge } from '@/modules/sales-channels/components/core/SalesChannelStatusBadge'
+import { ChannelFulfillmentLocationsPanel } from '@/modules/sales-channels/components/fulfillment/ChannelFulfillmentLocationsPanel'
+import { ChannelInventoryWorkspace } from '@/modules/sales-channels/components/inventory/ChannelInventoryWorkspace'
 import { ChannelListingsWorkspace } from '@/modules/sales-channels/components/listings/ChannelListingsWorkspace'
+import { ChannelPaymentMethodsPanel } from '@/modules/sales-channels/components/payments/ChannelPaymentMethodsPanel'
+import { ChannelPriceListsPanel } from '@/modules/sales-channels/components/pricing/ChannelPriceListsPanel'
+import { ChannelOrdersTab } from '@/modules/sales-channels/components/core/ChannelOrdersTab'
+import { IntegrationsListPanel } from '@/modules/sales-channels/components/integrations/IntegrationsListPanel'
+import { ExternalMappingsQueue } from '@/modules/sales-channels/components/integrations/ExternalMappingsQueue'
+import { SyncLogsRetryTable } from '@/modules/sales-channels/components/integrations/SyncLogsRetryTable'
+import { ChannelAuditLogsTable } from '@/modules/sales-channels/components/audit/ChannelAuditLogsTable'
+import { getSalesChannelAuditLogsServerFn } from '@/modules/sales-channels/api/sales-channels-reports.api'
 import { SalesChannelErrorFallback } from '@/modules/sales-channels/components/SalesChannelErrorBoundary'
 import {
   useSalesChannelsStore,
@@ -267,19 +277,142 @@ function SalesChannelDetailRoute() {
               </div>
             )}
 
-            {activeDetailTab !== 'overview' &&
-              activeDetailTab !== 'settings' &&
-              activeDetailTab !== 'listings' && (
-                <Card>
-                  <CardContent className="py-8 text-center text-sm text-muted-foreground">
-                    Dedicated {activeDetailTab} workspace view will load in its module route / tab.
-                  </CardContent>
-                </Card>
-              )}
+            {activeDetailTab === 'pricing' && (
+              <div className="space-y-3">
+                <div className="flex justify-end">
+                  <Link
+                    to="/sales-channels/$channelId/pricing"
+                    params={{ channelId }}
+                    className="text-xs text-amber-600 dark:text-amber-400 hover:underline"
+                  >
+                    Open Dedicated Full-Screen Pricing View →
+                  </Link>
+                </div>
+                <ChannelPriceListsPanel channelId={channelId} />
+              </div>
+            )}
+
+            {activeDetailTab === 'inventory' && (
+              <div className="space-y-3">
+                <div className="flex justify-end">
+                  <Link
+                    to="/sales-channels/$channelId/inventory"
+                    params={{ channelId }}
+                    className="text-xs text-amber-600 dark:text-amber-400 hover:underline"
+                  >
+                    Open Dedicated Full-Screen Inventory View →
+                  </Link>
+                </div>
+                <ChannelInventoryWorkspace channelId={channelId} />
+              </div>
+            )}
+
+            {activeDetailTab === 'fulfillment' && (
+              <div className="space-y-3">
+                <div className="flex justify-end">
+                  <Link
+                    to="/sales-channels/$channelId/fulfillment"
+                    params={{ channelId }}
+                    className="text-xs text-amber-600 dark:text-amber-400 hover:underline"
+                  >
+                    Open Dedicated Full-Screen Fulfillment View →
+                  </Link>
+                </div>
+                <ChannelFulfillmentLocationsPanel channelId={channelId} />
+              </div>
+            )}
+
+            {activeDetailTab === 'payments' && (
+              <div className="space-y-3">
+                <div className="flex justify-end">
+                  <Link
+                    to="/sales-channels/$channelId/payments"
+                    params={{ channelId }}
+                    className="text-xs text-amber-600 dark:text-amber-400 hover:underline"
+                  >
+                    Open Dedicated Full-Screen Payments View →
+                  </Link>
+                </div>
+                <ChannelPaymentMethodsPanel channelId={channelId} />
+              </div>
+            )}
+
+            {activeDetailTab === 'orders' && (
+              <div className="space-y-3">
+                <ChannelOrdersTab channelId={channelId} />
+              </div>
+            )}
+
+            {activeDetailTab === 'integrations' && (
+              <div className="space-y-6">
+                <div className="flex justify-end">
+                  <Link
+                    to="/sales-channels/$channelId/integrations"
+                    params={{ channelId }}
+                    className="text-xs text-amber-600 dark:text-amber-400 hover:underline"
+                  >
+                    Open Dedicated Full-Screen Integrations View →
+                  </Link>
+                </div>
+                <IntegrationsListPanel channelId={channelId} />
+                <ExternalMappingsQueue channelId={channelId} />
+                <SyncLogsRetryTable channelId={channelId} />
+              </div>
+            )}
+
+            {activeDetailTab === 'audit' && (
+              <ChannelDetailAuditLogsTab channelId={channelId} />
+            )}
+
+            {!['overview', 'settings', 'listings', 'pricing', 'inventory', 'fulfillment', 'payments', 'orders', 'integrations', 'audit'].includes(
+              activeDetailTab
+            ) && (
+              <Card>
+                <CardContent className="py-8 text-center text-sm text-muted-foreground">
+                  Dedicated {activeDetailTab} workspace view will load in its module route / tab.
+                </CardContent>
+              </Card>
+            )}
           </>
         )}
       </div>
     </ScreenGuard>
+  )
+}
+
+function ChannelDetailAuditLogsTab({ channelId }: { channelId: string }) {
+  const [page, setPage] = useState(1)
+  const pageSize = 20
+  const [filters, setFilters] = useState<{ action?: string; entityType?: string }>({})
+
+  const auditQuery = useQuery({
+    queryKey: ['sales-channels', channelId, 'audit-logs', { page, pageSize, ...filters }],
+    queryFn: () =>
+      getSalesChannelAuditLogsServerFn({
+        data: {
+          channelId,
+          page,
+          pageSize,
+          action: filters.action,
+          entityType: filters.entityType,
+        },
+      }),
+  })
+
+  return (
+    <ChannelAuditLogsTable
+      channelId={channelId}
+      logs={auditQuery.data?.items ?? []}
+      total={auditQuery.data?.total ?? 0}
+      page={page}
+      pageSize={pageSize}
+      onPageChange={setPage}
+      onFilterChange={(newFilters) => {
+        setFilters(newFilters)
+        setPage(1)
+      }}
+      isLoading={auditQuery.isLoading}
+    />
   )
 }
 

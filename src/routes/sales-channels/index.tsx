@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, ShieldCheck, Tag } from 'lucide-react'
+import { BarChart3, FileText, Plus, ShieldCheck, Tag } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { generateSeoMeta } from '@/lib/seo/meta'
@@ -16,6 +16,8 @@ import {
   listSalesChannelLookupsServerFn,
   listSalesChannelsServerFn,
 } from '@/modules/sales-channels/api/sales-channels-core.api'
+import { getSalesChannelDashboardKPIsServerFn } from '@/modules/sales-channels/api/sales-channels-reports.api'
+import { ChannelDashboardKPIs } from '@/modules/sales-channels/components/reports/ChannelDashboardKPIs'
 import { ChannelPendingApprovalsDrawer } from '@/modules/sales-channels/components/core/ChannelPendingApprovalsDrawer'
 import { ChannelTypeManagerModal } from '@/modules/sales-channels/components/core/ChannelTypeManagerModal'
 import { SalesChannelsTable } from '@/modules/sales-channels/components/core/SalesChannelsTable'
@@ -97,6 +99,11 @@ function SalesChannelsIndexRoute() {
       listSalesChannelApprovalsServerFn({
         data: { status: 'PENDING', page: 1, pageSize: 50 },
       }),
+  })
+
+  const kpisQuery = useQuery({
+    queryKey: ['sales-channels', 'reports', 'kpis'],
+    queryFn: () => getSalesChannelDashboardKPIsServerFn({ data: {} }),
   })
 
   const lifecycleMutation = useMutation({
@@ -213,6 +220,20 @@ function SalesChannelsIndexRoute() {
               Pending Approvals ({pendingApprovalsCount})
             </Button>
 
+            <Link to="/sales-channels/reports">
+              <Button variant="outline" size="sm" className="gap-1.5">
+                <BarChart3 className="h-4 w-4 text-primary" />
+                Reports
+              </Button>
+            </Link>
+
+            <Link to="/sales-channels/audit-logs">
+              <Button variant="outline" size="sm" className="gap-1.5">
+                <FileText className="h-4 w-4 text-primary" />
+                Audit Logs
+              </Button>
+            </Link>
+
             <PermissionGate permission="sales_channels.create">
               <Link to="/sales-channels/create">
                 <Button size="sm" className="gap-1.5">
@@ -223,6 +244,9 @@ function SalesChannelsIndexRoute() {
             </PermissionGate>
           </div>
         </div>
+
+        {/* Executive KPI overview for Screen 1 */}
+        <ChannelDashboardKPIs kpis={kpisQuery.data} isLoading={kpisQuery.isLoading} />
 
         {approvalBanner && (
           <div className="rounded-lg border border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-300 flex items-center justify-between">

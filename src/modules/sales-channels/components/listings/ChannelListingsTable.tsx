@@ -191,7 +191,7 @@ export function ChannelListingsTable({
                 </PermissionGate>
               )}
               {item.listingStatus !== 'SUSPENDED' && (
-                <PermissionGate permission="sales_channels.listings.manage">
+                <PermissionGate permission="sales_channels.listings.unpublish">
                   <Button
                     size="sm"
                     variant="ghost"

@@ -21,6 +21,8 @@ export const PromotionCalculationRequestSchema = z.object({
   channel: z
     .enum(['POS', 'ONLINE_STORE', 'MOBILE_APP', 'DIRECT_SALES', 'B2B_WHOLESALE', 'ALL'])
     .default('POS'),
+  salesChannelId: z.string().uuid().optional().nullable(),
+  salesChannelCode: z.string().optional().nullable(),
   customerId: z.string().optional().nullable(),
   customerGroupId: z.string().optional().nullable(),
   priceListId: z.string().optional().nullable(),

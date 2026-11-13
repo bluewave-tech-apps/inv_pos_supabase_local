@@ -95,6 +95,20 @@ export class PosTerminalService {
 
     await this.assertWarehouseAllowedForStore(companyId, validated.storeId, branchId, assignedWarehouseId)
 
+    let resolvedChannelId: string | null = (validated as any).salesChannelId ?? null
+    let resolvedChannelCode = 'POS'
+    if (resolvedChannelId) {
+      const ch = await prisma.salesChannel.findFirst({ where: { id: resolvedChannelId, companyId } })
+      if (!ch) throw new Error(`Sales channel ${resolvedChannelId} not found`)
+      resolvedChannelCode = ch.code
+    } else {
+      const defaultChannel = await prisma.salesChannel.findFirst({ where: { companyId, code: 'POS', status: 'ACTIVE' } })
+      if (defaultChannel) {
+        resolvedChannelId = defaultChannel.id
+        resolvedChannelCode = defaultChannel.code
+      }
+    }
+
     const terminal = await prisma.$transaction(async (tx) => {
       const created = await tx.posTerminal.create({
         data: {
@@ -104,6 +118,8 @@ export class PosTerminalService {
           assignedWarehouseId,
           terminalCode: normalizedCode,
           name: validated.name,
+          salesChannel: resolvedChannelCode,
+          salesChannelId: resolvedChannelId,
           ipAddress: validated.deviceIdentifier ?? null,
           isActive: validated.isActive,
           status: validated.isActive ? 'ACTIVE' : 'DRAFT',
@@ -212,6 +228,19 @@ export class PosTerminalService {
 
     const actorId = params.actorEmployeeId ? BigInt(String(params.actorEmployeeId)) : null
 
+    let resolvedChannelId: string | null = (validated as any).salesChannelId ?? null
+    let resolvedChannelCode: string = validated.salesChannel ?? 'POS'
+    if (resolvedChannelId) {
+      const ch = await prisma.salesChannel.findFirst({ where: { id: resolvedChannelId, companyId } })
+      if (!ch) throw new Error(`Sales channel ${resolvedChannelId} not found`)
+      resolvedChannelCode = ch.code
+    } else if (resolvedChannelCode) {
+      const ch = await prisma.salesChannel.findFirst({ where: { companyId, code: resolvedChannelCode, status: 'ACTIVE' } })
+      if (ch) {
+        resolvedChannelId = ch.id
+      }
+    }
+
     const createdId = await prisma.$transaction(async (tx) => {
       const created = await tx.posTerminal.create({
         data: {
@@ -224,7 +253,8 @@ export class PosTerminalService {
           terminalType: validated.terminalType,
           status,
           isActive: status === 'ACTIVE',
-          salesChannel: validated.salesChannel,
+          salesChannel: resolvedChannelCode,
+          salesChannelId: resolvedChannelId,
           warehouseSelectionPolicy: validated.warehouseSelectionPolicy,
           inventoryAvailabilityPolicy: validated.inventoryAvailabilityPolicy,
           returnWarehousePolicy: validated.returnWarehousePolicy,
@@ -526,6 +556,20 @@ export class PosTerminalService {
 
     const actorId = params.actorEmployeeId ? BigInt(String(params.actorEmployeeId)) : null
 
+    let updatedChannelId: string | null | undefined = undefined
+    let updatedChannelCode: string | undefined = validated.salesChannel
+    if ((validated as any).salesChannelId !== undefined) {
+      const chId = (validated as any).salesChannelId
+      if (chId === null) {
+        updatedChannelId = null
+      } else {
+        const ch = await prisma.salesChannel.findFirst({ where: { id: chId, companyId } })
+        if (!ch) throw new Error(`Sales channel ${chId} not found`)
+        updatedChannelId = ch.id
+        updatedChannelCode = ch.code
+      }
+    }
+
     await prisma.$transaction(async (tx) => {
       const updated = await tx.posTerminal.update({
         where: { id: existing.id },
@@ -533,7 +577,8 @@ export class PosTerminalService {
           ...(nextCode ? { terminalCode: nextCode } : {}),
           ...(validated.name !== undefined ? { name: validated.name } : {}),
           ...(validated.terminalType !== undefined ? { terminalType: validated.terminalType } : {}),
-          ...(validated.salesChannel !== undefined ? { salesChannel: validated.salesChannel } : {}),
+          ...(updatedChannelCode !== undefined ? { salesChannel: updatedChannelCode } : {}),
+          ...(updatedChannelId !== undefined ? { salesChannelId: updatedChannelId } : {}),
           ...(validated.warehouseSelectionPolicy !== undefined
             ? { warehouseSelectionPolicy: validated.warehouseSelectionPolicy }
             : {}),
@@ -1170,6 +1215,7 @@ export class PosTerminalService {
       terminalType: row.terminalType as PosTerminalType,
       status: row.status as PosTerminalStatus,
       salesChannel: row.salesChannel,
+      salesChannelId: row.salesChannelId ?? null,
       defaultPriceListId: row.defaultPriceListId ? row.defaultPriceListId.toString() : null,
       defaultCurrencyId: row.defaultCurrencyId ?? null,
       receiptTemplateId: row.receiptTemplateId ? row.receiptTemplateId.toString() : null,

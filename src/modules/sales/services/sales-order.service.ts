@@ -25,6 +25,7 @@ import {
   type PromotionCalculationResult,
 } from '@/modules/promotions/services/promotion-calculation.service';
 import { promotionApplicationService } from '@/modules/promotions/services/promotion-application.service';
+import { salesChannelExecutionService } from '@/modules/sales-channels/services/sales-channel-execution.service';
 
 export class SalesOrderService {
   /**
@@ -80,6 +81,8 @@ export class SalesOrderService {
         branchId: branch.id.toString(),
         warehouseId: validated.lines[0]?.warehouseId ?? null,
         channel: validated.channel ?? 'B2B_WHOLESALE',
+        salesChannelId: validated.salesChannelId ?? null,
+        salesChannelCode: validated.channel ?? null,
         customerId: customerId.toString(),
         customerGroupId: customer.customerGroupId ? customer.customerGroupId.toString() : null,
         couponCodes: validated.couponCodes ?? [],
@@ -156,6 +159,44 @@ export class SalesOrderService {
     );
 
     return await prisma.$transaction(async (tx) => {
+      if (validated.salesChannelId && validated.enforceChannelRules !== false) {
+        await salesChannelExecutionService.validateChannelCheckoutRules(tx, {
+          companyId: companyId.toString(),
+          channelId: validated.salesChannelId,
+          customerId: customerId.toString(),
+          orderTotal: docTotals.grandTotal,
+          currencyId,
+          items: validated.lines.map((l) => ({
+            inventoryItemId: l.inventoryItemId,
+            warehouseId: l.warehouseId,
+            quantity: l.orderedQuantity,
+          })),
+          payments: validated.paymentMethodCode
+            ? [
+                {
+                  paymentMethodCode: validated.paymentMethodCode,
+                  salesChannelPaymentMethodId: validated.salesChannelPaymentMethodId ?? null,
+                  amount: docTotals.grandTotal,
+                },
+              ]
+            : undefined,
+        });
+      }
+
+      if (validated.shippingAddressId) {
+        const addr = await tx.customerAddress.findFirst({
+          where: {
+            id: BigInt(validated.shippingAddressId),
+            customerId,
+            companyId,
+            isActive: true,
+          },
+        });
+        if (!addr) {
+          throw new Error(`Shipping address #${validated.shippingAddressId} not found or inactive for customer.`);
+        }
+      }
+
       const seq = await documentSequenceService.generateDocumentNumber(
         {
           companyId: companyId.toString(),
@@ -180,6 +221,10 @@ export class SalesOrderService {
           discountTotal: new Prisma.Decimal(docTotals.discountTotal),
           taxTotal: new Prisma.Decimal(docTotals.taxTotal),
           grandTotal: new Prisma.Decimal(docTotals.grandTotal),
+          salesChannel: validated.channel ?? 'DIRECT_SALES',
+          salesChannelId: validated.salesChannelId ?? null,
+          shippingAddressId: validated.shippingAddressId ? BigInt(validated.shippingAddressId) : null,
+          deliveryMethodCode: validated.deliveryMethodCode ?? null,
           notes: validated.notes ?? null,
           createdByEmployeeId: actorEmpId!,
           lines: {
@@ -196,11 +241,12 @@ export class SalesOrderService {
                 lineTotal: new Prisma.Decimal(calc.lineTotal),
                 priceListId: l.priceListId ? BigInt(l.priceListId) : null,
                 priceListVersionId: l.priceListVersionId ? BigInt(l.priceListVersionId) : null,
-                basePrice: l.basePrice ? new Prisma.Decimal(formatDecimal4(l.basePrice)) : null,
-                priceSource: l.priceSource as any,
+                originalUnitPrice: (l as any).originalUnitPrice
+                  ? new Prisma.Decimal(formatDecimal4((l as any).originalUnitPrice))
+                  : l.basePrice
+                    ? new Prisma.Decimal(formatDecimal4(l.basePrice))
+                    : null,
                 pricingSnapshot: l.pricingSnapshot ?? undefined,
-                manualPriceReason: l.manualPriceReason ?? null,
-                approvedByUserId: l.approvedByUserId ? BigInt(l.approvedByUserId) : null,
                 isGiftLine: false,
                 promotionDiscountAmount: new Prisma.Decimal(promoDisc),
                 manualDiscountAmount: new Prisma.Decimal(manualDisc),
@@ -326,9 +372,21 @@ export class SalesOrderService {
         ? BigInt(actorEmployeeId)
         : order.createdByEmployeeId;
 
+      let expiryHours = validated.reservationExpiryHours;
+      if (order.salesChannelId) {
+        const orderSettings = await tx.salesChannelOrderSettings.findUnique({
+          where: { salesChannelId: order.salesChannelId },
+        });
+        if (orderSettings?.reservationExpiryMinutes) {
+          expiryHours = orderSettings.reservationExpiryMinutes / 60;
+        }
+      } else if (validated.reservationExpiryMinutes) {
+        expiryHours = validated.reservationExpiryMinutes / 60;
+      }
+
       // Create StockReservation header for traceability
       const expiresAt = new Date(
-        Date.now() + validated.reservationExpiryHours * 3600 * 1000
+        Date.now() + expiryHours * 3600 * 1000
       );
       const reservationNumber = `RES-SO-${order.orderNumber}-${Date.now().toString().slice(-4)}`;
 
@@ -345,9 +403,28 @@ export class SalesOrderService {
         },
       });
 
+      // Sort lines deterministically to prevent deadlocks across concurrent orders
+      const sortedLines = [...order.lines].sort(
+        (a, b) => Number(a.inventoryItemId - b.inventoryItemId) || Number(a.warehouseId - b.warehouseId)
+      );
+
       // Lock and reserve each SalesOrderLine in its designated warehouse
-      for (const line of order.lines) {
+      for (const line of sortedLines) {
         const orderedQty = toDecimal(line.orderedQuantity.toString());
+
+        if (order.salesChannelId && validated.enforceChannelRules !== false) {
+          await salesChannelExecutionService.assertChannelStockAvailabilityForUpdate(tx, {
+            companyId: order.companyId.toString(),
+            channelId: order.salesChannelId,
+            items: [
+              {
+                inventoryItemId: line.inventoryItemId.toString(),
+                warehouseId: line.warehouseId.toString(),
+                quantity: orderedQty.toFixed(4),
+              },
+            ],
+          });
+        }
 
         const lockedBalances: Array<{
           id: bigint;
@@ -457,6 +534,14 @@ export class SalesOrderService {
         tx
       );
 
+      if (order.salesChannelId) {
+        await salesChannelExecutionService.emitReadyForShipmentEventIfEligible(tx, {
+          companyId: order.companyId.toString(),
+          salesOrderId: confirmed.id.toString(),
+          triggerStage: 'ON_ORDER_CONFIRMED',
+        });
+      }
+
       return this.mapSalesOrderDTO(confirmed);
     });
   }
@@ -478,8 +563,34 @@ export class SalesOrderService {
         throw new Error(`Cannot cancel Sales Order in ${order.status} status.`);
       }
 
-      // Release remaining reserved quantities on each line
-      for (const line of order.lines) {
+      if (order.salesChannelId) {
+        const orderSettings = await tx.salesChannelOrderSettings.findUnique({
+          where: { salesChannelId: order.salesChannelId },
+        });
+        if (orderSettings?.allowOrderCancellation === false) {
+          throw new Error('Order cancellation is not permitted for this sales channel.');
+        }
+      }
+
+      // Cancel linked active stock reservations
+      await tx.stockReservation.updateMany({
+        where: {
+          companyId: order.companyId,
+          referenceType: 'SALES_ORDER',
+          referenceId: order.orderNumber,
+          status: 'ACTIVE',
+        },
+        data: {
+          status: 'CANCELLED',
+        },
+      });
+
+      // Release remaining reserved quantities on each line in deterministic order
+      const sortedCancelLines = [...order.lines].sort(
+        (a, b) => Number(a.inventoryItemId - b.inventoryItemId) || Number(a.warehouseId - b.warehouseId)
+      );
+
+      for (const line of sortedCancelLines) {
         const remReserved = Decimal.max(
           0,
           toDecimal(line.reservedQuantity.toString()).minus(
@@ -663,6 +774,10 @@ export class SalesOrderService {
       taxTotal: formatDecimal4(order.taxTotal.toString()),
       grandTotal: formatDecimal4(order.grandTotal.toString()),
       notes: order.notes,
+      salesChannel: order.salesChannel ?? null,
+      salesChannelId: order.salesChannelId ?? null,
+      shippingAddressId: order.shippingAddressId ? order.shippingAddressId.toString() : null,
+      deliveryMethodCode: order.deliveryMethodCode ?? null,
       createdAt: order.createdAt.toISOString(),
       invoices: (order.salesInvoices || []).map((inv: any) => ({
         id: inv.id.toString(),

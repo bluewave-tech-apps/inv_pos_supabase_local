@@ -57,7 +57,7 @@ export const Route = createFileRoute('/api/sales-channels/$channelId/listings')(
           const perm =
             body.listingStatus === 'PUBLISHED'
               ? 'sales_channels.listings.publish'
-              : 'sales_channels.listings.manage'
+              : 'sales_channels.listings.create'
 
           const ctx = await requireAuthorizedSalesChannelContext({
             requiredPermission: perm,

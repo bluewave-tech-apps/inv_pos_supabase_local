@@ -270,6 +270,7 @@ export interface PosTerminalDto {
   terminalType: PosTerminalType
   status: PosTerminalStatus
   salesChannel: string
+  salesChannelId?: string | null
   defaultPriceListId?: string | null
   defaultCurrencyId?: number | null
   receiptTemplateId?: string | null

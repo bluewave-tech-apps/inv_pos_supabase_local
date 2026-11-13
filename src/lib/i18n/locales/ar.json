@@ -129,7 +129,13 @@
     "posSuspendedCarts": "السلات المعلقة",
     "posReturns": "المرتجعات والاستبدال",
     "posHistory": "سجل فواتير الكاشير",
-    "posOfflineQueue": "قائمة المزامنة دون اتصال"
+    "posOfflineQueue": "قائمة المزامنة دون اتصال",
+    "sectionSalesChannels": "قنوات البيع",
+    "salesChannels": "قنوات البيع",
+    "salesChannelsDashboard": "لوحة تحكم القنوات",
+    "createSalesChannel": "إنشاء قناة بيع",
+    "salesChannelReports": "تقارير القنوات",
+    "salesChannelAuditLogs": "سجلات تدقيق القنوات"
   },
   "navbar": {
     "search": "بحث",
