@@ -2593,6 +2593,65 @@ export const STANDARD_PERMISSIONS: CatalogPermission[] = [
   { key: 'pos.reports.register_variance.view', moduleKey: 'pos', resource: 'reports_variance', action: 'view', displayName: 'View Register Variance Report', description: 'Inspect cash over/short discrepancies across registers', sensitivity: 'SENSITIVE' },
   { key: 'pos.reports.z_report.generate', moduleKey: 'pos', resource: 'z_report', action: 'generate', displayName: 'Generate End-of-Day Z-Report', description: 'Compile shift & register settlement Z-Report', sensitivity: 'SENSITIVE' },
   { key: 'pos.reports.x_report.view', moduleKey: 'pos', resource: 'x_report', action: 'view', displayName: 'View Mid-Shift X-Report', description: 'Inspect non-closing mid-shift register summary', sensitivity: 'STANDARD' },
+
+  // --- SALES CHANNELS MANAGEMENT (40) ---
+  // General (6)
+  { key: 'sales_channels.view', moduleKey: 'sales_channels', resource: 'channel', action: 'view', displayName: 'View Sales Channels', description: 'View sales channels list, overview, and configuration summaries', sensitivity: 'STANDARD' },
+  { key: 'sales_channels.create', moduleKey: 'sales_channels', resource: 'channel', action: 'create', displayName: 'Create Sales Channel', description: 'Create new sales channels and initialize defaults', sensitivity: 'SENSITIVE' },
+  { key: 'sales_channels.update', moduleKey: 'sales_channels', resource: 'channel', action: 'update', displayName: 'Update Sales Channel', description: 'Edit sales channel identity, currency, and description', sensitivity: 'SENSITIVE' },
+  { key: 'sales_channels.activate', moduleKey: 'sales_channels', resource: 'channel', action: 'activate', displayName: 'Activate Sales Channel', description: 'Activate sales channels for commercial operations (approval-policy aware)', sensitivity: 'CRITICAL' },
+  { key: 'sales_channels.deactivate', moduleKey: 'sales_channels', resource: 'channel', action: 'deactivate', displayName: 'Deactivate / Suspend Sales Channel', description: 'Deactivate or suspend sales channels', sensitivity: 'CRITICAL' },
+  { key: 'sales_channels.delete', moduleKey: 'sales_channels', resource: 'channel', action: 'delete', displayName: 'Delete Unused Sales Channel', description: 'Delete unused draft channels with zero historical references', sensitivity: 'CRITICAL' },
+
+  // Settings & Channel Types (3)
+  { key: 'sales_channels.settings.view', moduleKey: 'sales_channels', resource: 'settings', action: 'view', displayName: 'View Channel Settings & Types', description: 'Inspect channel commercial settings, order rules, and channel types', sensitivity: 'STANDARD' },
+  { key: 'sales_channels.settings.create', moduleKey: 'sales_channels', resource: 'settings', action: 'create', displayName: 'Create Channel Settings', description: 'Initialize channel settings and order workflow configurations', sensitivity: 'SENSITIVE' },
+  { key: 'sales_channels.settings.update', moduleKey: 'sales_channels', resource: 'settings', action: 'update', displayName: 'Update Channel Settings & Types', description: 'Update channel settings, order rules, custom channel types, and payment catalog metadata', sensitivity: 'CRITICAL' },
+
+  // Listings (6)
+  { key: 'sales_channels.listings.view', moduleKey: 'sales_channels', resource: 'listings', action: 'view', displayName: 'View Channel Listings', description: 'Inspect published, draft, and suspended products and variants per channel', sensitivity: 'STANDARD' },
+  { key: 'sales_channels.listings.create', moduleKey: 'sales_channels', resource: 'listings', action: 'create', displayName: 'Create Channel Listing', description: 'Add centralized products or variants to a sales channel', sensitivity: 'STANDARD' },
+  { key: 'sales_channels.listings.update', moduleKey: 'sales_channels', resource: 'listings', action: 'update', displayName: 'Update Channel Listing', description: 'Edit channel display name, description override, and external SKU metadata', sensitivity: 'STANDARD' },
+  { key: 'sales_channels.listings.publish', moduleKey: 'sales_channels', resource: 'listings', action: 'publish', displayName: 'Publish Channel Listing', description: 'Publish active products and variants onto a sales channel', sensitivity: 'SENSITIVE' },
+  { key: 'sales_channels.listings.unpublish', moduleKey: 'sales_channels', resource: 'listings', action: 'unpublish', displayName: 'Unpublish / Suspend Channel Listing', description: 'Remove or suspend items from channel storefront availability', sensitivity: 'SENSITIVE' },
+  { key: 'sales_channels.listings.bulk_publish', moduleKey: 'sales_channels', resource: 'listings', action: 'bulk_publish', displayName: 'Bulk Publish / Unpublish Listings', description: 'Execute bulk channel listing operations up to 500 items', sensitivity: 'CRITICAL' },
+
+  // Pricing (4)
+  { key: 'sales_channels.pricing.view', moduleKey: 'sales_channels', resource: 'pricing', action: 'view', displayName: 'View Channel Price Lists', description: 'Inspect assigned price lists and channel pricing priorities', sensitivity: 'STANDARD' },
+  { key: 'sales_channels.pricing.manage', moduleKey: 'sales_channels', resource: 'pricing', action: 'manage', displayName: 'Manage Channel Price Lists', description: 'Update price list priorities, effective windows, and default flags', sensitivity: 'SENSITIVE' },
+  { key: 'sales_channels.pricing.assign', moduleKey: 'sales_channels', resource: 'pricing', action: 'assign', displayName: 'Assign Price List to Channel', description: 'Attach currency-compatible price lists to a sales channel', sensitivity: 'SENSITIVE' },
+  { key: 'sales_channels.pricing.remove', moduleKey: 'sales_channels', resource: 'pricing', action: 'remove', displayName: 'Remove Channel Price List', description: 'Deactivate or remove price list assignments from a channel', sensitivity: 'CRITICAL' },
+
+  // Inventory (4)
+  { key: 'sales_channels.inventory.view', moduleKey: 'sales_channels', resource: 'inventory', action: 'view', displayName: 'View Channel Inventory Policy & Availability', description: 'Inspect channel safety stock, buffers, and live sellable quantities', sensitivity: 'STANDARD' },
+  { key: 'sales_channels.inventory.manage', moduleKey: 'sales_channels', resource: 'inventory', action: 'manage', displayName: 'Manage Channel Inventory Policy', description: 'Update channel stock pooling mode, safety stock, buffer, and caps', sensitivity: 'CRITICAL' },
+  { key: 'sales_channels.inventory.allocations.view', moduleKey: 'sales_channels', resource: 'inventory_allocations', action: 'view', displayName: 'View Channel Stock Allocations', description: 'Inspect soft-allocated quantities across warehouses', sensitivity: 'STANDARD' },
+  { key: 'sales_channels.inventory.allocations.manage', moduleKey: 'sales_channels', resource: 'inventory_allocations', action: 'manage', displayName: 'Manage Channel Stock Allocations', description: 'Configure soft allocations and overrides within central stock limits', sensitivity: 'CRITICAL' },
+
+  // Fulfillment (3)
+  { key: 'sales_channels.fulfillment.view', moduleKey: 'sales_channels', resource: 'fulfillment', action: 'view', displayName: 'View Channel Fulfillment Locations', description: 'Inspect linked branches, warehouses, priorities, and defaults', sensitivity: 'STANDARD' },
+  { key: 'sales_channels.fulfillment.manage', moduleKey: 'sales_channels', resource: 'fulfillment', action: 'manage', displayName: 'Manage Channel Fulfillment Rules', description: 'Update fulfillment priorities, active flags, and default warehouses', sensitivity: 'SENSITIVE' },
+  { key: 'sales_channels.fulfillment.assign_warehouse', moduleKey: 'sales_channels', resource: 'fulfillment', action: 'assign_warehouse', displayName: 'Assign Warehouse to Channel', description: 'Link authorized branch or central warehouses to a sales channel', sensitivity: 'CRITICAL' },
+
+  // Payments (2)
+  { key: 'sales_channels.payments.view', moduleKey: 'sales_channels', resource: 'payments', action: 'view', displayName: 'View Channel Payment Methods', description: 'Inspect canonical payment methods enabled for each channel', sensitivity: 'STANDARD' },
+  { key: 'sales_channels.payments.manage', moduleKey: 'sales_channels', resource: 'payments', action: 'manage', displayName: 'Manage Channel Payment Methods', description: 'Enable, disable, and prioritize payment methods per channel', sensitivity: 'CRITICAL' },
+
+  // Integrations & Order Import (9)
+  { key: 'sales_channels.integrations.view', moduleKey: 'sales_channels', resource: 'integrations', action: 'view', displayName: 'View External Integrations & Mappings', description: 'Inspect masked marketplace connector status, settings, and external ID mappings', sensitivity: 'STANDARD' },
+  { key: 'sales_channels.integrations.create', moduleKey: 'sales_channels', resource: 'integrations', action: 'create', displayName: 'Create External Integration', description: 'Configure marketplace connectors and encrypted API credentials', sensitivity: 'CRITICAL' },
+  { key: 'sales_channels.integrations.update', moduleKey: 'sales_channels', resource: 'integrations', action: 'update', displayName: 'Update External Integration & Mappings', description: 'Rotate credentials, edit connector settings, and map external SKUs', sensitivity: 'CRITICAL' },
+  { key: 'sales_channels.integrations.delete', moduleKey: 'sales_channels', resource: 'integrations', action: 'delete', displayName: 'Delete External Integration', description: 'Disconnect and delete integration connectors and encrypted secrets', sensitivity: 'CRITICAL' },
+  { key: 'sales_channels.integrations.test', moduleKey: 'sales_channels', resource: 'integrations', action: 'test', displayName: 'Test External Integration Connection', description: 'Run credentialed connectivity health checks', sensitivity: 'SENSITIVE' },
+  { key: 'sales_channels.integrations.sync', moduleKey: 'sales_channels', resource: 'integrations', action: 'sync', displayName: 'Trigger Integration Sync', description: 'Dispatch manual catalog, price, or inventory push sync jobs', sensitivity: 'SENSITIVE' },
+  { key: 'sales_channels.integrations.logs.view', moduleKey: 'sales_channels', resource: 'integrations_logs', action: 'view', displayName: 'View Integration Sync Logs', description: 'Inspect redacted sync execution history and failure details', sensitivity: 'STANDARD' },
+  { key: 'sales_channels.orders.view', moduleKey: 'sales_channels', resource: 'orders', action: 'view', displayName: 'View Channel Orders Summary', description: 'View attributed orders, invoices, returns, and fulfillment readiness by channel', sensitivity: 'STANDARD' },
+  { key: 'sales_channels.orders.import', moduleKey: 'sales_channels', resource: 'orders', action: 'import', displayName: 'Import / Retry External Orders', description: 'Manually import or retry external marketplace orders into centralized Sales Orders', sensitivity: 'SENSITIVE' },
+
+  // Reports & Audit (3)
+  { key: 'sales_channels.reports.view', moduleKey: 'sales_channels', resource: 'reports', action: 'view', displayName: 'View Channel Reports & Analytics', description: 'View cross-channel revenue, AOV, return rate, and scoped location breakdowns', sensitivity: 'STANDARD' },
+  { key: 'sales_channels.reports.export', moduleKey: 'sales_channels', resource: 'reports', action: 'export', displayName: 'Export Channel Reports', description: 'Export omnichannel analytical reports in CSV, Excel, or PDF', sensitivity: 'SENSITIVE' },
+  { key: 'sales_channels.audit_logs.view', moduleKey: 'sales_channels', resource: 'audit_logs', action: 'view', displayName: 'View Channel Audit Trail', description: 'Inspect immutable secret-redacted sales channel audit logs', sensitivity: 'SENSITIVE' },
 ]
 
 

@@ -3,10 +3,24 @@ import { initReactI18next } from 'react-i18next'
 import LanguageDetector from 'i18next-browser-languagedetector'
 import enTranslations from './locales/en.json'
 import arTranslations from './locales/ar.json'
+import enSalesChannels from '@/locales/en/sales-channels.json'
+import arSalesChannels from '@/locales/ar/sales-channels.json'
 
 const resources = {
-  en: { translation: enTranslations },
-  ar: { translation: arTranslations },
+  en: {
+    translation: {
+      ...enTranslations,
+      salesChannels: enSalesChannels,
+    },
+    'sales-channels': enSalesChannels,
+  },
+  ar: {
+    translation: {
+      ...arTranslations,
+      salesChannels: arSalesChannels,
+    },
+    'sales-channels': arSalesChannels,
+  },
 }
 
 if (!i18n.isInitialized) {

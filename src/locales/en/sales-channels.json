@@ -1,0 +1,178 @@
+{
+  "title": "Sales Channels Management",
+  "subtitle": "Unified omnichannel orchestration across POS, E-Commerce, Mobile, B2B, and External Marketplaces",
+  "actions": {
+    "createChannel": "New Sales Channel",
+    "editChannel": "Edit Channel",
+    "manageTypes": "Manage Channel Types",
+    "createType": "New Channel Type",
+    "activate": "Activate Channel",
+    "deactivate": "Deactivate Channel",
+    "suspend": "Suspend Channel",
+    "archive": "Archive Channel",
+    "deleteChannel": "Delete Channel",
+    "saveSettings": "Save Settings",
+    "saveOrderSettings": "Save Order Rules",
+    "publishProduct": "Publish Products",
+    "bulkPublish": "Bulk Publish",
+    "bulkUnpublish": "Bulk Unpublish",
+    "bulkSuspend": "Bulk Suspend",
+    "assignPriceList": "Assign Price List",
+    "addFulfillmentLocation": "Link Branch & Warehouse",
+    "saveInventoryPolicy": "Save Inventory Policy",
+    "upsertAllocation": "Save Allocation",
+    "savePaymentMethods": "Save Payment Methods",
+    "saveIntegration": "Save Integration",
+    "testConnection": "Test Connection",
+    "triggerSync": "Run Sync",
+    "addMapping": "Add Mapping",
+    "approve": "Approve",
+    "reject": "Reject",
+    "exportCsv": "Export CSV",
+    "exportJson": "Export JSON",
+    "refreshAvailability": "Check Live Availability"
+  },
+  "screens": {
+    "dashboard": "Channels Overview Dashboard",
+    "list": "Sales Channels Directory",
+    "create": "Create Sales Channel",
+    "edit": "Edit Sales Channel",
+    "detail": "Channel Command Hub",
+    "listings": "Channel Products & Variants",
+    "pricing": "Channel Pricing",
+    "inventory": "Channel Inventory Policy & Allocations",
+    "fulfillment": "Channel Fulfillment Locations",
+    "payments": "Channel Payment Methods",
+    "integrations": "External Integrations & Mappings",
+    "reports": "Omnichannel Sales Reports",
+    "governance": "Channel Approvals & Audit Trail"
+  },
+  "tabs": {
+    "overview": "Overview",
+    "settings": "General & Order Settings",
+    "products": "Products & Variants",
+    "pricing": "Price Lists",
+    "inventory": "Inventory Policy",
+    "fulfillment": "Fulfillment Locations",
+    "payments": "Payment Methods",
+    "integrations": "Integrations & Webhooks",
+    "orders": "Orders & Performance",
+    "audit": "Approvals & Audit Trail"
+  },
+  "statuses": {
+    "DRAFT": "Draft",
+    "ACTIVE": "Active",
+    "INACTIVE": "Inactive",
+    "SUSPENDED": "Suspended",
+    "ARCHIVED": "Archived"
+  },
+  "listingStatuses": {
+    "DRAFT": "Draft",
+    "PUBLISHED": "Published",
+    "UNPUBLISHED": "Unpublished",
+    "SUSPENDED": "Suspended"
+  },
+  "inventoryPolicies": {
+    "SHARED": "Shared Pool (Available = On Hand - Reserved - Safety/Buffer)",
+    "ALLOCATED": "Soft Allocated Cap per Warehouse & Variant",
+    "PRIORITY_BASED": "Priority-Based Warehouse Waterfall"
+  },
+  "reservationPolicies": {
+    "RESERVE_ON_CHECKOUT": "Reserve on Checkout",
+    "RESERVE_ON_CONFIRMATION": "Reserve on Order Confirmation",
+    "MANUAL_RESERVATION": "Manual Reservation",
+    "NONE": "No Reservation"
+  },
+  "shipmentTriggerStages": {
+    "MANUAL": "Manual Trigger Only",
+    "ON_ORDER_CONFIRMATION": "On Order Confirmation",
+    "ON_PAYMENT_CAPTURED": "On Payment Captured",
+    "ON_PACKING_COMPLETED": "On Packing Completed",
+    "ON_INVOICE_POSTED": "On Invoice Posted"
+  },
+  "integrationStatuses": {
+    "DISCONNECTED": "Disconnected",
+    "CONNECTED": "Connected",
+    "ERROR": "Error",
+    "EXPIRED": "Expired",
+    "DISABLED": "Disabled"
+  },
+  "syncStatuses": {
+    "IDLE": "Idle",
+    "RUNNING": "Running",
+    "SUCCESS": "Success",
+    "PARTIAL_FAILURE": "Partial Failure",
+    "FAILED": "Failed",
+    "QUEUED": "Queued"
+  },
+  "approvalOperations": {
+    "ACTIVATE_CHANNEL": "Activate Sales Channel",
+    "SUSPEND_CHANNEL": "Suspend Sales Channel",
+    "BULK_PUBLISH_LISTINGS": "Bulk Publish Listings",
+    "ALLOCATION_OVERRIDE": "Soft Allocation Override"
+  },
+  "approvalStatuses": {
+    "PENDING": "Pending Approval",
+    "APPROVED": "Approved",
+    "REJECTED": "Rejected",
+    "EXPIRED": "Expired",
+    "CANCELLED": "Cancelled"
+  },
+  "fields": {
+    "code": "Channel Code",
+    "name": "Channel Name",
+    "nameAr": "Arabic Name",
+    "channelType": "Channel Type",
+    "description": "Description",
+    "status": "Status",
+    "isInternal": "Internal ERP Channel",
+    "defaultCurrency": "Default Currency",
+    "allowGuestCheckout": "Allow Guest Checkout",
+    "requireCustomer": "Require Customer Profile",
+    "allowDiscount": "Allow Discounts & Promotions",
+    "allowReturns": "Allow Returns",
+    "allowBackorders": "Allow Backorders (Central Reservation Rules)",
+    "minimumOrderAmount": "Minimum Order Amount",
+    "maximumOrderAmount": "Maximum Order Amount",
+    "requirePaymentBeforeConfirmation": "Require Payment Before Confirmation",
+    "reservationPolicy": "Stock Reservation Policy",
+    "reservationExpiryMinutes": "Reservation Expiry (Minutes)",
+    "allowPartialFulfillment": "Allow Partial Fulfillment",
+    "allowOrderCancellation": "Allow Order Cancellation",
+    "autoConfirmOrders": "Auto-Confirm Imported/Checkout Orders",
+    "shipmentTriggerStage": "Shipment Trigger Stage",
+    "safetyStock": "Safety Stock Reserve",
+    "bufferQuantity": "Buffer Deduction",
+    "maxSellableQuantity": "Max Sellable Cap",
+    "allowNegativeStock": "Allow Negative Stock (Unconditionally Disabled)",
+    "priority": "Priority",
+    "isDefault": "Default",
+    "isActive": "Active",
+    "effectiveFrom": "Effective From",
+    "effectiveTo": "Effective To",
+    "provider": "Marketplace / Integration Provider",
+    "externalAccountId": "External Account ID",
+    "externalStoreId": "External Store ID",
+    "keyHint": "Key Mask",
+    "webhookUrl": "Webhook Endpoint"
+  },
+  "validation": {
+    "allowGuestAndRequireCustomer": "Guest checkout and requiring a registered customer cannot both be enabled.",
+    "minMaxOrderAmount": "Minimum order amount cannot exceed maximum order amount.",
+    "currencyMismatch": "Assigned price list currency does not match the channel default currency.",
+    "overlapDefaultPriceList": "Another active default price list overlaps this date range.",
+    "negativeStockForbidden": "Negative stock is strictly prohibited across all sales channels.",
+    "selfApprovalForbidden": "Dual-control violation: requester cannot approve or reject their own request.",
+    "historicalDeleteBlocked": "Channel is linked to orders, invoices, payments, returns, POS terminals, or logs and cannot be deleted.",
+    "inactiveProductPublishBlocked": "Only ACTIVE catalog products and variants can be published to a sales channel."
+  },
+  "emptyStates": {
+    "noChannels": "No sales channels configured yet. Create your first channel to start orchestrating omnichannel sales.",
+    "noListings": "No products or variants are listed on this channel yet.",
+    "noPriceLists": "No price lists are assigned to this channel.",
+    "noLocations": "No branches or warehouses are linked for channel fulfillment.",
+    "noApprovals": "No pending channel approval requests.",
+    "noAuditLogs": "No audit trail events match the selected filters."
+  }
+}
+

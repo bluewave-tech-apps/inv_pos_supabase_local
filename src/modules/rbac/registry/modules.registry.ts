@@ -280,6 +280,17 @@ export const STANDARD_MODULES: RegisteredModule[] = [
     isNavVisible: true,
     parentModuleKey: 'sales',
   },
+  {
+    id: 27,
+    key: 'sales_channels',
+    name: 'Sales Channels Management',
+    description: 'Centralized omnichannel governance, channel-specific product listings, pricing assignments, fulfillment routing, inventory reservations/allocations, payments, and external integrations',
+    icon: 'Store',
+    routePrefix: '/sales-channels',
+    displayOrder: 47,
+    isNavVisible: true,
+    parentModuleKey: 'sales',
+  },
 ]
 
 

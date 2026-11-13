@@ -172,6 +172,18 @@ export type AppDomainEvent =
   | (DomainEvent<PosApprovalLifecyclePayload> & { eventType: 'pos.approval.completed' })
   | (DomainEvent<PosCartSuspendedPayload> & { eventType: 'pos.cart.suspended' })
   | (DomainEvent<PosOfflineSyncFailedPayload> & { eventType: 'pos.offline.sync_failed' })
+  | (DomainEvent<SalesChannelLifecyclePayload> & { eventType: 'sales_channel.created' })
+  | (DomainEvent<SalesChannelLifecyclePayload> & { eventType: 'sales_channel.updated' })
+  | (DomainEvent<SalesChannelLifecyclePayload> & { eventType: 'sales_channel.activated' })
+  | (DomainEvent<SalesChannelLifecyclePayload> & { eventType: 'sales_channel.deactivated' })
+  | (DomainEvent<SalesChannelLifecyclePayload> & { eventType: 'sales_channel.suspended' })
+  | (DomainEvent<SalesChannelListingLifecyclePayload> & { eventType: 'sales_channel.listing.published' })
+  | (DomainEvent<SalesChannelListingLifecyclePayload> & { eventType: 'sales_channel.listing.unpublished' })
+  | (DomainEvent<SalesChannelBulkListingPayload> & { eventType: 'sales_channel.listing.bulk_published' })
+  | (DomainEvent<SalesChannelIntegrationSyncPayload> & { eventType: 'sales_channel.integration.synced' })
+  | (DomainEvent<SalesChannelApprovalPayload> & { eventType: 'sales_channel.approval.requested' })
+  | (DomainEvent<SalesChannelApprovalPayload> & { eventType: 'sales_channel.approval.decided' })
+  | (DomainEvent<OrderReadyForShipmentPayload> & { eventType: 'sales_channel.order.ready_for_shipment' })
 
 export interface PosTerminalLifecyclePayload {
   companyId: string
@@ -297,4 +309,74 @@ export interface PosOfflineSyncFailedPayload {
   clientOperationId: string
   operationType: string
   conflictReason: string
+}
+
+export interface SalesChannelLifecyclePayload {
+  companyId: string
+  salesChannelId: string
+  salesChannelCode: string
+  channelTypeCode: string
+  status: string
+  actorEmployeeId: string
+}
+
+export interface SalesChannelListingLifecyclePayload {
+  companyId: string
+  salesChannelId: string
+  listingId: string
+  productId: string
+  productVariantId: string | null
+  listingStatus: string
+  actorEmployeeId: string
+}
+
+export interface SalesChannelBulkListingPayload {
+  companyId: string
+  salesChannelId: string
+  targetStatus: string
+  requestedCount: number
+  succeededCount: number
+  failedCount: number
+  actorEmployeeId: string
+}
+
+export interface SalesChannelIntegrationSyncPayload {
+  companyId: string
+  salesChannelId: string
+  integrationId: string
+  provider: string
+  jobType: string
+  status: string
+  itemsProcessed: number
+  itemsSucceeded: number
+  itemsFailed: number
+}
+
+export interface SalesChannelApprovalPayload {
+  companyId: string
+  salesChannelId: string
+  approvalRequestId: string
+  operationType: string
+  status: string
+  requestedByEmployeeId: string
+  approvedByEmployeeId?: string | null
+}
+
+/**
+ * Strictly non-PII outbox payload emitted when a channel order reaches
+ * the configured `shipment_trigger_stage`. Zero raw customer names, emails,
+ * phones, street addresses, or integration credentials.
+ */
+export interface OrderReadyForShipmentPayload {
+  companyId: string
+  salesOrderId: string
+  orderNumber: string
+  salesChannelId: string
+  salesChannelCode: string
+  branchId: string
+  warehouseId: string | null
+  shippingAddressId: string | null
+  deliveryMethodCode: string | null
+  triggeredStage: string
+  triggeredAt: string
 }

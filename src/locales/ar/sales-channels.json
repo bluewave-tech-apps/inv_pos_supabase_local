@@ -1,0 +1,178 @@
+{
+  "title": "إدارة قنوات البيع",
+  "subtitle": "تنسيق موحد لجميع قنوات البيع عبر نقاط البيع والمتاجر الإلكترونية وتطبيقات الجوال ومبيعات الجملة والأسواق الخارجية",
+  "actions": {
+    "createChannel": "قناة بيع جديدة",
+    "editChannel": "تعديل القناة",
+    "manageTypes": "إدارة أنواع القنوات",
+    "createType": "نوع قناة جديد",
+    "activate": "تفعيل القناة",
+    "deactivate": "إيقاف القناة",
+    "suspend": "تعليق القناة",
+    "archive": "أرشفة القناة",
+    "deleteChannel": "حذف القناة",
+    "saveSettings": "حفظ الإعدادات",
+    "saveOrderSettings": "حفظ قواعد الطلبات",
+    "publishProduct": "نشر المنتجات",
+    "bulkPublish": "نشر جماعي",
+    "bulkUnpublish": "إلغاء النشر الجماعي",
+    "bulkSuspend": "تعليق جماعي",
+    "assignPriceList": "ربط قائمة أسعار",
+    "addFulfillmentLocation": "ربط فرع ومستودع",
+    "saveInventoryPolicy": "حفظ سياسة المخزون",
+    "upsertAllocation": "حفظ التخصيص",
+    "savePaymentMethods": "حفظ وسائل الدفع",
+    "saveIntegration": "حفظ الربط",
+    "testConnection": "اختبار الاتصال",
+    "triggerSync": "تشغيل المزامنة",
+    "addMapping": "إضافة ربط خارجي",
+    "approve": "اعتماد",
+    "reject": "رفض",
+    "exportCsv": "تصدير CSV",
+    "exportJson": "تصدير JSON",
+    "refreshAvailability": "فحص التوفر الفوري"
+  },
+  "screens": {
+    "dashboard": "لوحة نظرة عامة لقنوات البيع",
+    "list": "دليل قنوات البيع",
+    "create": "إنشاء قناة بيع",
+    "edit": "تعديل قناة بيع",
+    "detail": "مركز إدارة القناة",
+    "listings": "منتجات ومتغيرات القناة",
+    "pricing": "تسعير القناة",
+    "inventory": "سياسة المخزون وتخصيصات القناة",
+    "fulfillment": "مواقع تجهيز وتنفيذ القناة",
+    "payments": "وسائل دفع القناة",
+    "integrations": "الربط الخارجي والمزامنة",
+    "reports": "تقارير المبيعات متعددة القنوات",
+    "governance": "طلبات الاعتماد وسجل التدقيق"
+  },
+  "tabs": {
+    "overview": "نظرة عامة",
+    "settings": "الإعدادات وقواعد الطلبات",
+    "products": "المنتجات والمتغيرات",
+    "pricing": "قوائم الأسعار",
+    "inventory": "سياسة المخزون",
+    "fulfillment": "مواقع التنفيذ",
+    "payments": "وسائل الدفع",
+    "integrations": "التكامل والويب هوك",
+    "orders": "الطلبات والأداء",
+    "audit": "الاعتمادات وسجل التدقيق"
+  },
+  "statuses": {
+    "DRAFT": "مسودة",
+    "ACTIVE": "نشطة",
+    "INACTIVE": "غير نشطة",
+    "SUSPENDED": "معلقة",
+    "ARCHIVED": "مؤرشفة"
+  },
+  "listingStatuses": {
+    "DRAFT": "مسودة",
+    "PUBLISHED": "منشور",
+    "UNPUBLISHED": "غير منشور",
+    "SUSPENDED": "معلق"
+  },
+  "inventoryPolicies": {
+    "SHARED": "مخزون مشترك (المتاح = الفعلي - المحجوز - الأمان والاحتياطي)",
+    "ALLOCATED": "تخصيص مرن بسقف لكل مستودع ومتغير",
+    "PRIORITY_BASED": "توزيع متسلسل حسب أولوية المستودعات"
+  },
+  "reservationPolicies": {
+    "RESERVE_ON_CHECKOUT": "حجز عند إتمام الدفع",
+    "RESERVE_ON_CONFIRMATION": "حجز عند تأكيد الطلب",
+    "MANUAL_RESERVATION": "حجز يدوي",
+    "NONE": "بدون حجز"
+  },
+  "shipmentTriggerStages": {
+    "MANUAL": "تشغيل يدوي فقط",
+    "ON_ORDER_CONFIRMATION": "عند تأكيد الطلب",
+    "ON_PAYMENT_CAPTURED": "عند تحصيل الدفع",
+    "ON_PACKING_COMPLETED": "عند اكتمال التجهيز",
+    "ON_INVOICE_POSTED": "عند ترحيل الفاتورة"
+  },
+  "integrationStatuses": {
+    "DISCONNECTED": "غير متصل",
+    "CONNECTED": "متصل",
+    "ERROR": "خطأ",
+    "EXPIRED": "منتهي الصلاحية",
+    "DISABLED": "معطل"
+  },
+  "syncStatuses": {
+    "IDLE": "خامل",
+    "RUNNING": "قيد التنفيذ",
+    "SUCCESS": "ناجح",
+    "PARTIAL_FAILURE": "نجاح جزئي",
+    "FAILED": "فشل",
+    "QUEUED": "في الانتظار"
+  },
+  "approvalOperations": {
+    "ACTIVATE_CHANNEL": "تفعيل قناة بيع",
+    "SUSPEND_CHANNEL": "تعليق قناة بيع",
+    "BULK_PUBLISH_LISTINGS": "نشر جماعي للمنتجات",
+    "ALLOCATION_OVERRIDE": "تجاوز تخصيص المخزون"
+  },
+  "approvalStatuses": {
+    "PENDING": "بانتظار الاعتماد",
+    "APPROVED": "معتمد",
+    "REJECTED": "مرفوض",
+    "EXPIRED": "منتهي",
+    "CANCELLED": "ملغي"
+  },
+  "fields": {
+    "code": "رمز القناة",
+    "name": "اسم القناة",
+    "nameAr": "الاسم بالعربية",
+    "channelType": "نوع القناة",
+    "description": "الوصف",
+    "status": "الحالة",
+    "isInternal": "قناة داخلية للنظام",
+    "defaultCurrency": "العملة الافتراضية",
+    "allowGuestCheckout": "السماح بالشراء كضيف",
+    "requireCustomer": "إلزام تحديد العميل",
+    "allowDiscount": "السماح بالخصومات والعروض",
+    "allowReturns": "السماح بالمرتجعات",
+    "allowBackorders": "السماح بالطلب المسبق (وفق قواعد الحجز)",
+    "minimumOrderAmount": "الحد الأدنى لقيمة الطلب",
+    "maximumOrderAmount": "الحد الأقصى لقيمة الطلب",
+    "requirePaymentBeforeConfirmation": "اشتراط الدفع قبل تأكيد الطلب",
+    "reservationPolicy": "سياسة حجز المخزون",
+    "reservationExpiryMinutes": "مدة انتهاء الحجز (دقائق)",
+    "allowPartialFulfillment": "السماح بالتجهيز الجزئي",
+    "allowOrderCancellation": "السماح بإلغاء الطلب",
+    "autoConfirmOrders": "تأكيد الطلبات تلقائياً",
+    "shipmentTriggerStage": "مرحلة تفعيل الشحن",
+    "safetyStock": "مخزون الأمان",
+    "bufferQuantity": "كمية الاحتياطي المخصومة",
+    "maxSellableQuantity": "الحد الأقصى للكمية القابلة للبيع",
+    "allowNegativeStock": "السماح بالمخزون السالب (ممنوع كلياً)",
+    "priority": "الأولوية",
+    "isDefault": "افتراضي",
+    "isActive": "نشط",
+    "effectiveFrom": "ساري من",
+    "effectiveTo": "ساري حتى",
+    "provider": "مزود المنصة / التكامل",
+    "externalAccountId": "معرف الحساب الخارجي",
+    "externalStoreId": "معرف المتجر الخارجي",
+    "keyHint": "قناع المفتاح",
+    "webhookUrl": "رابط استقبال الأحداث (Webhook)"
+  },
+  "validation": {
+    "allowGuestAndRequireCustomer": "لا يمكن تفعيل الشراء كضيف وإلزام تحديد العميل في نفس الوقت.",
+    "minMaxOrderAmount": "يجب أن يكون الحد الأدنى للطلب أقل من أو يساوي الحد الأقصى.",
+    "currencyMismatch": "عملة قائمة الأسعار المختارة لا تطابق العملة الافتراضية للقناة.",
+    "overlapDefaultPriceList": "توجد قائمة أسعار افتراضية نشطة أخرى تتعارض في نفس الفترة.",
+    "negativeStockForbidden": "المخزون السالب ممنوع منعاً باتاً عبر جميع قنوات البيع.",
+    "selfApprovalForbidden": "انتهاك الرقابة الثنائية: لا يمكن لمقدم الطلب اعتماد أو رفض طلبه بنفسه.",
+    "historicalDeleteBlocked": "القناة مرتبطة بطلبات أو فواتير أو دفعات أو مرتجعات أو نقاط بيع أو سجلات ولا يمكن حذفها.",
+    "inactiveProductPublishBlocked": "يمكن نشر المنتجات والمتغيرات النشطة (ACTIVE) فقط على قناة البيع."
+  },
+  "emptyStates": {
+    "noChannels": "لا توجد قنوات بيع مهيأة بعد. أنشئ قناتك الأولى لبدء تنسيق المبيعات.",
+    "noListings": "لم يتم إدراج أي منتجات أو متغيرات في هذه القناة بعد.",
+    "noPriceLists": "لا توجد قوائم أسعار مرتبطة بهذه القناة.",
+    "noLocations": "لا توجد فروع أو مستودعات مرتبطة لتنفيذ طلبات القناة.",
+    "noApprovals": "لا توجد طلبات اعتماد معلقة للقناة.",
+    "noAuditLogs": "لا توجد أحداث تدقيق مطابقة لمعايير التصفية."
+  }
+}
+

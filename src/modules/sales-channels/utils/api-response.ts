@@ -1,0 +1,119 @@
+/**
+ * Shared HTTP Response & Error Serialization Helpers for Sales Channels API Routes
+ * Feature: 015-sales-channels-management
+ */
+
+import { defaultSecurityHeaders } from '@/lib/security/headers'
+import { ZodError } from 'zod'
+import { SalesChannelAuthError } from '../services/sales-channel-auth.service'
+
+export function serializeBigInts<T>(data: T): T {
+  return JSON.parse(
+    JSON.stringify(data, (_key, val) => (typeof val === 'bigint' ? val.toString() : val))
+  ) as T
+}
+
+export function jsonOk(payload: unknown, status = 200): Response {
+  return new Response(JSON.stringify(serializeBigInts(payload)), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+      ...defaultSecurityHeaders,
+    },
+  })
+}
+
+export function jsonCreated(payload: unknown): Response {
+  return jsonOk(payload, 201)
+}
+
+export function jsonError(error: unknown, fallbackStatus = 400): Response {
+  if (error instanceof SalesChannelAuthError) {
+    const status = error.code === 'UNAUTHORIZED' ? 401 : 403
+    return new Response(JSON.stringify({ error: error.message, code: error.code }), {
+      status,
+      headers: {
+        'Content-Type': 'application/json',
+        ...defaultSecurityHeaders,
+      },
+    })
+  }
+
+  if (error instanceof ZodError) {
+    return new Response(
+      JSON.stringify({
+        error: error.issues.map((i) => i.message).join('; '),
+        code: 'VALIDATION_ERROR',
+        issues: error.issues,
+      }),
+      {
+        status: 400,
+        headers: {
+          'Content-Type': 'application/json',
+          ...defaultSecurityHeaders,
+        },
+      }
+    )
+  }
+
+  const errObj = error as { code?: string; message?: string }
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof errObj?.message === 'string'
+        ? errObj.message
+        : 'Unexpected server error'
+
+  const lower = message.toLowerCase()
+  let status = fallbackStatus
+  let code = errObj?.code
+
+  if (code === 'CHANNEL_HAS_HISTORICAL_TRANSACTIONS' || lower.includes('channel_has_historical_transactions')) {
+    status = 409
+    code = 'CHANNEL_HAS_HISTORICAL_TRANSACTIONS'
+  } else if (lower.includes('unauthorized') || lower.includes('forbidden')) {
+    status = 403
+  } else if (lower.includes('not found')) {
+    status = 404
+  } else if (
+    lower.includes('conflict') ||
+    lower.includes('already exists') ||
+    lower.includes('duplicate') ||
+    lower.includes('unique constraint') ||
+    lower.includes('immutable') ||
+    lower.includes('overlap')
+  ) {
+    status = 409
+  } else if (
+    lower.includes('currency mismatch') ||
+    lower.includes('allow_negative_stock') ||
+    lower.includes('not active') ||
+    lower.includes('cannot publish')
+  ) {
+    status = 422
+  }
+
+  return new Response(
+    JSON.stringify(code ? { error: message, code } : { error: message }),
+    {
+      status,
+      headers: {
+        'Content-Type': 'application/json',
+        ...defaultSecurityHeaders,
+      },
+    }
+  )
+}
+
+export async function parseJsonBody<T = Record<string, unknown>>(
+  request: Request
+): Promise<T> {
+  try {
+    const text = await request.text()
+    if (!text.trim()) return {} as T
+    return JSON.parse(text) as T
+  } catch {
+    return {} as T
+  }
+}
+

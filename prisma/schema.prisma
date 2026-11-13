@@ -62,6 +62,8 @@ model AddressType {
 
   branchAddresses    BranchAddress[]
   warehouseAddresses WarehouseAddress[]
+  customerAddresses  CustomerAddress[]
+
   @@map("address_types")
 }
 
@@ -87,6 +89,8 @@ model Address {
   branchAddresses    BranchAddress[]
   warehouseAddresses WarehouseAddress[]
   stores             Store[]
+  customerAddresses  CustomerAddress[]
+  shippingSalesOrders SalesOrder[]       @relation("SalesOrderShippingAddress")
 
   @@index([countryId, regionId])
   @@map("addresses")
@@ -223,6 +227,23 @@ model Company {
   posSuspendedCarts           PosSuspendedCart[]
   posActionApprovals          PosActionApproval[]
   posOfflineOperations        PosOfflineOperation[]
+  salesChannelTypes           SalesChannelType[]
+  salesChannels               SalesChannel[]
+  salesChannelSettings        SalesChannelSettings[]
+  salesChannelOrderSettings   SalesChannelOrderSettings[]
+  salesChannelListings        SalesChannelListing[]
+  salesChannelFulfillmentLocations SalesChannelFulfillmentLocation[]
+  salesChannelInventoryPolicies SalesChannelInventoryPolicy[]
+  salesChannelInventoryAllocations SalesChannelInventoryAllocation[]
+  paymentMethodCatalogs       PaymentMethodCatalog[]
+  salesChannelPaymentMethods  SalesChannelPaymentMethod[]
+  salesChannelIntegrations    SalesChannelIntegration[]
+  salesChannelIntegrationSecrets SalesChannelIntegrationSecret[]
+  salesChannelIntegrationLogs SalesChannelIntegrationLog[]
+  salesChannelExternalMappings SalesChannelExternalMapping[]
+  salesChannelApprovalRequests SalesChannelApprovalRequest[]
+  salesChannelAuditLogs       SalesChannelAuditLog[]
+  customerAddresses           CustomerAddress[]
 
   @@index([countryId])
   @@index([defaultCurrencyId])
@@ -288,6 +309,7 @@ model Branch {
   posSuspendedCarts        PosSuspendedCart[]
   posActionApprovals       PosActionApproval[]
   posOfflineOperations     PosOfflineOperation[]
+  salesChannelFulfillmentLocations SalesChannelFulfillmentLocation[]
 
   @@unique([companyId, branchCode])
   @@index([parentBranchId])
@@ -419,6 +441,8 @@ model Warehouse {
   promotionRewardsGift        PromotionReward[]               @relation("RewardGiftWarehouse")
   posTerminalWarehouses       PosTerminalWarehouse[]
   posSuspendedCartLines       PosSuspendedCartLine[]
+  salesChannelFulfillmentLocations SalesChannelFulfillmentLocation[]
+  salesChannelInventoryAllocations SalesChannelInventoryAllocation[]
 
   @@unique([branchId, warehouseCode])
   @@index([isCentral])
@@ -625,6 +649,7 @@ model Currency {
   promotions               Promotion[]
   posTerminals             PosTerminal[]
   posCashRegisters         PosCashRegister[]
+  salesChannels            SalesChannel[]
 
   @@map("currencies")
 }
@@ -926,6 +951,20 @@ model Employee {
   posActionApprovalsApproved       PosActionApproval[]              @relation("PosApprovalApprover")
   posOfflineOperationsCashier      PosOfflineOperation[]            @relation("PosOfflineCashier")
   posOfflineOperationsResolved     PosOfflineOperation[]            @relation("PosOfflineResolvedBy")
+  salesChannelsCreated             SalesChannel[]                   @relation("SalesChannelCreatedBy")
+  salesChannelsUpdated             SalesChannel[]                   @relation("SalesChannelUpdatedBy")
+  salesChannelListingsCreated      SalesChannelListing[]            @relation("SalesChannelListingCreatedBy")
+  salesChannelListingsUpdated      SalesChannelListing[]            @relation("SalesChannelListingUpdatedBy")
+  salesChannelPoliciesUpdated      SalesChannelInventoryPolicy[]    @relation("SalesChannelPolicyUpdatedBy")
+  salesChannelAllocationsCreated   SalesChannelInventoryAllocation[] @relation("SalesChannelAllocationCreatedBy")
+  salesChannelAllocationsUpdated   SalesChannelInventoryAllocation[] @relation("SalesChannelAllocationUpdatedBy")
+  salesChannelIntegrationsCreated  SalesChannelIntegration[]        @relation("SalesChannelIntegrationCreatedBy")
+  salesChannelIntegrationsUpdated  SalesChannelIntegration[]        @relation("SalesChannelIntegrationUpdatedBy")
+  salesChannelSecretsRotated       SalesChannelIntegrationSecret[]  @relation("SalesChannelSecretRotatedBy")
+  salesChannelIntegrationLogsTriggered SalesChannelIntegrationLog[] @relation("SalesChannelLogTriggeredBy")
+  salesChannelApprovalsRequested   SalesChannelApprovalRequest[]    @relation("SalesChannelApprovalRequestedBy")
+  salesChannelApprovalsApproved    SalesChannelApprovalRequest[]    @relation("SalesChannelApprovalApprover")
+  salesChannelAuditLogsActor       SalesChannelAuditLog[]           @relation("SalesChannelAuditActor")
 
   @@index([status, primaryBranchId])
   @@map("employees")
@@ -1123,6 +1162,7 @@ model ApprovalPolicy {
   actions   ApprovalAction[]
   inventoryTransferSettings InventoryTransferSetting[]
   posActionApprovals        PosActionApproval[]
+  salesChannelApprovals     SalesChannelApprovalRequest[]
 
   @@map("approval_policies")
 }
@@ -1459,6 +1499,7 @@ model Product {
   promotionConditions  PromotionCondition[]
   promotionRewards     PromotionReward[]         @relation("RewardTargetProduct")
   promotionGiftRewards PromotionReward[]         @relation("RewardGiftProduct")
+  salesChannelListings SalesChannelListing[]
 
   @@unique([companyId, productCode])
   @@unique([companyId, primarySku])
@@ -1506,6 +1547,8 @@ model ProductVariant {
   promotionConditions PromotionCondition[]
   promotionRewards    PromotionReward[]      @relation("RewardTargetVariant")
   promotionGiftRewards PromotionReward[]     @relation("RewardGiftVariant")
+  salesChannelListings SalesChannelListing[]
+  salesChannelInventoryAllocations SalesChannelInventoryAllocation[]
 
   @@unique([companyId, variantCode])
   @@unique([companyId, sku])
@@ -3576,6 +3619,7 @@ model Customer {
   promotionApplications PromotionApplication[]
   promotionUsages     PromotionUsage[]
   posSuspendedCarts   PosSuspendedCart[]
+  customerAddresses   CustomerAddress[]
 
   @@unique([companyId, customerCode])
   @@index([companyId, isActive])
@@ -3615,6 +3659,7 @@ model PosTerminal {
   terminalType                PosTerminalType          @default(COUNTER) @map("terminal_type")
   status                      PosTerminalStatus        @default(DRAFT)
   salesChannel                String                   @default("POS") @map("sales_channel") @db.VarChar(30)
+  salesChannelId              String?                  @map("sales_channel_id") @db.Uuid
   defaultPriceListId          BigInt?                  @map("default_price_list_id")
   defaultCurrencyId           Int?                     @map("default_currency_id") @db.SmallInt
   receiptTemplateId           BigInt?                  @map("receipt_template_id")
@@ -3646,6 +3691,7 @@ model PosTerminal {
   receiptTemplate       InvoiceTemplate?           @relation(fields: [receiptTemplateId], references: [id], onDelete: SetNull)
   createdByEmployee     Employee?                  @relation("PosTerminalCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
   updatedByEmployee     Employee?                  @relation("PosTerminalUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+  salesChannelRef       SalesChannel?              @relation("PosTerminalSalesChannel", fields: [salesChannelId], references: [id], onDelete: Restrict)
   sessions              PosSession[]
   salesInvoices         SalesInvoice[]
   documentSequences     DocumentSequence[]
@@ -3667,6 +3713,7 @@ model PosTerminal {
 
   @@index([companyId, branchId, isActive])
   @@index([companyId, storeId, status])
+  @@index([salesChannelId])
   @@map("pos_terminals")
 }
 
@@ -3762,6 +3809,12 @@ model SalesOrder {
   manualDiscountTotal    Decimal       @default(0.0000) @map("manual_discount_total") @db.Decimal(18, 4)
   promotionFallbackUsed  Boolean       @default(false) @map("promotion_fallback_used")
   salesChannel        String           @default("DIRECT_SALES") @map("sales_channel") @db.VarChar(30)
+  salesChannelId      String?          @map("sales_channel_id") @db.Uuid
+  externalOrderId     String?          @map("external_order_id") @db.VarChar(150)
+  orderSource         String?          @map("order_source") @db.VarChar(40)
+  fulfillmentLocationId String?        @map("fulfillment_location_id") @db.Uuid
+  shippingAddressId   BigInt?          @map("shipping_address_id")
+  deliveryMethodCode  String?          @map("delivery_method_code") @db.VarChar(50)
   taxTotal            Decimal          @default(0.0000) @map("tax_total") @db.Decimal(18, 4)
   grandTotal          Decimal          @map("grand_total") @db.Decimal(18, 4)
   notes               String?          @db.Text
@@ -3774,6 +3827,8 @@ model SalesOrder {
   customer          Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
   currency          Currency         @relation(fields: [currencyId], references: [id], onDelete: Restrict)
   createdByEmployee Employee         @relation("SalesOrderCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: Restrict)
+  salesChannelRef   SalesChannel?    @relation(fields: [salesChannelId], references: [id], onDelete: Restrict)
+  shippingAddress   Address?         @relation("SalesOrderShippingAddress", fields: [shippingAddressId], references: [id], onDelete: Restrict)
   lines             SalesOrderLine[]
   salesInvoices     SalesInvoice[]
   promotionApplications PromotionApplication[]
@@ -3783,6 +3838,7 @@ model SalesOrder {
   @@unique([companyId, orderNumber])
   @@index([companyId, branchId, status])
   @@index([customerId, orderDate])
+  @@index([companyId, salesChannelId, orderDate])
   @@map("sales_orders")
 }
 
@@ -3853,6 +3909,7 @@ model SalesInvoice {
   manualDiscountTotal    Decimal              @default(0.0000) @map("manual_discount_total") @db.Decimal(18, 4)
   promotionFallbackUsed  Boolean              @default(false) @map("promotion_fallback_used")
   salesChannel           String               @default("POS") @map("sales_channel") @db.VarChar(30)
+  salesChannelId         String?              @map("sales_channel_id") @db.Uuid
   taxAmount              Decimal              @default(0.0000) @map("tax_amount") @db.Decimal(18, 4)
   grandTotal             Decimal              @map("grand_total") @db.Decimal(18, 4)
   paidAmount             Decimal              @default(0.0000) @map("paid_amount") @db.Decimal(18, 4)
@@ -3887,12 +3944,14 @@ model SalesInvoice {
   couponRedemptions     CouponRedemption[]
   couponReservations    CouponReservation[]
   posOfflineOperations  PosOfflineOperation[]
+  salesChannelRef       SalesChannel?         @relation(fields: [salesChannelId], references: [id], onDelete: Restrict)
 
   @@unique([companyId, invoiceNumber])
   @@index([companyId, branchId, invoiceDate])
   @@index([customerId, paymentStatus])
   @@index([posSessionId])
   @@index([companyId, posTerminalId, registerSessionId, postedAt])
+  @@index([companyId, salesChannelId, invoiceDate])
   @@map("sales_invoices")
 }
 
@@ -3953,6 +4012,7 @@ model SalesReturn {
   returnNumber           String            @map("return_number") @db.VarChar(50)
   returnDate             DateTime          @map("return_date") @db.Date
   status                 SalesReturnStatus @default(DRAFT)
+  salesChannelId         String?           @map("sales_channel_id") @db.Uuid
   totalRefundAmount      Decimal           @map("total_refund_amount") @db.Decimal(18, 4)
   promotionClawbackTotal Decimal           @default(0.0000) @map("promotion_clawback_total") @db.Decimal(18, 4)
   giftDeductionTotal     Decimal           @default(0.0000) @map("gift_deduction_total") @db.Decimal(18, 4)
@@ -3978,10 +4038,12 @@ model SalesReturn {
   exchange             SalesExchange?
   refundTransactions   RefundTransaction[]
   promotionReturnAdjustments PromotionReturnAdjustment[]
+  salesChannelRef      SalesChannel?            @relation(fields: [salesChannelId], references: [id], onDelete: Restrict)
 
   @@unique([companyId, returnNumber])
   @@index([companyId, branchId, status])
   @@index([originalSalesInvoiceId])
+  @@index([companyId, salesChannelId, returnDate])
   @@map("sales_returns")
 }
 
@@ -4121,6 +4183,7 @@ model PaymentTransaction {
   paymentNumber        String                   @map("payment_number") @db.VarChar(50)
   paymentType          PaymentTransactionType   @map("payment_type")
   paymentMethod        PaymentMethod            @map("payment_method")
+  salesChannelId       String?                  @map("sales_channel_id") @db.Uuid
   customerId           BigInt?                  @map("customer_id")
   supplierId           BigInt?                  @map("supplier_id")
   posSessionId         BigInt?                  @map("pos_session_id")
@@ -4147,11 +4210,13 @@ model PaymentTransaction {
   allocations          PaymentAllocation[]
   refundTransaction    RefundTransaction?
   sessionCashMovements PosSessionCashMovement[]
+  salesChannelRef      SalesChannel?            @relation(fields: [salesChannelId], references: [id], onDelete: Restrict)
 
   @@unique([companyId, paymentNumber])
   @@index([companyId, branchId, paymentType, createdAt])
   @@index([customerId, status])
   @@index([supplierId, status])
+  @@index([companyId, salesChannelId, createdAt])
   @@map("payment_transactions")
 }
 
@@ -4730,6 +4795,8 @@ model PriceListAssignment {
   priceListId         BigInt    @map("price_list_id")
   scopeType           String    @map("scope_type") @db.VarChar(30)
   targetId            String?   @map("target_id") @db.VarChar(100)
+  salesChannelId      String?   @map("sales_channel_id") @db.Uuid
+  isDefault           Boolean   @default(false) @map("is_default")
   specificityRank     Int       @map("specificity_rank")
   priority            Int       @default(1)
   validFrom           DateTime  @default(now()) @map("valid_from") @db.Timestamptz(6)
@@ -4739,12 +4806,14 @@ model PriceListAssignment {
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  company             Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  priceList           PriceList @relation(fields: [priceListId], references: [id], onDelete: Restrict)
-  createdByEmployee   Employee? @relation("PriceAssignmentCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  company             Company       @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  priceList           PriceList     @relation(fields: [priceListId], references: [id], onDelete: Restrict)
+  salesChannel        SalesChannel? @relation(fields: [salesChannelId], references: [id], onDelete: Restrict)
+  createdByEmployee   Employee?     @relation("PriceAssignmentCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
 
   @@index([companyId, isActive, scopeType, specificityRank(sort: Desc), priority(sort: Desc)])
   @@index([companyId, scopeType, targetId, isActive])
+  @@index([companyId, salesChannelId, isActive, priority])
   @@map("price_list_assignments")
 }
 
@@ -6013,3 +6082,531 @@ model PosOfflineOperation {
 }
 
 
+
+// =============================================================================
+// FEATURE 015: SALES CHANNELS MANAGEMENT MODULE (12 Enums + 17 Models)
+// =============================================================================
+
+enum SalesChannelStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum SalesChannelListingStatus {
+  DRAFT
+  PUBLISHED
+  UNPUBLISHED
+  SUSPENDED
+}
+
+enum SalesChannelInventoryPolicyType {
+  SHARED
+  ALLOCATED
+  PRIORITY_BASED
+}
+
+enum SalesChannelReservationPolicy {
+  RESERVE_ON_CHECKOUT
+  RESERVE_ON_CONFIRMATION
+  MANUAL_RESERVATION
+  NONE
+}
+
+enum SalesChannelShipmentTriggerStage {
+  MANUAL
+  ON_ORDER_CONFIRMATION
+  ON_PAYMENT_CAPTURED
+  ON_PACKING_COMPLETED
+  ON_INVOICE_POSTED
+}
+
+enum SalesChannelConnectionStatus {
+  DISCONNECTED
+  CONNECTED
+  ERROR
+  EXPIRED
+  DISABLED
+}
+
+enum SalesChannelSyncStatus {
+  IDLE
+  RUNNING
+  SUCCESS
+  PARTIAL_FAILURE
+  FAILED
+}
+
+enum SalesChannelSyncDirection {
+  INBOUND
+  OUTBOUND
+  BIDIRECTIONAL
+}
+
+enum SalesChannelSyncJobType {
+  CATALOG_PUSH
+  PRICE_PUSH
+  INVENTORY_PUSH
+  ORDER_IMPORT
+  WEBHOOK_ORDER
+  CONNECTION_TEST
+}
+
+enum SalesChannelMappingEntityType {
+  PRODUCT
+  VARIANT
+  ORDER
+}
+
+enum SalesChannelApprovalOperationType {
+  ACTIVATE_CHANNEL
+  SUSPEND_CHANNEL
+  BULK_PUBLISH_LISTINGS
+  ALLOCATION_OVERRIDE
+}
+
+enum SalesChannelApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+  CANCELLED
+}
+
+model SalesChannelType {
+  id                  String                @id @default(uuid()) @db.Uuid
+  companyId           BigInt                @map("company_id")
+  code                String                @db.VarChar(40)
+  name                String                @db.VarChar(100)
+  nameAr              String?               @map("name_ar") @db.VarChar(100)
+  description         String?               @db.Text
+  isSystem            Boolean               @default(false) @map("is_system")
+  defaultIsInternal   Boolean               @default(true) @map("default_is_internal")
+  promotionChannelMap PromotionChannelType? @map("promotion_channel_map")
+  isActive            Boolean               @default(true) @map("is_active")
+  createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company  Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  channels SalesChannel[]
+
+  @@unique([companyId, code])
+  @@unique([id, companyId])
+  @@index([companyId, isActive])
+  @@map("sales_channel_types")
+}
+
+model SalesChannel {
+  id                  String             @id @default(uuid()) @db.Uuid
+  companyId           BigInt             @map("company_id")
+  channelTypeId       String             @map("channel_type_id") @db.Uuid
+  code                String             @db.VarChar(50)
+  name                String             @db.VarChar(150)
+  nameAr              String?            @map("name_ar") @db.VarChar(150)
+  description         String?            @db.Text
+  status              SalesChannelStatus @default(DRAFT)
+  isInternal          Boolean            @default(true) @map("is_internal")
+  defaultCurrencyId   Int                @map("default_currency_id") @db.SmallInt
+  activatedAt         DateTime?          @map("activated_at") @db.Timestamptz(6)
+  deactivatedAt       DateTime?          @map("deactivated_at") @db.Timestamptz(6)
+  createdByEmployeeId BigInt?            @map("created_by")
+  updatedByEmployeeId BigInt?            @map("updated_by")
+  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company              Company                           @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  channelType          SalesChannelType                  @relation(fields: [channelTypeId, companyId], references: [id, companyId], onDelete: Restrict)
+  defaultCurrency      Currency                          @relation(fields: [defaultCurrencyId], references: [id], onDelete: Restrict)
+  createdByEmployee    Employee?                         @relation("SalesChannelCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  updatedByEmployee    Employee?                         @relation("SalesChannelUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+  settings             SalesChannelSettings?
+  orderSettings        SalesChannelOrderSettings?
+  inventoryPolicy      SalesChannelInventoryPolicy?
+  listings             SalesChannelListing[]
+  fulfillmentLocations SalesChannelFulfillmentLocation[]
+  inventoryAllocations SalesChannelInventoryAllocation[]
+  paymentMethods       SalesChannelPaymentMethod[]
+  integrations         SalesChannelIntegration[]
+  externalMappings     SalesChannelExternalMapping[]
+  approvalRequests     SalesChannelApprovalRequest[]
+  priceListAssignments PriceListAssignment[]
+  posTerminals         PosTerminal[]                     @relation("PosTerminalSalesChannel")
+  salesOrders          SalesOrder[]
+  salesInvoices        SalesInvoice[]
+  salesReturns         SalesReturn[]
+  paymentTransactions  PaymentTransaction[]
+
+  @@unique([companyId, code])
+  @@unique([id, companyId])
+  @@index([companyId, status, channelTypeId])
+  @@map("sales_channels")
+}
+
+model SalesChannelSettings {
+  id                 String   @id @default(uuid()) @db.Uuid
+  companyId          BigInt   @map("company_id")
+  salesChannelId     String   @unique @map("sales_channel_id") @db.Uuid
+  allowGuestCheckout Boolean  @default(false) @map("allow_guest_checkout")
+  requireCustomer    Boolean  @default(true) @map("require_customer")
+  allowDiscount      Boolean  @default(true) @map("allow_discount")
+  allowReturns       Boolean  @default(true) @map("allow_returns")
+  allowBackorders      Boolean  @default(false) @map("allow_backorders")
+  minimumOrderAmount Decimal? @map("minimum_order_amount") @db.Decimal(18, 4)
+  maximumOrderAmount Decimal? @map("maximum_order_amount") @db.Decimal(18, 4)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company      Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  salesChannel SalesChannel @relation(fields: [salesChannelId, companyId], references: [id, companyId], onDelete: Restrict)
+
+  @@unique([salesChannelId, companyId])
+  @@index([companyId])
+  @@map("sales_channel_settings")
+}
+
+model SalesChannelOrderSettings {
+  id                               String                           @id @default(uuid()) @db.Uuid
+  companyId                        BigInt                           @map("company_id")
+  salesChannelId                   String                           @unique @map("sales_channel_id") @db.Uuid
+  requirePaymentBeforeConfirmation Boolean                          @default(false) @map("require_payment_before_confirmation")
+  reservationPolicy                SalesChannelReservationPolicy    @default(RESERVE_ON_CONFIRMATION) @map("reservation_policy")
+  reservationExpiryMinutes         Int                              @default(30) @map("reservation_expiry_minutes")
+  allowPartialFulfillment          Boolean                          @default(true) @map("allow_partial_fulfillment")
+  allowOrderCancellation           Boolean                          @default(true) @map("allow_order_cancellation")
+  autoConfirmOrders                Boolean                          @default(false) @map("auto_confirm_orders")
+  shipmentTriggerStage             SalesChannelShipmentTriggerStage @default(ON_ORDER_CONFIRMATION) @map("shipment_trigger_stage")
+  createdAt                        DateTime                         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                        DateTime                         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company      Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  salesChannel SalesChannel @relation(fields: [salesChannelId, companyId], references: [id, companyId], onDelete: Restrict)
+
+  @@unique([salesChannelId, companyId])
+  @@index([companyId])
+  @@map("sales_channel_order_settings")
+}
+
+model SalesChannelListing {
+  id                  String                    @id @default(uuid()) @db.Uuid
+  companyId           BigInt                    @map("company_id")
+  salesChannelId      String                    @map("sales_channel_id") @db.Uuid
+  productId           BigInt                    @map("product_id")
+  productVariantId    BigInt?                   @map("product_variant_id")
+  externalProductId   String?                   @map("external_product_id") @db.VarChar(150)
+  externalSku         String?                   @map("external_sku") @db.VarChar(150)
+  displayName         String?                   @map("display_name") @db.VarChar(255)
+  descriptionOverride String?                   @map("description_override") @db.Text
+  listingStatus       SalesChannelListingStatus @default(DRAFT) @map("listing_status")
+  publishedAt         DateTime?                 @map("published_at") @db.Timestamptz(6)
+  unpublishedAt       DateTime?                 @map("unpublished_at") @db.Timestamptz(6)
+  createdByEmployeeId BigInt?                   @map("created_by")
+  updatedByEmployeeId BigInt?                   @map("updated_by")
+  createdAt           DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  salesChannel      SalesChannel    @relation(fields: [salesChannelId, companyId], references: [id, companyId], onDelete: Restrict)
+  product           Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  productVariant    ProductVariant? @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
+  createdByEmployee Employee?       @relation("SalesChannelListingCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  updatedByEmployee Employee?       @relation("SalesChannelListingUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, salesChannelId, listingStatus])
+  @@index([productId])
+  @@index([productVariantId])
+  @@map("sales_channel_listings")
+}
+
+model SalesChannelFulfillmentLocation {
+  id             String   @id @default(uuid()) @db.Uuid
+  companyId      BigInt   @map("company_id")
+  salesChannelId String   @map("sales_channel_id") @db.Uuid
+  branchId       BigInt   @map("branch_id")
+  warehouseId    BigInt   @map("warehouse_id")
+  priority       Int      @default(100) @db.SmallInt
+  isDefault      Boolean  @default(false) @map("is_default")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company      Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  salesChannel SalesChannel @relation(fields: [salesChannelId, companyId], references: [id, companyId], onDelete: Restrict)
+  branch       Branch       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  warehouse    Warehouse    @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+
+  @@unique([salesChannelId, branchId, warehouseId])
+  @@index([companyId, salesChannelId, isActive, priority])
+  @@map("sales_channel_fulfillment_locations")
+}
+
+model SalesChannelInventoryPolicy {
+  id                  String                          @id @default(uuid()) @db.Uuid
+  companyId           BigInt                          @map("company_id")
+  salesChannelId      String                          @unique @map("sales_channel_id") @db.Uuid
+  inventoryPolicy     SalesChannelInventoryPolicyType @default(SHARED) @map("inventory_policy")
+  safetyStock         Decimal                         @default(0) @map("safety_stock") @db.Decimal(18, 4)
+  bufferQuantity      Decimal                         @default(0) @map("buffer_quantity") @db.Decimal(18, 4)
+  maxSellableQuantity Decimal?                        @map("max_sellable_quantity") @db.Decimal(18, 4)
+  allowNegativeStock  Boolean                         @default(false) @map("allow_negative_stock")
+  updatedByEmployeeId BigInt?                         @map("updated_by")
+  createdAt           DateTime                        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  salesChannel      SalesChannel @relation(fields: [salesChannelId, companyId], references: [id, companyId], onDelete: Restrict)
+  updatedByEmployee Employee?    @relation("SalesChannelPolicyUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([companyId])
+  @@unique([salesChannelId, companyId])
+  @@map("sales_channel_inventory_policies")
+}
+
+model SalesChannelInventoryAllocation {
+  id                  String   @id @default(uuid()) @db.Uuid
+  companyId           BigInt   @map("company_id")
+  salesChannelId      String   @map("sales_channel_id") @db.Uuid
+  warehouseId         BigInt   @map("warehouse_id")
+  productVariantId    BigInt   @map("product_variant_id")
+  allocatedQuantity   Decimal  @map("allocated_quantity") @db.Decimal(18, 4)
+  priority            Int      @default(100) @db.SmallInt
+  isActive            Boolean  @default(true) @map("is_active")
+  createdByEmployeeId BigInt?  @map("created_by")
+  updatedByEmployeeId BigInt?  @map("updated_by")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  salesChannel      SalesChannel   @relation(fields: [salesChannelId, companyId], references: [id, companyId], onDelete: Restrict)
+  warehouse         Warehouse      @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  productVariant    ProductVariant @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
+  createdByEmployee Employee?      @relation("SalesChannelAllocationCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  updatedByEmployee Employee?      @relation("SalesChannelAllocationUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@unique([salesChannelId, warehouseId, productVariantId])
+  @@index([companyId, salesChannelId, warehouseId])
+  @@map("sales_channel_inventory_allocations")
+}
+
+model PaymentMethodCatalog {
+  id                String        @id @default(uuid()) @db.Uuid
+  companyId         BigInt        @map("company_id")
+  code              String        @db.VarChar(50)
+  name              String        @db.VarChar(100)
+  nameAr            String?       @map("name_ar") @db.VarChar(100)
+  legacyEnumValue   PaymentMethod @default(OTHER) @map("legacy_enum_value")
+  isSystem          Boolean       @default(true) @map("is_system")
+  isActive          Boolean       @default(true) @map("is_active")
+  supportsRefund    Boolean       @default(true) @map("supports_refund")
+  requiresReference Boolean       @default(false) @map("requires_reference")
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company                Company                     @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  channelPaymentMethods  SalesChannelPaymentMethod[]
+
+  @@unique([companyId, code])
+  @@unique([id, companyId])
+  @@index([companyId, isActive])
+  @@map("payment_methods")
+}
+
+model SalesChannelPaymentMethod {
+  id              String   @id @default(uuid()) @db.Uuid
+  companyId       BigInt   @map("company_id")
+  salesChannelId  String   @map("sales_channel_id") @db.Uuid
+  paymentMethodId String   @map("payment_method_id") @db.Uuid
+  isActive        Boolean  @default(true) @map("is_active")
+  priority        Int      @default(100) @db.SmallInt
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company       Company              @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  salesChannel  SalesChannel         @relation(fields: [salesChannelId, companyId], references: [id, companyId], onDelete: Restrict)
+  paymentMethod PaymentMethodCatalog @relation(fields: [paymentMethodId, companyId], references: [id, companyId], onDelete: Restrict)
+
+  @@unique([salesChannelId, paymentMethodId])
+  @@index([companyId, salesChannelId, isActive])
+  @@map("sales_channel_payment_methods")
+}
+
+model SalesChannelIntegration {
+  id                  String                       @id @default(uuid()) @db.Uuid
+  companyId           BigInt                       @map("company_id")
+  salesChannelId      String                       @map("sales_channel_id") @db.Uuid
+  provider            String                       @db.VarChar(60)
+  externalAccountId   String                       @map("external_account_id") @db.VarChar(150)
+  externalStoreId     String?                      @map("external_store_id") @db.VarChar(150)
+  connectionStatus    SalesChannelConnectionStatus @default(DISCONNECTED) @map("connection_status")
+  lastSyncAt          DateTime?                    @map("last_sync_at") @db.Timestamptz(6)
+  lastSyncStatus      SalesChannelSyncStatus       @default(IDLE) @map("last_sync_status")
+  syncSettings        Json                         @default("{}") @map("sync_settings")
+  createdByEmployeeId BigInt?                      @map("created_by")
+  updatedByEmployeeId BigInt?                      @map("updated_by")
+  createdAt           DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company                       @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  salesChannel      SalesChannel                  @relation(fields: [salesChannelId, companyId], references: [id, companyId], onDelete: Restrict)
+  createdByEmployee Employee?                     @relation("SalesChannelIntegrationCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  updatedByEmployee Employee?                     @relation("SalesChannelIntegrationUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+  secret            SalesChannelIntegrationSecret?
+  logs              SalesChannelIntegrationLog[]
+
+  @@unique([salesChannelId, provider, externalAccountId])
+  @@unique([id, companyId])
+  @@index([companyId, salesChannelId, connectionStatus])
+  @@map("sales_channel_integrations")
+}
+
+model SalesChannelIntegrationSecret {
+  id                   String   @id @default(uuid()) @db.Uuid
+  integrationId        String   @unique @map("integration_id") @db.Uuid
+  companyId            BigInt   @map("company_id")
+  encryptedPayload     String   @map("encrypted_payload") @db.Text
+  encryptionKeyVersion Int      @default(1) @map("encryption_key_version") @db.SmallInt
+  keyHint              String?  @map("key_hint") @db.VarChar(16)
+  rotatedAt            DateTime @default(now()) @map("rotated_at") @db.Timestamptz(6)
+  rotatedByEmployeeId  BigInt?  @map("rotated_by")
+
+  company           Company                 @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  integration       SalesChannelIntegration @relation(fields: [integrationId, companyId], references: [id, companyId], onDelete: Cascade)
+  rotatedByEmployee Employee?               @relation("SalesChannelSecretRotatedBy", fields: [rotatedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@unique([integrationId, companyId])
+  @@index([companyId])
+  @@map("sales_channel_integration_secrets")
+}
+
+model SalesChannelExternalMapping {
+  id                String                        @id @default(uuid()) @db.Uuid
+  companyId         BigInt                        @map("company_id")
+  salesChannelId    String                        @map("sales_channel_id") @db.Uuid
+  entityType        SalesChannelMappingEntityType @map("entity_type")
+  internalEntityId  BigInt                        @map("internal_entity_id")
+  externalEntityId  String                        @map("external_entity_id") @db.VarChar(150)
+  externalReference String?                       @map("external_reference") @db.VarChar(200)
+  lastSyncedAt      DateTime?                     @map("last_synced_at") @db.Timestamptz(6)
+  createdAt         DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company      Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  salesChannel SalesChannel @relation(fields: [salesChannelId, companyId], references: [id, companyId], onDelete: Restrict)
+
+  @@unique([salesChannelId, entityType, externalEntityId], map: "uq_sc_ext_map_external")
+  @@unique([salesChannelId, entityType, internalEntityId], map: "uq_sc_ext_map_internal")
+  @@index([companyId, salesChannelId, entityType])
+  @@map("sales_channel_external_mappings")
+}
+
+model SalesChannelIntegrationLog {
+  id                    String                    @id @default(uuid()) @db.Uuid
+  companyId             BigInt                    @map("company_id")
+  salesChannelId        String                    @map("sales_channel_id") @db.Uuid
+  integrationId         String                    @map("integration_id") @db.Uuid
+  jobType               SalesChannelSyncJobType   @map("job_type")
+  direction             SalesChannelSyncDirection @default(OUTBOUND)
+  status                SalesChannelSyncStatus    @default(RUNNING)
+  externalEntityId      String?                   @map("external_entity_id") @db.VarChar(150)
+  itemsTotal            Int                       @default(0) @map("items_total")
+  itemsSucceeded        Int                       @default(0) @map("items_succeeded")
+  itemsFailed           Int                       @default(0) @map("items_failed")
+  retryCount            Int                       @default(0) @map("retry_count") @db.SmallInt
+  errorCode             String?                   @map("error_code") @db.VarChar(80)
+  errorMessage          String?                   @map("error_message") @db.Text
+  errorDetails          Json?                     @map("error_details")
+  triggeredByEmployeeId BigInt?                   @map("triggered_by")
+  startedAt             DateTime                  @default(now()) @map("started_at") @db.Timestamptz(6)
+  completedAt           DateTime?                 @map("completed_at") @db.Timestamptz(6)
+
+  company             Company                 @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  integration         SalesChannelIntegration @relation(fields: [integrationId, companyId], references: [id, companyId], onDelete: Cascade)
+  triggeredByEmployee Employee?               @relation("SalesChannelLogTriggeredBy", fields: [triggeredByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, salesChannelId, startedAt(sort: Desc)])
+  @@index([integrationId, startedAt(sort: Desc)])
+  @@map("sales_channel_integration_logs")
+}
+
+model SalesChannelApprovalRequest {
+  id                    String                            @id @default(uuid()) @db.Uuid
+  companyId             BigInt                            @map("company_id")
+  salesChannelId        String                            @map("sales_channel_id") @db.Uuid
+  branchId              BigInt?                           @map("branch_id")
+  warehouseId           BigInt?                           @map("warehouse_id")
+  approvalPolicyId      String?                           @map("approval_policy_id") @db.Uuid
+  operationType         SalesChannelApprovalOperationType @map("operation_type")
+  referenceEntityType   String                            @map("reference_entity_type") @db.VarChar(60)
+  referenceEntityId     String                            @map("reference_entity_id") @db.VarChar(100)
+  requestedPayload      Json                              @map("requested_payload")
+  requestedByEmployeeId BigInt                            @map("requested_by_employee_id")
+  approverEmployeeId    BigInt?                           @map("approver_employee_id")
+  status                SalesChannelApprovalStatus        @default(PENDING)
+  reason                String                            @db.Text
+  decisionNotes         String?                           @map("decision_notes") @db.Text
+  requestedAt           DateTime                          @default(now()) @map("requested_at") @db.Timestamptz(6)
+  decidedAt             DateTime?                         @map("decided_at") @db.Timestamptz(6)
+  expiresAt             DateTime?                         @map("expires_at") @db.Timestamptz(6)
+  appliedAt             DateTime?                         @map("applied_at") @db.Timestamptz(6)
+
+  company             Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  salesChannel        SalesChannel    @relation(fields: [salesChannelId, companyId], references: [id, companyId], onDelete: Restrict)
+  approvalPolicy      ApprovalPolicy? @relation(fields: [approvalPolicyId], references: [id], onDelete: SetNull)
+  requestedByEmployee Employee        @relation("SalesChannelApprovalRequestedBy", fields: [requestedByEmployeeId], references: [id], onDelete: Restrict)
+  approverEmployee    Employee?       @relation("SalesChannelApprovalApprover", fields: [approverEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, status, requestedAt(sort: Desc)])
+  @@index([salesChannelId, status])
+  @@map("sales_channel_approval_requests")
+}
+
+model SalesChannelAuditLog {
+  id              String   @id @default(uuid()) @db.Uuid
+  companyId       BigInt   @map("company_id")
+  salesChannelId  String?  @map("sales_channel_id") @db.Uuid
+  branchId        BigInt?  @map("branch_id")
+  warehouseId     BigInt?  @map("warehouse_id")
+  actorEmployeeId BigInt?  @map("actor_employee_id")
+  entityType      String   @map("entity_type") @db.VarChar(60)
+  entityId        String   @map("entity_id") @db.VarChar(80)
+  action          String   @db.VarChar(60)
+  previousValues  Json?    @map("previous_values")
+  newValues       Json?    @map("new_values")
+  metadata        Json?
+  ipAddress       String?  @map("ip_address") @db.VarChar(64)
+  userAgent       String?  @map("user_agent") @db.VarChar(255)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company       Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  actorEmployee Employee? @relation("SalesChannelAuditActor", fields: [actorEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, salesChannelId, createdAt(sort: Desc)])
+  @@index([companyId, entityType, action, createdAt(sort: Desc)])
+  @@map("sales_channel_audit_logs")
+}
+
+model CustomerAddress {
+  id                BigInt   @id @default(autoincrement())
+  companyId         BigInt   @map("company_id")
+  customerId        BigInt   @map("customer_id")
+  addressId         BigInt   @map("address_id")
+  addressTypeId     Int      @map("address_type_id") @db.SmallInt
+  label             String?  @db.VarChar(80)
+  recipientName     String?  @map("recipient_name") @db.VarChar(120)
+  recipientPhone    String?  @map("recipient_phone") @db.VarChar(30)
+  isDefaultShipping Boolean  @default(false) @map("is_default_shipping")
+  isDefaultBilling  Boolean  @default(false) @map("is_default_billing")
+  isActive          Boolean  @default(true) @map("is_active")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  customer    Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  address     Address     @relation(fields: [addressId], references: [id], onDelete: Restrict)
+  addressType AddressType @relation(fields: [addressTypeId], references: [id], onDelete: Restrict)
+
+  @@unique([customerId, addressId])
+  @@index([companyId, customerId, isActive])
+  @@map("customer_addresses")
+}
