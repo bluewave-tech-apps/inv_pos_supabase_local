@@ -1,0 +1,186 @@
+import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Search, Plus, Warehouse, PackageCheck, AlertCircle } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import { lookupPOSProductsServerFn, resolvePOSProductPriceServerFn } from '../api/pos-checkout.api';
+import { usePOSCartStore } from '../stores/pos-cart.store';
+
+export interface ProductSearchPanelProps {
+  terminalId: string;
+  warehouseId: string;
+  storeId?: string;
+  branchId?: string;
+}
+
+export function ProductSearchPanel({
+  terminalId,
+  warehouseId,
+  storeId,
+  branchId,
+}: ProductSearchPanelProps) {
+  const [search, setSearch] = useState('');
+  const [addingId, setAddingId] = useState<string | null>(null);
+  const { customerId, addItem } = usePOSCartStore();
+
+  const { data: products = [], isLoading } = useQuery({
+    queryKey: ['pos-catalog-search', warehouseId, search],
+    enabled: Boolean(warehouseId),
+    queryFn: () =>
+      lookupPOSProductsServerFn({
+        data: {
+          warehouseId,
+          search: search.trim() || undefined,
+          limit: 48,
+        },
+      }),
+  });
+
+  const handleAdd = async (prod: (typeof products)[number]) => {
+    setAddingId(prod.inventoryItemId);
+    try {
+      let resolvedPrice = prod.unitPrice;
+      let basePrice = prod.unitPrice;
+      let priceListId: string | null = null;
+      let priceListVersionId: string | null = null;
+      let priceListCode: string | null = null;
+      let priceListName: string | null = null;
+      let priceSource: 'VARIANT' | 'PRODUCT_FALLBACK' | 'DEFAULT_PRICE_LIST' = 'DEFAULT_PRICE_LIST';
+      let pricingSnapshot: any = null;
+
+      try {
+        const res = await resolvePOSProductPriceServerFn({
+          data: {
+            productId: prod.productId,
+            productVariantId: prod.productVariantId,
+            unitOfMeasureId: prod.unitOfMeasureId,
+            quantity: '1',
+            customerId,
+            posTerminalId: terminalId,
+            storeId,
+            branchId,
+          },
+        });
+        if (res.status === 'RESOLVED') {
+          resolvedPrice = res.finalUnitPrice;
+          basePrice = res.baseUnitPrice;
+          priceListId = res.priceListId ?? null;
+          priceListVersionId = res.versionId ?? null;
+          priceListCode = res.priceListCode ?? null;
+          priceListName = res.priceListName ?? null;
+          priceSource = (res.priceSource as typeof priceSource) ?? 'DEFAULT_PRICE_LIST';
+          pricingSnapshot = res.snapshot ?? null;
+        }
+      } catch {
+        // Fallback cleanly if no explicit price list rule matches
+      }
+
+      addItem({
+        inventoryItemId: prod.inventoryItemId,
+        productId: prod.productId,
+        productVariantId: prod.productVariantId,
+        sku: prod.sku,
+        name: prod.name,
+        unitOfMeasureId: prod.unitOfMeasureId,
+        unitSymbol: prod.unitSymbol,
+        unitPrice: resolvedPrice,
+        basePrice,
+        availableStock: prod.quantityAvailable,
+        priceListId,
+        priceListVersionId,
+        priceListCode,
+        priceListName,
+        priceSource,
+        pricingSnapshot,
+      });
+    } finally {
+      setAddingId(null);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 min-w-[240px]">
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search products by name, SKU, inventory code, or barcode..."
+            className="pl-9"
+          />
+        </div>
+        <Badge variant="outline" className="gap-1 py-1.5 px-3">
+          <Warehouse className="h-3.5 w-3.5" />
+          WH #{warehouseId}
+        </Badge>
+      </div>
+
+      {isLoading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <div key={idx} className="h-28 rounded-lg border bg-muted/40 animate-pulse" />
+          ))}
+        </div>
+      ) : products.length === 0 ? (
+        <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+          No sellable POS products found matching your query.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {products.map((prod) => {
+            const avail = Number(prod.quantityAvailable);
+            const safety = Number(prod.safetyStock || '0');
+            return (
+              <Card key={prod.inventoryItemId} className="hover:border-primary/50 transition-colors">
+                <CardContent className="p-4 flex flex-col justify-between gap-3 h-full">
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-medium text-sm line-clamp-1">{prod.name}</p>
+                        <p className="text-xs font-mono text-muted-foreground">{prod.sku}</p>
+                      </div>
+                      <Badge variant={avail > 0 ? 'default' : 'destructive'} className="text-[11px] shrink-0">
+                        {avail > 0 ? (
+                          <span className="flex items-center gap-1">
+                            <PackageCheck className="h-3 w-3" /> {avail.toFixed(0)} {prod.unitSymbol}
+                          </span>
+                        ) : (
+                          <span className="flex items-center gap-1">
+                            <AlertCircle className="h-3 w-3" /> Out
+                          </span>
+                        )}
+                      </Badge>
+                    </div>
+                    <p className="mt-2 text-[11px] text-muted-foreground">
+                      OnHand {Number(prod.quantityOnHand).toFixed(0)} · Reserved {Number(prod.quantityReserved).toFixed(0)}
+                      {safety > 0 ? ` · Safety ${safety.toFixed(0)}` : ''}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1 border-t">
+                    <span className="text-sm font-semibold tabular-nums">
+                      ${Number(prod.unitPrice).toFixed(2)}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={addingId === prod.inventoryItemId}
+                      onClick={() => handleAdd(prod)}
+                    >
+                      <Plus className="h-3.5 w-3.5 mr-1" />
+                      Add
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+

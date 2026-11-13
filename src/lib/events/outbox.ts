@@ -39,14 +39,14 @@ export async function processOutboxQueue(batchSize = 25) {
         data: { status: 'PROCESSING' },
       })
 
-      const domainEvent: AppDomainEvent = {
+      const domainEvent = {
         id: record.id,
         eventType: record.eventType as AppDomainEvent['eventType'],
         aggregateType: record.aggregateType,
         aggregateId: record.aggregateId,
         timestamp: record.createdAt.toISOString(),
         payload: record.payload as any,
-      }
+      } as AppDomainEvent
 
       await eventBus.publish(domainEvent)
 

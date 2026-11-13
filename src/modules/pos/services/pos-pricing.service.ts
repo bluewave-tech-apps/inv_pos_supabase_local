@@ -76,7 +76,7 @@ export class PosPricingService {
     const context: PricingResolutionContext = {
       companyId: params.companyId,
       productId: params.productId,
-      productVariantId: params.productVariantId ?? undefined,
+      variantId: params.productVariantId ?? undefined,
       unitOfMeasureId: params.unitOfMeasureId,
       quantity: params.quantity,
       customerId: params.customerId ?? undefined,
@@ -127,7 +127,7 @@ export class PosPricingService {
       lines: params.items.map((it) => ({
         lineId: it.inventoryItemId,
         productId: it.productId,
-        productVariantId: it.productVariantId ?? undefined,
+        variantId: it.productVariantId ?? undefined,
         unitOfMeasureId: it.unitOfMeasureId,
         quantity: it.quantity,
         manualPrice: it.manualPrice ?? undefined,
@@ -167,7 +167,7 @@ export class PosPricingService {
           oldPriceListCode: item.currentPriceListCode ?? null,
           newPriceListCode: null,
           newSnapshot: null,
-          status: res?.status ?? 'UNRESOLVED',
+          status: res?.status === 'CONFLICT' ? 'CONFLICT' : 'UNRESOLVED',
         })
         continue
       }

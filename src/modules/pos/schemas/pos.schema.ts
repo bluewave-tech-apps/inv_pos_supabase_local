@@ -11,11 +11,13 @@ export const PaymentMethodSchema = z.enum([
   'BANK_TRANSFER',
   'MOBILE_WALLET',
   'STORE_CREDIT',
+  'GIFT_CARD',
   'OTHER',
 ]);
 
 export const POSCartItemInputSchema = z.object({
   inventoryItemId: z.string(),
+  warehouseId: z.string().optional().nullable(),
   quantity: z.string().refine((val) => Number(val) > 0, 'Quantity must be positive'),
   unitOfMeasureId: z.union([z.number().int(), z.string()]).transform((v) => String(v)),
   unitPrice: z.string().refine((val) => Number(val) >= 0, 'Price cannot be negative'),
@@ -31,8 +33,10 @@ export const POSCartItemInputSchema = z.object({
   basePrice: z.string().optional().nullable(),
   priceSource: z.string().optional().nullable(),
   pricingSnapshot: z.any().optional().nullable(),
+  isManualPriceOverride: z.boolean().optional(),
   manualPriceReason: z.string().optional().nullable(),
   approvedByUserId: z.string().optional().nullable(),
+  approvalId: z.string().optional().nullable(),
 });
 
 export const POSPaymentInputSchema = z.object({
@@ -45,6 +49,10 @@ export const POSCheckoutRequestSchema = z.object({
   companyId: z.string().optional(),
   posTerminalId: z.string().min(1, 'Terminal ID is required'),
   posSessionId: z.string().min(1, 'Session ID is required'),
+  registerSessionId: z.string().min(1).optional().nullable(),
+  employeeShiftId: z.string().min(1).optional().nullable(),
+  posDeviceId: z.string().uuid().optional().nullable(),
+  warehouseId: z.string().optional().nullable(),
   customerId: z.string().optional().nullable(),
   currencyId: z.number().int().optional(),
   exchangeRate: z.string().default('1.000000'),
@@ -55,12 +63,15 @@ export const POSCheckoutRequestSchema = z.object({
   allowPartialPayment: z.boolean().default(false),
   overrideReason: z.string().optional().nullable(),
   approvedByEmployeeId: z.string().optional().nullable(),
+  approvalId: z.string().uuid().optional().nullable(),
   couponCodes: z.array(z.string()).default([]),
   applyPromotions: z.boolean().default(true),
   channel: z
     .enum(['POS', 'ONLINE_STORE', 'MOBILE_APP', 'DIRECT_SALES', 'B2B_WHOLESALE'])
     .default('POS'),
   notes: z.string().optional().nullable(),
+  offlineClientOperationId: z.string().optional().nullable(),
+  resumedFromSuspendedCartId: z.string().uuid().optional().nullable(),
 });
 
 export const OpenPOSSessionRequestSchema = z.object({
@@ -123,6 +134,123 @@ export const CreateCustomerSchema = z.object({
   shippingAddress: z.string().optional().nullable(),
 });
 
+export const PosProductLookupSchema = z.object({
+  terminalId: z.string().min(1),
+  query: z.string().trim().min(1).max(200),
+  warehouseId: z.string().optional(),
+  customerId: z.string().optional().nullable(),
+  limit: z.number().int().min(1).max(50).default(20),
+});
+
+export const SuspendCartSchema = z.object({
+  posTerminalId: z.string().min(1),
+  posSessionId: z.string().optional().nullable(),
+  customerId: z.string().optional().nullable(),
+  cartReference: z.string().trim().min(1).max(50).optional(),
+  couponCodes: z.array(z.string()).default([]),
+  notes: z.string().trim().max(500).optional().nullable(),
+  expiresAt: z.string().datetime().optional().nullable(),
+  lines: z
+    .array(
+      z.object({
+        inventoryItemId: z.string().min(1),
+        warehouseId: z.string().min(1),
+        unitOfMeasureId: z.string().min(1),
+        quantity: z.string().refine((v) => Number(v) > 0, 'Quantity must be positive'),
+        manualUnitPrice: z.string().optional().nullable(),
+        manualDiscountAmount: z.string().default('0.0000'),
+        notes: z.string().optional().nullable(),
+      })
+    )
+    .min(1),
+});
+
+export const CreatePosReturnRequestSchema = z.object({
+  posTerminalId: z.string().min(1),
+  posSessionId: z.string().min(1),
+  registerSessionId: z.string().optional().nullable(),
+  originalSalesInvoiceId: z.string().min(1),
+  lines: z
+    .array(
+      z.object({
+        salesInvoiceLineId: z.string().min(1),
+        quantityReturned: z.string().refine((v) => Number(v) > 0, 'Return quantity must be positive'),
+        condition: z.enum([
+          'GOOD',
+          'DAMAGED',
+          'DEFECTIVE',
+          'QUARANTINE',
+          'EXPIRED',
+          'MISSING_PARTS',
+        ]).default('GOOD'),
+        disposition: z.enum([
+          'RESTOCK_SELLABLE',
+          'RESTOCK_DAMAGED',
+          'MOVE_TO_QUARANTINE',
+          'RETURN_TO_SUPPLIER',
+          'WRITE_OFF_PENDING',
+          'SCRAP_AFTER_APPROVAL',
+        ]).default('RESTOCK_SELLABLE'),
+        destinationWarehouseId: z.string().optional().nullable(),
+        destinationLocationId: z.string().optional().nullable(),
+        reasonNotes: z.string().max(300).optional().nullable(),
+      })
+    )
+    .min(1),
+  refundMethod: PaymentMethodSchema,
+  giftCardNumber: z.string().min(4).max(64).optional().nullable(),
+  idempotencyKey: z.string().min(4).max(128),
+  approvalId: z.string().uuid().optional().nullable(),
+  supervisorEmployeeId: z.string().optional().nullable(),
+  supervisorPin: z.string().regex(/^\d{4,12}$/).optional().nullable(),
+  overrideReason: z.string().trim().max(500).optional().nullable(),
+  promotionReturnPolicyOverride: z
+    .enum(['RETURN_ALL', 'RECALCULATE_ELIGIBILITY', 'KEEP_GIFT', 'DEDUCT_GIFT_VALUE'])
+    .optional(),
+  giftReturned: z.boolean().optional(),
+  giftFallbackValue: z.union([z.string(), z.number()]).optional(),
+  returnReason: z.string().trim().min(2).max(500).default('Customer return'),
+  exchangeItems: z
+    .array(
+      z.object({
+        inventoryItemId: z.string().min(1),
+        warehouseId: z.string().optional().nullable(),
+        unitOfMeasureId: z.string().min(1),
+        quantity: z.string().refine((v) => Number(v) > 0, 'Quantity must be positive'),
+        unitPrice: z.string().optional().nullable(),
+      })
+    )
+    .optional(),
+  exchangeSurplusMethod: PaymentMethodSchema.optional().nullable(),
+  exchangeExcessRefundMethod: z
+    .enum(['STORE_CREDIT', 'CASH', 'CARD', 'BANK_TRANSFER'])
+    .optional(),
+});
+
+export const SyncOfflineOperationsSchema = z.object({
+  posTerminalId: z.string().min(1),
+  posDeviceId: z.string().uuid().optional().nullable(),
+  operations: z
+    .array(
+      z.object({
+        localOperationId: z.string().min(4).max(128),
+        idempotencyKey: z.string().min(8).max(128),
+        operationType: z.enum(['CHECKOUT', 'CASH_MOVEMENT']),
+        offlineCreatedAt: z.string().datetime(),
+        payload: z.record(z.unknown()),
+      })
+    )
+    .min(1)
+    .max(100),
+});
+
+export const ResolveOfflineConflictSchema = z.object({
+  offlineOperationId: z.string().uuid(),
+  resolution: z.enum(['RETRY_WITH_OVERRIDE', 'ACCEPT_BACKORDER', 'DISCARD']),
+  approvalId: z.string().uuid().optional(),
+  notes: z.string().trim().max(500).optional(),
+});
+
 export type POSCartItemInput = z.infer<typeof POSCartItemInputSchema>;
 export type POSPaymentInput = z.infer<typeof POSPaymentInputSchema>;
 export type POSCheckoutRequest = z.input<typeof POSCheckoutRequestSchema>;
@@ -132,4 +260,9 @@ export type ReconcilePOSSessionRequest = z.infer<typeof ReconcilePOSSessionReque
 export type POSCashMovementRequest = z.infer<typeof POSCashMovementRequestSchema>;
 export type CreatePosTerminalInput = z.infer<typeof CreatePosTerminalSchema>;
 export type CreateCustomerInput = z.infer<typeof CreateCustomerSchema>;
+export type PosProductLookupInput = z.infer<typeof PosProductLookupSchema>;
+export type SuspendCartInput = z.infer<typeof SuspendCartSchema>;
+export type CreatePosReturnRequestInput = z.infer<typeof CreatePosReturnRequestSchema>;
+export type SyncOfflineOperationsInput = z.infer<typeof SyncOfflineOperationsSchema>;
+export type ResolveOfflineConflictInput = z.infer<typeof ResolveOfflineConflictSchema>;
 

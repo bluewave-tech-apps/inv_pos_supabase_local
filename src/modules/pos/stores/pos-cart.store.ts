@@ -8,6 +8,7 @@ import Decimal from 'decimal.js';
 
 export interface POSCartItem {
   inventoryItemId: string;
+  warehouseId?: string | null;
   productId?: string;
   productVariantId?: string | null;
   sku: string;
@@ -25,6 +26,7 @@ export interface POSCartItem {
   isManualPriceOverride?: boolean;
   manualPriceReason?: string | null;
   approvedByUserId?: string | null;
+  approvalId?: string | null;
   priceListId?: string | null;
   priceListVersionId?: string | null;
   priceListCode?: string | null;
@@ -64,6 +66,9 @@ interface POSCartState {
   selectedTerminalId: string | null;
   selectedSessionId: string | null;
   selectedWarehouseId: string | null;
+  selectedRegisterSessionId: string | null;
+  selectedEmployeeShiftId: string | null;
+  resumedFromSuspendedCartId: string | null;
   customerId: string | null;
   customerName: string | null;
   customerDiscountPercent: string;
@@ -131,6 +136,12 @@ interface POSCartState {
     pricingSnapshot?: any | null;
   }) => void;
   updateItemQuantity: (inventoryItemId: string, quantity: string) => void;
+  updateItemWarehouse: (inventoryItemId: string, warehouseId: string | null) => void;
+  setRegisterAndShift: (params: {
+    registerSessionId: string | null;
+    employeeShiftId: string | null;
+  }) => void;
+  setResumedFromSuspendedCartId: (cartId: string | null) => void;
   updateItemDiscount: (inventoryItemId: string, discountAmount: string) => void;
   updateItemPrice: (inventoryItemId: string, unitPrice: string) => void;
   updateItemPriceOverride: (
@@ -194,6 +205,9 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
   selectedTerminalId: null,
   selectedSessionId: null,
   selectedWarehouseId: null,
+  selectedRegisterSessionId: null,
+  selectedEmployeeShiftId: null,
+  resumedFromSuspendedCartId: null,
   customerId: null,
   customerName: null,
   customerDiscountPercent: '0.00',
@@ -341,6 +355,21 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
       ),
     })),
 
+  updateItemWarehouse: (inventoryItemId, warehouseId) =>
+    set((state) => ({
+      items: state.items.map((item) =>
+        item.inventoryItemId === inventoryItemId ? { ...item, warehouseId } : item
+      ),
+    })),
+
+  setRegisterAndShift: ({ registerSessionId, employeeShiftId }) =>
+    set({
+      selectedRegisterSessionId: registerSessionId,
+      selectedEmployeeShiftId: employeeShiftId,
+    }),
+
+  setResumedFromSuspendedCartId: (cartId) => set({ resumedFromSuspendedCartId: cartId }),
+
   updateItemDiscount: (inventoryItemId, discountAmount) =>
     set((state) => ({
       items: state.items.map((item) =>
@@ -435,6 +464,7 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
   clearCart: () =>
     set({
       items: [],
+      resumedFromSuspendedCartId: null,
       customerId: null,
       customerName: null,
       customerDiscountPercent: '0.00',

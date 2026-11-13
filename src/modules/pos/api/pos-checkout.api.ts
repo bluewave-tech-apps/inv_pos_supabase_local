@@ -1,6 +1,6 @@
 /**
- * POS Checkout, Product Lookup & Terminal Server Functions
- * Feature: 010-transactions-management (US1: T016)
+ * POS Checkout, Product Lookup, Suspended Carts & Receipts Server Functions
+ * Features: 010-transactions-management & 014-pos-management-module (T038)
  */
 
 import { createServerFn } from '@tanstack/react-start';
@@ -8,12 +8,15 @@ import { z } from 'zod';
 import { getTenantContext } from '@/modules/products/api/tenant-context.server';
 import { posSalesService } from '../services/pos-sales.service';
 import { posTerminalService } from '../services/pos-terminal.service';
+import { posAuthorizationService } from '../services/pos-authorization.service';
 import { customerService } from '@/modules/sales/services/customer.service';
 import {
   POSCheckoutRequestSchema,
   CreatePosTerminalSchema,
   CreateCustomerSchema,
+  SuspendCartSchema,
 } from '../schemas/pos.schema';
+import { getPosGiftCardAdapter } from '../adapters/pos-gift-card.adapter';
 
 export const executePOSCheckoutServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => POSCheckoutRequestSchema.parse(data))
@@ -24,7 +27,11 @@ export const executePOSCheckoutServerFn = createServerFn({ method: 'POST' })
         ...data,
         companyId: data.companyId || ctx.companyId.toString(),
       },
-      ctx.employeeId ? ctx.employeeId.toString() : undefined
+      ctx.employeeId ? ctx.employeeId.toString() : undefined,
+      {
+        enforceRbac: Boolean(ctx.employeeId),
+        authUserId: ctx.userId ?? undefined,
+      }
     );
   });
 
@@ -109,6 +116,38 @@ export const createCustomerServerFn = createServerFn({ method: 'POST' })
     return await customerService.createCustomer(data, ctx.companyId.toString());
   });
 
+export const resolvePOSProductPriceServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) =>
+    z
+      .object({
+        companyId: z.string().optional(),
+        productId: z.string(),
+        productVariantId: z.string().optional().nullable(),
+        unitOfMeasureId: z.string().default('1'),
+        quantity: z.string().default('1'),
+        customerId: z.string().optional().nullable(),
+        posTerminalId: z.string().optional().nullable(),
+        storeId: z.string().optional().nullable(),
+        branchId: z.string().optional().nullable(),
+      })
+      .parse(data)
+  )
+  .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
+    const { PosPricingService } = await import('../services/pos-pricing.service');
+    return await PosPricingService.resolveScannedItemPrice({
+      companyId: data.companyId || ctx.companyId.toString(),
+      productId: data.productId,
+      productVariantId: data.productVariantId ?? null,
+      unitOfMeasureId: data.unitOfMeasureId,
+      quantity: data.quantity,
+      customerId: data.customerId ?? null,
+      posTerminalId: data.posTerminalId ?? null,
+      storeId: data.storeId ?? null,
+      branchId: data.branchId ?? null,
+    });
+  });
+
 export const recalculatePOSCartForCustomerServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) =>
     z
@@ -140,7 +179,6 @@ export const recalculatePOSCartForCustomerServerFn = createServerFn({ method: 'P
     const ctx = await getTenantContext();
     const companyId = data.companyId || ctx.companyId.toString();
 
-    // Use centralized PosPricingService
     const { PosPricingService } = await import('../services/pos-pricing.service');
     const diff = await PosPricingService.calculateCustomerChangePriceDiff({
       companyId,
@@ -215,9 +253,16 @@ export const validatePosCheckoutPricingServerFn = createServerFn({ method: 'POST
       });
 
       if (res.status === 'CONFLICT') {
-        validationErrors.push(`Pricing conflict for item ${item.inventoryItemId}: ${res.conflictDetails?.message}`);
-      } else if (res.status === 'UNRESOLVED' && !item.isManualPriceOverride) {
-        validationErrors.push(`Price missing for item ${item.inventoryItemId}`);
+        validationErrors.push(
+          `Pricing conflict for item ${item.inventoryItemId}: ${res.explanation || 'Conflicting price lists'}`
+        );
+      } else if (
+        (res.status === 'MISSING_PRICE' ||
+          res.status === 'INVALID_CONTEXT' ||
+          res.status === 'MANUAL_OVERRIDE_REQUIRED') &&
+        !item.isManualPriceOverride
+      ) {
+        validationErrors.push(`Price missing for item ${item.inventoryItemId}: ${res.explanation}`);
       } else if (res.status === 'RESOLVED') {
         snapshots[item.inventoryItemId] = res.snapshot;
         if (!item.isManualPriceOverride && Number(item.unitPrice) !== Number(res.finalUnitPrice)) {
@@ -313,4 +358,140 @@ export const authorizePOSManualDiscountServerFn = createServerFn({ method: 'POST
     });
   });
 
+// ============================================================================
+// SUSPENDED CARTS, RECEIPTS & GIFT CARDS (014-pos-management-module T038)
+// ============================================================================
 
+export const suspendPOSCartServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => SuspendCartSchema.parse(data))
+  .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
+    if (!ctx.employeeId) throw new Error('Employee authentication required.');
+    return await posSalesService.suspendCart(
+      data,
+      ctx.employeeId.toString(),
+      ctx.companyId.toString(),
+      { enforceRbac: true, authUserId: ctx.userId ?? undefined }
+    );
+  });
+
+export const listSuspendedPOSCartsServerFn = createServerFn({ method: 'GET' })
+  .validator((data: unknown) =>
+    z
+      .object({
+        terminalId: z.string().optional(),
+        status: z
+          .enum(['SUSPENDED', 'RESUMED', 'COMPLETED', 'CANCELLED', 'EXPIRED'])
+          .optional(),
+      })
+      .optional()
+      .parse(data)
+  )
+  .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
+    return await posSalesService.listSuspendedCarts(ctx.companyId.toString(), data);
+  });
+
+export const resumePOSCartServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => z.object({ cartId: z.string().uuid() }).parse(data))
+  .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
+    if (!ctx.employeeId) throw new Error('Employee authentication required.');
+    return await posSalesService.resumeSuspendedCart(
+      ctx.companyId.toString(),
+      data.cartId,
+      ctx.employeeId.toString(),
+      { enforceRbac: true, authUserId: ctx.userId ?? undefined }
+    );
+  });
+
+export const cancelSuspendedPOSCartServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) =>
+    z.object({ cartId: z.string().uuid(), reason: z.string().max(300).optional() }).parse(data)
+  )
+  .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
+    if (!ctx.employeeId) throw new Error('Employee authentication required.');
+    return await posSalesService.cancelSuspendedCart(
+      ctx.companyId.toString(),
+      data.cartId,
+      ctx.employeeId.toString(),
+      data.reason
+    );
+  });
+
+export const getPOSReceiptServerFn = createServerFn({ method: 'GET' })
+  .validator((data: unknown) => z.object({ invoiceId: z.string().min(1) }).parse(data))
+  .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
+    if (ctx.employeeId) {
+      await posAuthorizationService.assertAccess({
+        companyId: ctx.companyId,
+        employeeId: ctx.employeeId,
+        authUserId: ctx.userId ?? undefined,
+        requiredPermission: 'pos.sale.history.view',
+        requireAssignedToTerminal: false,
+      });
+    }
+    return await posSalesService.getInvoiceReceipt(ctx.companyId.toString(), data.invoiceId);
+  });
+
+export const reprintPOSReceiptServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) =>
+    z
+      .object({
+        invoiceId: z.string().min(1),
+        copyCount: z.number().int().min(1).max(5).default(1),
+        printerName: z.string().optional(),
+      })
+      .parse(data)
+  )
+  .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
+    if (!ctx.employeeId) throw new Error('Employee authentication required.');
+    return await posSalesService.reprintReceipt({
+      companyId: ctx.companyId.toString(),
+      invoiceId: data.invoiceId,
+      employeeId: ctx.employeeId.toString(),
+      copyCount: data.copyCount,
+      printerName: data.printerName,
+      enforceRbac: true,
+      authUserId: ctx.userId ?? undefined,
+    });
+  });
+
+export const listPOSSalesHistoryServerFn = createServerFn({ method: 'GET' })
+  .validator((data: unknown) =>
+    z
+      .object({
+        terminalId: z.string().optional(),
+        posSessionId: z.string().optional(),
+        status: z.string().optional(),
+        search: z.string().optional(),
+        limit: z.number().int().min(1).max(200).optional(),
+      })
+      .optional()
+      .parse(data)
+  )
+  .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
+    if (ctx.employeeId) {
+      await posAuthorizationService.assertAccess({
+        companyId: ctx.companyId,
+        employeeId: ctx.employeeId,
+        authUserId: ctx.userId ?? undefined,
+        requiredPermission: 'pos.sale.history.view',
+        terminalId: data?.terminalId,
+        requireAssignedToTerminal: false,
+      });
+    }
+    return await posSalesService.listSalesHistory(ctx.companyId.toString(), data);
+  });
+
+export const checkPOSGiftCardBalanceServerFn = createServerFn({ method: 'GET' })
+  .validator((data: unknown) => z.object({ cardNumber: z.string().min(4) }).parse(data))
+  .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
+    const adapter = getPosGiftCardAdapter();
+    return await adapter.getBalance(ctx.companyId.toString(), data.cardNumber);
+  });

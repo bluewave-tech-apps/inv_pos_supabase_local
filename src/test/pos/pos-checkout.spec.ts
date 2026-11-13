@@ -29,32 +29,60 @@ describe('US1: POS Checkout, Multi-Tender Settlement & Atomic Stock Deduction', 
   let vipCustomerId: string;
 
   beforeAll(async () => {
-    const company = await prisma.company.findFirstOrThrow({ where: { isActive: true } });
+    const company = await prisma.company.findFirstOrThrow({
+      where: { isActive: true, code: { notIn: ['STORE-TEST-CO', 'TEST-BRANCH-MGT-CO', 'TEST-ORG-CO'] } },
+      orderBy: { id: 'asc' },
+    });
     companyId = company.id;
 
-    const branch = await prisma.branch.findFirstOrThrow({
-      where: { companyId, isActive: true },
-      include: { warehouses: true, stores: true },
+    const branchType = await prisma.branchType.findFirstOrThrow();
+    const warehouseType = await prisma.warehouseType.findFirstOrThrow();
+    const warehouseStatus = await prisma.warehouseStatus.findFirstOrThrow();
+
+    const branch = await prisma.branch.create({
+      data: {
+        companyId,
+        branchCode: `BR-CHK-${suffix}`,
+        name: `POS Checkout Branch ${suffix}`,
+        branchTypeId: branchType.id,
+        isActive: true,
+      },
     });
     branchId = branch.id;
-    warehouseId = branch.warehouses[0].id;
 
-    if (branch.stores.length > 0) {
-      storeId = branch.stores[0].id;
-    } else {
-      const store = await prisma.store.create({
-        data: {
-          companyId,
-          branchId,
-          code: `STR-POS-${suffix}`,
-          name: `POS Retail Store ${suffix}`,
-          address: '100 Main St',
-          phone: '+201000000001',
-          email: `pos-${suffix}@store.local`,
-        },
-      });
-      storeId = store.id;
-    }
+    const store = await prisma.store.create({
+      data: {
+        branchId,
+        storeCode: `STR-POS-${suffix}`,
+        name: `POS Retail Store ${suffix}`,
+        currencyId: company.defaultCurrencyId || 1,
+        phone: '+201000000001',
+        email: `pos-${suffix}@store.local`,
+      },
+    });
+    storeId = store.id;
+
+    const warehouse = await prisma.warehouse.create({
+      data: {
+        branchId,
+        warehouseTypeId: warehouseType.id,
+        warehouseStatusId: warehouseStatus.id,
+        warehouseCode: `WH-CHK-${suffix}`,
+        name: `POS Checkout WH ${suffix}`,
+      },
+    });
+    warehouseId = warehouse.id;
+
+    await prisma.storeWarehouse.create({
+      data: {
+        storeId,
+        warehouseId,
+        isDefaultSalesSource: true,
+        approvalStatus: 'APPROVED',
+        priority: 1,
+        isActive: true,
+      },
+    });
 
     let employees = await prisma.employee.findMany({
       where: { status: 'ACTIVE' },

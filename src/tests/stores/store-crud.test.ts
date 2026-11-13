@@ -87,21 +87,37 @@ describe('Store Management: Store CRUD & Branch Scoping (User Story 1)', () => {
     })
     testActorEmployeeId = employee.id
 
-    // Clean up test stores for these branches
+    // Clean up test stores created by this suite for these branches
     await prisma.storeWarehouse.deleteMany({
-      where: { store: { branchId: { in: [activeBranch1Id, activeBranch2Id, inactiveBranchId] } } },
+      where: {
+        store: {
+          branchId: { in: [activeBranch1Id, activeBranch2Id, inactiveBranchId] },
+          storeCode: { in: ['STR-DOWNTOWN-01', 'STR-INACTIVE-01'] },
+        },
+      },
     })
     await prisma.store.deleteMany({
-      where: { branchId: { in: [activeBranch1Id, activeBranch2Id, inactiveBranchId] } },
+      where: {
+        branchId: { in: [activeBranch1Id, activeBranch2Id, inactiveBranchId] },
+        storeCode: { in: ['STR-DOWNTOWN-01', 'STR-INACTIVE-01'] },
+      },
     })
   })
 
   afterAll(async () => {
     await prisma.storeWarehouse.deleteMany({
-      where: { store: { branchId: { in: [activeBranch1Id, activeBranch2Id, inactiveBranchId] } } },
+      where: {
+        store: {
+          branchId: { in: [activeBranch1Id, activeBranch2Id, inactiveBranchId] },
+          storeCode: { in: ['STR-DOWNTOWN-01', 'STR-INACTIVE-01'] },
+        },
+      },
     })
     await prisma.store.deleteMany({
-      where: { branchId: { in: [activeBranch1Id, activeBranch2Id, inactiveBranchId] } },
+      where: {
+        branchId: { in: [activeBranch1Id, activeBranch2Id, inactiveBranchId] },
+        storeCode: { in: ['STR-DOWNTOWN-01', 'STR-INACTIVE-01'] },
+      },
     })
   })
 

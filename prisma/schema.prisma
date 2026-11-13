@@ -207,8 +207,22 @@ model Company {
   promotionUsages           PromotionUsage[]
   promotionReturnAdjustments PromotionReturnAdjustment[]
   promotionSetting          PromotionSetting?
-  promotionAuditLogs        PromotionAuditLog[]
-  promotionCalculationLogs  PromotionCalculationLog[]
+  promotionAuditLogs          PromotionAuditLog[]
+  promotionCalculationLogs    PromotionCalculationLog[]
+  posTerminalWarehouses       PosTerminalWarehouse[]
+  posTerminalEmployees        PosTerminalEmployee[]
+  employeePosCredentials      EmployeePosCredential[]
+  posDevices                  PosDevice[]
+  posTerminalPrinters         PosTerminalPrinter[]
+  posCashRegisters            PosCashRegister[]
+  posTerminalRegisters        PosTerminalRegister[]
+  posRegisterSessions         PosRegisterSession[]
+  posEmployeeShifts           PosEmployeeShift[]
+  posTerminalPaymentMethods   PosTerminalPaymentMethod[]
+  posSettings                 PosSetting[]
+  posSuspendedCarts           PosSuspendedCart[]
+  posActionApprovals          PosActionApproval[]
+  posOfflineOperations        PosOfflineOperation[]
 
   @@index([countryId])
   @@index([defaultCurrencyId])
@@ -266,6 +280,14 @@ model Branch {
   couponRedemptions   CouponRedemption[]
   promotionApplications PromotionApplication[]
   promotionCalculationLogs PromotionCalculationLog[]
+  posDevices               PosDevice[]
+  posCashRegisters         PosCashRegister[]
+  posRegisterSessions      PosRegisterSession[]
+  posEmployeeShifts        PosEmployeeShift[]
+  posSettings              PosSetting[]
+  posSuspendedCarts        PosSuspendedCart[]
+  posActionApprovals       PosActionApproval[]
+  posOfflineOperations     PosOfflineOperation[]
 
   @@unique([companyId, branchCode])
   @@index([parentBranchId])
@@ -395,6 +417,8 @@ model Warehouse {
   destinationTransfers        InventoryTransfer[]             @relation("TransferDestinationWarehouse")
   promotionScopes             PromotionScope[]
   promotionRewardsGift        PromotionReward[]               @relation("RewardGiftWarehouse")
+  posTerminalWarehouses       PosTerminalWarehouse[]
+  posSuspendedCartLines       PosSuspendedCartLine[]
 
   @@unique([branchId, warehouseCode])
   @@index([isCentral])
@@ -564,7 +588,8 @@ model UnitOfMeasure {
   purchaseReceiptLines PurchaseReceiptLine[]
   salesInvoiceLines SalesInvoiceLine[]
   transferItems     InventoryTransferItem[]
-  priceListItems    PriceListItem[]
+  priceListItems         PriceListItem[]
+  posSuspendedCartLines  PosSuspendedCartLine[]
 
   @@index([categoryId, isActive])
   @@map("units_of_measure")
@@ -598,6 +623,8 @@ model Currency {
   paymentTransactions      PaymentTransaction[]
   priceListVersions        PriceListVersion[]
   promotions               Promotion[]
+  posTerminals             PosTerminal[]
+  posCashRegisters         PosCashRegister[]
 
   @@map("currencies")
 }
@@ -869,6 +896,36 @@ model Employee {
   promotionReturnAdjustmentsActor  PromotionReturnAdjustment[]      @relation("PromotionReturnProcessedBy")
   promotionSettingsUpdated         PromotionSetting[]               @relation("PromotionSettingUpdatedBy")
   promotionAuditLogsActor          PromotionAuditLog[]              @relation("PromotionAuditActor")
+  posTerminalsCreated              PosTerminal[]                    @relation("PosTerminalCreatedBy")
+  posTerminalsUpdated              PosTerminal[]                    @relation("PosTerminalUpdatedBy")
+  posTerminalWarehousesAssigned    PosTerminalWarehouse[]           @relation("PosTerminalWarehouseAssignedBy")
+  posTerminalEmployees             PosTerminalEmployee[]            @relation("PosTerminalEmployeeMember")
+  posTerminalEmployeesAssigned     PosTerminalEmployee[]            @relation("PosTerminalEmployeeAssignedBy")
+  posTerminalEmployeesRevoked      PosTerminalEmployee[]            @relation("PosTerminalEmployeeRevokedBy")
+  posCredential                    EmployeePosCredential?           @relation("EmployeePosCredentialOwner")
+  posCredentialsUpdated            EmployeePosCredential[]          @relation("EmployeePosCredentialUpdatedBy")
+  posDevicesRegistered             PosDevice[]                      @relation("PosDeviceRegisteredBy")
+  posDevicesRevoked                PosDevice[]                      @relation("PosDeviceRevokedBy")
+  posCashRegistersCreated          PosCashRegister[]                @relation("PosCashRegisterCreatedBy")
+  posTerminalRegistersAssigned     PosTerminalRegister[]            @relation("PosTerminalRegisterAssignedBy")
+  posRegisterSessionsOpened        PosRegisterSession[]             @relation("PosRegisterSessionOpenedBy")
+  posRegisterSessionsClosed        PosRegisterSession[]             @relation("PosRegisterSessionClosedBy")
+  posRegisterSessionsReconciled    PosRegisterSession[]             @relation("PosRegisterSessionReconciledBy")
+  posRegisterSessionsForceClosed   PosRegisterSession[]             @relation("PosRegisterSessionForceClosedBy")
+  posSessionsStarted               PosSession[]                     @relation("PosSessionStartedBy")
+  posSessionsEnded                 PosSession[]                     @relation("PosSessionEndedBy")
+  posSessionsForceClosed           PosSession[]                     @relation("PosSessionForceClosedBy")
+  posCashMovementsPerformed        PosSessionCashMovement[]         @relation("PosCashMovementPerformedBy")
+  posEmployeeShifts                PosEmployeeShift[]               @relation("PosEmployeeShiftEmployee")
+  posEmployeeShiftsHandedTo        PosEmployeeShift[]               @relation("PosEmployeeShiftHandedTo")
+  posPaymentMethodsUpdated         PosTerminalPaymentMethod[]       @relation("PosPaymentMethodUpdatedBy")
+  posSettingsUpdated               PosSetting[]                     @relation("PosSettingUpdatedBy")
+  posSuspendedCartsCreated         PosSuspendedCart[]               @relation("PosSuspendedCartCreatedBy")
+  posSuspendedCartsResumed         PosSuspendedCart[]               @relation("PosSuspendedCartResumedBy")
+  posActionApprovalsRequested      PosActionApproval[]              @relation("PosApprovalRequestedBy")
+  posActionApprovalsApproved       PosActionApproval[]              @relation("PosApprovalApprover")
+  posOfflineOperationsCashier      PosOfflineOperation[]            @relation("PosOfflineCashier")
+  posOfflineOperationsResolved     PosOfflineOperation[]            @relation("PosOfflineResolvedBy")
 
   @@index([status, primaryBranchId])
   @@map("employees")
@@ -1065,6 +1122,7 @@ model ApprovalPolicy {
   warehouse Warehouse?       @relation(fields: [warehouseId], references: [id], onDelete: SetNull)
   actions   ApprovalAction[]
   inventoryTransferSettings InventoryTransferSetting[]
+  posActionApprovals        PosActionApproval[]
 
   @@map("approval_policies")
 }
@@ -1159,7 +1217,16 @@ model Store {
   posTerminals      PosTerminal[]
   salesInvoices     SalesInvoice[]
   promotionScopes   PromotionScope[]
+  posDevices        PosDevice[]
+  posCashRegisters  PosCashRegister[]
+  posRegisterSessions PosRegisterSession[]
+  posEmployeeShifts PosEmployeeShift[]
+  posSettings       PosSetting[]
+  posSuspendedCarts PosSuspendedCart[]
+  posActionApprovals PosActionApproval[]
+  posOfflineOperations PosOfflineOperation[]
 
+  @@unique([id, branchId])
   @@unique([branchId, storeCode])
   @@index([branchId])
   @@index([storeType])
@@ -1847,6 +1914,7 @@ model InventoryItem {
   promotionConditions PromotionCondition[]
   promotionRewardsGift PromotionReward[]             @relation("RewardGiftInventoryItem")
   promotionApplicationLines PromotionApplicationLine[]
+  posSuspendedCartLines     PosSuspendedCartLine[]
 
   @@unique([companyId, productVariantId])
   @@unique([companyId, inventoryCode])
@@ -3172,6 +3240,7 @@ enum PosSessionStatus {
   OPEN
   CLOSED
   RECONCILED
+  FORCE_CLOSED
 }
 
 enum CashMovementType {
@@ -3180,6 +3249,140 @@ enum CashMovementType {
   CASH_REFUND
   CASH_IN
   CASH_OUT
+  ADJUSTMENT
+}
+
+enum PosTerminalType {
+  COUNTER
+  MOBILE
+  TABLET
+  SELF_SERVICE
+}
+
+enum PosTerminalStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+  SUSPENDED
+  DECOMMISSIONED
+}
+
+enum PosWarehousePolicy {
+  DEFAULT_ONLY
+  ALLOW_ALLOWED_LIST
+  REQUIRE_APPROVAL_NON_DEFAULT
+}
+
+enum PosAvailabilityPolicy {
+  BLOCK
+  MANAGER_APPROVAL
+  ALTERNATIVE_WAREHOUSE
+  BACKORDER
+  ALLOW_NEGATIVE
+}
+
+enum PosReturnWarehousePolicy {
+  DEFAULT_WAREHOUSE
+  ORIGINAL_SALE_WAREHOUSE
+  ANY_ALLOWED_WAREHOUSE
+  QUARANTINE_WAREHOUSE
+}
+
+enum PosDeviceType {
+  COUNTER_TERMINAL
+  TABLET
+  MOBILE_HANDHELD
+  SELF_SERVICE_KIOSK
+  BARCODE_SCANNER
+  CARD_READER
+  CUSTOMER_DISPLAY
+}
+
+enum PosDeviceStatus {
+  REGISTERED
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+  REVOKED
+}
+
+enum PosRegisterStatus {
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+  RETIRED
+}
+
+enum PosRegisterSessionStatus {
+  OPEN
+  CLOSING
+  CLOSED
+  PENDING_VARIANCE_APPROVAL
+  RECONCILED
+  FORCE_CLOSED
+}
+
+enum PosShiftStatus {
+  ACTIVE
+  HANDED_OVER
+  ENDED
+  FORCE_ENDED
+}
+
+enum PosSettingScope {
+  COMPANY
+  BRANCH
+  STORE
+  TERMINAL
+}
+
+enum PosSettingGroup {
+  GENERAL
+  CHECKOUT
+  PAYMENT
+  INVENTORY
+  REGISTER
+  RECEIPT
+  OFFLINE
+}
+
+enum PosSuspendedCartStatus {
+  SUSPENDED
+  RESUMED
+  COMPLETED
+  CANCELLED
+  EXPIRED
+}
+
+enum PosApprovalOperationType {
+  MANUAL_DISCOUNT
+  PRICE_OVERRIDE
+  STOCK_OVERRIDE
+  REFUND_OVERRIDE
+  PAYMENT_VOID
+  REGISTER_VARIANCE
+  FORCE_CLOSE_SESSION
+  FORCE_CLOSE_REGISTER
+  OFFLINE_CONFLICT
+}
+
+enum PosApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+  CANCELLED
+}
+
+enum PosOfflineOperationStatus {
+  PENDING
+  SYNCING
+  SYNCED
+  CONFLICT
+  FAILED
+  RESOLVED
+  DISCARDED
 }
 
 enum SalesOrderStatus {
@@ -3244,6 +3447,7 @@ enum PaymentMethod {
   BANK_TRANSFER
   MOBILE_WALLET
   STORE_CREDIT
+  GIFT_CARD
   OTHER
 }
 
@@ -3371,6 +3575,7 @@ model Customer {
   couponRedemptions   CouponRedemption[]
   promotionApplications PromotionApplication[]
   promotionUsages     PromotionUsage[]
+  posSuspendedCarts   PosSuspendedCart[]
 
   @@unique([companyId, customerCode])
   @@index([companyId, isActive])
@@ -3400,33 +3605,68 @@ model CustomerCredit {
 }
 
 model PosTerminal {
-  id                  String   @id @default(uuid())
-  companyId           BigInt   @map("company_id")
-  branchId            BigInt   @map("branch_id")
-  storeId             String   @map("store_id")
-  assignedWarehouseId BigInt   @map("assigned_warehouse_id")
-  terminalCode        String   @map("terminal_code") @db.VarChar(50)
-  name                String   @db.VarChar(100)
-  receiptHeader       String?  @map("receipt_header") @db.Text
-  receiptFooter       String?  @map("receipt_footer") @db.Text
-  ipAddress           String?  @map("ip_address") @db.VarChar(45)
-  isActive            Boolean  @default(true) @map("is_active")
-  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                          String                   @id @default(uuid())
+  companyId                   BigInt                   @map("company_id")
+  branchId                    BigInt                   @map("branch_id")
+  storeId                     String                   @map("store_id")
+  assignedWarehouseId         BigInt                   @map("assigned_warehouse_id")
+  terminalCode                String                   @map("terminal_code") @db.VarChar(50)
+  name                        String                   @db.VarChar(100)
+  terminalType                PosTerminalType          @default(COUNTER) @map("terminal_type")
+  status                      PosTerminalStatus        @default(DRAFT)
+  salesChannel                String                   @default("POS") @map("sales_channel") @db.VarChar(30)
+  defaultPriceListId          BigInt?                  @map("default_price_list_id")
+  defaultCurrencyId           Int?                     @map("default_currency_id") @db.SmallInt
+  receiptTemplateId           BigInt?                  @map("receipt_template_id")
+  receiptHeader               String?                  @map("receipt_header") @db.Text
+  receiptFooter               String?                  @map("receipt_footer") @db.Text
+  ipAddress                   String?                  @map("ip_address") @db.VarChar(45)
+  allowCashSales              Boolean                  @default(true) @map("allow_cash_sales")
+  allowCardSales              Boolean                  @default(true) @map("allow_card_sales")
+  allowReturns                Boolean                  @default(true) @map("allow_returns")
+  allowDiscounts              Boolean                  @default(true) @map("allow_discounts")
+  allowOfflineSales           Boolean                  @default(false) @map("allow_offline_sales")
+  warehouseSelectionPolicy    PosWarehousePolicy       @default(DEFAULT_ONLY) @map("warehouse_selection_policy")
+  inventoryAvailabilityPolicy PosAvailabilityPolicy    @default(BLOCK) @map("inventory_availability_policy")
+  returnWarehousePolicy       PosReturnWarehousePolicy @default(DEFAULT_WAREHOUSE) @map("return_warehouse_policy")
+  alternativeWarehousePolicy  PosWarehousePolicy       @default(ALLOW_ALLOWED_LIST) @map("alternative_warehouse_policy")
+  isActive                    Boolean                  @default(true) @map("is_active")
+  createdByEmployeeId         BigInt?                  @map("created_by_employee_id")
+  updatedByEmployeeId         BigInt?                  @map("updated_by_employee_id")
+  deletedAt                   DateTime?                @map("deleted_at") @db.Timestamptz(6)
+  createdAt                   DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                   DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  company           Company            @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  branch            Branch             @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  store             Store              @relation(fields: [storeId], references: [id], onDelete: Restrict)
-  assignedWarehouse Warehouse          @relation(fields: [assignedWarehouseId], references: [id], onDelete: Restrict)
-  sessions          PosSession[]
-  salesInvoices     SalesInvoice[]
-  documentSequences DocumentSequence[]
-  promotionScopes   PromotionScope[]
-  couponRedemptions CouponRedemption[]
+  company               Company                    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  branch                Branch                     @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  store                 Store                      @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  assignedWarehouse     Warehouse                  @relation(fields: [assignedWarehouseId], references: [id], onDelete: Restrict)
+  defaultPriceList      PriceList?                 @relation(fields: [defaultPriceListId], references: [id], onDelete: SetNull)
+  defaultCurrency       Currency?                  @relation(fields: [defaultCurrencyId], references: [id], onDelete: Restrict)
+  receiptTemplate       InvoiceTemplate?           @relation(fields: [receiptTemplateId], references: [id], onDelete: SetNull)
+  createdByEmployee     Employee?                  @relation("PosTerminalCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  updatedByEmployee     Employee?                  @relation("PosTerminalUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+  sessions              PosSession[]
+  salesInvoices         SalesInvoice[]
+  documentSequences     DocumentSequence[]
+  promotionScopes       PromotionScope[]
+  couponRedemptions     CouponRedemption[]
   promotionApplications PromotionApplication[]
+  warehouses            PosTerminalWarehouse[]
+  employees             PosTerminalEmployee[]
+  devices               PosDevice[]
+  printers              PosTerminalPrinter[]
+  registers             PosTerminalRegister[]
+  registerSessions      PosRegisterSession[]
+  employeeShifts        PosEmployeeShift[]
+  paymentMethods        PosTerminalPaymentMethod[]
+  settings              PosSetting[]
+  suspendedCarts        PosSuspendedCart[]
+  actionApprovals       PosActionApproval[]
+  offlineOperations     PosOfflineOperation[]
 
-  @@unique([storeId, terminalCode])
   @@index([companyId, branchId, isActive])
+  @@index([companyId, storeId, status])
   @@map("pos_terminals")
 }
 
@@ -3434,9 +3674,16 @@ model PosSession {
   id                     BigInt           @id @default(autoincrement())
   companyId              BigInt           @map("company_id")
   terminalId             String           @map("terminal_id")
+  deviceId               String?          @map("device_id") @db.Uuid
+  registerSessionId      BigInt?          @map("register_session_id")
   cashierEmployeeId      BigInt           @map("cashier_employee_id")
+  startedByEmployeeId    BigInt?          @map("started_by_employee_id")
+  endedByEmployeeId      BigInt?          @map("ended_by_employee_id")
+  forceClosedByEmployeeId BigInt?         @map("force_closed_by_employee_id")
+  forceCloseReason       String?          @map("force_close_reason") @db.Text
   openedAt               DateTime         @default(now()) @map("opened_at") @db.Timestamptz(6)
   closedAt               DateTime?        @map("closed_at") @db.Timestamptz(6)
+  lastActivityAt         DateTime         @default(now()) @map("last_activity_at") @db.Timestamptz(6)
   status                 PosSessionStatus @default(OPEN)
   openingFloat           Decimal          @default(0.0000) @map("opening_float") @db.Decimal(18, 4)
   expectedCash           Decimal          @default(0.0000) @map("expected_cash") @db.Decimal(18, 4)
@@ -3450,34 +3697,50 @@ model PosSession {
   createdAt              DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt              DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  company              Company                  @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  terminal             PosTerminal              @relation(fields: [terminalId], references: [id], onDelete: Restrict)
-  cashierEmployee      Employee                 @relation("PosSessionCashier", fields: [cashierEmployeeId], references: [id], onDelete: Restrict)
-  reconciledByEmployee Employee?                @relation("PosSessionReconciledBy", fields: [reconciledByEmployeeId], references: [id], onDelete: SetNull)
-  cashMovements        PosSessionCashMovement[]
-  salesInvoices        SalesInvoice[]
-  paymentTransactions  PaymentTransaction[]
+  company               Company                  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  terminal              PosTerminal              @relation(fields: [terminalId], references: [id], onDelete: Restrict)
+  device                PosDevice?               @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  registerSession       PosRegisterSession?      @relation(fields: [registerSessionId], references: [id], onDelete: SetNull)
+  cashierEmployee       Employee                 @relation("PosSessionCashier", fields: [cashierEmployeeId], references: [id], onDelete: Restrict)
+  startedByEmployee     Employee?                @relation("PosSessionStartedBy", fields: [startedByEmployeeId], references: [id], onDelete: Restrict)
+  endedByEmployee       Employee?                @relation("PosSessionEndedBy", fields: [endedByEmployeeId], references: [id], onDelete: SetNull)
+  forceClosedByEmployee Employee?                @relation("PosSessionForceClosedBy", fields: [forceClosedByEmployeeId], references: [id], onDelete: SetNull)
+  reconciledByEmployee  Employee?                @relation("PosSessionReconciledBy", fields: [reconciledByEmployeeId], references: [id], onDelete: SetNull)
+  cashMovements         PosSessionCashMovement[]
+  salesInvoices         SalesInvoice[]
+  paymentTransactions   PaymentTransaction[]
+  employeeShifts        PosEmployeeShift[]
+  suspendedCarts        PosSuspendedCart[]
+  actionApprovals       PosActionApproval[]
 
   @@index([terminalId, status])
   @@index([cashierEmployeeId, openedAt])
+  @@index([registerSessionId])
   @@map("pos_sessions")
 }
 
 model PosSessionCashMovement {
   id                     BigInt           @id @default(autoincrement())
-  posSessionId           BigInt           @map("pos_session_id")
+  posSessionId           BigInt?          @map("pos_session_id")
+  registerSessionId      BigInt?          @map("register_session_id")
   movementType           CashMovementType @map("movement_type")
   amount                 Decimal          @db.Decimal(18, 4)
   paymentTransactionId   BigInt?          @map("payment_transaction_id")
   reason                 String?          @db.Text
   authorizedByEmployeeId BigInt?          @map("authorized_by_employee_id")
+  performedByEmployeeId  BigInt?          @map("performed_by_employee_id")
+  referenceType          String?          @map("reference_type") @db.VarChar(50)
+  referenceId            String?          @map("reference_id") @db.VarChar(100)
   createdAt              DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  posSession           PosSession          @relation(fields: [posSessionId], references: [id], onDelete: Cascade)
+  posSession           PosSession?         @relation(fields: [posSessionId], references: [id], onDelete: Cascade)
+  registerSession      PosRegisterSession? @relation(fields: [registerSessionId], references: [id], onDelete: Restrict)
   paymentTransaction   PaymentTransaction? @relation(fields: [paymentTransactionId], references: [id], onDelete: SetNull)
   authorizedByEmployee Employee?           @relation("PosCashMovementAuthorizedBy", fields: [authorizedByEmployeeId], references: [id], onDelete: SetNull)
+  performedByEmployee  Employee?           @relation("PosCashMovementPerformedBy", fields: [performedByEmployeeId], references: [id], onDelete: Restrict)
 
   @@index([posSessionId, createdAt])
+  @@index([registerSessionId, createdAt])
   @@map("pos_session_cash_movements")
 }
 
@@ -3572,6 +3835,9 @@ model SalesInvoice {
   warehouseId            BigInt               @map("warehouse_id")
   posTerminalId          String?              @map("pos_terminal_id")
   posSessionId           BigInt?              @map("pos_session_id")
+  registerSessionId      BigInt?              @map("register_session_id")
+  employeeShiftId        BigInt?              @map("employee_shift_id")
+  posDeviceId            String?              @map("pos_device_id") @db.Uuid
   salesOrderId           BigInt?              @map("sales_order_id")
   customerId             BigInt?              @map("customer_id")
   invoiceNumber          String               @map("invoice_number") @db.VarChar(50)
@@ -3605,6 +3871,9 @@ model SalesInvoice {
   warehouse            Warehouse             @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
   posTerminal          PosTerminal?          @relation(fields: [posTerminalId], references: [id], onDelete: SetNull)
   posSession           PosSession?           @relation(fields: [posSessionId], references: [id], onDelete: SetNull)
+  registerSession      PosRegisterSession?   @relation(fields: [registerSessionId], references: [id], onDelete: SetNull)
+  employeeShift        PosEmployeeShift?     @relation(fields: [employeeShiftId], references: [id], onDelete: SetNull)
+  posDevice            PosDevice?            @relation(fields: [posDeviceId], references: [id], onDelete: SetNull)
   salesOrder           SalesOrder?           @relation(fields: [salesOrderId], references: [id], onDelete: SetNull)
   customer             Customer?             @relation(fields: [customerId], references: [id], onDelete: Restrict)
   currency             Currency              @relation(fields: [currencyId], references: [id], onDelete: Restrict)
@@ -3617,11 +3886,13 @@ model SalesInvoice {
   promotionApplications PromotionApplication[]
   couponRedemptions     CouponRedemption[]
   couponReservations    CouponReservation[]
+  posOfflineOperations  PosOfflineOperation[]
 
   @@unique([companyId, invoiceNumber])
   @@index([companyId, branchId, invoiceDate])
   @@index([customerId, paymentStatus])
   @@index([posSessionId])
+  @@index([companyId, posTerminalId, registerSessionId, postedAt])
   @@map("sales_invoices")
 }
 
@@ -3937,8 +4208,9 @@ model InvoiceTemplate {
   createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  company   Company            @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  printLogs DocumentPrintLog[]
+  company      Company            @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  printLogs    DocumentPrintLog[]
+  posTerminals PosTerminal[]
 
   @@index([companyId, documentType, isDefault])
   @@map("invoice_templates")
@@ -4365,6 +4637,7 @@ model PriceList {
   designatedAsDefaultInSettings PricingSetting[] @relation("DefaultPriceList")
   promotionConditions PromotionCondition[]
   promotionScopes     PromotionScope[]
+  posTerminals        PosTerminal[]
 
   @@unique([companyId, code], map: "uq_price_lists_company_code")
   @@index([companyId, status])
@@ -5278,6 +5551,465 @@ model PromotionCalculationLog {
   @@index([companyId, createdAt])
   @@index([correlationId])
   @@map("promotion_calculation_logs")
+}
+
+// =============================================================================
+// FEATURE 014: POS MANAGEMENT MODULE (Normalized Relational Models)
+// =============================================================================
+
+model PosTerminalWarehouse {
+  id                   String   @id @default(uuid()) @db.Uuid
+  companyId            BigInt   @map("company_id")
+  posTerminalId        String   @map("pos_terminal_id")
+  warehouseId          BigInt   @map("warehouse_id")
+  isDefault            Boolean  @default(false) @map("is_default")
+  canSell              Boolean  @default(true) @map("can_sell")
+  canReturn            Boolean  @default(true) @map("can_return")
+  priority             Int      @default(1) @db.SmallInt
+  isActive             Boolean  @default(true) @map("is_active")
+  assignedByEmployeeId BigInt?  @map("assigned_by_employee_id")
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company            Company     @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  posTerminal        PosTerminal @relation(fields: [posTerminalId], references: [id], onDelete: Restrict)
+  warehouse          Warehouse   @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  assignedByEmployee Employee?   @relation("PosTerminalWarehouseAssignedBy", fields: [assignedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@unique([posTerminalId, warehouseId])
+  @@index([companyId, posTerminalId, isActive])
+  @@map("pos_terminal_warehouses")
+}
+
+model PosTerminalEmployee {
+  id                   String    @id @default(uuid()) @db.Uuid
+  companyId            BigInt    @map("company_id")
+  posTerminalId        String    @map("pos_terminal_id")
+  employeeId           BigInt    @map("employee_id")
+  assignedByEmployeeId BigInt?   @map("assigned_by_employee_id")
+  assignedAt           DateTime  @default(now()) @map("assigned_at") @db.Timestamptz(6)
+  validFrom            DateTime  @default(now()) @map("valid_from") @db.Timestamptz(6)
+  validUntil           DateTime? @map("valid_until") @db.Timestamptz(6)
+  isPrimary            Boolean   @default(false) @map("is_primary")
+  isActive             Boolean   @default(true) @map("is_active")
+  revokedByEmployeeId  BigInt?   @map("revoked_by_employee_id")
+  revokedAt            DateTime? @map("revoked_at") @db.Timestamptz(6)
+  notes                String?   @db.Text
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company            Company     @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  posTerminal        PosTerminal @relation(fields: [posTerminalId], references: [id], onDelete: Restrict)
+  employee           Employee    @relation("PosTerminalEmployeeMember", fields: [employeeId], references: [id], onDelete: Restrict)
+  assignedByEmployee Employee?   @relation("PosTerminalEmployeeAssignedBy", fields: [assignedByEmployeeId], references: [id], onDelete: SetNull)
+  revokedByEmployee  Employee?   @relation("PosTerminalEmployeeRevokedBy", fields: [revokedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([employeeId, posTerminalId, isActive, validFrom, validUntil])
+  @@index([companyId, posTerminalId, isActive])
+  @@map("pos_terminal_employees")
+}
+
+model EmployeePosCredential {
+  id                  String    @id @default(uuid()) @db.Uuid
+  companyId           BigInt    @map("company_id")
+  employeeId          BigInt    @unique @map("employee_id")
+  pinHash             String    @map("pin_hash") @db.Text
+  pinLength           Int       @default(4) @map("pin_length") @db.SmallInt
+  failedAttempts      Int       @default(0) @map("failed_attempts")
+  lockedUntil         DateTime? @map("locked_until") @db.Timestamptz(6)
+  lastFailedAt        DateTime? @map("last_failed_at") @db.Timestamptz(6)
+  lastVerifiedAt      DateTime? @map("last_verified_at") @db.Timestamptz(6)
+  pinUpdatedAt        DateTime  @default(now()) @map("pin_updated_at") @db.Timestamptz(6)
+  updatedByEmployeeId BigInt?   @map("updated_by_employee_id")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  employee          Employee  @relation("EmployeePosCredentialOwner", fields: [employeeId], references: [id], onDelete: Cascade)
+  updatedByEmployee Employee? @relation("EmployeePosCredentialUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, lockedUntil])
+  @@map("employee_pos_credentials")
+}
+
+model PosDevice {
+  id                     String          @id @default(uuid()) @db.Uuid
+  companyId              BigInt          @map("company_id")
+  branchId               BigInt          @map("branch_id")
+  storeId                String          @map("store_id")
+  posTerminalId          String?         @map("pos_terminal_id")
+  deviceCode             String          @map("device_code") @db.VarChar(50)
+  deviceName             String          @map("device_name") @db.VarChar(150)
+  deviceType             PosDeviceType   @map("device_type")
+  serialNumber           String?         @map("serial_number") @db.VarChar(100)
+  hardwareFingerprint    String?         @map("hardware_fingerprint") @db.VarChar(150)
+  ipAddress              String?         @map("ip_address") @db.VarChar(45)
+  appVersion             String?         @map("app_version") @db.VarChar(40)
+  status                 PosDeviceStatus @default(REGISTERED)
+  lastSeenAt             DateTime?       @map("last_seen_at") @db.Timestamptz(6)
+  registeredByEmployeeId BigInt?         @map("registered_by_employee_id")
+  revokedByEmployeeId    BigInt?         @map("revoked_by_employee_id")
+  revokedAt              DateTime?       @map("revoked_at") @db.Timestamptz(6)
+  revocationReason       String?         @map("revocation_reason") @db.Text
+  createdAt              DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company              Company              @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  branch               Branch               @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  store                Store                @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  posTerminal          PosTerminal?         @relation(fields: [posTerminalId], references: [id], onDelete: SetNull)
+  registeredByEmployee Employee?            @relation("PosDeviceRegisteredBy", fields: [registeredByEmployeeId], references: [id], onDelete: SetNull)
+  revokedByEmployee    Employee?            @relation("PosDeviceRevokedBy", fields: [revokedByEmployeeId], references: [id], onDelete: SetNull)
+  printers             PosTerminalPrinter[]
+  posSessions          PosSession[]
+  salesInvoices        SalesInvoice[]
+  offlineOperations    PosOfflineOperation[]
+
+  @@unique([companyId, deviceCode])
+  @@index([companyId, storeId, status])
+  @@index([posTerminalId])
+  @@map("pos_devices")
+}
+
+model PosTerminalPrinter {
+  id               String               @id @default(uuid()) @db.Uuid
+  companyId        BigInt               @map("company_id")
+  posTerminalId    String               @map("pos_terminal_id")
+  posDeviceId      String?              @map("pos_device_id") @db.Uuid
+  printerName      String               @map("printer_name") @db.VarChar(100)
+  connectionType   String               @map("connection_type") @db.VarChar(20)
+  ipAddress        String?              @map("ip_address") @db.VarChar(45)
+  port             Int?
+  paperSize        DocumentLayoutFormat @default(THERMAL_80MM) @map("paper_size")
+  isDefault        Boolean              @default(false) @map("is_default")
+  autoPrintReceipt Boolean              @default(true) @map("auto_print_receipt")
+  isActive         Boolean              @default(true) @map("is_active")
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  posTerminal PosTerminal @relation(fields: [posTerminalId], references: [id], onDelete: Restrict)
+  posDevice   PosDevice?  @relation(fields: [posDeviceId], references: [id], onDelete: SetNull)
+
+  @@index([posTerminalId, isActive])
+  @@map("pos_terminal_printers")
+}
+
+model PosCashRegister {
+  id                  String            @id @default(uuid()) @db.Uuid
+  companyId           BigInt            @map("company_id")
+  branchId            BigInt            @map("branch_id")
+  storeId             String            @map("store_id")
+  registerCode        String            @map("register_code") @db.VarChar(50)
+  name                String            @db.VarChar(100)
+  currencyId          Int               @map("currency_id") @db.SmallInt
+  status              PosRegisterStatus @default(ACTIVE)
+  isActive            Boolean           @default(true) @map("is_active")
+  createdByEmployeeId BigInt?           @map("created_by_employee_id")
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company               @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  branch            Branch                @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  store             Store                 @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  currency          Currency              @relation(fields: [currencyId], references: [id], onDelete: Restrict)
+  createdByEmployee Employee?             @relation("PosCashRegisterCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  terminalLinks     PosTerminalRegister[]
+  registerSessions  PosRegisterSession[]
+
+  @@unique([storeId, registerCode])
+  @@index([companyId, branchId, status])
+  @@map("pos_cash_registers")
+}
+
+model PosTerminalRegister {
+  id                   String   @id @default(uuid()) @db.Uuid
+  companyId            BigInt   @map("company_id")
+  posTerminalId        String   @map("pos_terminal_id")
+  cashRegisterId       String   @map("cash_register_id") @db.Uuid
+  isDefault            Boolean  @default(false) @map("is_default")
+  isActive             Boolean  @default(true) @map("is_active")
+  assignedByEmployeeId BigInt?  @map("assigned_by_employee_id")
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company            Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  posTerminal        PosTerminal     @relation(fields: [posTerminalId], references: [id], onDelete: Restrict)
+  cashRegister       PosCashRegister @relation(fields: [cashRegisterId], references: [id], onDelete: Restrict)
+  assignedByEmployee Employee?       @relation("PosTerminalRegisterAssignedBy", fields: [assignedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@unique([posTerminalId, cashRegisterId])
+  @@index([cashRegisterId, isActive])
+  @@map("pos_terminal_registers")
+}
+
+model PosRegisterSession {
+  id                      BigInt                   @id @default(autoincrement())
+  companyId               BigInt                   @map("company_id")
+  branchId                BigInt                   @map("branch_id")
+  storeId                 String                   @map("store_id")
+  cashRegisterId          String                   @map("cash_register_id") @db.Uuid
+  posTerminalId           String?                  @map("pos_terminal_id")
+  openedByEmployeeId      BigInt                   @map("opened_by_employee_id")
+  closedByEmployeeId      BigInt?                  @map("closed_by_employee_id")
+  reconciledByEmployeeId  BigInt?                  @map("reconciled_by_employee_id")
+  forceClosedByEmployeeId BigInt?                  @map("force_closed_by_employee_id")
+  openedAt                DateTime                 @default(now()) @map("opened_at") @db.Timestamptz(6)
+  closedAt                DateTime?                @map("closed_at") @db.Timestamptz(6)
+  reconciledAt            DateTime?                @map("reconciled_at") @db.Timestamptz(6)
+  status                  PosRegisterSessionStatus @default(OPEN)
+  openingBalance          Decimal                  @default(0.0000) @map("opening_balance") @db.Decimal(18, 4)
+  cashSalesTotal          Decimal                  @default(0.0000) @map("cash_sales_total") @db.Decimal(18, 4)
+  cashRefundsTotal        Decimal                  @default(0.0000) @map("cash_refunds_total") @db.Decimal(18, 4)
+  cashInTotal             Decimal                  @default(0.0000) @map("cash_in_total") @db.Decimal(18, 4)
+  cashOutTotal            Decimal                  @default(0.0000) @map("cash_out_total") @db.Decimal(18, 4)
+  adjustmentTotal         Decimal                  @default(0.0000) @map("adjustment_total") @db.Decimal(18, 4)
+  expectedCash            Decimal                  @default(0.0000) @map("expected_cash") @db.Decimal(18, 4)
+  actualCash              Decimal?                 @map("actual_cash") @db.Decimal(18, 4)
+  cashVariance            Decimal?                 @map("cash_variance") @db.Decimal(18, 4)
+  closingNotes            String?                  @map("closing_notes") @db.Text
+  forceCloseReason        String?                  @map("force_close_reason") @db.Text
+  varianceApproved        Boolean?                 @map("variance_approved")
+  createdAt               DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company               Company                  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  branch                Branch                   @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  store                 Store                    @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  cashRegister          PosCashRegister          @relation(fields: [cashRegisterId], references: [id], onDelete: Restrict)
+  posTerminal           PosTerminal?             @relation(fields: [posTerminalId], references: [id], onDelete: SetNull)
+  openedByEmployee      Employee                 @relation("PosRegisterSessionOpenedBy", fields: [openedByEmployeeId], references: [id], onDelete: Restrict)
+  closedByEmployee      Employee?                @relation("PosRegisterSessionClosedBy", fields: [closedByEmployeeId], references: [id], onDelete: SetNull)
+  reconciledByEmployee  Employee?                @relation("PosRegisterSessionReconciledBy", fields: [reconciledByEmployeeId], references: [id], onDelete: SetNull)
+  forceClosedByEmployee Employee?                @relation("PosRegisterSessionForceClosedBy", fields: [forceClosedByEmployeeId], references: [id], onDelete: SetNull)
+  posSessions           PosSession[]
+  cashMovements         PosSessionCashMovement[]
+  employeeShifts        PosEmployeeShift[]
+  salesInvoices         SalesInvoice[]
+  actionApprovals       PosActionApproval[]
+
+  @@index([companyId, branchId, openedAt])
+  @@index([cashRegisterId, status])
+  @@map("pos_register_sessions")
+}
+
+model PosEmployeeShift {
+  id                    BigInt         @id @default(autoincrement())
+  companyId             BigInt         @map("company_id")
+  branchId              BigInt         @map("branch_id")
+  storeId               String         @map("store_id")
+  posTerminalId         String         @map("pos_terminal_id")
+  posSessionId          BigInt?        @map("pos_session_id")
+  registerSessionId     BigInt?        @map("register_session_id")
+  employeeId            BigInt         @map("employee_id")
+  handedOverFromShiftId BigInt?        @map("handed_over_from_shift_id")
+  handedOverToEmployeeId BigInt?       @map("handed_over_to_employee_id")
+  status                PosShiftStatus @default(ACTIVE)
+  startedAt             DateTime       @default(now()) @map("started_at") @db.Timestamptz(6)
+  endedAt               DateTime?      @map("ended_at") @db.Timestamptz(6)
+  salesCount            Int            @default(0) @map("sales_count")
+  salesTotal            Decimal        @default(0.0000) @map("sales_total") @db.Decimal(18, 4)
+  returnsTotal          Decimal        @default(0.0000) @map("returns_total") @db.Decimal(18, 4)
+  notes                 String?        @db.Text
+  createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company             Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  branch              Branch              @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  store               Store               @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  posTerminal         PosTerminal         @relation(fields: [posTerminalId], references: [id], onDelete: Restrict)
+  posSession          PosSession?         @relation(fields: [posSessionId], references: [id], onDelete: SetNull)
+  registerSession     PosRegisterSession? @relation(fields: [registerSessionId], references: [id], onDelete: SetNull)
+  employee            Employee            @relation("PosEmployeeShiftEmployee", fields: [employeeId], references: [id], onDelete: Restrict)
+  handedOverFromShift PosEmployeeShift?   @relation("PosShiftHandoverChain", fields: [handedOverFromShiftId], references: [id], onDelete: SetNull)
+  nextShifts          PosEmployeeShift[]  @relation("PosShiftHandoverChain")
+  handedOverToEmployee Employee?          @relation("PosEmployeeShiftHandedTo", fields: [handedOverToEmployeeId], references: [id], onDelete: SetNull)
+  salesInvoices       SalesInvoice[]
+
+  @@index([companyId, employeeId, startedAt])
+  @@index([posTerminalId, status])
+  @@map("pos_employee_shifts")
+}
+
+model PosTerminalPaymentMethod {
+  id                  String        @id @default(uuid()) @db.Uuid
+  companyId           BigInt        @map("company_id")
+  posTerminalId       String        @map("pos_terminal_id")
+  paymentMethod       PaymentMethod @map("payment_method")
+  isEnabled           Boolean       @default(true) @map("is_enabled")
+  requiresReference   Boolean       @default(false) @map("requires_reference")
+  allowRefund         Boolean       @default(true) @map("allow_refund")
+  minAmount           Decimal?      @map("min_amount") @db.Decimal(18, 4)
+  maxAmount           Decimal?      @map("max_amount") @db.Decimal(18, 4)
+  gatewayProvider     String?       @map("gateway_provider") @db.VarChar(60)
+  gatewayConfig       Json?         @map("gateway_config")
+  displayOrder        Int           @default(0) @map("display_order") @db.SmallInt
+  updatedByEmployeeId BigInt?       @map("updated_by_employee_id")
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company     @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  posTerminal       PosTerminal @relation(fields: [posTerminalId], references: [id], onDelete: Cascade)
+  updatedByEmployee Employee?   @relation("PosPaymentMethodUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@unique([posTerminalId, paymentMethod])
+  @@index([companyId, posTerminalId, isEnabled])
+  @@map("pos_terminal_payment_methods")
+}
+
+model PosSetting {
+  id                  String          @id @default(uuid()) @db.Uuid
+  companyId           BigInt          @map("company_id")
+  scopeType           PosSettingScope @map("scope_type")
+  branchId            BigInt?         @map("branch_id")
+  storeId             String?         @map("store_id")
+  posTerminalId       String?         @map("pos_terminal_id")
+  settingGroup        PosSettingGroup @map("setting_group")
+  settingKey          String          @map("setting_key") @db.VarChar(100)
+  settingValue        Json            @map("setting_value")
+  updatedByEmployeeId BigInt?         @map("updated_by_employee_id")
+  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  branch            Branch?      @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  store             Store?       @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  posTerminal       PosTerminal? @relation(fields: [posTerminalId], references: [id], onDelete: Restrict)
+  updatedByEmployee Employee?    @relation("PosSettingUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, scopeType, settingGroup, settingKey])
+  @@map("pos_settings")
+}
+
+model PosSuspendedCart {
+  id                  String                 @id @default(uuid()) @db.Uuid
+  companyId           BigInt                 @map("company_id")
+  branchId            BigInt                 @map("branch_id")
+  storeId             String                 @map("store_id")
+  posTerminalId       String                 @map("pos_terminal_id")
+  posSessionId        BigInt?                @map("pos_session_id")
+  customerId          BigInt?                @map("customer_id")
+  createdByEmployeeId BigInt                 @map("created_by_employee_id")
+  resumedByEmployeeId BigInt?                @map("resumed_by_employee_id")
+  cartReference       String                 @map("cart_reference") @db.VarChar(50)
+  status              PosSuspendedCartStatus @default(SUSPENDED)
+  couponCodes         String[]               @default([]) @map("coupon_codes")
+  notes               String?                @db.Text
+  expiresAt           DateTime?              @map("expires_at") @db.Timestamptz(6)
+  resumedAt           DateTime?              @map("resumed_at") @db.Timestamptz(6)
+  createdAt           DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company                @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  branch            Branch                 @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  store             Store                  @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  posTerminal       PosTerminal            @relation(fields: [posTerminalId], references: [id], onDelete: Restrict)
+  posSession        PosSession?            @relation(fields: [posSessionId], references: [id], onDelete: SetNull)
+  customer          Customer?              @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  createdByEmployee Employee               @relation("PosSuspendedCartCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: Restrict)
+  resumedByEmployee Employee?              @relation("PosSuspendedCartResumedBy", fields: [resumedByEmployeeId], references: [id], onDelete: SetNull)
+  lines             PosSuspendedCartLine[]
+
+  @@index([companyId, posTerminalId, status])
+  @@map("pos_suspended_carts")
+}
+
+model PosSuspendedCartLine {
+  id                   BigInt   @id @default(autoincrement())
+  suspendedCartId      String   @map("suspended_cart_id") @db.Uuid
+  inventoryItemId      BigInt   @map("inventory_item_id")
+  warehouseId          BigInt   @map("warehouse_id")
+  unitOfMeasureId      BigInt   @map("unit_of_measure_id")
+  quantity             Decimal  @db.Decimal(18, 4)
+  manualUnitPrice      Decimal? @map("manual_unit_price") @db.Decimal(18, 4)
+  manualDiscountAmount Decimal  @default(0.0000) @map("manual_discount_amount") @db.Decimal(18, 4)
+  notes                String?  @db.Text
+
+  suspendedCart PosSuspendedCart @relation(fields: [suspendedCartId], references: [id], onDelete: Cascade)
+  inventoryItem InventoryItem    @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  warehouse     Warehouse        @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  unitOfMeasure UnitOfMeasure    @relation(fields: [unitOfMeasureId], references: [id], onDelete: Restrict)
+
+  @@index([suspendedCartId])
+  @@map("pos_suspended_cart_lines")
+}
+
+model PosActionApproval {
+  id                    String                   @id @default(uuid()) @db.Uuid
+  companyId             BigInt                   @map("company_id")
+  branchId              BigInt                   @map("branch_id")
+  storeId               String                   @map("store_id")
+  posTerminalId         String                   @map("pos_terminal_id")
+  posSessionId          BigInt?                  @map("pos_session_id")
+  registerSessionId     BigInt?                  @map("register_session_id")
+  approvalPolicyId      String?                  @map("approval_policy_id") @db.Uuid
+  operationType         PosApprovalOperationType @map("operation_type")
+  referenceEntityType   String                   @map("reference_entity_type") @db.VarChar(60)
+  referenceEntityId     String                   @map("reference_entity_id") @db.VarChar(100)
+  requestedByEmployeeId BigInt                   @map("requested_by_employee_id")
+  approverEmployeeId    BigInt?                  @map("approver_employee_id")
+  status                PosApprovalStatus        @default(PENDING)
+  requestedAmount       Decimal?                 @map("requested_amount") @db.Decimal(18, 4)
+  requestedPercent      Decimal?                 @map("requested_percent") @db.Decimal(5, 2)
+  reason                String                   @db.Text
+  decisionNotes         String?                  @map("decision_notes") @db.Text
+  metadata              Json?
+  requestedAt           DateTime                 @default(now()) @map("requested_at") @db.Timestamptz(6)
+  decidedAt             DateTime?                @map("decided_at") @db.Timestamptz(6)
+  expiresAt             DateTime?                @map("expires_at") @db.Timestamptz(6)
+
+  company             Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  branch              Branch              @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  store               Store               @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  posTerminal         PosTerminal         @relation(fields: [posTerminalId], references: [id], onDelete: Restrict)
+  posSession          PosSession?         @relation(fields: [posSessionId], references: [id], onDelete: SetNull)
+  registerSession     PosRegisterSession? @relation(fields: [registerSessionId], references: [id], onDelete: SetNull)
+  approvalPolicy      ApprovalPolicy?     @relation(fields: [approvalPolicyId], references: [id], onDelete: SetNull)
+  requestedByEmployee Employee            @relation("PosApprovalRequestedBy", fields: [requestedByEmployeeId], references: [id], onDelete: Restrict)
+  approverEmployee    Employee?           @relation("PosApprovalApprover", fields: [approverEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, branchId, status, requestedAt])
+  @@index([posTerminalId, status])
+  @@map("pos_action_approvals")
+}
+
+model PosOfflineOperation {
+  id                   String                    @id @default(uuid()) @db.Uuid
+  companyId            BigInt                    @map("company_id")
+  branchId             BigInt                    @map("branch_id")
+  storeId              String                    @map("store_id")
+  posTerminalId        String                    @map("pos_terminal_id")
+  posDeviceId          String?                   @map("pos_device_id") @db.Uuid
+  cashierEmployeeId    BigInt                    @map("cashier_employee_id")
+  localOperationId     String                    @map("local_operation_id") @db.VarChar(128)
+  idempotencyKey       String                    @map("idempotency_key") @db.VarChar(128)
+  operationType        String                    @map("operation_type") @db.VarChar(40)
+  offlineCreatedAt     DateTime                  @map("offline_created_at") @db.Timestamptz(6)
+  status               PosOfflineOperationStatus @default(PENDING)
+  syncedInvoiceId      BigInt?                   @map("synced_invoice_id")
+  conflictType         String?                   @map("conflict_type") @db.VarChar(50)
+  conflictDetails      Json?                     @map("conflict_details")
+  payload              Json
+  errorMessage         String?                   @map("error_message") @db.Text
+  resolvedByEmployeeId BigInt?                   @map("resolved_by_employee_id")
+  resolvedAt           DateTime?                 @map("resolved_at") @db.Timestamptz(6)
+  syncedAt             DateTime?                 @map("synced_at") @db.Timestamptz(6)
+  createdAt            DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime                  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company            Company       @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  branch             Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  store              Store         @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  posTerminal        PosTerminal   @relation(fields: [posTerminalId], references: [id], onDelete: Restrict)
+  posDevice          PosDevice?    @relation(fields: [posDeviceId], references: [id], onDelete: SetNull)
+  cashierEmployee    Employee      @relation("PosOfflineCashier", fields: [cashierEmployeeId], references: [id], onDelete: Restrict)
+  syncedInvoice      SalesInvoice? @relation(fields: [syncedInvoiceId], references: [id], onDelete: SetNull)
+  resolvedByEmployee Employee?     @relation("PosOfflineResolvedBy", fields: [resolvedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@unique([companyId, idempotencyKey])
+  @@unique([posTerminalId, localOperationId])
+  @@index([companyId, posTerminalId, status, offlineCreatedAt])
+  @@map("pos_offline_operations")
 }
 
 

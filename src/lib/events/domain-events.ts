@@ -153,3 +153,148 @@ export type AppDomainEvent =
   | (DomainEvent<CouponReservationPayload> & { eventType: 'coupon.released' })
   | (DomainEvent<PromotionAppliedPayload> & { eventType: 'promotion.applied' })
   | (DomainEvent<PromotionReturnedPayload> & { eventType: 'promotion.returned' })
+  | (DomainEvent<PosTerminalLifecyclePayload> & { eventType: 'pos.terminal.created' })
+  | (DomainEvent<PosTerminalLifecyclePayload> & { eventType: 'pos.terminal.activated' })
+  | (DomainEvent<PosTerminalLifecyclePayload> & { eventType: 'pos.terminal.suspended' })
+  | (DomainEvent<PosEmployeeAssignmentPayload> & { eventType: 'pos.employee.assigned' })
+  | (DomainEvent<PosEmployeeAssignmentPayload> & { eventType: 'pos.employee.unassigned' })
+  | (DomainEvent<PosDeviceRegisteredPayload> & { eventType: 'pos.device.registered' })
+  | (DomainEvent<PosSessionLifecyclePayload> & { eventType: 'pos.session.opened' })
+  | (DomainEvent<PosSessionLifecyclePayload> & { eventType: 'pos.session.closed' })
+  | (DomainEvent<PosRegisterLifecyclePayload> & { eventType: 'pos.register.opened' })
+  | (DomainEvent<PosRegisterLifecyclePayload> & { eventType: 'pos.register.closed' })
+  | (DomainEvent<PosRegisterVariancePayload> & { eventType: 'pos.register.variance_detected' })
+  | (DomainEvent<PosCheckoutCompletedPayload> & { eventType: 'pos.checkout.completed' })
+  | (DomainEvent<PosPaymentCompletedPayload> & { eventType: 'pos.payment.completed' })
+  | (DomainEvent<PosReturnLifecyclePayload> & { eventType: 'pos.return.created' })
+  | (DomainEvent<PosReturnLifecyclePayload> & { eventType: 'pos.return.approved' })
+  | (DomainEvent<PosApprovalLifecyclePayload> & { eventType: 'pos.approval.requested' })
+  | (DomainEvent<PosApprovalLifecyclePayload> & { eventType: 'pos.approval.completed' })
+  | (DomainEvent<PosCartSuspendedPayload> & { eventType: 'pos.cart.suspended' })
+  | (DomainEvent<PosOfflineSyncFailedPayload> & { eventType: 'pos.offline.sync_failed' })
+
+export interface PosTerminalLifecyclePayload {
+  companyId: string
+  branchId: string
+  storeId: string
+  terminalId: string
+  code: string
+  status: string
+  actorEmployeeId?: string
+}
+
+export interface PosEmployeeAssignmentPayload {
+  companyId: string
+  terminalId: string
+  employeeId: string
+  assignmentId: string
+  actorEmployeeId?: string
+}
+
+export interface PosDeviceRegisteredPayload {
+  companyId: string
+  branchId: string
+  deviceId: string
+  terminalId?: string
+  deviceType: string
+  code: string
+}
+
+export interface PosSessionLifecyclePayload {
+  companyId: string
+  branchId: string
+  terminalId: string
+  posSessionId: string
+  registerSessionId?: string
+  employeeId: string
+  sessionNumber: string
+  status: string
+}
+
+export interface PosRegisterLifecyclePayload {
+  companyId: string
+  branchId: string
+  storeId: string
+  registerId: string
+  registerSessionId: string
+  terminalId?: string
+  employeeId: string
+  openingFloat?: number
+  actualCash?: number
+  expectedCash?: number
+}
+
+export interface PosRegisterVariancePayload {
+  companyId: string
+  branchId: string
+  registerId: string
+  registerSessionId: string
+  expectedCash: number
+  actualCash: number
+  varianceAmount: number
+  toleranceAmount: number
+  closedByEmployeeId: string
+}
+
+export interface PosCheckoutCompletedPayload {
+  companyId: string
+  branchId: string
+  storeId: string
+  terminalId: string
+  posSessionId: string
+  registerSessionId?: string
+  salesInvoiceId: string
+  invoiceNumber: string
+  grandTotal: number
+  cashierEmployeeId: string
+  customerId?: string
+}
+
+export interface PosPaymentCompletedPayload {
+  companyId: string
+  terminalId: string
+  posSessionId: string
+  salesInvoiceId: string
+  paymentMethods: string[]
+  totalPaid: number
+  changeDue: number
+}
+
+export interface PosReturnLifecyclePayload {
+  companyId: string
+  branchId: string
+  terminalId: string
+  posSessionId: string
+  salesReturnId: string
+  originalInvoiceId: string
+  refundAmount: number
+  actorEmployeeId: string
+}
+
+export interface PosCartSuspendedPayload {
+  companyId: string
+  posTerminalId: string
+  cartId: string
+  cartReference: string
+  createdByEmployeeId: string
+}
+
+export interface PosApprovalLifecyclePayload {
+  companyId: string
+  terminalId: string
+  approvalId: string
+  operationType: string
+  status: string
+  requestedByEmployeeId: string
+  approvedByEmployeeId?: string
+  reasonCode: string
+}
+
+export interface PosOfflineSyncFailedPayload {
+  companyId: string
+  terminalId: string
+  offlineOperationId: string
+  clientOperationId: string
+  operationType: string
+  conflictReason: string
+}

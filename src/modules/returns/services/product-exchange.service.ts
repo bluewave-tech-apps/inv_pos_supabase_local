@@ -31,12 +31,12 @@ export class ProductExchangeService {
    */
   async executeProductExchange(
     input: CreateProductExchangeRequest,
-    actorEmployeeId?: string
+    actorEmployeeId?: string,
+    externalTx?: Prisma.TransactionClient
   ) {
     const validated = CreateProductExchangeRequestSchema.parse(input);
 
-    return await prisma.$transaction(
-      async (tx) => {
+    const run = async (tx: Prisma.TransactionClient) => {
         // Idempotency check
         const existingExchange = await tx.salesExchange.findUnique({
           where: { idempotencyKey: validated.idempotencyKey },
@@ -334,12 +334,16 @@ export class ProductExchangeService {
           excessRefundId,
           excessCreditNoteId,
         };
-      },
-      {
-        maxWait: 10000,
-        timeout: 30000,
-      }
-    );
+    };
+
+    if (externalTx) {
+      return await run(externalTx);
+    }
+
+    return await prisma.$transaction(run, {
+      maxWait: 10000,
+      timeout: 30000,
+    });
   }
 
   /**

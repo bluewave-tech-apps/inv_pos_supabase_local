@@ -30,6 +30,7 @@ export interface PostSalesIssueInput {
   invoiceNumber: string;
   idempotencyKey: string;
   actorEmployeeId?: string;
+  allowNegativeOverride?: boolean;
   lines: Array<{
     inventoryItemId: string;
     warehouseId?: string;
@@ -149,6 +150,7 @@ export class TransactionPostingEngine {
       referenceId: input.salesInvoiceId,
       notes: `Stock deduction for Sales Invoice ${input.invoiceNumber}`,
       idempotencyKey: `stock_si_${input.idempotencyKey}`,
+      allowNegativeOverride: input.allowNegativeOverride ?? false,
       lines: stockLines,
     };
 

@@ -6,6 +6,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     globals: true,
+    maxWorkers: 4,
     include: ['src/test/**/*.test.ts', 'src/test/**/*.spec.ts', 'src/tests/**/*.test.ts'],
   },
 })

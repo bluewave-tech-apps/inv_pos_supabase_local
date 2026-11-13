@@ -252,15 +252,10 @@ export class SalesInvoiceService {
                 const priceListVersionId = item.priceListVersionId
                   ? BigInt(item.priceListVersionId)
                   : (soLine?.priceListVersionId ?? null);
-                const basePrice = item.basePrice
+                const originalUnitPrice = item.basePrice
                   ? new Prisma.Decimal(formatDecimal4(item.basePrice))
-                  : (soLine?.basePrice ?? null);
-                const priceSource = item.priceSource ?? soLine?.priceSource ?? null;
+                  : null;
                 const pricingSnapshot = item.pricingSnapshot ?? soLine?.pricingSnapshot ?? undefined;
-                const manualPriceReason = item.manualPriceReason ?? soLine?.manualPriceReason ?? null;
-                const approvedByUserId = item.approvedByUserId
-                  ? BigInt(item.approvedByUserId)
-                  : (soLine?.approvedByUserId ?? null);
 
                 return {
                   inventoryItemId: BigInt(item.inventoryItemId),
@@ -277,11 +272,8 @@ export class SalesInvoiceService {
                   returnedQuantity: new Prisma.Decimal('0.0000'),
                   priceListId,
                   priceListVersionId,
-                  basePrice,
-                  priceSource: priceSource as any,
+                  originalUnitPrice,
                   pricingSnapshot,
-                  manualPriceReason,
-                  approvedByUserId,
                   isGiftLine: false,
                   promotionDiscountAmount: new Prisma.Decimal(promoDisc),
                   manualDiscountAmount: new Prisma.Decimal(manualDisc),

@@ -1,0 +1,82 @@
+import React from 'react';
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowLeft, RotateCcw } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { generateSeoMeta } from '@/lib/seo/meta';
+import { ScreenGuard } from '@/modules/rbac/components/PermissionGate';
+import { PosRouteErrorFallback } from '@/modules/pos/components/PosErrorBoundary';
+import { PosReturnExchangeWorkbench } from '@/modules/pos/components/PosReturnExchangeWorkbench';
+import { listPOSTerminalsServerFn } from '@/modules/pos/api/pos-checkout.api';
+import { usePOSCartStore } from '@/modules/pos/stores/pos-cart.store';
+
+export const Route = createFileRoute('/pos/returns')({
+  head: () => ({
+    meta: generateSeoMeta({
+      title: 'POS Returns & Exchanges',
+      description: 'Process POS invoice returns, warehouse inspection restocking, and item exchanges.',
+    }),
+  }),
+  errorComponent: ({ error, reset }) => (
+    <PosRouteErrorFallback error={error as Error} reset={reset} />
+  ),
+  component: PosReturnsPage,
+});
+
+function PosReturnsPage() {
+  const {
+    selectedTerminalId,
+    selectedSessionId,
+    selectedRegisterSessionId,
+    selectedWarehouseId,
+  } = usePOSCartStore();
+
+  const { data: terminals = [] } = useQuery({
+    queryKey: ['pos-terminals-returns'],
+    queryFn: () => listPOSTerminalsServerFn({ data: { onlyActive: true } }),
+  });
+
+  const activeTerminal =
+    terminals.find((t) => t.id === selectedTerminalId) ?? terminals[0] ?? null;
+
+  const terminalId = selectedTerminalId || activeTerminal?.id || '';
+  const sessionId = selectedSessionId || activeTerminal?.activeSessionId || '';
+  const warehouseId = selectedWarehouseId || activeTerminal?.defaultWarehouseId || '';
+
+  return (
+    <ScreenGuard screenKey="pos.ops.returns">
+      <div className="mx-auto max-w-7xl space-y-6 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/pos">
+                <ArrowLeft className="mr-1.5 h-4 w-4" />
+                POS Home
+              </Link>
+            </Button>
+            <div>
+              <h1 className="flex items-center gap-2 text-2xl font-bold">
+                <RotateCcw className="h-5 w-5 text-primary" />
+                POS Returns & Exchanges
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                Terminal: {activeTerminal?.name || 'None'} · Session #{sessionId || 'Closed'}
+              </p>
+            </div>
+          </div>
+          <Button size="sm" variant="outline" asChild>
+            <Link to="/pos/approvals">Supervisor Approvals</Link>
+          </Button>
+        </div>
+
+        <PosReturnExchangeWorkbench
+          terminalId={terminalId}
+          posSessionId={sessionId}
+          registerSessionId={selectedRegisterSessionId}
+          defaultWarehouseId={warehouseId}
+        />
+      </div>
+    </ScreenGuard>
+  );
+}
+

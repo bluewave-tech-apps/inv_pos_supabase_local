@@ -26,16 +26,60 @@ describe('US3: POS Cash Drawer Sessions & Daily Reconciliation', () => {
   let sessionId: string;
 
   beforeAll(async () => {
-    const company = await prisma.company.findFirstOrThrow({ where: { isActive: true } });
+    const company = await prisma.company.findFirstOrThrow({
+      where: { isActive: true, code: { notIn: ['STORE-TEST-CO', 'TEST-BRANCH-MGT-CO', 'TEST-ORG-CO'] } },
+      orderBy: { id: 'asc' },
+    });
     companyId = company.id;
 
-    const branch = await prisma.branch.findFirstOrThrow({
-      where: { companyId, isActive: true },
-      include: { warehouses: true, stores: true },
+    const branchType = await prisma.branchType.findFirstOrThrow();
+    const warehouseType = await prisma.warehouseType.findFirstOrThrow();
+    const warehouseStatus = await prisma.warehouseStatus.findFirstOrThrow();
+
+    const branch = await prisma.branch.create({
+      data: {
+        companyId,
+        branchCode: `BR-SES-${suffix}`,
+        name: `POS Sessions Branch ${suffix}`,
+        branchTypeId: branchType.id,
+        isActive: true,
+      },
     });
     branchId = branch.id;
-    warehouseId = branch.warehouses[0].id;
-    storeId = branch.stores[0].id;
+
+    const store = await prisma.store.create({
+      data: {
+        branchId,
+        storeCode: `STR-SES-${suffix}`,
+        name: `POS Sessions Store ${suffix}`,
+        currencyId: company.defaultCurrencyId || 1,
+        phone: '+201000000002',
+        email: `ses-${suffix}@store.local`,
+      },
+    });
+    storeId = store.id;
+
+    const warehouse = await prisma.warehouse.create({
+      data: {
+        branchId,
+        warehouseTypeId: warehouseType.id,
+        warehouseStatusId: warehouseStatus.id,
+        warehouseCode: `WH-SES-${suffix}`,
+        name: `POS Sessions WH ${suffix}`,
+      },
+    });
+    warehouseId = warehouse.id;
+
+    await prisma.storeWarehouse.create({
+      data: {
+        storeId,
+        warehouseId,
+        isDefaultSalesSource: true,
+        approvalStatus: 'APPROVED',
+        priority: 1,
+        isActive: true,
+      },
+    });
 
     const employees = await prisma.employee.findMany({
       where: { status: 'ACTIVE' },
