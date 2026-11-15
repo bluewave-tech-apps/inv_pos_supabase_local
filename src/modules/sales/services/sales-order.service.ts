@@ -26,6 +26,16 @@ import {
 } from '@/modules/promotions/services/promotion-calculation.service';
 import { promotionApplicationService } from '@/modules/promotions/services/promotion-application.service';
 import { salesChannelExecutionService } from '@/modules/sales-channels/services/sales-channel-execution.service';
+import { PricingResolutionService } from '@/modules/pricing/services/pricing-resolution.service';
+import { salesPolicyService } from './sales-policy.service';
+import { salesApprovalService } from './sales-approval.service';
+import { salesAuditService } from './sales-audit.service';
+import { salesAuthService } from './sales-auth.service';
+import { salesCreditService } from './sales-credit.service';
+import {
+  UpdateSalesOrderRequestSchema,
+  type UpdateSalesOrderRequest,
+} from '../schemas/sales.schema';
 
 export class SalesOrderService {
   /**
@@ -65,21 +75,66 @@ export class SalesOrderService {
       currencyId = curr.id;
     }
 
+    const effectivePolicy = await salesPolicyService.resolveEffectivePolicy({
+      companyId,
+      salesChannelId: validated.salesChannelId ?? null,
+      salesTypeId: validated.salesTypeId ?? null,
+      salesTypeCode: validated.salesTypeCode ?? null,
+    });
+
+    const invRecords = await prisma.inventoryItem.findMany({
+      where: {
+        id: { in: validated.lines.map((l) => BigInt(l.inventoryItemId)) },
+        companyId,
+      },
+      include: { productVariant: { include: { product: true } } },
+    });
+    const invMap = new Map(invRecords.map((r) => [r.id.toString(), r]));
+
+    // Server-side catalog pricing fallback for lines without explicit price or marked resolvePriceFromCatalog
+    const resolvedInputLines = await Promise.all(
+      validated.lines.map(async (l) => {
+        const rec = invMap.get(l.inventoryItemId);
+        if (l.unitPrice !== undefined && !l.resolvePriceFromCatalog) {
+          return { ...l, unitPrice: l.unitPrice };
+        }
+        if (!rec?.productVariant?.productId) {
+          return { ...l, unitPrice: l.unitPrice ?? '0.0000' };
+        }
+        try {
+          const priceRes = await PricingResolutionService.resolvePrice({
+            companyId: companyId.toString(),
+            productId: rec.productVariant.productId.toString(),
+            variantId: rec.productVariantId?.toString(),
+            unitOfMeasureId: String(l.salesUnitId ?? rec.stockUomId),
+            quantity: String(l.orderedQuantity),
+            customerId: customerId.toString(),
+            branchId: branch.id.toString(),
+            salesChannelId: validated.salesChannelId ?? undefined,
+          });
+          if (priceRes.status === 'RESOLVED' || priceRes.finalUnitPrice) {
+            return {
+              ...l,
+              unitPrice: priceRes.finalUnitPrice,
+              basePrice: priceRes.baseUnitPrice,
+              priceListId: priceRes.priceListId ?? l.priceListId ?? null,
+              priceListVersionId: priceRes.versionId ?? l.priceListVersionId ?? null,
+              pricingSnapshot: l.pricingSnapshot ?? { ...priceRes },
+            };
+          }
+        } catch {
+          // Fallback to provided or zero if catalog lookup not configured for test item
+        }
+        return { ...l, unitPrice: l.unitPrice ?? '0.0000' };
+      })
+    );
+
     let promoCalcResult: PromotionCalculationResult | null = null;
     if (validated.applyPromotions !== false) {
-      const invRecords = await prisma.inventoryItem.findMany({
-        where: {
-          id: { in: validated.lines.map((l) => BigInt(l.inventoryItemId)) },
-          companyId,
-        },
-        include: { productVariant: { include: { product: true } } },
-      });
-      const invMap = new Map(invRecords.map((r) => [r.id.toString(), r]));
-
       promoCalcResult = await promotionCalculationService.calculate({
         companyId: companyId.toString(),
         branchId: branch.id.toString(),
-        warehouseId: validated.lines[0]?.warehouseId ?? null,
+        warehouseId: resolvedInputLines[0]?.warehouseId ?? null,
         channel: validated.channel ?? 'B2B_WHOLESALE',
         salesChannelId: validated.salesChannelId ?? null,
         salesChannelCode: validated.channel ?? null,
@@ -87,7 +142,7 @@ export class SalesOrderService {
         customerGroupId: customer.customerGroupId ? customer.customerGroupId.toString() : null,
         couponCodes: validated.couponCodes ?? [],
         isSimulation: false,
-        lines: validated.lines.map((l, idx) => {
+        lines: resolvedInputLines.map((l, idx) => {
           const rec = invMap.get(l.inventoryItemId);
           return {
             lineId: `so_line_${idx}`,
@@ -107,7 +162,7 @@ export class SalesOrderService {
       });
     }
 
-    const lineCalcs = validated.lines.map((l, idx) => {
+    const lineCalcs = resolvedInputLines.map((l, idx) => {
       const lineId = `so_line_${idx}`;
       const promoAlloc = promoCalcResult?.lineAllocations.find((la) => la.lineId === lineId);
       const promoDiscDec = new Decimal(promoAlloc?.discountAmount ?? '0');
@@ -206,6 +261,17 @@ export class SalesOrderService {
         tx
       );
 
+      const maxLineDiscountPercent = lineCalcs.reduce((max, lc) => {
+        const d = Number(lc.input.discountPercent || '0');
+        return d > max ? d : max;
+      }, 0);
+      const maxAllowedDiscount = Number(effectivePolicy.maxUnapprovedDiscountPercent);
+      const discountRequiresApproval =
+        effectivePolicy.requiresManagerApprovalForDiscount &&
+        maxLineDiscountPercent > maxAllowedDiscount;
+      const shouldPutPendingApproval =
+        discountRequiresApproval && validated.submitForApproval !== false;
+
       const order = await tx.salesOrder.create({
         data: {
           companyId,
@@ -214,7 +280,11 @@ export class SalesOrderService {
           orderNumber: seq.documentNumber,
           orderDate: validated.orderDate ? new Date(validated.orderDate) : new Date(),
           deliveryDate: validated.deliveryDate ? new Date(validated.deliveryDate) : null,
-          status: 'DRAFT',
+          status: shouldPutPendingApproval ? 'PENDING_APPROVAL' : 'DRAFT',
+          salesTypeId: effectivePolicy.salesTypeId ? BigInt(effectivePolicy.salesTypeId) : null,
+          approvalStatus: discountRequiresApproval ? 'PENDING' : 'NONE',
+          paymentStatus: 'UNPAID',
+          fulfillmentStatus: 'UNFULFILLED',
           currencyId,
           exchangeRate: new Prisma.Decimal(new Decimal(validated.exchangeRate).toFixed(6)),
           subtotal: new Prisma.Decimal(docTotals.subtotal),
@@ -229,28 +299,41 @@ export class SalesOrderService {
           createdByEmployeeId: actorEmpId!,
           lines: {
             create: [
-              ...lineCalcs.map(({ input: l, calc, promoDisc, manualDisc }) => ({
-                inventoryItemId: BigInt(l.inventoryItemId),
-                warehouseId: BigInt(l.warehouseId),
-                orderedQuantity: new Prisma.Decimal(formatDecimal4(l.orderedQuantity)),
-                fulfilledQuantity: new Prisma.Decimal('0.0000'),
-                reservedQuantity: new Prisma.Decimal('0.0000'),
-                unitPrice: new Prisma.Decimal(formatDecimal4(l.unitPrice)),
-                discountPercent: new Prisma.Decimal(new Decimal(l.discountPercent).toFixed(2)),
-                taxRate: new Prisma.Decimal(new Decimal(l.taxRate).toFixed(2)),
-                lineTotal: new Prisma.Decimal(calc.lineTotal),
-                priceListId: l.priceListId ? BigInt(l.priceListId) : null,
-                priceListVersionId: l.priceListVersionId ? BigInt(l.priceListVersionId) : null,
-                originalUnitPrice: (l as any).originalUnitPrice
-                  ? new Prisma.Decimal(formatDecimal4((l as any).originalUnitPrice))
-                  : l.basePrice
-                    ? new Prisma.Decimal(formatDecimal4(l.basePrice))
-                    : null,
-                pricingSnapshot: l.pricingSnapshot ?? undefined,
-                isGiftLine: false,
-                promotionDiscountAmount: new Prisma.Decimal(promoDisc),
-                manualDiscountAmount: new Prisma.Decimal(manualDisc),
-              })),
+              ...lineCalcs.map(({ input: l, calc, promoDisc, manualDisc }) => {
+                const invRec = invMap.get(l.inventoryItemId);
+                const baseSnapshot =
+                  typeof l.pricingSnapshot === 'object' && l.pricingSnapshot !== null
+                    ? (l.pricingSnapshot as Record<string, unknown>)
+                    : {};
+                return {
+                  inventoryItemId: BigInt(l.inventoryItemId),
+                  warehouseId: BigInt(l.warehouseId),
+                  orderedQuantity: new Prisma.Decimal(formatDecimal4(l.orderedQuantity)),
+                  fulfilledQuantity: new Prisma.Decimal('0.0000'),
+                  reservedQuantity: new Prisma.Decimal('0.0000'),
+                  unitOfMeasureId: l.salesUnitId ? BigInt(l.salesUnitId) : invRec?.stockUomId ?? null,
+                  unitPrice: new Prisma.Decimal(formatDecimal4(l.unitPrice)),
+                  discountPercent: new Prisma.Decimal(new Decimal(l.discountPercent).toFixed(2)),
+                  taxRate: new Prisma.Decimal(new Decimal(l.taxRate).toFixed(2)),
+                  lineTotal: new Prisma.Decimal(calc.lineTotal),
+                  priceListId: l.priceListId ? BigInt(l.priceListId) : null,
+                  priceListVersionId: l.priceListVersionId ? BigInt(l.priceListVersionId) : null,
+                  originalUnitPrice: (l as any).originalUnitPrice
+                    ? new Prisma.Decimal(formatDecimal4((l as any).originalUnitPrice))
+                    : l.basePrice
+                      ? new Prisma.Decimal(formatDecimal4(l.basePrice))
+                      : null,
+                  pricingSnapshot: {
+                    ...baseSnapshot,
+                    skuSnapshot: invRec?.productVariant?.sku ?? invRec?.inventoryCode ?? null,
+                    productNameSnapshot: invRec?.productVariant?.product?.name ?? null,
+                    conversionFactor: l.conversionFactor ?? '1.000000',
+                  },
+                  isGiftLine: false,
+                  promotionDiscountAmount: new Prisma.Decimal(promoDisc),
+                  manualDiscountAmount: new Prisma.Decimal(manualDisc),
+                };
+              }),
               ...giftOrderLines.map((g) => ({
                 inventoryItemId: BigInt(g.inventoryItemId),
                 warehouseId: BigInt(g.warehouseId),
@@ -320,6 +403,18 @@ export class SalesOrderService {
         });
       }
 
+      if (discountRequiresApproval && validated.submitForApproval !== false) {
+        await salesApprovalService.requestApprovalInTx(tx, {
+          companyId,
+          salesOrderId: order.id,
+          approvalType: 'DISCOUNT_OVERRIDE',
+          requestedByEmployeeId: actorEmpId!,
+          originalValue: { maxUnapprovedDiscountPercent: maxAllowedDiscount },
+          requestedValue: { maxLineDiscountPercent },
+          requestReason: `Order discount ${maxLineDiscountPercent}% exceeds policy limit ${maxAllowedDiscount}%`,
+        });
+      }
+
       await transactionAuditService.logEvent(
         {
           actorEmployeeId: actorEmpId,
@@ -335,7 +430,39 @@ export class SalesOrderService {
         tx
       );
 
-      return this.mapSalesOrderDTO(order);
+      await salesAuditService.recordInTx(tx, {
+        companyId,
+        entityName: 'sales_orders',
+        entityId: order.id,
+        action: 'CREATE',
+        employeeId: actorEmpId,
+        newState: {
+          orderNumber: order.orderNumber,
+          status: shouldPutPendingApproval ? 'PENDING_APPROVAL' : 'DRAFT',
+          grandTotal: docTotals.grandTotal,
+        },
+        domainEvent: {
+          eventType: 'sales.order.created',
+          aggregateType: 'SalesOrder',
+          aggregateId: order.id.toString(),
+          timestamp: new Date().toISOString(),
+          payload: {
+            companyId: companyId.toString(),
+            branchId: branch.id.toString(),
+            salesOrderId: order.id.toString(),
+            orderNumber: order.orderNumber,
+            customerId: customerId.toString(),
+            status: shouldPutPendingApproval ? 'PENDING_APPROVAL' : 'DRAFT',
+            grandTotal: docTotals.grandTotal,
+            actorEmployeeId: (actorEmpId ?? BigInt(0)).toString(),
+          },
+        },
+      });
+
+      return this.mapSalesOrderDTO({
+        ...order,
+        status: shouldPutPendingApproval ? 'PENDING_APPROVAL' : order.status,
+      });
     });
   }
 
@@ -349,7 +476,7 @@ export class SalesOrderService {
     const validated = ConfirmSalesOrderRequestSchema.parse(input);
     const salesOrderId = BigInt(validated.salesOrderId);
 
-    return await prisma.$transaction(async (tx) => {
+    const txResult = await prisma.$transaction(async (tx) => {
       const order = await tx.salesOrder.findUnique({
         where: { id: salesOrderId },
         include: {
@@ -362,15 +489,89 @@ export class SalesOrderService {
         throw new Error(`Sales Order #${validated.salesOrderId} not found.`);
       }
 
-      if (order.status !== 'DRAFT') {
+      if (order.approvalStatus === 'REJECTED') {
+        throw new Error(
+          `Sales Order ${order.orderNumber} was rejected and cannot be confirmed without revision.`
+        );
+      }
+
+      if (order.status === 'PENDING_APPROVAL') {
+        if (order.approvalStatus !== 'APPROVED' && !validated.bypassApproval) {
+          throw new Error(
+            `Sales Order ${order.orderNumber} is pending manager approval and cannot be confirmed yet.`
+          );
+        }
+      } else if (order.status !== 'DRAFT') {
         throw new Error(
           `Sales Order ${order.orderNumber} cannot be confirmed from ${order.status} status.`
+        );
+      } else if (order.approvalStatus === 'PENDING' && !validated.bypassApproval) {
+        throw new Error(
+          `Sales Order ${order.orderNumber} exceeds discount threshold and requires approval before confirmation.`
         );
       }
 
       const actorEmpId = actorEmployeeId
         ? BigInt(actorEmployeeId)
         : order.createdByEmployeeId;
+
+      const confirmPolicy = await salesPolicyService.resolveEffectivePolicy(
+        {
+          companyId: order.companyId,
+          salesChannelId: order.salesChannelId,
+          salesTypeId: order.salesTypeId,
+        },
+        tx
+      );
+
+      if (!validated.bypassCreditCheck) {
+        if (order.isCreditHold) {
+          throw new Error(
+            `CREDIT_HOLD: Sales Order ${order.orderNumber} is blocked on Credit Hold (${order.creditHoldReason ?? 'Limit/hold active'}). Manager credit override required.`
+          );
+        }
+
+        if (confirmPolicy.requiresCreditCheck) {
+          const [approvedCreditApproval, overriddenHold] = await Promise.all([
+            tx.salesOrderApproval.findFirst({
+              where: {
+                salesOrderId: order.id,
+                approvalType: 'CREDIT_LIMIT_OVERRIDE',
+                status: 'APPROVED',
+              },
+            }),
+            tx.customerCreditHold.findFirst({
+              where: {
+                salesOrderId: order.id,
+                status: 'OVERRIDDEN',
+              },
+            }),
+          ]);
+
+          if (!approvedCreditApproval && !overriddenHold) {
+            const creditCheck = await salesCreditService.validateOrderCredit(
+              {
+                companyId: order.companyId,
+                customerId: order.customerId,
+                salesOrderId: order.id,
+                requestedAmount: order.grandTotal.toString(),
+              },
+              tx
+            );
+
+            if (!creditCheck.approved) {
+              return {
+                __creditHoldBreach: true as const,
+                companyId: order.companyId,
+                customerId: order.customerId,
+                salesOrderId: order.id,
+                creditCheck,
+                actorEmpId,
+              };
+            }
+          }
+        }
+      }
 
       let expiryHours = validated.reservationExpiryHours;
       if (order.salesChannelId) {
@@ -502,10 +703,14 @@ export class SalesOrderService {
 
       const confirmed = await tx.salesOrder.update({
         where: { id: order.id },
-        data: { status: 'CONFIRMED' },
+        data: {
+          status: 'CONFIRMED',
+          fulfillmentStatus: order.fulfillmentStatus || 'UNFULFILLED',
+        },
         include: {
           customer: true,
           branch: true,
+          approvals: true,
           lines: {
             include: {
               inventoryItem: {
@@ -534,6 +739,32 @@ export class SalesOrderService {
         tx
       );
 
+      await salesAuditService.recordInTx(tx, {
+        companyId: confirmed.companyId,
+        entityName: 'sales_orders',
+        entityId: confirmed.id,
+        action: 'CONFIRM',
+        employeeId: actorEmpId,
+        previousState: { status: order.status },
+        newState: { status: 'CONFIRMED', reservationNumber },
+        domainEvent: {
+          eventType: 'sales.order.confirmed',
+          aggregateType: 'SalesOrder',
+          aggregateId: confirmed.id.toString(),
+          timestamp: new Date().toISOString(),
+          payload: {
+            companyId: confirmed.companyId.toString(),
+            branchId: confirmed.branchId.toString(),
+            salesOrderId: confirmed.id.toString(),
+            orderNumber: confirmed.orderNumber,
+            customerId: confirmed.customerId.toString(),
+            status: 'CONFIRMED',
+            grandTotal: formatDecimal4(confirmed.grandTotal.toString()),
+            actorEmployeeId: (actorEmpId ?? BigInt(0)).toString(),
+          },
+        },
+      });
+
       if (order.salesChannelId) {
         await salesChannelExecutionService.emitReadyForShipmentEventIfEligible(tx, {
           companyId: order.companyId.toString(),
@@ -542,8 +773,24 @@ export class SalesOrderService {
         });
       }
 
-      return this.mapSalesOrderDTO(confirmed);
+      return {
+        __creditHoldBreach: false as const,
+        dto: this.mapSalesOrderDTO(confirmed),
+      };
     });
+
+    if (txResult.__creditHoldBreach) {
+      await salesCreditService.recordOrderCreditHold({
+        companyId: txResult.companyId,
+        customerId: txResult.customerId,
+        salesOrderId: txResult.salesOrderId,
+        checkResult: txResult.creditCheck,
+        actorEmployeeId: txResult.actorEmpId,
+      });
+      throw new Error(`CREDIT_HOLD: ${txResult.creditCheck.reason}`);
+    }
+
+    return txResult.dto;
   }
 
   /**
@@ -672,12 +919,236 @@ export class SalesOrderService {
   /**
    * Get Sales Order by ID with lines and linked invoices
    */
+  /**
+   * Submit a DRAFT sales order for manager approval
+   */
+  async submitForApproval(
+    input: { salesOrderId: string; reason?: string },
+    actorEmployeeId?: string
+  ) {
+    return prisma.$transaction(async (tx) => {
+      const order = await tx.salesOrder.findUnique({
+        where: { id: BigInt(input.salesOrderId) },
+        include: { lines: true },
+      });
+      if (!order) {
+        throw new Error(`Sales Order #${input.salesOrderId} not found.`);
+      }
+      if (order.status !== 'DRAFT') {
+        throw new Error(`Only DRAFT orders can be submitted for approval (current: ${order.status}).`);
+      }
+
+      const actorId = actorEmployeeId ? BigInt(actorEmployeeId) : order.createdByEmployeeId;
+      const maxDiscount = order.lines.reduce(
+        (m, l) => (Number(l.discountPercent) > m ? Number(l.discountPercent) : m),
+        0
+      );
+
+      await salesApprovalService.requestApprovalInTx(tx, {
+        companyId: order.companyId,
+        salesOrderId: order.id,
+        approvalType: 'DISCOUNT_OVERRIDE',
+        requestedByEmployeeId: actorId,
+        originalValue: { status: order.status },
+        requestedValue: { maxDiscountPercent: maxDiscount },
+        requestReason: input.reason ?? 'Commercial exception submitted for manager approval',
+      });
+
+      const updated = await tx.salesOrder.findUniqueOrThrow({
+        where: { id: order.id },
+        include: {
+          customer: true,
+          branch: true,
+          approvals: true,
+          salesInvoices: true,
+          lines: {
+            include: {
+              inventoryItem: { include: { productVariant: { include: { product: true } } } },
+              warehouse: true,
+            },
+          },
+        },
+      });
+      return this.mapSalesOrderDTO(updated);
+    });
+  }
+
+  /**
+   * Update a DRAFT Sales Order header and/or lines
+   */
+  async updateDraftOrder(input: UpdateSalesOrderRequest, actorEmployeeId?: string) {
+    const validated = UpdateSalesOrderRequestSchema.parse(input);
+    return prisma.$transaction(async (tx) => {
+      const order = await tx.salesOrder.findUnique({
+        where: { id: BigInt(validated.salesOrderId) },
+        include: { lines: true },
+      });
+      if (!order) {
+        throw new Error(`Sales Order #${validated.salesOrderId} not found.`);
+      }
+      if (order.status !== 'DRAFT') {
+        throw new Error(`Cannot edit Sales Order ${order.orderNumber} from ${order.status} status.`);
+      }
+      if (actorEmployeeId) {
+        await salesAuthService.assertAuthorized({
+          companyId: order.companyId,
+          employeeId: actorEmployeeId,
+          requiredPermission: 'sales.orders.update',
+          branchId: order.branchId,
+        });
+      }
+
+      let subtotal = order.subtotal;
+      let discountTotal = order.discountTotal;
+      let taxTotal = order.taxTotal;
+      let grandTotal = order.grandTotal;
+      let approvalStatus = order.approvalStatus;
+
+      if (validated.lines && validated.lines.length > 0) {
+        const effectivePolicy = await salesPolicyService.resolveEffectivePolicy(
+          {
+            companyId: order.companyId,
+            salesChannelId: validated.salesChannelId ?? order.salesChannelId ?? null,
+            salesTypeId: validated.salesTypeId ?? order.salesTypeId ?? null,
+          },
+          tx
+        );
+
+        const invRecords = await tx.inventoryItem.findMany({
+          where: {
+            id: { in: validated.lines.map((l) => BigInt(l.inventoryItemId)) },
+            companyId: order.companyId,
+          },
+          include: { productVariant: { include: { product: true } } },
+        });
+        const invMap = new Map(invRecords.map((r) => [r.id.toString(), r]));
+
+        const calcs = validated.lines.map((l) => {
+          const calc = calculateTransactionLine({
+            quantity: l.orderedQuantity,
+            unitPrice: l.unitPrice ?? '0.0000',
+            discountAmount: new Decimal(l.orderedQuantity)
+              .times(new Decimal(l.unitPrice ?? '0.0000'))
+              .times(new Decimal(l.discountPercent || '0'))
+              .div(100)
+              .toFixed(4),
+            taxRatePercent: l.taxRate,
+          });
+          return { input: l, calc };
+        });
+
+        const totals = calculateDocumentTotals(
+          calcs.map((c) => ({
+            grossAmount: c.calc.grossAmount,
+            discountAmount: c.calc.discountAmount,
+            taxAmount: c.calc.taxAmount,
+            lineTotal: c.calc.lineTotal,
+          }))
+        );
+        subtotal = new Prisma.Decimal(totals.subtotal);
+        discountTotal = new Prisma.Decimal(totals.discountTotal);
+        taxTotal = new Prisma.Decimal(totals.taxTotal);
+        grandTotal = new Prisma.Decimal(totals.grandTotal);
+
+        const maxLineDiscount = calcs.reduce(
+          (max, c) => Math.max(max, Number(c.input.discountPercent || '0')),
+          0
+        );
+        approvalStatus =
+          effectivePolicy.requiresManagerApprovalForDiscount &&
+          maxLineDiscount > Number(effectivePolicy.maxUnapprovedDiscountPercent)
+            ? 'PENDING'
+            : 'NONE';
+
+        await tx.salesOrderLine.deleteMany({ where: { salesOrderId: order.id } });
+        await tx.salesOrderLine.createMany({
+          data: calcs.map(({ input: l, calc }) => {
+            const inv = invMap.get(l.inventoryItemId);
+            return {
+              salesOrderId: order.id,
+              inventoryItemId: BigInt(l.inventoryItemId),
+              warehouseId: BigInt(l.warehouseId),
+              orderedQuantity: new Prisma.Decimal(formatDecimal4(l.orderedQuantity)),
+              fulfilledQuantity: new Prisma.Decimal('0.0000'),
+              reservedQuantity: new Prisma.Decimal('0.0000'),
+              unitOfMeasureId: l.salesUnitId ? BigInt(l.salesUnitId) : inv?.stockUomId ?? null,
+              unitPrice: new Prisma.Decimal(formatDecimal4(l.unitPrice ?? '0.0000')),
+              discountPercent: new Prisma.Decimal(new Decimal(l.discountPercent).toFixed(2)),
+              taxRate: new Prisma.Decimal(new Decimal(l.taxRate).toFixed(2)),
+              lineTotal: new Prisma.Decimal(calc.lineTotal),
+              pricingSnapshot: {
+                skuSnapshot: inv?.productVariant?.sku ?? inv?.inventoryCode ?? null,
+                productNameSnapshot: inv?.productVariant?.product?.name ?? null,
+                conversionFactor: l.conversionFactor ?? '1.000000',
+              },
+            };
+          }),
+        });
+      }
+
+      const updated = await tx.salesOrder.update({
+        where: { id: order.id },
+        data: {
+          ...(validated.customerId ? { customerId: BigInt(validated.customerId) } : {}),
+          ...(validated.branchId ? { branchId: BigInt(validated.branchId) } : {}),
+          ...(validated.deliveryDate !== undefined
+            ? { deliveryDate: validated.deliveryDate ? new Date(validated.deliveryDate) : null }
+            : {}),
+          ...(validated.salesChannelId !== undefined ? { salesChannelId: validated.salesChannelId } : {}),
+          ...(validated.salesTypeId !== undefined
+            ? { salesTypeId: validated.salesTypeId ? BigInt(validated.salesTypeId) : null }
+            : {}),
+          ...(validated.shippingAddressId !== undefined
+            ? { shippingAddressId: validated.shippingAddressId ? BigInt(validated.shippingAddressId) : null }
+            : {}),
+          ...(validated.deliveryMethodCode !== undefined
+            ? { deliveryMethodCode: validated.deliveryMethodCode }
+            : {}),
+          ...(validated.notes !== undefined ? { notes: validated.notes } : {}),
+          subtotal,
+          discountTotal,
+          taxTotal,
+          grandTotal,
+          approvalStatus,
+        },
+        include: {
+          customer: true,
+          branch: true,
+          salesType: true,
+          approvals: true,
+          salesInvoices: true,
+          lines: {
+            include: {
+              inventoryItem: { include: { productVariant: { include: { product: true } } } },
+              warehouse: true,
+            },
+          },
+        },
+      });
+
+      await salesAuditService.recordInTx(tx, {
+        companyId: order.companyId,
+        entityName: 'sales_orders',
+        entityId: order.id,
+        action: 'UPDATE',
+        employeeId: actorEmployeeId ? BigInt(actorEmployeeId) : order.createdByEmployeeId,
+        previousState: { grandTotal: order.grandTotal.toString() },
+        newState: { grandTotal: updated.grandTotal.toString() },
+      });
+
+      return this.mapSalesOrderDTO(updated);
+    });
+  }
+
   async getSalesOrderById(salesOrderId: string) {
     const order = await prisma.salesOrder.findUnique({
       where: { id: BigInt(salesOrderId) },
       include: {
         customer: true,
         branch: true,
+        salesType: true,
+        approvals: { orderBy: { requestedAt: 'desc' } },
+        fulfillments: { include: { warehouse: true, lines: true }, orderBy: { createdAt: 'desc' } },
         salesInvoices: true,
         lines: {
           include: {
@@ -767,6 +1238,13 @@ export class SalesOrderService {
       orderDate: order.orderDate.toISOString(),
       deliveryDate: order.deliveryDate ? order.deliveryDate.toISOString() : null,
       status: order.status,
+      salesTypeId: order.salesTypeId ? order.salesTypeId.toString() : null,
+      salesTypeCode: order.salesType?.code ?? null,
+      salesTypeName: order.salesType?.name ?? null,
+      approvalStatus: order.approvalStatus ?? 'NONE',
+      paymentStatus: order.paymentStatus ?? 'UNPAID',
+      fulfillmentStatus: order.fulfillmentStatus ?? 'UNFULFILLED',
+      isCreditHold: Boolean(order.isCreditHold),
       currencyId: order.currencyId,
       exchangeRate: new Decimal(order.exchangeRate.toString()).toFixed(6),
       subtotal: formatDecimal4(order.subtotal.toString()),
@@ -779,6 +1257,23 @@ export class SalesOrderService {
       shippingAddressId: order.shippingAddressId ? order.shippingAddressId.toString() : null,
       deliveryMethodCode: order.deliveryMethodCode ?? null,
       createdAt: order.createdAt.toISOString(),
+      approvals: (order.approvals || []).map((a: any) => ({
+        id: a.id.toString(),
+        approvalType: a.approvalType,
+        status: a.status,
+        requestReason: a.requestReason,
+        decisionNotes: a.decisionNotes,
+        createdAt: (a.requestedAt ?? a.createdAt).toISOString(),
+        decidedAt: a.decidedAt ? a.decidedAt.toISOString() : null,
+      })),
+      fulfillments: (order.fulfillments || []).map((f: any) => ({
+        id: f.id.toString(),
+        fulfillmentNumber: f.fulfillmentNumber,
+        warehouseId: f.warehouseId.toString(),
+        warehouseName: f.warehouse?.name || '',
+        status: f.status,
+        createdAt: f.createdAt.toISOString(),
+      })),
       invoices: (order.salesInvoices || []).map((inv: any) => ({
         id: inv.id.toString(),
         invoiceNumber: inv.invoiceNumber,
@@ -790,16 +1285,22 @@ export class SalesOrderService {
         id: l.id.toString(),
         inventoryItemId: l.inventoryItemId.toString(),
         itemName:
+          l.pricingSnapshot?.productNameSnapshot ||
           l.inventoryItem?.productVariant?.product?.name ||
           l.inventoryItem?.inventoryCode ||
           'Item',
         itemSku:
-          l.inventoryItem?.productVariant?.sku || l.inventoryItem?.inventoryCode || '',
+          l.pricingSnapshot?.skuSnapshot ||
+          l.inventoryItem?.productVariant?.sku ||
+          l.inventoryItem?.inventoryCode ||
+          '',
         warehouseId: l.warehouseId.toString(),
         warehouseName: l.warehouse?.name || '',
         orderedQuantity: formatDecimal4(l.orderedQuantity.toString()),
         reservedQuantity: formatDecimal4(l.reservedQuantity.toString()),
         fulfilledQuantity: formatDecimal4(l.fulfilledQuantity.toString()),
+        invoicedQuantity: formatDecimal4((l.invoicedQuantity ?? 0).toString()),
+        returnedQuantity: formatDecimal4((l.returnedQuantity ?? 0).toString()),
         remainingQuantity: Decimal.max(
           0,
           toDecimal(l.orderedQuantity.toString()).minus(

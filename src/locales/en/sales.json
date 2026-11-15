@@ -1,0 +1,57 @@
+{
+  "title": "Sales Management",
+  "subtitle": "Manage commercial orders, warehouse fulfillments, invoices, and customer credit.",
+  "nav": {
+    "dashboard": "Sales Dashboard",
+    "orders": "Sales Orders",
+    "fulfillment": "Fulfillment",
+    "invoices": "Invoices",
+    "credit": "Credit Control",
+    "reports": "Sales Reports",
+    "settings": "Sales Policies"
+  },
+  "statuses": {
+    "DRAFT": "Draft",
+    "PENDING_APPROVAL": "Pending Approval",
+    "CONFIRMED": "Confirmed",
+    "PROCESSING": "Processing",
+    "PARTIALLY_FULFILLED": "Partially Fulfilled",
+    "FULFILLED": "Fulfilled",
+    "COMPLETED": "Completed",
+    "CANCELLED": "Cancelled",
+    "UNPAID": "Unpaid",
+    "PARTIALLY_PAID": "Partially Paid",
+    "PAID": "Paid",
+    "REFUNDED": "Refunded",
+    "PENDING": "Pending",
+    "PICKING": "Picking",
+    "PACKED": "Packed",
+    "DISPATCHED": "Dispatched",
+    "DELIVERED": "Delivered"
+  },
+  "actions": {
+    "createOrder": "Create Sales Order",
+    "confirmOrder": "Confirm Order",
+    "cancelOrder": "Cancel Order",
+    "createFulfillment": "Create Fulfillment",
+    "markPicked": "Confirm Picking",
+    "markPacked": "Verify Packing",
+    "dispatchGoods": "Dispatch Goods Issue",
+    "createInvoice": "Create Invoice",
+    "issueInvoice": "Issue Invoice",
+    "voidInvoice": "Void Invoice",
+    "allocatePayment": "Allocate Payment",
+    "overrideCredit": "Override Credit Hold",
+    "placeCreditHold": "Place Credit Hold",
+    "releaseCreditHold": "Release Credit Hold"
+  },
+  "credit": {
+    "limit": "Credit Limit",
+    "exposure": "Current Exposure",
+    "available": "Available Credit",
+    "openInvoices": "Open Invoices",
+    "committedOrders": "Committed Uninvoiced Orders",
+    "holdActive": "Credit Hold Active",
+    "termsDays": "Payment Terms (Days)"
+  }
+}

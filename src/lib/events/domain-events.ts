@@ -184,6 +184,15 @@ export type AppDomainEvent =
   | (DomainEvent<SalesChannelApprovalPayload> & { eventType: 'sales_channel.approval.requested' })
   | (DomainEvent<SalesChannelApprovalPayload> & { eventType: 'sales_channel.approval.decided' })
   | (DomainEvent<OrderReadyForShipmentPayload> & { eventType: 'sales_channel.order.ready_for_shipment' })
+  | (DomainEvent<SalesOrderEventPayload> & { eventType: 'sales.order.created' })
+  | (DomainEvent<SalesOrderEventPayload> & { eventType: 'sales.order.confirmed' })
+  | (DomainEvent<SalesOrderEventPayload> & { eventType: 'sales.order.cancelled' })
+  | (DomainEvent<SalesOrderEventPayload> & { eventType: 'sales.order.approved' })
+  | (DomainEvent<SalesFulfillmentDispatchedPayload> & { eventType: 'sales.fulfillment.dispatched' })
+  | (DomainEvent<SalesInvoiceEventPayload> & { eventType: 'sales.invoice.issued' })
+  | (DomainEvent<SalesInvoiceEventPayload> & { eventType: 'sales.invoice.voided' })
+  | (DomainEvent<SalesPaymentAllocatedPayload> & { eventType: 'sales.payment.allocated' })
+  | (DomainEvent<SalesCreditLimitExceededPayload> & { eventType: 'sales.credit.limit_exceeded' })
 
 export interface PosTerminalLifecyclePayload {
   companyId: string
@@ -380,3 +389,63 @@ export interface OrderReadyForShipmentPayload {
   triggeredStage: string
   triggeredAt: string
 }
+
+// ============================================================================
+// Feature 016-sales-management Domain Event Payloads
+// ============================================================================
+
+export interface SalesOrderEventPayload {
+  companyId: string
+  branchId: string
+  salesOrderId: string
+  orderNumber: string
+  customerId: string
+  status: string
+  grandTotal: string
+  actorEmployeeId: string
+  reason?: string | null
+}
+
+export interface SalesFulfillmentDispatchedPayload {
+  companyId: string
+  branchId: string
+  warehouseId: string
+  salesOrderId: string
+  fulfillmentId: string
+  fulfillmentNumber: string
+  inventoryTransactionId: string
+  actorEmployeeId: string
+}
+
+export interface SalesInvoiceEventPayload {
+  companyId: string
+  branchId: string
+  salesInvoiceId: string
+  invoiceNumber: string
+  salesOrderId?: string | null
+  customerId?: string | null
+  status: string
+  grandTotal: string
+  actorEmployeeId: string
+}
+
+export interface SalesPaymentAllocatedPayload {
+  companyId: string
+  paymentTransactionId: string
+  salesInvoiceId: string
+  allocatedAmount: string
+  newBalanceAmount: string
+  paymentStatus: string
+  actorEmployeeId: string
+}
+
+export interface SalesCreditLimitExceededPayload {
+  companyId: string
+  customerId: string
+  salesOrderId?: string | null
+  creditLimit: string
+  currentExposure: string
+  requestedAmount: string
+  actorEmployeeId: string
+}
+

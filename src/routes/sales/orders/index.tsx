@@ -1,41 +1,35 @@
 /**
- * Sales Orders List Route
- * Feature: 010-transactions-management (US2: T027)
+ * Sales Orders List Route (/sales/orders)
+ * Feature: 016-sales-management (T027)
  */
 
-import React, { useState } from 'react';
+import React from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { ShoppingBag, Search, RefreshCw, Eye } from 'lucide-react';
+import { ShoppingBag, Search, RefreshCw, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { listSalesOrdersServerFn } from '@/modules/sales/api/sales-orders.api';
+import { useSalesOrdersStore } from '@/modules/sales/stores/sales-orders.store';
+import { SalesOrdersTable } from '@/modules/sales/components/orders/SalesOrdersTable';
 
 export const Route = createFileRoute('/sales/orders/')({
   component: SalesOrdersListPage,
 });
 
 function SalesOrdersListPage() {
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('');
+  const { filters, setFilters } = useSalesOrdersStore();
 
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ['sales-orders', { search, status }],
+    queryKey: ['sales-orders', filters],
     queryFn: () =>
       listSalesOrdersServerFn({
         data: {
-          search: search || undefined,
-          status: status || undefined,
+          search: filters.search || undefined,
+          status: filters.status || undefined,
+          page: filters.page,
+          pageSize: filters.pageSize,
         },
       }),
   });
@@ -48,17 +42,25 @@ function SalesOrdersListPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
             <ShoppingBag className="w-6 h-6 text-primary" />
-            Internal B2B Sales Orders
+            Commercial Sales Orders
           </h1>
           <p className="text-sm text-muted-foreground">
-            Manage multi-warehouse sales quotations, soft stock reservations, and split fulfillments.
+            Manage commercial orders, manager approvals, inventory reservations, and multi-warehouse fulfillments.
           </p>
         </div>
 
-        <Button variant="outline" size="sm" onClick={() => refetch()}>
-          <RefreshCw className="w-4 h-4 mr-2" />
-          Refresh
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => refetch()}>
+            <RefreshCw className="w-4 h-4 mr-2" />
+            Refresh
+          </Button>
+          <Button size="sm" asChild>
+            <Link to="/sales/orders/create">
+              <Plus className="w-4 h-4 mr-2" />
+              New Sales Order
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <Card>
@@ -67,85 +69,30 @@ function SalesOrdersListPage() {
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search by order number or customer name..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              value={filters.search}
+              onChange={(e) => setFilters({ search: e.target.value })}
               className="pl-9"
             />
           </div>
           <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
+            value={filters.status}
+            onChange={(e) => setFilters({ status: e.target.value })}
             className="h-9 rounded-md border bg-background px-3 text-xs"
           >
             <option value="">All Statuses</option>
-            <option value="DRAFT">Draft</option>
-            <option value="CONFIRMED">Confirmed (Reserved)</option>
-            <option value="PARTIALLY_FULFILLED">Partially Fulfilled</option>
-            <option value="FULFILLED">Fulfilled</option>
-            <option value="CANCELLED">Cancelled</option>
+            <option value="DRAFT">DRAFT</option>
+            <option value="PENDING_APPROVAL">PENDING_APPROVAL</option>
+            <option value="CONFIRMED">CONFIRMED</option>
+            <option value="PROCESSING">PROCESSING</option>
+            <option value="PARTIALLY_FULFILLED">PARTIALLY_FULFILLED</option>
+            <option value="FULFILLED">FULFILLED</option>
+            <option value="COMPLETED">COMPLETED</option>
+            <option value="CANCELLED">CANCELLED</option>
           </select>
         </CardContent>
       </Card>
 
-      <Card>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Order #</TableHead>
-                <TableHead>Customer</TableHead>
-                <TableHead>Branch</TableHead>
-                <TableHead>Order Date</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Grand Total</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                    Loading sales orders...
-                  </TableCell>
-                </TableRow>
-              ) : orders.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                    No sales orders found.
-                  </TableCell>
-                </TableRow>
-              ) : (
-                orders.map((order: any) => (
-                  <TableRow key={order.id}>
-                    <TableCell className="font-mono font-medium">{order.orderNumber}</TableCell>
-                    <TableCell>{order.customerName}</TableCell>
-                    <TableCell>{order.branchName}</TableCell>
-                    <TableCell>{new Date(order.orderDate).toLocaleDateString()}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline">{order.status}</Badge>
-                    </TableCell>
-                    <TableCell className="text-right font-semibold">
-                      ${Number(order.grandTotal).toFixed(2)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Link
-                        to="/sales/orders/$orderId"
-                        params={{ orderId: order.id }}
-                      >
-                        <Button variant="ghost" size="sm">
-                          <Eye className="w-4 h-4 mr-1" />
-                          View
-                        </Button>
-                      </Link>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+      <SalesOrdersTable orders={orders} isLoading={isLoading} />
     </div>
   );
 }
-

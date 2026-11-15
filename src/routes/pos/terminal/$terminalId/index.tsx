@@ -1,0 +1,142 @@
+/**
+ * POS Terminal Checkout Route (/pos/terminal/$terminalId)
+ * Feature: 016-sales-management (T032)
+ */
+
+import React, { useState } from 'react';
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { Monitor, ArrowLeft, CreditCard } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import {
+  executePOSCheckoutServerFn,
+  listPOSTerminalsServerFn,
+} from '@/modules/pos/api/pos-checkout.api';
+import { usePOSCartStore } from '@/modules/pos/stores/pos-cart.store';
+import {
+  PosCheckoutModal,
+  type PosCheckoutResultSummary,
+} from '@/modules/pos/components/checkout/PosCheckoutModal';
+
+export const Route = createFileRoute('/pos/terminal/$terminalId/')({
+  component: PosTerminalCheckoutPage,
+});
+
+function PosTerminalCheckoutPage() {
+  const { terminalId } = Route.useParams();
+  const cart = usePOSCartStore();
+  const [completedResult, setCompletedResult] = useState<PosCheckoutResultSummary | null>(null);
+
+  const { data: terminals } = useQuery({
+    queryKey: ['pos-terminals-list'],
+    queryFn: () => listPOSTerminalsServerFn({ data: { onlyActive: true } }),
+  });
+
+  const terminal = (terminals ?? []).find((t: any) => String(t.id) === String(terminalId));
+
+  const checkoutMutation = useMutation({
+    mutationFn: () =>
+      executePOSCheckoutServerFn({
+        data: {
+          posTerminalId: terminalId,
+          posSessionId: cart.posSessionId || '0',
+          customerId: cart.customerId || null,
+          warehouseId: cart.warehouseId || terminal?.defaultWarehouseId || '1',
+          idempotencyKey: `POS-${terminalId}-${Date.now()}`,
+          items: cart.items.map((item) => ({
+            inventoryItemId: item.inventoryItemId,
+            warehouseId: item.warehouseId,
+            quantity: String(item.quantity),
+            unitPrice: String(item.unitPrice),
+            discountPercent: String(item.discountPercent ?? '0'),
+            taxRate: String(item.taxRate ?? '0'),
+          })),
+          payments: [
+            {
+              paymentMethod: 'CASH',
+              amount: String(cart.items.reduce((s, i) => s + Number(i.unitPrice) * Number(i.quantity), 0)),
+            },
+          ],
+        } as any,
+      }),
+    onSuccess: (res: any) => {
+      setCompletedResult(res);
+      cart.clearCart();
+    },
+  });
+
+  return (
+    <div className="p-6 max-w-5xl mx-auto space-y-6">
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="sm" asChild>
+            <Link to="/pos">
+              <ArrowLeft className="w-4 h-4 mr-1" />
+              POS Terminals
+            </Link>
+          </Button>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+              <Monitor className="w-6 h-6 text-primary" />
+              {terminal?.name || `Terminal #${terminalId}`}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Counter checkout & immediate Goods Issue settlement
+            </p>
+          </div>
+        </div>
+        <Badge variant="outline">{terminal?.code || terminalId}</Badge>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Active Cart ({cart.items.length} items)</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {cart.items.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Cart is currently empty. Add items from the main POS counter workspace.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {cart.items.map((item, idx) => (
+                <div
+                  key={`${item.inventoryItemId}-${idx}`}
+                  className="flex items-center justify-between p-2 rounded border text-sm"
+                >
+                  <div>
+                    <div className="font-medium">{item.name}</div>
+                    <div className="text-xs text-muted-foreground">
+                      Qty: {item.quantity} x {item.unitPrice}
+                    </div>
+                  </div>
+                  <div className="font-mono font-medium">
+                    {(Number(item.quantity) * Number(item.unitPrice)).toFixed(2)}
+                  </div>
+                </div>
+              ))}
+              <div className="flex justify-end pt-2">
+                <Button
+                  onClick={() => checkoutMutation.mutate()}
+                  disabled={checkoutMutation.isPending}
+                >
+                  <CreditCard className="w-4 h-4 mr-2" />
+                  Complete POS Checkout
+                </Button>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <PosCheckoutModal
+        open={Boolean(completedResult)}
+        result={completedResult}
+        onClose={() => setCompletedResult(null)}
+        onPrintReceipt={() => window.print()}
+      />
+    </div>
+  );
+}

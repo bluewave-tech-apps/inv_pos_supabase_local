@@ -7,6 +7,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { getTenantContext } from '@/modules/products/api/tenant-context.server';
 import { posSalesService } from '../services/pos-sales.service';
+import { posCheckoutService } from '../services/pos-checkout.service';
 import { posTerminalService } from '../services/pos-terminal.service';
 import { posAuthorizationService } from '../services/pos-authorization.service';
 import { customerService } from '@/modules/sales/services/customer.service';
@@ -22,7 +23,7 @@ export const executePOSCheckoutServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => POSCheckoutRequestSchema.parse(data))
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
-    return await posSalesService.executeCheckout(
+    return await posCheckoutService.checkout(
       {
         ...data,
         companyId: data.companyId || ctx.companyId.toString(),

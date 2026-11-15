@@ -21,9 +21,17 @@ import {
 } from '@/modules/transactions/utils/currency-math';
 import {
   FulfillSalesOrderRequestSchema,
+  CreateFulfillmentRequestSchema,
+  UpdatePickingProgressSchema,
+  VerifyPackingRequestSchema,
   type FulfillSalesOrderRequest,
+  type CreateFulfillmentRequest,
+  type UpdatePickingProgressRequest,
+  type VerifyPackingRequest,
 } from '../schemas/sales.schema';
 import { salesChannelExecutionService } from '@/modules/sales-channels/services/sales-channel-execution.service';
+import { salesAuthService } from './sales-auth.service';
+import { salesAuditService } from './sales-audit.service';
 
 export class SalesFulfillmentService {
   /**
@@ -238,7 +246,6 @@ export class SalesFulfillmentService {
             currencyId: order.currencyId,
             exchangeRate: order.exchangeRate.toString(),
             salesOrderId: order.id.toString(),
-            salesChannel: order.salesChannel,
             salesChannelId: order.salesChannelId ?? null,
             items: invoiceLineInputs,
             notes: `Fulfillment of Sales Order ${order.orderNumber}`,
@@ -252,7 +259,7 @@ export class SalesFulfillmentService {
           await salesChannelExecutionService.emitReadyForShipmentEventIfEligible(tx, {
             companyId: order.companyId.toString(),
             salesOrderId: order.id.toString(),
-            triggerStage: 'ON_FULFILLMENT_CREATED',
+            triggerStage: 'MANUAL',
           });
         }
 
@@ -285,6 +292,457 @@ export class SalesFulfillmentService {
         timeout: 30000,
       }
     );
+  }
+
+  /**
+   * Create a staged warehouse fulfillment batch (T034)
+   */
+  async createFulfillment(input: CreateFulfillmentRequest, actorEmployeeId?: string) {
+    const validated = CreateFulfillmentRequestSchema.parse(input);
+    const salesOrderId = BigInt(validated.salesOrderId);
+    const warehouseId = BigInt(validated.warehouseId);
+
+    return prisma.$transaction(async (tx) => {
+      const order = await tx.salesOrder.findUnique({
+        where: { id: salesOrderId },
+        include: {
+          lines: true,
+          fulfillments: {
+            where: { status: { not: 'CANCELLED' } },
+            include: { lines: true },
+          },
+        },
+      });
+      if (!order) {
+        throw new Error(`Sales Order #${validated.salesOrderId} not found.`);
+      }
+      if (
+        order.status !== 'CONFIRMED' &&
+        order.status !== 'PROCESSING' &&
+        order.status !== 'PARTIALLY_FULFILLED'
+      ) {
+        throw new Error(`Cannot create fulfillment for order in ${order.status} status.`);
+      }
+
+      if (actorEmployeeId) {
+        await salesAuthService.assertAuthorized({
+          companyId: order.companyId,
+          employeeId: actorEmployeeId,
+          requiredPermission: 'sales.fulfillment.create',
+          branchId: order.branchId,
+          warehouseId,
+        });
+      }
+
+      const linesToCreate: Array<{
+        salesOrderLineId: bigint;
+        inventoryItemId: bigint;
+        requestedQuantity: Prisma.Decimal;
+        unitOfMeasureId: bigint;
+      }> = [];
+
+      for (const reqLine of validated.lines) {
+        const orderLine = order.lines.find((l) => l.id.toString() === reqLine.salesOrderLineId);
+        if (!orderLine) {
+          throw new Error(`Order line #${reqLine.salesOrderLineId} not found on order ${order.orderNumber}.`);
+        }
+
+        const requestedQty = toDecimal(reqLine.requestedQuantity);
+        if (requestedQty.lte(0)) {
+          throw new Error('Requested fulfillment quantity must be positive.');
+        }
+
+        // Sum requested quantities from existing active (not yet dispatched/cancelled) fulfillments + already fulfilled
+        const pendingAllocated = order.fulfillments
+          .filter((f) => f.status !== 'DISPATCHED' && f.status !== 'DELIVERED')
+          .flatMap((f) => f.lines)
+          .filter((fl) => fl.salesOrderLineId === orderLine.id)
+          .reduce((acc, fl) => acc.plus(toDecimal(fl.requestedQuantity.toString())), new Decimal(0));
+
+        const alreadyFulfilled = toDecimal(orderLine.fulfilledQuantity.toString());
+        const remainingAllocatable = toDecimal(orderLine.orderedQuantity.toString())
+          .minus(alreadyFulfilled)
+          .minus(pendingAllocated);
+
+        if (requestedQty.gt(remainingAllocatable)) {
+          throw new Error(
+            `Requested quantity (${requestedQty.toFixed(4)}) exceeds remaining allocatable quantity (${remainingAllocatable.toFixed(4)}) on line #${reqLine.salesOrderLineId}.`
+          );
+        }
+
+        const invItem = await tx.inventoryItem.findUniqueOrThrow({
+          where: { id: orderLine.inventoryItemId },
+          select: { stockUomId: true },
+        });
+
+        linesToCreate.push({
+          salesOrderLineId: orderLine.id,
+          inventoryItemId: orderLine.inventoryItemId,
+          requestedQuantity: new Prisma.Decimal(requestedQty.toFixed(4)),
+          unitOfMeasureId: orderLine.unitOfMeasureId ?? invItem.stockUomId,
+        });
+      }
+
+      const seqCount = (await tx.salesFulfillment.count({ where: { salesOrderId } })) + 1;
+      const fulfillmentNumber = `FUL-${order.orderNumber}-${String(seqCount).padStart(2, '0')}`;
+
+      const fulfillment = await tx.salesFulfillment.create({
+        data: {
+          companyId: order.companyId,
+          branchId: order.branchId,
+          warehouseId,
+          salesOrderId: order.id,
+          fulfillmentNumber,
+          status: 'PENDING',
+          carrierCode: validated.carrierCode ?? null,
+          trackingNumber: validated.trackingNumber ?? null,
+          deliveryContactName: validated.deliveryContactName ?? null,
+          deliveryPhone: validated.deliveryPhone ?? null,
+          shippingAddressId: validated.shippingAddressId ? BigInt(validated.shippingAddressId) : null,
+          notes: validated.notes ?? null,
+          lines: {
+            create: linesToCreate,
+          },
+        },
+        include: {
+          warehouse: true,
+          salesOrder: { include: { customer: true } },
+          lines: {
+            include: {
+              inventoryItem: { include: { productVariant: { include: { product: true } } } },
+              batches: true,
+              serials: true,
+            },
+          },
+        },
+      });
+
+      if (order.status === 'CONFIRMED') {
+        await tx.salesOrder.update({
+          where: { id: order.id },
+          data: { status: 'PROCESSING' },
+        });
+      }
+
+      await salesAuditService.recordInTx(tx, {
+        companyId: order.companyId,
+        entityName: 'sales_fulfillments',
+        entityId: fulfillment.id,
+        action: 'CREATE',
+        employeeId: actorEmployeeId ? BigInt(actorEmployeeId) : order.createdByEmployeeId,
+        newState: {
+          fulfillmentNumber,
+          warehouseId: warehouseId.toString(),
+          linesCount: linesToCreate.length,
+        },
+      });
+
+      return this.mapFulfillmentDTO(fulfillment);
+    });
+  }
+
+  /**
+   * Update picking progress & optional batch/serial tracking (T035)
+   */
+  async updatePicking(input: UpdatePickingProgressRequest, actorEmployeeId?: string) {
+    const validated = UpdatePickingProgressSchema.parse(input);
+    const fulfillmentId = BigInt(validated.fulfillmentId);
+
+    return prisma.$transaction(async (tx) => {
+      const fulfillment = await tx.salesFulfillment.findUnique({
+        where: { id: fulfillmentId },
+        include: { lines: true },
+      });
+      if (!fulfillment) {
+        throw new Error(`Fulfillment #${validated.fulfillmentId} not found.`);
+      }
+      if (fulfillment.status !== 'PENDING' && fulfillment.status !== 'PICKING') {
+        throw new Error(`Cannot record picking in ${fulfillment.status} status.`);
+      }
+
+      if (actorEmployeeId) {
+        await salesAuthService.assertAuthorized({
+          companyId: fulfillment.companyId,
+          employeeId: actorEmployeeId,
+          requiredPermission: 'sales.fulfillment.pick',
+          branchId: fulfillment.branchId,
+          warehouseId: fulfillment.warehouseId,
+        });
+      }
+
+      for (const reqLine of validated.lines) {
+        const fLine = fulfillment.lines.find((l) => l.id.toString() === reqLine.fulfillmentLineId);
+        if (!fLine) {
+          throw new Error(`Fulfillment line #${reqLine.fulfillmentLineId} not found.`);
+        }
+        const pickedQty = toDecimal(reqLine.pickedQuantity);
+        if (pickedQty.gt(toDecimal(fLine.requestedQuantity.toString()))) {
+          throw new Error(
+            `Picked quantity (${pickedQty.toFixed(4)}) exceeds requested quantity (${fLine.requestedQuantity.toString()}).`
+          );
+        }
+
+        await tx.salesFulfillmentLine.update({
+          where: { id: fLine.id },
+          data: { pickedQuantity: new Prisma.Decimal(pickedQty.toFixed(4)) },
+        });
+
+        if (reqLine.batchId) {
+          await tx.salesFulfillmentBatch.deleteMany({ where: { fulfillmentLineId: fLine.id } });
+          await tx.salesFulfillmentBatch.create({
+            data: {
+              fulfillmentLineId: fLine.id,
+              inventoryBatchId: BigInt(reqLine.batchId),
+              allocatedQuantity: new Prisma.Decimal(pickedQty.toFixed(4)),
+            },
+          });
+        }
+
+        if (reqLine.serialNumbers && reqLine.serialNumbers.length > 0) {
+          await tx.salesFulfillmentSerial.deleteMany({ where: { fulfillmentLineId: fLine.id } });
+          for (const sn of reqLine.serialNumbers) {
+            const serialRec = await tx.inventorySerialNumber.findFirst({
+              where: {
+                companyId: fulfillment.companyId,
+                inventoryItemId: fLine.inventoryItemId,
+                serialNumber: sn,
+              },
+            });
+            if (!serialRec) {
+              throw new Error(`Serial number '${sn}' not found for item #${fLine.inventoryItemId.toString()}.`);
+            }
+            await tx.salesFulfillmentSerial.create({
+              data: {
+                fulfillmentLineId: fLine.id,
+                inventorySerialNumberId: serialRec.id,
+                serialNumber: sn,
+              },
+            });
+          }
+        }
+      }
+
+      const updated = await tx.salesFulfillment.update({
+        where: { id: fulfillmentId },
+        data: {
+          status: 'PICKING',
+          pickedByEmployeeId: actorEmployeeId ? BigInt(actorEmployeeId) : fulfillment.pickedByEmployeeId,
+          pickedAt: new Date(),
+        },
+        include: {
+          warehouse: true,
+          salesOrder: { include: { customer: true } },
+          lines: {
+            include: {
+              inventoryItem: { include: { productVariant: { include: { product: true } } } },
+              batches: true,
+              serials: true,
+            },
+          },
+        },
+      });
+
+      await salesAuditService.recordInTx(tx, {
+        companyId: fulfillment.companyId,
+        entityName: 'sales_fulfillments',
+        entityId: fulfillment.id,
+        action: 'PICK',
+        employeeId: actorEmployeeId ? BigInt(actorEmployeeId) : null,
+        previousState: { status: fulfillment.status },
+        newState: { status: 'PICKING' },
+      });
+
+      return this.mapFulfillmentDTO(updated);
+    });
+  }
+
+  /**
+   * Verify packing quantities (Packed <= Picked) and transition to PACKED (T035)
+   */
+  async verifyPacking(input: VerifyPackingRequest, actorEmployeeId?: string) {
+    const validated = VerifyPackingRequestSchema.parse(input);
+    const fulfillmentId = BigInt(validated.fulfillmentId);
+
+    return prisma.$transaction(async (tx) => {
+      const fulfillment = await tx.salesFulfillment.findUnique({
+        where: { id: fulfillmentId },
+        include: { lines: true },
+      });
+      if (!fulfillment) {
+        throw new Error(`Fulfillment #${validated.fulfillmentId} not found.`);
+      }
+      if (fulfillment.status !== 'PICKING' && fulfillment.status !== 'PACKED') {
+        throw new Error(`Cannot pack fulfillment in ${fulfillment.status} status. Pick items first.`);
+      }
+
+      if (actorEmployeeId) {
+        await salesAuthService.assertAuthorized({
+          companyId: fulfillment.companyId,
+          employeeId: actorEmployeeId,
+          requiredPermission: 'sales.fulfillment.pack',
+          branchId: fulfillment.branchId,
+          warehouseId: fulfillment.warehouseId,
+        });
+      }
+
+      for (const reqLine of validated.lines) {
+        const fLine = fulfillment.lines.find((l) => l.id.toString() === reqLine.fulfillmentLineId);
+        if (!fLine) {
+          throw new Error(`Fulfillment line #${reqLine.fulfillmentLineId} not found.`);
+        }
+        const packedQty = toDecimal(reqLine.packedQuantity);
+        if (packedQty.gt(toDecimal(fLine.pickedQuantity.toString()))) {
+          throw new Error(
+            `Packed quantity (${packedQty.toFixed(4)}) exceeds picked quantity (${fLine.pickedQuantity.toString()}).`
+          );
+        }
+
+        await tx.salesFulfillmentLine.update({
+          where: { id: fLine.id },
+          data: { packedQuantity: new Prisma.Decimal(packedQty.toFixed(4)) },
+        });
+      }
+
+      const updated = await tx.salesFulfillment.update({
+        where: { id: fulfillmentId },
+        data: {
+          status: 'PACKED',
+          packedByEmployeeId: actorEmployeeId ? BigInt(actorEmployeeId) : fulfillment.packedByEmployeeId,
+          packedAt: new Date(),
+        },
+        include: {
+          warehouse: true,
+          salesOrder: { include: { customer: true } },
+          lines: {
+            include: {
+              inventoryItem: { include: { productVariant: { include: { product: true } } } },
+              batches: true,
+              serials: true,
+            },
+          },
+        },
+      });
+
+      await salesAuditService.recordInTx(tx, {
+        companyId: fulfillment.companyId,
+        entityName: 'sales_fulfillments',
+        entityId: fulfillment.id,
+        action: 'PACK',
+        employeeId: actorEmployeeId ? BigInt(actorEmployeeId) : null,
+        previousState: { status: fulfillment.status },
+        newState: { status: 'PACKED' },
+      });
+
+      return this.mapFulfillmentDTO(updated);
+    });
+  }
+
+  async listFulfillments(params: {
+    companyId: string | bigint;
+    warehouseId?: string;
+    status?: string;
+    salesOrderId?: string;
+    page?: number;
+    pageSize?: number;
+  }) {
+    const page = params.page || 1;
+    const pageSize = params.pageSize || 20;
+    const where: Prisma.SalesFulfillmentWhereInput = {
+      companyId: BigInt(params.companyId),
+      ...(params.warehouseId ? { warehouseId: BigInt(params.warehouseId) } : {}),
+      ...(params.status ? { status: params.status } : {}),
+      ...(params.salesOrderId ? { salesOrderId: BigInt(params.salesOrderId) } : {}),
+    };
+
+    const [total, rows] = await Promise.all([
+      prisma.salesFulfillment.count({ where }),
+      prisma.salesFulfillment.findMany({
+        where,
+        include: {
+          warehouse: true,
+          salesOrder: { include: { customer: true } },
+          lines: {
+            include: {
+              inventoryItem: { include: { productVariant: { include: { product: true } } } },
+              batches: true,
+              serials: true,
+            },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+    ]);
+
+    return {
+      total,
+      page,
+      pageSize,
+      items: rows.map((r) => this.mapFulfillmentDTO(r)),
+    };
+  }
+
+  async getFulfillmentById(fulfillmentId: string) {
+    const row = await prisma.salesFulfillment.findUnique({
+      where: { id: BigInt(fulfillmentId) },
+      include: {
+        warehouse: true,
+        salesOrder: { include: { customer: true } },
+        lines: {
+          include: {
+            inventoryItem: { include: { productVariant: { include: { product: true } } } },
+            batches: true,
+            serials: true,
+          },
+        },
+      },
+    });
+    if (!row) {
+      throw new Error(`Fulfillment #${fulfillmentId} not found.`);
+    }
+    return this.mapFulfillmentDTO(row);
+  }
+
+  public mapFulfillmentDTO(f: any) {
+    return {
+      id: f.id.toString(),
+      companyId: f.companyId.toString(),
+      branchId: f.branchId.toString(),
+      warehouseId: f.warehouseId.toString(),
+      warehouseName: f.warehouse?.name || '',
+      salesOrderId: f.salesOrderId.toString(),
+      orderNumber: f.salesOrder?.orderNumber || '',
+      customerName: f.salesOrder?.customer?.name || '',
+      fulfillmentNumber: f.fulfillmentNumber,
+      status: f.status,
+      inventoryTransactionId: f.inventoryTransactionId ? f.inventoryTransactionId.toString() : null,
+      carrierCode: f.carrierCode,
+      trackingNumber: f.trackingNumber,
+      pickedAt: f.pickedAt ? f.pickedAt.toISOString() : null,
+      packedAt: f.packedAt ? f.packedAt.toISOString() : null,
+      dispatchedAt: f.dispatchedAt ? f.dispatchedAt.toISOString() : null,
+      createdAt: f.createdAt.toISOString(),
+      lines: (f.lines || []).map((l: any) => ({
+        id: l.id.toString(),
+        salesOrderLineId: l.salesOrderLineId.toString(),
+        inventoryItemId: l.inventoryItemId.toString(),
+        itemName:
+          l.inventoryItem?.productVariant?.product?.name ||
+          l.inventoryItem?.inventoryCode ||
+          'Item',
+        itemSku: l.inventoryItem?.productVariant?.sku || l.inventoryItem?.inventoryCode || '',
+        requestedQuantity: formatDecimal4(l.requestedQuantity.toString()),
+        pickedQuantity: formatDecimal4(l.pickedQuantity.toString()),
+        packedQuantity: formatDecimal4(l.packedQuantity.toString()),
+        dispatchedQuantity: formatDecimal4(l.dispatchedQuantity.toString()),
+        serials: (l.serials || []).map((s: any) => s.serialNumber),
+        batches: (l.batches || []).map((b: any) => ({
+          batchId: b.inventoryBatchId.toString(),
+          quantity: formatDecimal4(b.allocatedQuantity.toString()),
+        })),
+      })),
+    };
   }
 }
 

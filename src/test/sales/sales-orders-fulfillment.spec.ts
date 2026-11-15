@@ -188,8 +188,8 @@ describe('US2: Internal Sales Orders, Split Warehouse Fulfillment & Invoicing', 
     expect(order.lines.length).toBe(2);
     salesOrderId = order.id;
 
-    const w1Line = order.lines.find((l) => l.warehouseId === warehouseW1Id.toString())!;
-    const cwLine = order.lines.find((l) => l.warehouseId === warehouseCWId.toString())!;
+    const w1Line = order.lines.find((l: { warehouseId: string }) => l.warehouseId === warehouseW1Id.toString())!;
+    const cwLine = order.lines.find((l: { warehouseId: string }) => l.warehouseId === warehouseCWId.toString())!;
     lineW1Id = w1Line.id;
     lineCWId = cwLine.id;
 

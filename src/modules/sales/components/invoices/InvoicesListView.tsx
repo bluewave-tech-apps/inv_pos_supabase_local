@@ -1,0 +1,225 @@
+import React, { useState } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { toast } from 'sonner';
+import {
+  FileText,
+  Search,
+  Eye,
+  Plus,
+  CheckCircle2,
+  FilePlus2,
+} from 'lucide-react';
+import {
+  listSalesInvoicesGovServerFn,
+  issueInvoiceServerFn,
+} from '../../api/sales-invoices.api';
+import { InvoiceCreateModal } from './InvoiceCreateModal';
+
+export const InvoicesListView: React.FC = () => {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [paymentStatus, setPaymentStatus] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['sales-invoices', search, status, paymentStatus],
+    queryFn: () =>
+      listSalesInvoicesGovServerFn({
+        data: {
+          search: search || undefined,
+          status: status || undefined,
+          paymentStatus: paymentStatus || undefined,
+          page: 1,
+          pageSize: 50,
+        },
+      }),
+  });
+
+  const issueMutation = useMutation({
+    mutationFn: (invoiceId: string) => issueInvoiceServerFn({ data: { invoiceId } }),
+    onSuccess: (res) => {
+      toast.success(`Invoice ${res.invoiceNumber} issued.`);
+      queryClient.invalidateQueries({ queryKey: ['sales-invoices'] });
+    },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : 'Failed to issue invoice');
+    },
+  });
+
+  const invoices = data?.items || [];
+
+  return (
+    <div className="p-6 max-w-6xl mx-auto space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+            <FileText className="w-6 h-6 text-primary" />
+            Sales Invoices & Allocations
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Manage split/partial order invoices, legal posting governance, and credit note reversals.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={() => setCreateOpen(true)}>
+            <FilePlus2 className="w-4 h-4 mr-1.5" />
+            Allocate from Order
+          </Button>
+          <Link to="/sales/orders/create">
+            <Button>
+              <Plus className="w-4 h-4 mr-1.5" />
+              New Sales Order
+            </Button>
+          </Link>
+        </div>
+      </div>
+
+      <Card>
+        <CardContent className="p-4 flex flex-col md:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Search by invoice number or customer..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+          <select
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+            className="h-9 rounded-md border bg-background px-3 text-xs"
+          >
+            <option value="">All Lifecycle Statuses</option>
+            <option value="DRAFT">Draft</option>
+            <option value="POSTED">Posted</option>
+            <option value="REVERSED">Reversed</option>
+            <option value="CANCELLED">Cancelled</option>
+          </select>
+          <select
+            value={paymentStatus}
+            onChange={(e) => setPaymentStatus(e.target.value)}
+            className="h-9 rounded-md border bg-background px-3 text-xs"
+          >
+            <option value="">All Payment Statuses</option>
+            <option value="PAID">Paid</option>
+            <option value="PARTIALLY_PAID">Partially Paid</option>
+            <option value="UNPAID">Unpaid</option>
+            <option value="REFUNDED">Refunded</option>
+          </select>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Invoice #</TableHead>
+                <TableHead>Sales Order</TableHead>
+                <TableHead>Customer</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Payment</TableHead>
+                <TableHead className="text-right">Total</TableHead>
+                <TableHead className="text-right">Outstanding</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                    Loading invoices...
+                  </TableCell>
+                </TableRow>
+              ) : invoices.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                    No sales invoices found.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                invoices.map((inv: any) => (
+                  <TableRow key={inv.id}>
+                    <TableCell className="font-mono font-medium">{inv.invoiceNumber}</TableCell>
+                    <TableCell className="font-mono text-xs text-muted-foreground">
+                      {inv.salesOrderNumber || (inv.salesOrderId ? `SO #${inv.salesOrderId}` : '—')}
+                    </TableCell>
+                    <TableCell>{inv.customerName}</TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={
+                          inv.status === 'POSTED'
+                            ? 'default'
+                            : inv.status === 'DRAFT'
+                              ? 'secondary'
+                              : 'outline'
+                        }
+                      >
+                        {inv.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={inv.paymentStatus === 'PAID' ? 'default' : 'outline'}>
+                        {inv.paymentStatus}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right font-mono font-semibold">
+                      ${Number(inv.grandTotal).toFixed(2)}
+                    </TableCell>
+                    <TableCell className="text-right font-mono text-amber-600 font-medium">
+                      ${Number(inv.outstandingAmount).toFixed(2)}
+                    </TableCell>
+                    <TableCell className="text-right space-x-1">
+                      {inv.status === 'DRAFT' && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={issueMutation.isPending}
+                          onClick={() => issueMutation.mutate(inv.id)}
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
+                          Issue
+                        </Button>
+                      )}
+                      <Link to="/sales/invoices/$invoiceId" params={{ invoiceId: inv.id }}>
+                        <Button variant="ghost" size="sm">
+                          <Eye className="w-4 h-4 mr-1" />
+                          View
+                        </Button>
+                      </Link>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <InvoiceCreateModal
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        onCreated={(invoiceId) =>
+          navigate({ to: '/sales/invoices/$invoiceId', params: { invoiceId } })
+        }
+      />
+    </div>
+  );
+};

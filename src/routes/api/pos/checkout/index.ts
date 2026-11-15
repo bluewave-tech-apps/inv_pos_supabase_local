@@ -12,7 +12,7 @@ export const Route = createFileRoute('/api/pos/checkout/')({
           const { requireAuthorizedPosContext } = await import(
             '@/modules/pos/utils/pos-request-guard.server'
           )
-          const { posSalesService } = await import('@/modules/pos/services/pos-sales.service')
+          const { posCheckoutService } = await import('@/modules/pos/services/pos-checkout.service')
 
           const ctx = await requireAuthorizedPosContext({
             requiredPermission: 'pos.sale.create',
@@ -22,7 +22,7 @@ export const Route = createFileRoute('/api/pos/checkout/')({
             requireActiveTerminal: true,
           })
 
-          const result = await posSalesService.executeCheckout(
+          const result = await posCheckoutService.checkout(
             {
               ...parsed,
               companyId: ctx.companyId.toString(),

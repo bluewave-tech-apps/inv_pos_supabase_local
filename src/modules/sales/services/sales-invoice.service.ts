@@ -17,7 +17,9 @@ import {
 } from '@/modules/transactions/utils/currency-math';
 import {
   CreateSalesInvoiceRequestSchema,
+  CreateAllocatedInvoiceRequestSchema,
   type CreateSalesInvoiceRequest,
+  type CreateAllocatedInvoiceRequest,
 } from '../schemas/sales.schema';
 import {
   promotionCalculationService,
@@ -25,6 +27,9 @@ import {
 } from '@/modules/promotions/services/promotion-calculation.service';
 import { promotionApplicationService } from '@/modules/promotions/services/promotion-application.service';
 import { salesChannelExecutionService } from '@/modules/sales-channels/services/sales-channel-execution.service';
+import { salesAuthService } from './sales-auth.service';
+import { salesAuditService } from './sales-audit.service';
+import { salesPolicyService } from './sales-policy.service';
 
 export class SalesInvoiceService {
   /**
@@ -467,6 +472,724 @@ export class SalesInvoiceService {
   }
 
   /**
+   * T041: Create an allocated DRAFT Sales Invoice linked to Sales Order lines
+   * (supporting split/partial invoicing and preserving historical pricing/tax snapshots).
+   * Does NOT deduct inventory (stock deduction happens solely on Goods Issue).
+   */
+  async createAllocatedInvoice(
+    input: CreateAllocatedInvoiceRequest,
+    actorEmployeeId?: string
+  ) {
+    const validated = CreateAllocatedInvoiceRequestSchema.parse(input);
+    const orderIdBigInt = BigInt(validated.salesOrderId);
+
+    // Pre-transaction auth evaluation prevents connection-pool starvation under concurrent $transaction load
+    if (actorEmployeeId) {
+      const orderScope = await prisma.salesOrder.findUnique({
+        where: { id: orderIdBigInt },
+        select: { companyId: true, branchId: true },
+      });
+      if (!orderScope) {
+        throw new Error(`Sales Order #${validated.salesOrderId} not found.`);
+      }
+      await salesAuthService.assertAuthorized({
+        companyId: orderScope.companyId,
+        employeeId: actorEmployeeId,
+        requiredPermission: 'sales.invoices.create',
+        branchId: orderScope.branchId,
+      });
+    }
+
+    return await prisma.$transaction(async (tx) => {
+      // Idempotency check
+      const existing = await tx.salesInvoice.findUnique({
+        where: { idempotencyKey: validated.idempotencyKey },
+        include: {
+          customer: true,
+          branch: true,
+          warehouse: true,
+          salesOrder: true,
+          lines: {
+            include: {
+              inventoryItem: { include: { productVariant: { include: { product: true } } } },
+              warehouse: true,
+            },
+          },
+          allocations: true,
+          paymentAllocations: { include: { paymentTransaction: true } },
+        },
+      });
+      if (existing) {
+        return this.mapSalesInvoiceDTO(existing, true);
+      }
+
+      // Lock order lines to prevent concurrent over-allocation
+      await tx.$queryRaw`
+        SELECT id FROM public.sales_order_lines
+        WHERE sales_order_id = ${orderIdBigInt}
+        FOR UPDATE
+      `;
+
+      const order = await tx.salesOrder.findUnique({
+        where: { id: orderIdBigInt },
+        include: {
+          customer: true,
+          branch: true,
+          lines: {
+            include: {
+              inventoryItem: {
+                include: { productVariant: { include: { product: true } } },
+              },
+            },
+          },
+          salesInvoices: {
+            where: {
+              status: { notIn: ['CANCELLED', 'REVERSED'] },
+            },
+            select: { id: true, invoiceNumber: true, status: true },
+          },
+        },
+      });
+
+      if (!order) {
+        throw new Error(`Sales Order #${validated.salesOrderId} not found.`);
+      }
+
+      if (['DRAFT', 'PENDING_APPROVAL', 'CANCELLED'].includes(order.status)) {
+        throw new Error(
+          `Cannot create invoice for Sales Order ${order.orderNumber} in status ${order.status}. Order must be CONFIRMED or later.`
+        );
+      }
+
+      const policy = await salesPolicyService.resolveEffectivePolicy(
+        {
+          companyId: order.companyId,
+          salesChannelId: order.salesChannelId,
+          salesTypeId: order.salesTypeId,
+        },
+        tx
+      );
+
+      if (!policy.allowMultipleInvoices && order.salesInvoices.length > 0) {
+        throw new Error(
+          `Multiple invoices per order are disabled by policy (${policy.policyName}). Existing invoice: ${order.salesInvoices[0].invoiceNumber}.`
+        );
+      }
+
+      const actorEmpIdBigInt = actorEmployeeId
+        ? BigInt(actorEmployeeId)
+        : order.createdByEmployeeId;
+
+      const orderLineMap = new Map(order.lines.map((l) => [l.id.toString(), l]));
+
+      let subtotalDec = new Decimal(0);
+      let discountTotalDec = new Decimal(0);
+      let promoDiscountTotalDec = new Decimal(0);
+      let manualDiscountTotalDec = new Decimal(0);
+      let taxTotalDec = new Decimal(0);
+      let grandTotalDec = new Decimal(0);
+
+      const preparedLines: Array<{
+        soLine: (typeof order.lines)[number];
+        qtyDec: Decimal;
+        unitPriceDec: Decimal;
+        discountDec: Decimal;
+        promoDiscDec: Decimal;
+        manualDiscDec: Decimal;
+        taxDec: Decimal;
+        lineTotalDec: Decimal;
+        salesFulfillmentId: bigint | null;
+        unitOfMeasureId: bigint;
+      }> = [];
+
+      const invoiceFulfillmentId = validated.salesFulfillmentId
+        ? BigInt(validated.salesFulfillmentId)
+        : null;
+
+      for (const reqLine of validated.lines) {
+        const soLine = orderLineMap.get(reqLine.salesOrderLineId);
+        if (!soLine) {
+          throw new Error(
+            `Sales Order Line #${reqLine.salesOrderLineId} does not belong to Sales Order ${order.orderNumber}.`
+          );
+        }
+
+        const qtyDec = toDecimal(reqLine.quantityToInvoice);
+        if (qtyDec.lte(0)) {
+          throw new Error(`Invoice quantity must be greater than zero for line #${soLine.id}.`);
+        }
+
+        const orderedQtyDec = toDecimal(soLine.orderedQuantity.toString());
+        const invoicedQtyDec = toDecimal(soLine.invoicedQuantity.toString());
+        const remainingToInvoiceDec = orderedQtyDec.minus(invoicedQtyDec);
+
+        if (qtyDec.gt(remainingToInvoiceDec)) {
+          throw new Error(
+            `Over-invoicing prevented on Order Line #${soLine.id}: remaining uninvoiced is ${remainingToInvoiceDec.toFixed(4)}, requested ${qtyDec.toFixed(4)}.`
+          );
+        }
+
+        const unitPriceDec = toDecimal(soLine.unitPrice.toString());
+        const lineGrossDec = qtyDec.mul(unitPriceDec);
+
+        const ratioDec = orderedQtyDec.gt(0)
+          ? qtyDec.div(orderedQtyDec)
+          : new Decimal(1);
+
+        const linePromoTotalDec = toDecimal(soLine.promotionDiscountAmount.toString());
+        const lineManualTotalDec = toDecimal(soLine.manualDiscountAmount.toString());
+        const discountPctDec = toDecimal(soLine.discountPercent.toString());
+
+        let promoDiscDec = linePromoTotalDec.mul(ratioDec);
+        let manualDiscDec = lineManualTotalDec.mul(ratioDec);
+        let discountDec = promoDiscDec.plus(manualDiscDec);
+
+        if (discountDec.eq(0) && discountPctDec.gt(0)) {
+          discountDec = lineGrossDec.mul(discountPctDec).div(100);
+          manualDiscDec = discountDec;
+        }
+
+        const netAfterDiscDec = Decimal.max(0, lineGrossDec.minus(discountDec));
+        const taxRateDec = toDecimal(soLine.taxRate.toString());
+        const taxDec = netAfterDiscDec.mul(taxRateDec).div(100);
+        const lineTotalDec = netAfterDiscDec.plus(taxDec);
+
+        const unitOfMeasureId =
+          soLine.unitOfMeasureId ??
+          soLine.inventoryItem.stockUomId ??
+          soLine.inventoryItem.productVariant.baseUomId ??
+          BigInt(1);
+
+        subtotalDec = subtotalDec.plus(lineGrossDec);
+        discountTotalDec = discountTotalDec.plus(discountDec);
+        promoDiscountTotalDec = promoDiscountTotalDec.plus(promoDiscDec);
+        manualDiscountTotalDec = manualDiscountTotalDec.plus(manualDiscDec);
+        taxTotalDec = taxTotalDec.plus(taxDec);
+        grandTotalDec = grandTotalDec.plus(lineTotalDec);
+
+        preparedLines.push({
+          soLine,
+          qtyDec,
+          unitPriceDec,
+          discountDec,
+          promoDiscDec,
+          manualDiscDec,
+          taxDec,
+          lineTotalDec,
+          salesFulfillmentId: reqLine.salesFulfillmentId
+            ? BigInt(reqLine.salesFulfillmentId)
+            : invoiceFulfillmentId,
+          unitOfMeasureId,
+        });
+      }
+
+      const headerWarehouseId = preparedLines[0].soLine.warehouseId;
+      const invoiceDate = validated.invoiceDate
+        ? new Date(validated.invoiceDate)
+        : new Date();
+      const dueDate = validated.dueDate
+        ? new Date(validated.dueDate)
+        : new Date(
+            invoiceDate.getTime() +
+              (policy.defaultPaymentTermsDays || 0) * 24 * 60 * 60 * 1000
+          );
+
+      const seq = await documentSequenceService.generateDocumentNumber(
+        {
+          companyId: order.companyId.toString(),
+          branchId: order.branchId.toString(),
+          documentType: 'SALES_INVOICE',
+        },
+        tx
+      );
+
+      const createdInvoice = await tx.salesInvoice.create({
+        data: {
+          companyId: order.companyId,
+          branchId: order.branchId,
+          warehouseId: headerWarehouseId,
+          salesOrderId: order.id,
+          salesChannel: order.salesChannel,
+          salesChannelId: order.salesChannelId,
+          customerId: order.customerId,
+          invoiceNumber: seq.documentNumber,
+          invoiceDate,
+          dueDate,
+          status: 'DRAFT',
+          paymentStatus: 'UNPAID',
+          currencyId: order.currencyId,
+          exchangeRate: order.exchangeRate,
+          subtotal: new Prisma.Decimal(subtotalDec.toFixed(4)),
+          discountAmount: new Prisma.Decimal(discountTotalDec.toFixed(4)),
+          promotionDiscountTotal: new Prisma.Decimal(promoDiscountTotalDec.toFixed(4)),
+          couponDiscountTotal: new Prisma.Decimal('0.0000'),
+          manualDiscountTotal: new Prisma.Decimal(manualDiscountTotalDec.toFixed(4)),
+          promotionFallbackUsed: order.promotionFallbackUsed,
+          taxAmount: new Prisma.Decimal(taxTotalDec.toFixed(4)),
+          grandTotal: new Prisma.Decimal(grandTotalDec.toFixed(4)),
+          paidAmount: new Prisma.Decimal('0.0000'),
+          outstandingAmount: new Prisma.Decimal(grandTotalDec.toFixed(4)),
+          idempotencyKey: validated.idempotencyKey,
+          cashierEmployeeId: actorEmpIdBigInt,
+          notes: validated.notes ?? null,
+          lines: {
+            create: preparedLines.map((pl) => ({
+              inventoryItemId: pl.soLine.inventoryItemId,
+              warehouseId: pl.soLine.warehouseId,
+              quantity: new Prisma.Decimal(pl.qtyDec.toFixed(4)),
+              unitOfMeasureId: pl.unitOfMeasureId,
+              unitPrice: new Prisma.Decimal(pl.unitPriceDec.toFixed(4)),
+              unitCostSnapshot: new Prisma.Decimal('0.0000'),
+              discountAmount: new Prisma.Decimal(pl.discountDec.toFixed(4)),
+              taxAmount: new Prisma.Decimal(pl.taxDec.toFixed(4)),
+              lineTotal: new Prisma.Decimal(pl.lineTotalDec.toFixed(4)),
+              returnedQuantity: new Prisma.Decimal('0.0000'),
+              priceListId: pl.soLine.priceListId,
+              priceListVersionId: pl.soLine.priceListVersionId,
+              originalUnitPrice: pl.soLine.originalUnitPrice,
+              pricingSnapshot:
+                pl.soLine.pricingSnapshot === null
+                  ? undefined
+                  : (pl.soLine.pricingSnapshot as Prisma.InputJsonValue),
+              isGiftLine: pl.soLine.isGiftLine,
+              sourcePromotionId: pl.soLine.sourcePromotionId,
+              sourcePromotionVersionId: pl.soLine.sourcePromotionVersionId,
+              promotionDiscountAmount: new Prisma.Decimal(pl.promoDiscDec.toFixed(4)),
+              manualDiscountAmount: new Prisma.Decimal(pl.manualDiscDec.toFixed(4)),
+            })),
+          },
+        },
+        include: {
+          lines: true,
+        },
+      });
+
+      // Link allocations and increment invoicedQuantity on SalesOrderLine
+      for (let i = 0; i < preparedLines.length; i++) {
+        const pl = preparedLines[i];
+        const invLine = createdInvoice.lines[i];
+        await tx.salesInvoiceAllocation.create({
+          data: {
+            companyId: order.companyId,
+            salesInvoiceId: createdInvoice.id,
+            salesInvoiceLineId: invLine.id,
+            salesOrderId: order.id,
+            salesOrderLineId: pl.soLine.id,
+            salesFulfillmentId: pl.salesFulfillmentId,
+            allocatedQuantity: new Prisma.Decimal(pl.qtyDec.toFixed(4)),
+            unitPriceSnapshot: new Prisma.Decimal(pl.unitPriceDec.toFixed(4)),
+            lineTotalSnapshot: new Prisma.Decimal(pl.lineTotalDec.toFixed(4)),
+          },
+        });
+
+        await tx.salesOrderLine.update({
+          where: { id: pl.soLine.id },
+          data: {
+            invoicedQuantity: {
+              increment: new Prisma.Decimal(pl.qtyDec.toFixed(4)),
+            },
+          },
+        });
+      }
+
+      await salesAuditService.recordInTx(tx, {
+        companyId: order.companyId,
+        entityName: 'SalesInvoice',
+        entityId: createdInvoice.id,
+        action: 'CREATE',
+        employeeId: actorEmpIdBigInt,
+        newState: {
+          invoiceNumber: createdInvoice.invoiceNumber,
+          salesOrderId: order.id.toString(),
+          status: 'DRAFT',
+          grandTotal: grandTotalDec.toFixed(4),
+          lineCount: preparedLines.length,
+        },
+      });
+
+      const hydrated = await tx.salesInvoice.findUniqueOrThrow({
+        where: { id: createdInvoice.id },
+        include: {
+          customer: true,
+          branch: true,
+          warehouse: true,
+          salesOrder: true,
+          lines: {
+            include: {
+              inventoryItem: { include: { productVariant: { include: { product: true } } } },
+              warehouse: true,
+            },
+          },
+          allocations: true,
+          paymentAllocations: { include: { paymentTransaction: true } },
+        },
+      });
+
+      return this.mapSalesInvoiceDTO(hydrated, false);
+    }, { maxWait: 10000, timeout: 15000 });
+  }
+
+  /**
+   * T042: Issue / Post a DRAFT Sales Invoice (transition DRAFT -> POSTED)
+   * Enforces idempotency if already POSTED, increments customer AR balance,
+   * sets postedAt, writes SalesAuditLog, and emits `sales.invoice.issued`.
+   */
+  async issueInvoice(invoiceId: string, actorEmployeeId?: string) {
+    return await prisma.$transaction(async (tx) => {
+      const idBigInt = BigInt(invoiceId);
+      await tx.$queryRaw`
+        SELECT id FROM public.sales_invoices WHERE id = ${idBigInt} FOR UPDATE
+      `;
+
+      const existing = await tx.salesInvoice.findUnique({
+        where: { id: idBigInt },
+        include: {
+          customer: true,
+          branch: true,
+          warehouse: true,
+          salesOrder: true,
+          lines: {
+            include: {
+              inventoryItem: { include: { productVariant: { include: { product: true } } } },
+              warehouse: true,
+            },
+          },
+          allocations: true,
+          paymentAllocations: { include: { paymentTransaction: true } },
+        },
+      });
+
+      if (!existing) {
+        throw new Error(`Sales Invoice #${invoiceId} not found.`);
+      }
+
+      if (actorEmployeeId) {
+        await salesAuthService.assertAuthorized({
+          companyId: existing.companyId,
+          employeeId: actorEmployeeId,
+          requiredPermission: 'sales.invoices.issue',
+          branchId: existing.branchId,
+        });
+      }
+
+      if (existing.status === 'POSTED') {
+        return this.mapSalesInvoiceDTO(existing, true);
+      }
+
+      if (existing.status !== 'DRAFT') {
+        throw new Error(
+          `Cannot issue invoice ${existing.invoiceNumber} because status is ${existing.status}. Only DRAFT invoices can be issued.`
+        );
+      }
+
+      const postedAt = new Date();
+      const updated = await tx.salesInvoice.update({
+        where: { id: existing.id },
+        data: {
+          status: 'POSTED',
+          postedAt,
+        },
+        include: {
+          customer: true,
+          branch: true,
+          warehouse: true,
+          salesOrder: true,
+          lines: {
+            include: {
+              inventoryItem: { include: { productVariant: { include: { product: true } } } },
+              warehouse: true,
+            },
+          },
+          allocations: true,
+          paymentAllocations: { include: { paymentTransaction: true } },
+        },
+      });
+
+      if (existing.customerId) {
+        await tx.customer.update({
+          where: { id: existing.customerId },
+          data: {
+            currentBalance: {
+              increment: existing.outstandingAmount,
+            },
+          },
+        });
+      }
+
+      await salesAuditService.recordInTx(tx, {
+        companyId: existing.companyId,
+        entityName: 'SalesInvoice',
+        entityId: existing.id,
+        action: 'ISSUE',
+        employeeId: actorEmployeeId ?? existing.cashierEmployeeId,
+        previousState: { status: existing.status, postedAt: null },
+        newState: { status: 'POSTED', postedAt: postedAt.toISOString() },
+        domainEvent: {
+          eventType: 'sales.invoice.issued',
+          aggregateType: 'SalesInvoice',
+          aggregateId: existing.id.toString(),
+          payload: {
+            companyId: existing.companyId.toString(),
+            branchId: existing.branchId.toString(),
+            salesInvoiceId: existing.id.toString(),
+            invoiceNumber: existing.invoiceNumber,
+            salesOrderId: existing.salesOrderId ? existing.salesOrderId.toString() : null,
+            customerId: existing.customerId ? existing.customerId.toString() : null,
+            status: 'POSTED',
+            grandTotal: formatDecimal4(existing.grandTotal.toString()),
+            actorEmployeeId: String(actorEmployeeId ?? existing.cashierEmployeeId),
+          },
+        },
+      });
+
+      return this.mapSalesInvoiceDTO(updated, false);
+    });
+  }
+
+  /**
+   * T043: Void / Reverse a Sales Invoice without mutating historical financial figures
+   * on a POSTED invoice (enforced by DB trigger `trg_prevent_posted_invoice_mutation`).
+   * For POSTED invoices: creates a Credit Note reversal record, marks original invoice REVERSED,
+   * reverses customer AR balance, releases allocated quantities if un-paid, and emits `sales.invoice.voided`.
+   */
+  async voidInvoice(invoiceId: string, reason: string, actorEmployeeId?: string) {
+    if (!reason || reason.trim().length < 3) {
+      throw new Error('Void reason (minimum 3 characters) is required.');
+    }
+
+    return await prisma.$transaction(async (tx) => {
+      const idBigInt = BigInt(invoiceId);
+      await tx.$queryRaw`
+        SELECT id FROM public.sales_invoices WHERE id = ${idBigInt} FOR UPDATE
+      `;
+
+      const existing = await tx.salesInvoice.findUnique({
+        where: { id: idBigInt },
+        include: {
+          customer: true,
+          branch: true,
+          warehouse: true,
+          salesOrder: true,
+          lines: {
+            include: {
+              inventoryItem: { include: { productVariant: { include: { product: true } } } },
+              warehouse: true,
+            },
+          },
+          allocations: true,
+          paymentAllocations: { include: { paymentTransaction: true } },
+        },
+      });
+
+      if (!existing) {
+        throw new Error(`Sales Invoice #${invoiceId} not found.`);
+      }
+
+      if (actorEmployeeId) {
+        await salesAuthService.assertAuthorized({
+          companyId: existing.companyId,
+          employeeId: actorEmployeeId,
+          requiredPermission: 'sales.invoices.void',
+          branchId: existing.branchId,
+        });
+      }
+
+      if (existing.status === 'CANCELLED' || existing.status === 'REVERSED') {
+        throw new Error(`Sales Invoice ${existing.invoiceNumber} is already ${existing.status}.`);
+      }
+
+      const paidAmountDec = toDecimal(existing.paidAmount.toString());
+      if (paidAmountDec.gt(0)) {
+        throw new Error(
+          `Cannot void invoice ${existing.invoiceNumber} because ${paidAmountDec.toFixed(4)} has already been paid. Process a refund/return instead.`
+        );
+      }
+
+      const wasPosted = existing.status === 'POSTED';
+      const targetStatus = wasPosted ? 'REVERSED' : 'CANCELLED';
+
+      // Snapshot and release allocations so un-invoiced order quantities can be re-billed
+      const allocationSnapshot = existing.allocations.map((alloc) => ({
+        id: alloc.id.toString(),
+        salesOrderId: alloc.salesOrderId.toString(),
+        salesOrderLineId: alloc.salesOrderLineId.toString(),
+        allocatedQuantity: formatDecimal4(alloc.allocatedQuantity.toString()),
+      }));
+
+      for (const alloc of existing.allocations) {
+        await tx.salesOrderLine.update({
+          where: { id: alloc.salesOrderLineId },
+          data: {
+            invoicedQuantity: {
+              decrement: alloc.allocatedQuantity,
+            },
+          },
+        });
+      }
+
+      if (existing.allocations.length > 0) {
+        await tx.salesInvoiceAllocation.deleteMany({
+          where: { salesInvoiceId: existing.id },
+        });
+      }
+
+      let creditNoteNumber: string | null = null;
+      let creditNoteId: string | null = null;
+
+      if (wasPosted) {
+        // Generate formal Credit Note reversal document without altering original financial totals
+        const cnSeq = await documentSequenceService.generateDocumentNumber(
+          {
+            companyId: existing.companyId.toString(),
+            branchId: existing.branchId.toString(),
+            documentType: 'SALES_INVOICE',
+          },
+          tx
+        );
+
+        const actorIdBigInt = actorEmployeeId
+          ? BigInt(actorEmployeeId)
+          : existing.cashierEmployeeId;
+
+        const cn = await tx.salesInvoice.create({
+          data: {
+            companyId: existing.companyId,
+            branchId: existing.branchId,
+            storeId: existing.storeId,
+            warehouseId: existing.warehouseId,
+            salesOrderId: existing.salesOrderId,
+            customerId: existing.customerId,
+            invoiceNumber: `CN-${cnSeq.documentNumber}`,
+            invoiceDate: new Date(),
+            status: 'REVERSED',
+            paymentStatus: 'REFUNDED',
+            currencyId: existing.currencyId,
+            exchangeRate: existing.exchangeRate,
+            subtotal: existing.subtotal,
+            discountAmount: existing.discountAmount,
+            promotionDiscountTotal: existing.promotionDiscountTotal,
+            couponDiscountTotal: existing.couponDiscountTotal,
+            manualDiscountTotal: existing.manualDiscountTotal,
+            salesChannel: existing.salesChannel,
+            salesChannelId: existing.salesChannelId,
+            taxAmount: existing.taxAmount,
+            grandTotal: existing.grandTotal,
+            paidAmount: new Prisma.Decimal('0.0000'),
+            outstandingAmount: new Prisma.Decimal('0.0000'),
+            cashierEmployeeId: actorIdBigInt,
+            notes: `Credit Note reversal for ${existing.invoiceNumber}: ${reason}`,
+            postedAt: new Date(),
+            lines: {
+              create: existing.lines.map((l) => ({
+                inventoryItemId: l.inventoryItemId,
+                warehouseId: l.warehouseId,
+                locationId: l.locationId,
+                batchId: l.batchId,
+                quantity: l.quantity,
+                unitOfMeasureId: l.unitOfMeasureId,
+                unitPrice: l.unitPrice,
+                unitCostSnapshot: l.unitCostSnapshot,
+                discountAmount: l.discountAmount,
+                taxAmount: l.taxAmount,
+                lineTotal: l.lineTotal,
+                returnedQuantity: new Prisma.Decimal('0.0000'),
+                priceListId: l.priceListId,
+                priceListVersionId: l.priceListVersionId,
+                originalUnitPrice: l.originalUnitPrice,
+                pricingSnapshot:
+                  l.pricingSnapshot === null
+                    ? undefined
+                    : (l.pricingSnapshot as Prisma.InputJsonValue),
+                isGiftLine: l.isGiftLine,
+              })),
+            },
+          },
+        });
+        creditNoteNumber = cn.invoiceNumber;
+        creditNoteId = cn.id.toString();
+
+        if (existing.customerId) {
+          await tx.customer.update({
+            where: { id: existing.customerId },
+            data: {
+              currentBalance: {
+                decrement: existing.outstandingAmount,
+              },
+            },
+          });
+        }
+      }
+
+      // Only update status, outstandingAmount, and notes (allowed by trg_prevent_posted_invoice_mutation)
+      const updated = await tx.salesInvoice.update({
+        where: { id: existing.id },
+        data: {
+          status: targetStatus,
+          outstandingAmount: new Prisma.Decimal('0.0000'),
+          notes: existing.notes
+            ? `${existing.notes}\n[VOIDED: ${reason}]`
+            : `[VOIDED: ${reason}]`,
+        },
+        include: {
+          customer: true,
+          branch: true,
+          warehouse: true,
+          salesOrder: true,
+          lines: {
+            include: {
+              inventoryItem: { include: { productVariant: { include: { product: true } } } },
+              warehouse: true,
+            },
+          },
+          allocations: true,
+          paymentAllocations: { include: { paymentTransaction: true } },
+        },
+      });
+
+      await salesAuditService.recordInTx(tx, {
+        companyId: existing.companyId,
+        entityName: 'SalesInvoice',
+        entityId: existing.id,
+        action: 'VOID',
+        employeeId: actorEmployeeId ?? existing.cashierEmployeeId,
+        previousState: {
+          status: existing.status,
+          outstandingAmount: formatDecimal4(existing.outstandingAmount.toString()),
+          releasedAllocations: allocationSnapshot,
+        },
+        newState: {
+          status: targetStatus,
+          reason,
+          creditNoteId,
+          creditNoteNumber,
+        },
+        domainEvent: {
+          eventType: 'sales.invoice.voided',
+          aggregateType: 'SalesInvoice',
+          aggregateId: existing.id.toString(),
+          payload: {
+            companyId: existing.companyId.toString(),
+            branchId: existing.branchId.toString(),
+            salesInvoiceId: existing.id.toString(),
+            invoiceNumber: existing.invoiceNumber,
+            salesOrderId: existing.salesOrderId ? existing.salesOrderId.toString() : null,
+            customerId: existing.customerId ? existing.customerId.toString() : null,
+            status: targetStatus,
+            grandTotal: formatDecimal4(existing.grandTotal.toString()),
+            actorEmployeeId: String(actorEmployeeId ?? existing.cashierEmployeeId),
+          },
+        },
+      });
+
+      return {
+        ...this.mapSalesInvoiceDTO(updated, false),
+        creditNoteId,
+        creditNoteNumber,
+      };
+    });
+  }
+
+  /**
    * Get Sales Invoice by ID
    */
   async getSalesInvoiceById(invoiceId: string) {
@@ -486,6 +1209,7 @@ export class SalesInvoiceService {
             unitOfMeasure: true,
           },
         },
+        allocations: true,
         paymentAllocations: {
           include: { paymentTransaction: true },
         },
@@ -505,6 +1229,7 @@ export class SalesInvoiceService {
     companyId: string;
     branchId?: string;
     customerId?: string;
+    salesOrderId?: string;
     status?: string;
     paymentStatus?: string;
     search?: string;
@@ -517,6 +1242,7 @@ export class SalesInvoiceService {
       companyId: BigInt(params.companyId),
       ...(params.branchId ? { branchId: BigInt(params.branchId) } : {}),
       ...(params.customerId ? { customerId: BigInt(params.customerId) } : {}),
+      ...(params.salesOrderId ? { salesOrderId: BigInt(params.salesOrderId) } : {}),
       ...(params.status ? { status: params.status as any } : {}),
       ...(params.paymentStatus ? { paymentStatus: params.paymentStatus as any } : {}),
       ...(params.search
@@ -537,6 +1263,7 @@ export class SalesInvoiceService {
           customer: true,
           branch: true,
           warehouse: true,
+          salesOrder: true,
           lines: {
             include: {
               inventoryItem: {
@@ -545,6 +1272,7 @@ export class SalesInvoiceService {
               warehouse: true,
             },
           },
+          allocations: true,
           paymentAllocations: {
             include: { paymentTransaction: true },
           },
@@ -573,10 +1301,12 @@ export class SalesInvoiceService {
       warehouseId: inv.warehouseId.toString(),
       warehouseName: inv.warehouse?.name || '',
       salesOrderId: inv.salesOrderId ? inv.salesOrderId.toString() : null,
+      salesOrderNumber: inv.salesOrder?.orderNumber ?? null,
       customerId: inv.customerId ? inv.customerId.toString() : null,
       customerName: inv.customer?.name || 'Walk-In Customer',
       invoiceNumber: inv.invoiceNumber,
       invoiceDate: inv.invoiceDate.toISOString(),
+      dueDate: inv.dueDate ? inv.dueDate.toISOString() : null,
       status: inv.status,
       paymentStatus: inv.paymentStatus,
       salesChannel: inv.salesChannel ?? null,
@@ -587,10 +1317,30 @@ export class SalesInvoiceService {
       grandTotal: formatDecimal4(inv.grandTotal.toString()),
       paidAmount: formatDecimal4(inv.paidAmount.toString()),
       outstandingAmount: formatDecimal4(inv.outstandingAmount.toString()),
+      notes: inv.notes ?? null,
       inventoryTransactionId: inv.inventoryTransactionId
         ? inv.inventoryTransactionId.toString()
         : null,
       postedAt: inv.postedAt ? inv.postedAt.toISOString() : null,
+      paymentAllocations: (inv.paymentAllocations || []).map((pa: any) => ({
+        id: pa.id.toString(),
+        paymentTransactionId: pa.paymentTransactionId.toString(),
+        paymentNumber: pa.paymentTransaction?.paymentNumber || `PAY-${pa.paymentTransactionId}`,
+        paymentMethod: pa.paymentTransaction?.paymentMethod || 'OTHER',
+        paymentReference: pa.paymentTransaction?.paymentReference || null,
+        allocatedAmount: formatDecimal4(pa.allocatedAmount.toString()),
+        allocatedAt: (pa.allocatedAt || new Date()).toISOString(),
+      })),
+      allocations: (inv.allocations || []).map((a: any) => ({
+        id: a.id.toString(),
+        salesOrderId: a.salesOrderId.toString(),
+        salesOrderLineId: a.salesOrderLineId.toString(),
+        salesInvoiceLineId: a.salesInvoiceLineId.toString(),
+        salesFulfillmentId: a.salesFulfillmentId ? a.salesFulfillmentId.toString() : null,
+        allocatedQuantity: formatDecimal4(a.allocatedQuantity.toString()),
+        unitPriceSnapshot: formatDecimal4(a.unitPriceSnapshot.toString()),
+        lineTotalSnapshot: formatDecimal4(a.lineTotalSnapshot.toString()),
+      })),
       lines: (inv.lines || []).map((l: any) => ({
         id: l.id.toString(),
         inventoryItemId: l.inventoryItemId.toString(),
@@ -613,6 +1363,7 @@ export class SalesInvoiceService {
         discountAmount: formatDecimal4(l.discountAmount.toString()),
         taxAmount: formatDecimal4(l.taxAmount.toString()),
         lineTotal: formatDecimal4(l.lineTotal.toString()),
+        pricingSnapshot: l.pricingSnapshot ?? null,
       })),
     };
   }

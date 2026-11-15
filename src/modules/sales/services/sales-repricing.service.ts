@@ -131,10 +131,10 @@ export class SalesRepricingService {
           taxRate: new Decimal(line.taxRate.toString()),
           lineTotal: new Decimal(calc.lineTotal),
           priceListId: res?.priceListId ? BigInt(res.priceListId) : null,
-          priceListVersionId: res?.priceListVersionId ? BigInt(res.priceListVersionId) : null,
-          basePrice: res?.snapshot?.baseUnitPrice ? new Decimal(res.snapshot.baseUnitPrice) : null,
+          priceListVersionId: res?.versionId ? BigInt(res.versionId) : null,
+          basePrice: res?.baseUnitPrice ? new Decimal(res.baseUnitPrice) : null,
           priceSource: res?.priceSource ?? null,
-          pricingSnapshot: res?.snapshot ?? undefined,
+          pricingSnapshot: res ? { ...res } : undefined,
         })
       }
 
@@ -170,10 +170,8 @@ export class SalesRepricingService {
             lineTotal: new Prisma.Decimal(nl.lineTotal.toFixed(4)),
             priceListId: nl.priceListId,
             priceListVersionId: nl.priceListVersionId,
-            basePrice: nl.basePrice ? new Prisma.Decimal(nl.basePrice.toFixed(4)) : null,
-            priceSource: nl.priceSource as any,
+            originalUnitPrice: nl.basePrice ? new Prisma.Decimal(nl.basePrice.toFixed(4)) : null,
             pricingSnapshot: nl.pricingSnapshot,
-            manualPriceReason: `Repriced: ${input.reason}`,
           },
         })
       }

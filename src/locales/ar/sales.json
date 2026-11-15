@@ -1,0 +1,57 @@
+{
+  "title": "إدارة المبيعات",
+  "subtitle": "إدارة أوامر البيع التجارية، تجهيز المستودعات، الفواتير، والائتمان.",
+  "nav": {
+    "dashboard": "لوحة المبيعات",
+    "orders": "أوامر البيع",
+    "fulfillment": "تجهيز الطلبات",
+    "invoices": "الفواتير",
+    "credit": "إدارة الائتمان",
+    "reports": "تقارير المبيعات",
+    "settings": "سياسات المبيعات"
+  },
+  "statuses": {
+    "DRAFT": "مسودة",
+    "PENDING_APPROVAL": "قيد الموافقة",
+    "CONFIRMED": "مؤكد",
+    "PROCESSING": "قيد المعالجة",
+    "PARTIALLY_FULFILLED": "تم التجهيز جزئياً",
+    "FULFILLED": "مكتمل التجهيز",
+    "COMPLETED": "مكتمل",
+    "CANCELLED": "ملغي",
+    "UNPAID": "غير مدفوع",
+    "PARTIALLY_PAID": "مدفوع جزئياً",
+    "PAID": "مدفوع",
+    "REFUNDED": "مسترد",
+    "PENDING": "قيد الانتظار",
+    "PICKING": "جاري الالتقاط",
+    "PACKED": "تم التغليف",
+    "DISPATCHED": "تم الصرف والشحن",
+    "DELIVERED": "تم التسليم"
+  },
+  "actions": {
+    "createOrder": "إنشاء أمر بيع",
+    "confirmOrder": "تأكيد الأمر",
+    "cancelOrder": "إلغاء الأمر",
+    "createFulfillment": "إنشاء طلب تجهيز",
+    "markPicked": "تأكيد الالتقاط",
+    "markPacked": "تأكيد التغليف",
+    "dispatchGoods": "صرف البضاعة (إذن صرف)",
+    "createInvoice": "إنشاء فاتورة",
+    "issueInvoice": "إصدار الفاتورة",
+    "voidInvoice": "إلغاء الفاتورة",
+    "allocatePayment": "تخصيص الدفعة",
+    "overrideCredit": "تجاوز حد الائتمان",
+    "placeCreditHold": "تجميد الائتمان",
+    "releaseCreditHold": "رفع تجميد الائتمان"
+  },
+  "credit": {
+    "limit": "حد الائتمان",
+    "exposure": "الالتزام الحالي",
+    "available": "الائتمان المتاح",
+    "openInvoices": "الفواتير المفتوحة",
+    "committedOrders": "الأوامر المؤكدة غير المفوترة",
+    "holdActive": "تجميد ائتمان نشط",
+    "termsDays": "شروط الدفع (أيام)"
+  }
+}

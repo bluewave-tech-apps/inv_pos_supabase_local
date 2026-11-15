@@ -5,21 +5,27 @@ import enTranslations from './locales/en.json'
 import arTranslations from './locales/ar.json'
 import enSalesChannels from '@/locales/en/sales-channels.json'
 import arSalesChannels from '@/locales/ar/sales-channels.json'
+import enSales from '@/locales/en/sales.json'
+import arSales from '@/locales/ar/sales.json'
 
 const resources = {
   en: {
     translation: {
       ...enTranslations,
       salesChannels: enSalesChannels,
+      sales: enSales,
     },
     'sales-channels': enSalesChannels,
+    sales: enSales,
   },
   ar: {
     translation: {
       ...arTranslations,
       salesChannels: arSalesChannels,
+      sales: arSales,
     },
     'sales-channels': arSalesChannels,
+    sales: arSales,
   },
 }
 
