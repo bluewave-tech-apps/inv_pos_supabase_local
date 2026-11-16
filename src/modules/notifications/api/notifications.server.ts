@@ -3,7 +3,7 @@ import { getTenantContext } from '@/modules/products/api/tenant-context.server'
 import { serializeJsonSafe } from '@/modules/refunds/utils/api-response'
 
 export const getNotificationsFn = createServerFn({ method: 'GET' })
-  .inputValidator((data: { limit?: number } | undefined) => data ?? {})
+  .validator((data: { limit?: number } | undefined) => data ?? {})
   .handler(async ({ data }) => {
     const ctx = await getTenantContext()
     if (!ctx.employeeId) {
@@ -23,7 +23,7 @@ export const getNotificationsFn = createServerFn({ method: 'GET' })
   })
 
 export const markNotificationReadFn = createServerFn({ method: 'POST' })
-  .inputValidator((data: { id: string }) => data)
+  .validator((data: { id: string }) => data)
   .handler(async ({ data }) => {
     const ctx = await getTenantContext()
     if (!ctx.employeeId) return { updated: 0 }

@@ -7,7 +7,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 
 export const getTransferSettingsFn = createServerFn({ method: 'GET' })
-  .inputValidator((data: unknown) =>
+  .validator((data: unknown) =>
     z
       .object({
         companyId: z.union([z.string(), z.number()]).transform(String),
@@ -20,7 +20,7 @@ export const getTransferSettingsFn = createServerFn({ method: 'GET' })
   });
 
 export const updateTransferSettingsFn = createServerFn({ method: 'POST' })
-  .inputValidator((data: unknown) =>
+  .validator((data: unknown) =>
     z
       .object({
         companyId: z.union([z.string(), z.number()]).transform(String),

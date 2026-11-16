@@ -15,13 +15,13 @@ import { documentRenderingService } from '../services/document-rendering.service
 import { documentPrintLogService } from '../services/document-print-log.service';
 
 export const listDocumentSequencesServerFn = createServerFn({ method: 'GET' })
-  .inputValidator(z.object({ companyId: z.string().min(1) }))
+  .validator(z.object({ companyId: z.string().min(1) }))
   .handler(async ({ data }) => {
     return await documentSequenceService.listSequences(data.companyId);
   });
 
 export const upsertDocumentSequenceServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     UpsertDocumentSequenceSchema.extend({
       companyId: z.string().min(1),
     })
@@ -31,7 +31,7 @@ export const upsertDocumentSequenceServerFn = createServerFn({ method: 'POST' })
   });
 
 export const listInvoiceTemplatesServerFn = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       companyId: z.string().min(1),
       documentType: z.string().optional(),
@@ -42,7 +42,7 @@ export const listInvoiceTemplatesServerFn = createServerFn({ method: 'GET' })
   });
 
 export const upsertInvoiceTemplateServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     UpsertInvoiceTemplateSchema.extend({
       companyId: z.string().min(1),
     })
@@ -52,7 +52,7 @@ export const upsertInvoiceTemplateServerFn = createServerFn({ method: 'POST' })
   });
 
 export const renderAndPrintDocumentServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     z.object({
       companyId: z.string().min(1),
       documentType: z.string().min(1),
@@ -69,7 +69,7 @@ export const renderAndPrintDocumentServerFn = createServerFn({ method: 'POST' })
   });
 
 export const listDocumentPrintLogsServerFn = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       companyId: z.string().min(1),
       documentType: z.string().optional(),

@@ -13,7 +13,7 @@ import {
 import { transferShortageService } from '../services/transfer-shortage.service';
 
 export const dispatchStockTransferServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     TransferDispatchInputSchema.extend({
       actorEmployeeId: z.string().optional(),
     })
@@ -24,7 +24,7 @@ export const dispatchStockTransferServerFn = createServerFn({ method: 'POST' })
   });
 
 export const receiveStockTransferServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     TransferReceiptInputSchema.extend({
       actorEmployeeId: z.string().optional(),
     })
@@ -35,7 +35,7 @@ export const receiveStockTransferServerFn = createServerFn({ method: 'POST' })
   });
 
 export const resolveTransferShortageServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     z.object({
       investigationId: z.string().min(1),
       resolutionAction: z.enum(['WRITE_OFF_LOSS', 'LOCATED_LATE_RECEIPT']),

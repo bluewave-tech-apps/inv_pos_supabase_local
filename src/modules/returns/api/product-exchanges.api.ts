@@ -9,7 +9,7 @@ import { CreateProductExchangeRequestSchema } from '../schemas/returns.schema';
 import { productExchangeService } from '../services/product-exchange.service';
 
 export const executeProductExchangeServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     CreateProductExchangeRequestSchema.extend({
       actorEmployeeId: z.string().optional(),
     })
@@ -20,7 +20,7 @@ export const executeProductExchangeServerFn = createServerFn({ method: 'POST' })
   });
 
 export const listProductExchangesServerFn = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       companyId: z.string().min(1),
       limit: z.number().int().positive().max(200).optional(),

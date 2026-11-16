@@ -19,6 +19,8 @@
     "createSupplier": "تسجيل مورد جديد",
     "sectionStockBalance": "أرصدة ومخزون المستودعات",
     "stockBalances": "أرصدة المخزون",
+    "batches":"التشغيلات",
+    "serials":"الأرقام التسلسلية",
     "stockTransactions": "الحركات والتحويلات",
     "stockReservations": "حجوزات المخزون",
     "stockLedger": "دفتر أستاذ المخزون الدائم",

@@ -15,21 +15,21 @@ const ReportingQuerySchema = z.object({
 });
 
 export const getTransferDashboardKpisFn = createServerFn({ method: 'GET' })
-  .inputValidator((data: unknown) => ReportingQuerySchema.parse(data))
+  .validator((data: unknown) => ReportingQuerySchema.parse(data))
   .handler(async ({ data }) => {
     const { transferReportingService } = await import('../services/transfer-reporting.service');
     return await transferReportingService.getDashboardKpis(data);
   });
 
 export const getInTransitAgingReportFn = createServerFn({ method: 'GET' })
-  .inputValidator((data: unknown) => ReportingQuerySchema.parse(data))
+  .validator((data: unknown) => ReportingQuerySchema.parse(data))
   .handler(async ({ data }) => {
     const { transferReportingService } = await import('../services/transfer-reporting.service');
     return await transferReportingService.getInTransitAgingReport(data);
   });
 
 export const getTransferMovementReportFn = createServerFn({ method: 'GET' })
-  .inputValidator((data: unknown) => ReportingQuerySchema.parse(data))
+  .validator((data: unknown) => ReportingQuerySchema.parse(data))
   .handler(async ({ data }) => {
     const { transferReportingService } = await import('../services/transfer-reporting.service');
     return await transferReportingService.getTransferMovementReport(data);

@@ -9,7 +9,7 @@ import { transactionsQueryService } from '../services/transactions-query.service
 import { transactionReversalService } from '../services/transaction-reversal.service';
 
 export const queryUnifiedTransactionsServerFn = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       companyId: z.string().min(1),
       branchId: z.string().optional(),
@@ -26,7 +26,7 @@ export const queryUnifiedTransactionsServerFn = createServerFn({ method: 'GET' }
   });
 
 export const getSalesInvoiceLineageTreeServerFn = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       companyId: z.string().min(1),
       salesInvoiceId: z.string().min(1),
@@ -40,7 +40,7 @@ export const getSalesInvoiceLineageTreeServerFn = createServerFn({ method: 'GET'
   });
 
 export const reverseSalesInvoiceServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     z.object({
       salesInvoiceId: z.string().min(1),
       reversalReason: z.string().min(5),

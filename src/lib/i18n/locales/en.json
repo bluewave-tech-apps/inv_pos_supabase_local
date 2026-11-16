@@ -19,6 +19,8 @@
     "createSupplier": "Register Supplier",
     "sectionStockBalance": "Stock & Balances",
     "stockBalances": "Stock Balances",
+    "batches":"Batches",
+    "serials":"Serials",
     "stockTransactions": "Transactions & Moves",
     "stockReservations": "Stock Reservations",
     "stockLedger": "Perpetual Ledger",

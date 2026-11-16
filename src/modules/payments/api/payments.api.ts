@@ -14,7 +14,7 @@ import { paymentAllocationService } from '../services/payment-allocation.service
 import { balanceLedgerService } from '../services/balance-ledger.service';
 
 export const recordCustomerPaymentServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     RecordCustomerPaymentSchema.extend({
       receivedByEmployeeId: z.string().optional(),
     })
@@ -25,7 +25,7 @@ export const recordCustomerPaymentServerFn = createServerFn({ method: 'POST' })
   });
 
 export const recordSupplierPaymentServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     RecordSupplierPaymentSchema.extend({
       receivedByEmployeeId: z.string().optional(),
     })
@@ -36,7 +36,7 @@ export const recordSupplierPaymentServerFn = createServerFn({ method: 'POST' })
   });
 
 export const allocateCustomerPaymentServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     z.object({
       paymentTransactionId: z.string().min(1),
       allocations: z
@@ -56,7 +56,7 @@ export const allocateCustomerPaymentServerFn = createServerFn({ method: 'POST' }
   });
 
 export const listPaymentsServerFn = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       companyId: z.string().min(1),
       branchId: z.string().optional(),
@@ -69,7 +69,7 @@ export const listPaymentsServerFn = createServerFn({ method: 'GET' })
   });
 
 export const listCustomerAgingBalancesServerFn = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       companyId: z.string().min(1),
     })

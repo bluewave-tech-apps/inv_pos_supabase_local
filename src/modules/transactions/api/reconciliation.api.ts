@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { reconciliationService } from '../services/reconciliation.service';
 
 export const runInventoryLedgerReconciliationServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     z.object({
       companyId: z.string().min(1),
       warehouseId: z.string().min(1),
@@ -20,7 +20,7 @@ export const runInventoryLedgerReconciliationServerFn = createServerFn({ method:
   });
 
 export const runFinancialPaymentReconciliationServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     z.object({
       companyId: z.string().min(1),
       branchId: z.string().optional(),

@@ -4,23 +4,22 @@
  * @module routes/products/price-lists/preview
  */
 
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
   ChevronLeft,
   Sliders,
-  Layers,
   GitCompare,
   Sparkles,
 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PricingSimulatorForm } from '@/modules/pricing/components/PricingSimulatorForm'
 import { PricingDiagnosticCard } from '@/modules/pricing/components/PricingDiagnosticCard'
 import { PriceVersionDiffCard } from '@/modules/pricing/components/PriceVersionDiffCard'
 import { previewPricingServerFn } from '@/modules/pricing/api/pricing-resolution.api'
 import { listPriceListsServerFn } from '@/modules/pricing/api/price-lists.api'
+import { listVersionsByPriceListServerFn } from '@/modules/pricing/api/price-versions.api'
 import type { PricingResolutionContext } from '@/modules/pricing/types/pricing.types'
 import type { PricingSimulationResult } from '@/modules/pricing/services/pricing-preview.service'
 
@@ -29,32 +28,42 @@ export const Route = createFileRoute('/products/price-lists/preview')({
 })
 
 function PricingPreviewPage() {
+  const [companyId] = useState('1')
   const [simulation, setSimulation] = useState<PricingSimulationResult | null>(null)
   const [isSimulating, setIsSimulating] = useState(false)
   const [simulationError, setSimulationError] = useState<string | null>(null)
 
-  const { data: priceLists = [] } = useQuery({
-    queryKey: ['price-lists-for-diff'],
-    queryFn: () => listPriceListsServerFn(),
+  const { data: allVersions = [] } = useQuery({
+    queryKey: ['price-list-versions-for-diff', companyId],
+    queryFn: async () => {
+      const { items } = await listPriceListsServerFn({
+        data: { companyId, pageSize: 100 },
+      })
+      const versionGroups = await Promise.all(
+        items.map((pl) =>
+          listVersionsByPriceListServerFn({ data: { priceListId: pl.id } })
+        )
+      )
+      return versionGroups.flat().map((v) => ({
+        id: v.id,
+        versionNumber: v.versionNumber,
+        status: v.status,
+      }))
+    },
   })
-
-  // Extract versions for comparison
-  const allVersions = priceLists.flatMap((pl: any) =>
-    (pl.versions || []).map((v: any) => ({
-      id: v.id,
-      versionNumber: v.versionNumber,
-      status: v.status,
-    }))
-  )
 
   const handleSimulate = async (context: PricingResolutionContext) => {
     setIsSimulating(true)
     setSimulationError(null)
     try {
-      const res = await previewPricingServerFn({ data: context })
+      const res = (await previewPricingServerFn({
+        data: context,
+      })) as PricingSimulationResult
       setSimulation(res)
-    } catch (err: any) {
-      setSimulationError(err?.message || 'Pricing simulation failed.')
+    } catch (err: unknown) {
+      setSimulationError(
+        err instanceof Error ? err.message : 'Pricing simulation failed.'
+      )
     } finally {
       setIsSimulating(false)
     }
@@ -105,6 +114,7 @@ function PricingPreviewPage() {
 
         <TabsContent value="diff" className="space-y-4">
           <PriceVersionDiffCard
+            key={allVersions.map((v) => v.id).join(',') || 'fallback'}
             availableVersions={
               allVersions.length > 0
                 ? allVersions

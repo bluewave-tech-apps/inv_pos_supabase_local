@@ -12,28 +12,28 @@ import {
 } from '../schemas/transfer-picking.schema';
 
 export const createPickingSlipServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(CreatePickingSlipSchema)
+  .validator(CreatePickingSlipSchema)
   .handler(async ({ data }) => {
     const { transferPickingService } = await import('../services/transfer-picking.service');
     return await transferPickingService.createPickingSlip(data);
   });
 
 export const scanPickingItemServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(ScanPickingItemSchema)
+  .validator(ScanPickingItemSchema)
   .handler(async ({ data }) => {
     const { transferPickingService } = await import('../services/transfer-picking.service');
     return await transferPickingService.scanPickingItem(data);
   });
 
 export const completePickingSlipServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(CompletePickingSlipSchema)
+  .validator(CompletePickingSlipSchema)
   .handler(async ({ data }) => {
     const { transferPickingService } = await import('../services/transfer-picking.service');
     return await transferPickingService.completePickingSlip(data);
   });
 
 export const listPickingsByTransferServerFn = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       companyId: z.string().min(1),
       transferId: z.string().min(1),

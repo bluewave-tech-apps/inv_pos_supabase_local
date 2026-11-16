@@ -18,63 +18,63 @@ import {
 } from '../schemas/transfer-request.schema';
 
 export const createTransferRequestServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(CreateTransferRequestSchema)
+  .validator(CreateTransferRequestSchema)
   .handler(async ({ data }) => {
     const { transferRequestService } = await import('../services/transfer-request.service');
     return await transferRequestService.createTransferRequest(data);
   });
 
 export const updateTransferDraftServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(UpdateTransferDraftSchema)
+  .validator(UpdateTransferDraftSchema)
   .handler(async ({ data }) => {
     const { transferRequestService } = await import('../services/transfer-request.service');
     return await transferRequestService.updateDraft(data);
   });
 
 export const submitTransferRequestServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(SubmitTransferRequestSchema)
+  .validator(SubmitTransferRequestSchema)
   .handler(async ({ data }) => {
     const { transferRequestService } = await import('../services/transfer-request.service');
     return await transferRequestService.submitTransferRequest(data);
   });
 
 export const approveTransferRequestServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(ApproveTransferRequestSchema)
+  .validator(ApproveTransferRequestSchema)
   .handler(async ({ data }) => {
     const { transferApprovalService } = await import('../services/transfer-approval.service');
     return await transferApprovalService.approveTransfer(data);
   });
 
 export const rejectTransferRequestServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(RejectTransferRequestSchema)
+  .validator(RejectTransferRequestSchema)
   .handler(async ({ data }) => {
     const { transferApprovalService } = await import('../services/transfer-approval.service');
     return await transferApprovalService.rejectTransfer(data);
   });
 
 export const returnTransferForCorrectionServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(ReturnTransferForCorrectionSchema)
+  .validator(ReturnTransferForCorrectionSchema)
   .handler(async ({ data }) => {
     const { transferApprovalService } = await import('../services/transfer-approval.service');
     return await transferApprovalService.returnForCorrection(data);
   });
 
 export const cancelTransferRequestServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(CancelTransferRequestSchema)
+  .validator(CancelTransferRequestSchema)
   .handler(async ({ data }) => {
     const { transferRequestService } = await import('../services/transfer-request.service');
     return await transferRequestService.cancelTransferRequest(data);
   });
 
 export const closeRemainingTransferBalanceServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(CloseRemainingBalanceSchema)
+  .validator(CloseRemainingBalanceSchema)
   .handler(async ({ data }) => {
     const { transferRequestService } = await import('../services/transfer-request.service');
     return await transferRequestService.closeRemainingTransferBalance(data);
   });
 
 export const getTransferByIdServerFn = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       companyId: z.string().min(1),
       transferId: z.string().min(1),
@@ -86,14 +86,14 @@ export const getTransferByIdServerFn = createServerFn({ method: 'GET' })
   });
 
 export const listTransfersServerFn = createServerFn({ method: 'GET' })
-  .inputValidator(ListTransfersQuerySchema)
+  .validator(ListTransfersQuerySchema)
   .handler(async ({ data }) => {
     const { transferRequestService } = await import('../services/transfer-request.service');
     return await transferRequestService.listTransfers(data);
   });
 
 export const listPendingTransferApprovalsServerFn = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       companyId: z.string().min(1),
       warehouseId: z.string().optional(),
@@ -105,7 +105,7 @@ export const listPendingTransferApprovalsServerFn = createServerFn({ method: 'GE
   });
 
 export const checkSourceWarehouseAvailableStockServerFn = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       companyId: z.string().min(1),
       warehouseId: z.string().min(1),

@@ -14,7 +14,7 @@ function serializeBigInt<T>(obj: T): T {
 }
 
 export const postTransferReceiptFn = createServerFn({ method: 'POST' })
-  .inputValidator((data: unknown) => PostTransferReceiptSchema.parse(data))
+  .validator((data: unknown) => PostTransferReceiptSchema.parse(data))
   .handler(async ({ data }) => {
     const { transferReceivingService } = await import('../services/transfer-receiving.service');
     const res = await transferReceivingService.postReceipt(data);
@@ -22,7 +22,7 @@ export const postTransferReceiptFn = createServerFn({ method: 'POST' })
   });
 
 export const listReceiptsByTransferFn = createServerFn({ method: 'GET' })
-  .inputValidator((data: unknown) =>
+  .validator((data: unknown) =>
     z
       .object({
         companyId: z.union([z.string(), z.number()]).transform(String),

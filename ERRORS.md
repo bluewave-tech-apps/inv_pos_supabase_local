@@ -75,3 +75,22 @@
 
 ---
 
+## [2026-11-16 17:25] - SSR 500 Error (`createServerFn(...).inputValidator is not a function`) Triggering Browser JSON Extension Crash
+
+- **Type**: Integration & Runtime
+- **Severity**: Critical
+- **File**: `src/modules/notifications/api/notifications.server.ts:6` (and 14 additional `.api.ts` server-function modules)
+- **Agent**: @debugger
+- **Root Cause**: `@tanstack/react-start@1.169.4` (`@tanstack/start-client-core@1.170.39`) exposes `.validator(...)` on `createServerFn(...)`, not `.inputValidator(...)`. Because `src/routes/__root.tsx` imports `AppLayout` -> `AppNavbar` -> `NotificationBell` -> `useNotifications` -> `notifications.server.ts`, calling `.inputValidator(...)` at module top-level threw `TypeError: createServerFn(...).inputValidator is not a function` during SSR module evaluation. Every request (including `/` and `/favicon.ico`) failed with HTTP 500 `application/json` (`{"status":500,"statusText":"","unhandled":true,"message":"HTTPError"}`), which in turn caused the browser's Awesome JSON Viewer Pro extension to intercept the JSON error payload and throw `SyntaxError: Unexpected token 'T', "Tree\nChart"... is not valid JSON`.
+- **Error Message**:
+  ```
+  TypeError: (0 , __vite_ssr_import_1__.createServerFn)(...).inputValidator is not a function
+      at eval (src/modules/notifications/api/notifications.server.ts:6:4)
+  ```
+- **Fix Applied**: Replaced `.inputValidator(` with `.validator(` across [src/modules/notifications/api/notifications.server.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/modules/notifications/api/notifications.server.ts) and all 14 other affected server-function modules (`documents.api.ts`, `payments.api.ts`, `product-exchanges.api.ts`, `reconciliation.api.ts`, `transactions.api.ts`, `transfer-posting.api.ts`, `transfer-dispatches.api.ts`, `transfer-exceptions.api.ts`, `transfer-pickings.api.ts`, `transfer-receipts.api.ts`, `transfer-reports.api.ts`, `transfer-requests.api.ts`, `transfer-reservations.api.ts`, `transfer-settings.api.ts`).
+- **Prevention**: Always use `.validator(...)` with the installed `@tanstack/react-start` version (`1.169.4`) and run `pnpm run typecheck` before merging server-function modules.
+- **Status**: Fixed
+
+---
+
+

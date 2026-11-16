@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { CancelTransferRequestSchema } from '../schemas/transfer-request.schema';
 
 export const getTransferReservationsServerFn = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       companyId: z.string().min(1),
       transferNumber: z.string().min(1),
@@ -23,7 +23,7 @@ export const getTransferReservationsServerFn = createServerFn({ method: 'GET' })
   });
 
 export const releaseTransferReservationOnCancelServerFn = createServerFn({ method: 'POST' })
-  .inputValidator(CancelTransferRequestSchema)
+  .validator(CancelTransferRequestSchema)
   .handler(async ({ data }) => {
     const { transferCancellationService } = await import(
       '../services/transfer-cancellation.service'
