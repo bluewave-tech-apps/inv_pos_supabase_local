@@ -3,12 +3,15 @@
  * Feature: 010-transactions-management (US5: T044)
  */
 
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 import React, { useEffect, useState } from 'react';
 import { ArrowLeftRight, RefreshCw } from 'lucide-react';
 import { listProductExchangesServerFn } from '@/modules/returns/api/product-exchanges.api';
 
 export const Route = createFileRoute('/returns/exchanges')({
+  beforeLoad: () => {
+    throw redirect({ to: '/refunds/list' });
+  },
   component: ProductExchangesPage,
 });
 

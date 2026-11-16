@@ -2698,6 +2698,63 @@ export const STANDARD_PERMISSIONS: CatalogPermission[] = [
   { key: 'sales_channels.reports.view', moduleKey: 'sales_channels', resource: 'reports', action: 'view', displayName: 'View Channel Reports & Analytics', description: 'View cross-channel revenue, AOV, return rate, and scoped location breakdowns', sensitivity: 'STANDARD' },
   { key: 'sales_channels.reports.export', moduleKey: 'sales_channels', resource: 'reports', action: 'export', displayName: 'Export Channel Reports', description: 'Export omnichannel analytical reports in CSV, Excel, or PDF', sensitivity: 'SENSITIVE' },
   { key: 'sales_channels.audit_logs.view', moduleKey: 'sales_channels', resource: 'audit_logs', action: 'view', displayName: 'View Channel Audit Trail', description: 'Inspect immutable secret-redacted sales channel audit logs', sensitivity: 'SENSITIVE' },
+
+  // --- REFUND MANAGEMENT (44) ---
+  // Request & Lifecycle (13)
+  { key: 'refunds.request.view', moduleKey: 'refunds', resource: 'request', action: 'view', displayName: 'View Refunds Overview', description: 'Access refund workspace within authorized scope', sensitivity: 'STANDARD' },
+  { key: 'refunds.request.view_all', moduleKey: 'refunds', resource: 'request', action: 'view_all', displayName: 'View All Refunds', description: 'View refunds across all branches company-wide', sensitivity: 'SENSITIVE' },
+  { key: 'refunds.request.view_branch', moduleKey: 'refunds', resource: 'request', action: 'view_branch', displayName: 'View Branch Refunds', description: 'View refunds belonging to assigned branches', sensitivity: 'STANDARD' },
+  { key: 'refunds.request.view_own', moduleKey: 'refunds', resource: 'request', action: 'view_own', displayName: 'View Own Refunds', description: 'View refunds initiated by the signed-in employee', sensitivity: 'STANDARD' },
+  { key: 'refunds.request.view_details', moduleKey: 'refunds', resource: 'request', action: 'view_details', displayName: 'View Refund Details', description: 'Inspect line items, pricing math, approvals, and settlements', sensitivity: 'STANDARD' },
+  { key: 'refunds.request.view_history', moduleKey: 'refunds', resource: 'request', action: 'view_history', displayName: 'View Refund History', description: 'Read refund status transition timeline', sensitivity: 'STANDARD' },
+  { key: 'refunds.request.view_audit', moduleKey: 'refunds', resource: 'request', action: 'view_audit', displayName: 'View Refund Audit Trail', description: 'Read sensitive policy override and audit trail logs', sensitivity: 'SENSITIVE' },
+  { key: 'refunds.request.create', moduleKey: 'refunds', resource: 'request', action: 'create', displayName: 'Create Refund Request', description: 'Initiate standard refund requests', sensitivity: 'STANDARD' },
+  { key: 'refunds.request.create_pos', moduleKey: 'refunds', resource: 'request', action: 'create_pos', displayName: 'Create POS Refund', description: 'Process returns and exchanges directly from POS terminal', sensitivity: 'STANDARD' },
+  { key: 'refunds.request.create_management', moduleKey: 'refunds', resource: 'request', action: 'create_management', displayName: 'Create Management Refund', description: 'Create back-office refund requests across channels', sensitivity: 'STANDARD' },
+  { key: 'refunds.request.edit_draft', moduleKey: 'refunds', resource: 'request', action: 'edit_draft', displayName: 'Edit Draft Refund', description: 'Modify DRAFT refund requests prior to submission', sensitivity: 'STANDARD' },
+  { key: 'refunds.request.submit', moduleKey: 'refunds', resource: 'request', action: 'submit', displayName: 'Submit Refund Request', description: 'Submit draft refunds for auto-approval or review', sensitivity: 'STANDARD' },
+  { key: 'refunds.request.cancel', moduleKey: 'refunds', resource: 'request', action: 'cancel', displayName: 'Cancel Refund Request', description: 'Cancel non-completed refund requests and release invoice quantities', sensitivity: 'SENSITIVE' },
+
+  // Approval & Governance (6)
+  { key: 'refunds.approval.approve', moduleKey: 'refunds', resource: 'approval', action: 'approve', displayName: 'Approve Refund Request', description: 'Approve pending refund requests within authority limits', sensitivity: 'SENSITIVE' },
+  { key: 'refunds.approval.reject', moduleKey: 'refunds', resource: 'approval', action: 'reject', displayName: 'Reject Refund Request', description: 'Reject pending refund requests with reason', sensitivity: 'SENSITIVE' },
+  { key: 'refunds.approval.approve_high_value', moduleKey: 'refunds', resource: 'approval', action: 'approve_high_value', displayName: 'Approve High-Value Refund', description: 'Approve escalated multi-level high-value refunds', sensitivity: 'CRITICAL' },
+  { key: 'refunds.approval.override_policy', moduleKey: 'refunds', resource: 'approval', action: 'override_policy', displayName: 'Override Refund Policy', description: 'Approve policy exceptions outside normal rules', sensitivity: 'CRITICAL' },
+  { key: 'refunds.approval.approve_without_receipt', moduleKey: 'refunds', resource: 'approval', action: 'approve_without_receipt', displayName: 'Approve Without Receipt', description: 'Approve refunds lacking an original sales invoice', sensitivity: 'CRITICAL' },
+  { key: 'refunds.approval.approve_without_return', moduleKey: 'refunds', resource: 'approval', action: 'approve_without_return', displayName: 'Approve Without Return', description: 'Approve financial refunds without physical return of goods', sensitivity: 'CRITICAL' },
+
+  // Inspection & Warehouse Inventory (6)
+  { key: 'refunds.inspection.receive_items', moduleKey: 'refunds', resource: 'inspection', action: 'receive_items', displayName: 'Receive Returned Items', description: 'Mark physically returned goods as received in warehouse', sensitivity: 'STANDARD' },
+  { key: 'refunds.inspection.inspect_items', moduleKey: 'refunds', resource: 'inspection', action: 'inspect_items', displayName: 'Inspect Returned Items', description: 'Record warehouse quality inspection outcomes', sensitivity: 'STANDARD' },
+  { key: 'refunds.inspection.record_disposition', moduleKey: 'refunds', resource: 'inspection', action: 'record_disposition', displayName: 'Record Item Disposition', description: 'Assign split dispositions across restock, quarantine, scrap, or supplier return', sensitivity: 'SENSITIVE' },
+  { key: 'refunds.inventory.process', moduleKey: 'refunds', resource: 'inventory', action: 'process', displayName: 'Process Refund Inventory', description: 'Execute stock posting from inspected dispositions', sensitivity: 'SENSITIVE' },
+  { key: 'refunds.inventory.process_damaged', moduleKey: 'refunds', resource: 'inventory', action: 'process_damaged', displayName: 'Process Damaged Inventory', description: 'Post damaged/scrap/quarantine stock movements', sensitivity: 'SENSITIVE' },
+  { key: 'refunds.inventory.process_supplier_return', moduleKey: 'refunds', resource: 'inventory', action: 'process_supplier_return', displayName: 'Process Supplier Return', description: 'Link defective dispositions to supplier purchase returns', sensitivity: 'SENSITIVE' },
+
+  // Payment Execution & Reconciliation (7)
+  { key: 'refunds.payment.process', moduleKey: 'refunds', resource: 'payment', action: 'process', displayName: 'Process Refund Payment', description: 'Execute refund payouts across configured tender channels', sensitivity: 'SENSITIVE' },
+  { key: 'refunds.payment.process_cash', moduleKey: 'refunds', resource: 'payment', action: 'process_cash', displayName: 'Process Cash Refund', description: 'Disburse cash refund payouts and record drawer cash movements', sensitivity: 'SENSITIVE' },
+  { key: 'refunds.payment.process_card', moduleKey: 'refunds', resource: 'payment', action: 'process_card', displayName: 'Process Card Refund', description: 'Trigger gateway card reversal/refund transactions', sensitivity: 'SENSITIVE' },
+  { key: 'refunds.payment.process_wallet', moduleKey: 'refunds', resource: 'payment', action: 'process_wallet', displayName: 'Process Digital Wallet Refund', description: 'Process refund payouts to digital wallets', sensitivity: 'SENSITIVE' },
+  { key: 'refunds.payment.process_store_credit', moduleKey: 'refunds', resource: 'payment', action: 'process_store_credit', displayName: 'Issue Store Credit Refund', description: 'Credit customer store credit wallet upon refund', sensitivity: 'SENSITIVE' },
+  { key: 'refunds.payment.retry', moduleKey: 'refunds', resource: 'payment', action: 'retry', displayName: 'Retry Failed Refund Payment', description: 'Re-enqueue or retry failed payment attempts idempotently', sensitivity: 'SENSITIVE' },
+  { key: 'refunds.payment.reconcile', moduleKey: 'refunds', resource: 'payment', action: 'reconcile', displayName: 'Reconcile Refund Payment', description: 'Mark settled refund payouts as financially reconciled', sensitivity: 'SENSITIVE' },
+
+  // Exceptions & Reversals (5)
+  { key: 'refunds.exception.without_invoice', moduleKey: 'refunds', resource: 'exception', action: 'without_invoice', displayName: 'Create Without-Invoice Refund', description: 'Initiate manual refund requests without an invoice', sensitivity: 'CRITICAL' },
+  { key: 'refunds.exception.without_return', moduleKey: 'refunds', resource: 'exception', action: 'without_return', displayName: 'Create Without-Return Refund', description: 'Initiate goodwill/service refunds without returning items', sensitivity: 'CRITICAL' },
+  { key: 'refunds.exception.override_return_period', moduleKey: 'refunds', resource: 'exception', action: 'override_return_period', displayName: 'Override Return Window', description: 'Bypass max return days policy restriction', sensitivity: 'CRITICAL' },
+  { key: 'refunds.exception.override_limit', moduleKey: 'refunds', resource: 'exception', action: 'override_limit', displayName: 'Override Refund Amount Limit', description: 'Bypass role or policy monetary limits with audit justification', sensitivity: 'CRITICAL' },
+  { key: 'refunds.exception.perform_reversal', moduleKey: 'refunds', resource: 'exception', action: 'perform_reversal', displayName: 'Reverse Completed Refund', description: 'Execute compensating reversal on a completed refund', sensitivity: 'CRITICAL' },
+
+  // Reports, Config & Exchanges (7)
+  { key: 'refunds.reports.view', moduleKey: 'refunds', resource: 'reports', action: 'view', displayName: 'View Refund Reports', description: 'Access 15 scoped refund analytical reports', sensitivity: 'STANDARD' },
+  { key: 'refunds.reports.export', moduleKey: 'refunds', resource: 'reports', action: 'export', displayName: 'Export Refund Reports', description: 'Export refund datasets to CSV/JSON with audit log', sensitivity: 'SENSITIVE' },
+  { key: 'refunds.config.manage_reasons', moduleKey: 'refunds', resource: 'config', action: 'manage_reasons', displayName: 'Manage Refund Reasons', description: 'Create and edit bilingual refund reason codes', sensitivity: 'SENSITIVE' },
+  { key: 'refunds.config.manage_policies', moduleKey: 'refunds', resource: 'config', action: 'manage_policies', displayName: 'Manage Refund Policies', description: 'Create and modify refund policies and scoped rules', sensitivity: 'CRITICAL' },
+  { key: 'refunds.config.manage_approval_rules', moduleKey: 'refunds', resource: 'config', action: 'manage_approval_rules', displayName: 'Manage Refund Approval Rules', description: 'Configure multi-level approval thresholds and escalation', sensitivity: 'CRITICAL' },
+  { key: 'refunds.config.manage_settings', moduleKey: 'refunds', resource: 'config', action: 'manage_settings', displayName: 'Manage Refund Module Settings', description: 'Configure refund operational defaults', sensitivity: 'CRITICAL' },
+  { key: 'refunds.exchange.process', moduleKey: 'refunds', resource: 'exchange', action: 'process', displayName: 'Process Return & Exchange', description: 'Execute atomic return plus replacement sale exchange transactions', sensitivity: 'SENSITIVE' },
 ]
 
 

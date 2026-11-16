@@ -291,6 +291,17 @@ export const STANDARD_MODULES: RegisteredModule[] = [
     isNavVisible: true,
     parentModuleKey: 'sales',
   },
+  {
+    id: 28,
+    key: 'refunds',
+    name: 'Refund Management',
+    description: 'Unified enterprise omnichannel refund, return inspection, inventory disposition, approval, and payout governance',
+    icon: 'RotateCcw',
+    routePrefix: '/refunds',
+    displayOrder: 48,
+    isNavVisible: true,
+    parentModuleKey: 'sales',
+  },
 ]
 
 

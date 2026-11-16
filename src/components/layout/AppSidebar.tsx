@@ -45,6 +45,7 @@ import {
   Ticket,
   Play,
   FileText,
+  RotateCcw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -416,6 +417,41 @@ export function AppSidebar({
       ],
     },
     {
+      titleKey: "nav.sectionRefunds",
+      items: [
+        {
+          to: "/refunds",
+          labelKey: "nav.refundsDashboard",
+          icon: LayoutDashboard,
+          requiredPermission: "refunds.request.view",
+        },
+        {
+          to: "/refunds/list",
+          labelKey: "nav.refundsRequests",
+          icon: RotateCcw,
+          requiredPermission: "refunds.request.view",
+          quickAction: {
+            to: "/refunds/new",
+            icon: Plus,
+            tooltipKey: "nav.refundsCreate",
+            requiredPermission: "refunds.request.create",
+          },
+        },
+        {
+          to: "/refunds/reports",
+          labelKey: "nav.refundsReports",
+          icon: TrendingUp,
+          requiredPermission: "refunds.reports.view",
+        },
+        {
+          to: "/refunds/config",
+          labelKey: "nav.refundsConfig",
+          icon: Settings,
+          requiredPermission: "refunds.config.manage_policies",
+        },
+      ],
+    },
+    {
       titleKey: "nav.sectionSuppliers",
       items: [
         {
@@ -578,6 +614,17 @@ export function AppSidebar({
         (currentPath.startsWith("/sales-channels/") &&
           !currentPath.startsWith("/sales-channels/reports") &&
           !currentPath.startsWith("/sales-channels/audit-logs"))
+      );
+    }
+    if (to === "/refunds") {
+      return currentPath === "/refunds" || currentPath === "/refunds/";
+    }
+    if (to === "/refunds/list") {
+      return (
+        currentPath === "/refunds/list" ||
+        (currentPath.startsWith("/refunds/") &&
+          !currentPath.startsWith("/refunds/reports") &&
+          !currentPath.startsWith("/refunds/config"))
       );
     }
     if (to.startsWith("/lookups/geography"))

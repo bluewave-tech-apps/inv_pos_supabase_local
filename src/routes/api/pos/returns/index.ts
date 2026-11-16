@@ -45,7 +45,8 @@ export const Route = createFileRoute('/api/pos/returns/')({
           );
 
           const ctx = await requireAuthorizedPosContext({
-            requiredPermission: 'pos.return.create',
+            requiredPermission: 'refunds.request.create_pos',
+            legacyAliasPermission: 'pos.return.create',
             terminalId: parsed.posTerminalId,
             posSessionId: parsed.posSessionId,
             registerSessionId: parsed.registerSessionId ?? undefined,
@@ -58,7 +59,13 @@ export const Route = createFileRoute('/api/pos/returns/')({
             submitOnlyForApproval: Boolean(body.submitOnlyForApproval),
           });
 
-          return jsonOk({ result }, result.isIdempotentReplay ? 200 : 201);
+          return jsonOk(
+            {
+              result,
+              refund: (result as { refundRequest?: unknown }).refundRequest ?? null,
+            },
+            result.isIdempotentReplay ? 200 : 201
+          );
         } catch (err) {
           return jsonError(err);
         }

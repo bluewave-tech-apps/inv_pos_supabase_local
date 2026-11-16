@@ -135,7 +135,13 @@
     "salesChannelsDashboard": "Channels Dashboard",
     "createSalesChannel": "Create Sales Channel",
     "salesChannelReports": "Channel Reports",
-    "salesChannelAuditLogs": "Channel Audit Logs"
+    "salesChannelAuditLogs": "Channel Audit Logs",
+    "sectionRefunds": "Refund Management",
+    "refundsDashboard": "Refunds Dashboard",
+    "refundsRequests": "Refund Requests",
+    "refundsCreate": "New Refund",
+    "refundsReports": "Refund Reports",
+    "refundsConfig": "Refund Settings"
   },
   "navbar": {
     "search": "Search",

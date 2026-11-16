@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from 'react';
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { RotateCcw, ArrowLeft, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,9 @@ import { createSalesReturnServerFn } from '@/modules/returns/api/sales-returns.a
 import { ReturnItemWizard } from '@/modules/returns/components/ReturnItemWizard';
 
 export const Route = createFileRoute('/returns/new')({
+  beforeLoad: () => {
+    throw redirect({ to: '/refunds/new' });
+  },
   component: NewSalesReturnPage,
 });
 

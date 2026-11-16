@@ -285,6 +285,47 @@ export class SalesReturnReconciliationService {
         },
       });
 
+      // Bridge reconciled SalesReturn into unified RefundRequest ledger so no split-brain records exist
+      const existingUnified = await tx.refundRequest.findUnique({
+        where: { salesReturnId: postedReturn.id },
+        select: { id: true },
+      });
+      if (!existingUnified) {
+        const refNum = `RFD-SR-${postedReturn.returnNumber}`;
+        await tx.refundRequest.create({
+          data: {
+            companyId: postedReturn.companyId,
+            refundNumber: refNum,
+            salesInvoiceId: postedReturn.originalSalesInvoiceId,
+            salesOrderId: postedReturn.originalSalesInvoice.salesOrderId,
+            customerId: postedReturn.customerId,
+            branchId: postedReturn.branchId,
+            storeId: postedReturn.originalSalesInvoice.storeId,
+            salesChannelId: postedReturn.salesChannelId,
+            salesReturnId: postedReturn.id,
+            refundSource: 'MANAGEMENT',
+            refundType: allLinesReturned ? 'FULL_REFUND' : 'PARTIAL_REFUND',
+            status: 'COMPLETED',
+            paymentStatus: 'REFUNDED',
+            inventoryStatus: 'PROCESSED',
+            requiresPhysicalReturn: true,
+            requiresInspection: false,
+            currencyId: postedReturn.originalSalesInvoice.currencyId,
+            exchangeRate: postedReturn.originalSalesInvoice.exchangeRate,
+            subtotal: postedReturn.totalRefundAmount,
+            promotionClawbackAmount: postedReturn.promotionClawbackTotal,
+            totalAmount: postedReturn.totalRefundAmount,
+            approvedAmount: postedReturn.totalRefundAmount,
+            refundedAmount: postedReturn.totalRefundAmount,
+            createdBy: postedReturn.createdByEmployeeId,
+            submittedAt: postedReturn.createdAt,
+            approvedBy: postedReturn.approvedByEmployeeId ?? postedReturn.createdByEmployeeId,
+            approvedAt: postedReturn.approvedAt ?? new Date(),
+            completedAt: new Date(),
+          },
+        });
+      }
+
       return {
         isIdempotentReplay: false,
         salesReturnId: postedReturn.id.toString(),

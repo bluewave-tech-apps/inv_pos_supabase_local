@@ -135,7 +135,13 @@
     "salesChannelsDashboard": "لوحة تحكم القنوات",
     "createSalesChannel": "إنشاء قناة بيع",
     "salesChannelReports": "تقارير القنوات",
-    "salesChannelAuditLogs": "سجلات تدقيق القنوات"
+    "salesChannelAuditLogs": "سجلات تدقيق القنوات",
+    "sectionRefunds": "إدارة المرتجعات والاسترداد",
+    "refundsDashboard": "لوحة الاسترداد",
+    "refundsRequests": "طلبات الاسترداد",
+    "refundsCreate": "طلب استرداد جديد",
+    "refundsReports": "تقارير الاسترداد",
+    "refundsConfig": "إعدادات الاسترداد"
   },
   "navbar": {
     "search": "بحث",

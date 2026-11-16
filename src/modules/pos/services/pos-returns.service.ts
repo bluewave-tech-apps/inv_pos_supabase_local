@@ -10,8 +10,13 @@
 import Decimal from 'decimal.js';
 import { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/lib/db/prisma';
+import { DocumentSequenceService } from '@/modules/documents/services/document-sequence.service';
 import { salesReturnService } from '@/modules/returns/services/sales-return.service';
 import { productExchangeService } from '@/modules/returns/services/product-exchange.service';
+import { refundPolicyService } from '@/modules/refunds/services/refund-policy.service';
+import { refundAuthorizationService } from '@/modules/refunds/services/refund-authorization.service';
+import { recordRefundStatusHistory } from '@/modules/refunds/services/refund-status.service';
+import { mapRefundToDto } from '@/modules/refunds/utils/refund-mapper';
 import { getPosGiftCardAdapter } from '../adapters/pos-gift-card.adapter';
 import { posApprovalService } from './pos-approval.service';
 import { posAuditService } from './pos-audit.service';
@@ -62,12 +67,26 @@ export class PosReturnsService {
       },
     });
     if (existingByKey) {
+      const existingRefund = await prisma.refundRequest.findFirst({
+        where: { salesReturnId: existingByKey.id },
+        include: {
+          customer: true,
+          branch: true,
+          salesInvoice: true,
+          reason: true,
+          items: { include: { product: true, variant: true } },
+          approvals: { orderBy: { approvalLevel: 'asc' } },
+          payments: { include: { attempts: true } },
+          statusHistory: { orderBy: { createdAt: 'asc' } },
+        },
+      });
       return {
         ...salesReturnService.mapSalesReturnDTO(existingByKey, true),
         posTerminalId: validated.posTerminalId,
         posSessionId: validated.posSessionId,
         registerSessionId: validated.registerSessionId ?? null,
         refundMethod: validated.refundMethod,
+        refundRequest: existingRefund ? mapRefundToDto(existingRefund) : null,
         exchange: existingByKey.exchange
           ? {
               id: existingByKey.exchange.id.toString(),
@@ -138,7 +157,11 @@ export class PosReturnsService {
         companyId,
       },
       include: {
-        lines: true,
+        lines: {
+          include: {
+            inventoryItem: { include: { productVariant: true } },
+          },
+        },
         customer: true,
       },
     });
@@ -327,6 +350,7 @@ export class PosReturnsService {
         employeeId: actorId,
         authUserId: options.authUserId,
         requiredPermission: 'pos.return.create',
+        legacyAliasPermission: 'refunds.request.create_pos',
         terminalId: terminal.id,
         posSessionId: session.id,
         registerSessionId: effectiveRegSessionId ?? undefined,
@@ -469,7 +493,24 @@ export class PosReturnsService {
           data: { status: 'SUBMITTED', approvedByEmployeeId: null, approvedAt: null },
         });
 
-        return retDto;
+        const refundRequest = await this.syncLinkedRefundRequestInTx(tx, {
+          companyId,
+          branchId,
+          terminalId: terminal.id,
+          storeId: terminal.storeId,
+          posSessionId: session.id,
+          registerSessionId: effectiveRegSessionId,
+          actorId,
+          invoice,
+          validated,
+          retDto,
+          status: 'PENDING_APPROVAL',
+          isExchange,
+          approvedById: null,
+          exchangeResult: null,
+        });
+
+        return { ...retDto, refundRequest };
       });
 
       const approval = await posApprovalService.requestApproval({
@@ -747,6 +788,23 @@ export class PosReturnsService {
           },
         });
 
+        const refundRequest = await this.syncLinkedRefundRequestInTx(tx, {
+          companyId,
+          branchId,
+          terminalId: terminal.id,
+          storeId: terminal.storeId,
+          posSessionId: session.id,
+          registerSessionId: effectiveRegSessionId,
+          actorId,
+          invoice,
+          validated,
+          retDto: finalReturnDto,
+          status: 'COMPLETED',
+          isExchange,
+          approvedById,
+          exchangeResult,
+        });
+
         return {
           ...finalReturnDto,
           posTerminalId: terminal.id,
@@ -755,6 +813,7 @@ export class PosReturnsService {
           refundMethod: validated.refundMethod,
           exchange: exchangeResult,
           approvalId: verifiedApprovalId,
+          refundRequest,
         };
       },
       { maxWait: 10000, timeout: 30000 }
@@ -795,6 +854,10 @@ export class PosReturnsService {
       existingReturn.createdByEmployeeId,
       approverId,
       'POS return approval'
+    );
+    refundAuthorizationService.assertNotSelfApproval(
+      existingReturn.createdByEmployeeId,
+      approverId,
     );
 
     const terminalId = params.posTerminalId ?? existingReturn.originalSalesInvoice.posTerminalId ?? undefined;
@@ -959,6 +1022,43 @@ export class PosReturnsService {
         },
       });
 
+      // Sync any linked unified RefundRequest record to COMPLETED
+      const linkedRefund = await tx.refundRequest.findFirst({
+        where: { salesReturnId: existingReturn.id },
+      });
+      if (linkedRefund) {
+        const now = new Date();
+        await tx.refundApproval.updateMany({
+          where: { refundId: linkedRefund.id, decision: 'PENDING' },
+          data: {
+            decision: 'APPROVED',
+            approvedBy: approverId,
+            comments: params.decisionNotes ?? 'POS Return approved and posted',
+            decidedAt: now,
+          },
+        });
+        await tx.refundRequest.update({
+          where: { id: linkedRefund.id },
+          data: {
+            status: 'COMPLETED',
+            paymentStatus: 'REFUNDED',
+            inventoryStatus: 'PROCESSED',
+            approvedBy: approverId,
+            approvedAt: now,
+            completedAt: now,
+            approvedAmount: posted.totalRefundAmount,
+            refundedAmount: posted.totalRefundAmount,
+          },
+        });
+        await recordRefundStatusHistory(tx, {
+          refundId: linkedRefund.id,
+          previousStatus: linkedRefund.status,
+          newStatus: 'COMPLETED',
+          changedBy: approverId,
+          changeReason: params.decisionNotes ?? 'POS Return approved and posted',
+        });
+      }
+
       return posted;
     });
   }
@@ -983,8 +1083,22 @@ export class PosReturnsService {
     if (!row) {
       throw new Error(`Sales return #${returnId} not found.`);
     }
+    const linkedRefund = await prisma.refundRequest.findFirst({
+      where: { salesReturnId: row.id },
+      include: {
+        customer: true,
+        branch: true,
+        salesInvoice: true,
+        reason: true,
+        items: { include: { product: true, variant: true } },
+        approvals: { orderBy: { approvalLevel: 'asc' } },
+        payments: { include: { attempts: true } },
+        statusHistory: { orderBy: { createdAt: 'asc' } },
+      },
+    });
     return {
       ...salesReturnService.mapSalesReturnDTO(row, false),
+      refundRequest: linkedRefund ? mapRefundToDto(linkedRefund) : null,
       exchange: row.exchange
         ? {
             id: row.exchange.id.toString(),
@@ -1002,6 +1116,216 @@ export class PosReturnsService {
         paymentReference: rf.paymentTransaction?.paymentReference ?? null,
       })),
     };
+  }
+
+  private async syncLinkedRefundRequestInTx(
+    tx: Prisma.TransactionClient,
+    params: {
+      companyId: bigint
+      branchId: bigint
+      terminalId: string
+      storeId: string
+      posSessionId: bigint
+      registerSessionId: bigint | null
+      actorId: bigint
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      invoice: any
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      validated: any
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      retDto: any
+      status: 'PENDING_APPROVAL' | 'COMPLETED'
+      isExchange: boolean
+      approvedById: bigint | null
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      exchangeResult: any
+    },
+  ) {
+    const sequenceService = new DocumentSequenceService();
+    const refundNumber = await sequenceService.nextNumber(
+      {
+        companyId: params.companyId,
+        branchId: params.branchId,
+        terminalId: params.terminalId,
+        documentType: 'REFUND',
+      },
+      tx,
+    );
+
+    const policyEval = await refundPolicyService
+      .evaluatePolicy(
+        {
+          companyId: params.companyId,
+          branchId: params.branchId,
+          salesChannelId: params.invoice.salesChannelId ?? null,
+          productCategoryIds: [],
+          refundType: params.isExchange ? 'EXCHANGE' : 'PARTIAL_REFUND',
+          invoiceDate: params.invoice.invoiceDate,
+          requestedTotalAmount: params.retDto.totalRefundAmount ?? '0.0000',
+          isWithoutInvoice: false,
+          isWithoutReturn: false,
+          reasonRequiresApproval: false,
+          reasonRequiresPhysicalReturn: true,
+          reasonRequiresInspection: false,
+          hasPolicyOverride: Boolean(params.approvedById),
+          overrideReason: params.validated.overrideReason ?? null,
+          actor: { employeeId: params.actorId, companyId: params.companyId },
+        },
+        tx,
+      )
+      .catch(() => ({ appliedOverride: false }));
+
+    const totalDec = new Decimal(params.retDto.totalRefundAmount ?? '0');
+    const isCompleted = params.status === 'COMPLETED';
+    const createdRefund = await tx.refundRequest.create({
+      data: {
+        companyId: params.companyId,
+        refundNumber,
+        salesInvoiceId: params.invoice.id,
+        salesOrderId: params.invoice.salesOrderId ?? null,
+        customerId: params.invoice.customerId ?? null,
+        branchId: params.branchId,
+        storeId: params.storeId,
+        posTerminalId: params.terminalId,
+        cashSessionId: params.posSessionId,
+        registerSessionId: params.registerSessionId,
+        salesChannelId: params.invoice.salesChannelId ?? null,
+        salesReturnId: BigInt(params.retDto.id),
+        exchangeId: params.exchangeResult?.id ? BigInt(params.exchangeResult.id) : null,
+        replacementInvoiceId: params.exchangeResult?.replacementInvoiceId
+          ? BigInt(params.exchangeResult.replacementInvoiceId)
+          : null,
+        refundSource: 'POS',
+        refundType: params.isExchange ? 'EXCHANGE' : 'PARTIAL_REFUND',
+        status: params.status,
+        paymentStatus: isCompleted ? 'REFUNDED' : 'NOT_STARTED',
+        inventoryStatus: isCompleted ? 'PROCESSED' : 'NOT_RECEIVED',
+        requiresPhysicalReturn: true,
+        requiresInspection: false,
+        isWithoutInvoice: false,
+        policyOverrideApplied: Boolean(params.approvedById || policyEval.appliedOverride),
+        policyOverrideReason: params.validated.overrideReason ?? null,
+        currencyId: params.invoice.currencyId ?? 1,
+        exchangeRate: params.invoice.exchangeRate?.toString() ?? '1.000000',
+        subtotal: totalDec.toFixed(4),
+        discountAmount: '0.0000',
+        promotionClawbackAmount: '0.0000',
+        taxAmount: '0.0000',
+        totalAmount: totalDec.toFixed(4),
+        approvedAmount: isCompleted ? totalDec.toFixed(4) : '0.0000',
+        refundedAmount: isCompleted ? totalDec.toFixed(4) : '0.0000',
+        notes: params.validated.returnReason ?? null,
+        idempotencyKey: `POS-RFD-${params.validated.idempotencyKey}`,
+        createdBy: params.actorId,
+        submittedAt: new Date(),
+        approvedBy: params.approvedById ?? (isCompleted ? params.actorId : null),
+        approvedAt: isCompleted ? new Date() : null,
+        completedAt: isCompleted ? new Date() : null,
+      },
+    });
+
+    for (const lineInput of params.validated.lines) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const invLine = params.invoice.lines.find(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (l: any) => l.id.toString() === lineInput.salesInvoiceLineId,
+      );
+      if (!invLine?.inventoryItem?.productVariant) continue;
+      const cond =
+        lineInput.condition === 'MISSING_PARTS' ? 'INCOMPLETE' : lineInput.condition ?? 'GOOD';
+      const unitPrice = new Decimal(invLine.unitPrice?.toString() ?? '0');
+      const qty = new Decimal(lineInput.quantityReturned ?? '0');
+      await tx.refundItem.create({
+        data: {
+          refundId: createdRefund.id,
+          salesItemId: invLine.id,
+          productId: invLine.inventoryItem.productVariant.productId,
+          variantId: invLine.inventoryItem.productVariantId,
+          inventoryItemId: invLine.inventoryItemId,
+          unitId: invLine.unitOfMeasureId,
+          quantity: qty.toFixed(4),
+          receivedQuantity: isCompleted ? qty.toFixed(4) : '0.0000',
+          disposedQuantity: isCompleted ? qty.toFixed(4) : '0.0000',
+          unitPrice: unitPrice.toFixed(4),
+          refundAmount: unitPrice.mul(qty).toFixed(4),
+          condition: cond,
+          notes: lineInput.reasonNotes ?? params.validated.returnReason ?? null,
+        },
+      });
+    }
+
+    if (params.status === 'PENDING_APPROVAL') {
+      await tx.refundApproval.create({
+        data: {
+          refundId: createdRefund.id,
+          approvalLevel: 1,
+          requestedBy: params.actorId,
+          decision: 'PENDING',
+        },
+      });
+    }
+
+    if (isCompleted) {
+      await tx.refundPayment.create({
+        data: {
+          companyId: params.companyId,
+          refundId: createdRefund.id,
+          paymentMethod: params.validated.refundMethod ?? 'CASH',
+          amount: totalDec.toFixed(4),
+          currencyId: params.invoice.currencyId ?? 1,
+          status: 'REFUNDED',
+          idempotencyKey: `POS-RFD-PAY-${params.validated.idempotencyKey}`,
+          processedBy: params.actorId,
+          processedAt: new Date(),
+        },
+      });
+    }
+
+    await recordRefundStatusHistory(tx, {
+      refundId: createdRefund.id,
+      previousStatus: null,
+      newStatus: params.status,
+      changedBy: params.actorId,
+      changeReason: `POS Return ${params.retDto.returnNumber}`,
+    });
+
+    await tx.eventOutbox.create({
+      data: {
+        eventType: isCompleted ? 'refund.completed' : 'refund.approval_required',
+        aggregateType: 'RefundRequest',
+        aggregateId: createdRefund.id.toString(),
+        payload: {
+          companyId: params.companyId.toString(),
+          branchId: params.branchId.toString(),
+          refundId: createdRefund.id.toString(),
+          refundNumber,
+          refundType: createdRefund.refundType,
+          refundSource: 'POS',
+          status: params.status,
+          paymentStatus: createdRefund.paymentStatus,
+          inventoryStatus: createdRefund.inventoryStatus,
+          totalAmount: createdRefund.totalAmount.toString(),
+          currencyId: createdRefund.currencyId,
+          actorEmployeeId: params.actorId.toString(),
+        },
+      },
+    });
+
+    const fullRefund = await tx.refundRequest.findUnique({
+      where: { id: createdRefund.id },
+      include: {
+        customer: true,
+        branch: true,
+        salesInvoice: true,
+        reason: true,
+        items: { include: { product: true, variant: true } },
+        approvals: { orderBy: { approvalLevel: 'asc' } },
+        payments: { include: { attempts: true } },
+        statusHistory: { orderBy: { createdAt: 'asc' } },
+      },
+    });
+
+    return fullRefund ? mapRefundToDto(fullRefund) : null;
   }
 
   async listPosReturns(companyId: string, filter?: { branchId?: string; status?: string; search?: string; limit?: number }) {

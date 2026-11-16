@@ -193,6 +193,19 @@ export type AppDomainEvent =
   | (DomainEvent<SalesInvoiceEventPayload> & { eventType: 'sales.invoice.voided' })
   | (DomainEvent<SalesPaymentAllocatedPayload> & { eventType: 'sales.payment.allocated' })
   | (DomainEvent<SalesCreditLimitExceededPayload> & { eventType: 'sales.credit.limit_exceeded' })
+  | (DomainEvent<RefundLifecycleEventPayload> & { eventType: 'refund.requested' })
+  | (DomainEvent<RefundApprovalRequiredPayload> & { eventType: 'refund.approval_required' })
+  | (DomainEvent<RefundLifecycleEventPayload> & { eventType: 'refund.approved' })
+  | (DomainEvent<RefundLifecycleEventPayload> & { eventType: 'refund.rejected' })
+  | (DomainEvent<RefundLifecycleEventPayload> & { eventType: 'refund.items_received' })
+  | (DomainEvent<RefundLifecycleEventPayload> & { eventType: 'refund.inspected' })
+  | (DomainEvent<RefundLifecycleEventPayload> & { eventType: 'refund.inventory_processed' })
+  | (DomainEvent<RefundPaymentEventPayload> & { eventType: 'refund.payment_requested' })
+  | (DomainEvent<RefundPaymentEventPayload> & { eventType: 'refund.payment_succeeded' })
+  | (DomainEvent<RefundPaymentEventPayload> & { eventType: 'refund.payment_failed' })
+  | (DomainEvent<RefundLifecycleEventPayload> & { eventType: 'refund.completed' })
+  | (DomainEvent<RefundLifecycleEventPayload> & { eventType: 'refund.cancelled' })
+  | (DomainEvent<RefundLifecycleEventPayload> & { eventType: 'refund.reversed' })
 
 export interface PosTerminalLifecyclePayload {
   companyId: string
@@ -446,6 +459,45 @@ export interface SalesCreditLimitExceededPayload {
   creditLimit: string
   currentExposure: string
   requestedAmount: string
+  actorEmployeeId: string
+}
+
+export interface RefundLifecycleEventPayload {
+  companyId: string
+  branchId: string
+  refundId: string
+  refundNumber: string
+  refundType: string
+  refundSource: string
+  status: string
+  paymentStatus: string
+  inventoryStatus: string
+  totalAmount: string
+  currencyId: number
+  actorEmployeeId: string
+  reason?: string | null
+}
+
+export interface RefundApprovalRequiredPayload extends RefundLifecycleEventPayload {
+  approvalLevel: number
+  requestedBy: string
+  policyRuleId?: string | null
+}
+
+export interface RefundPaymentEventPayload {
+  companyId: string
+  branchId: string
+  refundId: string
+  refundNumber: string
+  refundPaymentId: string
+  paymentMethod: string
+  amount: string
+  currencyId: number
+  status: string
+  attemptNumber?: number
+  providerReference?: string | null
+  errorCode?: string | null
+  errorMessage?: string | null
   actorEmployeeId: string
 }
 

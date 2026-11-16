@@ -7,6 +7,8 @@ import enSalesChannels from '@/locales/en/sales-channels.json'
 import arSalesChannels from '@/locales/ar/sales-channels.json'
 import enSales from '@/locales/en/sales.json'
 import arSales from '@/locales/ar/sales.json'
+import enRefunds from '@/locales/en/refunds.json'
+import arRefunds from '@/locales/ar/refunds.json'
 
 const resources = {
   en: {
@@ -14,18 +16,22 @@ const resources = {
       ...enTranslations,
       salesChannels: enSalesChannels,
       sales: enSales,
+      refunds: enRefunds,
     },
     'sales-channels': enSalesChannels,
     sales: enSales,
+    refunds: enRefunds,
   },
   ar: {
     translation: {
       ...arTranslations,
       salesChannels: arSalesChannels,
       sales: arSales,
+      refunds: arRefunds,
     },
     'sales-channels': arSalesChannels,
     sales: arSales,
+    refunds: arRefunds,
   },
 }
 

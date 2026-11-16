@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from 'react';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { RotateCcw, Plus, Search, RefreshCw, ArrowLeftRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,9 @@ import {
 import { listSalesReturnsServerFn } from '@/modules/returns/api/sales-returns.api';
 
 export const Route = createFileRoute('/returns/')({
+  beforeLoad: () => {
+    throw redirect({ to: '/refunds/list' });
+  },
   component: SalesReturnsListPage,
 });
 

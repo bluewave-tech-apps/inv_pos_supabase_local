@@ -8,7 +8,10 @@ import {
   ShieldAlert,
   KeyRound,
   PackagePlus,
+  Printer,
 } from 'lucide-react';
+import { RefundReceiptTemplate } from '@/modules/refunds/components/blocks/RefundReceiptTemplate';
+import type { RefundRequestDTO } from '@/modules/refunds/types/refund.types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -121,6 +124,9 @@ export function PosReturnExchangeWorkbench({
 
   const [statusError, setStatusError] = useState<string | null>(null);
   const [statusSuccess, setStatusSuccess] = useState<string | null>(null);
+  const [lastRefundReceipt, setLastRefundReceipt] = useState<RefundRequestDTO | null>(null);
+  const [receiptVariant, setReceiptVariant] = useState<'thermal' | 'a4'>('thermal');
+  const [receiptLocale, setReceiptLocale] = useState<'en' | 'ar'>('en');
 
   const lookupMutation = useMutation({
     mutationFn: (q: string) => lookupInvoiceForReturnServerFn({ data: { query: q } }),
@@ -238,10 +244,14 @@ export function PosReturnExchangeWorkbench({
     },
     onSuccess: (res) => {
       setStatusError(null);
+      const unifiedRefund = (res as { refundRequest?: RefundRequestDTO | null }).refundRequest ?? null;
+      if (unifiedRefund) {
+        setLastRefundReceipt(unifiedRefund);
+      }
       setStatusSuccess(
         res.status === 'SUBMITTED'
-          ? `Return ${res.returnNumber} submitted for approval (#${res.approvalId}).`
-          : `Return ${res.returnNumber} posted ($${res.totalRefundAmount}).`
+          ? `Return ${res.returnNumber}${unifiedRefund ? ` (${unifiedRefund.refundNumber})` : ''} submitted for approval (#${res.approvalId}).`
+          : `Return ${res.returnNumber}${unifiedRefund ? ` (${unifiedRefund.refundNumber})` : ''} posted ($${res.totalRefundAmount}).`
       );
       queryClient.invalidateQueries({ queryKey: ['pos-recent-returns'] });
       if (invoice) lookupMutation.mutate(invoice.invoiceNumber);
@@ -282,9 +292,43 @@ export function PosReturnExchangeWorkbench({
         </div>
       )}
       {statusSuccess && (
-        <div className="flex items-center gap-2 rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{statusSuccess}</span>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>{statusSuccess}</span>
+            </div>
+            {lastRefundReceipt && (
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  onClick={() => setReceiptVariant((v) => (v === 'thermal' ? 'a4' : 'thermal'))}
+                >
+                  <Printer className="me-1 h-3 w-3" />
+                  {receiptVariant === 'thermal' ? '80mm' : 'A4'}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  onClick={() => setReceiptLocale((l) => (l === 'en' ? 'ar' : 'en'))}
+                >
+                  {receiptLocale === 'en' ? 'العربية' : 'EN'}
+                </Button>
+              </div>
+            )}
+          </div>
+          {lastRefundReceipt && (
+            <RefundReceiptTemplate
+              refund={lastRefundReceipt}
+              variant={receiptVariant}
+              locale={receiptLocale}
+            />
+          )}
         </div>
       )}
 

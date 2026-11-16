@@ -40,6 +40,7 @@ import { useLanguage } from "@/lib/i18n/useLanguage";
 import { useUIStore } from "@/stores/ui.store";
 import { useAuth } from "@/modules/auth/hooks/useAuth";
 import { useAuthorization } from "@/modules/rbac/hooks/useAuthorization";
+import { NotificationBell } from "@/modules/notifications/components/NotificationBell";
 
 interface AppNavbarProps {
   isSidebarCollapsed?: boolean;
@@ -133,6 +134,16 @@ export function AppNavbar({
       return `${t("nav.sectionPurchasing", "Purchasing")} • ${t("nav.purchasingDashboard", "Dashboard")}`;
     if (currentPath.startsWith("/purchasing"))
       return t("nav.sectionPurchasing", "Purchasing & Procurement");
+    if (currentPath.startsWith("/refunds/reports"))
+      return `${t("nav.sectionRefunds", "Refund Management")} • ${t("nav.refundsReports", "Reports")}`;
+    if (currentPath.startsWith("/refunds/config"))
+      return `${t("nav.sectionRefunds", "Refund Management")} • ${t("nav.refundsConfig", "Settings")}`;
+    if (currentPath.startsWith("/refunds/new"))
+      return `${t("nav.sectionRefunds", "Refund Management")} • ${t("nav.refundsCreate", "New Refund")}`;
+    if (currentPath.startsWith("/refunds/list"))
+      return `${t("nav.sectionRefunds", "Refund Management")} • ${t("nav.refundsRequests", "Requests")}`;
+    if (currentPath.startsWith("/refunds"))
+      return t("nav.sectionRefunds", "Refund Management");
     if (currentPath.startsWith("/events")) return t("nav.events");
     if (currentPath.startsWith("/settings/security/role-matrix"))
       return `${t("nav.sectionSecurity")} • ${t("nav.roleMatrix")}`;
@@ -245,8 +256,9 @@ export function AppNavbar({
           </button>
         </div>
 
-        {/* Right Side Actions: Fullscreen, Language, Theme, Avatar */}
+        {/* Right Side Actions: Notifications, Fullscreen, Language, Theme, Avatar */}
         <div className="flex items-center gap-1.5 sm:gap-2">
+          <NotificationBell enabled={isAuthenticated} />
           {/* Fullscreen Button */}
           <Tooltip>
             <TooltipTrigger asChild>

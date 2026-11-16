@@ -13,8 +13,8 @@ export const Route = createFileRoute('/api/pos/returns/$returnId')({
             '@/modules/pos/services/pos-returns.service'
           );
           const ctx = await requireAuthorizedPosContext({
-            requiredPermission: 'pos.return.create',
-            legacyAliasPermission: 'pos.sale.history.view',
+            requiredPermission: 'refunds.request.view',
+            legacyAliasPermission: 'pos.return.create',
             requireAssignedToTerminal: false,
           });
 
@@ -22,7 +22,10 @@ export const Route = createFileRoute('/api/pos/returns/$returnId')({
             ctx.companyId.toString(),
             params.returnId
           );
-          return jsonOk({ return: detail });
+          return jsonOk({
+            return: detail,
+            refund: (detail as { refundRequest?: unknown }).refundRequest ?? null,
+          });
         } catch (err) {
           return jsonError(err);
         }

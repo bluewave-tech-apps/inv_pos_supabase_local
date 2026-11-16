@@ -253,6 +253,13 @@ model Company {
   salesFulfillments           SalesFulfillment[]
   salesInvoiceAllocations     SalesInvoiceAllocation[]
   salesAuditLogs              SalesAuditLog[]
+  refundReasons               RefundReason[]
+  refundPolicies              RefundPolicy[]
+  refundPolicyRules           RefundPolicyRule[]
+  refundRequests              RefundRequest[]
+  refundPayments              RefundPayment[]
+  refundAttachments           RefundAttachment[]
+  appNotifications            AppNotification[]
 
   @@index([countryId])
   @@index([defaultCurrencyId])
@@ -320,6 +327,9 @@ model Branch {
   posOfflineOperations     PosOfflineOperation[]
   salesChannelFulfillmentLocations SalesChannelFulfillmentLocation[]
   salesFulfillments        SalesFulfillment[]
+  refundPolicyRules        RefundPolicyRule[]
+  refundRequests           RefundRequest[]
+  appNotifications         AppNotification[]
 
   @@unique([companyId, branchCode])
   @@index([parentBranchId])
@@ -454,6 +464,8 @@ model Warehouse {
   salesChannelFulfillmentLocations SalesChannelFulfillmentLocation[]
   salesChannelInventoryAllocations SalesChannelInventoryAllocation[]
   salesFulfillments                SalesFulfillment[]
+  refundInspections                RefundInspection[]
+  refundItemDispositions           RefundItemDisposition[]
 
   @@unique([branchId, warehouseCode])
   @@index([isCentral])
@@ -541,6 +553,7 @@ model WarehouseLocation {
   transferPickingItems        InventoryTransferPickingItem[]
   transferReceiptGoodItems    InventoryTransferReceiptItem[]  @relation("ReceiptGoodLocation")
   transferReceiptDamagedItems InventoryTransferReceiptItem[]  @relation("ReceiptDamagedLocation")
+  refundItemDispositions      RefundItemDisposition[]
 
   @@unique([warehouseId, locationCode])
   @@unique([id, warehouseId])
@@ -627,6 +640,7 @@ model UnitOfMeasure {
   posSuspendedCartLines  PosSuspendedCartLine[]
   salesOrderLines        SalesOrderLine[]
   salesFulfillmentLines  SalesFulfillmentLine[]
+  refundItems            RefundItem[]
 
   @@index([categoryId, isActive])
   @@map("units_of_measure")
@@ -664,6 +678,8 @@ model Currency {
   posCashRegisters         PosCashRegister[]
   salesChannels            SalesChannel[]
   customerCreditProfiles   CustomerCreditProfile[]
+  refundRequests           RefundRequest[]
+  refundPayments           RefundPayment[]
 
   @@map("currencies")
 }
@@ -987,6 +1003,19 @@ model Employee {
   fulfillmentsPacked               SalesFulfillment[]               @relation("FulfillmentPackedBy")
   fulfillmentsDispatched           SalesFulfillment[]               @relation("FulfillmentDispatchedBy")
   salesAuditLogs                   SalesAuditLog[]                  @relation("SalesAuditActor")
+  refundPoliciesCreated            RefundPolicy[]                   @relation("RefundPolicyCreatedBy")
+  refundRequestsCreated            RefundRequest[]                  @relation("RefundRequestCreatedBy")
+  refundRequestsApproved           RefundRequest[]                  @relation("RefundRequestApprovedBy")
+  refundApprovalsRequested         RefundApproval[]                 @relation("RefundApprovalRequestedBy")
+  refundApprovalsDecided           RefundApproval[]                 @relation("RefundApprovalDecidedBy")
+  refundInspectionsPerformed       RefundInspection[]               @relation("RefundInspectedBy")
+  refundDispositionsProcessed      RefundItemDisposition[]          @relation("RefundDispositionProcessedBy")
+  refundPaymentsProcessed          RefundPayment[]                  @relation("RefundPaymentProcessedBy")
+  refundPaymentsReconciled         RefundPayment[]                  @relation("RefundPaymentReconciledBy")
+  refundPaymentAttemptsAttempted   RefundPaymentAttempt[]           @relation("RefundAttemptBy")
+  refundAttachmentsUploaded        RefundAttachment[]               @relation("RefundAttachmentUploadedBy")
+  refundStatusChanges              RefundStatusHistory[]            @relation("RefundStatusChangedBy")
+  appNotificationsReceived         AppNotification[]                @relation("AppNotificationRecipient")
 
   @@index([status, primaryBranchId])
   @@map("employees")
@@ -1287,6 +1316,7 @@ model Store {
   posSuspendedCarts PosSuspendedCart[]
   posActionApprovals PosActionApproval[]
   posOfflineOperations PosOfflineOperation[]
+  refundRequests    RefundRequest[]
 
   @@unique([id, branchId])
   @@unique([branchId, storeCode])
@@ -1433,6 +1463,7 @@ model ProductCategory {
   products       Product[]
   promotionConditions PromotionCondition[]
   promotionRewards    PromotionReward[]
+  refundPolicyRules   RefundPolicyRule[]
 
   @@unique([companyId, code])
   @@index([companyId, parentCategoryId])
@@ -1522,6 +1553,7 @@ model Product {
   promotionRewards     PromotionReward[]         @relation("RewardTargetProduct")
   promotionGiftRewards PromotionReward[]         @relation("RewardGiftProduct")
   salesChannelListings SalesChannelListing[]
+  refundItems          RefundItem[]
 
   @@unique([companyId, productCode])
   @@unique([companyId, primarySku])
@@ -1571,6 +1603,7 @@ model ProductVariant {
   promotionGiftRewards PromotionReward[]     @relation("RewardGiftVariant")
   salesChannelListings SalesChannelListing[]
   salesChannelInventoryAllocations SalesChannelInventoryAllocation[]
+  refundItems          RefundItem[]
 
   @@unique([companyId, variantCode])
   @@unique([companyId, sku])
@@ -1981,6 +2014,7 @@ model InventoryItem {
   promotionApplicationLines PromotionApplicationLine[]
   posSuspendedCartLines     PosSuspendedCartLine[]
   salesFulfillmentLines     SalesFulfillmentLine[]
+  refundItems               RefundItem[]
 
   @@unique([companyId, productVariantId])
   @@unique([companyId, inventoryCode])
@@ -2143,6 +2177,9 @@ model InventoryBatch {
   transferDispatchItems InventoryTransferDispatchItem[]
   transferReceiptItems InventoryTransferReceiptItem[]
   salesFulfillmentBatches SalesFulfillmentBatch[]
+  refundItems          RefundItem[]
+  refundInspections    RefundInspection[]
+  refundDispositions   RefundItemDisposition[]
 
   @@unique([companyId, inventoryItemId, batchNumber])
   @@index([inventoryItemId, status])
@@ -2362,6 +2399,7 @@ model InventoryTransaction {
   transferReceipts     InventoryTransferReceipt[]
   transferExceptionAdjustments InventoryTransferException[]
   salesFulfillment     SalesFulfillment?
+  refundItemDispositions RefundItemDisposition[]
 
   @@unique([companyId, transactionNumber])
   @@index([companyId, warehouseId, status])
@@ -3651,6 +3689,7 @@ model Customer {
   customerAddresses   CustomerAddress[]
   creditProfile       CustomerCreditProfile?
   creditHolds         CustomerCreditHold[]
+  refundRequests      RefundRequest[]
 
   @@unique([companyId, customerCode])
   @@index([companyId, isActive])
@@ -3741,6 +3780,7 @@ model PosTerminal {
   suspendedCarts        PosSuspendedCart[]
   actionApprovals       PosActionApproval[]
   offlineOperations     PosOfflineOperation[]
+  refundRequests        RefundRequest[]
 
   @@index([companyId, branchId, isActive])
   @@index([companyId, storeId, status])
@@ -3790,6 +3830,7 @@ model PosSession {
   employeeShifts        PosEmployeeShift[]
   suspendedCarts        PosSuspendedCart[]
   actionApprovals       PosActionApproval[]
+  refundRequests        RefundRequest[]
 
   @@index([terminalId, status])
   @@index([cashierEmployeeId, openedAt])
@@ -3816,6 +3857,7 @@ model PosSessionCashMovement {
   paymentTransaction   PaymentTransaction? @relation(fields: [paymentTransactionId], references: [id], onDelete: SetNull)
   authorizedByEmployee Employee?           @relation("PosCashMovementAuthorizedBy", fields: [authorizedByEmployeeId], references: [id], onDelete: SetNull)
   performedByEmployee  Employee?           @relation("PosCashMovementPerformedBy", fields: [performedByEmployeeId], references: [id], onDelete: Restrict)
+  refundPayment        RefundPayment?
 
   @@index([posSessionId, createdAt])
   @@index([registerSessionId, createdAt])
@@ -3876,6 +3918,7 @@ model SalesOrder {
   fulfillments          SalesFulfillment[]
   invoiceAllocations    SalesInvoiceAllocation[]
   creditHolds           CustomerCreditHold[]
+  refundRequests        RefundRequest[]
 
   @@unique([companyId, orderNumber])
   @@index([companyId, branchId, status])
@@ -3925,6 +3968,7 @@ model SalesOrderLine {
   promotionApplicationLines PromotionApplicationLine[]
   fulfillmentLines          SalesFulfillmentLine[]
   invoiceAllocations        SalesInvoiceAllocation[]
+  refundItems               RefundItem[]
 
   @@index([salesOrderId])
   @@index([inventoryItemId, warehouseId])
@@ -3995,6 +4039,8 @@ model SalesInvoice {
   posOfflineOperations  PosOfflineOperation[]
   salesChannelRef       SalesChannel?         @relation(fields: [salesChannelId], references: [id], onDelete: Restrict)
   allocations           SalesInvoiceAllocation[]
+  refundRequests        RefundRequest[]       @relation("RefundOriginalInvoice")
+  replacementForRefunds RefundRequest[]       @relation("RefundReplacementInvoice")
 
   @@unique([companyId, invoiceNumber])
   @@index([companyId, branchId, invoiceDate])
@@ -4048,6 +4094,7 @@ model SalesInvoiceLine {
   sourcePromotionVersion  PromotionVersion?   @relation("SalesInvoiceLineSourcePromoVersion", fields: [sourcePromotionVersionId], references: [id], onDelete: SetNull)
   promotionApplicationLines PromotionApplicationLine[]
   allocations               SalesInvoiceAllocation[]
+  refundItems               RefundItem[]
 
   @@index([salesInvoiceId])
   @@index([inventoryItemId, warehouseId])
@@ -4090,6 +4137,7 @@ model SalesReturn {
   refundTransactions   RefundTransaction[]
   promotionReturnAdjustments PromotionReturnAdjustment[]
   salesChannelRef      SalesChannel?            @relation(fields: [salesChannelId], references: [id], onDelete: Restrict)
+  refundRequest        RefundRequest?
 
   @@unique([companyId, returnNumber])
   @@index([companyId, branchId, status])
@@ -4163,6 +4211,7 @@ model SalesExchange {
   company            Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
   salesReturn        SalesReturn  @relation(fields: [salesReturnId], references: [id], onDelete: Restrict)
   replacementInvoice SalesInvoice @relation("ReplacementInvoiceExchange", fields: [replacementInvoiceId], references: [id], onDelete: Restrict)
+  refundRequest      RefundRequest?
 
   @@index([companyId, createdAt])
   @@map("sales_exchanges")
@@ -4198,6 +4247,7 @@ model PurchaseReturn {
   approvedByEmployee   Employee?             @relation("PurchaseReturnApprovedBy", fields: [approvedByEmployeeId], references: [id], onDelete: SetNull)
   lines                PurchaseReturnLine[]
   paymentAllocations   PaymentAllocation[]
+  refundDispositions   RefundItemDisposition[]
 
   @@unique([companyId, returnNumber])
   @@index([companyId, branchId, status])
@@ -4262,6 +4312,8 @@ model PaymentTransaction {
   refundTransaction    RefundTransaction?
   sessionCashMovements PosSessionCashMovement[]
   salesChannelRef      SalesChannel?            @relation(fields: [salesChannelId], references: [id], onDelete: Restrict)
+  refundPaymentsAsOriginal RefundPayment[]      @relation("RefundOriginalPayment")
+  refundPaymentSettled     RefundPayment?       @relation("RefundSettledPayment")
 
   @@unique([companyId, paymentNumber])
   @@index([companyId, branchId, paymentType, createdAt])
@@ -4302,6 +4354,7 @@ model RefundTransaction {
   paymentTransaction PaymentTransaction @relation(fields: [paymentTransactionId], references: [id], onDelete: Restrict)
   salesReturn        SalesReturn?       @relation(fields: [salesReturnId], references: [id], onDelete: SetNull)
   approvedByEmployee Employee           @relation("RefundApprovedBy", fields: [approvedByEmployeeId], references: [id], onDelete: Restrict)
+  refundPayment      RefundPayment?
 
   @@index([companyId, approvedAt])
   @@index([salesReturnId])
@@ -5907,6 +5960,7 @@ model PosRegisterSession {
   employeeShifts        PosEmployeeShift[]
   salesInvoices         SalesInvoice[]
   actionApprovals       PosActionApproval[]
+  refundRequests        RefundRequest[]
 
   @@index([companyId, branchId, openedAt])
   @@index([cashRegisterId, status])
@@ -6289,6 +6343,8 @@ model SalesChannel {
   salesReturns         SalesReturn[]
   paymentTransactions  PaymentTransaction[]
   salesPolicies        SalesPolicy[]
+  refundPolicyRules    RefundPolicyRule[]
+  refundRequests       RefundRequest[]
 
   @@unique([companyId, code])
   @@unique([id, companyId])
@@ -6457,6 +6513,7 @@ model PaymentMethodCatalog {
 
   company                Company                     @relation(fields: [companyId], references: [id], onDelete: Restrict)
   channelPaymentMethods  SalesChannelPaymentMethod[]
+  refundPayments         RefundPayment[]
 
   @@unique([companyId, code])
   @@unique([id, companyId])
@@ -6937,3 +6994,505 @@ model SalesAuditLog {
   @@map("sales_audit_logs")
 }
 
+
+// =============================================================================
+// FEATURE 017: REFUND MANAGEMENT MODULE
+// =============================================================================
+
+enum RefundType {
+  FULL_REFUND
+  PARTIAL_REFUND
+  QUANTITY_REFUND
+  EXCHANGE
+  REFUND_WITHOUT_RETURN
+  DEFECTIVE_RETURN
+  ORDER_CANCELLATION
+}
+
+enum RefundSource {
+  POS
+  MANAGEMENT
+  ONLINE_CHANNEL
+  CUSTOMER_SERVICE
+  OTHER_SUPPORTED_CHANNEL
+}
+
+enum RefundStatus {
+  DRAFT
+  REQUESTED
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  RECEIVED
+  INSPECTION_PENDING
+  INSPECTED
+  PROCESSING
+  PARTIALLY_COMPLETED
+  COMPLETED
+  CANCELLED
+  CLOSED
+}
+
+enum RefundPaymentStatus {
+  NOT_STARTED
+  PENDING
+  PROCESSING
+  PARTIALLY_REFUNDED
+  REFUNDED
+  FAILED
+  CANCELLED
+}
+
+enum RefundInventoryStatus {
+  NOT_RECEIVED
+  RECEIVED
+  INSPECTION_PENDING
+  DISPOSITION_PENDING
+  PARTIALLY_PROCESSED
+  PROCESSED
+}
+
+enum RefundApprovalDecision {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum RefundInspectionStatus {
+  PENDING
+  IN_PROGRESS
+  PASSED
+  FAILED
+  PARTIAL
+}
+
+enum RefundDispositionType {
+  RESTOCK
+  QUARANTINE
+  DAMAGED
+  SCRAP
+  RETURN_TO_SUPPLIER
+  HOLD
+}
+
+enum RefundAttachmentType {
+  RECEIPT
+  PRODUCT_PHOTO
+  DAMAGE_PROOF
+  APPROVAL_DOC
+  OTHER
+}
+
+model RefundReason {
+  id                     BigInt   @id @default(autoincrement())
+  companyId              BigInt   @map("company_id")
+  code                   String   @db.VarChar(50)
+  nameEn                 String   @map("name_en") @db.VarChar(120)
+  nameAr                 String   @map("name_ar") @db.VarChar(120)
+  description            String?  @db.Text
+  requiresApproval       Boolean  @default(false) @map("requires_approval")
+  requiresPhysicalReturn Boolean  @default(true) @map("requires_physical_return")
+  requiresInspection     Boolean  @default(true) @map("requires_inspection")
+  isActive               Boolean  @default(true) @map("is_active")
+  sortOrder              Int      @default(0) @map("sort_order") @db.SmallInt
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company        Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  refundRequests RefundRequest[]
+  refundItems    RefundItem[]
+
+  @@unique([companyId, code])
+  @@index([companyId, isActive, sortOrder])
+  @@map("refund_reasons")
+}
+
+model RefundPolicy {
+  id            String    @id @default(uuid()) @db.Uuid
+  companyId     BigInt    @map("company_id")
+  policyCode    String    @map("policy_code") @db.VarChar(60)
+  nameEn        String    @map("name_en") @db.VarChar(150)
+  nameAr        String    @map("name_ar") @db.VarChar(150)
+  description   String?   @db.Text
+  isDefault     Boolean   @default(false) @map("is_default")
+  isActive      Boolean   @default(true) @map("is_active")
+  effectiveFrom DateTime  @default(now()) @map("effective_from") @db.Timestamptz(6)
+  effectiveTo   DateTime? @map("effective_to") @db.Timestamptz(6)
+  createdBy     BigInt    @map("created_by")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company            @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  createdByEmployee Employee           @relation("RefundPolicyCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  rules             RefundPolicyRule[]
+
+  @@unique([companyId, policyCode])
+  @@index([companyId, isActive, isDefault])
+  @@map("refund_policies")
+}
+
+model RefundPolicyRule {
+  id                        String      @id @default(uuid()) @db.Uuid
+  policyId                  String      @map("policy_id") @db.Uuid
+  companyId                 BigInt      @map("company_id")
+  branchId                  BigInt?     @map("branch_id")
+  salesChannelId            String?     @map("sales_channel_id") @db.Uuid
+  productCategoryId         BigInt?     @map("product_category_id")
+  refundType                RefundType? @map("refund_type")
+  maxReturnDays             Int         @default(14) @map("max_return_days")
+  maxAmountWithoutApproval  Decimal     @default(0.0000) @map("max_amount_without_approval") @db.Decimal(18, 4)
+  approvalLevelsRequired    Int         @default(1) @map("approval_levels_required") @db.SmallInt
+  allowSelfApproval         Boolean     @default(false) @map("allow_self_approval")
+  allowRefundWithoutInvoice Boolean     @default(false) @map("allow_refund_without_invoice")
+  allowRefundWithoutReturn  Boolean     @default(false) @map("allow_refund_without_return")
+  requireReturnInspection   Boolean     @default(true) @map("require_return_inspection")
+  allowSplitRefundPayments  Boolean     @default(true) @map("allow_split_refund_payments")
+  allowedPaymentMethods     Json        @default("[\"CASH\",\"CARD\",\"STORE_CREDIT\"]") @map("allowed_payment_methods")
+  promotionClawbackMode     String      @default("PROPORTIONAL_ALLOCATION") @map("promotion_clawback_mode") @db.VarChar(40)
+  priority                  Int         @default(100)
+  isActive                  Boolean     @default(true) @map("is_active")
+  createdAt                 DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  policy          RefundPolicy     @relation(fields: [policyId], references: [id], onDelete: Cascade)
+  company         Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  branch          Branch?          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  salesChannel    SalesChannel?    @relation(fields: [salesChannelId], references: [id], onDelete: Restrict)
+  productCategory ProductCategory? @relation(fields: [productCategoryId], references: [id], onDelete: Restrict)
+  approvals       RefundApproval[]
+
+  @@index([companyId, isActive, priority])
+  @@index([policyId, branchId, salesChannelId, productCategoryId])
+  @@map("refund_policy_rules")
+}
+
+model RefundRequest {
+  id                      BigInt                @id @default(autoincrement())
+  companyId               BigInt                @map("company_id")
+  refundNumber            String                @map("refund_number") @db.VarChar(50)
+  salesInvoiceId          BigInt?               @map("sales_invoice_id")
+  salesOrderId            BigInt?               @map("sales_order_id")
+  customerId              BigInt?               @map("customer_id")
+  branchId                BigInt                @map("branch_id")
+  storeId                 String?               @map("store_id")
+  posTerminalId           String?               @map("pos_terminal_id")
+  cashSessionId           BigInt?               @map("cash_session_id")
+  registerSessionId       BigInt?               @map("register_session_id")
+  salesChannelId          String?               @map("sales_channel_id") @db.Uuid
+  salesReturnId           BigInt?               @unique @map("sales_return_id")
+  exchangeId              BigInt?               @unique @map("exchange_id")
+  replacementInvoiceId    BigInt?               @map("replacement_invoice_id")
+  refundSource            RefundSource          @map("refund_source")
+  refundType              RefundType            @map("refund_type")
+  status                  RefundStatus          @default(DRAFT)
+  paymentStatus           RefundPaymentStatus   @default(NOT_STARTED) @map("payment_status")
+  inventoryStatus         RefundInventoryStatus @default(NOT_RECEIVED) @map("inventory_status")
+  requiresPhysicalReturn  Boolean               @default(true) @map("requires_physical_return")
+  requiresInspection      Boolean               @default(true) @map("requires_inspection")
+  isWithoutInvoice        Boolean               @default(false) @map("is_without_invoice")
+  policyOverrideApplied   Boolean               @default(false) @map("policy_override_applied")
+  policyOverrideReason    String?               @map("policy_override_reason") @db.Text
+  currencyId              Int                   @map("currency_id") @db.SmallInt
+  exchangeRate            Decimal               @default(1.000000) @map("exchange_rate") @db.Decimal(18, 6)
+  subtotal                Decimal               @default(0.0000) @db.Decimal(18, 4)
+  discountAmount          Decimal               @default(0.0000) @map("discount_amount") @db.Decimal(18, 4)
+  promotionClawbackAmount Decimal               @default(0.0000) @map("promotion_clawback_amount") @db.Decimal(18, 4)
+  taxAmount               Decimal               @default(0.0000) @map("tax_amount") @db.Decimal(18, 4)
+  totalAmount             Decimal               @default(0.0000) @map("total_amount") @db.Decimal(18, 4)
+  approvedAmount          Decimal               @default(0.0000) @map("approved_amount") @db.Decimal(18, 4)
+  refundedAmount          Decimal               @default(0.0000) @map("refunded_amount") @db.Decimal(18, 4)
+  reasonId                BigInt?               @map("reason_id")
+  notes                   String?               @db.Text
+  idempotencyKey          String?               @unique @map("idempotency_key") @db.VarChar(128)
+  createdBy               BigInt                @map("created_by")
+  submittedAt             DateTime?             @map("submitted_at") @db.Timestamptz(6)
+  approvedBy              BigInt?               @map("approved_by")
+  approvedAt              DateTime?             @map("approved_at") @db.Timestamptz(6)
+  completedAt             DateTime?             @map("completed_at") @db.Timestamptz(6)
+  cancelledAt             DateTime?             @map("cancelled_at") @db.Timestamptz(6)
+  closedAt                DateTime?             @map("closed_at") @db.Timestamptz(6)
+  createdAt               DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company            Company                @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  salesInvoice       SalesInvoice?          @relation("RefundOriginalInvoice", fields: [salesInvoiceId], references: [id], onDelete: Restrict)
+  salesOrder         SalesOrder?            @relation(fields: [salesOrderId], references: [id], onDelete: Restrict)
+  customer           Customer?              @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  branch             Branch                 @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  store              Store?                 @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  posTerminal        PosTerminal?           @relation(fields: [posTerminalId], references: [id], onDelete: Restrict)
+  cashSession        PosSession?            @relation(fields: [cashSessionId], references: [id], onDelete: Restrict)
+  registerSession    PosRegisterSession?    @relation(fields: [registerSessionId], references: [id], onDelete: Restrict)
+  salesChannel       SalesChannel?          @relation(fields: [salesChannelId], references: [id], onDelete: Restrict)
+  salesReturn        SalesReturn?           @relation(fields: [salesReturnId], references: [id], onDelete: Restrict)
+  exchange           SalesExchange?         @relation(fields: [exchangeId], references: [id], onDelete: Restrict)
+  replacementInvoice SalesInvoice?          @relation("RefundReplacementInvoice", fields: [replacementInvoiceId], references: [id], onDelete: Restrict)
+  currency           Currency               @relation(fields: [currencyId], references: [id], onDelete: Restrict)
+  reason             RefundReason?          @relation(fields: [reasonId], references: [id], onDelete: Restrict)
+  createdByEmployee  Employee               @relation("RefundRequestCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  approvedByEmployee Employee?              @relation("RefundRequestApprovedBy", fields: [approvedBy], references: [id], onDelete: Restrict)
+  items              RefundItem[]
+  approvals          RefundApproval[]
+  inspections        RefundInspection[]
+  dispositions       RefundItemDisposition[]
+  payments           RefundPayment[]
+  attachments        RefundAttachment[]
+  statusHistory      RefundStatusHistory[]
+
+  @@unique([companyId, refundNumber])
+  @@index([companyId, branchId, status, createdAt(sort: Desc)])
+  @@index([salesInvoiceId])
+  @@index([salesOrderId])
+  @@index([customerId])
+  @@index([paymentStatus])
+  @@index([inventoryStatus])
+  @@index([createdBy, createdAt(sort: Desc)])
+  @@map("refund_requests")
+}
+
+model RefundItem {
+  id                      BigInt                 @id @default(autoincrement())
+  refundId                BigInt                 @map("refund_id")
+  salesItemId             BigInt?                @map("sales_item_id")
+  salesOrderLineId        BigInt?                @map("sales_order_line_id")
+  productId               BigInt                 @map("product_id")
+  variantId               BigInt?                @map("variant_id")
+  inventoryItemId         BigInt                 @map("inventory_item_id")
+  unitId                  BigInt                 @map("unit_id")
+  quantity                Decimal                @db.Decimal(18, 4)
+  receivedQuantity        Decimal                @default(0.0000) @map("received_quantity") @db.Decimal(18, 4)
+  disposedQuantity        Decimal                @default(0.0000) @map("disposed_quantity") @db.Decimal(18, 4)
+  unitPrice               Decimal                @map("unit_price") @db.Decimal(18, 4)
+  discountAmount          Decimal                @default(0.0000) @map("discount_amount") @db.Decimal(18, 4)
+  promotionClawbackAmount Decimal                @default(0.0000) @map("promotion_clawback_amount") @db.Decimal(18, 4)
+  taxAmount               Decimal                @default(0.0000) @map("tax_amount") @db.Decimal(18, 4)
+  refundAmount            Decimal                @map("refund_amount") @db.Decimal(18, 4)
+  reasonId                BigInt?                @map("reason_id")
+  condition               ReturnProductCondition @default(GOOD)
+  batchId                 BigInt?                @map("batch_id")
+  serialNumbers           Json?                  @map("serial_numbers")
+  notes                   String?                @db.Text
+  createdAt               DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  refund         RefundRequest           @relation(fields: [refundId], references: [id], onDelete: Restrict)
+  salesItem      SalesInvoiceLine?       @relation(fields: [salesItemId], references: [id], onDelete: Restrict)
+  salesOrderLine SalesOrderLine?         @relation(fields: [salesOrderLineId], references: [id], onDelete: Restrict)
+  product        Product                 @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variant        ProductVariant?         @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  inventoryItem  InventoryItem           @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  unit           UnitOfMeasure           @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  reason         RefundReason?           @relation(fields: [reasonId], references: [id], onDelete: Restrict)
+  batch          InventoryBatch?         @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  inspections    RefundInspection[]
+  dispositions   RefundItemDisposition[]
+  attachments    RefundAttachment[]
+
+  @@index([refundId])
+  @@index([salesItemId])
+  @@index([productId, variantId])
+  @@map("refund_items")
+}
+
+model RefundApproval {
+  id            BigInt                 @id @default(autoincrement())
+  refundId      BigInt                 @map("refund_id")
+  approvalLevel Int                    @default(1) @map("approval_level") @db.SmallInt
+  policyRuleId  String?                @map("policy_rule_id") @db.Uuid
+  requestedBy   BigInt                 @map("requested_by")
+  approvedBy    BigInt?                @map("approved_by")
+  decision      RefundApprovalDecision @default(PENDING)
+  comments      String?                @db.Text
+  decidedAt     DateTime?              @map("decided_at") @db.Timestamptz(6)
+  createdAt     DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  refund              RefundRequest     @relation(fields: [refundId], references: [id], onDelete: Restrict)
+  policyRule          RefundPolicyRule? @relation(fields: [policyRuleId], references: [id], onDelete: SetNull)
+  requestedByEmployee Employee          @relation("RefundApprovalRequestedBy", fields: [requestedBy], references: [id], onDelete: Restrict)
+  approvedByEmployee  Employee?         @relation("RefundApprovalDecidedBy", fields: [approvedBy], references: [id], onDelete: Restrict)
+
+  @@index([refundId, approvalLevel])
+  @@index([decision, createdAt])
+  @@map("refund_approvals")
+}
+
+model RefundInspection {
+  id                    BigInt                 @id @default(autoincrement())
+  refundId              BigInt                 @map("refund_id")
+  refundItemId          BigInt                 @map("refund_item_id")
+  warehouseId           BigInt                 @map("warehouse_id")
+  inspectedBy           BigInt                 @map("inspected_by")
+  inspectionStatus      RefundInspectionStatus @map("inspection_status")
+  productCondition      ReturnProductCondition @map("product_condition")
+  inspectedQuantity     Decimal                @map("inspected_quantity") @db.Decimal(18, 4)
+  verifiedSerialNumbers Json?                  @map("verified_serial_numbers")
+  verifiedBatchId       BigInt?                @map("verified_batch_id")
+  inspectionNotes       String?                @map("inspection_notes") @db.Text
+  inspectedAt           DateTime               @default(now()) @map("inspected_at") @db.Timestamptz(6)
+
+  refund            RefundRequest   @relation(fields: [refundId], references: [id], onDelete: Restrict)
+  refundItem        RefundItem      @relation(fields: [refundItemId], references: [id], onDelete: Restrict)
+  warehouse         Warehouse       @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  inspectedByEmp    Employee        @relation("RefundInspectedBy", fields: [inspectedBy], references: [id], onDelete: Restrict)
+  verifiedBatch     InventoryBatch? @relation(fields: [verifiedBatchId], references: [id], onDelete: Restrict)
+
+  @@index([refundItemId])
+  @@index([refundId, warehouseId])
+  @@map("refund_inspections")
+}
+
+model RefundItemDisposition {
+  id                  BigInt                @id @default(autoincrement())
+  refundId            BigInt                @map("refund_id")
+  refundItemId        BigInt                @map("refund_item_id")
+  warehouseId         BigInt                @map("warehouse_id")
+  warehouseLocationId BigInt?               @map("warehouse_location_id")
+  dispositionType     RefundDispositionType @map("disposition_type")
+  quantity            Decimal               @db.Decimal(18, 4)
+  batchId             BigInt?               @map("batch_id")
+  serialNumbers       Json?                 @map("serial_numbers")
+  inventoryMovementId BigInt?               @unique @map("inventory_movement_id")
+  purchaseReturnId    BigInt?               @map("purchase_return_id")
+  processedBy         BigInt                @map("processed_by")
+  processedAt         DateTime              @default(now()) @map("processed_at") @db.Timestamptz(6)
+  notes               String?               @db.Text
+
+  refund            RefundRequest         @relation(fields: [refundId], references: [id], onDelete: Restrict)
+  refundItem        RefundItem            @relation(fields: [refundItemId], references: [id], onDelete: Restrict)
+  warehouse         Warehouse             @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  warehouseLocation WarehouseLocation?    @relation(fields: [warehouseLocationId], references: [id], onDelete: Restrict)
+  batch             InventoryBatch?       @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  inventoryMovement InventoryTransaction? @relation(fields: [inventoryMovementId], references: [id], onDelete: Restrict)
+  purchaseReturn    PurchaseReturn?       @relation(fields: [purchaseReturnId], references: [id], onDelete: Restrict)
+  processedByEmp    Employee              @relation("RefundDispositionProcessedBy", fields: [processedBy], references: [id], onDelete: Restrict)
+
+  @@index([refundItemId])
+  @@index([warehouseId, dispositionType])
+  @@map("refund_item_dispositions")
+}
+
+model RefundPayment {
+  id                   BigInt              @id @default(autoincrement())
+  companyId            BigInt              @map("company_id")
+  refundId             BigInt              @map("refund_id")
+  originalPaymentId    BigInt?             @map("original_payment_id")
+  paymentTransactionId BigInt?             @unique @map("payment_transaction_id")
+  refundTransactionId  BigInt?             @unique @map("refund_transaction_id")
+  cashMovementId       BigInt?             @unique @map("cash_movement_id")
+  paymentMethodId      String?             @map("payment_method_id") @db.Uuid
+  paymentMethod        PaymentMethod       @map("payment_method")
+  amount               Decimal             @db.Decimal(18, 4)
+  currencyId           Int                 @map("currency_id") @db.SmallInt
+  status               RefundPaymentStatus @default(PENDING)
+  externalReference    String?             @map("external_reference") @db.VarChar(120)
+  idempotencyKey       String              @unique @map("idempotency_key") @db.VarChar(128)
+  isReconciled         Boolean             @default(false) @map("is_reconciled")
+  reconciledBy         BigInt?             @map("reconciled_by")
+  reconciledAt         DateTime?           @map("reconciled_at") @db.Timestamptz(6)
+  processedBy          BigInt              @map("processed_by")
+  processedAt          DateTime?           @map("processed_at") @db.Timestamptz(6)
+  createdAt            DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company            Company                 @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  refund             RefundRequest           @relation(fields: [refundId], references: [id], onDelete: Restrict)
+  originalPayment    PaymentTransaction?     @relation("RefundOriginalPayment", fields: [originalPaymentId], references: [id], onDelete: Restrict)
+  paymentTransaction PaymentTransaction?     @relation("RefundSettledPayment", fields: [paymentTransactionId], references: [id], onDelete: Restrict)
+  refundTransaction  RefundTransaction?      @relation(fields: [refundTransactionId], references: [id], onDelete: Restrict)
+  cashMovement       PosSessionCashMovement? @relation(fields: [cashMovementId], references: [id], onDelete: Restrict)
+  paymentMethodRef   PaymentMethodCatalog?   @relation(fields: [paymentMethodId], references: [id], onDelete: Restrict)
+  currency           Currency                @relation(fields: [currencyId], references: [id], onDelete: Restrict)
+  reconciledByEmp    Employee?               @relation("RefundPaymentReconciledBy", fields: [reconciledBy], references: [id], onDelete: Restrict)
+  processedByEmp     Employee                @relation("RefundPaymentProcessedBy", fields: [processedBy], references: [id], onDelete: Restrict)
+  attempts           RefundPaymentAttempt[]
+
+  @@index([refundId, status])
+  @@index([companyId, status, createdAt])
+  @@map("refund_payments")
+}
+
+model RefundPaymentAttempt {
+  id                BigInt   @id @default(autoincrement())
+  refundPaymentId   BigInt   @map("refund_payment_id")
+  attemptNumber     Int      @map("attempt_number")
+  status            String   @db.VarChar(30)
+  providerName      String   @map("provider_name") @db.VarChar(80)
+  providerReference String?  @map("provider_reference") @db.VarChar(120)
+  errorCode         String?  @map("error_code") @db.VarChar(80)
+  errorMessage      String?  @map("error_message") @db.Text
+  requestMetadata   Json?    @map("request_metadata")
+  responseMetadata  Json?    @map("response_metadata")
+  attemptedBy       BigInt?  @map("attempted_by")
+  attemptedAt       DateTime @default(now()) @map("attempted_at") @db.Timestamptz(6)
+
+  refundPayment  RefundPayment @relation(fields: [refundPaymentId], references: [id], onDelete: Restrict)
+  attemptedByEmp Employee?     @relation("RefundAttemptBy", fields: [attemptedBy], references: [id], onDelete: Restrict)
+
+  @@unique([refundPaymentId, attemptNumber])
+  @@map("refund_payment_attempts")
+}
+
+model RefundAttachment {
+  id             String               @id @default(uuid()) @db.Uuid
+  companyId      BigInt               @map("company_id")
+  refundId       BigInt               @map("refund_id")
+  refundItemId   BigInt?              @map("refund_item_id")
+  attachmentType RefundAttachmentType @map("attachment_type")
+  fileName       String               @map("file_name") @db.VarChar(255)
+  storagePath    String               @map("storage_path") @db.VarChar(500)
+  mimeType       String               @map("mime_type") @db.VarChar(100)
+  fileSizeBytes  Int                  @map("file_size_bytes")
+  uploadedBy     BigInt               @map("uploaded_by")
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company       Company       @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  refund        RefundRequest @relation(fields: [refundId], references: [id], onDelete: Restrict)
+  refundItem    RefundItem?   @relation(fields: [refundItemId], references: [id], onDelete: Restrict)
+  uploadedByEmp Employee      @relation("RefundAttachmentUploadedBy", fields: [uploadedBy], references: [id], onDelete: Restrict)
+
+  @@index([refundId])
+  @@map("refund_attachments")
+}
+
+model RefundStatusHistory {
+  id             BigInt        @id @default(autoincrement())
+  refundId       BigInt        @map("refund_id")
+  previousStatus RefundStatus? @map("previous_status")
+  newStatus      RefundStatus  @map("new_status")
+  changedBy      BigInt        @map("changed_by")
+  changeReason   String?       @map("change_reason") @db.Text
+  metadata       Json?
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  refund       RefundRequest @relation(fields: [refundId], references: [id], onDelete: Restrict)
+  changedByEmp Employee      @relation("RefundStatusChangedBy", fields: [changedBy], references: [id], onDelete: Restrict)
+
+  @@index([refundId, createdAt(sort: Desc)])
+  @@map("refund_status_history")
+}
+
+model AppNotification {
+  id                  String    @id @default(uuid()) @db.Uuid
+  companyId           BigInt    @map("company_id")
+  branchId            BigInt?   @map("branch_id")
+  recipientEmployeeId BigInt?   @map("recipient_employee_id")
+  targetPermissionKey String?   @map("target_permission_key") @db.VarChar(100)
+  eventType           String    @map("event_type") @db.VarChar(80)
+  entityType          String    @map("entity_type") @db.VarChar(60)
+  entityId            String    @map("entity_id") @db.VarChar(100)
+  titleEn             String    @map("title_en") @db.VarChar(200)
+  titleAr             String    @map("title_ar") @db.VarChar(200)
+  bodyEn              String    @map("body_en") @db.Text
+  bodyAr              String    @map("body_ar") @db.Text
+  actionUrl           String?   @map("action_url") @db.VarChar(255)
+  isRead              Boolean   @default(false) @map("is_read")
+  readAt              DateTime? @map("read_at") @db.Timestamptz(6)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company   Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  branch    Branch?   @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  recipient Employee? @relation("AppNotificationRecipient", fields: [recipientEmployeeId], references: [id], onDelete: Cascade)
+
+  @@index([recipientEmployeeId, isRead, createdAt(sort: Desc)])
+  @@index([companyId, branchId, createdAt(sort: Desc)])
+  @@map("app_notifications")
+}
