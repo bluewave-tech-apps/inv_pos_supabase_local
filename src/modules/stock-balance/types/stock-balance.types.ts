@@ -314,6 +314,10 @@ export interface IStockReservationsService {
     requestInput: ReleaseReservationRequest,
     actorEmployeeId?: string
   ): Promise<ReservationDTO>;
+  getReservationById(
+    reservationId: string,
+    companyId: string
+  ): Promise<ReservationDTO>;
   expireOverdueReservations(): Promise<{ expiredCount: number; releasedBalancesCount: number }>;
 }
 
@@ -371,17 +375,32 @@ export interface ReservationLineDTO {
   inventoryItemId: string;
   inventoryCode: string;
   itemName: string;
+  sku?: string | null;
+  uomCode?: string | null;
+  uomName?: string | null;
   warehouseId: string;
   warehouseName: string;
+  warehouseCode?: string | null;
   locationId?: string | null;
   locationCode?: string | null;
+  locationName?: string | null;
   batchId?: string | null;
   batchNumber?: string | null;
+  batchExpiryDate?: string | null;
   quantityRequested: string;
   quantityReserved: string;
   quantityFulfilled: string;
   quantityReleased: string;
   quantityRemaining: string;
+}
+
+export interface ReservationReferenceSummary {
+  entityType: 'SALES_ORDER' | 'TRANSFER_ORDER';
+  entityId: string;
+  documentNumber: string;
+  status: string;
+  subtitle?: string | null;
+  routePath: string;
 }
 
 export interface ReservationDTO {
@@ -394,8 +413,10 @@ export interface ReservationDTO {
   expiresAt: string;
   notes?: string | null;
   createdByEmployeeName?: string | null;
+  cancelledByEmployeeName?: string | null;
   createdAt: string;
   updatedAt: string;
+  referenceSummary?: ReservationReferenceSummary | null;
   lines: ReservationLineDTO[];
 }
 

@@ -27,6 +27,7 @@ import { DatePicker } from '@/components/ui/date-picker';
 import { usePurchaseReceiveStore } from '@/modules/purchasing/stores/purchase-receive.store';
 import { GoodsReceivingLinesTable } from '@/modules/purchasing/components/receiving/GoodsReceivingLinesTable';
 import { BatchSerialEntryModal } from '@/modules/purchasing/components/receiving/BatchSerialEntryModal';
+import { formatPurchasingError } from '@/modules/purchasing/utils/error-formatter';
 import {
   getPOLineBalancesServerFn,
   createPurchaseReceiptServerFn,
@@ -146,7 +147,6 @@ function CreatePurchaseReceiptPage() {
 
       return await createPurchaseReceiptServerFn({
         data: {
-          companyId: '', // Filled by server context
           purchaseOrderId,
           branchId,
           warehouseId,
@@ -185,7 +185,7 @@ function CreatePurchaseReceiptPage() {
       });
     },
     onError: (err: unknown) => {
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to create Goods Receipt.');
+      setErrorMessage(formatPurchasingError(err, 'Failed to create Goods Receipt.'));
     },
   });
 

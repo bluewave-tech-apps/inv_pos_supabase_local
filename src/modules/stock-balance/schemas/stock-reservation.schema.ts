@@ -75,3 +75,7 @@ export const ReleaseReservationRequestSchema = z.object({
   reason: z.string().min(3, 'Release reason is mandatory').max(500),
 });
 
+export const GetReservationByIdRequestSchema = z.object({
+  reservationId: z.string().min(1, 'Reservation ID is required'),
+});
+

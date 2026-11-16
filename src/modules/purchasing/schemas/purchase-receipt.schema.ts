@@ -87,6 +87,10 @@ export const CreatePurchaseReceiptRequestSchema = z.object({
   lines: z.array(PurchaseReceiptLineInputSchema).min(1, 'At least one receipt line is required'),
 });
 
+export const CreatePurchaseReceiptServerInputSchema = CreatePurchaseReceiptRequestSchema.omit({
+  companyId: true,
+});
+
 export const PostPurchaseReceiptRequestSchema = z.object({
   purchaseReceiptId: z.string().min(1, 'Purchase Receipt ID is required'),
   idempotencyKey: z.string().min(10, 'Unique idempotency key required (min 10 chars)'),
@@ -114,5 +118,6 @@ export const PurchaseReceiptFilterSchema = z.object({
 export type TrackingItemInput = z.infer<typeof TrackingItemInputSchema>;
 export type PurchaseReceiptLineInput = z.input<typeof PurchaseReceiptLineInputSchema>;
 export type CreatePurchaseReceiptRequest = z.input<typeof CreatePurchaseReceiptRequestSchema>;
+export type CreatePurchaseReceiptServerInput = z.input<typeof CreatePurchaseReceiptServerInputSchema>;
 export type PostPurchaseReceiptRequest = z.infer<typeof PostPurchaseReceiptRequestSchema>;
 export type PurchaseReceiptFilter = z.input<typeof PurchaseReceiptFilterSchema>;

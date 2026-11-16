@@ -9,6 +9,7 @@ export * from './schemas/purchasing-settings.schema';
 export {
   PurchaseOrderLineInputSchema,
   CreatePurchaseOrderRequestSchema,
+  CreatePurchaseOrderServerInputSchema,
   UpdatePurchaseOrderRequestSchema,
   ApprovePurchaseOrderRequestSchema,
   RejectPurchaseOrderRequestSchema,
@@ -21,6 +22,7 @@ export {
   TrackingItemInputSchema,
   PurchaseReceiptLineInputSchema,
   CreatePurchaseReceiptRequestSchema,
+  CreatePurchaseReceiptServerInputSchema,
   PostPurchaseReceiptRequestSchema,
   PurchaseReceiptFilterSchema,
 } from './schemas/purchase-receipt.schema';

@@ -27,6 +27,7 @@ import { DatePicker } from '@/components/ui/date-picker';
 import { usePurchaseOrderStore } from '@/modules/purchasing/stores/purchase-order.store';
 import { PurchaseOrderLineItemsTable } from '@/modules/purchasing/components/orders/PurchaseOrderLineItemsTable';
 import { PurchaseOrderFinancialSummary } from '@/modules/purchasing/components/orders/PurchaseOrderFinancialSummary';
+import { formatPurchasingError } from '@/modules/purchasing/utils/error-formatter';
 import {
   createPurchaseOrderServerFn,
   listPurchasingBranchesServerFn,
@@ -150,7 +151,6 @@ function CreatePurchaseOrderPage() {
 
       return await createPurchaseOrderServerFn({
         data: {
-          companyId: '', // Filled by server context
           branchId,
           warehouseId,
           supplierId,
@@ -182,8 +182,8 @@ function CreatePurchaseOrderPage() {
       queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
       navigate({ to: '/purchasing/orders/$orderId', params: { orderId: newPO.id } });
     },
-    onError: (err: any) => {
-      setErrorMessage(err.message || 'Failed to create Purchase Order.');
+    onError: (err: unknown) => {
+      setErrorMessage(formatPurchasingError(err, 'Failed to create Purchase Order.'));
     },
   });
 

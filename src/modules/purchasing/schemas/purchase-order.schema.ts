@@ -71,6 +71,10 @@ export const CreatePurchaseOrderRequestSchema = z.object({
   lines: z.array(PurchaseOrderLineInputSchema).min(1, 'At least one line item is required'),
 });
 
+export const CreatePurchaseOrderServerInputSchema = CreatePurchaseOrderRequestSchema.omit({
+  companyId: true,
+});
+
 export const UpdatePurchaseOrderRequestSchema = CreatePurchaseOrderRequestSchema.partial().extend({
   id: z.string().min(1, 'Purchase Order ID is required'),
 });
@@ -120,6 +124,7 @@ export const PurchaseOrderFilterSchema = z.object({
 
 export type PurchaseOrderLineInput = z.input<typeof PurchaseOrderLineInputSchema>;
 export type CreatePurchaseOrderRequest = z.input<typeof CreatePurchaseOrderRequestSchema>;
+export type CreatePurchaseOrderServerInput = z.input<typeof CreatePurchaseOrderServerInputSchema>;
 export type UpdatePurchaseOrderRequest = z.infer<typeof UpdatePurchaseOrderRequestSchema>;
 export type SubmitPurchaseOrderRequest = z.infer<typeof SubmitPurchaseOrderRequestSchema>;
 export type ApprovePurchaseOrderRequest = z.infer<typeof ApprovePurchaseOrderRequestSchema>;

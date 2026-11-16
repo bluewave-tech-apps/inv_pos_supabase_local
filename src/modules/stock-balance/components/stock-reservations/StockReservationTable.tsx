@@ -14,7 +14,28 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Bookmark, CheckCircle2, Clock, Send, Undo2 } from 'lucide-react';
+import { Bookmark, Clock, Eye, Send, Undo2 } from 'lucide-react';
+
+export function ReservationStatusBadge({ status }: { status: string }) {
+  switch (status) {
+    case 'ACTIVE':
+      return <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">ACTIVE</Badge>;
+    case 'PARTIALLY_FULFILLED':
+      return <Badge className="bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">PARTIAL FULFILL</Badge>;
+    case 'FULFILLED':
+      return <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">FULFILLED</Badge>;
+    case 'PARTIALLY_RELEASED':
+      return <Badge className="bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300">PARTIAL RELEASE</Badge>;
+    case 'RELEASED':
+      return <Badge className="bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300">RELEASED</Badge>;
+    case 'EXPIRED':
+      return <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">EXPIRED</Badge>;
+    case 'CANCELLED':
+      return <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">CANCELLED</Badge>;
+    default:
+      return <Badge variant="outline">{status}</Badge>;
+  }
+}
 
 export interface ReservationRowData {
   id: string;
@@ -42,6 +63,7 @@ export interface ReservationRowData {
 interface StockReservationTableProps {
   reservations: ReservationRowData[];
   isLoading?: boolean;
+  onView?: (reservation: ReservationRowData) => void;
   onFulfill?: (reservation: ReservationRowData) => void;
   onRelease?: (reservation: ReservationRowData) => void;
 }
@@ -49,25 +71,10 @@ interface StockReservationTableProps {
 export function StockReservationTable({
   reservations,
   isLoading,
+  onView,
   onFulfill,
   onRelease,
 }: StockReservationTableProps) {
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'ACTIVE':
-        return <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">ACTIVE</Badge>;
-      case 'PARTIALLY_FULFILLED':
-        return <Badge className="bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">PARTIAL FULFILL</Badge>;
-      case 'FULFILLED':
-        return <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">FULFILLED</Badge>;
-      case 'RELEASED':
-        return <Badge className="bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300">RELEASED</Badge>;
-      case 'EXPIRED':
-        return <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">EXPIRED</Badge>;
-      default:
-        return <Badge variant="outline">{status}</Badge>;
-    }
-  };
 
   return (
     <div className="border rounded-lg overflow-hidden bg-card">
@@ -110,7 +117,13 @@ export function StockReservationTable({
               return (
                 <TableRow key={res.id} className="hover:bg-muted/30">
                   <TableCell className="font-mono font-medium text-xs">
-                    {res.reservationNumber}
+                    <button
+                      type="button"
+                      onClick={() => onView?.(res)}
+                      className="text-left font-mono font-medium text-xs text-primary hover:underline cursor-pointer"
+                    >
+                      {res.reservationNumber}
+                    </button>
                   </TableCell>
                   <TableCell className="text-xs">
                     <span className="font-semibold">{res.referenceType}</span>
@@ -118,7 +131,9 @@ export function StockReservationTable({
                       <span className="text-muted-foreground ml-1">({res.referenceId})</span>
                     )}
                   </TableCell>
-                  <TableCell>{getStatusBadge(res.status)}</TableCell>
+                  <TableCell>
+                    <ReservationStatusBadge status={res.status} />
+                  </TableCell>
                   <TableCell className="text-xs">{res.linesCount}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">
                     {new Date(res.expiresAt).toLocaleString()}
@@ -128,6 +143,15 @@ export function StockReservationTable({
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1.5">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => onView?.(res)}
+                      >
+                        <Eye className="w-3.5 h-3.5 mr-1" />
+                        View
+                      </Button>
                       {canFulfill && (
                         <Button
                           variant="outline"

@@ -5,7 +5,7 @@
 
 import React, { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
   BookmarkPlus,
@@ -21,6 +21,7 @@ import {
 } from '@/modules/stock-balance/components/stock-reservations/StockReservationTable'
 import { CreateReservationModal } from '@/modules/stock-balance/components/stock-reservations/CreateReservationModal'
 import { FulfillReservationModal } from '@/modules/stock-balance/components/stock-reservations/FulfillReservationModal'
+import { ReservationDetailModal } from '@/modules/stock-balance/components/stock-reservations/ReservationDetailModal'
 import {
   listStockReservationsServerFn,
   expireOverdueReservationsServerFn,
@@ -34,9 +35,11 @@ export const Route = createFileRoute('/stock-balance/reservations')({
 
 function StockReservationsPage() {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
   const [statusFilter, setStatusFilter] = useState<string>('')
   const [refTypeFilter, setRefTypeFilter] = useState<string>('')
   const [isCreateOpen, setIsCreateOpen] = useState(false)
+  const [viewTarget, setViewTarget] = useState<ReservationRowData | null>(null)
   const [fulfillTarget, setFulfillTarget] = useState<ReservationRowData | null>(null)
   const [isExpiring, setIsExpiring] = useState(false)
 
@@ -60,19 +63,26 @@ function StockReservationsPage() {
     queryFn: () => listWarehousesForStockServerFn(),
   })
 
+  const refreshReservations = async () => {
+    await Promise.all([
+      refetch(),
+      queryClient.invalidateQueries({ queryKey: ['stock-reservation-detail'] }),
+    ])
+  }
+
   const handleExpireOverdue = async () => {
     setIsExpiring(true)
     try {
       await expireOverdueReservationsServerFn()
-      await refetch()
+      await refreshReservations()
     } finally {
       setIsExpiring(false)
     }
   }
 
-  const handleRelease = async (res: ReservationRowData) => {
+  const handleRelease = async (res: ReservationRowData): Promise<boolean> => {
     if (!confirm(`Are you sure you want to release all reserved stock for reservation #${res.reservationNumber}?`)) {
-      return
+      return false
     }
     await releaseStockReservationServerFn({
       data: {
@@ -80,7 +90,8 @@ function StockReservationsPage() {
         reason: 'User manual release from reservations table',
       },
     })
-    await refetch()
+    await refreshReservations()
+    return true
   }
 
   const actions = (
@@ -152,15 +163,33 @@ function StockReservationsPage() {
         <StockReservationTable
           reservations={resData?.data ?? []}
           isLoading={isLoading}
+          onView={(res) => setViewTarget(res)}
           onFulfill={(res) => setFulfillTarget(res)}
           onRelease={handleRelease}
+        />
+
+        {/* View Details Modal */}
+        <ReservationDetailModal
+          reservation={viewTarget}
+          isOpen={Boolean(viewTarget)}
+          onClose={() => setViewTarget(null)}
+          onFulfill={(res) => {
+            setViewTarget(null)
+            setFulfillTarget(res)
+          }}
+          onRelease={async (res) => {
+            const released = await handleRelease(res)
+            if (released) {
+              setViewTarget(null)
+            }
+          }}
         />
 
         {/* Create Modal */}
         <CreateReservationModal
           isOpen={isCreateOpen}
           onClose={() => setIsCreateOpen(false)}
-          onSuccess={() => refetch()}
+          onSuccess={() => refreshReservations()}
           warehouses={warehouses}
         />
 
@@ -169,7 +198,7 @@ function StockReservationsPage() {
           reservation={fulfillTarget}
           isOpen={Boolean(fulfillTarget)}
           onClose={() => setFulfillTarget(null)}
-          onSuccess={() => refetch()}
+          onSuccess={() => refreshReservations()}
         />
       </div>
     </StockBalanceLayout>

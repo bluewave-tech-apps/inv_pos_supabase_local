@@ -10,7 +10,7 @@ import { prisma } from '@/lib/db/prisma';
 import { getTenantContext } from '@/modules/products/api/tenant-context.server';
 import { PurchaseOrderService } from '../services/purchase-order.service';
 import {
-  CreatePurchaseOrderRequestSchema,
+  CreatePurchaseOrderServerInputSchema,
   PurchaseOrderFilterSchema,
   SubmitPurchaseOrderRequestSchema,
   ApprovePurchaseOrderRequestSchema,
@@ -25,7 +25,7 @@ const getPoService = () => new PurchaseOrderService();
  * Create a new draft Purchase Order
  */
 export const createPurchaseOrderServerFn = createServerFn({ method: 'POST' })
-  .validator((data: unknown) => CreatePurchaseOrderRequestSchema.parse(data))
+  .validator((data: unknown) => CreatePurchaseOrderServerInputSchema.parse(data))
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
     return await getPoService().createPurchaseOrder(

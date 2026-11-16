@@ -11,6 +11,7 @@ import {
   CreateReservationRequestSchema,
   FulfillReservationRequestSchema,
   ReleaseReservationRequestSchema,
+  GetReservationByIdRequestSchema,
 } from '../schemas/stock-reservation.schema';
 import type {
   IStockReservationsService,
@@ -18,6 +19,7 @@ import type {
   FulfillReservationRequest,
   ReleaseReservationRequest,
   ReservationDTO,
+  ReservationReferenceSummary,
   ReservationStatus,
 } from '../types/stock-balance.types';
 
@@ -573,24 +575,127 @@ export class StockReservationsService implements IStockReservationsService {
     };
   }
 
+  /**
+   * Fetch a single stock reservation with enriched item, warehouse/bin/batch, audit, and source reference details
+   */
+  async getReservationById(
+    reservationId: string,
+    companyId: string
+  ): Promise<ReservationDTO> {
+    const validated = GetReservationByIdRequestSchema.parse({ reservationId });
+    if (!/^\d+$/.test(validated.reservationId) || !/^\d+$/.test(companyId)) {
+      throw new Error(`Invalid stock reservation identifier.`);
+    }
+
+    const res = await prisma.stockReservation.findFirst({
+      where: {
+        id: BigInt(validated.reservationId),
+        companyId: BigInt(companyId),
+      },
+      select: { id: true },
+    });
+
+    if (!res) {
+      throw new Error(`Stock reservation #${validated.reservationId} not found.`);
+    }
+
+    return this.mapReservationDto(res.id, prisma, true);
+  }
+
+  private async resolveReferenceSummary(
+    companyId: bigint,
+    referenceType: string,
+    referenceId: string | null,
+    client: any = prisma
+  ): Promise<ReservationReferenceSummary | null> {
+    if (!referenceId) return null;
+
+    if (referenceType === 'SALES_ORDER') {
+      const order = await client.salesOrder.findFirst({
+        where: { companyId, orderNumber: referenceId },
+        select: {
+          id: true,
+          orderNumber: true,
+          status: true,
+          customer: { select: { name: true } },
+        },
+      });
+      if (!order) return null;
+      return {
+        entityType: 'SALES_ORDER',
+        entityId: order.id.toString(),
+        documentNumber: order.orderNumber,
+        status: order.status,
+        subtitle: order.customer?.name ? `Customer: ${order.customer.name}` : null,
+        routePath: `/sales/orders/${order.id.toString()}`,
+      };
+    }
+
+    if (referenceType === 'TRANSFER_ORDER') {
+      const transfer = await client.inventoryTransfer.findFirst({
+        where: { companyId, transferNumber: referenceId },
+        select: {
+          id: true,
+          transferNumber: true,
+          status: true,
+          sourceWarehouse: { select: { name: true } },
+          destinationWarehouse: { select: { name: true } },
+        },
+      });
+      if (!transfer) return null;
+      const routeLabel =
+        transfer.sourceWarehouse?.name && transfer.destinationWarehouse?.name
+          ? `${transfer.sourceWarehouse.name} -> ${transfer.destinationWarehouse.name}`
+          : null;
+      return {
+        entityType: 'TRANSFER_ORDER',
+        entityId: transfer.id.toString(),
+        documentNumber: transfer.transferNumber,
+        status: transfer.status,
+        subtitle: routeLabel,
+        routePath: `/inventory/transfers/${transfer.id.toString()}`,
+      };
+    }
+
+    return null;
+  }
+
   private async mapReservationDto(
     reservationId: bigint,
-    client: any = prisma
+    client: any = prisma,
+    includeReferenceSummary = false
   ): Promise<ReservationDTO> {
     const res = await client.stockReservation.findUniqueOrThrow({
       where: { id: reservationId },
       include: {
         createdByEmployee: { select: { firstName: true, lastName: true } },
+        cancelledByEmployee: { select: { firstName: true, lastName: true } },
         lines: {
           include: {
-            inventoryItem: { select: { inventoryCode: true } },
-            warehouse: { select: { name: true } },
-            location: { select: { locationCode: true } },
-            batch: { select: { batchNumber: true } },
+            inventoryItem: {
+              select: {
+                inventoryCode: true,
+                productVariant: { select: { variantName: true, sku: true } },
+                stockUom: { select: { code: true, symbol: true, name: true } },
+              },
+            },
+            warehouse: { select: { name: true, warehouseCode: true } },
+            location: { select: { locationCode: true, name: true } },
+            batch: { select: { batchNumber: true, expiryDate: true } },
           },
+          orderBy: { id: 'asc' },
         },
       },
     });
+
+    const referenceSummary = includeReferenceSummary
+      ? await this.resolveReferenceSummary(
+          res.companyId,
+          res.referenceType,
+          res.referenceId,
+          client
+        )
+      : undefined;
 
     return {
       id: res.id.toString(),
@@ -604,25 +709,40 @@ export class StockReservationsService implements IStockReservationsService {
       createdByEmployeeName: res.createdByEmployee
         ? `${res.createdByEmployee.firstName} ${res.createdByEmployee.lastName}`.trim()
         : null,
+      cancelledByEmployeeName: res.cancelledByEmployee
+        ? `${res.cancelledByEmployee.firstName} ${res.cancelledByEmployee.lastName}`.trim()
+        : null,
       createdAt: res.createdAt.toISOString(),
       updatedAt: res.updatedAt.toISOString(),
+      ...(referenceSummary !== undefined ? { referenceSummary } : {}),
       lines: (res.lines as any[]).map((l: any) => {
         const reserved = new Decimal(l.quantityReserved.toString());
         const fulfilled = new Decimal(l.quantityFulfilled.toString());
         const released = new Decimal(l.quantityReleased.toString());
         const remaining = Decimal.max(0, reserved.minus(fulfilled).minus(released));
+        const variantName = l.inventoryItem.productVariant?.variantName;
+        const uomCode =
+          l.inventoryItem.stockUom?.symbol || l.inventoryItem.stockUom?.code || null;
 
         return {
           id: l.id.toString(),
           inventoryItemId: l.inventoryItemId.toString(),
           inventoryCode: l.inventoryItem.inventoryCode,
-          itemName: l.inventoryItem.inventoryCode,
+          itemName: variantName || l.inventoryItem.inventoryCode,
+          sku: l.inventoryItem.productVariant?.sku ?? null,
+          uomCode,
+          uomName: l.inventoryItem.stockUom?.name ?? null,
           warehouseId: l.warehouseId.toString(),
           warehouseName: l.warehouse.name,
+          warehouseCode: l.warehouse.warehouseCode ?? null,
           locationId: l.locationId ? l.locationId.toString() : null,
           locationCode: l.location?.locationCode ?? null,
+          locationName: l.location?.name ?? null,
           batchId: l.batchId ? l.batchId.toString() : null,
           batchNumber: l.batch?.batchNumber ?? null,
+          batchExpiryDate: l.batch?.expiryDate
+            ? new Date(l.batch.expiryDate).toISOString()
+            : null,
           quantityRequested: l.quantityRequested.toString(),
           quantityReserved: l.quantityReserved.toString(),
           quantityFulfilled: l.quantityFulfilled.toString(),

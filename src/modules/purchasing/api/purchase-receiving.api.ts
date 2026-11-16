@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { getTenantContext } from '@/modules/products/api/tenant-context.server';
 import { PurchaseReceiveService } from '../services/purchase-receive.service';
 import {
-  CreatePurchaseReceiptRequestSchema,
+  CreatePurchaseReceiptServerInputSchema,
   PurchaseReceiptFilterSchema,
   PostPurchaseReceiptRequestSchema,
 } from '../schemas/purchase-receipt.schema';
@@ -29,7 +29,7 @@ export const getPOLineBalancesServerFn = createServerFn({ method: 'GET' })
  * Create a new draft Goods Receipt against an approved PO
  */
 export const createPurchaseReceiptServerFn = createServerFn({ method: 'POST' })
-  .validator((data: unknown) => CreatePurchaseReceiptRequestSchema.parse(data))
+  .validator((data: unknown) => CreatePurchaseReceiptServerInputSchema.parse(data))
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
     return await getReceiveService().createPurchaseReceipt(

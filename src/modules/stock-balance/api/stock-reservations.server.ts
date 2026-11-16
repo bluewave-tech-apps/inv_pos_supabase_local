@@ -13,6 +13,7 @@ import {
   CreateReservationRequestSchema,
   FulfillReservationRequestSchema,
   ReleaseReservationRequestSchema,
+  GetReservationByIdRequestSchema,
 } from '../schemas/stock-reservation.schema';
 
 const reservationService = new StockReservationsService();
@@ -67,6 +68,21 @@ export const expireOverdueReservationsServerFn = createServerFn({ method: 'POST'
     });
 
     return await reservationService.expireOverdueReservations();
+  });
+
+export const getStockReservationByIdServerFn = createServerFn({ method: 'GET' })
+  .validator((data: unknown) => GetReservationByIdRequestSchema.parse(data))
+  .handler(async ({ data }) => {
+    await authorizeOperation({
+      requiredPermission: 'inventory.stock.view',
+      throwOnDenied: false,
+    });
+
+    const ctx = await getTenantContext();
+    return await reservationService.getReservationById(
+      data.reservationId,
+      ctx.companyId.toString()
+    );
   });
 
 export const listStockReservationsServerFn = createServerFn({ method: 'GET' })
