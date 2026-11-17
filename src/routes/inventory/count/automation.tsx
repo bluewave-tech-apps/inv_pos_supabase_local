@@ -4,14 +4,15 @@
  */
 
 import React, { useState } from 'react';
+import { createFileRoute } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  listAutomationRulesServer,
-  createAutomationRuleServer,
-  executeRuleServer,
-  deleteAutomationRuleServer,
+  listAutomationRulesServerFn,
+  createAutomationRuleServerFn,
+  executeRuleServerFn,
+  deleteAutomationRuleServerFn,
 } from '@/modules/stock-count/api/count-automation.server';
-import { listCountPlansServer } from '@/modules/stock-count/api/count-plans.server';
+import { listCountPlansServerFn } from '@/modules/stock-count/api/count-plans.server';
 import {
   AutomationRulesTable,
   type AutomationRuleItem,
@@ -21,7 +22,11 @@ import { Button } from '@/components/ui/button';
 import { Plus, RotateCw, Zap } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
-export default function AutomationManagementRoute() {
+export const Route = createFileRoute('/inventory/count/automation')({
+  component: AutomationManagementRoute,
+});
+
+function AutomationManagementRoute() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -35,19 +40,19 @@ export default function AutomationManagementRoute() {
     refetch,
   } = useQuery({
     queryKey: ['stock-count', 'automation-rules', companyId],
-    queryFn: () => listAutomationRulesServer(companyId),
+    queryFn: () => listAutomationRulesServerFn({ data: { companyId } }),
   });
 
   // Fetch Plans for Builder
   const { data: plansResponse } = useQuery({
     queryKey: ['stock-count', 'plans', companyId],
-    queryFn: () => listCountPlansServer(companyId),
+    queryFn: () => listCountPlansServerFn({ data: { companyId } }),
   });
 
   // Create Mutation
   const createMutation = useMutation({
     mutationFn: async (data: any) => {
-      const res = await createAutomationRuleServer(data, '1');
+      const res = await createAutomationRuleServerFn({ data: { data, actorEmployeeId: '1' } });
       if (!res.success) throw new Error(res.error);
       return res.data;
     },
@@ -64,8 +69,8 @@ export default function AutomationManagementRoute() {
   // Execute Mutation
   const executeMutation = useMutation({
     mutationFn: async (ruleId: string) => {
-      const res = await executeRuleServer({ ruleId, forceRun: false }, '1');
-      if (!res.success) throw new Error(res.error || res.data?.reason);
+      const res = await executeRuleServerFn({ data: { ruleId, forceRun: false } });
+      if (!res.success) throw new Error(res.error || (res as any).data?.reason);
       return res.data;
     },
     onSuccess: (data: any) => {
@@ -87,7 +92,7 @@ export default function AutomationManagementRoute() {
   // Delete Mutation
   const deleteMutation = useMutation({
     mutationFn: async (ruleId: string) => {
-      const res = await deleteAutomationRuleServer(ruleId);
+      const res = await deleteAutomationRuleServerFn({ data: { ruleId } });
       if (!res.success) throw new Error(res.error);
     },
     onSuccess: () => {

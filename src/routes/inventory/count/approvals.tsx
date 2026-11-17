@@ -4,12 +4,13 @@
  */
 
 import React, { useState } from 'react';
+import { createFileRoute } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  getApprovalQueueServer,
-  approveSessionServer,
-  rejectSessionServer,
-  postAdjustmentsServer,
+  getApprovalQueueServerFn,
+  approveSessionServerFn,
+  rejectSessionServerFn,
+  postAdjustmentsServerFn,
 } from '@/modules/stock-count/api/count-approvals.server';
 import {
   CountApprovalQueue,
@@ -20,7 +21,11 @@ import { Button } from '@/components/ui/button';
 import { RotateCw, ShieldCheck } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
-export default function CountApprovalsRoute() {
+export const Route = createFileRoute('/inventory/count/approvals')({
+  component: CountApprovalsRoute,
+});
+
+function CountApprovalsRoute() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [selectedSession, setSelectedSession] = useState<ApprovalQueueItem | null>(null);
@@ -34,25 +39,29 @@ export default function CountApprovalsRoute() {
     refetch,
   } = useQuery({
     queryKey: ['stock-count', 'approval-queue', companyId],
-    queryFn: () => getApprovalQueueServer(companyId),
+    queryFn: () => getApprovalQueueServerFn({ data: { companyId } }),
   });
 
   // Approve & Post Mutation
   const approveAndPostMutation = useMutation({
     mutationFn: async ({ sessionId, notes }: { sessionId: string; notes: string }) => {
       // Step 1: Approve session
-      const approveRes = await approveSessionServer(
-        { sessionId, notes, approvalTier: 1 },
-        '1' // Fallback manager
-      );
+      const approveRes = (await approveSessionServerFn({
+        data: {
+          input: { sessionId, notes, approvalTier: 1 },
+          approverEmployeeId: '1', // Fallback manager
+        },
+      })) as { success: boolean; data?: any; error?: string };
       if (!approveRes.success) throw new Error(approveRes.error);
 
       // Step 2: Post adjustments
       const idempotencyKey = `CNT-ADJ-${sessionId}-${Date.now()}`;
-      const postRes = await postAdjustmentsServer(
-        { sessionId, idempotencyKey, notes },
-        '1'
-      );
+      const postRes = (await postAdjustmentsServerFn({
+        data: {
+          input: { sessionId, idempotencyKey, notes },
+          actorEmployeeId: '1',
+        },
+      })) as { success: boolean; data?: any; error?: string };
       if (!postRes.success) throw new Error(postRes.error);
 
       return postRes.data;
@@ -77,7 +86,12 @@ export default function CountApprovalsRoute() {
   // Reject Mutation
   const rejectMutation = useMutation({
     mutationFn: async ({ sessionId, reason }: { sessionId: string; reason: string }) => {
-      const res = await rejectSessionServer({ sessionId, reason }, '1');
+      const res = await rejectSessionServerFn({
+        data: {
+          input: { sessionId, reason },
+          approverEmployeeId: '1',
+        },
+      });
       if (!res.success) throw new Error(res.error);
       return res.data;
     },

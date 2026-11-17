@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import type { BlindCountTaskItemDTO, SupervisorCountItemDTO } from '@/modules/stock-count/types/stock-count.types';
 
-export const Route = createFileRoute('/inventory/count/execute/$sessionId' as any)({
+export const Route = createFileRoute('/inventory/count/execute/$sessionId')({
   component: StockCountExecutionPage,
 });
 

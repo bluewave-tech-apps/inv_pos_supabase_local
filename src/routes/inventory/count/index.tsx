@@ -4,12 +4,12 @@
  */
 
 import React from 'react';
-import { Link } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { listCountSessionsServer } from '@/modules/stock-count/api/count-sessions.server';
-import { getApprovalQueueServer } from '@/modules/stock-count/api/count-approvals.server';
-import { getAccuracyReportServer } from '@/modules/stock-count/api/count-reports.server';
-import { getActiveLocksSummaryServer } from '@/modules/stock-count/api/count-locks.server';
+import { listCountSessionsServerFn } from '@/modules/stock-count/api/count-sessions.server';
+import { getApprovalQueueServerFn } from '@/modules/stock-count/api/count-approvals.server';
+import { getAccuracyReportServerFn } from '@/modules/stock-count/api/count-reports.server';
+import { getActiveLocksSummaryServerFn } from '@/modules/stock-count/api/count-locks.server';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -35,31 +35,35 @@ import {
   RotateCw,
 } from 'lucide-react';
 
-export default function StockCountDashboardRoute() {
+export const Route = createFileRoute('/inventory/count/')({
+  component: StockCountDashboardRoute,
+});
+
+function StockCountDashboardRoute() {
   const companyId = '1';
 
   // Sessions Query
   const { data: sessionsRes, isLoading: isSessionsLoading, refetch: refetchSessions } = useQuery({
     queryKey: ['stock-count', 'sessions', companyId],
-    queryFn: () => listCountSessionsServer(companyId),
+    queryFn: () => listCountSessionsServerFn({ data: { companyId } }),
   });
 
   // Approvals Query
   const { data: approvalsRes, refetch: refetchApprovals } = useQuery({
     queryKey: ['stock-count', 'approvals', companyId],
-    queryFn: () => getApprovalQueueServer(companyId),
+    queryFn: () => getApprovalQueueServerFn({ data: { companyId } }),
   });
 
   // Accuracy Query
   const { data: accuracyRes, refetch: refetchAccuracy } = useQuery({
     queryKey: ['stock-count', 'accuracy', companyId],
-    queryFn: () => getAccuracyReportServer({ companyId }),
+    queryFn: () => getAccuracyReportServerFn({ data: { companyId } }),
   });
 
   // Active Locks Query
   const { data: locksRes, refetch: refetchLocks } = useQuery({
     queryKey: ['stock-count', 'active-locks', companyId],
-    queryFn: () => getActiveLocksSummaryServer(companyId),
+    queryFn: () => getActiveLocksSummaryServerFn({ data: { companyId } }),
   });
 
   const sessions = (sessionsRes as any)?.items ?? [];

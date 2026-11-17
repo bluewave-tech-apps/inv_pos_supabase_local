@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import type { VarianceLineDTO } from '@/modules/stock-count/types/stock-count.types';
 
-export const Route = createFileRoute('/inventory/count/variances/$sessionId' as any)({
+export const Route = createFileRoute('/inventory/count/variances/$sessionId')({
   component: StockCountVarianceReviewPage,
 });
 

@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import type { CountSessionDetailDTO, StockCountSessionStatus } from '@/modules/stock-count/types/stock-count.types';
 
-export const Route = createFileRoute('/inventory/count/$sessionId' as any)({
+export const Route = createFileRoute('/inventory/count/$sessionId')({
   component: StockCountSessionDetailPage,
 });
 

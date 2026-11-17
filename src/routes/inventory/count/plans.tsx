@@ -12,7 +12,7 @@ import { CountPlanForm } from '@/modules/stock-count/components/plans/CountPlanF
 import { Plus, ClipboardList, CheckCircle2, ArrowLeft } from 'lucide-react';
 import type { CreateCountPlanInput } from '@/modules/stock-count/schemas/count-plan.schema';
 
-export const Route = createFileRoute('/inventory/count/plans' as any)({
+export const Route = createFileRoute('/inventory/count/plans')({
   component: StockCountPlansPage,
 });
 

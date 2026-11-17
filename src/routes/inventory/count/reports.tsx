@@ -4,13 +4,14 @@
  */
 
 import React, { useState } from 'react';
+import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import {
-  getAccuracyReportServer,
-  getShrinkageReportServer,
-  getEmployeePerformanceReportServer,
-  getPosLockImpactReportServer,
-  exportReportCsvServer,
+  getAccuracyReportServerFn,
+  getShrinkageReportServerFn,
+  getEmployeePerformanceReportServerFn,
+  getPosLockImpactReportServerFn,
+  exportReportCsvServerFn,
 } from '@/modules/stock-count/api/count-reports.server';
 import { AccuracyReportDashboard } from '@/modules/stock-count/components/reports/AccuracyReportDashboard';
 import { PosLockImpactTable } from '@/modules/stock-count/components/reports/PosLockImpactTable';
@@ -20,7 +21,11 @@ import { Button } from '@/components/ui/button';
 import { RotateCw, BarChart3, Target, Lock, Users, Download } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
-export default function CountReportsRoute() {
+export const Route = createFileRoute('/inventory/count/reports')({
+  component: CountReportsRoute,
+});
+
+function CountReportsRoute() {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState('accuracy');
 
@@ -33,7 +38,7 @@ export default function CountReportsRoute() {
     refetch: refetchAccuracy,
   } = useQuery({
     queryKey: ['stock-count', 'report-accuracy', companyId],
-    queryFn: () => getAccuracyReportServer({ companyId }),
+    queryFn: () => getAccuracyReportServerFn({ data: { companyId } }),
   });
 
   // Shrinkage query
@@ -42,7 +47,7 @@ export default function CountReportsRoute() {
     refetch: refetchShrinkage,
   } = useQuery({
     queryKey: ['stock-count', 'report-shrinkage', companyId],
-    queryFn: () => getShrinkageReportServer({ companyId }),
+    queryFn: () => getShrinkageReportServerFn({ data: { companyId } }),
   });
 
   // Employee query
@@ -51,7 +56,7 @@ export default function CountReportsRoute() {
     refetch: refetchEmployee,
   } = useQuery({
     queryKey: ['stock-count', 'report-employee', companyId],
-    queryFn: () => getEmployeePerformanceReportServer({ companyId }),
+    queryFn: () => getEmployeePerformanceReportServerFn({ data: { companyId } }),
   });
 
   // POS Lock query
@@ -60,11 +65,11 @@ export default function CountReportsRoute() {
     refetch: refetchLock,
   } = useQuery({
     queryKey: ['stock-count', 'report-lock', companyId],
-    queryFn: () => getPosLockImpactReportServer({ companyId }),
+    queryFn: () => getPosLockImpactReportServerFn({ data: { companyId } }),
   });
 
   const handleExportCsv = async (type: 'ACCURACY' | 'SHRINKAGE') => {
-    const res = await exportReportCsvServer(type, { companyId });
+    const res = await exportReportCsvServerFn({ data: { reportType: type, filter: { companyId } } });
     if (res.success && res.csv) {
       const blob = new Blob([res.csv], { type: 'text/csv' });
       const url = window.URL.createObjectURL(blob);

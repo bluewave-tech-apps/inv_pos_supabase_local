@@ -4,13 +4,13 @@
  */
 
 import React, { useState } from 'react';
-import { Link, useParams } from '@tanstack/react-router';
+import { createFileRoute, Link, useParams } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  getRecountsForSessionServer,
-  getMultiRoundComparisonServer,
-  resolveRecountServer,
-  logVarianceInvestigationServer,
+  getRecountsForSessionServerFn,
+  getMultiRoundComparisonServerFn,
+  resolveRecountServerFn,
+  logVarianceInvestigationServerFn,
 } from '@/modules/stock-count/api/count-recounts.server';
 import { RecountComparisonTable } from '@/modules/stock-count/components/recounts/RecountComparisonTable';
 import { VarianceInvestigationModal } from '@/modules/stock-count/components/variances/VarianceInvestigationModal';
@@ -28,7 +28,11 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { ArrowLeft, RotateCw, History, Search, CheckCircle2, AlertTriangle, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
-export default function RecountsManagementRoute() {
+export const Route = createFileRoute('/inventory/count/recounts/$sessionId')({
+  component: RecountsManagementRoute,
+});
+
+function RecountsManagementRoute() {
   const params = useParams({ strict: false }) as { sessionId?: string };
   const sessionId = params.sessionId;
   const { toast } = useToast();
@@ -50,7 +54,7 @@ export default function RecountsManagementRoute() {
     refetch: refetchRecounts,
   } = useQuery({
     queryKey: ['stock-count', 'recounts', sessionId],
-    queryFn: () => getRecountsForSessionServer(sessionId!),
+    queryFn: () => getRecountsForSessionServerFn({ data: { sessionId: sessionId! } }),
     enabled: Boolean(sessionId),
   });
 
@@ -61,21 +65,23 @@ export default function RecountsManagementRoute() {
     refetch: refetchComparison,
   } = useQuery({
     queryKey: ['stock-count', 'comparison', selectedVarianceId],
-    queryFn: () => getMultiRoundComparisonServer(selectedVarianceId!),
+    queryFn: () => getMultiRoundComparisonServerFn({ data: { sessionId: selectedVarianceId! } }),
     enabled: Boolean(selectedVarianceId),
   });
 
   // Resolve Recount Mutation
   const resolveMutation = useMutation({
     mutationFn: async ({ recountId, roundNumber }: { recountId: string; roundNumber: number }) => {
-      const res = await resolveRecountServer(
-        {
-          recountId,
-          resolutionReason: `Round ${roundNumber} accepted by supervisor`,
-          selectedRound: roundNumber,
+      const res = (await resolveRecountServerFn({
+        data: {
+          input: {
+            recountId,
+            resolutionReason: `Round ${roundNumber} accepted by supervisor`,
+            selectedRound: roundNumber,
+          },
+          resolverEmployeeId: '1', // Supervisor fallback
         },
-        '1' // Supervisor fallback
-      );
+      })) as { success: boolean; data?: any; error?: string };
       if (!res.success) throw new Error(res.error);
       return res.data;
     },
@@ -93,7 +99,12 @@ export default function RecountsManagementRoute() {
   // Investigation Mutation
   const investigationMutation = useMutation({
     mutationFn: async (data: any) => {
-      const res = await logVarianceInvestigationServer(data, '1');
+      const res = (await logVarianceInvestigationServerFn({
+        data: {
+          input: data,
+          actorEmployeeId: '1',
+        },
+      })) as { success: boolean; data?: any; error?: string };
       if (!res.success) throw new Error(res.error);
       return res.data;
     },
@@ -107,8 +118,8 @@ export default function RecountsManagementRoute() {
     },
   });
 
-  const recounts = (recountsResponse?.success ? recountsResponse.data : null) ?? [];
-  const comparison = comparisonResponse?.success ? comparisonResponse.data : null;
+  const recounts = ((recountsResponse as any)?.success ? (recountsResponse as any).data : null) ?? [];
+  const comparison = (comparisonResponse as any)?.success ? (comparisonResponse as any).data : null;
 
   return (
     <div className="space-y-6 p-6">
@@ -240,7 +251,7 @@ export default function RecountsManagementRoute() {
             <RecountComparisonTable
               data={comparison as any}
               onAcceptRound={(round) => {
-                const recount = comparison.recounts.find((r) => r.roundNumber === round) || comparison.recounts[0];
+                const recount = (comparison.recounts as any[])?.find((r: any) => r.roundNumber === round) || (comparison.recounts as any[])?.[0];
                 if (recount) {
                   resolveMutation.mutate({
                     recountId: recount.id,

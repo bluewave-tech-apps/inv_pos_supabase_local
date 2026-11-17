@@ -51,7 +51,9 @@ export const getActivePosNotificationsServerFn = createServerFn({ method: 'GET' 
     );
   });
 
-export async function getActiveLocksSummaryServer(companyId: string) {
-  const { countLockService } = await import('../services/count-lock.service');
-  return await countLockService.getAllActiveLocks(companyId);
-}
+export const getActiveLocksSummaryServerFn = createServerFn({ method: 'GET' })
+  .validator(z.object({ companyId: z.string() }))
+  .handler(async ({ data: payload }) => {
+    const { countLockService } = await import('../services/count-lock.service');
+    return await countLockService.getAllActiveLocks(payload.companyId);
+  });

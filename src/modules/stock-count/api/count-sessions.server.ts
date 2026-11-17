@@ -58,10 +58,4 @@ export const listCountSessionsServerFn = createServerFn({ method: 'GET' })
     return await countSessionService.listSessions(payload);
   });
 
-export async function listCountSessionsServer(
-  companyId: string,
-  filter?: { warehouseId?: string; status?: string; countType?: string; search?: string }
-) {
-  const { countSessionService } = await import('../services/count-session.service');
-  return await countSessionService.listSessions({ companyId, ...filter });
-}
+

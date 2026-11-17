@@ -10,7 +10,7 @@ import { CountSessionTable } from '@/modules/stock-count/components/sessions/Cou
 import { Plus, ArrowLeft, RefreshCw } from 'lucide-react';
 import type { CountSessionSummaryDTO } from '@/modules/stock-count/types/stock-count.types';
 
-export const Route = createFileRoute('/inventory/count/sessions' as any)({
+export const Route = createFileRoute('/inventory/count/sessions')({
   component: StockCountSessionsPage,
 });
 

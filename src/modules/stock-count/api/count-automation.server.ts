@@ -3,66 +3,81 @@
  * Feature: 019-stock-count-management (T061)
  */
 
-import { countAutomationService } from '../services/count-automation.service';
-import type {
-  CreateAutomationRuleInput,
-  UpdateAutomationRuleInput,
-  ExecuteRuleInput,
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import {
+  CreateAutomationRuleSchema,
+  UpdateAutomationRuleSchema,
+  ExecuteRuleSchema,
 } from '../schemas/count-automation.schema';
 
-export async function createAutomationRuleServer(
-  input: CreateAutomationRuleInput,
-  actorEmployeeId?: string
-) {
-  try {
-    const rule = await countAutomationService.createRule(input, actorEmployeeId);
-    return { success: true, data: rule };
-  } catch (err: any) {
-    return { success: false, error: err.message || 'Failed to create automation rule' };
-  }
+function serializeBigInt<T>(obj: T): any {
+  return JSON.parse(
+    JSON.stringify(obj, (_key, value) => (typeof value === 'bigint' ? value.toString() : value))
+  );
 }
 
-export async function updateAutomationRuleServer(input: UpdateAutomationRuleInput) {
-  try {
-    const rule = await countAutomationService.updateRule(input);
-    return { success: true, data: rule };
-  } catch (err: any) {
-    return { success: false, error: err.message || 'Failed to update automation rule' };
-  }
-}
+export const createAutomationRuleServerFn = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      data: CreateAutomationRuleSchema,
+      actorEmployeeId: z.string().optional(),
+    })
+  )
+  .handler(async ({ data: payload }): Promise<{ success: boolean; data?: any; error?: string }> => {
+    try {
+      const { countAutomationService } = await import('../services/count-automation.service');
+      const rule = await countAutomationService.createRule(payload.data, payload.actorEmployeeId);
+      return serializeBigInt({ success: true, data: rule });
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed to create automation rule' };
+    }
+  });
 
-export async function deleteAutomationRuleServer(ruleId: string) {
-  try {
-    await countAutomationService.deleteRule(ruleId);
-    return { success: true };
-  } catch (err: any) {
-    return { success: false, error: err.message || 'Failed to delete automation rule' };
-  }
-}
+export const updateAutomationRuleServerFn = createServerFn({ method: 'POST' })
+  .validator(UpdateAutomationRuleSchema)
+  .handler(async ({ data }): Promise<{ success: boolean; data?: any; error?: string }> => {
+    try {
+      const { countAutomationService } = await import('../services/count-automation.service');
+      const rule = await countAutomationService.updateRule(data);
+      return serializeBigInt({ success: true, data: rule });
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed to update automation rule' };
+    }
+  });
 
-export async function listAutomationRulesServer(companyId: string) {
-  try {
-    const rules = await countAutomationService.listRules(companyId);
-    return { success: true, data: rules };
-  } catch (err: any) {
-    return { success: false, error: err.message || 'Failed to list automation rules' };
-  }
-}
+export const deleteAutomationRuleServerFn = createServerFn({ method: 'POST' })
+  .validator(z.object({ ruleId: z.string() }))
+  .handler(async ({ data }): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const { countAutomationService } = await import('../services/count-automation.service');
+      await countAutomationService.deleteRule(data.ruleId);
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed to delete automation rule' };
+    }
+  });
 
-export async function executeRuleServer(input: ExecuteRuleInput, actorEmployeeId?: string) {
-  try {
-    const result = await countAutomationService.executeRule(input, actorEmployeeId);
-    return { success: true, data: result };
-  } catch (err: any) {
-    return { success: false, error: err.message || 'Failed to execute automation rule' };
-  }
-}
+export const listAutomationRulesServerFn = createServerFn({ method: 'GET' })
+  .validator(z.object({ companyId: z.string() }))
+  .handler(async ({ data }): Promise<{ success: boolean; data?: any; error?: string }> => {
+    try {
+      const { countAutomationService } = await import('../services/count-automation.service');
+      const rules = await countAutomationService.listRules(data.companyId);
+      return serializeBigInt({ success: true, data: rules });
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed to list automation rules' };
+    }
+  });
 
-export async function getRuleLogsServer(ruleId: string) {
-  try {
-    const logs = await countAutomationService.getRuleLogs(ruleId);
-    return { success: true, data: logs };
-  } catch (err: any) {
-    return { success: false, error: err.message || 'Failed to fetch rule logs' };
-  }
-}
+export const executeRuleServerFn = createServerFn({ method: 'POST' })
+  .validator(ExecuteRuleSchema)
+  .handler(async ({ data }): Promise<{ success: boolean; data?: any; error?: string }> => {
+    try {
+      const { countAutomationService } = await import('../services/count-automation.service');
+      const result = await countAutomationService.executeRule(data);
+      return serializeBigInt({ success: true, data: result });
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed to execute automation rule' };
+    }
+  });

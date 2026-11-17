@@ -57,7 +57,4 @@ export const listCountPlansServerFn = createServerFn({ method: 'GET' })
     return await countPlanService.listPlans(payload);
   });
 
-export async function listCountPlansServer(companyId: string) {
-  const { countPlanService } = await import('../services/count-plan.service');
-  return await countPlanService.listPlans({ companyId });
-}
+
