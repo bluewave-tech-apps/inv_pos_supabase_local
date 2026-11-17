@@ -36,6 +36,7 @@ import {
   issueInvoiceServerFn,
   voidInvoiceServerFn,
 } from '../../api/sales-invoices.api';
+import { PermissionGate } from '@/modules/rbac/components/PermissionGate';
 import { InvoicePrintView } from './InvoicePrintView';
 import { PaymentAllocationModal } from '../payments/PaymentAllocationModal';
 import { InvoicePaymentHistoryTable } from '../payments/InvoicePaymentHistoryTable';
@@ -133,49 +134,59 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({ invoice })
           </Badge>
 
           {canIssue && (
-            <Button
-              size="sm"
-              onClick={() => issueMutation.mutate()}
-              disabled={issueMutation.isPending}
-            >
-              {issueMutation.isPending ? (
-                <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
-              ) : (
-                <CheckCircle2 className="w-4 h-4 mr-1.5" />
-              )}
-              Issue & Post Invoice
-            </Button>
+            <PermissionGate permission="sales.invoices.issue">
+              <Button
+                size="sm"
+                onClick={() => issueMutation.mutate()}
+                disabled={issueMutation.isPending}
+              >
+                {issueMutation.isPending ? (
+                  <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 mr-1.5" />
+                )}
+                Issue & Post Invoice
+              </Button>
+            </PermissionGate>
           )}
 
           {canPay && (
-            <Button size="sm" variant="default" onClick={() => setPayOpen(true)}>
-              <Banknote className="w-4 h-4 mr-1.5" />
-              Record Payment
-            </Button>
+            <PermissionGate anyOf={['sales.payments.allocate', 'sales.payments.collect', 'payment.customer.create']}>
+              <Button size="sm" variant="default" onClick={() => setPayOpen(true)}>
+                <Banknote className="w-4 h-4 mr-1.5" />
+                Record Payment
+              </Button>
+            </PermissionGate>
           )}
 
           {canVoid && (
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={() => setVoidOpen(true)}
-            >
-              <Ban className="w-4 h-4 mr-1.5" />
-              {invoice.status === 'POSTED' ? 'Void / Credit Note' : 'Cancel Draft'}
-            </Button>
+            <PermissionGate permission="sales.invoices.void">
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => setVoidOpen(true)}
+              >
+                <Ban className="w-4 h-4 mr-1.5" />
+                {invoice.status === 'POSTED' ? 'Void / Credit Note' : 'Cancel Draft'}
+              </Button>
+            </PermissionGate>
           )}
 
-          <Button variant="outline" size="sm" onClick={() => setShowPrint(true)}>
-            <Printer className="w-4 h-4 mr-1.5" />
-            Print View
-          </Button>
-
-          <Link to="/returns/new">
-            <Button variant="outline" size="sm">
-              <RotateCcw className="w-4 h-4 mr-1.5" />
-              Create Return
+          <PermissionGate permission="sales.invoices.print">
+            <Button variant="outline" size="sm" onClick={() => setShowPrint(true)}>
+              <Printer className="w-4 h-4 mr-1.5" />
+              Print View
             </Button>
-          </Link>
+          </PermissionGate>
+
+          <PermissionGate anyOf={['return.sales.create', 'refunds.request.create']}>
+            <Link to="/returns/new">
+              <Button variant="outline" size="sm">
+                <RotateCcw className="w-4 h-4 mr-1.5" />
+                Create Return
+              </Button>
+            </Link>
+          </PermissionGate>
         </div>
       </div>
 

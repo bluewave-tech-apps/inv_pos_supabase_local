@@ -10,13 +10,25 @@ import { ShoppingBag, Search, RefreshCw, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
+import { PermissionGate, AccessDeniedNotice } from '@/modules/rbac/components/PermissionGate';
 import { listSalesOrdersServerFn } from '@/modules/sales/api/sales-orders.api';
 import { useSalesOrdersStore } from '@/modules/sales/stores/sales-orders.store';
 import { SalesOrdersTable } from '@/modules/sales/components/orders/SalesOrdersTable';
 
 export const Route = createFileRoute('/sales/orders/')({
-  component: SalesOrdersListPage,
+  component: SalesOrdersListRoute,
 });
+
+function SalesOrdersListRoute() {
+  return (
+    <PermissionGate
+      anyOf={['sales.orders.view', 'sales.order.view']}
+      fallback={<AccessDeniedNotice screenKey="sales.orders.list" />}
+    >
+      <SalesOrdersListPage />
+    </PermissionGate>
+  );
+}
 
 function SalesOrdersListPage() {
   const { filters, setFilters } = useSalesOrdersStore();

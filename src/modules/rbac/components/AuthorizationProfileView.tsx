@@ -48,6 +48,7 @@ export function AuthorizationProfileView({
   const { t, i18n } = useTranslation()
   const [activeTab, setActiveTab] = useState<'permissions' | 'roles' | 'overrides' | 'screens'>('permissions')
   const [permSearch, setPermSearch] = useState('')
+  const [moduleFilter, setModuleFilter] = useState<string>('all')
   const [statusFilter, setStatusFilter] = useState<'all' | 'granted' | 'denied'>('all')
   const [pendingActionKey, setPendingActionKey] = useState<string | null>(null)
 
@@ -82,6 +83,16 @@ export function AuthorizationProfileView({
     [allPermissions, profile.effectivePermissions, profile.overrides]
   )
 
+  const moduleOptions = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const p of allPermissions) {
+      if (p.module?.key) {
+        map.set(p.module.key, p.module.name || p.module.key)
+      }
+    }
+    return Array.from(map.entries()).sort((a, b) => a[1].localeCompare(b[1]))
+  }, [allPermissions])
+
   const filteredPermissions = useMemo(() => {
     const q = permSearch.trim().toLowerCase()
     return allRelevantPermissions.filter((key: string) => {
@@ -89,8 +100,12 @@ export function AuthorizationProfileView({
       if (statusFilter === 'granted' && !isGranted) return false
       if (statusFilter === 'denied' && isGranted) return false
 
-      if (!q) return true
       const entity = permissionEntityByKey.get(key)
+      if (moduleFilter !== 'all' && entity?.module?.key !== moduleFilter) {
+        return false
+      }
+
+      if (!q) return true
       return (
         key.toLowerCase().includes(q) ||
         (entity?.displayName || '').toLowerCase().includes(q) ||
@@ -98,7 +113,7 @@ export function AuthorizationProfileView({
         (entity?.module?.key || '').toLowerCase().includes(q)
       )
     })
-  }, [allRelevantPermissions, effectiveSet, isTargetSuperAdmin, statusFilter, permSearch, permissionEntityByKey])
+  }, [allRelevantPermissions, effectiveSet, isTargetSuperAdmin, statusFilter, moduleFilter, permSearch, permissionEntityByKey])
 
   const handleQuickAction = async (
     key: string,
@@ -225,15 +240,32 @@ export function AuthorizationProfileView({
       {activeTab === 'permissions' && (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="relative flex-1 max-w-sm">
-              <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-              <Input
-                type="search"
-                placeholder={t('security.userProfile.filterPlaceholder')}
-                value={permSearch}
-                onChange={(e) => setPermSearch(e.target.value)}
-                className="pl-8 text-xs h-9 border-slate-800 bg-[#111622] text-white"
-              />
+            <div className="flex flex-wrap items-center gap-2 flex-1">
+              <div className="relative flex-1 min-w-[200px] max-w-sm">
+                <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+                <Input
+                  type="search"
+                  placeholder={t('security.userProfile.searchPermissionPlaceholder')}
+                  value={permSearch}
+                  onChange={(e) => setPermSearch(e.target.value)}
+                  className="pl-8 text-xs h-9 border-slate-800 bg-[#111622] text-white"
+                />
+              </div>
+
+              {moduleOptions.length > 0 && (
+                <select
+                  value={moduleFilter}
+                  onChange={(e) => setModuleFilter(e.target.value)}
+                  className="h-9 rounded-md border border-slate-800 bg-[#111622] px-3 text-xs text-white focus:border-amber-400 focus:outline-none"
+                >
+                  <option value="all">{t('security.userProfile.allModules')}</option>
+                  {moduleOptions.map(([modKey, modName]) => (
+                    <option key={modKey} value={modKey}>
+                      {modName}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
 
             <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 p-0.5 rounded-lg text-xs">
@@ -357,7 +389,13 @@ export function AuthorizationProfileView({
                         {isGranted ? t('security.userProfile.allowed') : t('security.userProfile.blocked')}
                       </span>
 
-                      {!isTargetSuperAdmin && permEntity && (onQuickOverride || onRevokeOverride) && (
+                      {isTargetSuperAdmin ? (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                          {t('security.userProfile.superAdminLockedPerm')}
+                        </span>
+                      ) : (
+                        permEntity &&
+                        (onQuickOverride || onRevokeOverride) && (
                         <div className="flex items-center gap-1.5 ml-1">
                           {override && onRevokeOverride && (
                             <Button
@@ -417,6 +455,7 @@ export function AuthorizationProfileView({
                             </Button>
                           )}
                         </div>
+                        )
                       )}
                     </div>
                   </div>
@@ -495,11 +534,30 @@ export function AuthorizationProfileView({
                   </div>
                   <div className="text-xs text-slate-400 mt-1">{o.reason}</div>
                 </div>
-                {o.expiresAt && (
-                  <div className="text-right text-xs text-slate-500">
-                    {t('security.userProfile.expires', { date: new Date(o.expiresAt).toLocaleDateString(i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US') })}
-                  </div>
-                )}
+                <div className="flex items-center gap-3">
+                  {o.expiresAt && (
+                    <div className="text-right text-xs text-slate-500">
+                      {t('security.userProfile.expires', { date: new Date(o.expiresAt).toLocaleDateString(i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US') })}
+                    </div>
+                  )}
+                  {!isTargetSuperAdmin && onRevokeOverride && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={pendingActionKey === o.id}
+                      onClick={() => handleQuickAction(o.id, () => onRevokeOverride(o.id))}
+                      className="h-7 px-2.5 text-[11px] border-slate-700 bg-slate-900 text-slate-300 hover:text-white gap-1"
+                    >
+                      {pendingActionKey === o.id ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Undo2 className="h-3 w-3" />
+                      )}
+                      {t('security.userProfile.revokeOverrideAction')}
+                    </Button>
+                  )}
+                </div>
               </div>
             ))
           )}

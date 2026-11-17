@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -22,6 +23,7 @@ import {
   CheckCircle2,
   FilePlus2,
 } from 'lucide-react';
+import { PermissionGate } from '@/modules/rbac/components/PermissionGate';
 import {
   listSalesInvoicesGovServerFn,
   issueInvoiceServerFn,
@@ -29,6 +31,7 @@ import {
 import { InvoiceCreateModal } from './InvoiceCreateModal';
 
 export const InvoicesListView: React.FC = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
@@ -69,24 +72,28 @@ export const InvoicesListView: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
             <FileText className="w-6 h-6 text-primary" />
-            Sales Invoices & Allocations
+            {t('salesInvoices.title')}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Manage split/partial order invoices, legal posting governance, and credit note reversals.
+            {t('salesInvoices.subtitle')}
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={() => setCreateOpen(true)}>
-            <FilePlus2 className="w-4 h-4 mr-1.5" />
-            Allocate from Order
-          </Button>
-          <Link to="/sales/orders/create">
-            <Button>
-              <Plus className="w-4 h-4 mr-1.5" />
-              New Sales Order
+          <PermissionGate permission="sales.invoices.create">
+            <Button variant="outline" onClick={() => setCreateOpen(true)}>
+              <FilePlus2 className="w-4 h-4 mr-1.5" />
+              {t('salesInvoices.allocateFromOrder')}
             </Button>
-          </Link>
+          </PermissionGate>
+          <PermissionGate anyOf={['sales.orders.create', 'sales.order.create']}>
+            <Link to="/sales/orders/create">
+              <Button>
+                <Plus className="w-4 h-4 mr-1.5" />
+                {t('salesInvoices.newSalesOrder')}
+              </Button>
+            </Link>
+          </PermissionGate>
         </div>
       </div>
 
@@ -95,7 +102,7 @@ export const InvoicesListView: React.FC = () => {
           <div className="relative flex-1">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <Input
-              placeholder="Search by invoice number or customer..."
+              placeholder={t('salesInvoices.searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9"
@@ -106,7 +113,7 @@ export const InvoicesListView: React.FC = () => {
             onChange={(e) => setStatus(e.target.value)}
             className="h-9 rounded-md border bg-background px-3 text-xs"
           >
-            <option value="">All Lifecycle Statuses</option>
+            <option value="">{t('salesInvoices.allLifecycleStatuses')}</option>
             <option value="DRAFT">Draft</option>
             <option value="POSTED">Posted</option>
             <option value="REVERSED">Reversed</option>
@@ -117,7 +124,7 @@ export const InvoicesListView: React.FC = () => {
             onChange={(e) => setPaymentStatus(e.target.value)}
             className="h-9 rounded-md border bg-background px-3 text-xs"
           >
-            <option value="">All Payment Statuses</option>
+            <option value="">{t('salesInvoices.allPaymentStatuses')}</option>
             <option value="PAID">Paid</option>
             <option value="PARTIALLY_PAID">Partially Paid</option>
             <option value="UNPAID">Unpaid</option>
@@ -131,27 +138,27 @@ export const InvoicesListView: React.FC = () => {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Invoice #</TableHead>
-                <TableHead>Sales Order</TableHead>
-                <TableHead>Customer</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Payment</TableHead>
-                <TableHead className="text-right">Total</TableHead>
-                <TableHead className="text-right">Outstanding</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>{t('salesInvoices.colInvoice')}</TableHead>
+                <TableHead>{t('salesInvoices.colOrder')}</TableHead>
+                <TableHead>{t('salesInvoices.colCustomer')}</TableHead>
+                <TableHead>{t('salesInvoices.colStatus')}</TableHead>
+                <TableHead>{t('salesInvoices.colPayment')}</TableHead>
+                <TableHead className="text-right">{t('salesInvoices.colTotal')}</TableHead>
+                <TableHead className="text-right">{t('salesInvoices.colOutstanding')}</TableHead>
+                <TableHead className="text-right">{t('salesInvoices.colActions')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 <TableRow>
                   <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
-                    Loading invoices...
+                    {t('salesInvoices.loading')}
                   </TableCell>
                 </TableRow>
               ) : invoices.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
-                    No sales invoices found.
+                    {t('salesInvoices.empty')}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -188,20 +195,22 @@ export const InvoicesListView: React.FC = () => {
                     </TableCell>
                     <TableCell className="text-right space-x-1">
                       {inv.status === 'DRAFT' && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={issueMutation.isPending}
-                          onClick={() => issueMutation.mutate(inv.id)}
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
-                          Issue
-                        </Button>
+                        <PermissionGate permission="sales.invoices.issue">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={issueMutation.isPending}
+                            onClick={() => issueMutation.mutate(inv.id)}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
+                            {t('salesInvoices.issueAction')}
+                          </Button>
+                        </PermissionGate>
                       )}
                       <Link to="/sales/invoices/$invoiceId" params={{ invoiceId: inv.id }}>
                         <Button variant="ghost" size="sm">
                           <Eye className="w-4 h-4 mr-1" />
-                          View
+                          {t('salesInvoices.viewAction')}
                         </Button>
                       </Link>
                     </TableCell>

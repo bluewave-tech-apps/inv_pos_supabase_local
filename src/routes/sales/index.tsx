@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { ScreenGuard } from '@/modules/rbac/components/PermissionGate';
 import { SalesDashboard } from '@/modules/sales/components/dashboard/SalesDashboard';
 
 export const Route = createFileRoute('/sales/')({
@@ -6,5 +7,9 @@ export const Route = createFileRoute('/sales/')({
 });
 
 function SalesRootDashboardPage() {
-  return <SalesDashboard />;
+  return (
+    <ScreenGuard screenKey="sales.dashboard">
+      <SalesDashboard />
+    </ScreenGuard>
+  );
 }

@@ -8,8 +8,41 @@ import { z } from 'zod';
 import { getTenantContext } from '@/modules/products/api/tenant-context.server';
 import { prisma } from '@/lib/db/prisma';
 import { salesInvoiceService } from '../services/sales-invoice.service';
+import { salesAuthService, SalesAuthError } from '../services/sales-auth.service';
 import { CreateAllocatedInvoiceRequestSchema } from '../schemas/sales.schema';
 import Decimal from 'decimal.js';
+
+async function assertInvoiceReadAccess(
+  companyId: bigint,
+  employeeId: bigint | null,
+  branchId?: string | null
+) {
+  const evalPlural = await salesAuthService.evaluate({
+    companyId,
+    employeeId,
+    requiredPermission: 'sales.invoices.view',
+    branchId: branchId ?? null,
+  });
+  if (evalPlural.allowed) return evalPlural;
+
+  const evalAll = await salesAuthService.evaluate({
+    companyId,
+    employeeId,
+    requiredPermission: 'sales.invoices.view_all',
+    branchId: branchId ?? null,
+  });
+  if (evalAll.allowed) return evalAll;
+
+  const evalSingular = await salesAuthService.evaluate({
+    companyId,
+    employeeId,
+    requiredPermission: 'sales.invoice.view',
+    branchId: branchId ?? null,
+  });
+  if (evalSingular.allowed) return evalSingular;
+
+  throw new SalesAuthError(evalPlural.reason, evalPlural.code ?? 'RBAC_DENIED');
+}
 
 export const createAllocatedInvoiceServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CreateAllocatedInvoiceRequestSchema.parse(data))
@@ -52,8 +85,13 @@ export const voidInvoiceServerFn = createServerFn({ method: 'POST' })
 export const getSalesInvoiceDetailServerFn = createServerFn({ method: 'GET' })
   .validator((data: unknown) => z.object({ invoiceId: z.string().min(1) }).parse(data))
   .handler(async ({ data }) => {
-    await getTenantContext();
-    return await salesInvoiceService.getSalesInvoiceById(data.invoiceId);
+    const ctx = await getTenantContext();
+    const invoice = await salesInvoiceService.getSalesInvoiceById(data.invoiceId);
+    if (invoice.companyId !== ctx.companyId.toString()) {
+      throw new SalesAuthError('Invoice does not belong to your active company.', 'COMPANY_MISMATCH');
+    }
+    await assertInvoiceReadAccess(ctx.companyId, ctx.employeeId, invoice.branchId);
+    return invoice;
   });
 
 export const listSalesInvoicesGovServerFn = createServerFn({ method: 'GET' })
@@ -74,9 +112,20 @@ export const listSalesInvoicesGovServerFn = createServerFn({ method: 'GET' })
   )
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
+    const access = await assertInvoiceReadAccess(
+      ctx.companyId,
+      ctx.employeeId,
+      data?.branchId ?? null
+    );
+    const scopedBranchId =
+      data?.branchId ||
+      (!access.isCompanyWide && access.allowedBranchIds.length > 0
+        ? access.allowedBranchIds[0].toString()
+        : undefined);
+
     return await salesInvoiceService.listSalesInvoices({
       companyId: ctx.companyId.toString(),
-      branchId: data?.branchId,
+      branchId: scopedBranchId,
       customerId: data?.customerId,
       salesOrderId: data?.salesOrderId,
       status: data?.status,
@@ -98,11 +147,15 @@ export const getBillableOrdersServerFn = createServerFn({ method: 'GET' })
   )
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
+    const access = await assertInvoiceReadAccess(ctx.companyId, ctx.employeeId);
     const companyId = BigInt(ctx.companyId);
 
     const orders = await prisma.salesOrder.findMany({
       where: {
         companyId,
+        ...(!access.isCompanyWide && access.allowedBranchIds.length > 0
+          ? { branchId: { in: access.allowedBranchIds } }
+          : {}),
         status: {
           in: ['CONFIRMED', 'PROCESSING', 'PARTIALLY_FULFILLED', 'FULFILLED'],
         },

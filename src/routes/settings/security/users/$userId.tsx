@@ -3,6 +3,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Shield, ArrowLeft, Loader2, AlertCircle, Plus, User } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
   getEmployeeAuthorizationTraceServerFn,
@@ -111,39 +112,51 @@ function UserAuthorizationProfilePage() {
   }
 
   const handleQuickOverride = async (permissionId: string, effect: 'GRANT' | 'DENY') => {
-    await createPermissionOverrideServerFn({
-      data: {
-        employeeId: userId,
-        permissionId,
-        effect,
-        scopeType: 'COMPANY',
-        reason: t('security.userProfile.inlineReason', 'Managed via Super Admin Security Profile'),
-        effectiveFrom: new Date().toISOString().slice(0, 10),
-        effectiveTo: null,
-        branchId: null,
-        warehouseId: null,
-      },
-    })
-    queryClient.invalidateQueries({ queryKey: ['security', 'user-trace', userId] })
-    queryClient.invalidateQueries({ queryKey: ['security', 'overrides'] })
-    queryClient.invalidateQueries({ queryKey: ['employee', userId] })
-    await refetch()
+    try {
+      await createPermissionOverrideServerFn({
+        data: {
+          employeeId: userId,
+          permissionId,
+          effect,
+          scopeType: 'COMPANY',
+          reason: t('security.userProfile.inlineReason', 'Managed via Super Admin Security Profile'),
+          effectiveFrom: new Date().toISOString().slice(0, 10),
+          effectiveTo: null,
+          branchId: null,
+          warehouseId: null,
+        },
+      })
+      toast.success(t('security.userProfile.overrideCreatedSuccess'))
+      queryClient.invalidateQueries({ queryKey: ['security', 'user-trace', userId] })
+      queryClient.invalidateQueries({ queryKey: ['security', 'overrides'] })
+      queryClient.invalidateQueries({ queryKey: ['employee', userId] })
+      queryClient.invalidateQueries({ queryKey: ['auth', 'authorization-profile'] })
+      await refetch()
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to apply permission override')
+    }
   }
 
   const handleRevokeOverride = async (overrideId: string) => {
-    await revokePermissionOverrideServerFn({
-      data: {
-        overrideId,
-        revocationReason: t(
-          'security.userProfile.inlineRevokeReason',
-          'Revoked via Super Admin Security Profile'
-        ),
-      },
-    })
-    queryClient.invalidateQueries({ queryKey: ['security', 'user-trace', userId] })
-    queryClient.invalidateQueries({ queryKey: ['security', 'overrides'] })
-    queryClient.invalidateQueries({ queryKey: ['employee', userId] })
-    await refetch()
+    try {
+      await revokePermissionOverrideServerFn({
+        data: {
+          overrideId,
+          revocationReason: t(
+            'security.userProfile.inlineRevokeReason',
+            'Revoked via Super Admin Security Profile'
+          ),
+        },
+      })
+      toast.success(t('security.userProfile.overrideRevokedSuccess'))
+      queryClient.invalidateQueries({ queryKey: ['security', 'user-trace', userId] })
+      queryClient.invalidateQueries({ queryKey: ['security', 'overrides'] })
+      queryClient.invalidateQueries({ queryKey: ['employee', userId] })
+      queryClient.invalidateQueries({ queryKey: ['auth', 'authorization-profile'] })
+      await refetch()
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to revoke permission override')
+    }
   }
 
   return (

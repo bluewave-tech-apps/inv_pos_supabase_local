@@ -1,12 +1,24 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
+import { PermissionGate, AccessDeniedNotice } from '@/modules/rbac/components/PermissionGate';
 import { getSalesInvoiceDetailServerFn } from '@/modules/sales/api/sales-invoices.api';
 import { InvoiceDetailView } from '@/modules/sales/components/invoices/InvoiceDetailView';
 
 export const Route = createFileRoute('/sales/invoices/$invoiceId')({
-  component: SalesInvoiceDetailPage,
+  component: SalesInvoiceDetailRoute,
 });
+
+function SalesInvoiceDetailRoute() {
+  return (
+    <PermissionGate
+      anyOf={['sales.invoices.view', 'sales.invoices.view_all', 'sales.invoice.view']}
+      fallback={<AccessDeniedNotice screenKey="sales.invoices.detail" />}
+    >
+      <SalesInvoiceDetailPage />
+    </PermissionGate>
+  );
+}
 
 function SalesInvoiceDetailPage() {
   const { invoiceId } = Route.useParams();

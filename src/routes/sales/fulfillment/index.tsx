@@ -8,12 +8,21 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Package, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ScreenGuard } from '@/modules/rbac/components/PermissionGate';
 import { listFulfillmentsServerFn } from '@/modules/sales/api/sales-fulfillment.api';
 import { FulfillmentDashboard } from '@/modules/sales/components/fulfillment/FulfillmentDashboard';
 
 export const Route = createFileRoute('/sales/fulfillment/')({
-  component: SalesFulfillmentListPage,
+  component: SalesFulfillmentListRoute,
 });
+
+function SalesFulfillmentListRoute() {
+  return (
+    <ScreenGuard screenKey="sales.fulfillment.dashboard">
+      <SalesFulfillmentListPage />
+    </ScreenGuard>
+  );
+}
 
 function SalesFulfillmentListPage() {
   const [status, setStatus] = useState('');

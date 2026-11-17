@@ -46,6 +46,9 @@ import {
   PauseCircle,
   RotateCcw,
   FileText,
+  ShoppingBag,
+  Package,
+  ArrowRightLeft,
 } from "lucide-react";
 import { useAuthorization } from "@/modules/rbac/hooks/useAuthorization";
 import {
@@ -76,7 +79,7 @@ export function CommandSearchDialog({
   const { setTheme } = useTheme();
   const { changeLanguage, language } = useLanguage();
   const { logout } = useAuth();
-  const { profile, hasPermission, isLoading: isAuthLoading } =
+  const { profile, hasPermission, hasAnyPermission, isLoading: isAuthLoading } =
     useAuthorization();
   const isSuperAdmin =
     profile?.effectivePermissions?.includes("*") ||
@@ -357,6 +360,127 @@ export function CommandSearchDialog({
                     <span>Price Variance Analysis</span>
                   </CommandItem>
                 </>
+              )}
+            </CommandGroup>
+            <CommandSeparator />
+          </>
+        )}
+
+        {/* Sales & Invoicing */}
+        {(isSuperAdmin ||
+          isAuthLoading ||
+          hasAnyPermission([
+            "sales.reports.view",
+            "sales.orders.view",
+            "sales.order.view",
+            "sales.fulfillment.view",
+            "sales.invoices.view",
+            "sales.invoices.view_all",
+            "sales.invoice.view",
+            "sales.credit.view",
+          ])) && (
+          <>
+            <CommandGroup heading={t("nav.sectionSales")}>
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("sales.reports.view")) && (
+                <CommandItem onSelect={() => handleSelectRoute("/sales")}>
+                  <TrendingUp className="mr-2 h-4 w-4 text-amber-500" />
+                  <span>{t("nav.salesDashboard")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasAnyPermission(["sales.orders.view", "sales.order.view"])) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/sales/orders")}
+                >
+                  <ShoppingBag className="mr-2 h-4 w-4 text-amber-500" />
+                  <span>{t("nav.salesOrders")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasAnyPermission([
+                  "sales.orders.create",
+                  "sales.order.create",
+                ])) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/sales/orders/create")}
+                >
+                  <Plus className="mr-2 h-4 w-4 text-emerald-500" />
+                  <span>{t("nav.createSalesOrder")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("sales.fulfillment.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/sales/fulfillment")}
+                >
+                  <Package className="mr-2 h-4 w-4 text-sky-400" />
+                  <span>{t("nav.salesFulfillment")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasAnyPermission([
+                  "sales.invoices.view",
+                  "sales.invoices.view_all",
+                  "sales.invoice.view",
+                ])) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/sales/invoices")}
+                >
+                  <FileText className="mr-2 h-4 w-4 text-emerald-500" />
+                  <span>{t("nav.salesInvoices")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("sales.credit.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/sales/credit")}
+                >
+                  <ShieldAlert className="mr-2 h-4 w-4 text-amber-500" />
+                  <span>{t("nav.salesCredit")}</span>
+                </CommandItem>
+              )}
+            </CommandGroup>
+            <CommandSeparator />
+          </>
+        )}
+
+        {/* Transactions & Ledger */}
+        {(isSuperAdmin ||
+          isAuthLoading ||
+          hasAnyPermission([
+            "transactions.transaction.view",
+            "transactions.reconciliation.view",
+          ])) && (
+          <>
+            <CommandGroup heading={t("nav.sectionTransactions")}>
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("transactions.transaction.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/transactions")}
+                >
+                  <ArrowRightLeft className="mr-2 h-4 w-4 text-indigo-400" />
+                  <span>{t("nav.transactionsHub")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("transactions.reconciliation.view")) && (
+                <CommandItem
+                  onSelect={() =>
+                    handleSelectRoute("/transactions/reconciliation")
+                  }
+                >
+                  <ShieldCheck className="mr-2 h-4 w-4 text-emerald-400" />
+                  <span>{t("nav.transactionsReconciliation")}</span>
+                </CommandItem>
               )}
             </CommandGroup>
             <CommandSeparator />

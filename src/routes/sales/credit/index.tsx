@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { ScreenGuard } from '@/modules/rbac/components/PermissionGate';
 import { listCreditDashboardServerFn } from '@/modules/sales/api/sales-credit.api';
 import { CustomerCreditProfileCard } from '@/modules/sales/components/credit/CustomerCreditProfileCard';
 import { CreditHoldBanner } from '@/modules/sales/components/credit/CreditHoldBanner';
@@ -12,8 +13,16 @@ import { CreditOverrideModal } from '@/modules/sales/components/credit/CreditOve
 import { ShieldAlert, Search } from 'lucide-react';
 
 export const Route = createFileRoute('/sales/credit/')({
-  component: SalesCreditManagementPage,
+  component: SalesCreditManagementRoute,
 });
+
+function SalesCreditManagementRoute() {
+  return (
+    <ScreenGuard screenKey="sales.credit.management">
+      <SalesCreditManagementPage />
+    </ScreenGuard>
+  );
+}
 
 function SalesCreditManagementPage() {
   const [search, setSearch] = useState('');

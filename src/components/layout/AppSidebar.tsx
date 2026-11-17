@@ -83,11 +83,13 @@ interface NavItem {
   icon: React.ElementType;
   badge?: string;
   requiredPermission?: string;
+  anyRequiredPermissions?: string[];
   quickAction?: {
     to: string;
     icon: React.ElementType;
     tooltipKey: string;
     requiredPermission?: string;
+    anyRequiredPermissions?: string[];
   };
 }
 
@@ -126,6 +128,7 @@ export function AppSidebar({
   const {
     profile,
     hasPermission,
+    hasAnyPermission,
     isLoading: isAuthLoading,
   } = useAuthorization();
   useSecurityRealtimeListener();
@@ -505,6 +508,68 @@ export function AppSidebar({
       ],
     },
     {
+      titleKey: "nav.sectionSales",
+      items: [
+        {
+          to: "/sales",
+          labelKey: "nav.salesDashboard",
+          icon: TrendingUp,
+          requiredPermission: "sales.reports.view",
+        },
+        {
+          to: "/sales/orders",
+          labelKey: "nav.salesOrders",
+          icon: ShoppingBag,
+          anyRequiredPermissions: ["sales.orders.view", "sales.order.view"],
+          quickAction: {
+            to: "/sales/orders/create",
+            icon: Plus,
+            tooltipKey: "nav.createSalesOrder",
+            anyRequiredPermissions: ["sales.orders.create", "sales.order.create"],
+          },
+        },
+        {
+          to: "/sales/fulfillment",
+          labelKey: "nav.salesFulfillment",
+          icon: Package,
+          requiredPermission: "sales.fulfillment.view",
+        },
+        {
+          to: "/sales/invoices",
+          labelKey: "nav.salesInvoices",
+          icon: FileText,
+          anyRequiredPermissions: [
+            "sales.invoices.view",
+            "sales.invoices.view_all",
+            "sales.invoice.view",
+          ],
+        },
+        {
+          to: "/sales/credit",
+          labelKey: "nav.salesCredit",
+          icon: ShieldAlert,
+          requiredPermission: "sales.credit.view",
+        },
+      ],
+    },
+    {
+      titleKey: "nav.sectionTransactions",
+      items: [
+        {
+          to: "/transactions",
+          labelKey: "nav.transactionsHub",
+          icon: ArrowRightLeft,
+          requiredPermission: "transactions.transaction.view",
+        },
+        {
+          to: "/transactions/reconciliation",
+          labelKey: "nav.transactionsReconciliation",
+          icon: ShieldCheck,
+          requiredPermission: "transactions.reconciliation.view",
+        },
+      ],
+    },
+    {
       titleKey: "nav.sectionPromotions",
       items: [
         {
@@ -758,15 +823,29 @@ export function AppSidebar({
     .map((section) => ({
       ...section,
       items: section.items.filter((item) => {
-        if (!item.requiredPermission) return true;
+        if (!item.requiredPermission && !item.anyRequiredPermissions?.length) {
+          return true;
+        }
         if (isAuthLoading) return true;
-        return hasPermission(item.requiredPermission);
+        if (item.anyRequiredPermissions?.length) {
+          return hasAnyPermission(item.anyRequiredPermissions);
+        }
+        return hasPermission(item.requiredPermission!);
       }),
     }))
     .filter((section) => section.items.length > 0);
 
   const isItemActive = (to: string) => {
     if (to === "/") return currentPath === "/";
+    if (to === "/sales")
+      return currentPath === "/sales" || currentPath === "/sales/";
+    if (to === "/transactions")
+      return (
+        currentPath === "/transactions" ||
+        currentPath === "/transactions/" ||
+        (currentPath.startsWith("/transactions/") &&
+          !currentPath.startsWith("/transactions/reconciliation"))
+      );
     if (to === "/pos")
       return (
         currentPath === "/pos" ||
@@ -896,9 +975,16 @@ export function AppSidebar({
                     const Icon = item.icon;
                     const hasQuickAction =
                       Boolean(item.quickAction) &&
-                      (!item.quickAction?.requiredPermission ||
+                      ((!item.quickAction?.requiredPermission &&
+                        !item.quickAction?.anyRequiredPermissions?.length) ||
                         isAuthLoading ||
-                        hasPermission(item.quickAction.requiredPermission));
+                        (item.quickAction?.anyRequiredPermissions?.length
+                          ? hasAnyPermission(
+                              item.quickAction.anyRequiredPermissions,
+                            )
+                          : hasPermission(
+                              item.quickAction!.requiredPermission!,
+                            )));
                     const QuickActionIcon = item.quickAction?.icon;
 
                     const linkElement = (

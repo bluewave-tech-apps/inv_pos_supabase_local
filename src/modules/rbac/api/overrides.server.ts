@@ -263,7 +263,7 @@ export const getEmployeeAuthorizationTraceServerFn = createServerFn({ method: 'G
         },
       }),
       prisma.userPermissionOverride.findMany({
-        where: { employeeId },
+        where: { employeeId, status: 'ACTIVE' },
         include: {
           permission: true,
           branch: true,

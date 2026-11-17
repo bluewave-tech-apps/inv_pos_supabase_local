@@ -560,7 +560,11 @@ WITH perm_seed (key, module_key, resource, action, display_name, description, se
     ('system.settings.view', 'security', 'settings', 'view', 'View System Lookups & Settings', 'Access system lookups hub and core configuration', 'STANDARD'),
     ('system.company.update', 'organization', 'company', 'update', 'Update Company Settings (RLS)', 'Modify company configuration under business RLS policies', 'CRITICAL'),
     ('system.branches.view', 'organization', 'branches', 'view', 'View Branches (RLS)', 'View operational branches under business RLS policies', 'STANDARD'),
-    ('system.branches.update', 'organization', 'branches', 'update', 'Update Branches (RLS)', 'Modify operational branches under business RLS policies', 'ELEVATED')
+    ('system.branches.update', 'organization', 'branches', 'update', 'Update Branches (RLS)', 'Modify operational branches under business RLS policies', 'ELEVATED'),
+    ('promotions.audit.view', 'promotions', 'audit', 'view', 'View Promotion Logs (API)', 'Inspect promotion execution and report logs via API', 'SENSITIVE'),
+    ('promotions.report.view', 'promotions', 'report', 'view', 'View Promotion Analytics (API)', 'Access promotion performance and analytical reports', 'STANDARD'),
+    ('promotions.pos.manual_discount', 'promotions', 'pos', 'manual_discount', 'Apply POS Manual Promotion Discount', 'Apply manual promotional discounts during POS checkout', 'SENSITIVE'),
+    ('promotions.pos.override_stacking', 'promotions', 'pos', 'override_stacking', 'Override POS Promotion Stacking', 'Override promotion stacking exclusivity rules at POS checkout', 'CRITICAL')
 )
 INSERT INTO public.permissions (id, key, module_id, resource, action, display_name, description, sensitivity, is_active)
 SELECT
