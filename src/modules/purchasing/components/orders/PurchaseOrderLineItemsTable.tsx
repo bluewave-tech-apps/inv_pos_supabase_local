@@ -54,6 +54,8 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
   const [variantId, setVariantId] = useState('');
   const [variantName, setVariantName] = useState('');
   const [sku, setSku] = useState('');
+  const [inventoryItemId, setInventoryItemId] = useState<string | null>(null);
+  const [inventoryCode, setInventoryCode] = useState<string | null>(null);
   const [purchaseUomId, setPurchaseUomId] = useState('');
   const [uomName, setUomName] = useState('');
   const [conversionFactor, setConversionFactor] = useState('1.000000');
@@ -203,6 +205,8 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
     setProductId(newProductId);
     setVariantId('');
     setVariantName('');
+    setInventoryItemId(null);
+    setInventoryCode(null);
     setPurchaseUomId('');
     setUomName('');
     setConversionFactor('1.000000');
@@ -212,8 +216,10 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
     if (prod) {
       setProductName(prod.name);
       if (!prod.hasVariants) {
-        // Standalone product: auto-fill SKU & default Base UOM
+        // Standalone product: auto-fill SKU, InventoryItem (if onboarded), & default Base UOM
         setSku(prod.primarySku);
+        setInventoryItemId(prod.inventoryItemId ?? null);
+        setInventoryCode(prod.inventoryCode ?? null);
         setPurchaseUomId(prod.baseUomId);
         setUomName(prod.baseUomName);
       } else {
@@ -232,6 +238,8 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
     if (variant) {
       setVariantName(variant.variantName);
       setSku(variant.sku);
+      setInventoryItemId(variant.inventoryItemId ?? null);
+      setInventoryCode(variant.inventoryCode ?? null);
       if (variant.baseUomId) {
         setPurchaseUomId(variant.baseUomId);
         setUomName(variant.baseUomName || 'Base');
@@ -240,6 +248,8 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
     } else {
       setVariantName('');
       setSku('');
+      setInventoryItemId(null);
+      setInventoryCode(null);
     }
   };
 
@@ -295,6 +305,8 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
         productId,
         productName: fullDescription,
         variantId: variantId || null,
+        inventoryItemId: inventoryItemId || null,
+        inventoryCode: inventoryCode || null,
         sku,
         purchaseUomId,
         uomName: uomName || 'Unit',
@@ -314,6 +326,8 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
     setProductName('');
     setVariantId('');
     setVariantName('');
+    setInventoryItemId(null);
+    setInventoryCode(null);
     setSku('');
     setPurchaseUomId('');
     setUomName('');
@@ -619,7 +633,18 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
                   </TableCell>
                   <TableCell>
                     <div className="font-medium text-foreground">{line.productName || `Product #${line.productId}`}</div>
-                    {line.sku && <div className="text-xs font-mono text-muted-foreground">{line.sku}</div>}
+                    <div className="flex items-center gap-2 mt-0.5">
+                      {line.sku && <span className="text-xs font-mono text-muted-foreground">{line.sku}</span>}
+                      {line.inventoryCode ? (
+                        <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-mono bg-emerald-500/10 text-emerald-600 border-emerald-500/30">
+                          {line.inventoryCode}
+                        </Badge>
+                      ) : !line.inventoryItemId ? (
+                        <Badge variant="outline" className="text-[10px] py-0 px-1.5 bg-amber-500/10 text-amber-600 border-amber-500/30">
+                          Link Inventory at Receiving
+                        </Badge>
+                      ) : null}
+                    </div>
                   </TableCell>
                   <TableCell>
                     <div className="text-sm">{line.uomName || `UOM #${line.purchaseUomId}`}</div>

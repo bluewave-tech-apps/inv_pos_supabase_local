@@ -12,6 +12,10 @@ import {
   CreatePurchaseReceiptServerInputSchema,
   PurchaseReceiptFilterSchema,
   PostPurchaseReceiptRequestSchema,
+  AssociateReceiptLineInventoryItemSchema,
+  QuickOnboardAndAssociateLineSchema,
+  ReassignReceiptWarehouseSchema,
+  CheckSerialConflictsInputSchema,
 } from '../schemas/purchase-receipt.schema';
 
 const getReceiveService = () => new PurchaseReceiveService();
@@ -74,5 +78,50 @@ export const postPurchaseReceiptServerFn = createServerFn({ method: 'POST' })
       data,
       ctx.employeeId ? ctx.employeeId.toString() : undefined
     );
+  });
+
+/**
+ * Associate an existing active InventoryItem to a DRAFT Purchase Receipt Line
+ */
+export const associateReceiptLineInventoryItemServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => AssociateReceiptLineInventoryItemSchema.parse(data))
+  .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
+    return await getReceiveService().associateInventoryItemToReceiptLine(ctx.companyId, data);
+  });
+
+/**
+ * Quick-onboard a new InventoryItem (provisioning a default variant for standalone products)
+ * and associate it with a PO Line and/or DRAFT Receipt Line.
+ */
+export const quickOnboardAndAssociateLineServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => QuickOnboardAndAssociateLineSchema.parse(data))
+  .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
+    return await getReceiveService().quickOnboardAndAssociateLine(
+      ctx.companyId,
+      data,
+      ctx.employeeId ? ctx.employeeId.toString() : undefined
+    );
+  });
+
+/**
+ * Reassign a DRAFT Goods Receipt's destination warehouse to a valid physical warehouse
+ */
+export const reassignReceiptWarehouseServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => ReassignReceiptWarehouseSchema.parse(data))
+  .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
+    return await getReceiveService().reassignReceiptWarehouse(ctx.companyId, data);
+  });
+
+/**
+ * Check candidate serial numbers against existing company serial registry for uniqueness conflicts.
+ */
+export const checkSerialConflictsServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => CheckSerialConflictsInputSchema.parse(data))
+  .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
+    return await getReceiveService().checkSerialNumberConflicts(ctx.companyId, data.serialNumbers);
   });
 

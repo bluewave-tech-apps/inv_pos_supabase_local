@@ -36,6 +36,12 @@ export function DateRangePicker({
   id,
 }: DateRangePickerProps) {
   const [open, setOpen] = React.useState(false)
+  const containerRef = React.useRef<HTMLDivElement>(null)
+  const [isInDialog, setIsInDialog] = React.useState(false)
+
+  React.useEffect(() => {
+    setIsInDialog(Boolean(containerRef.current?.closest('[role="dialog"]')))
+  }, [])
 
   const selectedRange: DateRange | undefined = React.useMemo(() => {
     if (!value?.from) return undefined
@@ -58,6 +64,7 @@ export function DateRangePicker({
   }
 
   const handleClear = (e: React.MouseEvent) => {
+    e.preventDefault()
     e.stopPropagation()
     onChange({ from: null, to: null })
   }
@@ -91,103 +98,106 @@ export function DateRangePicker({
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          id={id}
-          type="button"
-          variant="outline"
-          disabled={disabled}
-          className={cn(
-            'w-full justify-between text-left font-normal h-8 px-2.5 text-xs bg-background border border-input hover:bg-muted/50',
-            !selectedRange?.from && 'text-muted-foreground',
-            disabled && 'opacity-50 cursor-not-allowed',
-            className
-          )}
-        >
-          <div className="flex items-center gap-2 truncate">
-            <CalendarIcon className="h-3.5 w-3.5 shrink-0 opacity-60" />
-            <span className="truncate">
-              {selectedRange?.from ? (
-                selectedRange.to ? (
-                  <>
-                    {format(selectedRange.from, 'LLL dd, y')} -{' '}
-                    {format(selectedRange.to, 'LLL dd, y')}
-                  </>
-                ) : (
-                  format(selectedRange.from, 'LLL dd, y')
-                )
-              ) : (
-                placeholder
-              )}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1 shrink-0 text-muted-foreground">
-            {allowClear && selectedRange?.from && !disabled && (
-              <span
-                role="button"
-                tabIndex={0}
-                onClick={handleClear}
-                className="p-0.5 rounded-sm hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
-                title="Clear date range"
-              >
-                <X className="h-3 w-3" />
-              </span>
+    <div ref={containerRef} className="relative w-full">
+      <Popover open={open} onOpenChange={setOpen} modal={isInDialog}>
+        <PopoverTrigger asChild>
+          <Button
+            id={id}
+            type="button"
+            variant="outline"
+            disabled={disabled}
+            className={cn(
+              'w-full justify-between text-left font-normal h-8 px-2.5 text-xs bg-background border border-input hover:bg-muted/50',
+              !selectedRange?.from && 'text-muted-foreground',
+              disabled && 'opacity-50 cursor-not-allowed',
+              className
             )}
-          </div>
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="start">
-        {/* Preset Buttons */}
-        <div className="flex items-center gap-1.5 p-2 border-b bg-muted/30 text-xs">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-6 text-[11px] px-2"
-            onClick={() => applyPreset('today')}
           >
-            Today
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-6 text-[11px] px-2"
-            onClick={() => applyPreset('last7')}
-          >
-            Last 7 Days
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-6 text-[11px] px-2"
-            onClick={() => applyPreset('last30')}
-          >
-            Last 30 Days
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-6 text-[11px] px-2"
-            onClick={() => applyPreset('thisMonth')}
-          >
-            This Month
-          </Button>
-        </div>
+            <div className="flex items-center gap-2 truncate">
+              <CalendarIcon className="h-3.5 w-3.5 shrink-0 opacity-60" />
+              <span className="truncate">
+                {selectedRange?.from ? (
+                  selectedRange.to ? (
+                    <>
+                      {format(selectedRange.from, 'LLL dd, y')} -{' '}
+                      {format(selectedRange.to, 'LLL dd, y')}
+                    </>
+                  ) : (
+                    format(selectedRange.from, 'LLL dd, y')
+                  )
+                ) : (
+                  placeholder
+                )}
+              </span>
+            </div>
 
-        <Calendar
-          mode="range"
-          selected={selectedRange}
-          onSelect={handleSelect}
-          numberOfMonths={2}
-          autoFocus
-        />
-      </PopoverContent>
-    </Popover>
+            <div className="flex items-center gap-1 shrink-0 text-muted-foreground">
+              {allowClear && selectedRange?.from && !disabled && (
+                <span
+                  role="button"
+                  tabIndex={0}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={handleClear}
+                  className="p-0.5 rounded-sm hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                  title="Clear date range"
+                >
+                  <X className="h-3 w-3" />
+                </span>
+              )}
+            </div>
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-auto p-0" align="start">
+          {/* Preset Buttons */}
+          <div className="flex items-center gap-1.5 p-2 border-b bg-muted/30 text-xs">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-6 text-[11px] px-2"
+              onClick={() => applyPreset('today')}
+            >
+              Today
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-6 text-[11px] px-2"
+              onClick={() => applyPreset('last7')}
+            >
+              Last 7 Days
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-6 text-[11px] px-2"
+              onClick={() => applyPreset('last30')}
+            >
+              Last 30 Days
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-6 text-[11px] px-2"
+              onClick={() => applyPreset('thisMonth')}
+            >
+              This Month
+            </Button>
+          </div>
+
+          <Calendar
+            mode="range"
+            selected={selectedRange}
+            onSelect={handleSelect}
+            numberOfMonths={2}
+            autoFocus
+          />
+        </PopoverContent>
+      </Popover>
+    </div>
   )
 }
 

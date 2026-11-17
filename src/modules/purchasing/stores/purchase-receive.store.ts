@@ -17,6 +17,13 @@ export interface ReceivingLineState {
   sku: string;
   variantId?: string | null;
   inventoryItemId?: string | null;
+  inventoryCode?: string | null;
+  baseUomId?: string | null;
+  baseUomCode?: string | null;
+  baseUomName?: string | null;
+  trackBatchLot?: boolean;
+  trackSerialNumber?: boolean;
+  trackExpiration?: boolean;
   receivingUomId: string;
   receivingUomName: string;
   conversionFactorSnapshot: string;
@@ -82,6 +89,13 @@ export interface PurchaseReceiveStoreState {
       sku: string;
       variantId?: string | null;
       inventoryItemId?: string | null;
+      inventoryCode?: string | null;
+      baseUomId?: string | null;
+      baseUomCode?: string | null;
+      baseUomName?: string | null;
+      trackBatchLot?: boolean;
+      trackSerialNumber?: boolean;
+      trackExpiration?: boolean;
       purchaseUomId: string;
       purchaseUomName: string;
       conversionFactor: string;
@@ -105,6 +119,14 @@ export interface PurchaseReceiveStoreState {
     }
   ) => void;
   setLineTrackingItems: (index: number, trackingItems: TrackingItemInput[]) => void;
+  setLineInventoryItem: (
+    index: number,
+    payload: {
+      inventoryItemId: string;
+      inventoryCode: string;
+      variantId?: string | null;
+    }
+  ) => void;
   clearStore: () => void;
 }
 
@@ -140,6 +162,13 @@ export const usePurchaseReceiveStore = create<PurchaseReceiveStoreState>((set, g
           sku: b.sku,
           variantId: b.variantId ?? null,
           inventoryItemId: b.inventoryItemId ?? null,
+          inventoryCode: b.inventoryCode ?? null,
+          baseUomId: b.baseUomId ?? null,
+          baseUomCode: b.baseUomCode ?? null,
+          baseUomName: b.baseUomName ?? null,
+          trackBatchLot: Boolean(b.trackBatchLot),
+          trackSerialNumber: Boolean(b.trackSerialNumber),
+          trackExpiration: Boolean(b.trackExpiration),
           receivingUomId: b.purchaseUomId,
           receivingUomName: b.purchaseUomName,
           conversionFactorSnapshot: factor,
@@ -249,6 +278,21 @@ export const usePurchaseReceiveStore = create<PurchaseReceiveStoreState>((set, g
     if (index < 0 || index >= lines.length) return;
 
     const line = { ...lines[index], trackingItems };
+    const updated = [...lines];
+    updated[index] = line;
+    set({ lines: updated });
+  },
+
+  setLineInventoryItem: (index, payload) => {
+    const { lines } = get();
+    if (index < 0 || index >= lines.length) return;
+
+    const line = {
+      ...lines[index],
+      inventoryItemId: payload.inventoryItemId,
+      inventoryCode: payload.inventoryCode,
+      variantId: payload.variantId !== undefined ? payload.variantId : lines[index].variantId,
+    };
     const updated = [...lines];
     updated[index] = line;
     set({ lines: updated });

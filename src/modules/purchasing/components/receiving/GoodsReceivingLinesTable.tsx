@@ -16,7 +16,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ShieldAlert, ShieldCheck, Box, Barcode, AlertTriangle } from 'lucide-react';
+import { ShieldAlert, ShieldCheck, Box, Barcode, AlertTriangle, PackagePlus, Link2 } from 'lucide-react';
 import type { ReceivingLineState } from '../../stores/purchase-receive.store';
 
 interface GoodsReceivingLinesTableProps {
@@ -25,6 +25,7 @@ interface GoodsReceivingLinesTableProps {
   onPriceChange?: (index: number, price: string) => void;
   onOpenTrackingModal?: (index: number) => void;
   onOpenInspectionModal?: (index: number) => void;
+  onOpenAssociateInventoryModal?: (index: number) => void;
   isReadOnly?: boolean;
 }
 
@@ -34,6 +35,7 @@ export const GoodsReceivingLinesTable: React.FC<GoodsReceivingLinesTableProps> =
   onPriceChange,
   onOpenTrackingModal,
   onOpenInspectionModal,
+  onOpenAssociateInventoryModal,
   isReadOnly = false,
 }) => {
   return (
@@ -79,11 +81,41 @@ export const GoodsReceivingLinesTable: React.FC<GoodsReceivingLinesTableProps> =
                       {line.lineNumber}
                     </TableCell>
                     <TableCell>
-                      <div className="flex flex-col">
+                      <div className="flex flex-col gap-1">
                         <span className="font-semibold text-foreground">{line.productName}</span>
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          <span>SKU: {line.sku}</span>
-                          {line.variantId && <span>• Variant #{line.variantId.slice(0, 8)}</span>}
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                          <span className="font-mono">SKU: {line.sku}</span>
+                          {line.inventoryItemId ? (
+                            <Badge
+                              variant="outline"
+                              className="bg-emerald-500/10 text-emerald-600 border-emerald-500/30 text-[10px] py-0 px-1.5 font-mono gap-1"
+                            >
+                              <Link2 className="h-2.5 w-2.5" />
+                              {line.inventoryCode || `INV #${line.inventoryItemId}`}
+                            </Badge>
+                          ) : (
+                            <div className="flex items-center gap-1.5">
+                              <Badge
+                                variant="outline"
+                                className="bg-amber-500/10 text-amber-600 border-amber-500/40 text-[10px] py-0 px-1.5 gap-1"
+                              >
+                                <AlertTriangle className="h-2.5 w-2.5" />
+                                Missing Inventory Item
+                              </Badge>
+                              {!isReadOnly && onOpenAssociateInventoryModal && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-5 px-1.5 text-[10px] border-amber-500/50 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 gap-1"
+                                  onClick={() => onOpenAssociateInventoryModal(index)}
+                                >
+                                  <PackagePlus className="h-2.5 w-2.5" />
+                                  Link / Add Item
+                                </Button>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
                     </TableCell>
@@ -188,6 +220,12 @@ export const GoodsReceivingLinesTable: React.FC<GoodsReceivingLinesTableProps> =
                         <Button
                           variant={hasTracking ? 'secondary' : 'outline'}
                           size="sm"
+                          disabled={!line.inventoryItemId}
+                          title={
+                            !line.inventoryItemId
+                              ? 'Associate an Inventory Item first to enter batch/serial tracking'
+                              : 'Add or edit batch/serial numbers'
+                          }
                           className="h-8 px-2 text-xs gap-1"
                           onClick={() => onOpenTrackingModal(index)}
                         >

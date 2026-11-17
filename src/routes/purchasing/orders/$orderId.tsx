@@ -42,6 +42,7 @@ import {
   approvePurchaseOrderServerFn,
   rejectPurchaseOrderServerFn,
   getPurchaseOrderRevisionsServerFn,
+  reassignPurchaseOrderWarehouseServerFn,
 } from '@/modules/purchasing/api/purchase-orders.api';
 import {
   POApprovalDialog,
@@ -51,6 +52,7 @@ import {
 import { POApprovalHistoryTimeline } from '@/modules/purchasing/components/orders/POApprovalHistoryTimeline';
 import { PurchaseOrderFinancialSummary } from '@/modules/purchasing/components/orders/PurchaseOrderFinancialSummary';
 import { PORevisionHistoryModal } from '@/modules/purchasing/components/orders/PORevisionHistoryModal';
+import { VirtualTransitWarehouseBanner } from '@/modules/purchasing/components/receiving/VirtualTransitWarehouseBanner';
 import type { PurchaseOrderStatus } from '@/modules/purchasing/types/purchasing.types';
 
 export const Route = createFileRoute('/purchasing/orders/$orderId')({
@@ -89,6 +91,24 @@ function PurchaseOrderDetailPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['purchase-order', orderId] });
       queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
+    },
+    onError: (err: any) => setActionError(err.message),
+  });
+
+  const reassignWarehouseMutation = useMutation({
+    mutationFn: async (warehouseId: string) => {
+      setActionError(null);
+      return await reassignPurchaseOrderWarehouseServerFn({
+        data: {
+          purchaseOrderId: orderId,
+          warehouseId,
+        },
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['purchase-order', orderId] });
+      queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['purchase-receipts'] });
     },
     onError: (err: any) => setActionError(err.message),
   });
@@ -230,14 +250,25 @@ function PurchaseOrderDetailPage() {
             </>
           )}
 
-          {(po.status === 'APPROVED' || po.status === 'PARTIALLY_RECEIVED') && (
-            <Link to="/purchasing/receipts/create">
-              <Button size="sm" className="flex items-center gap-1.5 bg-primary text-primary-foreground">
+          {(po.status === 'APPROVED' || po.status === 'PARTIALLY_RECEIVED') &&
+            (po.isVirtualTransitWarehouse ? (
+              <Button
+                size="sm"
+                disabled
+                title="Switch from Virtual Transit Warehouse to a physical warehouse before receiving"
+                className="flex items-center gap-1.5"
+              >
                 <Truck className="w-4 h-4" />
                 Receive Goods at Dock
               </Button>
-            </Link>
-          )}
+            ) : (
+              <Link to="/purchasing/receipts/create" search={{ orderId: po.id }}>
+                <Button size="sm" className="flex items-center gap-1.5 bg-primary text-primary-foreground">
+                  <Truck className="w-4 h-4" />
+                  Receive Goods at Dock
+                </Button>
+              </Link>
+            ))}
         </div>
       </div>
 
@@ -247,6 +278,20 @@ function PurchaseOrderDetailPage() {
           <span>{actionError}</span>
         </div>
       )}
+
+      {po.isVirtualTransitWarehouse &&
+        ['DRAFT', 'PENDING_APPROVAL', 'APPROVED'].includes(po.status) && (
+          <VirtualTransitWarehouseBanner
+            branchId={po.branchId}
+            branchName={po.branchName}
+            currentWarehouseName={po.warehouseName}
+            entityLabel="Purchase Order"
+            onReassignWarehouse={async (newWhId) => {
+              await reassignWarehouseMutation.mutateAsync(newWhId);
+            }}
+            isReassigning={reassignWarehouseMutation.isPending}
+          />
+        )}
 
       {/* Header Info Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">

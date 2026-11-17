@@ -92,12 +92,21 @@ export const ClosePurchaseOrderRequestSchema = z.object({
 });
 export type ClosePurchaseOrderRequest = z.infer<typeof ClosePurchaseOrderRequestSchema>;
 
+export const ReassignPurchaseOrderWarehouseSchema = z.object({
+  purchaseOrderId: z.string().min(1, 'Purchase Order ID is required'),
+  warehouseId: z.string().min(1, 'Destination Warehouse ID is required'),
+});
+export type ReassignPurchaseOrderWarehouseInput = z.infer<
+  typeof ReassignPurchaseOrderWarehouseSchema
+>;
+
 export const PurchaseOrderFilterSchema = z.object({
   companyId: z.string().optional(),
   branchId: z.string().optional(),
   warehouseId: z.string().optional(),
   supplierId: z.string().optional(),
   status: PurchaseOrderStatusSchema.optional(),
+  statuses: z.array(PurchaseOrderStatusSchema).optional(),
   search: z.string().optional(),
   startDate: z.string().optional(),
   endDate: z.string().optional(),
@@ -118,6 +127,7 @@ export interface PurchaseOrderLineDTO {
   variantId?: string | null;
   variantName?: string | null;
   inventoryItemId?: string | null;
+  inventoryCode?: string | null;
   purchaseUomId: string;
   purchaseUomName: string;
   conversionFactor: string;
@@ -143,6 +153,8 @@ export interface PurchaseOrderDTO {
   branchName: string;
   warehouseId: string;
   warehouseName: string;
+  warehouseCode?: string;
+  isVirtualTransitWarehouse?: boolean;
   supplierId: string;
   supplierName: string;
   supplierCode: string;

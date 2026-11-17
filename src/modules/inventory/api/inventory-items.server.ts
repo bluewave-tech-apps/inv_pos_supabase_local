@@ -8,11 +8,13 @@ import { z } from 'zod'
 import { getTenantContext } from '@/modules/products/api/tenant-context.server'
 import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server'
 import { prisma } from '@/lib/db/prisma'
+import { VIRTUAL_TRANSIT_WAREHOUSE_CODE } from '@/modules/transfers/services/transfer-settings.service'
 import {
   InventoryItemFilterSchema,
   CreateInventoryItemSchema,
   UpdateInventoryItemSchema,
   ArchiveInventoryItemSchema,
+  QuickOnboardInventoryItemSchema,
 } from '../schemas/inventory-item.schema'
 import {
   listInventoryItems,
@@ -21,6 +23,7 @@ import {
   updateInventoryItem,
   archiveInventoryItem,
   listStockableVariantsForOnboarding,
+  quickOnboardInventoryItem,
 } from '../services/inventory-items.service'
 
 export const getInventoryItemsServerFn = createServerFn({ method: 'GET' })
@@ -81,7 +84,11 @@ export const getInventoryOnboardingLookupsServerFn = createServerFn({ method: 'G
         select: { id: true, code: true, name: true, symbol: true },
       }),
       prisma.warehouse.findMany({
-        where: { branch: { companyId: ctx.companyId } },
+        where: {
+          branch: { companyId: ctx.companyId },
+          warehouseCode: { not: VIRTUAL_TRANSIT_WAREHOUSE_CODE },
+          transitWarehouseSettings: { none: {} },
+        },
         include: {
           branch: { select: { id: true, name: true, branchCode: true } },
           locations: {
@@ -115,5 +122,82 @@ export const getInventoryOnboardingLookupsServerFn = createServerFn({ method: 'G
         })),
       })),
     }
+  })
+
+export const quickOnboardInventoryItemServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => QuickOnboardInventoryItemSchema.parse(data))
+  .handler(async ({ data }) => {
+    await authorizeOperation({
+      requiredPermission: 'inventory.items.create',
+      throwOnDenied: false,
+    })
+    const ctx = await getTenantContext()
+    return quickOnboardInventoryItem(ctx.companyId, data, ctx.employeeId)
+  })
+
+export const searchActiveInventoryItemsServerFn = createServerFn({ method: 'GET' })
+  .validator((data: unknown) =>
+    z
+      .object({
+        productId: z.string().optional(),
+        variantId: z.string().nullable().optional(),
+        search: z.string().optional(),
+      })
+      .optional()
+      .parse(data)
+  )
+  .handler(async ({ data }) => {
+    const ctx = await getTenantContext()
+    const where: any = {
+      companyId: ctx.companyId,
+      status: 'ACTIVE',
+      isArchived: false,
+    }
+
+    if (data?.variantId) {
+      where.productVariantId = BigInt(data.variantId)
+    } else if (data?.productId) {
+      where.productVariant = {
+        productId: BigInt(data.productId),
+        deletedAt: null,
+      }
+    }
+
+    if (data?.search && data.search.trim()) {
+      const q = data.search.trim()
+      where.OR = [
+        { inventoryCode: { contains: q, mode: 'insensitive' } },
+        { productVariant: { sku: { contains: q, mode: 'insensitive' } } },
+        { productVariant: { variantName: { contains: q, mode: 'insensitive' } } },
+        { productVariant: { product: { name: { contains: q, mode: 'insensitive' } } } },
+      ]
+    }
+
+    const rows = await prisma.inventoryItem.findMany({
+      where,
+      include: {
+        productVariant: {
+          include: {
+            product: { select: { id: true, name: true, productCode: true } },
+          },
+        },
+        stockUom: { select: { id: true, code: true, name: true } },
+      },
+      orderBy: { inventoryCode: 'asc' },
+      take: 50,
+    })
+
+    return rows.map((row) => ({
+      id: row.id.toString(),
+      inventoryCode: row.inventoryCode,
+      productId: row.productVariant.product.id.toString(),
+      productName: row.productVariant.product.name,
+      variantId: row.productVariantId.toString(),
+      variantName: row.productVariant.variantName,
+      sku: row.productVariant.sku,
+      stockUomId: row.stockUom.id.toString(),
+      stockUomCode: row.stockUom.code,
+      stockUomName: row.stockUom.name,
+    }))
   })
 

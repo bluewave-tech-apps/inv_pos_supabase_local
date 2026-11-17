@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react'
 import { DayPicker, getDefaultClassNames } from 'react-day-picker'
 import { cn } from '@/lib/utils'
 import { buttonVariants } from '@/components/ui/button'
@@ -10,13 +10,22 @@ function Calendar({
   className,
   classNames,
   showOutsideDays = true,
+  captionLayout = 'dropdown',
+  startMonth,
+  endMonth,
   ...props
 }: CalendarProps) {
   const defaultClassNames = getDefaultClassNames()
+  const currentYear = new Date().getFullYear()
+  const resolvedStartMonth = startMonth ?? new Date(currentYear - 50, 0, 1)
+  const resolvedEndMonth = endMonth ?? new Date(currentYear + 25, 11, 31)
 
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
+      captionLayout={captionLayout}
+      startMonth={resolvedStartMonth}
+      endMonth={resolvedEndMonth}
       className={cn('p-3', className)}
       classNames={{
         root: cn(defaultClassNames.root, 'bg-background text-foreground'),
@@ -24,17 +33,34 @@ function Calendar({
         month: cn(defaultClassNames.month, 'space-y-4'),
         month_caption: cn(
           defaultClassNames.month_caption,
-          'flex justify-center pt-1 relative items-center text-sm font-medium'
+          'flex justify-center pt-1 px-8 relative items-center text-sm font-medium min-h-8'
         ),
-        caption_label: cn(defaultClassNames.caption_label, 'text-sm font-semibold text-foreground'),
+        caption_label: cn(
+          defaultClassNames.caption_label,
+          'inline-flex items-center gap-1 text-xs font-semibold text-foreground select-none'
+        ),
+        dropdowns: cn(
+          defaultClassNames.dropdowns,
+          'inline-flex items-center justify-center gap-1.5'
+        ),
+        dropdown_root: cn(
+          defaultClassNames.dropdown_root,
+          'relative inline-flex items-center rounded-md border border-input bg-background px-2 py-1 text-xs font-medium hover:bg-muted transition-colors'
+        ),
+        dropdown: cn(
+          defaultClassNames.dropdown,
+          'absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 bg-popover text-popover-foreground'
+        ),
+        months_dropdown: cn(defaultClassNames.months_dropdown),
+        years_dropdown: cn(defaultClassNames.years_dropdown),
         nav: cn(defaultClassNames.nav, 'flex items-center gap-1'),
         button_previous: cn(
           buttonVariants({ variant: 'outline', size: 'icon' }),
-          'h-7 w-7 bg-transparent p-0 opacity-70 hover:opacity-100 absolute left-1'
+          'h-7 w-7 bg-transparent p-0 opacity-70 hover:opacity-100 absolute left-1 top-1 z-10'
         ),
         button_next: cn(
           buttonVariants({ variant: 'outline', size: 'icon' }),
-          'h-7 w-7 bg-transparent p-0 opacity-70 hover:opacity-100 absolute right-1'
+          'h-7 w-7 bg-transparent p-0 opacity-70 hover:opacity-100 absolute right-1 top-1 z-10'
         ),
         month_grid: cn(defaultClassNames.month_grid, 'w-full border-collapse space-y-1'),
         weekdays: cn(defaultClassNames.weekdays, 'flex'),
@@ -70,7 +96,13 @@ function Calendar({
           if (orientation === 'left') {
             return <ChevronLeft className={cn('h-4 w-4', chevronClassName)} />
           }
-          return <ChevronRight className={cn('h-4 w-4', chevronClassName)} />
+          if (orientation === 'right') {
+            return <ChevronRight className={cn('h-4 w-4', chevronClassName)} />
+          }
+          if (orientation === 'up') {
+            return <ChevronUp className={cn('h-3.5 w-3.5', chevronClassName)} />
+          }
+          return <ChevronDown className={cn('h-3.5 w-3.5 opacity-70', chevronClassName)} />
         },
       }}
       {...props}

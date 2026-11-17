@@ -19,6 +19,8 @@ import {
   AlertCircle,
   PackageCheck,
   CheckCircle2,
+  AlertTriangle,
+  PackagePlus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -27,6 +29,10 @@ import { DatePicker } from '@/components/ui/date-picker';
 import { usePurchaseReceiveStore } from '@/modules/purchasing/stores/purchase-receive.store';
 import { GoodsReceivingLinesTable } from '@/modules/purchasing/components/receiving/GoodsReceivingLinesTable';
 import { BatchSerialEntryModal } from '@/modules/purchasing/components/receiving/BatchSerialEntryModal';
+import {
+  AssociateInventoryItemModal,
+  type AssociateInventoryLineContext,
+} from '@/modules/purchasing/components/receiving/AssociateInventoryItemModal';
 import { formatPurchasingError } from '@/modules/purchasing/utils/error-formatter';
 import {
   getPOLineBalancesServerFn,
@@ -55,6 +61,7 @@ function CreatePurchaseReceiptPage() {
   const searchParams = Route.useSearch();
   const [selectedOrderId, setSelectedOrderId] = useState<string>(searchParams.orderId || '');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [associatingLine, setAssociatingLine] = useState<AssociateInventoryLineContext | null>(null);
   const [trackingLine, setTrackingLine] = useState<{
     lineIndex: number;
     productName: string;
@@ -63,6 +70,12 @@ function CreatePurchaseReceiptPage() {
     receivedQuantity: string;
     trackingItems: TrackingItemInput[];
   } | null>(null);
+
+  useEffect(() => {
+    if (searchParams.orderId && searchParams.orderId !== selectedOrderId) {
+      setSelectedOrderId(searchParams.orderId);
+    }
+  }, [searchParams.orderId]);
 
   const {
     purchaseOrderId,
@@ -80,16 +93,17 @@ function CreatePurchaseReceiptPage() {
     updateLineQuantity,
     updateLinePrice,
     setLineTrackingItems,
+    setLineInventoryItem,
     clearStore,
   } = usePurchaseReceiveStore();
 
-  // Query eligible approved purchase orders
+  // Query eligible approved or partially received purchase orders
   const { data: approvedOrdersData, isLoading: isLoadingOrders } = useQuery({
     queryKey: ['eligible-purchase-orders-for-receipt'],
     queryFn: async () => {
       return await listPurchaseOrdersServerFn({
         data: {
-          status: 'APPROVED',
+          statuses: ['APPROVED', 'PARTIALLY_RECEIVED'],
           pageSize: 50,
         },
       });
@@ -145,6 +159,13 @@ function CreatePurchaseReceiptPage() {
         throw new Error('At least one line item must have received quantity > 0.');
       }
 
+      const missingInv = activeLines.find((l) => !l.inventoryItemId);
+      if (missingInv) {
+        throw new Error(
+          `Line ${missingInv.lineNumber} (${missingInv.productName}) is missing an Inventory Item association. Click "Link / Add Item" on that line first.`
+        );
+      }
+
       return await createPurchaseReceiptServerFn({
         data: {
           purchaseOrderId,
@@ -194,6 +215,29 @@ function CreatePurchaseReceiptPage() {
     0
   );
   const totalInspectionItems = lines.filter((l) => l.isInspectionRequired).length;
+  const missingInventoryLines = lines.filter(
+    (l) => Number(l.receivedQuantity) > 0 && !l.inventoryItemId
+  );
+
+  const openAssociateModalForIndex = (idx: number) => {
+    const line = lines[idx];
+    if (!line) return;
+    setAssociatingLine({
+      lineIndex: idx,
+      lineNumber: line.lineNumber,
+      productId: line.productId,
+      productName: line.productName,
+      sku: line.sku,
+      variantId: line.variantId ?? null,
+      purchaseOrderLineId: line.purchaseOrderLineId,
+      baseUomId: line.baseUomId ?? null,
+      baseUomCode: line.baseUomCode ?? null,
+      baseUomName: line.baseUomName ?? null,
+      trackBatchLot: line.trackBatchLot,
+      trackSerialNumber: line.trackSerialNumber,
+      trackExpiration: line.trackExpiration,
+    });
+  };
 
   return (
     <div className="container mx-auto p-6 space-y-6 max-w-7xl">
@@ -222,7 +266,16 @@ function CreatePurchaseReceiptPage() {
           </Link>
           <Button
             onClick={() => createMutation.mutate()}
-            disabled={createMutation.isPending || lines.length === 0}
+            disabled={
+              createMutation.isPending ||
+              lines.length === 0 ||
+              missingInventoryLines.length > 0
+            }
+            title={
+              missingInventoryLines.length > 0
+                ? 'Associate or create Inventory Items for all receiving lines first'
+                : undefined
+            }
             className="gap-2"
           >
             <Save className="h-4 w-4" />
@@ -362,6 +415,41 @@ function CreatePurchaseReceiptPage() {
         </Card>
       </div>
 
+      {/* Missing InventoryItem Warning Banner */}
+      {missingInventoryLines.length > 0 && (
+        <div className="p-4 bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600 mt-0.5" />
+            <div>
+              <p className="font-semibold">
+                {missingInventoryLines.length}{' '}
+                {missingInventoryLines.length === 1 ? 'line is' : 'lines are'} missing an Inventory
+                Item association
+              </p>
+              <p className="text-xs opacity-90">
+                Stock balances and ledger entries require every received line to link to an
+                Inventory Item. Create or link it right here before saving this Goods Receipt.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="border-amber-500/50 bg-background hover:bg-amber-500/10 gap-1.5 shrink-0"
+            onClick={() => {
+              const firstIdx = lines.findIndex(
+                (l) => Number(l.receivedQuantity) > 0 && !l.inventoryItemId
+              );
+              if (firstIdx >= 0) openAssociateModalForIndex(firstIdx);
+            }}
+          >
+            <PackagePlus className="h-4 w-4 text-amber-600" />
+            Fix Line #{missingInventoryLines[0].lineNumber}
+          </Button>
+        </div>
+      )}
+
       {/* Line Items Table */}
       <div className="space-y-2">
         <div className="flex justify-between items-center">
@@ -380,6 +468,7 @@ function CreatePurchaseReceiptPage() {
             lines={lines}
             onQuantityChange={(idx, qty) => updateLineQuantity(idx, qty)}
             onPriceChange={(idx, price) => updateLinePrice(idx, price)}
+            onOpenAssociateInventoryModal={openAssociateModalForIndex}
             onOpenTrackingModal={(idx) => {
               const line = lines[idx];
               setTrackingLine({
@@ -394,6 +483,23 @@ function CreatePurchaseReceiptPage() {
           />
         )}
       </div>
+
+      {/* Associate / Quick-Onboard Inventory Item Modal */}
+      <AssociateInventoryItemModal
+        isOpen={Boolean(associatingLine)}
+        onClose={() => setAssociatingLine(null)}
+        line={associatingLine}
+        warehouseId={warehouseId}
+        warehouseName={poDetails?.warehouseName}
+        onAssociated={(res) => {
+          if (associatingLine?.lineIndex !== undefined) {
+            setLineInventoryItem(associatingLine.lineIndex, res);
+          }
+          queryClient.invalidateQueries({ queryKey: ['po-line-balances', selectedOrderId] });
+          queryClient.invalidateQueries({ queryKey: ['purchasing-products'] });
+          queryClient.invalidateQueries({ queryKey: ['inventory-items'] });
+        }}
+      />
 
       {/* Batch & Serial Entry Modal */}
       <BatchSerialEntryModal

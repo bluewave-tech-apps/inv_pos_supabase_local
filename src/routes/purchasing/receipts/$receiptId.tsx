@@ -26,6 +26,9 @@ import {
   History,
   Barcode,
   RotateCcw,
+  AlertTriangle,
+  PackagePlus,
+  Link2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -41,6 +44,7 @@ import {
 import {
   getPurchaseReceiptServerFn,
   postPurchaseReceiptServerFn,
+  reassignReceiptWarehouseServerFn,
 } from '@/modules/purchasing/api/purchase-receiving.api';
 import {
   getReceiptInspectionsServerFn,
@@ -53,6 +57,11 @@ import {
 import { QualityInspectionModal } from '@/modules/purchasing/components/inspection/QualityInspectionModal';
 import { ReceiptPostingConfirmationDialog } from '@/modules/purchasing/components/receiving/ReceiptPostingConfirmationDialog';
 import { ReceiptReversalDialog } from '@/modules/purchasing/components/reversals/ReceiptReversalDialog';
+import {
+  AssociateInventoryItemModal,
+  type AssociateInventoryLineContext,
+} from '@/modules/purchasing/components/receiving/AssociateInventoryItemModal';
+import { VirtualTransitWarehouseBanner } from '@/modules/purchasing/components/receiving/VirtualTransitWarehouseBanner';
 import type { PurchaseReceiptStatus } from '@/modules/purchasing/types/purchasing.types';
 import type { QualityInspectionInput } from '@/modules/purchasing/schemas/quality-inspection.schema';
 
@@ -83,6 +92,9 @@ function PurchaseReceiptDetailsPage() {
 
   // Reversal dialog state
   const [isReversalModalOpen, setIsReversalModalOpen] = useState(false);
+
+  // Associate / Onboard Inventory Item modal state
+  const [associatingLine, setAssociatingLine] = useState<AssociateInventoryLineContext | null>(null);
 
   // Query Receipt
   const {
@@ -163,6 +175,31 @@ function PurchaseReceiptDetailsPage() {
     },
   });
 
+  // Reassign Warehouse Mutation (recovery from WH-TRANSIT-VIRTUAL)
+  const reassignWarehouseMutation = useMutation({
+    mutationFn: async (warehouseId: string) => {
+      setErrorMessage(null);
+      return await reassignReceiptWarehouseServerFn({
+        data: {
+          purchaseReceiptId: receiptId,
+          warehouseId,
+          alsoUpdatePoIfTransit: true,
+        },
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['purchase-receipt', receiptId] });
+      queryClient.invalidateQueries({ queryKey: ['purchase-receipts'] });
+      queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
+      if (receipt?.purchaseOrderId) {
+        queryClient.invalidateQueries({ queryKey: ['purchase-order', receipt.purchaseOrderId] });
+      }
+    },
+    onError: (err: unknown) => {
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to switch warehouse.');
+    },
+  });
+
   if (isLoading) {
     return (
       <div className="container mx-auto p-6 max-w-7xl">
@@ -182,6 +219,25 @@ function PurchaseReceiptDetailsPage() {
   const isDraft = receipt.status === 'DRAFT';
   const isPosted = receipt.status === 'POSTED';
   const isReversed = receipt.status === 'REVERSED';
+  const missingInventoryLines = receipt.lines.filter((l) => !l.inventoryItemId);
+
+  const openAssociateModalForLine = (line: (typeof receipt.lines)[number]) => {
+    setAssociatingLine({
+      lineNumber: line.lineNumber,
+      productId: line.productId,
+      productName: line.productName,
+      sku: line.sku,
+      variantId: line.variantId ?? null,
+      purchaseOrderLineId: line.purchaseOrderLineId,
+      purchaseReceiptLineId: line.id,
+      baseUomId: line.baseUomId ?? null,
+      baseUomCode: line.baseUomCode ?? null,
+      baseUomName: line.baseUomName ?? null,
+      trackBatchLot: line.trackBatchLot,
+      trackSerialNumber: line.trackSerialNumber,
+      trackExpiration: line.trackExpiration,
+    });
+  };
 
   const getStatusBadge = (status: PurchaseReceiptStatus) => {
     switch (status) {
@@ -247,6 +303,16 @@ function PurchaseReceiptDetailsPage() {
           {isDraft && (
             <Button
               className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2"
+              disabled={
+                missingInventoryLines.length > 0 || Boolean(receipt.isVirtualTransitWarehouse)
+              }
+              title={
+                receipt.isVirtualTransitWarehouse
+                  ? 'Switch from Virtual Transit Warehouse to a physical warehouse before posting'
+                  : missingInventoryLines.length > 0
+                  ? 'Associate or create Inventory Items for all lines before posting'
+                  : undefined
+              }
               onClick={() => setIsPostingModalOpen(true)}
             >
               <Lock className="h-4 w-4" />
@@ -281,6 +347,48 @@ function PurchaseReceiptDetailsPage() {
         </div>
       )}
 
+      {isDraft && receipt.isVirtualTransitWarehouse && (
+        <VirtualTransitWarehouseBanner
+          branchId={receipt.branchId}
+          branchName={receipt.branchName}
+          currentWarehouseName={receipt.warehouseName}
+          entityLabel="Goods Receipt"
+          onReassignWarehouse={async (newWhId) => {
+            await reassignWarehouseMutation.mutateAsync(newWhId);
+          }}
+          isReassigning={reassignWarehouseMutation.isPending}
+        />
+      )}
+
+      {isDraft && missingInventoryLines.length > 0 && (
+        <div className="p-4 bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600 mt-0.5" />
+            <div>
+              <p className="font-semibold">
+                {missingInventoryLines.length}{' '}
+                {missingInventoryLines.length === 1 ? 'line is' : 'lines are'} missing an Inventory
+                Item association
+              </p>
+              <p className="text-xs opacity-90">
+                Posting to inventory is blocked until every line is associated with an Inventory
+                Item. Link an existing item or create one below.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="border-amber-500/50 bg-background hover:bg-amber-500/10 gap-1.5 shrink-0"
+            onClick={() => openAssociateModalForLine(missingInventoryLines[0])}
+          >
+            <PackagePlus className="h-4 w-4 text-amber-600" />
+            Fix Line #{missingInventoryLines[0].lineNumber}
+          </Button>
+        </div>
+      )}
+
       {/* Overview Metadata Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card className="shadow-sm">
@@ -298,7 +406,14 @@ function PurchaseReceiptDetailsPage() {
             <span className="text-xs text-muted-foreground flex items-center gap-1">
               <WarehouseIcon className="h-3.5 w-3.5" /> Destination Warehouse
             </span>
-            <div className="font-semibold text-foreground truncate">{receipt.warehouseName}</div>
+            <div className="font-semibold text-foreground truncate flex items-center gap-1.5">
+              <span className="truncate">{receipt.warehouseName}</span>
+              {receipt.isVirtualTransitWarehouse && (
+                <Badge variant="destructive" className="text-[10px] py-0 px-1.5 shrink-0">
+                  Virtual Transit
+                </Badge>
+              )}
+            </div>
             <div className="text-xs text-muted-foreground">Branch: {receipt.branchName}</div>
           </CardContent>
         </Card>
@@ -373,7 +488,40 @@ function PurchaseReceiptDetailsPage() {
                     </TableCell>
                     <TableCell>
                       <div className="font-semibold text-foreground">{line.productName}</div>
-                      <div className="text-xs text-muted-foreground">SKU: {line.sku}</div>
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground mt-0.5">
+                        <span className="font-mono">SKU: {line.sku}</span>
+                        {line.inventoryItemId ? (
+                          <Badge
+                            variant="outline"
+                            className="bg-emerald-500/10 text-emerald-600 border-emerald-500/30 text-[10px] py-0 px-1.5 font-mono gap-1"
+                          >
+                            <Link2 className="h-2.5 w-2.5" />
+                            {line.inventoryCode || `INV #${line.inventoryItemId}`}
+                          </Badge>
+                        ) : (
+                          <div className="flex items-center gap-1.5">
+                            <Badge
+                              variant="outline"
+                              className="bg-amber-500/10 text-amber-600 border-amber-500/40 text-[10px] py-0 px-1.5 gap-1"
+                            >
+                              <AlertTriangle className="h-2.5 w-2.5" />
+                              Missing Inventory Item
+                            </Badge>
+                            {isDraft && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="h-5 px-1.5 text-[10px] border-amber-500/50 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 gap-1"
+                                onClick={() => openAssociateModalForLine(line)}
+                              >
+                                <PackagePlus className="h-2.5 w-2.5" />
+                                Associate / Add Item
+                              </Button>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell className="text-center">
                       <div className="text-sm font-medium">{line.receivingUomName}</div>
@@ -557,6 +705,21 @@ function PurchaseReceiptDetailsPage() {
           await reversalMutation.mutateAsync(data);
         }}
         isSubmitting={reversalMutation.isPending}
+      />
+
+      {/* Associate / Quick-Onboard Inventory Item Modal */}
+      <AssociateInventoryItemModal
+        isOpen={Boolean(associatingLine)}
+        onClose={() => setAssociatingLine(null)}
+        line={associatingLine}
+        warehouseId={receipt.warehouseId}
+        warehouseName={receipt.warehouseName}
+        onAssociated={() => {
+          setErrorMessage(null);
+          queryClient.invalidateQueries({ queryKey: ['purchase-receipt', receiptId] });
+          queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
+          queryClient.invalidateQueries({ queryKey: ['inventory-items'] });
+        }}
       />
     </div>
   );

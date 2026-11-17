@@ -5,6 +5,7 @@
  */
 
 import { z } from 'zod';
+import { QuickOnboardInventoryItemSchema } from '@/modules/inventory/schemas/inventory-item.schema';
 
 export const PurchaseReceiptStatusSchema = z.enum([
   'DRAFT',
@@ -118,6 +119,34 @@ export const PurchaseReceiptFilterSchema = z.object({
 export type TrackingItemInput = z.infer<typeof TrackingItemInputSchema>;
 export type PurchaseReceiptLineInput = z.input<typeof PurchaseReceiptLineInputSchema>;
 export type CreatePurchaseReceiptRequest = z.input<typeof CreatePurchaseReceiptRequestSchema>;
+
+export const AssociateReceiptLineInventoryItemSchema = z.object({
+  purchaseReceiptLineId: z.string().min(1, 'Receipt line ID is required'),
+  inventoryItemId: z.string().min(1, 'Inventory item ID is required'),
+  alsoUpdatePoLine: z.boolean().default(true),
+});
+export type AssociateReceiptLineInventoryItemInput = z.input<
+  typeof AssociateReceiptLineInventoryItemSchema
+>;
+
+export const QuickOnboardAndAssociateLineSchema = QuickOnboardInventoryItemSchema.extend({
+  purchaseOrderLineId: z.string().nullable().optional(),
+  purchaseReceiptLineId: z.string().nullable().optional(),
+});
+export type QuickOnboardAndAssociateLineInput = z.input<typeof QuickOnboardAndAssociateLineSchema>;
+
+export const ReassignReceiptWarehouseSchema = z.object({
+  purchaseReceiptId: z.string().min(1, 'Purchase Receipt ID is required'),
+  warehouseId: z.string().min(1, 'Warehouse ID is required'),
+  alsoUpdatePoIfTransit: z.boolean().default(true),
+});
+export type ReassignReceiptWarehouseInput = z.input<typeof ReassignReceiptWarehouseSchema>;
+
+export const CheckSerialConflictsInputSchema = z.object({
+  serialNumbers: z.array(z.string().trim().min(1).max(100)).min(1).max(1000),
+});
+export type CheckSerialConflictsInput = z.infer<typeof CheckSerialConflictsInputSchema>;
+
 export type CreatePurchaseReceiptServerInput = z.input<typeof CreatePurchaseReceiptServerInputSchema>;
 export type PostPurchaseReceiptRequest = z.infer<typeof PostPurchaseReceiptRequestSchema>;
 export type PurchaseReceiptFilter = z.input<typeof PurchaseReceiptFilterSchema>;

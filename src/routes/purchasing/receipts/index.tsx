@@ -259,6 +259,11 @@ function PurchaseReceiptsListPage() {
                         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                           <Warehouse className="h-3 w-3 shrink-0" />
                           <span className="truncate">{rcpt.warehouseName}</span>
+                          {rcpt.isVirtualTransitWarehouse && (
+                            <Badge variant="destructive" className="text-[10px] py-0 px-1 shrink-0">
+                              Transit
+                            </Badge>
+                          )}
                         </div>
                       </TableCell>
                       <TableCell className="text-sm">

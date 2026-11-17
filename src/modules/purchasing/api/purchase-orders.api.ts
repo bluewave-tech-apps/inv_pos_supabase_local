@@ -8,6 +8,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { prisma } from '@/lib/db/prisma';
 import { getTenantContext } from '@/modules/products/api/tenant-context.server';
+import { VIRTUAL_TRANSIT_WAREHOUSE_CODE } from '@/modules/transfers/services/transfer-settings.service';
 import { PurchaseOrderService } from '../services/purchase-order.service';
 import {
   CreatePurchaseOrderServerInputSchema,
@@ -17,6 +18,7 @@ import {
   RejectPurchaseOrderRequestSchema,
   RevisePurchaseOrderRequestSchema,
   ClosePurchaseOrderRequestSchema,
+  ReassignPurchaseOrderWarehouseSchema,
 } from '../schemas/purchase-order.schema';
 
 const getPoService = () => new PurchaseOrderService();
@@ -138,6 +140,16 @@ export const closePurchaseOrderServerFn = createServerFn({ method: 'POST' })
   });
 
 /**
+ * Reassign a Purchase Order's warehouse (e.g. moving off Virtual Transit Warehouse)
+ */
+export const reassignPurchaseOrderWarehouseServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => ReassignPurchaseOrderWarehouseSchema.parse(data))
+  .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
+    return await getPoService().reassignPurchaseOrderWarehouse(ctx.companyId, data);
+  });
+
+/**
  * Lookup active branches for PO Header selection
  */
 export const listPurchasingBranchesServerFn = createServerFn({ method: 'GET' })
@@ -159,7 +171,8 @@ export const listPurchasingBranchesServerFn = createServerFn({ method: 'GET' })
   });
 
 /**
- * Lookup active warehouses scoped to a specific branch for PO Header
+ * Lookup active physical warehouses scoped to a specific branch for PO Header
+ * (Explicitly excludes Virtual Transit Warehouses reserved for inter-warehouse transfers)
  */
 export const listPurchasingWarehousesServerFn = createServerFn({ method: 'GET' })
   .validator((branchId: unknown) => (typeof branchId === 'string' && branchId ? branchId : undefined))
@@ -169,6 +182,8 @@ export const listPurchasingWarehousesServerFn = createServerFn({ method: 'GET' }
       where: {
         branchId: BigInt(branchId),
         warehouseStatus: { isActive: true },
+        warehouseCode: { not: VIRTUAL_TRANSIT_WAREHOUSE_CODE },
+        transitWarehouseSettings: { none: {} },
       },
       include: {
         warehouseType: true,
@@ -229,23 +244,36 @@ export const listPurchasingProductsServerFn = createServerFn({ method: 'GET' })
         baseUom: { select: { id: true, code: true, name: true } },
         variants: {
           where: { isActive: true, deletedAt: null },
-          select: { id: true },
+          select: {
+            id: true,
+            inventoryItems: {
+              where: { companyId: ctx.companyId, isArchived: false },
+              select: { id: true, inventoryCode: true },
+              take: 1,
+            },
+          },
         },
       },
       orderBy: { name: 'asc' },
     });
-    return products.map((p) => ({
-      id: p.id.toString(),
-      productCode: p.productCode,
-      name: p.name,
-      primarySku: p.primarySku,
-      hasVariants: p.hasVariants && p.variants.length > 0,
-      variantCount: p.variants.length,
-      categoryName: p.category?.name ?? 'General',
-      baseUomId: p.baseUom.id.toString(),
-      baseUomCode: p.baseUom.code,
-      baseUomName: p.baseUom.name,
-    }));
+    return products.map((p) => {
+      const standaloneInv =
+        !p.hasVariants && p.variants.length === 1 ? p.variants[0].inventoryItems[0] : undefined;
+      return {
+        id: p.id.toString(),
+        productCode: p.productCode,
+        name: p.name,
+        primarySku: p.primarySku,
+        hasVariants: p.hasVariants && p.variants.length > 0,
+        variantCount: p.variants.length,
+        categoryName: p.category?.name ?? 'General',
+        baseUomId: p.baseUom.id.toString(),
+        baseUomCode: p.baseUom.code,
+        baseUomName: p.baseUom.name,
+        inventoryItemId: standaloneInv ? standaloneInv.id.toString() : null,
+        inventoryCode: standaloneInv ? standaloneInv.inventoryCode : null,
+      };
+    });
   });
 
 /**
@@ -254,6 +282,7 @@ export const listPurchasingProductsServerFn = createServerFn({ method: 'GET' })
 export const listPurchasingProductVariantsServerFn = createServerFn({ method: 'GET' })
   .validator((productId: unknown) => z.string().min(1).parse(productId))
   .handler(async ({ data: productId }) => {
+    const ctx = await getTenantContext();
     const variants = await prisma.productVariant.findMany({
       where: {
         productId: BigInt(productId),
@@ -262,6 +291,11 @@ export const listPurchasingProductVariantsServerFn = createServerFn({ method: 'G
       },
       include: {
         baseUom: { select: { id: true, code: true, name: true } },
+        inventoryItems: {
+          where: { companyId: ctx.companyId, isArchived: false },
+          select: { id: true, inventoryCode: true },
+          take: 1,
+        },
         attributeValues: {
           include: {
             attribute: { select: { name: true } },
@@ -280,6 +314,8 @@ export const listPurchasingProductVariantsServerFn = createServerFn({ method: 'G
       baseUomId: v.baseUom ? v.baseUom.id.toString() : null,
       baseUomCode: v.baseUom?.code ?? null,
       baseUomName: v.baseUom?.name ?? null,
+      inventoryItemId: v.inventoryItems[0] ? v.inventoryItems[0].id.toString() : null,
+      inventoryCode: v.inventoryItems[0] ? v.inventoryItems[0].inventoryCode : null,
       attributesSummary: v.attributeValues
         .map((av) => `${av.attribute.name}: ${av.attributeValue.value}`)
         .join(', '),

@@ -15,6 +15,7 @@ import type { PurchaseOrderLineInput } from '../schemas/purchase-order.schema';
 export interface DraftPOLine extends PurchaseOrderLineInput {
   productName?: string;
   sku?: string;
+  inventoryCode?: string | null;
   uomName?: string;
   grossAmount?: string;
   discountAmount?: string;

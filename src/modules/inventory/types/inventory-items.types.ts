@@ -88,3 +88,18 @@ export interface StockableVariantLookupDto {
   alreadyTracked: boolean
 }
 
+export interface ResolvedInventoryItemDto {
+  id: string
+  inventoryCode: string
+  productVariantId: string
+  stockUomId: string
+  status: InventoryItemStatus
+}
+
+export interface QuickOnboardInventoryItemResult {
+  item: InventoryItemDetailDto
+  variantId: string
+  createdNewVariant: boolean
+  createdNewInventoryItem: boolean
+}
+

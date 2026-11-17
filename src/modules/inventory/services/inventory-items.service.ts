@@ -9,15 +9,19 @@ import {
   CreateInventoryItemSchema,
   UpdateInventoryItemSchema,
   InventoryItemFilterSchema,
+  QuickOnboardInventoryItemSchema,
   type CreateInventoryItemInput,
   type UpdateInventoryItemInput,
   type InventoryItemFilterInput,
+  type QuickOnboardInventoryItemInput,
 } from '../schemas/inventory-item.schema'
 import type {
   InventoryItemDetailDto,
   InventoryItemSummaryDto,
   PaginatedInventoryItemsDto,
   StockableVariantLookupDto,
+  ResolvedInventoryItemDto,
+  QuickOnboardInventoryItemResult,
 } from '../types/inventory-items.types'
 import { recordInventoryAuditLog } from './inventory-audit.service'
 
@@ -217,6 +221,474 @@ export async function getInventoryItemById(
   }
 }
 
+function sanitizeInventoryCode(raw: string): string {
+  const cleaned = raw.replace(/[^A-Za-z0-9_-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
+  return (cleaned || 'ITEM').slice(0, 40)
+}
+
+async function generateUniqueInventoryCode(
+  tx: Prisma.TransactionClient,
+  companyId: bigint,
+  baseCode: string
+): Promise<string> {
+  const candidate = sanitizeInventoryCode(baseCode)
+  const existing = await tx.inventoryItem.findUnique({
+    where: { companyId_inventoryCode: { companyId, inventoryCode: candidate } },
+    select: { id: true },
+  })
+  if (!existing) return candidate
+
+  for (let i = 1; i <= 20; i++) {
+    const suffix = `-${i}`
+    const next = `${candidate.slice(0, 40 - suffix.length)}${suffix}`
+    const conflict = await tx.inventoryItem.findUnique({
+      where: { companyId_inventoryCode: { companyId, inventoryCode: next } },
+      select: { id: true },
+    })
+    if (!conflict) return next
+  }
+
+  const rand = Date.now().toString().slice(-6)
+  return `${candidate.slice(0, 33)}-${rand}`
+}
+
+async function generateUniqueVariantField(
+  tx: Prisma.TransactionClient,
+  companyId: bigint,
+  field: 'sku' | 'variantCode',
+  baseValue: string
+): Promise<string> {
+  const maxLen = field === 'sku' ? 50 : 40
+  const trimmed = baseValue.trim().slice(0, maxLen)
+  const existing = await tx.productVariant.findFirst({
+    where:
+      field === 'sku'
+        ? { companyId, sku: trimmed }
+        : { companyId, variantCode: trimmed },
+    select: { id: true },
+  })
+  if (!existing) return trimmed
+
+  for (let i = 1; i <= 20; i++) {
+    const suffix = `-DEF${i === 1 ? '' : i}`
+    const next = `${trimmed.slice(0, maxLen - suffix.length)}${suffix}`
+    const conflict = await tx.productVariant.findFirst({
+      where:
+        field === 'sku'
+          ? { companyId, sku: next }
+          : { companyId, variantCode: next },
+      select: { id: true },
+    })
+    if (!conflict) return next
+  }
+
+  const rand = Date.now().toString().slice(-5)
+  return `${trimmed.slice(0, maxLen - 6)}-${rand}`
+}
+
+interface CreateInventoryItemInTxParams {
+  companyId: bigint
+  variant: {
+    id: bigint
+    productId: bigint
+    variantCode: string
+    baseUomId: bigint | null
+    isActive: boolean
+    product: {
+      productType: string
+      baseUomId: bigint
+      trackBatchLot: boolean
+      trackSerialNumber: boolean
+      trackExpiration: boolean
+    }
+  }
+  inventoryCode: string
+  stockUomId: bigint
+  description?: string | null
+  trackingPolicy?: CreateInventoryItemInput['trackingPolicy']
+  actorEmployeeId?: bigint | null
+  changeReason: string
+}
+
+async function createInventoryItemRecordInTx(
+  tx: Prisma.TransactionClient,
+  params: CreateInventoryItemInTxParams
+): Promise<bigint> {
+  const { companyId, variant, inventoryCode, stockUomId, description, trackingPolicy, actorEmployeeId, changeReason } = params
+
+  if (!variant.isActive) {
+    throw new Error('Cannot create inventory item for an inactive product variant')
+  }
+  if (!STOCKABLE_PRODUCT_TYPES.has(variant.product.productType)) {
+    throw new Error(
+      `Non-stock product variant (type: ${variant.product.productType}) cannot be tracked in inventory`
+    )
+  }
+
+  // Check for duplicate inventory item on this variant in the same company
+  const existingByVariant = await tx.inventoryItem.findUnique({
+    where: {
+      companyId_productVariantId: {
+        companyId,
+        productVariantId: variant.id,
+      },
+    },
+  })
+  if (existingByVariant) {
+    throw new Error(
+      `Duplicate inventory item: Variant '${variant.variantCode}' already has inventory item '${existingByVariant.inventoryCode}'`
+    )
+  }
+
+  // Check for duplicate inventory code in the company
+  const existingByCode = await tx.inventoryItem.findUnique({
+    where: {
+      companyId_inventoryCode: {
+        companyId,
+        inventoryCode,
+      },
+    },
+  })
+  if (existingByCode) {
+    throw new Error(`Inventory code '${inventoryCode}' is already in use within the company`)
+  }
+
+  // Verify Stock UOM exists and is compatible with product base UOM
+  const stockUom = await tx.unitOfMeasure.findFirst({
+    where: { id: stockUomId, isActive: true },
+  })
+  if (!stockUom) {
+    throw new Error('Selected stock Unit of Measure does not exist or is inactive')
+  }
+
+  const effectiveBaseUomId = variant.baseUomId ?? variant.product.baseUomId
+  if (stockUom.id !== effectiveBaseUomId) {
+    const baseUom = await tx.unitOfMeasure.findUnique({ where: { id: effectiveBaseUomId } })
+    const hasExplicitConversion = await tx.productUnitConversion.findFirst({
+      where: {
+        companyId,
+        productId: variant.productId,
+        isActive: true,
+        OR: [
+          { fromUomId: stockUom.id, toUomId: effectiveBaseUomId },
+          { fromUomId: effectiveBaseUomId, toUomId: stockUom.id },
+        ],
+      },
+    })
+
+    const sameCategory = baseUom && baseUom.categoryId === stockUom.categoryId
+    if (!hasExplicitConversion && !sameCategory) {
+      throw new Error(
+        `Incompatible Unit of Measure: Stock UOM '${stockUom.code}' has no valid conversion ratio to base UOM`
+      )
+    }
+  }
+
+  // Create inventory item master record
+  const item = await tx.inventoryItem.create({
+    data: {
+      companyId,
+      productVariantId: variant.id,
+      inventoryCode,
+      stockUomId,
+      status: 'ACTIVE',
+      description: description ?? null,
+      createdByEmployeeId: actorEmployeeId ?? null,
+      updatedByEmployeeId: actorEmployeeId ?? null,
+    },
+  })
+
+  // Create 1:1 tracking policy record
+  const policyData = trackingPolicy ?? {
+    isBatchTracked: variant.product.trackBatchLot,
+    isSerialTracked: variant.product.trackSerialNumber,
+    isExpiryTracked: variant.product.trackExpiration,
+    isMfgDateTracked: false,
+    issueStrategy:
+      variant.product.trackBatchLot && variant.product.trackExpiration ? 'FEFO' : 'FIFO',
+    minShelfLifeDays: 0,
+    requireSupplierBatch: false,
+  }
+
+  const createdPolicy = await tx.inventoryItemTrackingPolicy.create({
+    data: {
+      inventoryItemId: item.id,
+      isBatchTracked: policyData.isBatchTracked ?? false,
+      isSerialTracked: policyData.isSerialTracked ?? false,
+      isExpiryTracked: policyData.isExpiryTracked ?? false,
+      isMfgDateTracked: policyData.isMfgDateTracked ?? false,
+      issueStrategy: policyData.issueStrategy ?? 'FIFO',
+      minShelfLifeDays: policyData.minShelfLifeDays ?? 0,
+      requireSupplierBatch: policyData.requireSupplierBatch ?? false,
+    },
+  })
+
+  // Record immutable audit log
+  await recordInventoryAuditLog(
+    {
+      companyId,
+      entityType: 'InventoryItem',
+      entityId: item.id,
+      action: 'CREATE',
+      previousData: null,
+      newData: {
+        inventoryCode: item.inventoryCode,
+        productVariantId: item.productVariantId.toString(),
+        stockUomId: item.stockUomId.toString(),
+        status: item.status,
+        trackingPolicy: {
+          isBatchTracked: createdPolicy.isBatchTracked,
+          isSerialTracked: createdPolicy.isSerialTracked,
+          isExpiryTracked: createdPolicy.isExpiryTracked,
+          issueStrategy: createdPolicy.issueStrategy,
+        },
+      },
+      actorEmployeeId,
+      changeReason,
+    },
+    tx
+  )
+
+  return item.id
+}
+
+/**
+ * Resolve an existing InventoryItem for a Product + optional ProductVariant.
+ * For standalone products (variantId = null), checks active variants of the product.
+ */
+export async function resolveInventoryItemForCatalogLine(
+  companyId: bigint,
+  productId: bigint,
+  variantId?: bigint | null,
+  db: Prisma.TransactionClient | typeof prisma = prisma
+): Promise<ResolvedInventoryItemDto | null> {
+  if (variantId) {
+    const item = await db.inventoryItem.findFirst({
+      where: {
+        companyId,
+        productVariantId: variantId,
+        isArchived: false,
+      },
+      select: {
+        id: true,
+        inventoryCode: true,
+        productVariantId: true,
+        stockUomId: true,
+        status: true,
+      },
+    })
+    if (!item) return null
+    return {
+      id: item.id.toString(),
+      inventoryCode: item.inventoryCode,
+      productVariantId: item.productVariantId.toString(),
+      stockUomId: item.stockUomId.toString(),
+      status: item.status,
+    }
+  }
+
+  const candidates = await db.inventoryItem.findMany({
+    where: {
+      companyId,
+      isArchived: false,
+      productVariant: {
+        productId,
+        deletedAt: null,
+        isActive: true,
+      },
+    },
+    orderBy: { id: 'asc' },
+    take: 2,
+    select: {
+      id: true,
+      inventoryCode: true,
+      productVariantId: true,
+      stockUomId: true,
+      status: true,
+    },
+  })
+
+  // Unambiguous match (1:1 standalone product default variant)
+  if (candidates.length === 1) {
+    const item = candidates[0]
+    return {
+      id: item.id.toString(),
+      inventoryCode: item.inventoryCode,
+      productVariantId: item.productVariantId.toString(),
+      stockUomId: item.stockUomId.toString(),
+      status: item.status,
+    }
+  }
+
+  return null
+}
+
+/**
+ * Quick-onboard an InventoryItem from Purchasing / Receiving workflows.
+ * Automatically provisions a default ProductVariant for standalone products (hasVariants = false)
+ * that do not yet have a variant row, and optionally assigns the receiving warehouse.
+ */
+export async function quickOnboardInventoryItem(
+  companyId: bigint,
+  rawInput: QuickOnboardInventoryItemInput,
+  actorEmployeeId?: bigint | null
+): Promise<QuickOnboardInventoryItemResult> {
+  const input = QuickOnboardInventoryItemSchema.parse(rawInput)
+  const productId = BigInt(input.productId)
+  const requestedVariantId = input.variantId ? BigInt(input.variantId) : null
+  const requestedWarehouseId = input.warehouseId ? BigInt(input.warehouseId) : null
+
+  const txResult = await prisma.$transaction(async (tx) => {
+    const product = await tx.product.findFirst({
+      where: { id: productId, companyId, deletedAt: null },
+    })
+    if (!product) {
+      throw new Error('Product not found in the company catalog')
+    }
+    if (!STOCKABLE_PRODUCT_TYPES.has(product.productType)) {
+      throw new Error(
+        `Non-stock product (type: ${product.productType}) cannot be tracked in inventory`
+      )
+    }
+
+    let createdNewVariant = false
+    let variant = requestedVariantId
+      ? await tx.productVariant.findFirst({
+          where: { id: requestedVariantId, productId, companyId, deletedAt: null },
+          include: { product: true },
+        })
+      : await tx.productVariant.findFirst({
+          where: { productId, companyId, deletedAt: null, isActive: true },
+          orderBy: { id: 'asc' },
+          include: { product: true },
+        })
+
+    if (requestedVariantId && !variant) {
+      throw new Error('Selected product variant was not found for this product')
+    }
+
+    if (!variant) {
+      if (product.hasVariants) {
+        throw new Error(
+          `Product '${product.name}' uses variants; please select a specific variant before onboarding into inventory`
+        )
+      }
+
+      const sku = await generateUniqueVariantField(tx, companyId, 'sku', product.primarySku)
+      const variantCode = await generateUniqueVariantField(
+        tx,
+        companyId,
+        'variantCode',
+        `${product.productCode}-DEF`
+      )
+
+      variant = await tx.productVariant.create({
+        data: {
+          companyId,
+          productId: product.id,
+          variantCode,
+          variantName: product.name,
+          variantNameAr: product.nameAr,
+          sku,
+          baseUomId: product.baseUomId,
+          isActive: true,
+        },
+        include: { product: true },
+      })
+      createdNewVariant = true
+    }
+
+    // Check if an InventoryItem already exists for this variant (idempotent resolution)
+    const existingItem = await tx.inventoryItem.findUnique({
+      where: {
+        companyId_productVariantId: {
+          companyId,
+          productVariantId: variant.id,
+        },
+      },
+    })
+
+    let inventoryItemId: bigint
+    let createdNewInventoryItem = false
+
+    if (existingItem) {
+      inventoryItemId = existingItem.id
+    } else {
+      const code = input.inventoryCode
+        ? input.inventoryCode.trim()
+        : await generateUniqueInventoryCode(tx, companyId, `INV-${variant.sku || product.primarySku}`)
+      const stockUomId = input.stockUomId
+        ? BigInt(input.stockUomId)
+        : (variant.baseUomId ?? product.baseUomId)
+
+      inventoryItemId = await createInventoryItemRecordInTx(tx, {
+        companyId,
+        variant,
+        inventoryCode: code,
+        stockUomId,
+        description: input.description ?? null,
+        trackingPolicy: input.trackingPolicy,
+        actorEmployeeId,
+        changeReason: 'Quick-onboarded inventory item during purchasing/receiving',
+      })
+      createdNewInventoryItem = true
+    }
+
+    // Optionally ensure receiving warehouse assignment
+    if (requestedWarehouseId && input.assignWarehouse) {
+      const warehouse = await tx.warehouse.findFirst({
+        where: {
+          id: requestedWarehouseId,
+          branch: { companyId, isActive: true },
+          warehouseStatus: { isActive: true },
+        },
+      })
+      if (warehouse) {
+        await tx.inventoryItemWarehouseSetting.upsert({
+          where: {
+            inventoryItemId_warehouseId: {
+              inventoryItemId,
+              warehouseId: warehouse.id,
+            },
+          },
+          update: {
+            isReceivingAllowed: true,
+            isPurchasingAllowed: true,
+            isActive: true,
+          },
+          create: {
+            companyId,
+            inventoryItemId,
+            warehouseId: warehouse.id,
+            isDefault: false,
+            isReceivingAllowed: true,
+            isIssuingAllowed: true,
+            isTransferAllowed: true,
+            isPurchasingAllowed: true,
+            isActive: true,
+            notes: 'Auto-assigned during receiving quick-onboard',
+          },
+        })
+      }
+    }
+
+    return {
+      inventoryItemId,
+      variantId: variant.id.toString(),
+      createdNewVariant,
+      createdNewInventoryItem,
+    }
+  })
+
+  const item = await getInventoryItemById(companyId, txResult.inventoryItemId)
+  return {
+    item,
+    variantId: txResult.variantId,
+    createdNewVariant: txResult.createdNewVariant,
+    createdNewInventoryItem: txResult.createdNewInventoryItem,
+  }
+}
+
 export async function createInventoryItem(
   companyId: bigint,
   rawInput: CreateInventoryItemInput,
@@ -227,7 +699,6 @@ export async function createInventoryItem(
   const stockUomId = BigInt(input.stockUomId)
 
   const createdId = await prisma.$transaction(async (tx) => {
-    // 1. Verify product variant exists, belongs to company, is active, and parent product is stockable
     const variant = await tx.productVariant.findFirst({
       where: {
         id: variantId,
@@ -242,140 +713,17 @@ export async function createInventoryItem(
     if (!variant) {
       throw new Error('Product variant not found in the company catalog')
     }
-    if (!variant.isActive) {
-      throw new Error('Cannot create inventory item for an inactive product variant')
-    }
-    if (!STOCKABLE_PRODUCT_TYPES.has(variant.product.productType)) {
-      throw new Error(
-        `Non-stock product variant (type: ${variant.product.productType}) cannot be tracked in inventory`
-      )
-    }
 
-    // 2. Check for duplicate inventory item on this variant in the same company
-    const existingByVariant = await tx.inventoryItem.findUnique({
-      where: {
-        companyId_productVariantId: {
-          companyId,
-          productVariantId: variantId,
-        },
-      },
+    return createInventoryItemRecordInTx(tx, {
+      companyId,
+      variant,
+      inventoryCode: input.inventoryCode,
+      stockUomId,
+      description: input.description ?? null,
+      trackingPolicy: input.trackingPolicy,
+      actorEmployeeId,
+      changeReason: 'Initial inventory item creation',
     })
-    if (existingByVariant) {
-      throw new Error(
-        `Duplicate inventory item: Variant '${variant.variantCode}' already has inventory item '${existingByVariant.inventoryCode}'`
-      )
-    }
-
-    // 3. Check for duplicate inventory code in the company
-    const existingByCode = await tx.inventoryItem.findUnique({
-      where: {
-        companyId_inventoryCode: {
-          companyId,
-          inventoryCode: input.inventoryCode,
-        },
-      },
-    })
-    if (existingByCode) {
-      throw new Error(`Inventory code '${input.inventoryCode}' is already in use within the company`)
-    }
-
-    // 4. Verify Stock UOM exists and is compatible with product base UOM (same unit or valid conversion)
-    const stockUom = await tx.unitOfMeasure.findFirst({
-      where: { id: stockUomId, isActive: true },
-    })
-    if (!stockUom) {
-      throw new Error('Selected stock Unit of Measure does not exist or is inactive')
-    }
-
-    const effectiveBaseUomId = variant.baseUomId ?? variant.product.baseUomId
-    if (stockUom.id !== effectiveBaseUomId) {
-      const baseUom = await tx.unitOfMeasure.findUnique({ where: { id: effectiveBaseUomId } })
-      const hasExplicitConversion = await tx.productUnitConversion.findFirst({
-        where: {
-          companyId,
-          productId: variant.productId,
-          isActive: true,
-          OR: [
-            { fromUomId: stockUom.id, toUomId: effectiveBaseUomId },
-            { fromUomId: effectiveBaseUomId, toUomId: stockUom.id },
-          ],
-        },
-      })
-
-      const sameCategory = baseUom && baseUom.categoryId === stockUom.categoryId
-      if (!hasExplicitConversion && !sameCategory) {
-        throw new Error(
-          `Incompatible Unit of Measure: Stock UOM '${stockUom.code}' has no valid conversion ratio to base UOM`
-        )
-      }
-    }
-
-    // 5. Create inventory item master record
-    const item = await tx.inventoryItem.create({
-      data: {
-        companyId,
-        productVariantId: variantId,
-        inventoryCode: input.inventoryCode,
-        stockUomId,
-        status: 'ACTIVE',
-        description: input.description ?? null,
-        createdByEmployeeId: actorEmployeeId ?? null,
-        updatedByEmployeeId: actorEmployeeId ?? null,
-      },
-    })
-
-    // 6. Create 1:1 tracking policy record
-    const policyData = input.trackingPolicy ?? {
-      isBatchTracked: variant.product.trackBatchLot,
-      isSerialTracked: variant.product.trackSerialNumber,
-      isExpiryTracked: variant.product.trackExpiration,
-      isMfgDateTracked: false,
-      issueStrategy:
-        variant.product.trackBatchLot && variant.product.trackExpiration ? 'FEFO' : 'FIFO',
-      minShelfLifeDays: 0,
-      requireSupplierBatch: false,
-    }
-
-    const trackingPolicy = await tx.inventoryItemTrackingPolicy.create({
-      data: {
-        inventoryItemId: item.id,
-        isBatchTracked: policyData.isBatchTracked,
-        isSerialTracked: policyData.isSerialTracked,
-        isExpiryTracked: policyData.isExpiryTracked,
-        isMfgDateTracked: policyData.isMfgDateTracked,
-        issueStrategy: policyData.issueStrategy,
-        minShelfLifeDays: policyData.minShelfLifeDays,
-        requireSupplierBatch: policyData.requireSupplierBatch,
-      },
-    })
-
-    // 7. Record immutable audit log
-    await recordInventoryAuditLog(
-      {
-        companyId,
-        entityType: 'InventoryItem',
-        entityId: item.id,
-        action: 'CREATE',
-        previousData: null,
-        newData: {
-          inventoryCode: item.inventoryCode,
-          productVariantId: item.productVariantId.toString(),
-          stockUomId: item.stockUomId.toString(),
-          status: item.status,
-          trackingPolicy: {
-            isBatchTracked: trackingPolicy.isBatchTracked,
-            isSerialTracked: trackingPolicy.isSerialTracked,
-            isExpiryTracked: trackingPolicy.isExpiryTracked,
-            issueStrategy: trackingPolicy.issueStrategy,
-          },
-        },
-        actorEmployeeId,
-        changeReason: 'Initial inventory item creation',
-      },
-      tx
-    )
-
-    return item.id
   })
 
   return getInventoryItemById(companyId, createdId)

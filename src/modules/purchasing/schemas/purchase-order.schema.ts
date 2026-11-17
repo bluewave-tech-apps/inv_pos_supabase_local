@@ -105,12 +105,21 @@ export const ClosePurchaseOrderRequestSchema = z.object({
   closureReason: z.string().min(5, 'Mandatory closure reason (min 5 chars)').max(1000),
 });
 
+export const ReassignPurchaseOrderWarehouseSchema = z.object({
+  purchaseOrderId: z.string().min(1, 'Purchase Order ID is required'),
+  warehouseId: z.string().min(1, 'Warehouse ID is required'),
+});
+export type ReassignPurchaseOrderWarehouseInput = z.infer<
+  typeof ReassignPurchaseOrderWarehouseSchema
+>;
+
 export const PurchaseOrderFilterSchema = z.object({
   companyId: z.string().optional(),
   branchId: z.string().optional(),
   warehouseId: z.string().optional(),
   supplierId: z.string().optional(),
   status: PurchaseOrderStatusSchema.optional(),
+  statuses: z.array(PurchaseOrderStatusSchema).optional(),
   search: z.string().optional(),
   startDate: z.string().optional(),
   endDate: z.string().optional(),

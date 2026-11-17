@@ -6,6 +6,11 @@
 
 import Decimal from 'decimal.js';
 import { prisma } from '@/lib/db/prisma';
+import { resolveInventoryItemForCatalogLine } from '@/modules/inventory/services/inventory-items.service';
+import {
+  TransferSettingsService,
+  VIRTUAL_TRANSIT_WAREHOUSE_CODE,
+} from '@/modules/transfers/services/transfer-settings.service';
 import type {
   CreatePurchaseOrderRequest,
   PurchaseOrderDTO,
@@ -16,13 +21,40 @@ import type {
   RevisePurchaseOrderRequest,
   PurchaseOrderStatus,
 } from '../types/purchasing.types';
-import { CreatePurchaseOrderRequestSchema } from '../schemas/purchase-order.schema';
+import {
+  CreatePurchaseOrderRequestSchema,
+  ReassignPurchaseOrderWarehouseSchema,
+  type ReassignPurchaseOrderWarehouseInput,
+} from '../schemas/purchase-order.schema';
 import {
   calculateLineFinancials,
   calculateOrderTotals,
 } from '../utils/purchasing-calculations';
 
+const PO_DEFAULT_INCLUDE = {
+  branch: true,
+  warehouse: {
+    include: {
+      transitWarehouseSettings: { select: { id: true } },
+    },
+  },
+  supplier: true,
+  currency: true,
+  createdByEmployee: true,
+  approvedByEmployee: true,
+  lines: {
+    include: {
+      product: true,
+      variant: true,
+      purchaseUom: true,
+      inventoryItem: { select: { id: true, inventoryCode: true } },
+    },
+    orderBy: { lineNumber: 'asc' as const },
+  },
+};
+
 export class PurchaseOrderService {
+  private transferSettingsService = new TransferSettingsService();
   /**
    * Universal precision calculation of a single PO line's Base UOM quantity, discounts, taxes, and total
    */
@@ -92,6 +124,11 @@ export class PurchaseOrderService {
       throw new Error('Selected warehouse does not belong to the selected branch.');
     }
 
+    await this.transferSettingsService.assertNotTransitWarehouse(
+      warehouseId,
+      'Purchase Order receiving warehouse'
+    );
+
     // Verify supplier exists and is active in vendor lifecycle
     const supplier = await prisma.supplier.findFirst({
       where: { id: supplierId, companyId },
@@ -114,40 +151,52 @@ export class PurchaseOrderService {
       );
     }
 
-    // Calculate all line financials
-    const calculatedLines = validated.lines.map((line, idx) => {
-      const calc = PurchaseOrderService.calculateLineFinancials({
-        orderedQuantity: line.orderedQuantity,
-        unitPrice: line.unitPrice,
-        conversionFactor: line.conversionFactor,
-        discountType: line.discountType,
-        discountValue: line.discountValue,
-        taxRatePercent: line.taxRatePercent,
-      });
+    // Calculate all line financials and auto-resolve InventoryItem when present
+    const calculatedLines = await Promise.all(
+      validated.lines.map(async (line, idx) => {
+        const calc = PurchaseOrderService.calculateLineFinancials({
+          orderedQuantity: line.orderedQuantity,
+          unitPrice: line.unitPrice,
+          conversionFactor: line.conversionFactor,
+          discountType: line.discountType,
+          discountValue: line.discountValue,
+          taxRatePercent: line.taxRatePercent,
+        });
 
-      return {
-        lineNumber: idx + 1,
-        productId: BigInt(line.productId),
-        variantId: line.variantId ? BigInt(line.variantId) : null,
-        inventoryItemId: line.inventoryItemId ? BigInt(line.inventoryItemId) : null,
-        purchaseUomId: BigInt(line.purchaseUomId),
-        conversionFactor: new Decimal(calc.conversionFactor),
-        orderedQuantity: new Decimal(calc.orderedQuantity),
-        orderedBaseQuantity: new Decimal(calc.orderedBaseQuantity),
-        receivedBaseQuantity: new Decimal('0.0000'),
-        remainingBaseQuantity: new Decimal(calc.orderedBaseQuantity),
-        unitPrice: new Decimal(calc.unitPrice),
-        discountType: line.discountType as any,
-        discountValue: new Decimal(line.discountValue || '0'),
-        discountAmount: new Decimal(calc.discountAmount),
-        taxRatePercent: new Decimal(line.taxRatePercent || '0'),
-        taxAmount: new Decimal(calc.taxAmount),
-        lineTotal: new Decimal(calc.lineTotal),
-        isInspectionRequired: line.isInspectionRequired,
-        notes: line.notes ?? null,
-        _calc: calc,
-      };
-    });
+        const prodId = BigInt(line.productId);
+        const varId = line.variantId ? BigInt(line.variantId) : null;
+        let invItemId = line.inventoryItemId ? BigInt(line.inventoryItemId) : null;
+        if (!invItemId) {
+          const resolved = await resolveInventoryItemForCatalogLine(companyId, prodId, varId);
+          if (resolved) {
+            invItemId = BigInt(resolved.id);
+          }
+        }
+
+        return {
+          lineNumber: idx + 1,
+          productId: prodId,
+          variantId: varId,
+          inventoryItemId: invItemId,
+          purchaseUomId: BigInt(line.purchaseUomId),
+          conversionFactor: new Decimal(calc.conversionFactor),
+          orderedQuantity: new Decimal(calc.orderedQuantity),
+          orderedBaseQuantity: new Decimal(calc.orderedBaseQuantity),
+          receivedBaseQuantity: new Decimal('0.0000'),
+          remainingBaseQuantity: new Decimal(calc.orderedBaseQuantity),
+          unitPrice: new Decimal(calc.unitPrice),
+          discountType: line.discountType as any,
+          discountValue: new Decimal(line.discountValue || '0'),
+          discountAmount: new Decimal(calc.discountAmount),
+          taxRatePercent: new Decimal(line.taxRatePercent || '0'),
+          taxAmount: new Decimal(calc.taxAmount),
+          lineTotal: new Decimal(calc.lineTotal),
+          isInspectionRequired: line.isInspectionRequired,
+          notes: line.notes ?? null,
+          _calc: calc,
+        };
+      })
+    );
 
     const totals = PurchaseOrderService.calculateOrderTotals(
       calculatedLines.map((l) => l._calc)
@@ -202,22 +251,7 @@ export class PurchaseOrderService {
           })),
         },
       },
-      include: {
-        branch: true,
-        warehouse: true,
-        supplier: true,
-        currency: true,
-        createdByEmployee: true,
-        approvedByEmployee: true,
-        lines: {
-          include: {
-            product: true,
-            variant: true,
-            purchaseUom: true,
-          },
-          orderBy: { lineNumber: 'asc' },
-        },
-      },
+      include: PO_DEFAULT_INCLUDE,
     });
 
     return this.mapToDTO(created);
@@ -229,22 +263,7 @@ export class PurchaseOrderService {
   async getPurchaseOrderById(id: string): Promise<PurchaseOrderDTO | null> {
     const po = await prisma.purchaseOrder.findUnique({
       where: { id: BigInt(id) },
-      include: {
-        branch: true,
-        warehouse: true,
-        supplier: true,
-        currency: true,
-        createdByEmployee: true,
-        approvedByEmployee: true,
-        lines: {
-          include: {
-            product: true,
-            variant: true,
-            purchaseUom: true,
-          },
-          orderBy: { lineNumber: 'asc' },
-        },
-      },
+      include: PO_DEFAULT_INCLUDE,
     });
 
     if (!po) return null;
@@ -265,7 +284,11 @@ export class PurchaseOrderService {
     if (filter.branchId) where.branchId = BigInt(filter.branchId);
     if (filter.warehouseId) where.warehouseId = BigInt(filter.warehouseId);
     if (filter.supplierId) where.supplierId = BigInt(filter.supplierId);
-    if (filter.status) where.status = filter.status;
+    if (filter.statuses && filter.statuses.length > 0) {
+      where.status = { in: filter.statuses };
+    } else if (filter.status) {
+      where.status = filter.status;
+    }
     if (filter.search) {
       where.OR = [
         { poNumber: { contains: filter.search, mode: 'insensitive' } },
@@ -288,22 +311,7 @@ export class PurchaseOrderService {
       prisma.purchaseOrder.count({ where }),
       prisma.purchaseOrder.findMany({
         where,
-        include: {
-          branch: true,
-          warehouse: true,
-          supplier: true,
-          currency: true,
-          createdByEmployee: true,
-          approvedByEmployee: true,
-          lines: {
-            include: {
-              product: true,
-              variant: true,
-              purchaseUom: true,
-            },
-            orderBy: { lineNumber: 'asc' },
-          },
-        },
+        include: PO_DEFAULT_INCLUDE,
         orderBy: { [sortBy]: sortOrder },
         skip: (page - 1) * pageSize,
         take: pageSize,
@@ -367,18 +375,7 @@ export class PurchaseOrderService {
           },
         },
       },
-      include: {
-        branch: true,
-        warehouse: true,
-        supplier: true,
-        currency: true,
-        createdByEmployee: true,
-        approvedByEmployee: true,
-        lines: {
-          include: { product: true, variant: true, purchaseUom: true },
-          orderBy: { lineNumber: 'asc' },
-        },
-      },
+      include: PO_DEFAULT_INCLUDE,
     });
 
     return this.mapToDTO(updated);
@@ -422,18 +419,7 @@ export class PurchaseOrderService {
           },
         },
       },
-      include: {
-        branch: true,
-        warehouse: true,
-        supplier: true,
-        currency: true,
-        createdByEmployee: true,
-        approvedByEmployee: true,
-        lines: {
-          include: { product: true, variant: true, purchaseUom: true },
-          orderBy: { lineNumber: 'asc' },
-        },
-      },
+      include: PO_DEFAULT_INCLUDE,
     });
 
     return this.mapToDTO(updated);
@@ -476,18 +462,7 @@ export class PurchaseOrderService {
           },
         },
       },
-      include: {
-        branch: true,
-        warehouse: true,
-        supplier: true,
-        currency: true,
-        createdByEmployee: true,
-        approvedByEmployee: true,
-        lines: {
-          include: { product: true, variant: true, purchaseUom: true },
-          orderBy: { lineNumber: 'asc' },
-        },
-      },
+      include: PO_DEFAULT_INCLUDE,
     });
 
     return this.mapToDTO(updated);
@@ -529,18 +504,7 @@ export class PurchaseOrderService {
           },
         },
       },
-      include: {
-        branch: true,
-        warehouse: true,
-        supplier: true,
-        currency: true,
-        createdByEmployee: true,
-        approvedByEmployee: true,
-        lines: {
-          include: { product: true, variant: true, purchaseUom: true },
-          orderBy: { lineNumber: 'asc' },
-        },
-      },
+      include: PO_DEFAULT_INCLUDE,
     });
 
     return this.mapToDTO(updated);
@@ -580,44 +544,58 @@ export class PurchaseOrderService {
       }
     }
 
-    // Recalculate new lines
-    const calculatedLines = request.lines.map((line, idx) => {
-      const calc = PurchaseOrderService.calculateLineFinancials({
-        orderedQuantity: line.orderedQuantity,
-        unitPrice: line.unitPrice,
-        conversionFactor: line.conversionFactor,
-        discountType: line.discountType,
-        discountValue: line.discountValue,
-        taxRatePercent: line.taxRatePercent,
-      });
+    // Recalculate new lines and auto-resolve InventoryItem
+    const calculatedLines = await Promise.all(
+      request.lines.map(async (line, idx) => {
+        const calc = PurchaseOrderService.calculateLineFinancials({
+          orderedQuantity: line.orderedQuantity,
+          unitPrice: line.unitPrice,
+          conversionFactor: line.conversionFactor,
+          discountType: line.discountType,
+          discountValue: line.discountValue,
+          taxRatePercent: line.taxRatePercent,
+        });
 
-      const existingLine = line.id ? po.lines.find((l) => l.id.toString() === line.id) : null;
-      const receivedBase = existingLine ? existingLine.receivedBaseQuantity : new Decimal('0.0000');
-      const remainingBase = new Decimal(calc.orderedBaseQuantity).minus(receivedBase);
+        const existingLine = line.id ? po.lines.find((l) => l.id.toString() === line.id) : null;
+        const receivedBase = existingLine ? existingLine.receivedBaseQuantity : new Decimal('0.0000');
+        const remainingBase = new Decimal(calc.orderedBaseQuantity).minus(receivedBase);
 
-      return {
-        lineNumber: idx + 1,
-        productId: BigInt(line.productId),
-        variantId: line.variantId ? BigInt(line.variantId) : null,
-        inventoryItemId: line.inventoryItemId ? BigInt(line.inventoryItemId) : null,
-        purchaseUomId: BigInt(line.purchaseUomId),
-        conversionFactor: new Decimal(calc.conversionFactor),
-        orderedQuantity: new Decimal(calc.orderedQuantity),
-        orderedBaseQuantity: new Decimal(calc.orderedBaseQuantity),
-        receivedBaseQuantity: receivedBase,
-        remainingBaseQuantity: Decimal.max(0, remainingBase),
-        unitPrice: new Decimal(calc.unitPrice),
-        discountType: line.discountType as any,
-        discountValue: new Decimal(line.discountValue || '0'),
-        discountAmount: new Decimal(calc.discountAmount),
-        taxRatePercent: new Decimal(line.taxRatePercent || '0'),
-        taxAmount: new Decimal(calc.taxAmount),
-        lineTotal: new Decimal(calc.lineTotal),
-        isInspectionRequired: line.isInspectionRequired,
-        notes: line.notes ?? null,
-        _calc: calc,
-      };
-    });
+        const prodId = BigInt(line.productId);
+        const varId = line.variantId ? BigInt(line.variantId) : null;
+        let invItemId = line.inventoryItemId
+          ? BigInt(line.inventoryItemId)
+          : existingLine?.inventoryItemId ?? null;
+        if (!invItemId) {
+          const resolved = await resolveInventoryItemForCatalogLine(po.companyId, prodId, varId);
+          if (resolved) {
+            invItemId = BigInt(resolved.id);
+          }
+        }
+
+        return {
+          lineNumber: idx + 1,
+          productId: prodId,
+          variantId: varId,
+          inventoryItemId: invItemId,
+          purchaseUomId: BigInt(line.purchaseUomId),
+          conversionFactor: new Decimal(calc.conversionFactor),
+          orderedQuantity: new Decimal(calc.orderedQuantity),
+          orderedBaseQuantity: new Decimal(calc.orderedBaseQuantity),
+          receivedBaseQuantity: receivedBase,
+          remainingBaseQuantity: Decimal.max(0, remainingBase),
+          unitPrice: new Decimal(calc.unitPrice),
+          discountType: line.discountType as any,
+          discountValue: new Decimal(line.discountValue || '0'),
+          discountAmount: new Decimal(calc.discountAmount),
+          taxRatePercent: new Decimal(line.taxRatePercent || '0'),
+          taxAmount: new Decimal(calc.taxAmount),
+          lineTotal: new Decimal(calc.lineTotal),
+          isInspectionRequired: line.isInspectionRequired,
+          notes: line.notes ?? null,
+          _calc: calc,
+        };
+      })
+    );
 
     const totals = PurchaseOrderService.calculateOrderTotals(
       calculatedLines.map((l) => l._calc)
@@ -693,18 +671,7 @@ export class PurchaseOrderService {
             })),
           },
         },
-        include: {
-          branch: true,
-          warehouse: true,
-          supplier: true,
-          currency: true,
-          createdByEmployee: true,
-          approvedByEmployee: true,
-          lines: {
-            include: { product: true, variant: true, purchaseUom: true },
-            orderBy: { lineNumber: 'asc' },
-          },
-        },
+        include: PO_DEFAULT_INCLUDE,
       });
 
       return this.mapToDTO(updatedPO);
@@ -731,21 +698,88 @@ export class PurchaseOrderService {
         closedAt: new Date(),
         closureReason,
       },
-      include: {
-        branch: true,
-        warehouse: true,
-        supplier: true,
-        currency: true,
-        createdByEmployee: true,
-        approvedByEmployee: true,
-        lines: {
-          include: { product: true, variant: true, purchaseUom: true },
-          orderBy: { lineNumber: 'asc' },
-        },
-      },
+      include: PO_DEFAULT_INCLUDE,
     });
 
     return this.mapToDTO(updated);
+  }
+
+  /**
+   * Reassign Purchase Order destination warehouse to a valid physical warehouse in the same branch.
+   * Also updates any DRAFT receipts on this PO currently pointing to a Virtual Transit Warehouse.
+   */
+  async reassignPurchaseOrderWarehouse(
+    companyId: bigint,
+    rawInput: ReassignPurchaseOrderWarehouseInput
+  ): Promise<PurchaseOrderDTO> {
+    const input = ReassignPurchaseOrderWarehouseSchema.parse(rawInput);
+    const poId = BigInt(input.purchaseOrderId);
+    const newWarehouseId = BigInt(input.warehouseId);
+
+    await prisma.$transaction(async (tx) => {
+      const po = await tx.purchaseOrder.findFirst({
+        where: { id: poId, companyId },
+        include: {
+          receipts: { select: { id: true, status: true, warehouseId: true } },
+        },
+      });
+      if (!po) {
+        throw new Error('Purchase Order not found in company.');
+      }
+      if (
+        po.status === 'PARTIALLY_RECEIVED' ||
+        po.status === 'FULLY_RECEIVED' ||
+        po.status === 'CLOSED' ||
+        po.status === 'CANCELLED'
+      ) {
+        throw new Error(
+          `Cannot change warehouse on a ${po.status} Purchase Order.`
+        );
+      }
+
+      const hasPostedReceipt = po.receipts.some((r) => r.status === 'POSTED');
+      if (hasPostedReceipt) {
+        throw new Error(
+          'Cannot change Purchase Order warehouse after a Goods Receipt has been posted.'
+        );
+      }
+
+      const warehouse = await tx.warehouse.findFirst({
+        where: {
+          id: newWarehouseId,
+          branchId: po.branchId,
+          warehouseStatus: { isActive: true },
+        },
+      });
+      if (!warehouse) {
+        throw new Error('Selected warehouse is invalid, inactive, or does not belong to this branch.');
+      }
+
+      await this.transferSettingsService.assertNotTransitWarehouse(
+        newWarehouseId,
+        'Purchase Order receiving warehouse',
+        tx
+      );
+
+      await tx.purchaseOrder.update({
+        where: { id: po.id },
+        data: { warehouseId: newWarehouseId },
+      });
+
+      // Keep any unposted draft receipts on the old warehouse synchronized
+      for (const rec of po.receipts) {
+        if (rec.status === 'DRAFT' && rec.warehouseId === po.warehouseId) {
+          await tx.purchaseReceipt.update({
+            where: { id: rec.id },
+            data: { warehouseId: newWarehouseId },
+          });
+        }
+      }
+    });
+
+    const updated = await this.getPurchaseOrderById(poId.toString());
+    if (!updated) throw new Error('Purchase Order not found after update.');
+    return updated;
   }
 
   /**
@@ -819,6 +853,11 @@ export class PurchaseOrderService {
       branchName: po.branch?.name ?? '',
       warehouseId: po.warehouseId.toString(),
       warehouseName: po.warehouse?.name ?? '',
+      warehouseCode: po.warehouse?.warehouseCode ?? '',
+      isVirtualTransitWarehouse: Boolean(
+        po.warehouse?.warehouseCode === VIRTUAL_TRANSIT_WAREHOUSE_CODE ||
+          (po.warehouse?.transitWarehouseSettings?.length ?? 0) > 0
+      ),
       supplierId: po.supplierId.toString(),
       supplierName: po.supplier?.name ?? '',
       supplierCode: po.supplier?.code ?? '',
@@ -861,6 +900,7 @@ export class PurchaseOrderService {
         variantId: l.variantId ? l.variantId.toString() : null,
         variantName: l.variant?.variantName ?? null,
         inventoryItemId: l.inventoryItemId ? l.inventoryItemId.toString() : null,
+        inventoryCode: l.inventoryItem?.inventoryCode ?? null,
         purchaseUomId: l.purchaseUomId.toString(),
         purchaseUomName: l.purchaseUom?.name ?? '',
         conversionFactor: new Decimal(l.conversionFactor.toString()).toFixed(6),

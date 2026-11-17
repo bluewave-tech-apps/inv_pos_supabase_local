@@ -86,3 +86,20 @@ export const ArchiveInventoryItemSchema = z.object({
 })
 export type ArchiveInventoryItemInput = z.infer<typeof ArchiveInventoryItemSchema>
 
+export const QuickOnboardInventoryItemSchema = z.object({
+  productId: z.string().min(1, 'Product ID is required'),
+  variantId: z.string().nullable().optional(),
+  inventoryCode: z
+    .string()
+    .min(2, 'Inventory code must be at least 2 characters')
+    .max(40, 'Inventory code cannot exceed 40 characters')
+    .regex(/^[A-Za-z0-9_-]+$/, 'Inventory code must be alphanumeric with hyphens or underscores')
+    .optional(),
+  stockUomId: z.string().min(1).optional(),
+  warehouseId: z.string().nullable().optional(),
+  assignWarehouse: z.boolean().default(true),
+  description: z.string().max(2000).optional(),
+  trackingPolicy: TrackingPolicyInputSchema.optional(),
+})
+export type QuickOnboardInventoryItemInput = z.input<typeof QuickOnboardInventoryItemSchema>
+

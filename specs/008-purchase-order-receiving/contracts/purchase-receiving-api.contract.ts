@@ -115,6 +115,13 @@ export interface PurchaseReceiptLineDTO {
   variantId?: string | null;
   variantName?: string | null;
   inventoryItemId?: string | null;
+  inventoryCode?: string | null;
+  baseUomId?: string | null;
+  baseUomCode?: string | null;
+  baseUomName?: string | null;
+  trackBatchLot?: boolean;
+  trackSerialNumber?: boolean;
+  trackExpiration?: boolean;
   receivingUomId: string;
   receivingUomName: string;
   conversionFactorSnapshot: string;
@@ -148,6 +155,8 @@ export interface PurchaseReceiptDTO {
   branchName: string;
   warehouseId: string;
   warehouseName: string;
+  warehouseCode?: string;
+  isVirtualTransitWarehouse?: boolean;
   supplierId: string;
   supplierName: string;
   supplierCode?: string;
