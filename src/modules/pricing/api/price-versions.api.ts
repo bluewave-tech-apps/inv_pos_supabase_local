@@ -20,12 +20,24 @@ import { PricingAuditService } from '../services/pricing-audit.service'
 export const listVersionsByPriceListServerFn = createServerFn({ method: 'GET' })
   .validator(z.object({ priceListId: z.string().min(1) }))
   .handler(async ({ data }) => {
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    await requirePricingPermission([
+      'products.price_list.version.view',
+      'products.price_list.view',
+      'products.price_list.items.view',
+      'products.pricing.preview',
+    ])
     return await PriceListVersionService.listVersionsByPriceList(data.priceListId)
   })
 
 export const getVersionByIdServerFn = createServerFn({ method: 'GET' })
   .validator(z.object({ id: z.string().min(1) }))
   .handler(async ({ data }) => {
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    await requirePricingPermission([
+      'products.price_list.version.view',
+      'products.price_list.items.view',
+    ])
     return await PriceListVersionService.getVersionById(data.id)
   })
 
@@ -36,8 +48,10 @@ export const createDraftVersionServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data }) => {
-    const { actorEmployeeId, ...input } = data
-    return await PriceListVersionService.createDraftVersion(input, actorEmployeeId)
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    const auth = await requirePricingPermission('products.price_list.version.create')
+    const { actorEmployeeId: _ignored, ...input } = data
+    return await PriceListVersionService.createDraftVersion(input, auth.employeeId)
   })
 
 export const cloneVersionServerFn = createServerFn({ method: 'POST' })
@@ -52,6 +66,8 @@ export const cloneVersionServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data }) => {
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    const auth = await requirePricingPermission('products.price_list.version.clone')
     return await PriceListVersionService.cloneVersion(
       data.priceListId,
       data.sourceVersionId,
@@ -60,7 +76,7 @@ export const cloneVersionServerFn = createServerFn({ method: 'POST' })
         effectiveFrom: data.effectiveFrom,
         notes: data.notes,
       },
-      data.actorEmployeeId
+      auth.employeeId
     )
   })
 
@@ -73,7 +89,9 @@ export const updateDraftVersionServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data }) => {
-    return await PriceListVersionService.updateDraftVersion(data.versionId, data.data, data.actorEmployeeId)
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    const auth = await requirePricingPermission('products.price_list.version.update')
+    return await PriceListVersionService.updateDraftVersion(data.versionId, data.data, auth.employeeId)
   })
 
 export const submitVersionForApprovalServerFn = createServerFn({ method: 'POST' })
@@ -83,8 +101,10 @@ export const submitVersionForApprovalServerFn = createServerFn({ method: 'POST' 
     })
   )
   .handler(async ({ data }) => {
-    const { actorEmployeeId, ...input } = data
-    return await PriceListVersionService.submitForApproval(input, actorEmployeeId)
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    const auth = await requirePricingPermission('products.price_list.version.submit')
+    const { actorEmployeeId: _ignored, ...input } = data
+    return await PriceListVersionService.submitForApproval(input, auth.employeeId)
   })
 
 export const approveVersionServerFn = createServerFn({ method: 'POST' })
@@ -94,8 +114,10 @@ export const approveVersionServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data }) => {
-    const { actorEmployeeId, ...input } = data
-    return await PriceListVersionService.approveVersion(input, actorEmployeeId)
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    const auth = await requirePricingPermission('products.price_list.version.approve')
+    const { actorEmployeeId: _ignored, ...input } = data
+    return await PriceListVersionService.approveVersion(input, auth.employeeId)
   })
 
 export const rejectVersionServerFn = createServerFn({ method: 'POST' })
@@ -105,8 +127,10 @@ export const rejectVersionServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data }) => {
-    const { actorEmployeeId, ...input } = data
-    return await PriceListVersionService.rejectVersion(input, actorEmployeeId)
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    const auth = await requirePricingPermission('products.price_list.version.reject')
+    const { actorEmployeeId: _ignored, ...input } = data
+    return await PriceListVersionService.rejectVersion(input, auth.employeeId)
   })
 
 export const publishVersionServerFn = createServerFn({ method: 'POST' })
@@ -116,8 +140,10 @@ export const publishVersionServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data }) => {
-    const { actorEmployeeId, ...input } = data
-    return await PriceListVersionService.publishVersion(input, actorEmployeeId)
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    const auth = await requirePricingPermission('products.price_list.version.publish')
+    const { actorEmployeeId: _ignored, ...input } = data
+    return await PriceListVersionService.publishVersion(input, auth.employeeId)
   })
 
 export const retireVersionServerFn = createServerFn({ method: 'POST' })
@@ -128,7 +154,9 @@ export const retireVersionServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data }) => {
-    return await PriceListVersionService.retireVersion(data.versionId, data.actorEmployeeId)
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    const auth = await requirePricingPermission('products.price_list.version.retire')
+    return await PriceListVersionService.retireVersion(data.versionId, auth.employeeId)
   })
 
 export const getVersionHistoryServerFn = createServerFn({ method: 'GET' })
@@ -139,6 +167,12 @@ export const getVersionHistoryServerFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data }) => {
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    await requirePricingPermission([
+      'products.pricing.history.view',
+      'products.price_list.version.view',
+      'products.price_list.view',
+    ])
     if (data.versionId) {
       return await PricingAuditService.getHistoryByVersion(data.versionId)
     }

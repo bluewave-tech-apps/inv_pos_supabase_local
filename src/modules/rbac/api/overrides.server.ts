@@ -8,6 +8,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { prisma } from '@/lib/db/prisma'
 import { logSecurityEvent } from '../services/audit.server'
+import { authorizeOperation } from '../services/operation-authorizer.server'
 import {
   createPermissionOverrideSchema,
   revokePermissionOverrideSchema,
@@ -109,6 +110,10 @@ export const getOverridesServerFn = createServerFn({ method: 'GET' })
 export const createPermissionOverrideServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => createPermissionOverrideSchema.parse(data))
   .handler(async ({ data }) => {
+    const auth = await authorizeOperation({
+      requiredPermission: 'security.overrides.manage',
+      throwOnDenied: true,
+    })
     const employeeId = BigInt(data.employeeId)
 
     const [employee, permission] = await Promise.all([
@@ -137,8 +142,7 @@ export const createPermissionOverrideServerFn = createServerFn({ method: 'POST' 
       }
     }
 
-    // Determine createdBy: fallback to target employee if no admin session context
-    const createdById = employeeId
+    const createdById = auth.employeeId ? BigInt(auth.employeeId) : employeeId
 
     const override = await prisma.userPermissionOverride.create({
       data: {
@@ -183,6 +187,11 @@ export const createPermissionOverrideServerFn = createServerFn({ method: 'POST' 
 export const revokePermissionOverrideServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => revokePermissionOverrideSchema.parse(data))
   .handler(async ({ data }) => {
+    const auth = await authorizeOperation({
+      requiredPermission: 'security.overrides.manage',
+      throwOnDenied: true,
+    })
+
     const existing = await prisma.userPermissionOverride.findUnique({
       where: { id: data.overrideId },
       include: { permission: true },
@@ -197,6 +206,7 @@ export const revokePermissionOverrideServerFn = createServerFn({ method: 'POST' 
       data: {
         status: 'REVOKED',
         revokedAt: new Date(),
+        revokedById: auth.employeeId ? BigInt(auth.employeeId) : undefined,
         revocationReason: data.revocationReason,
       },
     })

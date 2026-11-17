@@ -87,6 +87,11 @@
     "lookupsTaxes": "Statutory Taxes",
     "lookupsTaxRates": "Tax Rates",
     "products": "Product Catalog",
+    "sectionPriceLists": "Price Lists & Pricing",
+    "priceLists": "Price Lists",
+    "priceListAssignments": "Scope Assignments",
+    "priceListSimulator": "Pricing Simulator",
+    "priceListSettings": "Pricing Settings",
     "lookupsStores": "Stores & Outlets",
     "lookupsStoreApprovals": "Store Assignment Approvals",
     "lookupsWarehouseServices": "Central Warehouse Services",
@@ -589,7 +594,8 @@
       "of": "of",
       "selectAll": "Select All",
       "deselectAll": "Deselect All",
-      "resource": "Resource"
+      "resource": "Resource",
+      "superAdminLocked": "Super Administrator retains 100% of active system permissions and cannot be modified here."
     },
     "assignments": {
       "title": "Role Assignments",

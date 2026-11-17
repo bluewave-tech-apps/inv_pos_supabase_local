@@ -23,6 +23,7 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { VersionManagerDrawer } from '@/modules/pricing/components/VersionManagerDrawer'
+import { ScreenGuard, PermissionGate } from '@/modules/rbac/components/PermissionGate'
 import { getPriceListByIdServerFn } from '@/modules/pricing/api/price-lists.api'
 import {
   listVersionsByPriceListServerFn,
@@ -46,6 +47,14 @@ export const Route = createFileRoute('/products/price-lists/$priceListId/')({
 })
 
 function PriceListDetailsRouteComponent() {
+  return (
+    <ScreenGuard screenKey="products.price_lists.details">
+      <PriceListDetailsContent />
+    </ScreenGuard>
+  )
+}
+
+function PriceListDetailsContent() {
   const { priceListId } = Route.useParams()
   const [priceList, setPriceList] = useState<PriceListDTO | null>(null)
   const [versions, setVersions] = useState<PriceListVersionDTO[]>([])
@@ -182,17 +191,19 @@ function PriceListDetailsRouteComponent() {
               )}
             </div>
 
-            <div className="flex items-center gap-2">
-              <Link
-                to="/products/price-lists/$priceListId/items"
-                params={{ priceListId: priceList.id }}
-              >
-                <Button className="gap-1.5">
-                  <FileSpreadsheet className="h-4 w-4" />
-                  Manage Items & Tiers
-                </Button>
-              </Link>
-            </div>
+            <PermissionGate permission="products.price_list.items.view">
+              <div className="flex items-center gap-2">
+                <Link
+                  to="/products/price-lists/$priceListId/items"
+                  params={{ priceListId: priceList.id }}
+                >
+                  <Button className="gap-1.5">
+                    <FileSpreadsheet className="h-4 w-4" />
+                    Manage Items & Tiers
+                  </Button>
+                </Link>
+              </div>
+            </PermissionGate>
           </div>
         </CardHeader>
         <CardContent className="px-6 pb-4">

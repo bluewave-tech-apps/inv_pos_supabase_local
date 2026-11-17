@@ -16,18 +16,33 @@ import { PricingPreviewService } from '../services/pricing-preview.service'
 export const resolveItemPriceServerFn = createServerFn({ method: 'POST' })
   .validator(PricingResolutionContextSchema)
   .handler(async ({ data }) => {
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    await requirePricingPermission([
+      'products.pricing.resolve',
+      'products.pricing.preview',
+      'pos.sale.create',
+      'sales.orders.create',
+    ])
     return await PricingResolutionService.resolvePrice(data)
   })
 
 export const resolveCartBulkServerFn = createServerFn({ method: 'POST' })
   .validator(BulkPricingResolutionRequestSchema)
   .handler(async ({ data }) => {
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    await requirePricingPermission([
+      'products.pricing.resolve',
+      'pos.sale.create',
+      'sales.orders.create',
+    ])
     return await PricingResolutionService.resolveCartBulk(data)
   })
 
 export const previewPricingServerFn = createServerFn({ method: 'POST' })
   .validator(PricingResolutionContextSchema)
   .handler(async ({ data }) => {
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    await requirePricingPermission('products.pricing.preview')
     return await PricingPreviewService.simulatePricing(data)
   })
 
@@ -39,6 +54,11 @@ export const compareVersionsServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data }) => {
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    await requirePricingPermission([
+      'products.pricing.preview',
+      'products.price_list.version.view',
+    ])
     return await PricingPreviewService.compareVersions(data)
   })
 

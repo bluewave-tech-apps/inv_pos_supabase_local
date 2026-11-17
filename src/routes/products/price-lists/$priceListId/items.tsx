@@ -10,6 +10,7 @@ import { ArrowLeft, Layers, BadgePercent } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { PriceItemsTable } from '@/modules/pricing/components/PriceItemsTable'
+import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { getPriceListByIdServerFn } from '@/modules/pricing/api/price-lists.api'
 import {
   listVersionsByPriceListServerFn,
@@ -34,6 +35,14 @@ export const Route = createFileRoute('/products/price-lists/$priceListId/items')
 })
 
 function PriceListItemsRouteComponent() {
+  return (
+    <ScreenGuard screenKey="products.price_lists.items">
+      <PriceListItemsContent />
+    </ScreenGuard>
+  )
+}
+
+function PriceListItemsContent() {
   const { priceListId } = Route.useParams()
   const [priceList, setPriceList] = useState<PriceListDTO | null>(null)
   const [versions, setVersions] = useState<PriceListVersionDTO[]>([])

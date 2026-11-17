@@ -50,6 +50,8 @@ export function RolePermissionMatrix({
     [roles, selectedRoleId]
   )
 
+  const isSuperAdminRole = selectedRole?.key === 'super_admin'
+
   // Track granted permission IDs for currently selected role
   const initialGrantedSet = useMemo(() => {
     if (!selectedRole || !selectedRole.permissions) return new Set<string>()
@@ -121,6 +123,7 @@ export function RolePermissionMatrix({
 
   // Toggle single permission
   const togglePermission = (permId: string) => {
+    if (isSuperAdminRole) return
     setCurrentGrantedSet((prev) => {
       const next = new Set(prev)
       if (next.has(permId)) {
@@ -134,6 +137,7 @@ export function RolePermissionMatrix({
 
   // Toggle all permissions in a module
   const toggleModulePermissions = (modulePerms: PermissionCatalogItem[], selectAll: boolean) => {
+    if (isSuperAdminRole) return
     setCurrentGrantedSet((prev) => {
       const next = new Set(prev)
       for (const p of modulePerms) {
@@ -236,7 +240,7 @@ export function RolePermissionMatrix({
           <Button
             size="sm"
             onClick={handleSave}
-            disabled={!isDirty || isSaving}
+            disabled={isSuperAdminRole || !isDirty || isSaving}
             className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs h-9 gap-1.5 shadow-md shadow-amber-500/20"
           >
             {isSaving ? (
@@ -256,35 +260,44 @@ export function RolePermissionMatrix({
 
       {/* Role Summary Banner */}
       {selectedRole && (
-        <div className="rounded-lg border border-slate-800 bg-[#111622] p-4 flex items-center justify-between text-xs">
-          <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400 font-bold border border-amber-500/20">
-              <Shield className="h-4 w-4" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-white text-sm">{selectedRole.name}</span>
-                <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono text-slate-400">
-                  {selectedRole.key}
-                </span>
-                <span className="rounded bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-400 font-semibold">
-                  {selectedRole.roleType}
-                </span>
-                {selectedRole.isSystemProtected && (
-                  <span className="flex items-center gap-1 rounded bg-red-500/10 border border-red-500/30 px-1.5 py-0.5 text-[10px] text-red-400">
-                    <Lock className="h-2.5 w-2.5" />
-                    {t('security.matrix.protected')}
-                  </span>
-                )}
+        <div className="space-y-2">
+          <div className="rounded-lg border border-slate-800 bg-[#111622] p-4 flex items-center justify-between text-xs">
+            <div className="flex items-center gap-3">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400 font-bold border border-amber-500/20">
+                <Shield className="h-4 w-4" />
               </div>
-              <p className="text-slate-400 text-[11px] mt-0.5">{selectedRole.description}</p>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-white text-sm">{selectedRole.name}</span>
+                  <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono text-slate-400">
+                    {selectedRole.key}
+                  </span>
+                  <span className="rounded bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-400 font-semibold">
+                    {selectedRole.roleType}
+                  </span>
+                  {selectedRole.isSystemProtected && (
+                    <span className="flex items-center gap-1 rounded bg-red-500/10 border border-red-500/30 px-1.5 py-0.5 text-[10px] text-red-400">
+                      <Lock className="h-2.5 w-2.5" />
+                      {t('security.matrix.protected')}
+                    </span>
+                  )}
+                </div>
+                <p className="text-slate-400 text-[11px] mt-0.5">{selectedRole.description}</p>
+              </div>
+            </div>
+
+            <div className="text-right font-mono">
+              <div className="text-white font-bold">{currentGrantedSet.size} / {permissions.length}</div>
+              <div className="text-[10px] text-slate-500">{t('security.matrix.permissionsActive')}</div>
             </div>
           </div>
 
-          <div className="text-right font-mono">
-            <div className="text-white font-bold">{currentGrantedSet.size} / {permissions.length}</div>
-            <div className="text-[10px] text-slate-500">{t('security.matrix.permissionsActive')}</div>
-          </div>
+          {isSuperAdminRole && (
+            <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-300">
+              <Lock className="h-3.5 w-3.5 shrink-0" />
+              <span>{t('security.matrix.superAdminLocked')}</span>
+            </div>
+          )}
         </div>
       )}
 
@@ -320,8 +333,9 @@ export function RolePermissionMatrix({
                     <Button
                       variant="ghost"
                       size="sm"
+                      disabled={isSuperAdminRole}
                       onClick={() => toggleModulePermissions(modulePerms, !allSelected)}
-                      className="h-7 text-[11px] text-slate-400 hover:text-white"
+                      className="h-7 text-[11px] text-slate-400 hover:text-white disabled:opacity-40"
                     >
                       {allSelected ? t('security.matrix.deselectAll') : t('security.matrix.selectAll')}
                     </Button>
@@ -345,7 +359,9 @@ export function RolePermissionMatrix({
                             <div
                               key={perm.id}
                               onClick={() => togglePermission(perm.id)}
-                              className={`flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer select-none transition-all ${
+                              className={`flex items-start gap-2.5 p-2.5 rounded-lg border select-none transition-all ${
+                                isSuperAdminRole ? 'cursor-not-allowed opacity-90' : 'cursor-pointer'
+                              } ${
                                 isGranted
                                   ? 'border-amber-500/40 bg-amber-500/10 text-white'
                                   : 'border-slate-800/80 bg-slate-900/30 text-slate-400 hover:border-slate-700'

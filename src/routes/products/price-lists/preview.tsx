@@ -14,6 +14,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { PricingSimulatorForm } from '@/modules/pricing/components/PricingSimulatorForm'
 import { PricingDiagnosticCard } from '@/modules/pricing/components/PricingDiagnosticCard'
 import { PriceVersionDiffCard } from '@/modules/pricing/components/PriceVersionDiffCard'
@@ -28,6 +29,14 @@ export const Route = createFileRoute('/products/price-lists/preview')({
 })
 
 function PricingPreviewPage() {
+  return (
+    <ScreenGuard screenKey="products.price_lists.preview">
+      <PricingPreviewContent />
+    </ScreenGuard>
+  )
+}
+
+function PricingPreviewContent() {
   const [companyId] = useState('1')
   const [simulation, setSimulation] = useState<PricingSimulationResult | null>(null)
   const [isSimulating, setIsSimulating] = useState(false)

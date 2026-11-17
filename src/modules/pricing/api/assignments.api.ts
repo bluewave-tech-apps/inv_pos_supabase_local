@@ -25,18 +25,24 @@ export const listAssignmentsServerFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data }) => {
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    await requirePricingPermission('products.price_list.assignment.view')
     return await PriceListAssignmentService.listAssignments(data)
   })
 
 export const createAssignmentServerFn = createServerFn({ method: 'POST' })
   .validator(
-    CreateAssignmentRequestSchema.extend({
-      actorEmployeeId: z.string().optional().nullable(),
-    })
+    CreateAssignmentRequestSchema.and(
+      z.object({
+        actorEmployeeId: z.string().optional().nullable(),
+      })
+    )
   )
   .handler(async ({ data }) => {
-    const { actorEmployeeId, ...input } = data
-    return await PriceListAssignmentService.createAssignment(input, actorEmployeeId)
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    const auth = await requirePricingPermission('products.price_list.assign')
+    const { actorEmployeeId: _ignored, ...input } = data
+    return await PriceListAssignmentService.createAssignment(input, auth.employeeId)
   })
 
 export const updateAssignmentServerFn = createServerFn({ method: 'POST' })
@@ -47,12 +53,16 @@ export const updateAssignmentServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data }) => {
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    await requirePricingPermission('products.price_list.assign')
     return await PriceListAssignmentService.updateAssignment(data.id, data.data)
   })
 
 export const deactivateAssignmentServerFn = createServerFn({ method: 'POST' })
   .validator(z.object({ id: z.string().min(1) }))
   .handler(async ({ data }) => {
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    await requirePricingPermission('products.price_list.assign')
     await PriceListAssignmentService.deactivateAssignment(data.id)
     return { success: true }
   })
@@ -60,5 +70,10 @@ export const deactivateAssignmentServerFn = createServerFn({ method: 'POST' })
 export const checkAssignmentConflictServerFn = createServerFn({ method: 'POST' })
   .validator(CheckAssignmentConflictRequestSchema)
   .handler(async ({ data }) => {
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    await requirePricingPermission([
+      'products.price_list.assign',
+      'products.price_list.assignment.view',
+    ])
     return await PriceListAssignmentService.checkAssignmentConflict(data)
   })

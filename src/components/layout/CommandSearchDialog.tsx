@@ -33,6 +33,9 @@ import {
   TrendingUp,
   LayoutDashboard,
   History,
+  BadgePercent,
+  Layers,
+  Sliders,
 } from "lucide-react";
 import { useAuthorization } from "@/modules/rbac/hooks/useAuthorization";
 import {
@@ -207,6 +210,66 @@ export function CommandSearchDialog({
         </CommandGroup>
 
         <CommandSeparator />
+
+        {/* Price Lists & Pricing */}
+        {(isSuperAdmin ||
+          isAuthLoading ||
+          hasPermission("products.price_list.view") ||
+          hasPermission("products.price_list.assignment.view") ||
+          hasPermission("products.pricing.preview") ||
+          hasPermission("products.pricing.settings.view")) && (
+          <>
+            <CommandGroup heading={t("nav.sectionPriceLists")}>
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("products.price_list.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/products/price-lists")}
+                >
+                  <BadgePercent className="mr-2 h-4 w-4 text-amber-500" />
+                  <span>{t("nav.priceLists")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("products.price_list.assignment.view")) && (
+                <CommandItem
+                  onSelect={() =>
+                    handleSelectRoute("/products/price-lists/assignments")
+                  }
+                >
+                  <Layers className="mr-2 h-4 w-4 text-amber-500" />
+                  <span>{t("nav.priceListAssignments")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("products.pricing.preview")) && (
+                <CommandItem
+                  onSelect={() =>
+                    handleSelectRoute("/products/price-lists/preview")
+                  }
+                >
+                  <Sliders className="mr-2 h-4 w-4 text-sky-400" />
+                  <span>{t("nav.priceListSimulator")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("products.pricing.settings.view")) && (
+                <CommandItem
+                  onSelect={() =>
+                    handleSelectRoute("/products/price-lists/settings")
+                  }
+                >
+                  <Settings className="mr-2 h-4 w-4 text-slate-400" />
+                  <span>{t("nav.priceListSettings")}</span>
+                </CommandItem>
+              )}
+            </CommandGroup>
+            <CommandSeparator />
+          </>
+        )}
 
         {/* Purchasing & Procurement */}
         {(isSuperAdmin ||

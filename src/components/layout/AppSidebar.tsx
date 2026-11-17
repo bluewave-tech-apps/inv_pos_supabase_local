@@ -46,6 +46,8 @@ import {
   Play,
   FileText,
   RotateCcw,
+  BadgePercent,
+  Sliders,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -244,6 +246,35 @@ export function AppSidebar({
           requiredPermission: "inventory.items.view",
         },
         { to: "/inventory/movements", labelKey: "nav.movements", icon: Truck },
+      ],
+    },
+    {
+      titleKey: "nav.sectionPriceLists",
+      items: [
+        {
+          to: "/products/price-lists",
+          labelKey: "nav.priceLists",
+          icon: BadgePercent,
+          requiredPermission: "products.price_list.view",
+        },
+        {
+          to: "/products/price-lists/assignments",
+          labelKey: "nav.priceListAssignments",
+          icon: Layers,
+          requiredPermission: "products.price_list.assignment.view",
+        },
+        {
+          to: "/products/price-lists/preview",
+          labelKey: "nav.priceListSimulator",
+          icon: Sliders,
+          requiredPermission: "products.pricing.preview",
+        },
+        {
+          to: "/products/price-lists/settings",
+          labelKey: "nav.priceListSettings",
+          icon: Settings,
+          requiredPermission: "products.pricing.settings.view",
+        },
       ],
     },
     {
@@ -529,13 +560,13 @@ export function AppSidebar({
           to: "/employees",
           labelKey: "nav.employees",
           icon: Users,
-          requiredPermission: "employees.profiles.view",
+          requiredPermission: "employees.staff.view",
         },
         {
           to: "/employees/invite",
           labelKey: "nav.inviteStaff",
           icon: Users,
-          requiredPermission: "employees.profiles.create",
+          requiredPermission: "employees.staff.invite",
         },
       ],
     },
@@ -625,6 +656,16 @@ export function AppSidebar({
         (currentPath.startsWith("/refunds/") &&
           !currentPath.startsWith("/refunds/reports") &&
           !currentPath.startsWith("/refunds/config"))
+      );
+    }
+    if (to === "/products/price-lists") {
+      return (
+        currentPath === "/products/price-lists" ||
+        currentPath === "/products/price-lists/" ||
+        (currentPath.startsWith("/products/price-lists/") &&
+          !currentPath.startsWith("/products/price-lists/assignments") &&
+          !currentPath.startsWith("/products/price-lists/preview") &&
+          !currentPath.startsWith("/products/price-lists/settings"))
       );
     }
     if (to.startsWith("/lookups/geography"))

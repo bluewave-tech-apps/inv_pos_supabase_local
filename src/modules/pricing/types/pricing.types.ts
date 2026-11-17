@@ -168,6 +168,14 @@ export interface PriceListAssignmentDTO {
   updatedAt: string
 }
 
+export type PricingJsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | PricingJsonValue[]
+  | { [key: string]: PricingJsonValue }
+
 export interface PriceListVersionHistoryDTO {
   id: string
   priceListId: string
@@ -176,7 +184,7 @@ export interface PriceListVersionHistoryDTO {
   actorEmployeeId?: string | null
   actorEmployeeName?: string | null
   notes?: string | null
-  diffPayload?: Record<string, unknown> | null
+  diffPayload?: { [key: string]: PricingJsonValue } | null
   createdAt: string
 }
 

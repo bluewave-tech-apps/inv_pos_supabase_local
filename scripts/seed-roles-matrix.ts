@@ -35,9 +35,14 @@ async function seedRolesAndMatrix() {
 
     console.log(`  ✓ Role [${roleDef.roleType}]: ${role.name} (${role.key})`)
 
-    // Seed role-permission junctions
+    // Seed role-permission junctions (super_admin always receives 100% of active DB permissions)
+    const targetPermissionKeys =
+      roleDef.key === 'super_admin'
+        ? permissions.filter((p) => p.isActive).map((p) => p.key)
+        : roleDef.defaultPermissionKeys
+
     let mapped = 0
-    for (const permKey of roleDef.defaultPermissionKeys) {
+    for (const permKey of targetPermissionKeys) {
       const permissionId = permissionMap.get(permKey)
       if (!permissionId) {
         console.warn(`    ✗ Permission not found: ${permKey}`)

@@ -8,6 +8,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { prisma } from '@/lib/db/prisma'
 import { logSecurityEvent } from '../services/audit.server'
+import { authorizeOperation } from '../services/operation-authorizer.server'
 import type { RoleEntity } from '../types/rbac.types'
 
 /**
@@ -61,6 +62,11 @@ export const getRolesServerFn = createServerFn({ method: 'GET' })
 export const getRoleDetailServerFn = createServerFn({ method: 'GET' })
   .validator((data: unknown) => z.object({ roleId: z.string().uuid() }).parse(data))
   .handler(async ({ data }) => {
+    await authorizeOperation({
+      requiredPermission: 'security.roles.view',
+      throwOnDenied: true,
+    })
+
     const role = await prisma.role.findUnique({
       where: { id: data.roleId },
       include: {
@@ -132,12 +138,24 @@ export const updateRoleMatrixServerFn = createServerFn({ method: 'POST' })
       .parse(data)
   )
   .handler(async ({ data }) => {
+    await authorizeOperation({
+      requiredPermission: 'security.matrix.update',
+      throwOnDenied: true,
+    })
+
     const role = await prisma.role.findUnique({
       where: { id: data.roleId },
     })
 
     if (!role) {
       return { success: false, message: 'Role not found' }
+    }
+
+    if (role.key === 'super_admin' && data.permissionIdsToRemove.length > 0) {
+      return {
+        success: false,
+        message: 'Super Administrator permissions are locked and cannot be revoked.',
+      }
     }
 
     await prisma.$transaction(async (tx) => {
@@ -201,6 +219,11 @@ export const duplicateRoleServerFn = createServerFn({ method: 'POST' })
       .parse(data)
   )
   .handler(async ({ data }) => {
+    await authorizeOperation({
+      requiredPermission: 'security.roles.manage',
+      throwOnDenied: true,
+    })
+
     const sourceRole = await prisma.role.findUnique({
       where: { id: data.sourceRoleId },
       include: { rolePermissions: true },
@@ -260,6 +283,11 @@ export const deactivateRoleServerFn = createServerFn({ method: 'POST' })
       .parse(data)
   )
   .handler(async ({ data }) => {
+    await authorizeOperation({
+      requiredPermission: 'security.roles.manage',
+      throwOnDenied: true,
+    })
+
     const role = await prisma.role.findUnique({
       where: { id: data.roleId },
     })

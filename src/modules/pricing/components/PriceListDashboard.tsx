@@ -46,6 +46,7 @@ import {
 } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import { PermissionGate } from '@/modules/rbac/components/PermissionGate'
 import type { PriceListDTO, PriceListType, PriceListStatus } from '../types/pricing.types'
 
 interface PriceListDashboardProps {
@@ -149,12 +150,14 @@ export function PriceListDashboard({
             Manage commercial selling price lists, effective-dated versions, and centralized pricing rules.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button onClick={() => setIsCreateOpen(true)} className="gap-2">
-            <Plus className="h-4 w-4" />
-            New Price List
-          </Button>
-        </div>
+        <PermissionGate permission="products.price_list.create">
+          <div className="flex items-center gap-2">
+            <Button onClick={() => setIsCreateOpen(true)} className="gap-2">
+              <Plus className="h-4 w-4" />
+              New Price List
+            </Button>
+          </div>
+        </PermissionGate>
       </div>
 
       {/* KPI Cards */}

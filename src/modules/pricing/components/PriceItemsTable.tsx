@@ -42,6 +42,7 @@ import { Label } from '@/components/ui/label'
 import { QuantityTiersModal } from './QuantityTiersModal'
 import { BulkImportDialog } from './BulkImportDialog'
 import { CostPriceAdvisorModal } from './CostPriceAdvisorModal'
+import { PermissionGate } from '@/modules/rbac/components/PermissionGate'
 import { exportPriceListServerFn } from '../api/price-items.api'
 import type { PriceListItemDTO, PriceListVersionDTO } from '../types/pricing.types'
 import type { QuantityTierInput } from '../schemas/price-item.schema'
@@ -184,41 +185,49 @@ export function PriceItemsTable({
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExport}
-            disabled={isExporting}
-            className="gap-1.5 h-8 text-xs"
-          >
-            <Download className="h-3.5 w-3.5" /> {isExporting ? 'Exporting...' : 'Export CSV'}
-          </Button>
+          <PermissionGate permission="products.price_list.items.export">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExport}
+              disabled={isExporting}
+              className="gap-1.5 h-8 text-xs"
+            >
+              <Download className="h-3.5 w-3.5" /> {isExporting ? 'Exporting...' : 'Export CSV'}
+            </Button>
+          </PermissionGate>
 
           {!isImmutable && (
             <>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setIsAdvisorOpen(true)}
-                className="gap-1.5 h-8 text-xs"
-              >
-                <Calculator className="h-3.5 w-3.5" /> Price Advisor
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setIsImportOpen(true)}
-                className="gap-1.5 h-8 text-xs"
-              >
-                <UploadCloud className="h-3.5 w-3.5" /> Bulk Import
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => setIsAddOpen(true)}
-                className="gap-1.5 h-8 text-xs"
-              >
-                <Plus className="h-3.5 w-3.5" /> Add Price
-              </Button>
+              <PermissionGate permission="products.pricing.cost_suggestion.view">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsAdvisorOpen(true)}
+                  className="gap-1.5 h-8 text-xs"
+                >
+                  <Calculator className="h-3.5 w-3.5" /> Price Advisor
+                </Button>
+              </PermissionGate>
+              <PermissionGate permission="products.price_list.items.import">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsImportOpen(true)}
+                  className="gap-1.5 h-8 text-xs"
+                >
+                  <UploadCloud className="h-3.5 w-3.5" /> Bulk Import
+                </Button>
+              </PermissionGate>
+              <PermissionGate permission="products.price_list.items.create">
+                <Button
+                  size="sm"
+                  onClick={() => setIsAddOpen(true)}
+                  className="gap-1.5 h-8 text-xs"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add Price
+                </Button>
+              </PermissionGate>
             </>
           )}
         </div>
@@ -281,51 +290,64 @@ export function PriceItemsTable({
                       </span>
                     </TableCell>
                     <TableCell>
-                      {tierCount > 0 ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-6 text-[11px] gap-1 px-2 border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                          onClick={() => setActiveTierModalItem(item)}
-                        >
-                          <Layers className="h-3 w-3" />
-                          {tierCount} {tierCount === 1 ? 'tier' : 'tiers'}
-                        </Button>
-                      ) : (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-6 text-[11px] text-muted-foreground hover:text-foreground px-2"
-                          onClick={() => setActiveTierModalItem(item)}
-                          disabled={isImmutable}
-                        >
-                          + Add tiers
-                        </Button>
-                      )}
+                      <PermissionGate
+                        permission="products.price_list.tiers.manage"
+                        fallback={
+                          <span className="text-xs text-muted-foreground">
+                            {tierCount} {tierCount === 1 ? 'tier' : 'tiers'}
+                          </span>
+                        }
+                      >
+                        {tierCount > 0 ? (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-6 text-[11px] gap-1 px-2 border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                            onClick={() => setActiveTierModalItem(item)}
+                          >
+                            <Layers className="h-3 w-3" />
+                            {tierCount} {tierCount === 1 ? 'tier' : 'tiers'}
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 text-[11px] text-muted-foreground hover:text-foreground px-2"
+                            onClick={() => setActiveTierModalItem(item)}
+                            disabled={isImmutable}
+                          >
+                            + Add tiers
+                          </Button>
+                        )}
+                      </PermissionGate>
                     </TableCell>
                     <TableCell className="text-right">
                       {!isImmutable ? (
                         <div className="flex items-center justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                            onClick={() => {
-                              setEditingItem(item)
-                              setEditPrice(item.unitPrice)
-                              setIsEditOpen(true)
-                            }}
-                          >
-                            <Edit2 className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-destructive hover:bg-destructive/10"
-                            onClick={() => onDeleteItem(item.id)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                          <PermissionGate permission="products.price_list.items.update">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                              onClick={() => {
+                                setEditingItem(item)
+                                setEditPrice(item.unitPrice)
+                                setIsEditOpen(true)
+                              }}
+                            >
+                              <Edit2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </PermissionGate>
+                          <PermissionGate permission="products.price_list.items.delete">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-destructive hover:bg-destructive/10"
+                              onClick={() => onDeleteItem(item.id)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </PermissionGate>
                         </div>
                       ) : (
                         <span className="text-xs text-muted-foreground italic flex items-center justify-end gap-1">

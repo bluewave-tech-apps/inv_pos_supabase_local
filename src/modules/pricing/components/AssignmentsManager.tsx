@@ -47,6 +47,7 @@ import {
 } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { AssignmentConflictDialog } from './AssignmentConflictDialog'
+import { PermissionGate } from '@/modules/rbac/components/PermissionGate'
 import { SPECIFICITY_RANKS } from '../types/pricing.types'
 import type {
   PriceListAssignmentDTO,
@@ -177,9 +178,11 @@ export function AssignmentsManager({
             Assign price lists to commercial scopes. The engine strictly resolves highest Specificity Rank (Customer 700 → Company 100).
           </p>
         </div>
-        <Button onClick={() => setIsCreateOpen(true)} className="gap-2 h-9">
-          <Plus className="h-4 w-4" /> New Scope Assignment
-        </Button>
+        <PermissionGate permission="products.price_list.assign">
+          <Button onClick={() => setIsCreateOpen(true)} className="gap-2 h-9">
+            <Plus className="h-4 w-4" /> New Scope Assignment
+          </Button>
+        </PermissionGate>
       </div>
 
       {/* Specificity Hierarchy Legend Card */}
@@ -287,14 +290,16 @@ export function AssignmentsManager({
                     </TableCell>
                     <TableCell className="text-right">
                       {a.isActive && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 text-destructive hover:bg-destructive/10"
-                          onClick={() => onDeactivateAssignment(a.id)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
+                        <PermissionGate permission="products.price_list.assign">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-destructive hover:bg-destructive/10"
+                            onClick={() => onDeactivateAssignment(a.id)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </PermissionGate>
                       )}
                     </TableCell>
                   </TableRow>

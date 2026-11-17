@@ -87,6 +87,11 @@
     "lookupsTaxes": "الضرائب النظامية",
     "lookupsTaxRates": "أسعار الضرائب",
     "products": "دليل المنتجات",
+    "sectionPriceLists": "قوائم الأسعار والتسعير",
+    "priceLists": "قوائم الأسعار",
+    "priceListAssignments": "تعيينات النطاق",
+    "priceListSimulator": "محاكي التسعير",
+    "priceListSettings": "إعدادات التسعير",
     "lookupsStores": "المتاجر ومنافذ البيع",
     "lookupsStoreApprovals": "اعتماد تعيينات المتاجر",
     "lookupsWarehouseServices": "خدمات المستودعات المركزية",
@@ -589,7 +594,8 @@
       "of": "من",
       "selectAll": "تحديد الكل",
       "deselectAll": "إلغاء تحديد الكل",
-      "resource": "المورد"
+      "resource": "المورد",
+      "superAdminLocked": "يمتلك المدير الأعلى 100% من صلاحيات النظام النشطة ولا يمكن تعديله من هنا."
     },
     "assignments": {
       "title": "تعيينات الأدوار",

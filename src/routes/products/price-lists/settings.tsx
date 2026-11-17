@@ -23,12 +23,21 @@ import {
   getPricingSettingsServerFn,
   updatePricingSettingsServerFn,
 } from '@/modules/pricing/api/pricing-settings.api'
+import { ScreenGuard, PermissionGate } from '@/modules/rbac/components/PermissionGate'
 
 export const Route = createFileRoute('/products/price-lists/settings')({
   component: PricingSettingsPage,
 })
 
 function PricingSettingsPage() {
+  return (
+    <ScreenGuard screenKey="products.price_lists.settings">
+      <PricingSettingsContent />
+    </ScreenGuard>
+  )
+}
+
+function PricingSettingsContent() {
   const { data: currentSettings, isLoading, refetch } = useQuery({
     queryKey: ['pricing-settings'],
     queryFn: () => getPricingSettingsServerFn(),
@@ -108,15 +117,17 @@ function PricingSettingsPage() {
             <Settings className="h-5 w-5 text-primary" />
             <h1 className="text-xl font-bold tracking-tight">Pricing Engine Configuration</h1>
           </div>
-          <Button
-            size="sm"
-            onClick={() => saveMutation.mutate()}
-            disabled={saveMutation.isPending || isLoading}
-            className="gap-1.5 h-8 text-xs"
-          >
-            <Save className="h-3.5 w-3.5" />
-            {saveMutation.isPending ? 'Saving...' : 'Save Settings'}
-          </Button>
+          <PermissionGate permission="products.pricing.settings.manage">
+            <Button
+              size="sm"
+              onClick={() => saveMutation.mutate()}
+              disabled={saveMutation.isPending || isLoading}
+              className="gap-1.5 h-8 text-xs"
+            >
+              <Save className="h-3.5 w-3.5" />
+              {saveMutation.isPending ? 'Saving...' : 'Save Settings'}
+            </Button>
+          </PermissionGate>
         </div>
         <p className="text-xs text-muted-foreground mt-0.5">
           Configure centralized fallback policies, cashier override rules, and POS synchronization.

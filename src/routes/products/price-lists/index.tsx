@@ -5,8 +5,11 @@
  */
 
 import React, { useEffect, useState } from 'react'
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { Layers, Sliders, Settings } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { PriceListDashboard } from '@/modules/pricing/components/PriceListDashboard'
+import { ScreenGuard, PermissionGate } from '@/modules/rbac/components/PermissionGate'
 import {
   listPriceListsServerFn,
   createPriceListServerFn,
@@ -20,6 +23,14 @@ export const Route = createFileRoute('/products/price-lists/')({
 })
 
 function PriceListsRouteComponent() {
+  return (
+    <ScreenGuard screenKey="products.price_lists">
+      <PriceListsPageContent />
+    </ScreenGuard>
+  )
+}
+
+function PriceListsPageContent() {
   const [companyId] = useState('1') // Active company
   const [priceLists, setPriceLists] = useState<PriceListDTO[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -70,7 +81,34 @@ function PriceListsRouteComponent() {
   }
 
   return (
-    <div className="p-6 max-w-7xl mx-auto">
+    <div className="p-6 max-w-7xl mx-auto space-y-4">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <PermissionGate permission="products.price_list.assignment.view">
+          <Link to="/products/price-lists/assignments">
+            <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+              <Layers className="h-3.5 w-3.5" />
+              Scope Assignments
+            </Button>
+          </Link>
+        </PermissionGate>
+        <PermissionGate permission="products.pricing.preview">
+          <Link to="/products/price-lists/preview">
+            <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+              <Sliders className="h-3.5 w-3.5" />
+              Pricing Simulator
+            </Button>
+          </Link>
+        </PermissionGate>
+        <PermissionGate permission="products.pricing.settings.view">
+          <Link to="/products/price-lists/settings">
+            <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+              <Settings className="h-3.5 w-3.5" />
+              Pricing Settings
+            </Button>
+          </Link>
+        </PermissionGate>
+      </div>
+
       <PriceListDashboard
         priceLists={priceLists}
         isLoading={isLoading}

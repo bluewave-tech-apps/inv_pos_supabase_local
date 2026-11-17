@@ -37,6 +37,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { PermissionGate } from '@/modules/rbac/components/PermissionGate'
 import type { PriceListVersionDTO, VersionStatus } from '../types/pricing.types'
 
 interface VersionManagerDrawerProps {
@@ -211,12 +212,14 @@ export function VersionManagerDrawer({
             Effective-dated versions for {priceListName}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button size="sm" onClick={() => setIsNewDraftOpen(true)} className="gap-1.5 h-8">
-            <Plus className="h-3.5 w-3.5" />
-            New Draft
-          </Button>
-        </div>
+        <PermissionGate permission="products.price_list.version.create">
+          <div className="flex items-center gap-2">
+            <Button size="sm" onClick={() => setIsNewDraftOpen(true)} className="gap-1.5 h-8">
+              <Plus className="h-3.5 w-3.5" />
+              New Draft
+            </Button>
+          </div>
+        </PermissionGate>
       </div>
 
       {/* Version List Cards */}
@@ -264,93 +267,105 @@ export function VersionManagerDrawer({
                 {/* Lifecycle Action Buttons */}
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t">
                   {/* Clone action (available on any version) */}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-7 text-xs gap-1"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setCloneSourceId(ver.id)
-                      setIsCloneOpen(true)
-                    }}
-                  >
-                    <Copy className="h-3 w-3" /> Clone
-                  </Button>
-
-                  {/* Draft Actions */}
-                  {isDraft && (
+                  <PermissionGate permission="products.price_list.version.clone">
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-7 text-xs gap-1 text-primary hover:text-primary"
+                      className="h-7 text-xs gap-1"
                       onClick={(e) => {
                         e.stopPropagation()
-                        setTargetVersionId(ver.id)
-                        setIsSubmitOpen(true)
+                        setCloneSourceId(ver.id)
+                        setIsCloneOpen(true)
                       }}
                     >
-                      <Send className="h-3 w-3" /> Submit
+                      <Copy className="h-3 w-3" /> Clone
                     </Button>
+                  </PermissionGate>
+
+                  {/* Draft Actions */}
+                  {isDraft && (
+                    <PermissionGate permission="products.price_list.version.submit">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 text-xs gap-1 text-primary hover:text-primary"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setTargetVersionId(ver.id)
+                          setIsSubmitOpen(true)
+                        }}
+                      >
+                        <Send className="h-3 w-3" /> Submit
+                      </Button>
+                    </PermissionGate>
                   )}
 
                   {/* Direct Publish for Draft or Approved */}
                   {(isDraft || isApproved) && (
-                    <Button
-                      variant="default"
-                      size="sm"
-                      className="h-7 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setTargetVersionId(ver.id)
-                        setIsPublishOpen(true)
-                      }}
-                    >
-                      <Lock className="h-3 w-3" /> Publish (Lock)
-                    </Button>
+                    <PermissionGate permission="products.price_list.version.publish">
+                      <Button
+                        variant="default"
+                        size="sm"
+                        className="h-7 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setTargetVersionId(ver.id)
+                          setIsPublishOpen(true)
+                        }}
+                      >
+                        <Lock className="h-3 w-3" /> Publish (Lock)
+                      </Button>
+                    </PermissionGate>
                   )}
 
                   {/* Pending Approval Actions */}
                   {isPending && (
                     <>
-                      <Button
-                        variant="default"
-                        size="sm"
-                        className="h-7 text-xs gap-1 bg-blue-600 hover:bg-blue-700"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          onApproveVersion(ver.id)
-                        }}
-                      >
-                        <CheckCircle className="h-3 w-3" /> Approve
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-7 text-xs gap-1 text-destructive hover:bg-destructive/10"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          setTargetVersionId(ver.id)
-                          setIsRejectOpen(true)
-                        }}
-                      >
-                        <XCircle className="h-3 w-3" /> Reject
-                      </Button>
+                      <PermissionGate permission="products.price_list.version.approve">
+                        <Button
+                          variant="default"
+                          size="sm"
+                          className="h-7 text-xs gap-1 bg-blue-600 hover:bg-blue-700"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onApproveVersion(ver.id)
+                          }}
+                        >
+                          <CheckCircle className="h-3 w-3" /> Approve
+                        </Button>
+                      </PermissionGate>
+                      <PermissionGate permission="products.price_list.version.reject">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 text-xs gap-1 text-destructive hover:bg-destructive/10"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setTargetVersionId(ver.id)
+                            setIsRejectOpen(true)
+                          }}
+                        >
+                          <XCircle className="h-3 w-3" /> Reject
+                        </Button>
+                      </PermissionGate>
                     </>
                   )}
 
                   {/* Published Version Actions */}
                   {isPublished && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 text-xs gap-1 text-slate-500 hover:text-slate-700 ml-auto"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onRetireVersion(ver.id)
-                      }}
-                    >
-                      <Archive className="h-3 w-3" /> Retire
-                    </Button>
+                    <PermissionGate permission="products.price_list.version.retire">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 text-xs gap-1 text-slate-500 hover:text-slate-700 ml-auto"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          onRetireVersion(ver.id)
+                        }}
+                      >
+                        <Archive className="h-3 w-3" /> Retire
+                      </Button>
+                    </PermissionGate>
                   )}
                 </div>
               </CardContent>

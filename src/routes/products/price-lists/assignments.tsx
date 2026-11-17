@@ -7,6 +7,7 @@
 import React, { useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { AssignmentsManager } from '@/modules/pricing/components/AssignmentsManager'
+import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { listPriceListsServerFn } from '@/modules/pricing/api/price-lists.api'
 import {
   listAssignmentsServerFn,
@@ -25,6 +26,14 @@ export const Route = createFileRoute('/products/price-lists/assignments')({
 })
 
 function PriceListAssignmentsRouteComponent() {
+  return (
+    <ScreenGuard screenKey="products.price_lists.assignments">
+      <PriceListAssignmentsContent />
+    </ScreenGuard>
+  )
+}
+
+function PriceListAssignmentsContent() {
   const [companyId] = useState('1')
   const [assignments, setAssignments] = useState<PriceListAssignmentDTO[]>([])
   const [priceLists, setPriceLists] = useState<PriceListDTO[]>([])

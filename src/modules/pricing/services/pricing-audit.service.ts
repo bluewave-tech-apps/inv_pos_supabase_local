@@ -5,7 +5,7 @@
  */
 
 import { prisma } from '@/lib/db/prisma'
-import type { VersionActionType, PriceListVersionHistoryDTO } from '../types/pricing.types'
+import type { VersionActionType, PriceListVersionHistoryDTO, PricingJsonValue } from '../types/pricing.types'
 
 export interface LogPriceVersionHistoryParams {
   priceListId: bigint | string
@@ -57,7 +57,7 @@ export class PricingAuditService {
         ? `${record.actorEmployee.firstName || ''} ${record.actorEmployee.lastName || ''}`.trim()
         : null,
       notes: record.notes,
-      diffPayload: record.diffPayload as Record<string, unknown> | null,
+      diffPayload: record.diffPayload as { [key: string]: PricingJsonValue } | null,
       createdAt: record.createdAt.toISOString(),
     }
   }
@@ -121,7 +121,7 @@ export class PricingAuditService {
         ? `${record.actorEmployee.firstName || ''} ${record.actorEmployee.lastName || ''}`.trim()
         : null,
       notes: record.notes,
-      diffPayload: record.diffPayload as Record<string, unknown> | null,
+      diffPayload: record.diffPayload as { [key: string]: PricingJsonValue } | null,
       createdAt: record.createdAt.toISOString(),
     }))
   }
@@ -157,7 +157,7 @@ export class PricingAuditService {
         ? `${record.actorEmployee.firstName || ''} ${record.actorEmployee.lastName || ''}`.trim()
         : null,
       notes: record.notes,
-      diffPayload: record.diffPayload as Record<string, unknown> | null,
+      diffPayload: record.diffPayload as { [key: string]: PricingJsonValue } | null,
       createdAt: record.createdAt.toISOString(),
     }))
   }

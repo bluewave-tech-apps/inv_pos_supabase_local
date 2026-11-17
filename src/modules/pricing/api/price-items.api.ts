@@ -25,18 +25,24 @@ export const listPriceItemsServerFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data }) => {
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    await requirePricingPermission('products.price_list.items.view')
     return await PriceListItemService.listPriceItems(data)
   })
 
 export const getPriceItemByIdServerFn = createServerFn({ method: 'GET' })
   .validator(z.object({ id: z.string().min(1) }))
   .handler(async ({ data }) => {
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    await requirePricingPermission('products.price_list.items.view')
     return await PriceListItemService.getPriceItemById(data.id)
   })
 
 export const createPriceItemServerFn = createServerFn({ method: 'POST' })
   .validator(CreatePriceItemRequestSchema)
   .handler(async ({ data }) => {
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    await requirePricingPermission('products.price_list.items.create')
     return await PriceListItemService.createPriceItem(data)
   })
 
@@ -48,12 +54,16 @@ export const updatePriceItemServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data }) => {
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    await requirePricingPermission('products.price_list.items.update')
     return await PriceListItemService.updatePriceItem(data.id, data.data)
   })
 
 export const deletePriceItemServerFn = createServerFn({ method: 'POST' })
   .validator(z.object({ id: z.string().min(1) }))
   .handler(async ({ data }) => {
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    await requirePricingPermission('products.price_list.items.delete')
     await PriceListItemService.deletePriceItem(data.id)
     return { success: true }
   })
@@ -66,12 +76,16 @@ export const setQuantityTiersServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data }) => {
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    await requirePricingPermission('products.price_list.tiers.manage')
     return await PriceQuantityTierService.setItemTiers(data.priceListItemId, data.tiers)
   })
 
 export const exportPriceListServerFn = createServerFn({ method: 'GET' })
   .validator(z.object({ versionId: z.string().min(1) }))
   .handler(async ({ data }) => {
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    await requirePricingPermission('products.price_list.items.export')
     const { PriceImportExportService } = await import('../services/price-import-export.service')
     return await PriceImportExportService.exportVersionItems(data.versionId)
   })
@@ -85,6 +99,8 @@ export const importPriceListDryRunServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data }) => {
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    await requirePricingPermission('products.price_list.items.import')
     const { PriceImportExportService } = await import('../services/price-import-export.service')
     return await PriceImportExportService.validateDryRun(data)
   })
@@ -98,6 +114,8 @@ export const commitPriceListImportServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data }) => {
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    await requirePricingPermission('products.price_list.items.import')
     const { PriceImportExportService } = await import('../services/price-import-export.service')
     return await PriceImportExportService.commitImport(data)
   })
@@ -112,6 +130,8 @@ export const generateCostBasedPriceSuggestionsServerFn = createServerFn({ method
     })
   )
   .handler(async ({ data }) => {
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    await requirePricingPermission('products.pricing.cost_suggestion.view')
     const { CostPriceAdvisorService } = await import('../services/cost-price-advisor.service')
     return await CostPriceAdvisorService.generateSuggestionsForVersion(data)
   })
@@ -133,8 +153,13 @@ export const applyCostBasedPriceSuggestionsServerFn = createServerFn({ method: '
     })
   )
   .handler(async ({ data }) => {
+    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    const auth = await requirePricingPermission('products.pricing.cost_suggestion.create')
     const { CostPriceAdvisorService } = await import('../services/cost-price-advisor.service')
-    return await CostPriceAdvisorService.applySuggestionsToDraftVersion(data)
+    return await CostPriceAdvisorService.applySuggestionsToDraftVersion({
+      ...data,
+      actorEmployeeId: auth.employeeId ?? undefined,
+    })
   })
 
 
