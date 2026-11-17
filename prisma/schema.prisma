@@ -260,6 +260,16 @@ model Company {
   refundPayments              RefundPayment[]
   refundAttachments           RefundAttachment[]
   appNotifications            AppNotification[]
+  customerTags                CustomerTag[]
+  customerContacts            CustomerContact[]
+  customerGroupHistory        CustomerGroupHistory[]
+  customerNotes               CustomerNote[]
+  customerDocuments           CustomerDocument[]
+  customerCreditLimitHistory  CustomerCreditLimitHistory[]
+  customerMergeHistory        CustomerMergeHistory[]
+  customerAuditLogs           CustomerAuditLog[]
+  customerExternalReferences  CustomerExternalReference[]
+  customerSetting             CustomerSetting?
 
   @@index([countryId])
   @@index([defaultCurrencyId])
@@ -1016,6 +1026,25 @@ model Employee {
   refundAttachmentsUploaded        RefundAttachment[]               @relation("RefundAttachmentUploadedBy")
   refundStatusChanges              RefundStatusHistory[]            @relation("RefundStatusChangedBy")
   appNotificationsReceived         AppNotification[]                @relation("AppNotificationRecipient")
+  customerGroupsCreated            CustomerGroup[]                  @relation("CustomerGroupCreatedBy")
+  customerGroupsUpdated            CustomerGroup[]                  @relation("CustomerGroupUpdatedBy")
+  customersApproved                Customer[]                       @relation("CustomerApprovedBy")
+  customersCreated                 Customer[]                       @relation("CustomerCreatedBy")
+  customersUpdated                 Customer[]                       @relation("CustomerUpdatedBy")
+  customerAddressesCreated         CustomerAddress[]                @relation("CustomerAddressCreatedBy")
+  customerAddressesUpdated         CustomerAddress[]                @relation("CustomerAddressUpdatedBy")
+  customerCreditProfilesApproved   CustomerCreditProfile[]          @relation("CreditProfileApprovedBy")
+  customerCreditProfilesUpdated    CustomerCreditProfile[]          @relation("CreditProfileUpdatedBy")
+  customerTagAssignmentsCreated    CustomerTagAssignment[]          @relation("CustomerTagAssignedBy")
+  customerGroupChanges             CustomerGroupHistory[]           @relation("CustomerGroupChangedBy")
+  customerNotesCreated             CustomerNote[]                   @relation("CustomerNoteCreatedBy")
+  customerNotesUpdated             CustomerNote[]                   @relation("CustomerNoteUpdatedBy")
+  customerDocumentsUploaded        CustomerDocument[]               @relation("CustomerDocumentUploadedBy")
+  creditLimitChangesRequested      CustomerCreditLimitHistory[]     @relation("CreditLimitRequestedBy")
+  creditLimitChangesApproved       CustomerCreditLimitHistory[]     @relation("CreditLimitApprovedBy")
+  customerMergesPerformed          CustomerMergeHistory[]           @relation("CustomerMergedBy")
+  customerAuditLogsActor           CustomerAuditLog[]               @relation("CustomerAuditActor")
+  customerSettingsUpdated          CustomerSetting[]                @relation("CustomerSettingUpdatedBy")
 
   @@index([status, primaryBranchId])
   @@map("employees")
@@ -3635,19 +3664,31 @@ model DocumentSequence {
 }
 
 model CustomerGroup {
-  id              BigInt   @id @default(autoincrement())
-  companyId       BigInt   @map("company_id")
-  code            String   @db.VarChar(50)
-  name            String   @db.VarChar(100)
-  discountPercent Decimal  @default(0.00) @map("discount_percent") @db.Decimal(5, 2)
-  priority        Int      @default(1)
-  isActive        Boolean  @default(true) @map("is_active")
-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                  BigInt   @id @default(autoincrement())
+  companyId           BigInt   @map("company_id")
+  code                String   @db.VarChar(50)
+  name                String   @db.VarChar(100)
+  description         String?  @db.Text
+  defaultPriceListId  BigInt?  @map("default_price_list_id")
+  discountPercent     Decimal  @default(0.00) @map("discount_percent") @db.Decimal(5, 2)
+  allowCreditSales    Boolean  @default(false) @map("allow_credit_sales")
+  defaultCreditLimit  Decimal  @default(0.0000) @map("default_credit_limit") @db.Decimal(18, 4)
+  priority            Int      @default(1)
+  isActive            Boolean  @default(true) @map("is_active")
+  createdByEmployeeId BigInt?  @map("created_by_employee_id")
+  updatedByEmployeeId BigInt?  @map("updated_by_employee_id")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  company   Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  customers Customer[]
-  promotionScopes PromotionScope[]
+  company             Company                @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  defaultPriceList    PriceList?             @relation("CustomerGroupDefaultPriceList", fields: [defaultPriceListId], references: [id], onDelete: SetNull)
+  createdByEmployee   Employee?              @relation("CustomerGroupCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  updatedByEmployee   Employee?              @relation("CustomerGroupUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+  customers           Customer[]
+  promotionScopes     PromotionScope[]
+  previousGroupHistory CustomerGroupHistory[] @relation("CustomerGroupHistoryPrev")
+  newGroupHistory      CustomerGroupHistory[] @relation("CustomerGroupHistoryNew")
+  defaultForSettings   CustomerSetting[]      @relation("CustomerSettingDefaultGroup")
 
   @@unique([companyId, code])
   @@index([companyId, isActive])
@@ -3655,44 +3696,83 @@ model CustomerGroup {
 }
 
 model Customer {
-  id               BigInt   @id @default(autoincrement())
-  companyId        BigInt   @map("company_id")
-  customerGroupId  BigInt?  @map("customer_group_id")
-  customerCode     String   @map("customer_code") @db.VarChar(50)
-  name             String   @db.VarChar(150)
-  taxId            String?  @map("tax_id") @db.VarChar(50)
-  phone            String?  @db.VarChar(30)
-  email            String?  @db.VarChar(150)
-  paymentTerms     String?  @map("payment_terms") @db.VarChar(100)
-  creditLimit      Decimal  @default(0.0000) @map("credit_limit") @db.Decimal(18, 4)
-  currentBalance   Decimal  @default(0.0000) @map("current_balance") @db.Decimal(18, 4)
-  allowCreditSales Boolean  @default(false) @map("allow_credit_sales")
-  isActive         Boolean  @default(true) @map("is_active")
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                   BigInt                 @id @default(autoincrement())
+  companyId            BigInt                 @map("company_id")
+  customerGroupId      BigInt?                @map("customer_group_id")
+  customerCode         String                 @map("customer_code") @db.VarChar(50)
+  customerType         CustomerType           @default(INDIVIDUAL) @map("customer_type")
+  name                 String                 @db.VarChar(150)
+  taxId                String?                @map("tax_id") @db.VarChar(50)
+  phone                String?                @db.VarChar(30)
+  normalizedPhone      String?                @map("normalized_phone") @db.VarChar(30)
+  email                String?                @db.VarChar(150)
+  normalizedEmail      String?                @map("normalized_email") @db.VarChar(150)
+  paymentTerms         String?                @map("payment_terms") @db.VarChar(100)
+  creditLimit          Decimal                @default(0.0000) @map("credit_limit") @db.Decimal(18, 4)
+  currentBalance       Decimal                @default(0.0000) @map("current_balance") @db.Decimal(18, 4)
+  allowCreditSales     Boolean                @default(false) @map("allow_credit_sales")
+  source               CustomerSource         @default(MANUAL)
+  status               CustomerStatus         @default(ACTIVE)
+  approvalStatus       CustomerApprovalStatus @default(NOT_REQUIRED) @map("approval_status")
+  approvedByEmployeeId BigInt?                @map("approved_by_employee_id")
+  approvedAt           DateTime?              @map("approved_at") @db.Timestamptz(6)
+  rejectionReason      String?                @map("rejection_reason") @db.Text
+  mergedIntoCustomerId BigInt?                @map("merged_into_customer_id")
+  isWalkin             Boolean                @default(false) @map("is_walkin")
+  notes                String?                @db.Text
+  isActive             Boolean                @default(true) @map("is_active")
+  createdByEmployeeId  BigInt?                @map("created_by_employee_id")
+  updatedByEmployeeId  BigInt?                @map("updated_by_employee_id")
+  deletedAt            DateTime?              @map("deleted_at") @db.Timestamptz(6)
+  createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  company             Company              @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  customerGroup       CustomerGroup?       @relation(fields: [customerGroupId], references: [id], onDelete: SetNull)
-  credits             CustomerCredit[]
-  salesOrders         SalesOrder[]
-  salesInvoices       SalesInvoice[]
-  salesReturns        SalesReturn[]
-  paymentTransactions PaymentTransaction[]
-  promotionScopes     PromotionScope[]
-  couponsAssigned     Coupon[]               @relation("CouponAssignedCustomer")
-  couponAssignments   CouponAssignment[]
-  couponReservations  CouponReservation[]
-  couponRedemptions   CouponRedemption[]
+  company               Company                      @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  customerGroup         CustomerGroup?               @relation(fields: [customerGroupId], references: [id], onDelete: SetNull)
+  approvedByEmployee    Employee?                    @relation("CustomerApprovedBy", fields: [approvedByEmployeeId], references: [id], onDelete: SetNull)
+  createdByEmployee     Employee?                    @relation("CustomerCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  updatedByEmployee     Employee?                    @relation("CustomerUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+  mergedIntoCustomer    Customer?                    @relation("CustomerMergeTarget", fields: [mergedIntoCustomerId], references: [id], onDelete: Restrict)
+  mergedSourceCustomers Customer[]                   @relation("CustomerMergeTarget")
+  individualDetails     CustomerIndividualDetail?
+  businessDetails       CustomerBusinessDetail?
+  contacts              CustomerContact[]
+  tagAssignments        CustomerTagAssignment[]
+  groupHistory          CustomerGroupHistory[]
+  notesEntries          CustomerNote[]
+  documents             CustomerDocument[]
+  creditLimitHistory    CustomerCreditLimitHistory[]
+  mergesAsSource        CustomerMergeHistory[]       @relation("MergeSourceCustomer")
+  mergesAsMaster        CustomerMergeHistory[]       @relation("MergeMasterCustomer")
+  auditLogs             CustomerAuditLog[]
+  externalReferences    CustomerExternalReference[]
+  walkinForSettings     CustomerSetting[]            @relation("CustomerSettingWalkin")
+  credits               CustomerCredit[]
+  salesOrders           SalesOrder[]
+  salesInvoices         SalesInvoice[]
+  salesReturns          SalesReturn[]
+  paymentTransactions   PaymentTransaction[]
+  promotionScopes       PromotionScope[]
+  couponsAssigned       Coupon[]                     @relation("CouponAssignedCustomer")
+  couponAssignments     CouponAssignment[]
+  couponReservations    CouponReservation[]
+  couponRedemptions     CouponRedemption[]
   promotionApplications PromotionApplication[]
-  promotionUsages     PromotionUsage[]
-  posSuspendedCarts   PosSuspendedCart[]
-  customerAddresses   CustomerAddress[]
-  creditProfile       CustomerCreditProfile?
-  creditHolds         CustomerCreditHold[]
-  refundRequests      RefundRequest[]
+  promotionUsages       PromotionUsage[]
+  posSuspendedCarts     PosSuspendedCart[]
+  customerAddresses     CustomerAddress[]
+  creditProfile         CustomerCreditProfile?
+  creditHolds           CustomerCreditHold[]
+  refundRequests        RefundRequest[]
 
   @@unique([companyId, customerCode])
+  @@unique([id, customerType])
   @@index([companyId, isActive])
+  @@index([companyId, status, approvalStatus])
+  @@index([companyId, normalizedPhone])
+  @@index([companyId, normalizedEmail])
+  @@index([companyId, taxId])
+  @@index([companyId, customerGroupId])
   @@index([phone])
   @@index([email])
   @@map("customers")
@@ -4807,6 +4887,7 @@ model PriceList {
   promotionConditions PromotionCondition[]
   promotionScopes     PromotionScope[]
   posTerminals        PosTerminal[]
+  customerGroupsDefault CustomerGroup[]         @relation("CustomerGroupDefaultPriceList")
 
   @@unique([companyId, code], map: "uq_price_lists_company_code")
   @@index([companyId, status])
@@ -6345,6 +6426,7 @@ model SalesChannel {
   salesPolicies        SalesPolicy[]
   refundPolicyRules    RefundPolicyRule[]
   refundRequests       RefundRequest[]
+  customerExternalRefs CustomerExternalReference[]
 
   @@unique([companyId, code])
   @@unique([id, companyId])
@@ -6696,24 +6778,31 @@ model SalesChannelAuditLog {
 }
 
 model CustomerAddress {
-  id                BigInt   @id @default(autoincrement())
-  companyId         BigInt   @map("company_id")
-  customerId        BigInt   @map("customer_id")
-  addressId         BigInt   @map("address_id")
-  addressTypeId     Int      @map("address_type_id") @db.SmallInt
-  label             String?  @db.VarChar(80)
-  recipientName     String?  @map("recipient_name") @db.VarChar(120)
-  recipientPhone    String?  @map("recipient_phone") @db.VarChar(30)
-  isDefaultShipping Boolean  @default(false) @map("is_default_shipping")
-  isDefaultBilling  Boolean  @default(false) @map("is_default_billing")
-  isActive          Boolean  @default(true) @map("is_active")
-  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                   BigInt    @id @default(autoincrement())
+  companyId            BigInt    @map("company_id")
+  customerId           BigInt    @map("customer_id")
+  addressId            BigInt    @map("address_id")
+  addressTypeId        Int       @map("address_type_id") @db.SmallInt
+  label                String?   @db.VarChar(80)
+  recipientName        String?   @map("recipient_name") @db.VarChar(120)
+  recipientPhone       String?   @map("recipient_phone") @db.VarChar(30)
+  landmark             String?   @db.VarChar(150)
+  deliveryInstructions String?   @map("delivery_instructions") @db.Text
+  isDefaultShipping    Boolean   @default(false) @map("is_default_shipping")
+  isDefaultBilling     Boolean   @default(false) @map("is_default_billing")
+  isActive             Boolean   @default(true) @map("is_active")
+  createdByEmployeeId  BigInt?   @map("created_by_employee_id")
+  updatedByEmployeeId  BigInt?   @map("updated_by_employee_id")
+  deletedAt            DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  company     Company     @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  customer    Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  address     Address     @relation(fields: [addressId], references: [id], onDelete: Restrict)
-  addressType AddressType @relation(fields: [addressTypeId], references: [id], onDelete: Restrict)
+  company           Company     @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  customer          Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  address           Address     @relation(fields: [addressId], references: [id], onDelete: Restrict)
+  addressType       AddressType @relation(fields: [addressTypeId], references: [id], onDelete: Restrict)
+  createdByEmployee Employee?   @relation("CustomerAddressCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  updatedByEmployee Employee?   @relation("CustomerAddressUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
 
   @@unique([customerId, addressId])
   @@index([companyId, customerId, isActive])
@@ -6778,26 +6867,38 @@ model SalesPolicy {
 }
 
 model CustomerCreditProfile {
-  id                     BigInt    @id @default(autoincrement())
-  companyId              BigInt    @map("company_id")
-  customerId             BigInt    @unique @map("customer_id")
-  creditLimit            Decimal   @default(0.0000) @map("credit_limit") @db.Decimal(18, 4)
-  paymentTermsDays       Int       @default(30) @map("payment_terms_days")
-  gracePeriodDays        Int       @default(5) @map("grace_period_days")
-  maxOverdueDaysAllowed  Int       @default(15) @map("max_overdue_days_allowed")
-  isCreditHold           Boolean   @default(false) @map("is_credit_hold")
-  creditHoldReason       String?   @map("credit_hold_reason") @db.Text
-  holdPlacedAt           DateTime? @map("hold_placed_at") @db.Timestamptz(6)
-  holdPlacedByEmployeeId BigInt?   @map("hold_placed_by_employee_id")
-  currencyId             Int       @map("currency_id") @db.SmallInt
-  notes                  String?   @db.Text
-  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt              DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                     BigInt                 @id @default(autoincrement())
+  companyId              BigInt                 @map("company_id")
+  customerId             BigInt                 @unique @map("customer_id")
+  allowCreditSales       Boolean                @default(false) @map("allow_credit_sales")
+  creditLimit            Decimal                @default(0.0000) @map("credit_limit") @db.Decimal(18, 4)
+  paymentTerms           String?                @map("payment_terms") @db.VarChar(100)
+  paymentTermsDays       Int                    @default(30) @map("payment_terms_days")
+  gracePeriodDays        Int                    @default(5) @map("grace_period_days")
+  maxOverdueDaysAllowed  Int                    @default(15) @map("max_overdue_days_allowed")
+  effectiveFrom          DateTime?              @map("effective_from") @db.Timestamptz(6)
+  effectiveTo            DateTime?              @map("effective_to") @db.Timestamptz(6)
+  approvalStatus         CustomerApprovalStatus @default(NOT_REQUIRED) @map("approval_status")
+  pendingCreditLimit     Decimal?               @map("pending_credit_limit") @db.Decimal(18, 4)
+  approvedByEmployeeId   BigInt?                @map("approved_by_employee_id")
+  approvedAt             DateTime?              @map("approved_at") @db.Timestamptz(6)
+  updatedByEmployeeId    BigInt?                @map("updated_by_employee_id")
+  isCreditHold           Boolean                @default(false) @map("is_credit_hold")
+  creditHoldReason       String?                @map("credit_hold_reason") @db.Text
+  holdPlacedAt           DateTime?              @map("hold_placed_at") @db.Timestamptz(6)
+  holdPlacedByEmployeeId BigInt?                @map("hold_placed_by_employee_id")
+  currencyId             Int                    @map("currency_id") @db.SmallInt
+  notes                  String?                @db.Text
+  createdAt              DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  company              Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  customer             Customer  @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  currency             Currency  @relation(fields: [currencyId], references: [id], onDelete: Restrict)
-  holdPlacedByEmployee Employee? @relation("CreditHoldPlacedBy", fields: [holdPlacedByEmployeeId], references: [id], onDelete: SetNull)
+  company              Company                      @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  customer             Customer                     @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  currency             Currency                     @relation(fields: [currencyId], references: [id], onDelete: Restrict)
+  holdPlacedByEmployee Employee?                    @relation("CreditHoldPlacedBy", fields: [holdPlacedByEmployeeId], references: [id], onDelete: SetNull)
+  approvedByEmployee   Employee?                    @relation("CreditProfileApprovedBy", fields: [approvedByEmployeeId], references: [id], onDelete: SetNull)
+  updatedByEmployee    Employee?                    @relation("CreditProfileUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+  limitHistory         CustomerCreditLimitHistory[]
 
   @@index([companyId, customerId, isCreditHold])
   @@map("customer_credit_profiles")
@@ -7495,4 +7596,310 @@ model AppNotification {
   @@index([recipientEmployeeId, isRead, createdAt(sort: Desc)])
   @@index([companyId, branchId, createdAt(sort: Desc)])
   @@map("app_notifications")
+}
+
+
+// =============================================================================
+// FEATURE 018: CUSTOMER MANAGEMENT MODULE
+// =============================================================================
+
+enum CustomerType {
+  INDIVIDUAL
+  BUSINESS
+}
+
+enum CustomerStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+  MERGED
+}
+
+enum CustomerApprovalStatus {
+  NOT_REQUIRED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum CustomerSource {
+  MANUAL
+  POS
+  ONLINE
+  PHONE
+  IMPORT
+  API
+}
+
+enum DuplicateCheckPolicy {
+  DISABLED
+  WARNING
+  BLOCK
+}
+
+model CustomerIndividualDetail {
+  customerId   BigInt       @id @map("customer_id")
+  customerType CustomerType @default(INDIVIDUAL) @map("customer_type")
+  firstName    String       @map("first_name") @db.VarChar(100)
+  lastName     String       @map("last_name") @db.VarChar(100)
+  dateOfBirth  DateTime?    @map("date_of_birth") @db.Date
+  nationalId   String?      @map("national_id") @db.VarChar(60)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  customer Customer @relation(fields: [customerId, customerType], references: [id, customerType], onDelete: Cascade)
+
+  @@unique([customerId, customerType])
+  @@map("customer_individual_details")
+}
+
+model CustomerBusinessDetail {
+  customerId                     BigInt       @id @map("customer_id")
+  customerType                   CustomerType @default(BUSINESS) @map("customer_type")
+  legalName                      String       @map("legal_name") @db.VarChar(200)
+  tradeName                      String?      @map("trade_name") @db.VarChar(200)
+  commercialRegistrationNumber   String?      @map("commercial_registration_number") @db.VarChar(100)
+  businessType                   String?      @map("business_type") @db.VarChar(80)
+  website                        String?      @db.VarChar(255)
+  createdAt                      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  customer Customer @relation(fields: [customerId, customerType], references: [id, customerType], onDelete: Cascade)
+
+  @@unique([customerId, customerType])
+  @@index([commercialRegistrationNumber])
+  @@map("customer_business_details")
+}
+
+model CustomerContact {
+  id          BigInt   @id @default(autoincrement())
+  companyId   BigInt   @map("company_id")
+  customerId  BigInt   @map("customer_id")
+  contactName String   @map("contact_name") @db.VarChar(150)
+  jobTitle    String?  @map("job_title") @db.VarChar(100)
+  phone       String?  @db.VarChar(30)
+  email       String?  @db.VarChar(150)
+  isPrimary   Boolean  @default(false) @map("is_primary")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, customerId, isActive])
+  @@map("customer_contacts")
+}
+
+model CustomerTag {
+  id        BigInt   @id @default(autoincrement())
+  companyId BigInt   @map("company_id")
+  tagCode   String   @map("tag_code") @db.VarChar(50)
+  name      String   @db.VarChar(100)
+  color     String?  @db.VarChar(20)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company     Company                 @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  assignments CustomerTagAssignment[]
+
+  @@unique([companyId, tagCode])
+  @@index([companyId, isActive])
+  @@map("customer_tags")
+}
+
+model CustomerTagAssignment {
+  customerId           BigInt   @map("customer_id")
+  tagId                BigInt   @map("tag_id")
+  assignedAt           DateTime @default(now()) @map("assigned_at") @db.Timestamptz(6)
+  assignedByEmployeeId BigInt?  @map("assigned_by_employee_id")
+
+  customer           Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  tag                CustomerTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  assignedByEmployee Employee?   @relation("CustomerTagAssignedBy", fields: [assignedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@id([customerId, tagId])
+  @@index([tagId])
+  @@map("customer_tag_assignments")
+}
+
+model CustomerGroupHistory {
+  id                  BigInt   @id @default(autoincrement())
+  companyId           BigInt   @map("company_id")
+  customerId          BigInt   @map("customer_id")
+  previousGroupId     BigInt?  @map("previous_group_id")
+  newGroupId          BigInt?  @map("new_group_id")
+  changedByEmployeeId BigInt?  @map("changed_by_employee_id")
+  reason              String?  @db.Text
+  changedAt           DateTime @default(now()) @map("changed_at") @db.Timestamptz(6)
+
+  company           Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  customer          Customer       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  previousGroup     CustomerGroup? @relation("CustomerGroupHistoryPrev", fields: [previousGroupId], references: [id], onDelete: SetNull)
+  newGroup          CustomerGroup? @relation("CustomerGroupHistoryNew", fields: [newGroupId], references: [id], onDelete: SetNull)
+  changedByEmployee Employee?      @relation("CustomerGroupChangedBy", fields: [changedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, customerId, changedAt(sort: Desc)])
+  @@map("customer_group_history")
+}
+
+model CustomerNote {
+  id                  BigInt    @id @default(autoincrement())
+  companyId           BigInt    @map("company_id")
+  customerId          BigInt    @map("customer_id")
+  title               String?   @db.VarChar(150)
+  content             String    @db.Text
+  isPinned            Boolean   @default(false) @map("is_pinned")
+  createdByEmployeeId BigInt    @map("created_by_employee_id")
+  updatedByEmployeeId BigInt?   @map("updated_by_employee_id")
+  deletedAt           DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  customer          Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdByEmployee Employee  @relation("CustomerNoteCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: Restrict)
+  updatedByEmployee Employee? @relation("CustomerNoteUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, customerId, createdAt(sort: Desc)])
+  @@map("customer_notes")
+}
+
+model CustomerDocument {
+  id                   BigInt    @id @default(autoincrement())
+  companyId            BigInt    @map("company_id")
+  customerId           BigInt    @map("customer_id")
+  documentType         String    @map("document_type") @db.VarChar(60)
+  documentNumber       String?   @map("document_number") @db.VarChar(100)
+  storageBucket        String    @default("customer-documents") @map("storage_bucket") @db.VarChar(80)
+  fileKey              String    @map("file_key") @db.VarChar(400)
+  fileName             String    @map("file_name") @db.VarChar(255)
+  mimeType             String    @map("mime_type") @db.VarChar(120)
+  fileSizeBytes        Int       @map("file_size_bytes")
+  expiresAt            DateTime? @map("expires_at") @db.Date
+  notes                String?   @db.Text
+  uploadedByEmployeeId BigInt    @map("uploaded_by_employee_id")
+  deletedAt            DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company            Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  customer           Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  uploadedByEmployee Employee @relation("CustomerDocumentUploadedBy", fields: [uploadedByEmployeeId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, customerId, createdAt(sort: Desc)])
+  @@map("customer_documents")
+}
+
+model CustomerCreditLimitHistory {
+  id                    BigInt   @id @default(autoincrement())
+  companyId             BigInt   @map("company_id")
+  customerId            BigInt   @map("customer_id")
+  creditProfileId       BigInt   @map("credit_profile_id")
+  action                String   @db.VarChar(40)
+  previousLimit         Decimal  @map("previous_limit") @db.Decimal(18, 4)
+  newLimit              Decimal  @map("new_limit") @db.Decimal(18, 4)
+  requestedByEmployeeId BigInt?  @map("requested_by_employee_id")
+  approvedByEmployeeId  BigInt?  @map("approved_by_employee_id")
+  reason                String?  @db.Text
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company             Company               @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  customer            Customer              @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  creditProfile       CustomerCreditProfile @relation(fields: [creditProfileId], references: [id], onDelete: Restrict)
+  requestedByEmployee Employee?             @relation("CreditLimitRequestedBy", fields: [requestedByEmployeeId], references: [id], onDelete: SetNull)
+  approvedByEmployee  Employee?             @relation("CreditLimitApprovedBy", fields: [approvedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, customerId, createdAt(sort: Desc)])
+  @@map("customer_credit_limit_history")
+}
+
+model CustomerMergeHistory {
+  id                 BigInt   @id @default(autoincrement())
+  companyId          BigInt   @map("company_id")
+  sourceCustomerId   BigInt   @map("source_customer_id")
+  masterCustomerId   BigInt   @map("master_customer_id")
+  mergedByEmployeeId BigInt   @map("merged_by_employee_id")
+  reason             String   @db.Text
+  snapshot           Json
+  mergedAt           DateTime @default(now()) @map("merged_at") @db.Timestamptz(6)
+
+  company          Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  sourceCustomer   Customer @relation("MergeSourceCustomer", fields: [sourceCustomerId], references: [id], onDelete: Restrict)
+  masterCustomer   Customer @relation("MergeMasterCustomer", fields: [masterCustomerId], references: [id], onDelete: Restrict)
+  mergedByEmployee Employee @relation("CustomerMergedBy", fields: [mergedByEmployeeId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, masterCustomerId, mergedAt(sort: Desc)])
+  @@index([companyId, sourceCustomerId])
+  @@map("customer_merge_history")
+}
+
+model CustomerAuditLog {
+  id              BigInt   @id @default(autoincrement())
+  companyId       BigInt   @map("company_id")
+  customerId      BigInt?  @map("customer_id")
+  entityType      String   @map("entity_type") @db.VarChar(60)
+  entityId        String   @map("entity_id") @db.VarChar(100)
+  action          String   @db.VarChar(60)
+  actorEmployeeId BigInt?  @map("actor_employee_id")
+  oldValues       Json?    @map("old_values") @db.JsonB
+  newValues       Json?    @map("new_values") @db.JsonB
+  reason          String?  @db.Text
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company       Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  customer      Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  actorEmployee Employee? @relation("CustomerAuditActor", fields: [actorEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, customerId, createdAt(sort: Desc)])
+  @@index([companyId, entityType, createdAt(sort: Desc)])
+  @@map("customer_audit_logs")
+}
+
+model CustomerExternalReference {
+  id                 BigInt   @id @default(autoincrement())
+  companyId          BigInt   @map("company_id")
+  customerId         BigInt   @map("customer_id")
+  salesChannelId     String   @map("sales_channel_id") @db.Uuid
+  externalCustomerId String   @map("external_customer_id") @db.VarChar(150)
+  metadata           Json?    @db.JsonB
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company      Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  customer     Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  salesChannel SalesChannel @relation(fields: [salesChannelId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, salesChannelId, externalCustomerId])
+  @@index([customerId])
+  @@map("customer_external_references")
+}
+
+model CustomerSetting {
+  id                         BigInt               @id @default(autoincrement())
+  companyId                  BigInt               @unique @map("company_id")
+  approvalRequired           Boolean              @default(false) @map("approval_required")
+  phoneRequired              Boolean              @default(false) @map("phone_required")
+  emailRequired              Boolean              @default(false) @map("email_required")
+  groupRequired              Boolean              @default(false) @map("group_required")
+  duplicatePhoneCheck        DuplicateCheckPolicy @default(WARNING) @map("duplicate_phone_check")
+  duplicateEmailCheck        DuplicateCheckPolicy @default(WARNING) @map("duplicate_email_check")
+  duplicateTaxNumberCheck    DuplicateCheckPolicy @default(BLOCK) @map("duplicate_tax_number_check")
+  allowDuplicateOverride     Boolean              @default(true) @map("allow_duplicate_override")
+  autoCodeEnabled            Boolean              @default(true) @map("auto_code_enabled")
+  creditEnabled              Boolean              @default(true) @map("credit_enabled")
+  creditApprovalRequired     Boolean              @default(false) @map("credit_approval_required")
+  addressRequiredForDelivery Boolean              @default(true) @map("address_required_for_delivery")
+  defaultGroupId             BigInt?              @map("default_group_id")
+  walkinCustomerId           BigInt?              @map("walkin_customer_id")
+  updatedByEmployeeId        BigInt?              @map("updated_by_employee_id")
+  createdAt                  DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                  DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  defaultGroup      CustomerGroup? @relation("CustomerSettingDefaultGroup", fields: [defaultGroupId], references: [id], onDelete: SetNull)
+  walkinCustomer    Customer?      @relation("CustomerSettingWalkin", fields: [walkinCustomerId], references: [id], onDelete: Restrict)
+  updatedByEmployee Employee?      @relation("CustomerSettingUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@map("customer_settings")
 }

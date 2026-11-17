@@ -191,12 +191,22 @@ export const listCustomersServerFn = createServerFn({ method: 'GET' })
         requireAssignedToTerminal: false,
       });
     }
-    return await customerService.listCustomers({
-      companyId: data?.companyId || ctx.companyId.toString(),
-      search: data?.search,
-      onlyActive: data?.onlyActive,
-      limit: data?.limit,
-    });
+    const { customerService: unifiedCustomerService } = await import(
+      '@/modules/customers/services/customer.service'
+    );
+    const items = await unifiedCustomerService.searchCustomersForPos(
+      data?.companyId || ctx.companyId.toString(),
+      {
+        q: data?.search,
+        limit: Math.min(data?.limit ?? 20, 50),
+      }
+    );
+    return items.map((c) => ({
+      ...c,
+      code: c.customerCode,
+      name: c.displayName,
+      availableCreditBalance: c.availableStoreCredit,
+    }));
   });
 
 export const createCustomerServerFn = createServerFn({ method: 'POST' })
@@ -213,7 +223,34 @@ export const createCustomerServerFn = createServerFn({ method: 'POST' })
         requireAssignedToTerminal: false,
       });
     }
-    return await customerService.createCustomer(data, ctx.companyId.toString());
+    const { customerService: unifiedCustomerService } = await import(
+      '@/modules/customers/services/customer.service'
+    );
+    const nameParts = data.name.trim().split(/\s+/);
+    const created = await unifiedCustomerService.createCustomer(
+      ctx.companyId,
+      {
+        customerType: 'INDIVIDUAL',
+        displayName: data.name.trim(),
+        customerCode: data.code?.trim() || undefined,
+        customerGroupId: data.customerGroupId ?? null,
+        phone: data.phone ?? null,
+        email: data.email ?? null,
+        taxNumber: data.taxId ?? null,
+        source: 'POS',
+        individualDetails: {
+          firstName: nameParts[0] || data.name.trim(),
+          lastName: nameParts.slice(1).join(' ') || '-',
+        },
+      },
+      ctx.employeeId
+    );
+    return {
+      ...created,
+      code: created.customerCode,
+      name: created.displayName,
+      availableCreditBalance: created.availableStoreCredit,
+    };
   });
 
 export const resolvePOSProductPriceServerFn = createServerFn({ method: 'POST' })

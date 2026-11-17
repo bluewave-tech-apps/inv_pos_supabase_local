@@ -81,6 +81,8 @@ export interface PromotionEvaluationContext {
   salesChannelCode?: string | null
   customerId?: string | null
   customerGroupId?: string | null
+  customerTagIds?: string[]
+  customerTagCodes?: string[]
   priceListId?: string | null
   evaluatedAt?: string | Date
   lines: PromotionCartLineInput[]

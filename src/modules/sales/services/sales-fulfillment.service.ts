@@ -386,6 +386,42 @@ export class SalesFulfillmentService {
       const seqCount = (await tx.salesFulfillment.count({ where: { salesOrderId } })) + 1;
       const fulfillmentNumber = `FUL-${order.orderNumber}-${String(seqCount).padStart(2, '0')}`;
 
+      // Resolve immutable shipping address & recipient snapshot at fulfillment creation
+      let resolvedShippingAddressId: bigint | null = order.shippingAddressId ?? null;
+      let resolvedRecipientName: string | null = validated.deliveryContactName ?? null;
+      let resolvedRecipientPhone: string | null = validated.deliveryPhone ?? null;
+
+      if (validated.shippingAddressId) {
+        const custAddr = await tx.customerAddress.findFirst({
+          where: {
+            OR: [
+              { id: BigInt(validated.shippingAddressId) },
+              { addressId: BigInt(validated.shippingAddressId) },
+            ],
+            customerId: order.customerId,
+            companyId: order.companyId,
+            isActive: true,
+            deletedAt: null,
+          },
+        });
+        if (custAddr) {
+          resolvedShippingAddressId = custAddr.addressId;
+          resolvedRecipientName = resolvedRecipientName ?? custAddr.recipientName ?? null;
+          resolvedRecipientPhone = resolvedRecipientPhone ?? custAddr.recipientPhone ?? null;
+        } else {
+          resolvedShippingAddressId = BigInt(validated.shippingAddressId);
+        }
+      }
+
+      if (!resolvedRecipientName || !resolvedRecipientPhone) {
+        const cust = await tx.customer.findUnique({
+          where: { id: order.customerId },
+          select: { name: true, phone: true },
+        });
+        resolvedRecipientName = resolvedRecipientName ?? cust?.name ?? null;
+        resolvedRecipientPhone = resolvedRecipientPhone ?? cust?.phone ?? null;
+      }
+
       const fulfillment = await tx.salesFulfillment.create({
         data: {
           companyId: order.companyId,
@@ -396,9 +432,9 @@ export class SalesFulfillmentService {
           status: 'PENDING',
           carrierCode: validated.carrierCode ?? null,
           trackingNumber: validated.trackingNumber ?? null,
-          deliveryContactName: validated.deliveryContactName ?? null,
-          deliveryPhone: validated.deliveryPhone ?? null,
-          shippingAddressId: validated.shippingAddressId ? BigInt(validated.shippingAddressId) : null,
+          deliveryContactName: resolvedRecipientName,
+          deliveryPhone: resolvedRecipientPhone,
+          shippingAddressId: resolvedShippingAddressId,
           notes: validated.notes ?? null,
           lines: {
             create: linesToCreate,
@@ -742,6 +778,72 @@ export class SalesFulfillmentService {
           quantity: formatDecimal4(b.allocatedQuantity.toString()),
         })),
       })),
+    };
+  }
+
+  /**
+   * Data-minimized projection for Delivery Drivers (T043):
+   * Exposes ONLY recipient name, phone, and shipping address snapshot for the assigned fulfillment.
+   * Zero customer directory, credit limit, tax ID, notes, or document fields.
+   */
+  async getDeliveryDriverFulfillmentProjection(
+    companyId: string | bigint,
+    fulfillmentId: string | bigint
+  ) {
+    const f = await prisma.salesFulfillment.findFirst({
+      where: {
+        id: BigInt(String(fulfillmentId)),
+        companyId: BigInt(String(companyId)),
+      },
+      select: {
+        id: true,
+        fulfillmentNumber: true,
+        status: true,
+        carrierCode: true,
+        trackingNumber: true,
+        deliveryContactName: true,
+        deliveryPhone: true,
+        shippingAddress: {
+          select: {
+            cityName: true,
+            district: true,
+            street: true,
+            buildingNumber: true,
+            floorNumber: true,
+            apartmentNumber: true,
+            postalCode: true,
+            latitude: true,
+            longitude: true,
+          },
+        },
+      },
+    });
+
+    if (!f) {
+      throw new Error(`Fulfillment #${fulfillmentId} not found.`);
+    }
+
+    return {
+      fulfillmentId: f.id.toString(),
+      fulfillmentNumber: f.fulfillmentNumber,
+      status: f.status,
+      carrierCode: f.carrierCode,
+      trackingNumber: f.trackingNumber,
+      recipientName: f.deliveryContactName,
+      recipientPhone: f.deliveryPhone,
+      shippingAddress: f.shippingAddress
+        ? {
+            cityName: f.shippingAddress.cityName,
+            district: f.shippingAddress.district,
+            street: f.shippingAddress.street,
+            buildingNumber: f.shippingAddress.buildingNumber,
+            floorNumber: f.shippingAddress.floorNumber,
+            apartmentNumber: f.shippingAddress.apartmentNumber,
+            postalCode: f.shippingAddress.postalCode,
+            latitude: f.shippingAddress.latitude ? Number(f.shippingAddress.latitude) : null,
+            longitude: f.shippingAddress.longitude ? Number(f.shippingAddress.longitude) : null,
+          }
+        : null,
     };
   }
 }

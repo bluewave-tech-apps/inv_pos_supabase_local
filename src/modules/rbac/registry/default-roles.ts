@@ -1318,5 +1318,56 @@ export const DEFAULT_ROLES: DefaultRoleDefinition[] = [
       'refunds.reports.view',
     ],
   },
+  // =========================================================================
+  // CUSTOMER MANAGEMENT ROLES (Feature 018)
+  // =========================================================================
+  {
+    key: 'credit_manager',
+    name: 'Credit Manager',
+    description: 'Governs customer credit profiles, credit approvals, holds, and AR risk',
+    roleType: 'BUSINESS',
+    isSystemProtected: false,
+    defaultPermissionKeys: [
+      'customers.customer.view', 'customers.view', 'customers.groups.view', 'customers.tags.view',
+      'customers.credit.view', 'customers.credit.update', 'customers.credit.approve',
+      'customers.credit.hold', 'customers.credit.release',
+      'customers.notes.view', 'customers.notes.manage', 'customers.documents.view',
+      'customers.history.view', 'customers.reports.view',
+    ],
+  },
+  {
+    key: 'customer_service',
+    name: 'Customer Service Representative',
+    description: 'Handles customer onboarding, profiles, addresses, contacts, notes, and documents',
+    roleType: 'BUSINESS',
+    isSystemProtected: false,
+    defaultPermissionKeys: [
+      'customers.customer.view', 'customers.customer.manage',
+      'customers.view', 'customers.create', 'customers.update', 'customers.activate', 'customers.deactivate',
+      'customers.groups.view', 'customers.groups.assign', 'customers.tags.view', 'customers.tags.manage',
+      'customers.addresses.view', 'customers.addresses.manage', 'customers.contacts.view', 'customers.contacts.manage',
+      'customers.notes.view', 'customers.notes.manage', 'customers.documents.view', 'customers.documents.manage',
+      'customers.history.view',
+    ],
+  },
+  {
+    key: 'delivery_manager',
+    name: 'Delivery Manager',
+    description: 'Oversees customer shipping addresses, recipient contacts, and dispatch coordination',
+    roleType: 'BUSINESS',
+    isSystemProtected: false,
+    defaultPermissionKeys: [
+      'customers.view', 'customers.addresses.view', 'customers.addresses.manage',
+      'customers.contacts.view', 'customers.history.view',
+    ],
+  },
+  {
+    key: 'delivery_driver',
+    name: 'Delivery Driver',
+    description: 'Receives assigned delivery recipient and shipping snapshot only (no customer directory)',
+    roleType: 'BUSINESS',
+    isSystemProtected: false,
+    defaultPermissionKeys: [],
+  },
 ]
 

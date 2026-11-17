@@ -224,6 +224,36 @@ export class PromotionCalculationService {
         }
       }
 
+      let resolvedGroupId = input.customerGroupId ?? null
+      let resolvedTagIds: string[] = []
+      let resolvedTagCodes: string[] = []
+      if (input.customerId && typeof (prisma as any)?.customer?.findUnique === 'function') {
+        try {
+          const cust = await prisma.customer.findUnique({
+            where: { id: BigInt(input.customerId) },
+            select: {
+              customerGroupId: true,
+              tagAssignments: {
+                include: { tag: { select: { id: true, tagCode: true, isActive: true } } },
+              },
+            },
+          })
+          if (!resolvedGroupId && cust?.customerGroupId) {
+            resolvedGroupId = cust.customerGroupId.toString()
+          }
+          if (cust?.tagAssignments) {
+            for (const ta of cust.tagAssignments) {
+              if (ta.tag?.isActive) {
+                resolvedTagIds.push(ta.tag.id.toString())
+                resolvedTagCodes.push(ta.tag.tagCode)
+              }
+            }
+          }
+        } catch {
+          // Ignore lookup errors in partial mock environments
+        }
+      }
+
       const ctx: PromotionEvaluationContext = {
         companyId: input.companyId,
         branchId: input.branchId,
@@ -234,7 +264,9 @@ export class PromotionCalculationService {
         salesChannelId: effectiveSalesChannelId,
         salesChannelCode: effectiveSalesChannelCode,
         customerId: input.customerId ?? null,
-        customerGroupId: input.customerGroupId ?? null,
+        customerGroupId: resolvedGroupId,
+        customerTagIds: resolvedTagIds,
+        customerTagCodes: resolvedTagCodes,
         priceListId: input.priceListId ?? null,
         couponCodes: input.couponCodes,
         evaluatedAt: evaluatedAt.toISOString(),

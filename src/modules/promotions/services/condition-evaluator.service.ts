@@ -257,6 +257,23 @@ export class ConditionEvaluatorService {
           cond.jsonValues
         )
         break
+      case 'CUSTOMER_TAG': {
+        const expectedValues = Array.isArray(cond.jsonValues)
+          ? cond.jsonValues.map(String)
+          : cond.entityId != null
+            ? [String(cond.entityId)]
+            : cond.stringValue != null
+              ? [String(cond.stringValue)]
+              : []
+        const actualTags = new Set([
+          ...(ctx.customerTagIds ?? []).map(String),
+          ...(ctx.customerTagCodes ?? []).map((c) => c.toUpperCase()),
+        ])
+        const anyHit = expectedValues.some((v) => actualTags.has(v) || actualTags.has(v.toUpperCase()))
+        rawMatched =
+          cond.operator === 'NOT_IN' || cond.operator === 'NOT_EQUALS' ? !anyHit : anyHit
+        break
+      }
       case 'BRANCH':
         rawMatched = compareScalar(
           ctx.branchId,

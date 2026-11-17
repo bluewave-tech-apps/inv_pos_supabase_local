@@ -63,6 +63,9 @@ describe('US10: Enterprise Transactions Dashboard, Audit Trails & Reversals', ()
         creditLimit: '50000.0000',
         currentBalance: '0.0000',
         isActive: true,
+        individualDetails: {
+          create: { firstName: 'Lineage', lastName: `Customer ${suffix}` },
+        },
       },
     });
     customerId = customer.id;

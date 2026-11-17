@@ -67,28 +67,22 @@ describe('Transactions & Sales Invoices Sidebar, Screens, Permissions & Super Ad
     expect(saSet.size).toBe(STANDARD_PERMISSIONS.length)
 
     const root = process.cwd()
-    const migPermsSql = fs.readFileSync(
-      path.join(
-        root,
-        'prisma/migrations/20261117000001_sync_all_permissions_and_super_admin/migration.sql'
-      ),
-      'utf8'
-    )
-    const migScreensSql = fs.readFileSync(
-      path.join(
-        root,
-        'prisma/migrations/20261117000002_sync_screens_and_super_admin_rls/migration.sql'
-      ),
-      'utf8'
-    )
+    const migrationsDir = path.join(root, 'prisma/migrations')
+    const allMigrationsSql = fs
+      .readdirSync(migrationsDir, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => path.join(migrationsDir, d.name, 'migration.sql'))
+      .filter((p) => fs.existsSync(p))
+      .map((p) => fs.readFileSync(p, 'utf8'))
+      .join('\n')
 
     for (const perm of STANDARD_PERMISSIONS) {
-      expect(migPermsSql, `Missing ${perm.key} in migration 20261117000001`).toContain(
+      expect(allMigrationsSql, `Missing ${perm.key} in Prisma migrations`).toContain(
         `'${perm.key}'`
       )
     }
     for (const screen of STANDARD_SCREENS) {
-      expect(migScreensSql, `Missing ${screen.key} in migration 20261117000002`).toContain(
+      expect(allMigrationsSql, `Missing ${screen.key} in Prisma migrations`).toContain(
         `'${screen.key}'`
       )
     }

@@ -575,6 +575,35 @@ export class PosSalesService {
             'POS policy requires a registered customer profile to be attached before completing checkout.'
           );
         }
+
+        // Validate attached customer status, approval_status, and Walk-in/Credit Hold rules
+        let attachedCustomerRecord: any = null;
+        if (validated.customerId && typeof (tx as any).customer?.findUnique === 'function') {
+          attachedCustomerRecord = await tx.customer.findUnique({
+            where: { id: BigInt(validated.customerId) },
+            include: { creditProfile: true },
+          });
+          if (!attachedCustomerRecord || attachedCustomerRecord.companyId !== companyId) {
+            throw new Error(`Customer #${validated.customerId} not found in company.`);
+          }
+          if (
+            attachedCustomerRecord.status !== 'ACTIVE' ||
+            !attachedCustomerRecord.isActive ||
+            attachedCustomerRecord.deletedAt !== null
+          ) {
+            throw new Error(
+              `Customer ${attachedCustomerRecord.customerCode} is ${attachedCustomerRecord.status} and cannot complete checkout.`
+            );
+          }
+          if (
+            attachedCustomerRecord.approvalStatus === 'PENDING' ||
+            attachedCustomerRecord.approvalStatus === 'REJECTED'
+          ) {
+            throw new Error(
+              `Customer ${attachedCustomerRecord.customerCode} approval status is ${attachedCustomerRecord.approvalStatus} and cannot transact.`
+            );
+          }
+        }
         if (allowSplitPaymentsVal === false && validated.payments.length > 1) {
           throw new Error('Split-tender payments are disabled by POS payment policy on this terminal.');
         }
@@ -1317,6 +1346,29 @@ export class PosSalesService {
         const netPaidAmount = Decimal.min(totalTendered, grandTotalDec);
         const balanceDue = Decimal.max(0, grandTotalDec.minus(netPaidAmount));
         const paymentStatus = balanceDue.isZero() ? 'PAID' : 'PARTIALLY_PAID';
+
+        // Credit / partial-payment checkout checks (cash / fully-paid sales on ACTIVE Credit Hold customers remain allowed)
+        if (balanceDue.greaterThan(0) && attachedCustomerRecord) {
+          if (attachedCustomerRecord.isWalkin) {
+            throw new Error(
+              'Walk-in Customer cannot purchase on credit; full immediate payment is required.'
+            );
+          }
+          if (attachedCustomerRecord.creditProfile?.isCreditHold) {
+            throw new Error(
+              `Customer ${attachedCustomerRecord.customerCode} is on Credit Hold. Only cash/fully-paid sales are allowed.`
+            );
+          }
+          const canCredit = Boolean(
+            attachedCustomerRecord.creditProfile?.allowCreditSales ??
+              attachedCustomerRecord.allowCreditSales
+          );
+          if (!canCredit) {
+            throw new Error(
+              `Credit sales are not enabled for customer ${attachedCustomerRecord.customerCode}.`
+            );
+          }
+        }
 
         if (effectiveSalesChannelId) {
           await salesChannelExecutionService.validateChannelCheckoutRules(tx, {

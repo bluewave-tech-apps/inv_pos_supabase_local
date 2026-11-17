@@ -60,6 +60,9 @@ describe('US11: Transaction Financial & Inventory Reconciliation Reporting', () 
         creditLimit: '25000.0000',
         currentBalance: '0.0000',
         isActive: true,
+        individualDetails: {
+          create: { firstName: 'Reconciliation', lastName: `Customer ${suffix}` },
+        },
       },
     });
     customerId = cust.id;

@@ -206,6 +206,19 @@ export type AppDomainEvent =
   | (DomainEvent<RefundLifecycleEventPayload> & { eventType: 'refund.completed' })
   | (DomainEvent<RefundLifecycleEventPayload> & { eventType: 'refund.cancelled' })
   | (DomainEvent<RefundLifecycleEventPayload> & { eventType: 'refund.reversed' })
+  | (DomainEvent<CustomerDomainEventPayload> & { eventType: 'customer.created' })
+  | (DomainEvent<CustomerDomainEventPayload> & { eventType: 'customer.updated' })
+  | (DomainEvent<CustomerDomainEventPayload> & { eventType: 'customer.approved' })
+  | (DomainEvent<CustomerDomainEventPayload> & { eventType: 'customer.rejected' })
+  | (DomainEvent<CustomerDomainEventPayload> & { eventType: 'customer.blocked' })
+  | (DomainEvent<CustomerDomainEventPayload> & { eventType: 'customer.unblocked' })
+  | (DomainEvent<CustomerDomainEventPayload> & { eventType: 'customer.group_changed' })
+  | (DomainEvent<CustomerDomainEventPayload> & { eventType: 'customer.address_added' })
+  | (DomainEvent<CustomerCreditEventPayload> & { eventType: 'customer.credit_limit_changed' })
+  | (DomainEvent<CustomerCreditEventPayload> & { eventType: 'customer.credit_hold' })
+  | (DomainEvent<CustomerCreditEventPayload> & { eventType: 'customer.credit_released' })
+  | (DomainEvent<CustomerDuplicateEventPayload> & { eventType: 'customer.duplicate_detected' })
+  | (DomainEvent<CustomerMergedEventPayload> & { eventType: 'customer.merged' })
 
 export interface PosTerminalLifecyclePayload {
   companyId: string
@@ -501,3 +514,51 @@ export interface RefundPaymentEventPayload {
   actorEmployeeId: string
 }
 
+
+// ============================================================================
+// Feature 018-customer-management Domain Event Payloads (PII-minimized)
+// ============================================================================
+
+export interface CustomerDomainEventPayload {
+  companyId: string
+  customerId: string
+  customerCode: string
+  customerType: 'INDIVIDUAL' | 'BUSINESS'
+  status: string
+  approvalStatus?: string
+  previousGroupId?: string | null
+  newGroupId?: string | null
+  addressId?: string | null
+  actorEmployeeId?: string | null
+  reason?: string | null
+}
+
+export interface CustomerCreditEventPayload {
+  companyId: string
+  customerId: string
+  customerCode: string
+  previousLimit?: string
+  newLimit?: string
+  isCreditHold?: boolean
+  actorEmployeeId?: string | null
+  reason?: string | null
+}
+
+export interface CustomerDuplicateEventPayload {
+  companyId: string
+  customerId?: string | null
+  matchedCustomerIds: string[]
+  matchedFields: string[]
+  overridden: boolean
+  actorEmployeeId?: string | null
+  reason?: string | null
+}
+
+export interface CustomerMergedEventPayload {
+  companyId: string
+  sourceCustomerId: string
+  masterCustomerId: string
+  mergeHistoryId: string
+  actorEmployeeId: string
+  reason: string
+}

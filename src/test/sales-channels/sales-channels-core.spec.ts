@@ -61,6 +61,9 @@ describe('US1: Sales Channels Registry, Types, Approvals & Settings', () => {
           customerCode: `SC-CUST-${suffix}`,
           name: `US1 Test Customer ${suffix}`,
           isActive: true,
+          individualDetails: {
+            create: { firstName: 'Sales', lastName: `Channel ${suffix}` },
+          },
         },
       }),
     ])

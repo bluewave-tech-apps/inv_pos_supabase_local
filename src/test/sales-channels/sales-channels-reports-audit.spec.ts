@@ -79,6 +79,9 @@ describe('US6: Omnichannel Scoped Reports, BI Analytics & Audit Trail (T055)', (
           companyId,
           customerCode: `CUST_${suffix}`,
           name: `Report Customer ${suffix}`,
+          individualDetails: {
+            create: { firstName: 'Report', lastName: `Customer ${suffix}` },
+          },
         },
       })
     }

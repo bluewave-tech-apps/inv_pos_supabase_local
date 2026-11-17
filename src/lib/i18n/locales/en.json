@@ -159,7 +159,18 @@
     "salesCredit": "Credit Control",
     "sectionTransactions": "Transactions & Ledger",
     "transactionsHub": "Transactions Hub",
-    "transactionsReconciliation": "Financial & Stock Reconciliation"
+    "transactionsReconciliation": "Financial & Stock Reconciliation",
+    "sectionCustomers": "Customers",
+    "customersDirectory": "Customers Directory",
+    "createCustomer": "New Customer",
+    "customerGroups": "Customer Groups",
+    "customerTags": "Customer Tags",
+    "customerCredit": "Credit & Holds",
+    "customerCreditApprovals": "Credit Limit Approvals",
+    "customerMerge": "Merge Customers",
+    "customerImportExport": "Import & Export",
+    "customerReports": "Customer Reports",
+    "customerSettings": "Customer Settings"
   },
   "navbar": {
     "search": "Search",

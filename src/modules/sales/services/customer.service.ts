@@ -8,6 +8,7 @@ import { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/lib/db/prisma';
 import { CreateCustomerSchema, type CreateCustomerInput } from '@/modules/pos/schemas/pos.schema';
 import type { CustomerAddressDto } from '@/modules/sales-channels/types/sales-channels.types';
+import { normalizeEmail, normalizePhone } from '@/modules/customers/utils/customer-normalizers';
 
 export interface CustomerDTO {
   id: string;
@@ -74,30 +75,53 @@ export class CustomerService {
     }
 
     const creditLim = new Decimal(validated.creditLimit || '0');
+    const nameParts = validated.name.trim().split(/\s+/);
+    const firstName = nameParts[0] || validated.name.trim();
+    const lastName = nameParts.slice(1).join(' ') || '-';
 
-    const created = await prisma.customer.create({
-      data: {
-        companyId: BigInt(companyIdStr),
-        customerGroupId: validated.customerGroupId ? BigInt(validated.customerGroupId) : null,
-        customerCode: validated.code,
-        name: validated.name,
-        email: validated.email ?? null,
-        phone: validated.phone ?? null,
-        taxId: validated.taxId ?? null,
-        creditLimit: new Prisma.Decimal(creditLim.toFixed(4)),
-        currentBalance: new Prisma.Decimal('0.0000'),
-        paymentTerms: validated.paymentTermsDays
-          ? `NET_${validated.paymentTermsDays}`
-          : null,
-        allowCreditSales: creditLim.greaterThan(0),
-        isActive: true,
-      },
-      include: {
-        customerGroup: true,
-        credits: {
-          where: { status: { in: ['ACTIVE', 'AVAILABLE'] } },
+    const created = await prisma.$transaction(async (tx) => {
+      const cust = await tx.customer.create({
+        data: {
+          companyId: BigInt(companyIdStr),
+          customerGroupId: validated.customerGroupId ? BigInt(validated.customerGroupId) : null,
+          customerCode: validated.code,
+          customerType: 'INDIVIDUAL',
+          name: validated.name,
+          email: validated.email ?? null,
+          normalizedEmail: normalizeEmail(validated.email ?? null),
+          phone: validated.phone ?? null,
+          normalizedPhone: normalizePhone(validated.phone ?? null),
+          taxId: validated.taxId ?? null,
+          creditLimit: new Prisma.Decimal(creditLim.toFixed(4)),
+          currentBalance: new Prisma.Decimal('0.0000'),
+          paymentTerms: validated.paymentTermsDays
+            ? `NET_${validated.paymentTermsDays}`
+            : null,
+          allowCreditSales: creditLim.greaterThan(0),
+          status: 'ACTIVE',
+          approvalStatus: 'NOT_REQUIRED',
+          isActive: true,
         },
-      },
+      });
+
+      await tx.customerIndividualDetail.create({
+        data: {
+          customerId: cust.id,
+          customerType: 'INDIVIDUAL',
+          firstName: firstName.slice(0, 100),
+          lastName: lastName.slice(0, 100),
+        },
+      });
+
+      return tx.customer.findUniqueOrThrow({
+        where: { id: cust.id },
+        include: {
+          customerGroup: true,
+          credits: {
+            where: { status: { in: ['ACTIVE', 'AVAILABLE'] } },
+          },
+        },
+      });
     });
 
     return this.mapCustomerDTO(created);
@@ -418,6 +442,7 @@ export class CustomerService {
         isActive: false,
         isDefaultShipping: false,
         isDefaultBilling: false,
+        deletedAt: new Date(),
       },
     });
   }

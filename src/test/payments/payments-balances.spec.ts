@@ -51,6 +51,9 @@ describe('US8: Centralized Payment Processing & Balance Reconciliation', () => {
         creditLimit: '10000.0000',
         currentBalance: '0.0000',
         isActive: true,
+        individualDetails: {
+          create: { firstName: 'Payment', lastName: `Customer ${suffix}` },
+        },
       },
     });
     customerId = customer.id;

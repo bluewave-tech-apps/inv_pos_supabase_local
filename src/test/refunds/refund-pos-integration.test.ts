@@ -178,6 +178,9 @@ describe('POS Refund & Cash Register Integration (US3)', () => {
         customerCode: `CUST-POSR-${suffix}`,
         name: `POS Refund Customer ${suffix}`,
         isActive: true,
+        individualDetails: {
+          create: { firstName: 'POS', lastName: `Refund ${suffix}` },
+        },
       },
     })
     customerId = customer.id

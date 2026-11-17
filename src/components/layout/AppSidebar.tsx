@@ -56,6 +56,8 @@ import {
   LogIn,
   WifiOff,
   PauseCircle,
+  GitMerge,
+  Upload,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -553,6 +555,71 @@ export function AppSidebar({
       ],
     },
     {
+      titleKey: "nav.sectionCustomers",
+      items: [
+        {
+          to: "/customers",
+          labelKey: "nav.customersDirectory",
+          icon: Users,
+          requiredPermission: "customers.view",
+          quickAction: {
+            to: "/customers/create",
+            icon: Plus,
+            tooltipKey: "nav.createCustomer",
+            requiredPermission: "customers.create",
+          },
+        },
+        {
+          to: "/customers/groups",
+          labelKey: "nav.customerGroups",
+          icon: FolderTree,
+          requiredPermission: "customers.groups.view",
+        },
+        {
+          to: "/customers/tags",
+          labelKey: "nav.customerTags",
+          icon: Tag,
+          requiredPermission: "customers.tags.view",
+        },
+        {
+          to: "/customers/credit",
+          labelKey: "nav.customerCredit",
+          icon: ShieldAlert,
+          requiredPermission: "customers.credit.view",
+        },
+        {
+          to: "/customers/credit-approvals",
+          labelKey: "nav.customerCreditApprovals",
+          icon: ShieldCheck,
+          requiredPermission: "customers.credit.approve",
+        },
+        {
+          to: "/customers/merge",
+          labelKey: "nav.customerMerge",
+          icon: GitMerge,
+          requiredPermission: "customers.merge",
+        },
+        {
+          to: "/customers/import-export",
+          labelKey: "nav.customerImportExport",
+          icon: Upload,
+          requiredPermission: "customers.import",
+        },
+        {
+          to: "/customers/reports",
+          labelKey: "nav.customerReports",
+          icon: TrendingUp,
+          requiredPermission: "customers.reports.view",
+        },
+        {
+          to: "/customers/settings",
+          labelKey: "nav.customerSettings",
+          icon: Settings,
+          requiredPermission: "customers.settings.view",
+        },
+      ],
+    },
+    {
       titleKey: "nav.sectionTransactions",
       items: [
         {
@@ -839,6 +906,23 @@ export function AppSidebar({
     if (to === "/") return currentPath === "/";
     if (to === "/sales")
       return currentPath === "/sales" || currentPath === "/sales/";
+    if (to === "/customers")
+      return (
+        currentPath === "/customers" ||
+        currentPath === "/customers/" ||
+        (currentPath.startsWith("/customers/") &&
+          !currentPath.startsWith("/customers/groups") &&
+          !currentPath.startsWith("/customers/tags") &&
+          !currentPath.startsWith("/customers/credit") &&
+          !currentPath.startsWith("/customers/merge") &&
+          !currentPath.startsWith("/customers/import-export") &&
+          !currentPath.startsWith("/customers/reports") &&
+          !currentPath.startsWith("/customers/settings"))
+      );
+    if (to === "/customers/groups")
+      return currentPath.startsWith("/customers/groups");
+    if (to === "/customers/credit")
+      return currentPath === "/customers/credit";
     if (to === "/transactions")
       return (
         currentPath === "/transactions" ||

@@ -111,7 +111,7 @@ export const STANDARD_MODULES: RegisteredModule[] = [
     id: 10,
     key: 'customers',
     name: 'Customers & CRM',
-    description: 'Customer profiles, credit limits, loyalty programs, and receivables',
+    description: 'Centralized customer master profiles, groups, tags, addresses, credit governance, and activity timeline',
     icon: 'UserCheck',
     routePrefix: '/customers',
     displayOrder: 100,

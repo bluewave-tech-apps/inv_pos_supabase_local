@@ -238,18 +238,25 @@ export class SalesOrderService {
         });
       }
 
+      let resolvedShippingAddressId: bigint | null = null;
       if (validated.shippingAddressId) {
-        const addr = await tx.customerAddress.findFirst({
+        const custAddr = await tx.customerAddress.findFirst({
           where: {
-            id: BigInt(validated.shippingAddressId),
+            OR: [
+              { id: BigInt(validated.shippingAddressId) },
+              { addressId: BigInt(validated.shippingAddressId) },
+            ],
             customerId,
             companyId,
             isActive: true,
+            deletedAt: null,
           },
+          select: { addressId: true },
         });
-        if (!addr) {
+        if (!custAddr) {
           throw new Error(`Shipping address #${validated.shippingAddressId} not found or inactive for customer.`);
         }
+        resolvedShippingAddressId = custAddr.addressId;
       }
 
       const seq = await documentSequenceService.generateDocumentNumber(
@@ -293,7 +300,7 @@ export class SalesOrderService {
           grandTotal: new Prisma.Decimal(docTotals.grandTotal),
           salesChannel: validated.channel ?? 'DIRECT_SALES',
           salesChannelId: validated.salesChannelId ?? null,
-          shippingAddressId: validated.shippingAddressId ? BigInt(validated.shippingAddressId) : null,
+          shippingAddressId: resolvedShippingAddressId,
           deliveryMethodCode: validated.deliveryMethodCode ?? null,
           notes: validated.notes ?? null,
           createdByEmployeeId: actorEmpId!,

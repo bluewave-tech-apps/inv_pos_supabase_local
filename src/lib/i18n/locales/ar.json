@@ -159,7 +159,18 @@
     "salesCredit": "مراقبة الائتمان",
     "sectionTransactions": "المعاملات ودفتر الأستاذ",
     "transactionsHub": "مركز المعاملات الموحد",
-    "transactionsReconciliation": "المطابقة المالية والمخزنية"
+    "transactionsReconciliation": "المطابقة المالية والمخزنية",
+    "sectionCustomers": "العملاء",
+    "customersDirectory": "دليل العملاء",
+    "createCustomer": "عميل جديد",
+    "customerGroups": "مجموعات العملاء",
+    "customerTags": "وسوم العملاء",
+    "customerCredit": "الائتمان والتعليق",
+    "customerCreditApprovals": "موافقات حدود الائتمان",
+    "customerMerge": "دمج العملاء",
+    "customerImportExport": "استيراد وتصدير العملاء",
+    "customerReports": "تقارير العملاء",
+    "customerSettings": "إعدادات العملاء"
   },
   "navbar": {
     "search": "بحث",

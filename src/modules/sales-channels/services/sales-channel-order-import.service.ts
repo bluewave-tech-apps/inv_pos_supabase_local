@@ -278,22 +278,53 @@ export class SalesChannelOrderImportService {
       })
     }
 
-    // 6. Customer & Shipping Address resolution
+    // 6. Customer & Shipping Address resolution (using customer_external_references first to prevent duplicates)
     let customerId: bigint
     const customerInfo = order.customer ?? {}
     const email = customerInfo.email?.trim()
     const phone = customerInfo.phone?.trim()
+    const externalCustomerId = (customerInfo as { externalCustomerId?: string | null }).externalCustomerId?.trim()
 
-    let matchedCustomer = null
-    if (email) {
+    let matchedCustomer: { id: bigint } | null = null
+    if (externalCustomerId) {
+      const extRef = await prisma.customerExternalReference.findUnique({
+        where: {
+          companyId_salesChannelId_externalCustomerId: {
+            companyId,
+            salesChannelId: channel.id,
+            externalCustomerId,
+          },
+        },
+        select: { customerId: true },
+      })
+      if (extRef) {
+        matchedCustomer = { id: extRef.customerId }
+      }
+    }
+
+    if (!matchedCustomer && email) {
+      const { normalizeEmail } = await import('@/modules/customers/utils/customer-normalizers')
+      const normEmail = normalizeEmail(email)
       matchedCustomer = await prisma.customer.findFirst({
-        where: { companyId, email, isActive: true },
+        where: {
+          companyId,
+          OR: [{ normalizedEmail: normEmail }, { email }],
+          status: { not: 'MERGED' },
+          isActive: true,
+        },
         select: { id: true },
       })
     }
     if (!matchedCustomer && phone) {
+      const { normalizePhone } = await import('@/modules/customers/utils/customer-normalizers')
+      const normPhone = normalizePhone(phone)
       matchedCustomer = await prisma.customer.findFirst({
-        where: { companyId, phone, isActive: true },
+        where: {
+          companyId,
+          OR: [{ normalizedPhone: normPhone }, { phone }],
+          status: { not: 'MERGED' },
+          isActive: true,
+        },
         select: { id: true },
       })
     }
@@ -301,21 +332,60 @@ export class SalesChannelOrderImportService {
     if (matchedCustomer) {
       customerId = matchedCustomer.id
     } else {
+      const { normalizeEmail, normalizePhone } = await import('@/modules/customers/utils/customer-normalizers')
       const custCode = `EXT_CUST_${Date.now().toString().slice(-6)}_${Math.floor(Math.random() * 1000)}`
-      const newCust = await prisma.customer.create({
-        data: {
-          companyId,
-          customerCode: custCode,
-          name: customerInfo.name?.trim() || 'Marketplace Customer',
-          email: email || null,
-          phone: phone || null,
-          creditLimit: 0,
-          currentBalance: 0,
-          allowCreditSales: false,
-          isActive: true,
-        },
+      const displayName = customerInfo.name?.trim() || 'Marketplace Customer'
+      const parts = displayName.split(/\s+/)
+      const newCust = await prisma.$transaction(async (tx) => {
+        const cust = await tx.customer.create({
+          data: {
+            companyId,
+            customerCode: custCode,
+            customerType: 'INDIVIDUAL',
+            name: displayName,
+            email: email || null,
+            normalizedEmail: normalizeEmail(email),
+            phone: phone || null,
+            normalizedPhone: normalizePhone(phone),
+            source: 'ONLINE',
+            status: 'ACTIVE',
+            approvalStatus: 'NOT_REQUIRED',
+            creditLimit: 0,
+            currentBalance: 0,
+            allowCreditSales: false,
+            isActive: true,
+          },
+        })
+        await tx.customerIndividualDetail.create({
+          data: {
+            customerId: cust.id,
+            customerType: 'INDIVIDUAL',
+            firstName: (parts[0] || displayName).slice(0, 100),
+            lastName: (parts.slice(1).join(' ') || '-').slice(0, 100),
+          },
+        })
+        return cust
       })
       customerId = newCust.id
+    }
+
+    if (externalCustomerId) {
+      await prisma.customerExternalReference.upsert({
+        where: {
+          companyId_salesChannelId_externalCustomerId: {
+            companyId,
+            salesChannelId: channel.id,
+            externalCustomerId,
+          },
+        },
+        update: { customerId },
+        create: {
+          companyId,
+          customerId,
+          salesChannelId: channel.id,
+          externalCustomerId,
+        },
+      })
     }
 
     // Resolve address if present

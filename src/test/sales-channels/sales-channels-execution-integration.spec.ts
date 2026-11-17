@@ -234,6 +234,9 @@ describe.sequential('US4: Sales Channel Execution & Orchestration Integration (T
         creditLimit: 5000,
         currentBalance: 0,
         allowCreditSales: true,
+        individualDetails: {
+          create: { firstName: 'Shared', lastName: `Customer ${suffix}` },
+        },
         isActive: true,
       },
     })

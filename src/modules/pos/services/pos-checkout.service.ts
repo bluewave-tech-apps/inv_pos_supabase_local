@@ -47,23 +47,13 @@ export class PosCheckoutService {
         }
       }
 
-      // Resolve or create Walk-in Customer if POS checkout was anonymous
+      // Resolve permanent Walk-in Customer (CUS-WALKIN) if POS checkout was anonymous
       let customerId = invoice.customerId;
       if (!customerId) {
-        let walkIn = await tx.customer.findFirst({
-          where: { companyId: invoice.companyId, customerCode: 'WALK-IN' },
-        });
-        if (!walkIn) {
-          walkIn = await tx.customer.create({
-            data: {
-              companyId: invoice.companyId,
-              customerCode: 'WALK-IN',
-              name: 'Walk-in POS Customer',
-              isActive: true,
-              allowCreditSales: false,
-            },
-          });
-        }
+        const { customerSettingsService } = await import(
+          '@/modules/customers/services/customer-settings.service'
+        );
+        const walkIn = await customerSettingsService.ensureWalkinCustomer(invoice.companyId, tx);
         customerId = walkIn.id;
       }
 

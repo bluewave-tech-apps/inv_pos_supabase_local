@@ -80,6 +80,9 @@ describe('Advanced Refund Types: Exchange, Order Cancellation, Without-Return, W
         customerCode: `ADV-CUST-${suffix}`,
         name: `Exchange Customer ${suffix}`,
         isActive: true,
+        individualDetails: {
+          create: { firstName: 'Exchange', lastName: `Customer ${suffix}` },
+        },
       },
     })
     customerId = customer.id

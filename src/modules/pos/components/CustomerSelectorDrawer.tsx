@@ -3,7 +3,16 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Users, UserPlus, Search, CheckCircle2, Coins, Percent } from 'lucide-react';
+import {
+  Users,
+  UserPlus,
+  Search,
+  CheckCircle2,
+  Coins,
+  Percent,
+  ShieldAlert,
+  UserCheck,
+} from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -15,11 +24,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { PermissionGate } from '@/modules/rbac/components/PermissionGate';
 import { createCustomerServerFn, listCustomersServerFn } from '../api/pos-checkout.api';
 import { usePOSCartStore } from '../stores/pos-cart.store';
 
 const QuickCreateCustomerSchema = z.object({
-  code: z.string().trim().min(2, 'Code is required').max(50),
+  code: z.string().trim().max(50).optional().or(z.literal('')),
   name: z.string().trim().min(2, 'Name is required').max(200),
   phone: z.string().trim().optional(),
   email: z.string().email('Invalid email').optional().or(z.literal('')),
@@ -44,7 +54,7 @@ export function CustomerSelectorDrawer({ open, onOpenChange }: CustomerSelectorD
     enabled: open,
     queryFn: () =>
       listCustomersServerFn({
-        data: { search: search.trim() || undefined, onlyActive: true, limit: 50 },
+        data: { search: search.trim() || undefined, onlyActive: true, limit: 30 },
       }),
   });
 
@@ -57,7 +67,7 @@ export function CustomerSelectorDrawer({ open, onOpenChange }: CustomerSelectorD
     mutationFn: (values: QuickCreateForm) =>
       createCustomerServerFn({
         data: {
-          code: values.code,
+          code: values.code?.trim() || `CUS-${Date.now().toString().slice(-6)}`,
           name: values.name,
           phone: values.phone || null,
           email: values.email || null,
@@ -80,27 +90,31 @@ export function CustomerSelectorDrawer({ open, onOpenChange }: CustomerSelectorD
     },
   });
 
+  const walkinCustomer = customers.find((c) => c.isWalkin);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[540px] max-h-[85vh] flex flex-col">
+      <DialogContent className="sm:max-w-[560px] max-h-[85vh] flex flex-col">
         <DialogHeader>
           <DialogTitle className="flex items-center justify-between">
             <span className="flex items-center gap-2">
               <Users className="h-5 w-5 text-primary" />
               Select / Quick-Create Customer
             </span>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => setShowCreateForm((v) => !v)}
-            >
-              <UserPlus className="h-3.5 w-3.5 mr-1" />
-              {showCreateForm ? 'Browse List' : 'Quick Create'}
-            </Button>
+            <PermissionGate anyOf={['pos.customer.quick_create', 'customers.pos.quick_create']}>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setShowCreateForm((v) => !v)}
+              >
+                <UserPlus className="h-3.5 w-3.5 mr-1" />
+                {showCreateForm ? 'Browse List' : 'Quick Create'}
+              </Button>
+            </PermissionGate>
           </DialogTitle>
           <DialogDescription>
-            Attach a customer to apply tier pricing, loyalty discounts, gift cards, or store credit.
+            Attach a customer to apply tier pricing, loyalty discounts, or store credit.
           </DialogDescription>
         </DialogHeader>
 
@@ -111,8 +125,8 @@ export function CustomerSelectorDrawer({ open, onOpenChange }: CustomerSelectorD
           >
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label>Customer Code</Label>
-                <Input {...form.register('code')} placeholder="CUST-1001" />
+                <Label>Customer Code (Optional)</Label>
+                <Input {...form.register('code')} placeholder="Auto-generated CUS-*" />
                 {form.formState.errors.code && (
                   <p className="text-xs text-destructive">{form.formState.errors.code.message}</p>
                 )}
@@ -166,6 +180,26 @@ export function CustomerSelectorDrawer({ open, onOpenChange }: CustomerSelectorD
                   className="pl-9"
                 />
               </div>
+              {walkinCustomer && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setCustomer({
+                      customerId: walkinCustomer.id,
+                      customerName: walkinCustomer.name,
+                      discountPercent: walkinCustomer.discountPercent,
+                      availableStoreCredit: walkinCustomer.availableCreditBalance,
+                      applyGroupDiscountToCart: true,
+                    });
+                    onOpenChange(false);
+                  }}
+                >
+                  <UserCheck className="h-3.5 w-3.5 mr-1" />
+                  Walk-in
+                </Button>
+              )}
               {customerId && (
                 <Button
                   type="button"
@@ -181,16 +215,20 @@ export function CustomerSelectorDrawer({ open, onOpenChange }: CustomerSelectorD
                     onOpenChange(false);
                   }}
                 >
-                  Clear (Walk-in)
+                  Clear
                 </Button>
               )}
             </div>
 
             <div className="flex-1 overflow-y-auto space-y-2 pr-1 max-h-[340px]">
               {isLoading ? (
-                <p className="text-xs text-muted-foreground p-4 text-center">Loading customers...</p>
+                <p className="text-xs text-muted-foreground p-4 text-center">
+                  Loading customers...
+                </p>
               ) : customers.length === 0 ? (
-                <p className="text-xs text-muted-foreground p-4 text-center">No matching customers.</p>
+                <p className="text-xs text-muted-foreground p-4 text-center">
+                  No matching customers.
+                </p>
               ) : (
                 customers.map((c) => {
                   const isSelected = customerId === c.id;
@@ -215,6 +253,17 @@ export function CustomerSelectorDrawer({ open, onOpenChange }: CustomerSelectorD
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="font-medium text-sm">{c.name}</span>
+                          {c.isWalkin && (
+                            <Badge variant="secondary" className="text-[10px]">
+                              Walk-in
+                            </Badge>
+                          )}
+                          {c.isCreditHold && (
+                            <Badge variant="destructive" className="text-[10px] gap-1">
+                              <ShieldAlert className="h-2.5 w-2.5" />
+                              Credit Hold (Cash Only)
+                            </Badge>
+                          )}
                           {isSelected && <CheckCircle2 className="h-3.5 w-3.5 text-primary" />}
                         </div>
                         <p className="text-xs font-mono text-muted-foreground">
@@ -246,4 +295,3 @@ export function CustomerSelectorDrawer({ open, onOpenChange }: CustomerSelectorD
     </Dialog>
   );
 }
-

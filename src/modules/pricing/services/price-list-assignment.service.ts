@@ -317,11 +317,22 @@ export class PriceListAssignmentService {
       scopeConditions.push({ scopeType: 'CUSTOMER', targetId: context.customerId })
     }
 
-    // 3. Customer Groups
-    if (context.customerGroupIds && context.customerGroupIds.length > 0) {
+    // 3. Customer Groups (resolve from customer record if not explicitly passed)
+    let resolvedGroupIds = context.customerGroupIds ? [...context.customerGroupIds] : []
+    if (resolvedGroupIds.length === 0 && context.customerId) {
+      const cust = await prisma.customer.findFirst({
+        where: { id: BigInt(context.customerId), companyId: companyIdBigInt },
+        select: { customerGroupId: true },
+      })
+      if (cust?.customerGroupId) {
+        resolvedGroupIds = [cust.customerGroupId.toString()]
+      }
+    }
+
+    if (resolvedGroupIds.length > 0) {
       scopeConditions.push({
         scopeType: 'CUSTOMER_GROUP',
-        targetId: { in: context.customerGroupIds },
+        targetId: { in: resolvedGroupIds },
       })
     }
 
@@ -377,7 +388,7 @@ export class PriceListAssignmentService {
       (a: any) => a.priceList && a.priceList.status === 'ACTIVE'
     )
 
-    return activeListAssignments.map((a: any) => ({
+    const mappedRecords: PriceListAssignmentDTO[] = activeListAssignments.map((a: any) => ({
       id: a.id.toString(),
       companyId: a.companyId.toString(),
       priceListId: a.priceListId.toString(),
@@ -396,5 +407,56 @@ export class PriceListAssignmentService {
       createdAt: a.createdAt.toISOString(),
       updatedAt: a.updatedAt.toISOString(),
     }))
+
+    // Fallback to CustomerGroup.defaultPriceListId when no explicit CUSTOMER_GROUP assignment exists
+    if (resolvedGroupIds.length > 0) {
+      const explicitGroupTargets = new Set(
+        mappedRecords
+          .filter((r) => r.scopeType === 'CUSTOMER_GROUP' && r.targetId)
+          .map((r) => r.targetId!)
+      )
+      const missingGroupIds = resolvedGroupIds
+        .filter((gid) => !explicitGroupTargets.has(gid))
+        .map((gid) => BigInt(gid))
+
+      if (missingGroupIds.length > 0) {
+        const groupsWithDefaults = await prisma.customerGroup.findMany({
+          where: {
+            companyId: companyIdBigInt,
+            id: { in: missingGroupIds },
+            isActive: true,
+            defaultPriceListId: { not: null },
+          },
+          include: {
+            defaultPriceList: { select: { id: true, code: true, name: true, status: true } },
+          },
+        })
+        for (const grp of groupsWithDefaults) {
+          if (grp.defaultPriceList && grp.defaultPriceList.status === 'ACTIVE') {
+            mappedRecords.push({
+              id: `group-default-${grp.id.toString()}`,
+              companyId: companyIdBigInt.toString(),
+              priceListId: grp.defaultPriceList.id.toString(),
+              priceListCode: grp.defaultPriceList.code,
+              priceListName: grp.defaultPriceList.name,
+              scopeType: 'CUSTOMER_GROUP',
+              targetId: grp.id.toString(),
+              salesChannelId: null,
+              isDefault: false,
+              specificityRank: SPECIFICITY_RANKS.CUSTOMER_GROUP,
+              priority: grp.priority,
+              validFrom: new Date(0).toISOString(),
+              validTo: null,
+              isActive: true,
+              createdByEmployeeId: null,
+              createdAt: grp.createdAt.toISOString(),
+              updatedAt: grp.updatedAt.toISOString(),
+            })
+          }
+        }
+      }
+    }
+
+    return mappedRecords
   }
 }

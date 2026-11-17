@@ -49,6 +49,9 @@ import {
   ShoppingBag,
   Package,
   ArrowRightLeft,
+  Tag,
+  GitMerge,
+  Upload,
 } from "lucide-react";
 import { useAuthorization } from "@/modules/rbac/hooks/useAuthorization";
 import {
@@ -444,6 +447,130 @@ export function CommandSearchDialog({
                 >
                   <ShieldAlert className="mr-2 h-4 w-4 text-amber-500" />
                   <span>{t("nav.salesCredit")}</span>
+                </CommandItem>
+              )}
+            </CommandGroup>
+            <CommandSeparator />
+          </>
+        )}
+
+        {/* Customers */}
+        {(isSuperAdmin ||
+          isAuthLoading ||
+          hasAnyPermission([
+            "customers.view",
+            "customers.create",
+            "customers.groups.view",
+            "customers.tags.view",
+            "customers.credit.view",
+            "customers.credit.approve",
+            "customers.merge",
+            "customers.import",
+            "customers.reports.view",
+            "customers.settings.view",
+          ])) && (
+          <>
+            <CommandGroup heading={t("nav.sectionCustomers")}>
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("customers.view")) && (
+                <CommandItem onSelect={() => handleSelectRoute("/customers")}>
+                  <Users className="mr-2 h-4 w-4 text-sky-500" />
+                  <span>{t("nav.customersDirectory")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("customers.create")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/customers/create")}
+                >
+                  <Plus className="mr-2 h-4 w-4 text-emerald-500" />
+                  <span>{t("nav.createCustomer")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("customers.groups.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/customers/groups")}
+                >
+                  <FolderTree className="mr-2 h-4 w-4 text-violet-500" />
+                  <span>{t("nav.customerGroups")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("customers.tags.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/customers/tags")}
+                >
+                  <Tag className="mr-2 h-4 w-4 text-pink-500" />
+                  <span>{t("nav.customerTags")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("customers.credit.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/customers/credit")}
+                >
+                  <ShieldAlert className="mr-2 h-4 w-4 text-amber-500" />
+                  <span>{t("nav.customerCredit")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("customers.credit.approve")) && (
+                <CommandItem
+                  onSelect={() =>
+                    handleSelectRoute("/customers/credit-approvals")
+                  }
+                >
+                  <ShieldCheck className="mr-2 h-4 w-4 text-emerald-500" />
+                  <span>{t("nav.customerCreditApprovals")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("customers.merge")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/customers/merge")}
+                >
+                  <GitMerge className="mr-2 h-4 w-4 text-orange-500" />
+                  <span>{t("nav.customerMerge")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("customers.import")) && (
+                <CommandItem
+                  onSelect={() =>
+                    handleSelectRoute("/customers/import-export")
+                  }
+                >
+                  <Upload className="mr-2 h-4 w-4 text-cyan-500" />
+                  <span>{t("nav.customerImportExport")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("customers.reports.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/customers/reports")}
+                >
+                  <TrendingUp className="mr-2 h-4 w-4 text-emerald-500" />
+                  <span>{t("nav.customerReports")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("customers.settings.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/customers/settings")}
+                >
+                  <Settings className="mr-2 h-4 w-4 text-slate-400" />
+                  <span>{t("nav.customerSettings")}</span>
                 </CommandItem>
               )}
             </CommandGroup>
