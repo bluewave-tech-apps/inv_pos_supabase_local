@@ -355,6 +355,7 @@
     },
     "enterpriseTitle": "Enterprise Administration & Companies",
     "enterpriseSubtitle": "Corporate entities, business activity classifications, and related employee directory.",
+    "editCompany": "Edit Company",
     "selectCompany": "Select Company",
     "selectActiveCompany": "Select Active Company",
     "branchCountSuffix": "branch(es)",

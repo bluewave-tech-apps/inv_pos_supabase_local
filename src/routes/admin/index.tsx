@@ -17,7 +17,7 @@ import {
   Ban,
   Star,
   ChevronDown,
-  Plus,
+  Pencil,
 } from "lucide-react";
 import {
   Card,
@@ -61,7 +61,6 @@ import {
   getCompanyRelatedUsersServerFn,
   listBranchesServerFn,
 } from "@/modules/organization/api/organization.server";
-import { CreateCompanyDialog } from "@/components/admin/CreateCompanyDialog";
 
 export const Route = createFileRoute("/admin/")({
   beforeLoad: async () => {
@@ -82,7 +81,7 @@ function AdminDashboardPage() {
     }
   }, [isHydrated, isAuthLoading, isAuthenticated, navigate]);
 
-  // Company selection state
+  // Company selection state (single company per account)
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>("");
 
   // RBAC & Authorization
@@ -92,25 +91,8 @@ function AdminDashboardPage() {
     profile?.effectivePermissions?.includes("system.super_admin") ||
     (profile?.roles || []).some((r) => r.roleKey === "super_admin");
 
-  const canCreateCompany =
-    isSuperAdmin || hasPermission("organization.company.create");
-
-  // Create company dialog & feedback
-  const [isCreateCompanyOpen, setIsCreateCompanyOpen] = useState(false);
-  const [successBanner, setSuccessBanner] = useState<string | null>(null);
-
-  const handleCompanyCreated = (newCompany: any) => {
-    refetchCompanies();
-    if (newCompany?.id) {
-      setSelectedCompanyId(newCompany.id);
-      setPage(1);
-      setBranchFilter("ALL");
-    }
-    setSuccessBanner(
-      `Successfully registered enterprise company "${newCompany.legalName}" (${newCompany.code}).`,
-    );
-    setTimeout(() => setSuccessBanner(null), 6000);
-  };
+  const canEditCompany =
+    isSuperAdmin || hasPermission("organization.company.update");
 
   // Table filter and pagination state
   const [searchInput, setSearchInput] = useState<string>("");
@@ -311,70 +293,21 @@ function AdminDashboardPage() {
           </div>
         </div>
 
-        {/* Company Switcher and Actions */}
+        {/* Single Company Read-Only Badge and Refresh Action */}
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Create Company Action (Restricted to super_admin or organization.company.create) */}
-          {canCreateCompany && (
-            <Button
-              onClick={() => setIsCreateCompanyOpen(true)}
-              className="h-9 gap-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-xs shadow-xs"
-            >
-              <Plus className="h-4 w-4" />
-              <span>New Company</span>
-            </Button>
-          )}
-
-          {/* Company Selector Dropdown */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                className="h-9 gap-2 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#111622] text-xs font-semibold text-slate-800 dark:text-slate-200 hover:border-amber-500/50"
-              >
-                <Building2 className="h-3.5 w-3.5 text-amber-500" />
-                <span className="max-w-[200px] truncate">
-                  {activeCompany?.legalName || t("admin.selectCompany")}
+          {activeCompany && (
+            <div className="flex items-center gap-2 rounded-lg border border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#111622] px-3 py-1.5 shadow-xs">
+              <Building2 className="h-4 w-4 text-amber-500 shrink-0" />
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[220px]">
+                  {activeCompany.legalName}
                 </span>
-                <ChevronDown className="h-3 w-3 opacity-60" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              className="w-72 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#111622]"
-            >
-              <DropdownMenuLabel className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                {t("admin.selectActiveCompany")}
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              {companies.map((comp) => (
-                <DropdownMenuItem
-                  key={comp.id}
-                  onClick={() => {
-                    setSelectedCompanyId(comp.id);
-                    setPage(1);
-                    setBranchFilter("ALL");
-                  }}
-                  className="flex flex-col items-start gap-0.5 cursor-pointer"
-                >
-                  <div className="flex w-full items-center justify-between">
-                    <span className="font-semibold text-xs text-slate-900 dark:text-white truncate">
-                      {comp.legalName}
-                    </span>
-                    {comp.id === activeCompany?.id && (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 text-[10px] text-slate-500 dark:text-slate-400 font-mono">
-                    <span>{comp.code}</span>
-                    <span>&bull;</span>
-                    <span>
-                      {comp.branchesCount} {t("admin.branchCountSuffix")}
-                    </span>
-                  </div>
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                <span className="font-mono text-[10px] text-slate-400 dark:text-slate-500">
+                  ({activeCompany.code})
+                </span>
+              </div>
+            </div>
+          )}
 
           {/* Refresh Action */}
           <Button
@@ -391,23 +324,6 @@ function AdminDashboardPage() {
           </Button>
         </div>
       </div>
-
-      {/* Success Notification Banner */}
-      {successBanner && (
-        <div className="flex items-center justify-between gap-2 p-3 text-xs bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-300 rounded-lg shadow-xs">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span className="font-medium">{successBanner}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSuccessBanner(null)}
-            className="text-emerald-600 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-200 text-sm px-1.5 leading-none"
-          >
-            &times;
-          </button>
-        </div>
-      )}
 
       {/* Selected Company Overview & Business Activities */}
       {activeCompany && (
@@ -444,6 +360,17 @@ function AdminDashboardPage() {
                   <span className="font-mono text-[11px] rounded bg-slate-100 dark:bg-[#0b0e14] border border-slate-200 dark:border-[#222d42] px-2 py-0.5 text-slate-600 dark:text-slate-300">
                     {activeCompany.code}
                   </span>
+                  {canEditCompany && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => navigate({ to: "/lookups/organization/company" })}
+                      className="h-7 text-xs border-slate-200 dark:border-[#222d42] hover:border-amber-500/50 hover:text-amber-600 dark:hover:text-amber-400 gap-1.5 font-medium ml-1"
+                    >
+                      <Pencil className="h-3 w-3" />
+                      <span>{t("admin.editCompany", "Edit Company")}</span>
+                    </Button>
+                  )}
                 </div>
               </div>
             </CardHeader>
@@ -1076,12 +1003,6 @@ function AdminDashboardPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Create Company Dialog */}
-      <CreateCompanyDialog
-        open={isCreateCompanyOpen}
-        onOpenChange={setIsCreateCompanyOpen}
-        onSuccess={handleCompanyCreated}
-      />
-    </div>
-  );
-}
+      </div>
+    );
+  }
