@@ -10,6 +10,7 @@ import { transactionPostingEngine } from './transaction-posting-engine.service';
 import { transferShortageService } from './transfer-shortage.service';
 import { transactionAuditService } from './transaction-audit.service';
 import { toDecimal, formatDecimal4 } from '../utils/currency-math';
+import { countLockService, StockCountLockActiveError } from '@/modules/stock-count/services/count-lock.service';
 
 export const TransferDispatchInputSchema = z.object({
   companyId: z.string().min(1),
@@ -73,6 +74,18 @@ export class TransferPostingService {
     }
 
     return await prisma.$transaction(async (tx) => {
+      // Evaluate Stock Count Operational Lock on origin warehouse (Feature 019: T025)
+      const lockEval = await countLockService.evaluateLock(
+        {
+          companyId: validated.companyId,
+          warehouseId: validated.originWarehouseId,
+        },
+        tx
+      );
+      if (lockEval.isLocked && !lockEval.actionPermitted) {
+        throw new StockCountLockActiveError(lockEval);
+      }
+
       const stockLines: Array<{
         inventoryItemId: string;
         warehouseId: string;

@@ -58,6 +58,7 @@ import {
   PauseCircle,
   GitMerge,
   Upload,
+  ClipboardList,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -402,6 +403,12 @@ export function AppSidebar({
           requiredPermission: "inventory.items.view",
         },
         { to: "/inventory/movements", labelKey: "nav.movements", icon: Truck },
+        {
+          to: "/inventory/count",
+          labelKey: "nav.stockCount",
+          icon: ClipboardList,
+          requiredPermission: "inventory.count.view",
+        },
       ],
     },
     {

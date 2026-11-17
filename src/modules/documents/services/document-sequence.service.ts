@@ -23,6 +23,8 @@ const DEFAULT_PREFIXES: Record<string, string> = {
   SUPPLIER_PAYMENT: 'SPY',
   REFUND: 'RFD',
   CREDIT_NOTE: 'CRN',
+  STOCK_COUNT_PLAN: 'CNT-PLAN',
+  STOCK_COUNT_SESSION: 'CNT-SESS',
 };
 
 export interface NextSequenceOptions {

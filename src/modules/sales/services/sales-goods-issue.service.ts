@@ -22,6 +22,7 @@ import {
   toDecimal,
   formatDecimal4,
 } from '@/modules/transactions/utils/currency-math';
+import { countLockService, StockCountLockActiveError } from '@/modules/stock-count/services/count-lock.service';
 
 const stockEngine = new StockPostingEngine();
 
@@ -66,6 +67,18 @@ export class SalesGoodsIssueService {
             branchId: fulfillment.branchId,
             warehouseId: fulfillment.warehouseId,
           });
+        }
+
+        // Evaluate Scope-Based Stock Count Operational Lock (Feature 019: T025)
+        const lockEval = await countLockService.evaluateLock(
+          {
+            companyId: fulfillment.companyId.toString(),
+            warehouseId: fulfillment.warehouseId.toString(),
+          },
+          tx
+        );
+        if (lockEval.isLocked && !lockEval.actionPermitted) {
+          throw new StockCountLockActiveError(lockEval);
         }
 
         const order = fulfillment.salesOrder;

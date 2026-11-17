@@ -12,6 +12,7 @@
     "sectionInventory": "Inventory Management",
     "inventory": "Inventory Overview",
     "movements": "Stock Movements",
+    "stockCount": "Stock Count & Audit",
     "suppliers": "Suppliers",
     "sectionSuppliers": "Supplier Management",
     "supplierDirectory": "Suppliers",
@@ -1144,6 +1145,21 @@
       "newSupplier": "New Supplier",
       "category": "Category:"
     }
+  },
+  "stockCount": {
+    "title": "Stock Count & Stocktaking",
+    "subtitle": "Plan, freeze, scan, reconcile cutoff variances, and post atomic inventory adjustments.",
+    "plans": "Count Plans",
+    "sessions": "Count Sessions",
+    "scanner": "Mobile Barcode Counter",
+    "variances": "Variances & Cutoff Reconciliation",
+    "recounts": "Discrepancies & Recounts",
+    "approvals": "Count Authorizations",
+    "automation": "Cycle Count Automation",
+    "reports": "Accuracy & Shrinkage Reports",
+    "lockActive": "Operational Lock Active",
+    "lockActiveDesc": "POS checkout and stock dispatches are temporarily locked.",
+    "accuracyRate": "Inventory Accuracy Rate (IRA)"
   },
   "stockBalance": {
     "moduleName": "Stock Balance Engine",

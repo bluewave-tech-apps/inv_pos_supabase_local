@@ -44,6 +44,7 @@ import { posAuthorizationService } from './pos-authorization.service';
 import { posAuditService } from './pos-audit.service';
 import { getPosGiftCardAdapter } from '../adapters/pos-gift-card.adapter';
 import { salesChannelExecutionService } from '@/modules/sales-channels/services/sales-channel-execution.service';
+import { countLockService, StockCountLockActiveError } from '@/modules/stock-count/services/count-lock.service';
 import type { PosJsonObject, PosSuspendedCartDto } from '../types/pos.types';
 
 export interface POSCheckoutOptions {
@@ -680,6 +681,19 @@ export class PosSalesService {
             : validated.warehouseId
               ? BigInt(validated.warehouseId)
               : defaultWarehouseId;
+
+          // Scope-Based Stock Count Operational Lock Check (Feature 019: T024)
+          const lockEval = await countLockService.evaluateLock(
+            {
+              companyId: companyId.toString(),
+              warehouseId: requestedWhId.toString(),
+              inventoryItemId: itemRecord.id.toString(),
+            },
+            tx
+          );
+          if (lockEval.isLocked && !lockEval.actionPermitted) {
+            throw new StockCountLockActiveError(lockEval);
+          }
 
           // Validate requested warehouse policy when different from terminal default
           if (requestedWhId !== defaultWarehouseId && isRealDatabase) {

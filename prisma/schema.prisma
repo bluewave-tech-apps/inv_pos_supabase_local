@@ -268,8 +268,12 @@ model Company {
   customerCreditLimitHistory  CustomerCreditLimitHistory[]
   customerMergeHistory        CustomerMergeHistory[]
   customerAuditLogs           CustomerAuditLog[]
-  customerExternalReferences  CustomerExternalReference[]
-  customerSetting             CustomerSetting?
+  customerExternalReferences     CustomerExternalReference[]
+  customerSetting                CustomerSetting?
+  inventoryCountPlans            InventoryCountPlan[]
+  inventoryCountSessions         InventoryCountSession[]
+  inventoryCountOperationalLocks InventoryCountOperationalLock[]
+  inventoryCountAutomationRules  InventoryCountAutomationRule[]
 
   @@index([countryId])
   @@index([defaultCurrencyId])
@@ -476,6 +480,11 @@ model Warehouse {
   salesFulfillments                SalesFulfillment[]
   refundInspections                RefundInspection[]
   refundItemDispositions           RefundItemDisposition[]
+  inventoryCountSessions           InventoryCountSession[]
+  inventoryCountPlanScopes         InventoryCountPlanScope[]
+  inventoryCountSnapshotItems      InventoryCountSnapshotItem[]
+  inventoryCountOperationalLocks   InventoryCountOperationalLock[]
+  inventoryCountAutomationRules    InventoryCountAutomationRule[]
 
   @@unique([branchId, warehouseCode])
   @@index([isCentral])
@@ -509,7 +518,9 @@ model WarehouseZone {
 
   warehouse Warehouse           @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
   zoneType  WarehouseZoneType   @relation(fields: [zoneTypeId], references: [id], onDelete: Restrict)
-  locations WarehouseLocation[]
+  locations                  WarehouseLocation[]
+  inventoryCountPlanScopes   InventoryCountPlanScope[]
+  inventoryCountAssignments  InventoryCountAssignment[]
 
   @@unique([warehouseId, code])
   @@unique([id, warehouseId])
@@ -563,7 +574,14 @@ model WarehouseLocation {
   transferPickingItems        InventoryTransferPickingItem[]
   transferReceiptGoodItems    InventoryTransferReceiptItem[]  @relation("ReceiptGoodLocation")
   transferReceiptDamagedItems InventoryTransferReceiptItem[]  @relation("ReceiptDamagedLocation")
-  refundItemDispositions      RefundItemDisposition[]
+  refundItemDispositions         RefundItemDisposition[]
+  inventoryCountPlanScopes       InventoryCountPlanScope[]
+  inventoryCountSessionScopes    InventoryCountSessionScope[]
+  inventoryCountSnapshotItems    InventoryCountSnapshotItem[]
+  inventoryCountEntries          InventoryCountEntry[]
+  inventoryCountAssignments      InventoryCountAssignment[]
+  inventoryCountVariances        InventoryCountVariance[]
+  inventoryCountOperationalLocks InventoryCountOperationalLock[]
 
   @@unique([warehouseId, locationCode])
   @@unique([id, warehouseId])
@@ -1045,6 +1063,21 @@ model Employee {
   customerMergesPerformed          CustomerMergeHistory[]           @relation("CustomerMergedBy")
   customerAuditLogsActor           CustomerAuditLog[]               @relation("CustomerAuditActor")
   customerSettingsUpdated          CustomerSetting[]                @relation("CustomerSettingUpdatedBy")
+  countPlansCreated                InventoryCountPlan[]             @relation("CountPlanCreatedBy")
+  countPlansUpdated                InventoryCountPlan[]             @relation("CountPlanUpdatedBy")
+  countSessionsSupervised          InventoryCountSession[]          @relation("CountSupervisor")
+  countSessionsApproved            InventoryCountSession[]          @relation("CountApprovedBy")
+  countSessionsPosted              InventoryCountSession[]          @relation("CountPostedBy")
+  countSessionsCancelled           InventoryCountSession[]          @relation("CountCancelledBy")
+  countSessionsReopened            InventoryCountSession[]          @relation("CountReopenedBy")
+  countEntriesSubmitted            InventoryCountEntry[]
+  countAssignmentsAssigned         InventoryCountAssignment[]       @relation("CountAssignedBy")
+  countAssignmentsReceived         InventoryCountAssignment[]       @relation("CountAssignee")
+  countVariancesInvestigated       InventoryCountVariance[]
+  countRecountsRequested           InventoryCountRecount[]          @relation("RecountRequestedBy")
+  countRecountsAssigned            InventoryCountRecount[]          @relation("RecountAssignee")
+  countLocksActivated              InventoryCountOperationalLock[]  @relation("CountLockActivatedBy")
+  countLocksReleased               InventoryCountOperationalLock[]  @relation("CountLockReleasedBy")
 
   @@index([status, primaryBranchId])
   @@map("employees")
@@ -1491,8 +1524,11 @@ model ProductCategory {
   subcategories  ProductCategory[] @relation("CategoryHierarchy")
   products       Product[]
   promotionConditions PromotionCondition[]
-  promotionRewards    PromotionReward[]
-  refundPolicyRules   RefundPolicyRule[]
+  promotionRewards            PromotionReward[]
+  refundPolicyRules           RefundPolicyRule[]
+  inventoryCountPlanScopes    InventoryCountPlanScope[]
+  inventoryCountSessionScopes InventoryCountSessionScope[]
+  inventoryCountAssignments   InventoryCountAssignment[]
 
   @@unique([companyId, code])
   @@index([companyId, parentCategoryId])
@@ -1581,8 +1617,10 @@ model Product {
   promotionConditions  PromotionCondition[]
   promotionRewards     PromotionReward[]         @relation("RewardTargetProduct")
   promotionGiftRewards PromotionReward[]         @relation("RewardGiftProduct")
-  salesChannelListings SalesChannelListing[]
-  refundItems          RefundItem[]
+  salesChannelListings        SalesChannelListing[]
+  refundItems                 RefundItem[]
+  inventoryCountPlanScopes    InventoryCountPlanScope[]
+  inventoryCountSessionScopes InventoryCountSessionScope[]
 
   @@unique([companyId, productCode])
   @@unique([companyId, primarySku])
@@ -1632,7 +1670,9 @@ model ProductVariant {
   promotionGiftRewards PromotionReward[]     @relation("RewardGiftVariant")
   salesChannelListings SalesChannelListing[]
   salesChannelInventoryAllocations SalesChannelInventoryAllocation[]
-  refundItems          RefundItem[]
+  refundItems                      RefundItem[]
+  inventoryCountPlanScopes         InventoryCountPlanScope[]
+  inventoryCountSessionScopes      InventoryCountSessionScope[]
 
   @@unique([companyId, variantCode])
   @@unique([companyId, sku])
@@ -2042,8 +2082,12 @@ model InventoryItem {
   promotionRewardsGift PromotionReward[]             @relation("RewardGiftInventoryItem")
   promotionApplicationLines PromotionApplicationLine[]
   posSuspendedCartLines     PosSuspendedCartLine[]
-  salesFulfillmentLines     SalesFulfillmentLine[]
-  refundItems               RefundItem[]
+  salesFulfillmentLines          SalesFulfillmentLine[]
+  refundItems                    RefundItem[]
+  inventoryCountSnapshotItems    InventoryCountSnapshotItem[]
+  inventoryCountEntries          InventoryCountEntry[]
+  inventoryCountVariances        InventoryCountVariance[]
+  inventoryCountOperationalLocks InventoryCountOperationalLock[]
 
   @@unique([companyId, productVariantId])
   @@unique([companyId, inventoryCode])
@@ -2207,8 +2251,12 @@ model InventoryBatch {
   transferReceiptItems InventoryTransferReceiptItem[]
   salesFulfillmentBatches SalesFulfillmentBatch[]
   refundItems          RefundItem[]
-  refundInspections    RefundInspection[]
-  refundDispositions   RefundItemDisposition[]
+  refundInspections            RefundInspection[]
+  refundDispositions           RefundItemDisposition[]
+  inventoryCountSnapshotItems  InventoryCountSnapshotItem[]
+  inventoryCountEntries        InventoryCountEntry[]
+  inventoryCountVariances      InventoryCountVariance[]
+  inventoryCountSessionScopes  InventoryCountSessionScope[]
 
   @@unique([companyId, inventoryItemId, batchNumber])
   @@index([inventoryItemId, status])
@@ -2429,6 +2477,7 @@ model InventoryTransaction {
   transferExceptionAdjustments InventoryTransferException[]
   salesFulfillment     SalesFulfillment?
   refundItemDispositions RefundItemDisposition[]
+  inventoryCountSession  InventoryCountSession?  @relation("CountAdjustmentTx")
 
   @@unique([companyId, transactionNumber])
   @@index([companyId, warehouseId, status])
@@ -7902,4 +7951,417 @@ model CustomerSetting {
   updatedByEmployee Employee?      @relation("CustomerSettingUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
 
   @@map("customer_settings")
+}
+
+// ====================================================================
+// Stock Count & Stocktaking Management Module (Feature 019)
+// ====================================================================
+
+enum InventoryCountType {
+  FULL_PHYSICAL
+  PARTIAL
+  CYCLE
+  SURPRISE
+  LOCATION
+  BATCH
+  SERIAL
+}
+
+enum StockCountLockMode {
+  HARD_FREEZE
+  SOFT_LOCK
+  SNAPSHOT_COUNT
+}
+
+enum StockCountLockStatus {
+  ACTIVE
+  RELEASED
+  OVERRIDDEN
+}
+
+enum StockCountSessionStatus {
+  DRAFT
+  SCHEDULED
+  RELEASED
+  IN_PROGRESS
+  PAUSED
+  COUNT_COMPLETED
+  UNDER_REVIEW
+  RECOUNT_REQUIRED
+  PENDING_APPROVAL
+  APPROVED
+  POSTED
+  CLOSED
+  CANCELLED
+  REJECTED
+}
+
+enum StockCountRecountStatus {
+  NONE
+  REQUESTED
+  IN_PROGRESS
+  COMPLETED
+  RESOLVED
+}
+
+enum VarianceInvestigationStatus {
+  NOT_REQUIRED
+  PENDING
+  INVESTIGATING
+  RESOLVED_NORMAL
+  RESOLVED_SHRINKAGE
+  RESOLVED_DATA_ERROR
+}
+
+enum CountAutomationTriggerType {
+  SCHEDULED_RECURRING
+  ABC_CLASSIFICATION
+  REPEATED_ADJUSTMENT_TRIGGER
+  HIGH_VALUE_MOVEMENT_TRIGGER
+  SAFETY_STOCK_VIOLATION_TRIGGER
+}
+
+model InventoryCountPlan {
+  id                   String                  @id @default(uuid()) @db.Uuid
+  companyId            BigInt                  @map("company_id")
+  planNumber           String                  @unique @map("plan_number") @db.VarChar(50)
+  name                 String                  @db.VarChar(150)
+  description          String?                 @db.Text
+  countType            InventoryCountType      @map("count_type")
+  defaultLockMode      StockCountLockMode      @default(SOFT_LOCK) @map("default_lock_mode")
+  isBlindCount         Boolean                 @default(true) @map("is_blind_count")
+  varianceThresholdQty Decimal?                @map("variance_threshold_qty") @db.Decimal(18, 4)
+  varianceThresholdPct Decimal?                @map("variance_threshold_pct") @db.Decimal(5, 2)
+  varianceThresholdVal Decimal?                @map("variance_threshold_val") @db.Decimal(18, 4)
+  recountThresholdPct  Decimal?                @map("recount_threshold_pct") @db.Decimal(5, 2)
+  recountThresholdVal  Decimal?                @map("recount_threshold_val") @db.Decimal(18, 4)
+  requireSegregation   Boolean                 @default(true) @map("require_segregation_of_duties")
+  cronSchedule         String?                 @map("cron_schedule") @db.VarChar(100)
+  isActive             Boolean                 @default(true) @map("is_active")
+  createdByEmployeeId  BigInt?                 @map("created_by_employee_id")
+  updatedByEmployeeId  BigInt?                 @map("updated_by_employee_id")
+  createdAt            DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company              Company                 @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  createdByEmployee    Employee?               @relation("CountPlanCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  updatedByEmployee    Employee?               @relation("CountPlanUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+  scopes               InventoryCountPlanScope[]
+  sessions             InventoryCountSession[]
+  automationRules      InventoryCountAutomationRule[]
+
+  @@index([companyId, isActive, countType])
+  @@map("inventory_count_plans")
+}
+
+model InventoryCountPlanScope {
+  id          String             @id @default(uuid()) @db.Uuid
+  planId      String             @map("plan_id") @db.Uuid
+  warehouseId BigInt             @map("warehouse_id")
+  zoneId      BigInt?            @map("zone_id")
+  locationId  BigInt?            @map("location_id")
+  categoryId  BigInt?            @map("category_id")
+  productId   BigInt?            @map("product_id")
+  variantId   BigInt?            @map("variant_id")
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  plan        InventoryCountPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  warehouse   Warehouse          @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  zone        WarehouseZone?     @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  location    WarehouseLocation? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  category    ProductCategory?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  product     Product?           @relation(fields: [productId], references: [id], onDelete: SetNull)
+  variant     ProductVariant?    @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([planId, warehouseId])
+  @@map("inventory_count_plan_scopes")
+}
+
+model InventoryCountSession {
+  id                      String                    @id @default(uuid()) @db.Uuid
+  companyId               BigInt                    @map("company_id")
+  warehouseId             BigInt                    @map("warehouse_id")
+  planId                  String?                   @map("plan_id") @db.Uuid
+  sessionNumber           String                    @unique @map("session_number") @db.VarChar(50)
+  name                    String                    @db.VarChar(150)
+  countType               InventoryCountType        @map("count_type")
+  lockMode                StockCountLockMode        @default(SOFT_LOCK) @map("lock_mode")
+  status                  StockCountSessionStatus   @default(DRAFT)
+  isBlindCount            Boolean                   @default(true) @map("is_blind_count")
+  scheduledStartDate      DateTime?                 @map("scheduled_start_date") @db.Timestamptz(6)
+  scheduledEndDate        DateTime?                 @map("scheduled_end_date") @db.Timestamptz(6)
+  startedAt               DateTime?                 @map("started_at") @db.Timestamptz(6)
+  completedAt             DateTime?                 @map("completed_at") @db.Timestamptz(6)
+  approvedAt              DateTime?                 @map("approved_at") @db.Timestamptz(6)
+  postedAt                DateTime?                 @map("posted_at") @db.Timestamptz(6)
+  snapshotCapturedAt      DateTime?                 @map("snapshot_captured_at") @db.Timestamptz(6)
+  totalItemsCounted       Int                       @default(0) @map("total_items_counted")
+  discrepantItemsCount    Int                       @default(0) @map("discrepant_items_count")
+  totalVarianceQuantity   Decimal                   @default(0.0000) @map("total_variance_quantity") @db.Decimal(18, 4)
+  totalVarianceValue      Decimal                   @default(0.0000) @map("total_variance_value") @db.Decimal(18, 4)
+  adjustmentTransactionId BigInt?                   @unique @map("adjustment_transaction_id")
+  supervisorEmployeeId    BigInt?                   @map("supervisor_employee_id")
+  approvedByEmployeeId    BigInt?                   @map("approved_by_employee_id")
+  postedByEmployeeId      BigInt?                   @map("posted_by_employee_id")
+  cancelledByEmployeeId   BigInt?                   @map("cancelled_by_employee_id")
+  reopenedByEmployeeId    BigInt?                   @map("reopened_by_employee_id")
+  notes                   String?                   @db.Text
+  cancellationReason      String?                   @map("cancellation_reason") @db.Text
+  reopenReason            String?                   @map("reopen_reason") @db.Text
+  version                 Int                       @default(1)
+  createdAt               DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime                  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company                 Company                   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  warehouse               Warehouse                 @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  plan                    InventoryCountPlan?       @relation(fields: [planId], references: [id], onDelete: SetNull)
+  supervisorEmployee      Employee?                 @relation("CountSupervisor", fields: [supervisorEmployeeId], references: [id], onDelete: SetNull)
+  approvedByEmployee      Employee?                 @relation("CountApprovedBy", fields: [approvedByEmployeeId], references: [id], onDelete: SetNull)
+  postedByEmployee        Employee?                 @relation("CountPostedBy", fields: [postedByEmployeeId], references: [id], onDelete: SetNull)
+  cancelledByEmployee     Employee?                 @relation("CountCancelledBy", fields: [cancelledByEmployeeId], references: [id], onDelete: SetNull)
+  reopenedByEmployee      Employee?                 @relation("CountReopenedBy", fields: [reopenedByEmployeeId], references: [id], onDelete: SetNull)
+  adjustmentTransaction   InventoryTransaction?     @relation("CountAdjustmentTx", fields: [adjustmentTransactionId], references: [id], onDelete: SetNull)
+
+  scopes                  InventoryCountSessionScope[]
+  snapshots               InventoryCountSnapshotItem[]
+  assignments             InventoryCountAssignment[]
+  entries                 InventoryCountEntry[]
+  variances               InventoryCountVariance[]
+  recounts                InventoryCountRecount[]
+  operationalLocks        InventoryCountOperationalLock[]
+
+  @@index([companyId, warehouseId, status])
+  @@index([warehouseId, startedAt(sort: Desc)])
+  @@map("inventory_count_sessions")
+}
+
+model InventoryCountSessionScope {
+  id             String                @id @default(uuid()) @db.Uuid
+  countSessionId String                @map("count_session_id") @db.Uuid
+  locationId     BigInt?               @map("location_id")
+  categoryId     BigInt?               @map("category_id")
+  productId      BigInt?               @map("product_id")
+  variantId      BigInt?               @map("variant_id")
+  batchId        BigInt?               @map("batch_id")
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  countSession   InventoryCountSession @relation(fields: [countSessionId], references: [id], onDelete: Cascade)
+  location       WarehouseLocation?    @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  category       ProductCategory?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  product        Product?              @relation(fields: [productId], references: [id], onDelete: SetNull)
+  variant        ProductVariant?       @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  batch          InventoryBatch?       @relation(fields: [batchId], references: [id], onDelete: SetNull)
+
+  @@index([countSessionId])
+  @@map("inventory_count_session_scopes")
+}
+
+model InventoryCountSnapshotItem {
+  id               String                @id @default(uuid()) @db.Uuid
+  countSessionId   String                @map("count_session_id") @db.Uuid
+  inventoryItemId  BigInt                @map("inventory_item_id")
+  warehouseId      BigInt                @map("warehouse_id")
+  locationId       BigInt?               @map("location_id")
+  batchId          BigInt?               @map("batch_id")
+  stockStatus      StockStatus           @default(AVAILABLE) @map("stock_status")
+  snapshotQuantity Decimal               @map("snapshot_quantity") @db.Decimal(18, 4)
+  unitCost         Decimal               @map("unit_cost") @db.Decimal(18, 4)
+  valuationValue   Decimal               @map("valuation_value") @db.Decimal(18, 4)
+  capturedAt       DateTime              @default(now()) @map("captured_at") @db.Timestamptz(6)
+
+  countSession     InventoryCountSession @relation(fields: [countSessionId], references: [id], onDelete: Cascade)
+  inventoryItem    InventoryItem         @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  warehouse        Warehouse             @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  location         WarehouseLocation?    @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  batch            InventoryBatch?       @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  variance         InventoryCountVariance?
+  entries          InventoryCountEntry[]
+
+  @@unique([countSessionId, inventoryItemId, warehouseId, locationId, batchId, stockStatus], map: "uq_count_snapshot_dimensions")
+  @@index([countSessionId, inventoryItemId])
+  @@map("inventory_count_snapshot_items")
+}
+
+model InventoryCountEntry {
+  id                   String                     @id @default(uuid()) @db.Uuid
+  countSessionId       String                     @map("count_session_id") @db.Uuid
+  snapshotItemId       String?                    @map("snapshot_item_id") @db.Uuid
+  inventoryItemId      BigInt                     @map("inventory_item_id")
+  locationId           BigInt?                    @map("location_id")
+  batchId              BigInt?                    @map("batch_id")
+  roundNumber          Int                        @default(1) @map("round_number") @db.SmallInt
+  physicalQuantity     Decimal                    @map("physical_quantity") @db.Decimal(18, 4)
+  scannedBarcode       String?                    @map("scanned_barcode") @db.VarChar(100)
+  serialNumbersScanned String[]                   @default([]) @map("serial_numbers_scanned")
+  deviceInfo           String?                    @map("device_info") @db.VarChar(150)
+  notes                String?                    @db.Text
+  counterEmployeeId    BigInt                     @map("counter_employee_id")
+  createdAt            DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  countSession         InventoryCountSession      @relation(fields: [countSessionId], references: [id], onDelete: Cascade)
+  snapshotItem         InventoryCountSnapshotItem? @relation(fields: [snapshotItemId], references: [id], onDelete: SetNull)
+  inventoryItem        InventoryItem              @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  location             WarehouseLocation?         @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  batch                InventoryBatch?            @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  counterEmployee      Employee                   @relation(fields: [counterEmployeeId], references: [id], onDelete: Restrict)
+
+  @@index([countSessionId, inventoryItemId, roundNumber])
+  @@index([countSessionId, counterEmployeeId])
+  @@map("inventory_count_entries")
+}
+
+model InventoryCountAssignment {
+  id                   String                @id @default(uuid()) @db.Uuid
+  countSessionId       String                @map("count_session_id") @db.Uuid
+  assigneeEmployeeId   BigInt                @map("assignee_employee_id")
+  assignedByEmployeeId BigInt?               @map("assigned_by_employee_id")
+  zoneId               BigInt?               @map("zone_id")
+  locationId           BigInt?               @map("location_id")
+  categoryId           BigInt?               @map("category_id")
+  roundNumber          Int                   @default(1) @map("round_number") @db.SmallInt
+  status               String                @default("PENDING") @map("status") @db.VarChar(30)
+  notes                String?               @db.Text
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  countSession         InventoryCountSession @relation(fields: [countSessionId], references: [id], onDelete: Cascade)
+  assigneeEmployee     Employee              @relation("CountAssignee", fields: [assigneeEmployeeId], references: [id], onDelete: Restrict)
+  assignedByEmployee   Employee?             @relation("CountAssignedBy", fields: [assignedByEmployeeId], references: [id], onDelete: SetNull)
+  zone                 WarehouseZone?        @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  location             WarehouseLocation?    @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  category             ProductCategory?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([countSessionId, assigneeEmployeeId])
+  @@map("inventory_count_assignments")
+}
+
+model InventoryCountVariance {
+  id                   String                      @id @default(uuid()) @db.Uuid
+  countSessionId       String                      @map("count_session_id") @db.Uuid
+  snapshotItemId       String                      @unique @map("snapshot_item_id") @db.Uuid
+  inventoryItemId      BigInt                      @map("inventory_item_id")
+  locationId           BigInt?                     @map("location_id")
+  batchId              BigInt?                     @map("batch_id")
+  stockStatus          StockStatus                 @default(AVAILABLE) @map("stock_status")
+  snapshotQuantity     Decimal                     @map("snapshot_quantity") @db.Decimal(18, 4)
+  subsequentMovements  Decimal                     @default(0.0000) @map("subsequent_movements") @db.Decimal(18, 4)
+  expectedQuantity     Decimal                     @map("expected_quantity") @db.Decimal(18, 4)
+  finalCountedQuantity Decimal                     @map("final_counted_quantity") @db.Decimal(18, 4)
+  varianceQuantity     Decimal                     @map("variance_quantity") @db.Decimal(18, 4)
+  variancePercentage   Decimal                     @default(0.00) @map("variance_percentage") @db.Decimal(5, 2)
+  unitCost             Decimal                     @map("unit_cost") @db.Decimal(18, 4)
+  varianceValue        Decimal                     @map("variance_value") @db.Decimal(18, 4)
+  requiresRecount      Boolean                     @default(false) @map("requires_recount")
+  recountStatus        StockCountRecountStatus     @default(NONE) @map("recount_status")
+  investigationStatus  VarianceInvestigationStatus @default(NOT_REQUIRED) @map("investigation_status")
+  investigationNotes   String?                     @map("investigation_notes") @db.Text
+  investigatorId       BigInt?                     @map("investigator_id")
+  resolutionReason     String?                     @map("resolution_reason") @db.VarChar(200)
+  isApproved           Boolean                     @default(false) @map("is_approved")
+  createdAt            DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime                    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  countSession         InventoryCountSession       @relation(fields: [countSessionId], references: [id], onDelete: Cascade)
+  snapshotItem         InventoryCountSnapshotItem  @relation(fields: [snapshotItemId], references: [id], onDelete: Restrict)
+  inventoryItem        InventoryItem               @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  location             WarehouseLocation?          @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  batch                InventoryBatch?             @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  investigator         Employee?                   @relation(fields: [investigatorId], references: [id], onDelete: SetNull)
+  recounts             InventoryCountRecount[]
+
+  @@index([countSessionId, varianceQuantity])
+  @@index([countSessionId, requiresRecount])
+  @@map("inventory_count_variances")
+}
+
+model InventoryCountRecount {
+  id                    String                  @id @default(uuid()) @db.Uuid
+  countSessionId        String                  @map("count_session_id") @db.Uuid
+  varianceId            String                  @map("variance_id") @db.Uuid
+  roundNumber           Int                     @default(2) @map("round_number") @db.SmallInt
+  assigneeEmployeeId    BigInt                  @map("assignee_employee_id")
+  requestedByEmployeeId BigInt?                 @map("requested_by_employee_id")
+  recountReason         String                  @map("recount_reason") @db.Text
+  isBlindRecount        Boolean                 @default(true) @map("is_blind_recount")
+  status                StockCountRecountStatus @default(REQUESTED) @map("status")
+  resolvedAt            DateTime?               @map("resolved_at") @db.Timestamptz(6)
+  notes                 String?                 @db.Text
+  createdAt             DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  countSession          InventoryCountSession   @relation(fields: [countSessionId], references: [id], onDelete: Cascade)
+  variance              InventoryCountVariance  @relation(fields: [varianceId], references: [id], onDelete: Cascade)
+  assigneeEmployee      Employee                @relation("RecountAssignee", fields: [assigneeEmployeeId], references: [id], onDelete: Restrict)
+  requestedByEmployee   Employee?               @relation("RecountRequestedBy", fields: [requestedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([countSessionId, varianceId])
+  @@map("inventory_count_recounts")
+}
+
+model InventoryCountOperationalLock {
+  id                    String                @id @default(uuid()) @db.Uuid
+  countSessionId        String                @map("count_session_id") @db.Uuid
+  companyId             BigInt                @map("company_id")
+  warehouseId           BigInt                @map("warehouse_id")
+  locationId            BigInt?               @map("location_id")
+  inventoryItemId       BigInt?               @map("inventory_item_id")
+  lockMode              StockCountLockMode    @default(SOFT_LOCK) @map("lock_mode")
+  status                StockCountLockStatus  @default(ACTIVE)
+  activatedAt           DateTime              @default(now()) @map("activated_at") @db.Timestamptz(6)
+  releasedAt            DateTime?             @map("released_at") @db.Timestamptz(6)
+  activatedByEmployeeId BigInt?               @map("activated_by_employee_id")
+  releasedByEmployeeId  BigInt?               @map("released_by_employee_id")
+  releaseReason         String?               @map("release_reason") @db.Text
+  isEmergencyRelease    Boolean               @default(false) @map("is_emergency_release")
+  emergencyNotes        String?               @map("emergency_notes") @db.Text
+
+  countSession          InventoryCountSession @relation(fields: [countSessionId], references: [id], onDelete: Cascade)
+  company               Company               @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  warehouse             Warehouse             @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  location              WarehouseLocation?    @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  inventoryItem         InventoryItem?        @relation(fields: [inventoryItemId], references: [id], onDelete: SetNull)
+  activatedByEmployee   Employee?             @relation("CountLockActivatedBy", fields: [activatedByEmployeeId], references: [id], onDelete: SetNull)
+  releasedByEmployee    Employee?             @relation("CountLockReleasedBy", fields: [releasedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, warehouseId, status])
+  @@index([warehouseId, locationId, inventoryItemId, status])
+  @@map("inventory_count_operational_locks")
+}
+
+model InventoryCountAutomationRule {
+  id                 String                     @id @default(uuid()) @db.Uuid
+  companyId          BigInt                     @map("company_id")
+  name               String                     @db.VarChar(150)
+  description        String?                    @db.Text
+  triggerType        CountAutomationTriggerType @map("trigger_type")
+  planId             String                     @map("plan_id") @db.Uuid
+  targetWarehouseId  BigInt                     @map("target_warehouse_id")
+  cronSchedule       String?                    @map("cron_schedule") @db.VarChar(100)
+  conditions         Json                       @default("{}") @map("conditions")
+  isActive           Boolean                    @default(true) @map("is_active")
+  lastRunAt          DateTime?                  @map("last_run_at") @db.Timestamptz(6)
+  lastRunStatus      String?                    @map("last_run_status") @db.VarChar(20)
+  createdAt          DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime                   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company            Company                    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  plan               InventoryCountPlan         @relation(fields: [planId], references: [id], onDelete: Cascade)
+  targetWarehouse    Warehouse                  @relation(fields: [targetWarehouseId], references: [id], onDelete: Restrict)
+  logs               InventoryCountAutomationLog[]
+
+  @@index([companyId, isActive, triggerType])
+  @@map("inventory_count_automation_rules")
+}
+
+model InventoryCountAutomationLog {
+  id                 String                       @id @default(uuid()) @db.Uuid
+  ruleId             String                       @map("rule_id") @db.Uuid
+  status             String                       @db.VarChar(20)
+  generatedSessionId String?                      @map("generated_session_id") @db.Uuid
+  message            String?                      @db.Text
+  executedAt         DateTime                     @default(now()) @map("executed_at") @db.Timestamptz(6)
+
+  rule               InventoryCountAutomationRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@index([ruleId, executedAt(sort: Desc)])
+  @@map("inventory_count_automation_logs")
 }
