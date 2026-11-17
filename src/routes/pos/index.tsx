@@ -32,6 +32,7 @@ import {
   POSPaymentModal,
   type SplitPaymentLine,
 } from '@/modules/pos/components/POSPaymentModal';
+import { ScreenGuard } from '@/modules/rbac/components/PermissionGate';
 
 export const Route = createFileRoute('/pos/')({
   component: POSTerminalCashierPage,
@@ -143,7 +144,8 @@ function POSTerminalCashierPage() {
   const totals = getTotals();
 
   return (
-    <div className="p-4 md:p-6 space-y-4 max-w-[1600px] mx-auto">
+    <ScreenGuard screenKey="pos.terminal">
+      <div className="p-4 md:p-6 space-y-4 max-w-[1600px] mx-auto">
       {/* Terminal Top Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
         <div>
@@ -260,7 +262,8 @@ function POSTerminalCashierPage() {
           await checkoutMutation.mutateAsync(payments);
         }}
       />
-    </div>
+      </div>
+    </ScreenGuard>
   );
 }
 

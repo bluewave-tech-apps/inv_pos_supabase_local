@@ -144,6 +144,44 @@ export function AppNavbar({
       return `${t("nav.sectionRefunds", "Refund Management")} • ${t("nav.refundsRequests", "Requests")}`;
     if (currentPath.startsWith("/refunds"))
       return t("nav.sectionRefunds", "Refund Management");
+    if (currentPath.startsWith("/pos/admin/terminals"))
+      return `${t("nav.sectionPosAdmin", "POS Administration")} • ${t("nav.posTerminals", "POS Terminals")}`;
+    if (currentPath.startsWith("/pos/admin/registers"))
+      return `${t("nav.sectionPosAdmin", "POS Administration")} • ${t("nav.posRegisters", "Cash Registers")}`;
+    if (currentPath.startsWith("/pos/admin/register-sessions"))
+      return `${t("nav.sectionPosAdmin", "POS Administration")} • ${t("nav.posRegisterSessions", "Register Sessions")}`;
+    if (currentPath.startsWith("/pos/admin/approvals"))
+      return `${t("nav.sectionPosAdmin", "POS Administration")} • ${t("nav.posApprovals", "POS Approvals")}`;
+    if (currentPath.startsWith("/pos/admin/devices"))
+      return `${t("nav.sectionPosAdmin", "POS Administration")} • ${t("nav.posDevices", "POS Devices & Printers")}`;
+    if (currentPath.startsWith("/pos/admin/payment-methods"))
+      return `${t("nav.sectionPosAdmin", "POS Administration")} • ${t("nav.posPaymentMethods", "POS Payment Methods")}`;
+    if (currentPath.startsWith("/pos/admin/roles"))
+      return `${t("nav.sectionPosAdmin", "POS Administration")} • ${t("nav.posRoles", "POS Roles & Permissions")}`;
+    if (currentPath.startsWith("/pos/admin/settings"))
+      return `${t("nav.sectionPosAdmin", "POS Administration")} • ${t("nav.posSettings", "POS Settings")}`;
+    if (currentPath.startsWith("/pos/admin/reports"))
+      return `${t("nav.sectionPosAdmin", "POS Administration")} • ${t("nav.posReports", "POS Reports")}`;
+    if (currentPath.startsWith("/pos/admin/employee-performance"))
+      return `${t("nav.sectionPosAdmin", "POS Administration")} • ${t("nav.posEmployeePerformance", "Cashier Performance")}`;
+    if (currentPath.startsWith("/pos/admin/audit-logs"))
+      return `${t("nav.sectionPosAdmin", "POS Administration")} • ${t("nav.posAuditLogs", "POS Audit Logs")}`;
+    if (currentPath.startsWith("/pos/admin"))
+      return `${t("nav.sectionPosAdmin", "POS Administration")} • ${t("nav.posAdminDashboard", "POS Control Center")}`;
+    if (currentPath.startsWith("/pos/login"))
+      return `${t("nav.sectionPosOps", "POS Operations")} • ${t("nav.posLogin", "POS Operator Login")}`;
+    if (currentPath.startsWith("/pos/sessions"))
+      return `${t("nav.sectionPosOps", "POS Operations")} • ${t("nav.posSessions", "POS Sessions")}`;
+    if (currentPath.startsWith("/pos/suspended-carts"))
+      return `${t("nav.sectionPosOps", "POS Operations")} • ${t("nav.posSuspendedCarts", "Suspended Carts")}`;
+    if (currentPath.startsWith("/pos/returns"))
+      return `${t("nav.sectionPosOps", "POS Operations")} • ${t("nav.posReturns", "POS Returns & Exchanges")}`;
+    if (currentPath.startsWith("/pos/history"))
+      return `${t("nav.sectionPosOps", "POS Operations")} • ${t("nav.posHistory", "Order History")}`;
+    if (currentPath.startsWith("/pos/offline-queue"))
+      return `${t("nav.sectionPosOps", "POS Operations")} • ${t("nav.posOfflineQueue", "Offline Sync Queue")}`;
+    if (currentPath.startsWith("/pos"))
+      return `${t("nav.sectionPos", "Point of Sale (POS)")} • ${t("nav.posWorkspace", "POS Checkout")}`;
     if (currentPath.startsWith("/events")) return t("nav.events");
     if (currentPath.startsWith("/settings/security/role-matrix"))
       return `${t("nav.sectionSecurity")} • ${t("nav.roleMatrix")}`;

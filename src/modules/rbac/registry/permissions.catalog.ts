@@ -2788,6 +2788,10 @@ export const STANDARD_PERMISSIONS: CatalogPermission[] = [
   { key: 'system.company.update', moduleKey: 'organization', resource: 'company', action: 'update', displayName: 'Update Company Settings (RLS)', description: 'Modify company configuration under business RLS policies', sensitivity: 'CRITICAL' },
   { key: 'system.branches.view', moduleKey: 'organization', resource: 'branches', action: 'view', displayName: 'View Branches (RLS)', description: 'View operational branches under business RLS policies', sensitivity: 'STANDARD' },
   { key: 'system.branches.update', moduleKey: 'organization', resource: 'branches', action: 'update', displayName: 'Update Branches (RLS)', description: 'Modify operational branches under business RLS policies', sensitivity: 'ELEVATED' },
+  { key: 'promotions.audit.view', moduleKey: 'promotions', resource: 'audit', action: 'view', displayName: 'View Promotion Logs (API)', description: 'Inspect promotion execution and report logs via API', sensitivity: 'SENSITIVE' },
+  { key: 'promotions.report.view', moduleKey: 'promotions', resource: 'report', action: 'view', displayName: 'View Promotion Analytics (API)', description: 'Access promotion performance and analytical reports', sensitivity: 'STANDARD' },
+  { key: 'promotions.pos.manual_discount', moduleKey: 'promotions', resource: 'pos', action: 'manual_discount', displayName: 'Apply POS Manual Promotion Discount', description: 'Apply manual promotional discounts during POS checkout', sensitivity: 'SENSITIVE' },
+  { key: 'promotions.pos.override_stacking', moduleKey: 'promotions', resource: 'pos', action: 'override_stacking', displayName: 'Override POS Promotion Stacking', description: 'Override promotion stacking exclusivity rules at POS checkout', sensitivity: 'CRITICAL' },
 ]
 
 

@@ -36,6 +36,16 @@ import {
   BadgePercent,
   Layers,
   Sliders,
+  Monitor,
+  Calculator,
+  Clock,
+  Printer,
+  CreditCard,
+  LogIn,
+  WifiOff,
+  PauseCircle,
+  RotateCcw,
+  FileText,
 } from "lucide-react";
 import { useAuthorization } from "@/modules/rbac/hooks/useAuthorization";
 import {
@@ -429,6 +439,135 @@ export function CommandSearchDialog({
                 >
                   <History className="mr-2 h-4 w-4 text-emerald-500" />
                   <span>{t("nav.salesChannelAuditLogs", "Sales Channel Audit Logs")}</span>
+                </CommandItem>
+              )}
+            </CommandGroup>
+            <CommandSeparator />
+          </>
+        )}
+
+        {/* Point of Sale (POS) */}
+        {(isSuperAdmin ||
+          isAuthLoading ||
+          hasPermission("pos.sale.create") ||
+          hasPermission("pos.terminal.view") ||
+          hasPermission("pos.session.view") ||
+          hasPermission("pos.admin.view") ||
+          hasPermission("pos.reports.view")) && (
+          <>
+            <CommandGroup heading={t("nav.sectionPos", "Point of Sale (POS)")}>
+              {(isSuperAdmin || isAuthLoading || hasPermission("pos.sale.create")) && (
+                <CommandItem onSelect={() => handleSelectRoute("/pos")}>
+                  <Monitor className="mr-2 h-4 w-4 text-amber-400" />
+                  <span>{t("nav.posWorkspace")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin || isAuthLoading || hasPermission("pos.terminal.view")) && (
+                <CommandItem onSelect={() => handleSelectRoute("/pos/login")}>
+                  <LogIn className="mr-2 h-4 w-4 text-amber-400" />
+                  <span>{t("nav.posLogin")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin || isAuthLoading || hasPermission("pos.session.view")) && (
+                <CommandItem onSelect={() => handleSelectRoute("/pos/sessions")}>
+                  <Clock className="mr-2 h-4 w-4 text-amber-400" />
+                  <span>{t("nav.posSessions")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin || isAuthLoading || hasPermission("pos.cart.resume")) && (
+                <CommandItem onSelect={() => handleSelectRoute("/pos/suspended-carts")}>
+                  <PauseCircle className="mr-2 h-4 w-4 text-amber-400" />
+                  <span>{t("nav.posSuspendedCarts")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin || isAuthLoading || hasPermission("pos.return.create")) && (
+                <CommandItem onSelect={() => handleSelectRoute("/pos/returns")}>
+                  <RotateCcw className="mr-2 h-4 w-4 text-amber-400" />
+                  <span>{t("nav.posReturns")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin || isAuthLoading || hasPermission("pos.sale.history.view")) && (
+                <CommandItem onSelect={() => handleSelectRoute("/pos/history")}>
+                  <History className="mr-2 h-4 w-4 text-amber-400" />
+                  <span>{t("nav.posHistory")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin || isAuthLoading || hasPermission("pos.offline.queue.view")) && (
+                <CommandItem onSelect={() => handleSelectRoute("/pos/offline-queue")}>
+                  <WifiOff className="mr-2 h-4 w-4 text-amber-400" />
+                  <span>{t("nav.posOfflineQueue")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin || isAuthLoading || hasPermission("pos.admin.view")) && (
+                <CommandItem onSelect={() => handleSelectRoute("/pos/admin")}>
+                  <LayoutDashboard className="mr-2 h-4 w-4 text-sky-400" />
+                  <span>{t("nav.posAdminDashboard")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin || isAuthLoading || hasPermission("pos.terminal.view")) && (
+                <CommandItem onSelect={() => handleSelectRoute("/pos/admin/terminals")}>
+                  <Monitor className="mr-2 h-4 w-4 text-sky-400" />
+                  <span>{t("nav.posTerminals")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin || isAuthLoading || hasPermission("pos.register.view")) && (
+                <CommandItem onSelect={() => handleSelectRoute("/pos/admin/registers")}>
+                  <Calculator className="mr-2 h-4 w-4 text-sky-400" />
+                  <span>{t("nav.posRegisters")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin || isAuthLoading || hasPermission("pos.register_session.view")) && (
+                <CommandItem onSelect={() => handleSelectRoute("/pos/admin/register-sessions")}>
+                  <Clock className="mr-2 h-4 w-4 text-sky-400" />
+                  <span>{t("nav.posRegisterSessions")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin || isAuthLoading || hasPermission("pos.approval.view")) && (
+                <CommandItem onSelect={() => handleSelectRoute("/pos/admin/approvals")}>
+                  <ShieldCheck className="mr-2 h-4 w-4 text-sky-400" />
+                  <span>{t("nav.posApprovals")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin || isAuthLoading || hasPermission("pos.device.view")) && (
+                <CommandItem onSelect={() => handleSelectRoute("/pos/admin/devices")}>
+                  <Printer className="mr-2 h-4 w-4 text-sky-400" />
+                  <span>{t("nav.posDevices")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin || isAuthLoading || hasPermission("pos.payment_method.view")) && (
+                <CommandItem onSelect={() => handleSelectRoute("/pos/admin/payment-methods")}>
+                  <CreditCard className="mr-2 h-4 w-4 text-sky-400" />
+                  <span>{t("nav.posPaymentMethods")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin || isAuthLoading || hasPermission("pos.admin.roles.view")) && (
+                <CommandItem onSelect={() => handleSelectRoute("/pos/admin/roles")}>
+                  <KeyRound className="mr-2 h-4 w-4 text-sky-400" />
+                  <span>{t("nav.posRoles")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin || isAuthLoading || hasPermission("pos.settings.view")) && (
+                <CommandItem onSelect={() => handleSelectRoute("/pos/admin/settings/general")}>
+                  <Settings className="mr-2 h-4 w-4 text-sky-400" />
+                  <span>{t("nav.posSettings")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin || isAuthLoading || hasPermission("pos.reports.view")) && (
+                <CommandItem onSelect={() => handleSelectRoute("/pos/admin/reports")}>
+                  <TrendingUp className="mr-2 h-4 w-4 text-sky-400" />
+                  <span>{t("nav.posReports")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin || isAuthLoading || hasPermission("pos.reports.performance.view")) && (
+                <CommandItem onSelect={() => handleSelectRoute("/pos/admin/employee-performance")}>
+                  <Users className="mr-2 h-4 w-4 text-sky-400" />
+                  <span>{t("nav.posEmployeePerformance")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin || isAuthLoading || hasPermission("pos.admin.audit.view")) && (
+                <CommandItem onSelect={() => handleSelectRoute("/pos/admin/audit-logs")}>
+                  <FileText className="mr-2 h-4 w-4 text-sky-400" />
+                  <span>{t("nav.posAuditLogs")}</span>
                 </CommandItem>
               )}
             </CommandGroup>

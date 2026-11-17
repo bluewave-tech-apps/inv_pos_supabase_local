@@ -8,6 +8,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { prisma } from '@/lib/db/prisma'
 import { logSecurityEvent } from '../services/audit.server'
+import { authorizeOperation } from '../services/operation-authorizer.server'
 import type { ModuleEntity, ScreenEntity } from '../types/rbac.types'
 
 /**
@@ -117,6 +118,11 @@ export const updateModuleStatusServerFn = createServerFn({ method: 'POST' })
       .parse(data)
   )
   .handler(async ({ data }) => {
+    await authorizeOperation({
+      requiredPermission: 'security.modules.view',
+      throwOnDenied: true,
+    })
+
     const updateData: any = {}
     if (data.isActive !== undefined) updateData.isActive = data.isActive
     if (data.isNavVisible !== undefined) updateData.isNavVisible = data.isNavVisible

@@ -8,6 +8,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { prisma } from '@/lib/db/prisma'
 import { logSecurityEvent } from '../services/audit.server'
+import { authorizeOperation } from '../services/operation-authorizer.server'
 import {
   createRoleAssignmentSchema,
   revokeRoleAssignmentSchema,
@@ -108,7 +109,13 @@ export const getRoleAssignmentsServerFn = createServerFn({ method: 'GET' })
 export const createRoleAssignmentServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => createRoleAssignmentSchema.parse(data))
   .handler(async ({ data }) => {
+    const auth = await authorizeOperation({
+      requiredPermission: 'security.assignments.manage',
+      throwOnDenied: true,
+    })
+
     const employeeId = BigInt(data.employeeId)
+    const assignedById = auth.employeeId ? BigInt(auth.employeeId) : null
 
     const assignment = await prisma.$transaction(async (tx) => {
       const created = await tx.employeeRoleAssignment.create({
@@ -119,6 +126,7 @@ export const createRoleAssignmentServerFn = createServerFn({ method: 'POST' })
           effectiveFrom: data.effectiveFrom ? new Date(data.effectiveFrom) : new Date(),
           effectiveTo: data.effectiveTo ? new Date(data.effectiveTo) : null,
           assignmentReason: data.assignmentReason || null,
+          assignedById,
           status: 'ACTIVE',
         },
       })
@@ -174,12 +182,33 @@ export const createRoleAssignmentServerFn = createServerFn({ method: 'POST' })
 export const revokeRoleAssignmentServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => revokeRoleAssignmentSchema.parse(data))
   .handler(async ({ data }) => {
+    const auth = await authorizeOperation({
+      requiredPermission: 'security.assignments.manage',
+      throwOnDenied: true,
+    })
+
     const existing = await prisma.employeeRoleAssignment.findUnique({
       where: { id: data.assignmentId },
+      include: { role: true },
     })
 
     if (!existing) {
       return { success: false, message: 'Role assignment not found' }
+    }
+
+    if (existing.role.key === 'super_admin' && existing.status === 'ACTIVE') {
+      const activeSuperAdminCount = await prisma.employeeRoleAssignment.count({
+        where: {
+          status: 'ACTIVE',
+          role: { key: 'super_admin' },
+        },
+      })
+      if (activeSuperAdminCount <= 1) {
+        return {
+          success: false,
+          message: 'Cannot revoke the last active Super Administrator assignment.',
+        }
+      }
     }
 
     await prisma.employeeRoleAssignment.update({
@@ -187,6 +216,7 @@ export const revokeRoleAssignmentServerFn = createServerFn({ method: 'POST' })
       data: {
         status: 'REVOKED',
         revokedAt: new Date(),
+        revokedById: auth.employeeId ? BigInt(auth.employeeId) : null,
         revocationReason: data.revocationReason,
       },
     })

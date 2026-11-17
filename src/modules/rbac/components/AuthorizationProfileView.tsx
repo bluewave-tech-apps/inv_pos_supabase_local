@@ -4,7 +4,7 @@
  * @module modules/rbac/components/AuthorizationProfileView
  */
 
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Shield,
@@ -21,43 +21,96 @@ import {
   Monitor,
   Layers,
   Key,
+  PlusCircle,
+  Ban,
+  Undo2,
+  Loader2,
 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import type { EmployeeAuthorizationSummary } from '../types/rbac.types'
+import type { EmployeeAuthorizationSummary, PermissionEntity } from '../types/rbac.types'
 
 interface AuthorizationProfileViewProps {
   profile: EmployeeAuthorizationSummary
+  allPermissions?: PermissionEntity[]
+  onQuickOverride?: (permissionId: string, effect: 'GRANT' | 'DENY') => Promise<void>
+  onRevokeOverride?: (overrideId: string) => Promise<void>
 }
 
 type OverrideItem = EmployeeAuthorizationSummary['overrides'][number]
 
-export function AuthorizationProfileView({ profile }: AuthorizationProfileViewProps) {
+export function AuthorizationProfileView({
+  profile,
+  allPermissions = [],
+  onQuickOverride,
+  onRevokeOverride,
+}: AuthorizationProfileViewProps) {
   const { t, i18n } = useTranslation()
   const [activeTab, setActiveTab] = useState<'permissions' | 'roles' | 'overrides' | 'screens'>('permissions')
   const [permSearch, setPermSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | 'granted' | 'denied'>('all')
+  const [pendingActionKey, setPendingActionKey] = useState<string | null>(null)
 
   const effectiveSet = new Set<string>(profile.effectivePermissions)
+  const isTargetSuperAdmin =
+    profile.roles.some((r) => r.roleKey === 'super_admin') ||
+    effectiveSet.has('*') ||
+    effectiveSet.has('system.super_admin')
 
   // Map of override keys
   const overrideMap = new Map<string, OverrideItem>(
     profile.overrides.map((o: OverrideItem) => [o.permissionKey, o])
   )
 
-  const allRelevantPermissions = Array.from(
-    new Set<string>([
-      ...profile.effectivePermissions,
-      ...profile.overrides.map((o: OverrideItem) => o.permissionKey),
-    ])
+  const permissionEntityByKey = useMemo(() => {
+    const map = new Map<string, PermissionEntity>()
+    for (const p of allPermissions) {
+      map.set(p.key, p)
+    }
+    return map
+  }, [allPermissions])
+
+  const allRelevantPermissions = useMemo(
+    () =>
+      Array.from(
+        new Set<string>([
+          ...allPermissions.map((p) => p.key),
+          ...profile.effectivePermissions,
+          ...profile.overrides.map((o: OverrideItem) => o.permissionKey),
+        ])
+      ).filter((key) => key !== '*' && key !== 'system.super_admin'),
+    [allPermissions, profile.effectivePermissions, profile.overrides]
   )
 
-  const filteredPermissions = allRelevantPermissions.filter((key: string) => {
-    const isGranted = effectiveSet.has(key)
-    if (statusFilter === 'granted' && !isGranted) return false
-    if (statusFilter === 'denied' && isGranted) return false
+  const filteredPermissions = useMemo(() => {
+    const q = permSearch.trim().toLowerCase()
+    return allRelevantPermissions.filter((key: string) => {
+      const isGranted = isTargetSuperAdmin || effectiveSet.has(key)
+      if (statusFilter === 'granted' && !isGranted) return false
+      if (statusFilter === 'denied' && isGranted) return false
 
-    return key.toLowerCase().includes(permSearch.toLowerCase())
-  })
+      if (!q) return true
+      const entity = permissionEntityByKey.get(key)
+      return (
+        key.toLowerCase().includes(q) ||
+        (entity?.displayName || '').toLowerCase().includes(q) ||
+        (entity?.module?.name || '').toLowerCase().includes(q) ||
+        (entity?.module?.key || '').toLowerCase().includes(q)
+      )
+    })
+  }, [allRelevantPermissions, effectiveSet, isTargetSuperAdmin, statusFilter, permSearch, permissionEntityByKey])
+
+  const handleQuickAction = async (
+    key: string,
+    action: () => Promise<void>
+  ) => {
+    setPendingActionKey(key)
+    try {
+      await action()
+    } finally {
+      setPendingActionKey(null)
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -223,27 +276,41 @@ export function AuthorizationProfileView({ profile }: AuthorizationProfileViewPr
                 {t('security.userProfile.noMatchingPerms')}
               </div>
             ) : (
-              filteredPermissions.map((key) => {
-                const isGranted = effectiveSet.has(key)
+              filteredPermissions.slice(0, 200).map((key) => {
+                const isGranted = isTargetSuperAdmin || effectiveSet.has(key)
                 const override = overrideMap.get(key)
+                const permEntity = permissionEntityByKey.get(key)
+                const isBusy = pendingActionKey === key
 
                 return (
                   <div
                     key={key}
-                    className="p-3.5 flex items-center justify-between gap-4 hover:bg-slate-800/20 transition-colors"
+                    className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-800/20 transition-colors"
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
                       {isGranted ? (
-                        <div className="h-7 w-7 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center">
+                        <div className="h-7 w-7 shrink-0 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center">
                           <CheckCircle className="h-4 w-4" />
                         </div>
                       ) : (
-                        <div className="h-7 w-7 rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center justify-center">
+                        <div className="h-7 w-7 shrink-0 rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center justify-center">
                           <XCircle className="h-4 w-4" />
                         </div>
                       )}
-                      <div>
-                        <code className="text-xs font-mono font-bold text-white">{key}</code>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <code className="text-xs font-mono font-bold text-white">{key}</code>
+                          {permEntity?.displayName && (
+                            <span className="text-[11px] text-slate-300 truncate">
+                              {permEntity.displayName}
+                            </span>
+                          )}
+                          {permEntity?.module?.key && (
+                            <span className="rounded bg-slate-800 px-1.5 py-0.2 font-mono text-[9px] text-slate-400">
+                              {permEntity.module.key}
+                            </span>
+                          )}
+                        </div>
                         <div className="text-[11px] text-slate-400 mt-0.5">
                           {override ? (
                             override.effect === 'DENY' ? (
@@ -268,7 +335,7 @@ export function AuthorizationProfileView({ profile }: AuthorizationProfileViewPr
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       {override && (
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
@@ -289,6 +356,68 @@ export function AuthorizationProfileView({ profile }: AuthorizationProfileViewPr
                       >
                         {isGranted ? t('security.userProfile.allowed') : t('security.userProfile.blocked')}
                       </span>
+
+                      {!isTargetSuperAdmin && permEntity && (onQuickOverride || onRevokeOverride) && (
+                        <div className="flex items-center gap-1.5 ml-1">
+                          {override && onRevokeOverride && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={isBusy}
+                              onClick={() =>
+                                handleQuickAction(key, () => onRevokeOverride(override.id))
+                              }
+                              className="h-7 px-2 text-[11px] border-slate-700 bg-slate-900 text-slate-300 hover:text-white gap-1"
+                            >
+                              {isBusy ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <Undo2 className="h-3 w-3" />
+                              )}
+                              {t('security.userProfile.revokeOverrideAction', 'Revoke Override')}
+                            </Button>
+                          )}
+                          {!isGranted && onQuickOverride && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={isBusy}
+                              onClick={() =>
+                                handleQuickAction(key, () => onQuickOverride(permEntity.id, 'GRANT'))
+                              }
+                              className="h-7 px-2 text-[11px] border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 gap-1"
+                            >
+                              {isBusy ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <PlusCircle className="h-3 w-3" />
+                              )}
+                              {t('security.userProfile.grantAction', 'Grant')}
+                            </Button>
+                          )}
+                          {isGranted && onQuickOverride && override?.effect !== 'DENY' && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={isBusy}
+                              onClick={() =>
+                                handleQuickAction(key, () => onQuickOverride(permEntity.id, 'DENY'))
+                              }
+                              className="h-7 px-2 text-[11px] border-rose-500/30 bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 gap-1"
+                            >
+                              {isBusy ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <Ban className="h-3 w-3" />
+                              )}
+                              {t('security.userProfile.denyAction', 'Deny')}
+                            </Button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )

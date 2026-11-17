@@ -4,7 +4,7 @@
  * @module modules/rbac/components/PermissionOverrideDialog
  */
 
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -17,6 +17,8 @@ import {
   Warehouse,
   Globe,
   AlertCircle,
+  Search,
+  Check,
 } from 'lucide-react'
 import {
   Dialog,
@@ -64,6 +66,7 @@ export function PermissionOverrideDialog({
   const { t } = useTranslation()
   const [isOpen, setIsOpen] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
+  const [permSearch, setPermSearch] = useState('')
 
   const {
     register,
@@ -89,6 +92,24 @@ export function PermissionOverrideDialog({
 
   const currentEffect = watch('effect')
   const currentScope = watch('scopeType')
+  const currentPermissionId = watch('permissionId')
+
+  const filteredPermissions = useMemo(() => {
+    const q = permSearch.trim().toLowerCase()
+    if (!q) return permissions
+    return permissions.filter(
+      (p) =>
+        p.key.toLowerCase().includes(q) ||
+        p.displayName.toLowerCase().includes(q) ||
+        (p.module?.name || '').toLowerCase().includes(q) ||
+        (p.module?.key || '').toLowerCase().includes(q)
+    )
+  }, [permissions, permSearch])
+
+  const selectedPermission = useMemo(
+    () => permissions.find((p) => p.id === currentPermissionId),
+    [permissions, currentPermissionId]
+  )
 
   const onFormSubmit = async (data: CreatePermissionOverrideInput) => {
     setServerError(null)
@@ -199,22 +220,86 @@ export function PermissionOverrideDialog({
             </div>
           </div>
 
-          {/* Target Permission */}
+          {/* Target Permission (Searchable Picker) */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-300">
-              {t('security.overrides.targetPermission')} <span className="text-rose-400">*</span>
-            </label>
-            <select
-              {...register('permissionId')}
-              className="w-full rounded-md border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400 font-mono"
-            >
-              <option value="">{t('security.overrides.choosePermPlaceholder')}</option>
-              {permissions.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.key} ({p.displayName}) [{p.sensitivity}]
-                </option>
-              ))}
-            </select>
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-semibold text-slate-300">
+                {t('security.overrides.targetPermission')} <span className="text-rose-400">*</span>
+              </label>
+              <span className="font-mono text-[10px] text-slate-400">
+                {filteredPermissions.length} / {permissions.length}
+              </span>
+            </div>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+              <Input
+                type="search"
+                value={permSearch}
+                onChange={(e) => setPermSearch(e.target.value)}
+                placeholder={t(
+                  'security.userProfile.searchPermissionPlaceholder',
+                  'Search permission by key, name, or module...'
+                )}
+                className="pl-8 h-8 text-xs border-slate-800 bg-slate-900 text-white placeholder:text-slate-500"
+              />
+            </div>
+            {selectedPermission && (
+              <div className="flex items-center justify-between rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-[11px]">
+                <span className="font-mono text-amber-300 truncate">
+                  {selectedPermission.key} — {selectedPermission.displayName}
+                </span>
+                <span className="ml-2 shrink-0 rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[9px] text-slate-300">
+                  {selectedPermission.sensitivity}
+                </span>
+              </div>
+            )}
+            <div className="max-h-44 overflow-y-auto rounded-md border border-slate-800 bg-slate-900 divide-y divide-slate-800/70">
+              {filteredPermissions.length === 0 ? (
+                <div className="p-3 text-center text-[11px] text-slate-500">
+                  {t('security.userProfile.noMatchingPerms')}
+                </div>
+              ) : (
+                filteredPermissions.slice(0, 120).map((p) => {
+                  const isSelected = p.id === currentPermissionId
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() =>
+                        setValue('permissionId', p.id, { shouldValidate: true })
+                      }
+                      className={`w-full text-left px-2.5 py-1.5 text-xs flex items-center justify-between gap-2 transition-colors ${
+                        isSelected
+                          ? 'bg-amber-500/20 text-white'
+                          : 'hover:bg-slate-800/70 text-slate-300'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <code className="font-mono text-[11px] text-white truncate">
+                            {p.key}
+                          </code>
+                          {p.module?.key && (
+                            <span className="rounded bg-slate-800 px-1 py-0.2 font-mono text-[9px] text-slate-400">
+                              {p.module.key}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[10px] text-slate-400 truncate">
+                          {p.displayName}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[9px] text-slate-300">
+                          {p.sensitivity}
+                        </span>
+                        {isSelected && <Check className="h-3.5 w-3.5 text-amber-400" />}
+                      </div>
+                    </button>
+                  )
+                })
+              )}
+            </div>
             {errors.permissionId && (
               <p className="text-[11px] text-rose-400">{errors.permissionId.message}</p>
             )}

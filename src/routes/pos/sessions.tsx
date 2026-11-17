@@ -36,6 +36,7 @@ import {
 import { OpenSessionDialog } from '@/modules/pos/components/OpenSessionDialog';
 import { CloseSessionDialog } from '@/modules/pos/components/CloseSessionDialog';
 import { CashMovementDialog } from '@/modules/pos/components/CashMovementDialog';
+import { ScreenGuard } from '@/modules/rbac/components/PermissionGate';
 
 export const Route = createFileRoute('/pos/sessions')({
   component: POSSessionsReconciliationPage,
@@ -93,7 +94,8 @@ function POSSessionsReconciliationPage() {
   });
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+    <ScreenGuard screenKey="pos.sessions">
+      <div className="p-6 space-y-6 max-w-7xl mx-auto">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
@@ -256,7 +258,8 @@ function POSSessionsReconciliationPage() {
           await movementMutation.mutateAsync(payload);
         }}
       />
-    </div>
+      </div>
+    </ScreenGuard>
   );
 }
 

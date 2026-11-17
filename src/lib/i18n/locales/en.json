@@ -112,6 +112,7 @@
     "promotionReports": "Promotion Reports",
     "promotionAuditLogs": "Promotion Audit Logs",
     "promotionSettings": "Promotion Settings",
+    "sectionPos": "Point of Sale (POS)",
     "sectionPosAdmin": "POS Administration",
     "posAdminDashboard": "POS Control Center",
     "posTerminals": "POS Terminals",
@@ -875,7 +876,13 @@
       "overrideBadge": "{{effect}} OVERRIDE",
       "noRoles": "No active role assignments bound to this employee.",
       "noOverrides": "No active individual overrides configured for this employee.",
-      "expires": "Expires: {{date}}"
+      "expires": "Expires: {{date}}",
+      "grantAction": "Grant",
+      "denyAction": "Deny",
+      "revokeOverrideAction": "Revoke Override",
+      "inlineReason": "Managed via Super Admin Security Profile",
+      "inlineRevokeReason": "Revoked via Super Admin Security Profile",
+      "searchPermissionPlaceholder": "Search permission by key, name, or module..."
     },
     "unauthorized": {
       "title": "Access Restricted",

@@ -112,6 +112,7 @@
     "promotionReports": "تقارير العروض الترويجية",
     "promotionAuditLogs": "سجلات تدقيق العروض",
     "promotionSettings": "إعدادات العروض الترويجية",
+    "sectionPos": "نقطة البيع (POS)",
     "sectionPosAdmin": "إدارة نقاط البيع",
     "posAdminDashboard": "مركز تحكم نقاط البيع",
     "posTerminals": "أجهزة نقاط البيع",
@@ -875,7 +876,13 @@
       "overrideBadge": "تجاوز {{effect}}",
       "noRoles": "لا توجد تعيينات أدوار نشطة مرتبطة بهذا الموظف.",
       "noOverrides": "لا توجد تجاوزات فردية نشطة مهيأة لهذا الموظف.",
-      "expires": "ينتهي: {{date}}"
+      "expires": "ينتهي: {{date}}",
+      "grantAction": "منح",
+      "denyAction": "منع",
+      "revokeOverrideAction": "إلغاء الاستثناء",
+      "inlineReason": "تم التعديل بواسطة ملف الأمان للمدير الأعلى",
+      "inlineRevokeReason": "تم الإلغاء بواسطة ملف الأمان للمدير الأعلى",
+      "searchPermissionPlaceholder": "ابحث عن الصلاحية بالمفتاح أو الاسم أو الوحدة..."
     },
     "unauthorized": {
       "title": "الوصول مقيد",

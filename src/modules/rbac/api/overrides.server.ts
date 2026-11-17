@@ -367,13 +367,15 @@ export const getEmployeeAuthorizationTraceServerFn = createServerFn({ method: 'G
       primaryBranchId: employee.primaryBranchId ? employee.primaryBranchId.toString() : null,
       roles: activeRoles,
       effectivePermissions: effectivePermissionKeys,
-      overrides: overrides.map((o) => ({
-        id: o.id,
-        permissionKey: o.permission.key,
-        effect: o.effect as any,
-        reason: o.reason,
-        expiresAt: o.effectiveTo ? o.effectiveTo.toISOString() : null,
-      })),
+      overrides: overrides
+        .filter((o) => o.status === 'ACTIVE')
+        .map((o) => ({
+          id: o.id,
+          permissionKey: o.permission.key,
+          effect: o.effect as any,
+          reason: o.reason,
+          expiresAt: o.effectiveTo ? o.effectiveTo.toISOString() : null,
+        })),
       accessibleScreens,
       accessibleModules,
     }

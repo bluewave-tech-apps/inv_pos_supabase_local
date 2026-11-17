@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import {
   getEmployeeAuthorizationTraceServerFn,
   createPermissionOverrideServerFn,
+  revokePermissionOverrideServerFn,
 } from '@/modules/rbac/api/overrides.server'
 import {
   createRoleAssignmentServerFn,
@@ -99,6 +100,7 @@ function UserAuthorizationProfilePage() {
     try {
       await createPermissionOverrideServerFn({ data: { ...data, employeeId: userId } })
       queryClient.invalidateQueries({ queryKey: ['security', 'user-trace', userId] })
+      queryClient.invalidateQueries({ queryKey: ['security', 'overrides'] })
       queryClient.invalidateQueries({ queryKey: ['employee', userId] })
       refetch()
       return true
@@ -106,6 +108,42 @@ function UserAuthorizationProfilePage() {
       alert(err.message || 'Failed to create override')
       return false
     }
+  }
+
+  const handleQuickOverride = async (permissionId: string, effect: 'GRANT' | 'DENY') => {
+    await createPermissionOverrideServerFn({
+      data: {
+        employeeId: userId,
+        permissionId,
+        effect,
+        scopeType: 'COMPANY',
+        reason: t('security.userProfile.inlineReason', 'Managed via Super Admin Security Profile'),
+        effectiveFrom: new Date().toISOString().slice(0, 10),
+        effectiveTo: null,
+        branchId: null,
+        warehouseId: null,
+      },
+    })
+    queryClient.invalidateQueries({ queryKey: ['security', 'user-trace', userId] })
+    queryClient.invalidateQueries({ queryKey: ['security', 'overrides'] })
+    queryClient.invalidateQueries({ queryKey: ['employee', userId] })
+    await refetch()
+  }
+
+  const handleRevokeOverride = async (overrideId: string) => {
+    await revokePermissionOverrideServerFn({
+      data: {
+        overrideId,
+        revocationReason: t(
+          'security.userProfile.inlineRevokeReason',
+          'Revoked via Super Admin Security Profile'
+        ),
+      },
+    })
+    queryClient.invalidateQueries({ queryKey: ['security', 'user-trace', userId] })
+    queryClient.invalidateQueries({ queryKey: ['security', 'overrides'] })
+    queryClient.invalidateQueries({ queryKey: ['employee', userId] })
+    await refetch()
   }
 
   return (
@@ -194,7 +232,12 @@ function UserAuthorizationProfilePage() {
           <p>{(error as any)?.message || t('employees.detail.notFound')}</p>
         </div>
       ) : (
-        <AuthorizationProfileView profile={profile} />
+        <AuthorizationProfileView
+          profile={profile}
+          allPermissions={allPermissions}
+          onQuickOverride={handleQuickOverride}
+          onRevokeOverride={handleRevokeOverride}
+        />
       )}
     </div>
   )

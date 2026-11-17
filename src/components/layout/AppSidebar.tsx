@@ -48,6 +48,14 @@ import {
   RotateCcw,
   BadgePercent,
   Sliders,
+  Monitor,
+  Calculator,
+  Clock,
+  Printer,
+  CreditCard,
+  LogIn,
+  WifiOff,
+  PauseCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -128,6 +136,9 @@ export function AppSidebar({
     (profile?.roles || []).some((r) => r.roleKey === "super_admin");
 
   const [isSecurityExpanded, setIsSecurityExpanded] = useState(false);
+  const [isPosExpanded, setIsPosExpanded] = useState(
+    currentPath.startsWith("/pos"),
+  );
 
   // Auto-expand Settings & Security group when active route matches
   useEffect(() => {
@@ -135,6 +146,146 @@ export function AppSidebar({
       setIsSecurityExpanded(true);
     }
   }, [currentPath]);
+
+  // Auto-expand Point of Sale (POS) module when active route matches
+  useEffect(() => {
+    if (currentPath.startsWith("/pos")) {
+      setIsPosExpanded(true);
+    }
+  }, [currentPath]);
+
+  // Point of Sale (POS) 19 primary nav-visible screens grouped into Operations & Administration
+  const posOpsNavItems: NavItem[] = [
+    {
+      to: "/pos",
+      labelKey: "nav.posWorkspace",
+      icon: Monitor,
+      requiredPermission: "pos.sale.create",
+    },
+    {
+      to: "/pos/login",
+      labelKey: "nav.posLogin",
+      icon: LogIn,
+      requiredPermission: "pos.terminal.view",
+    },
+    {
+      to: "/pos/sessions",
+      labelKey: "nav.posSessions",
+      icon: Clock,
+      requiredPermission: "pos.session.view",
+    },
+    {
+      to: "/pos/suspended-carts",
+      labelKey: "nav.posSuspendedCarts",
+      icon: PauseCircle,
+      requiredPermission: "pos.cart.resume",
+    },
+    {
+      to: "/pos/returns",
+      labelKey: "nav.posReturns",
+      icon: RotateCcw,
+      requiredPermission: "pos.return.create",
+    },
+    {
+      to: "/pos/history",
+      labelKey: "nav.posHistory",
+      icon: History,
+      requiredPermission: "pos.sale.history.view",
+    },
+    {
+      to: "/pos/offline-queue",
+      labelKey: "nav.posOfflineQueue",
+      icon: WifiOff,
+      requiredPermission: "pos.offline.queue.view",
+    },
+  ];
+
+  const posAdminNavItems: NavItem[] = [
+    {
+      to: "/pos/admin",
+      labelKey: "nav.posAdminDashboard",
+      icon: LayoutDashboard,
+      requiredPermission: "pos.admin.view",
+    },
+    {
+      to: "/pos/admin/terminals",
+      labelKey: "nav.posTerminals",
+      icon: Monitor,
+      requiredPermission: "pos.terminal.view",
+    },
+    {
+      to: "/pos/admin/registers",
+      labelKey: "nav.posRegisters",
+      icon: Calculator,
+      requiredPermission: "pos.register.view",
+    },
+    {
+      to: "/pos/admin/register-sessions",
+      labelKey: "nav.posRegisterSessions",
+      icon: Clock,
+      requiredPermission: "pos.register_session.view",
+    },
+    {
+      to: "/pos/admin/approvals",
+      labelKey: "nav.posApprovals",
+      icon: ShieldCheck,
+      requiredPermission: "pos.approval.view",
+    },
+    {
+      to: "/pos/admin/devices",
+      labelKey: "nav.posDevices",
+      icon: Printer,
+      requiredPermission: "pos.device.view",
+    },
+    {
+      to: "/pos/admin/payment-methods",
+      labelKey: "nav.posPaymentMethods",
+      icon: CreditCard,
+      requiredPermission: "pos.payment_method.view",
+    },
+    {
+      to: "/pos/admin/roles",
+      labelKey: "nav.posRoles",
+      icon: KeyRound,
+      requiredPermission: "pos.admin.roles.view",
+    },
+    {
+      to: "/pos/admin/settings/general",
+      labelKey: "nav.posSettings",
+      icon: Settings,
+      requiredPermission: "pos.settings.view",
+    },
+    {
+      to: "/pos/admin/reports",
+      labelKey: "nav.posReports",
+      icon: TrendingUp,
+      requiredPermission: "pos.reports.view",
+    },
+    {
+      to: "/pos/admin/employee-performance",
+      labelKey: "nav.posEmployeePerformance",
+      icon: Users,
+      requiredPermission: "pos.reports.performance.view",
+    },
+    {
+      to: "/pos/admin/audit-logs",
+      labelKey: "nav.posAuditLogs",
+      icon: FileText,
+      requiredPermission: "pos.admin.audit.view",
+    },
+  ];
+
+  const filterByPermission = (items: NavItem[]) =>
+    items.filter((item) => {
+      if (!item.requiredPermission) return true;
+      if (isAuthLoading) return true;
+      return isSuperAdmin || hasPermission(item.requiredPermission);
+    });
+
+  const allowedPosOpsItems = filterByPermission(posOpsNavItems);
+  const allowedPosAdminItems = filterByPermission(posAdminNavItems);
+  const totalAllowedPosItems =
+    allowedPosOpsItems.length + allowedPosAdminItems.length;
 
   // Granular Security Sub-items for Enterprise RBAC
   const securitySubItems: SecuritySubItem[] = [
@@ -503,10 +654,6 @@ export function AppSidebar({
       ],
     },
     {
-      titleKey: "nav.sectionCalendar",
-      items: [{ to: "/events", labelKey: "nav.events", icon: CalendarDays }],
-    },
-    {
       titleKey: "nav.sectionOrganization",
       items: [
         {
@@ -620,6 +767,16 @@ export function AppSidebar({
 
   const isItemActive = (to: string) => {
     if (to === "/") return currentPath === "/";
+    if (to === "/pos")
+      return (
+        currentPath === "/pos" ||
+        currentPath === "/pos/" ||
+        currentPath.startsWith("/pos/terminal")
+      );
+    if (to === "/pos/admin")
+      return currentPath === "/pos/admin" || currentPath === "/pos/admin/";
+    if (to === "/pos/admin/settings/general")
+      return currentPath.startsWith("/pos/admin/settings");
     if (to === "/stock-balance")
       return (
         currentPath === "/stock-balance" || currentPath === "/stock-balance/"
@@ -636,7 +793,8 @@ export function AppSidebar({
     if (to === "/suppliers") {
       return (
         currentPath === "/suppliers" ||
-        (currentPath.startsWith("/suppliers/") && !currentPath.startsWith("/suppliers/reports"))
+        (currentPath.startsWith("/suppliers/") &&
+          !currentPath.startsWith("/suppliers/reports"))
       );
     }
     if (to === "/sales-channels") {
@@ -833,6 +991,170 @@ export function AppSidebar({
               </div>
             </React.Fragment>
           ))}
+
+          {/* Collapsible Point of Sale (POS) Module Section */}
+          {totalAllowedPosItems > 0 && (
+            <div className="space-y-1 pt-2 border-t border-slate-200/60 dark:border-slate-800/60">
+              {(!isCollapsed || isMobile) && (
+                <div className="px-2 pb-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  {t("nav.sectionPos", "Point of Sale (POS)")}
+                </div>
+              )}
+
+              {isCollapsed && !isMobile ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Link
+                      to={
+                        (allowedPosOpsItems[0]?.to ||
+                          allowedPosAdminItems[0]?.to ||
+                          "/pos") as any
+                      }
+                      className={cn(
+                        "group flex items-center justify-center rounded-md p-2 text-xs font-medium transition-all duration-150",
+                        currentPath.startsWith("/pos")
+                          ? "bg-amber-400/15 text-amber-600 dark:text-amber-400 border border-amber-400/40 shadow-sm"
+                          : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200 border border-transparent",
+                      )}
+                    >
+                      <Monitor className="h-4 w-4" />
+                    </Link>
+                  </TooltipTrigger>
+                  <TooltipContent
+                    side={isRtl ? "left" : "right"}
+                    className="font-sans"
+                  >
+                    {t("nav.sectionPos", "Point of Sale (POS)")}
+                  </TooltipContent>
+                </Tooltip>
+              ) : (
+                <div className="space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setIsPosExpanded(!isPosExpanded)}
+                    className={cn(
+                      "group flex w-full items-center justify-between rounded-md px-2.5 py-2 text-xs font-medium transition-all duration-150",
+                      currentPath.startsWith("/pos")
+                        ? "bg-amber-400/15 text-amber-700 dark:text-amber-400 dark:bg-amber-400/10 border border-amber-400/40 dark:border-amber-400/30 shadow-sm font-semibold"
+                        : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200 border border-transparent",
+                    )}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Monitor
+                        className={cn(
+                          "h-4 w-4 shrink-0 transition-colors",
+                          currentPath.startsWith("/pos")
+                            ? "text-amber-600 dark:text-amber-400"
+                            : "text-slate-400 group-hover:text-amber-600 dark:group-hover:text-amber-400/80",
+                        )}
+                      />
+                      <span className="truncate">
+                        {t("nav.sectionPos", "Point of Sale (POS)")}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <span className="rounded bg-amber-500/10 border border-amber-500/30 px-1.5 py-0.2 font-mono text-[9px] font-semibold text-amber-600 dark:text-amber-400">
+                        {totalAllowedPosItems}
+                      </span>
+                      <ChevronDown
+                        className={cn(
+                          "h-3.5 w-3.5 text-slate-400 transition-transform duration-200",
+                          isPosExpanded && "rotate-180 text-amber-500",
+                        )}
+                      />
+                    </div>
+                  </button>
+
+                  <AnimatePresence initial={false}>
+                    {isPosExpanded && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.2 }}
+                        className="overflow-hidden pl-2.5 ml-2 border-l border-amber-500/30 dark:border-amber-400/20 space-y-2 pt-1.5"
+                      >
+                        {allowedPosOpsItems.length > 0 && (
+                          <div className="space-y-0.5">
+                            <div className="px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                              {t("nav.sectionPosOps", "POS Operations")}
+                            </div>
+                            {allowedPosOpsItems.map((posItem) => {
+                              const active = isItemActive(posItem.to);
+                              const PosIcon = posItem.icon;
+                              return (
+                                <Link
+                                  key={posItem.to}
+                                  to={posItem.to as any}
+                                  onClick={onCloseMobile}
+                                  className={cn(
+                                    "group flex items-center gap-2 rounded-md px-2 py-1.5 text-[11px] font-medium transition-all duration-150",
+                                    active
+                                      ? "bg-amber-400/20 text-amber-800 dark:text-amber-300 font-semibold border-l-2 border-amber-500 pl-1.5"
+                                      : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200",
+                                  )}
+                                >
+                                  <PosIcon
+                                    className={cn(
+                                      "h-3.5 w-3.5 shrink-0 transition-colors",
+                                      active
+                                        ? "text-amber-600 dark:text-amber-400"
+                                        : "text-slate-400 group-hover:text-amber-500",
+                                    )}
+                                  />
+                                  <span className="truncate">
+                                    {t(posItem.labelKey)}
+                                  </span>
+                                </Link>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {allowedPosAdminItems.length > 0 && (
+                          <div className="space-y-0.5 pt-1 border-t border-slate-200/50 dark:border-slate-800/50">
+                            <div className="px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                              {t("nav.sectionPosAdmin", "POS Administration")}
+                            </div>
+                            {allowedPosAdminItems.map((posItem) => {
+                              const active = isItemActive(posItem.to);
+                              const PosIcon = posItem.icon;
+                              return (
+                                <Link
+                                  key={posItem.to}
+                                  to={posItem.to as any}
+                                  onClick={onCloseMobile}
+                                  className={cn(
+                                    "group flex items-center gap-2 rounded-md px-2 py-1.5 text-[11px] font-medium transition-all duration-150",
+                                    active
+                                      ? "bg-amber-400/20 text-amber-800 dark:text-amber-300 font-semibold border-l-2 border-amber-500 pl-1.5"
+                                      : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200",
+                                  )}
+                                >
+                                  <PosIcon
+                                    className={cn(
+                                      "h-3.5 w-3.5 shrink-0 transition-colors",
+                                      active
+                                        ? "text-amber-600 dark:text-amber-400"
+                                        : "text-slate-400 group-hover:text-amber-500",
+                                    )}
+                                  />
+                                  <span className="truncate">
+                                    {t(posItem.labelKey)}
+                                  </span>
+                                </Link>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Dedicated Settings > Security Section strictly for Super Admin */}
           {isSuperAdmin && (

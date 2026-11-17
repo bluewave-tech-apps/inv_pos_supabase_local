@@ -19,6 +19,7 @@ import {
   PosCheckoutModal,
   type PosCheckoutResultSummary,
 } from '@/modules/pos/components/checkout/PosCheckoutModal';
+import { ScreenGuard } from '@/modules/rbac/components/PermissionGate';
 
 export const Route = createFileRoute('/pos/terminal/$terminalId/')({
   component: PosTerminalCheckoutPage,
@@ -68,7 +69,8 @@ function PosTerminalCheckoutPage() {
   });
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-6">
+    <ScreenGuard screenKey="pos.ops.terminal_checkout">
+      <div className="p-6 max-w-5xl mx-auto space-y-6">
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" asChild>
@@ -137,6 +139,7 @@ function PosTerminalCheckoutPage() {
         onClose={() => setCompletedResult(null)}
         onPrintReceipt={() => window.print()}
       />
-    </div>
+      </div>
+    </ScreenGuard>
   );
 }
