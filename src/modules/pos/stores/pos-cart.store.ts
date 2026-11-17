@@ -12,7 +12,9 @@ export interface POSCartItem {
   productId?: string;
   productVariantId?: string | null;
   sku: string;
+  barcode?: string | null;
   name: string;
+  variantName?: string;
   unitOfMeasureId: string;
   unitSymbol: string;
   quantity: string;
@@ -78,6 +80,18 @@ interface POSCartState {
   approvedByEmployeeId: string;
   pendingCustomerChange: PendingCustomerChangeState | null;
   appliedCoupons: string[];
+  appliedPromotionCodes: string[];
+  linePromotionAllocations: Record<
+    string,
+    {
+      discountAmount: string;
+      appliedPromotions: Array<{
+        promotionId: string;
+        code: string;
+        allocatedDiscount: string;
+      }>;
+    }
+  >;
   appliedPromotions: Array<{
     promotionId: string;
     code: string;
@@ -121,7 +135,9 @@ interface POSCartState {
     productId?: string;
     productVariantId?: string | null;
     sku: string;
+    barcode?: string | null;
     name: string;
+    variantName?: string;
     unitOfMeasureId: string;
     unitSymbol: string;
     unitPrice: string;
@@ -161,12 +177,24 @@ interface POSCartState {
   setOverrideApproval: (reason: string, approvedByEmployeeId: string) => void;
   addCouponCode: (code: string) => void;
   removeCouponCode: (code: string) => void;
+  addPromotionCode: (code: string) => void;
+  removePromotionCode: (code: string) => void;
   setPromotionPreview: (preview: {
     appliedPromotions: POSCartState['appliedPromotions'];
     giftLines: POSCartState['giftLines'];
     rejectedPromotions: POSCartState['rejectedPromotions'];
     totalDiscount: string;
     fallbackUsed: boolean;
+    lineAllocations?: Array<{
+      lineId: string;
+      inventoryItemId: string;
+      discountAmount: string;
+      appliedPromotions: Array<{
+        promotionId: string;
+        code: string;
+        allocatedDiscount: string;
+      }>;
+    }>;
   }) => void;
   clearPromotions: () => void;
   clearCart: () => void;
@@ -217,6 +245,8 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
   approvedByEmployeeId: '',
   pendingCustomerChange: null,
   appliedCoupons: [],
+  appliedPromotionCodes: [],
+  linePromotionAllocations: {},
   appliedPromotions: [],
   giftLines: [],
   rejectedPromotions: [],
@@ -323,7 +353,9 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
         productId: input.productId,
         productVariantId: input.productVariantId,
         sku: input.sku,
+        barcode: input.barcode ?? null,
         name: input.name,
+        variantName: input.variantName,
         unitOfMeasureId: input.unitOfMeasureId,
         unitSymbol: input.unitSymbol,
         quantity: '1.0000',
@@ -442,18 +474,47 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
       };
     }),
 
+  addPromotionCode: (code) =>
+    set((state) => {
+      const normalized = code.trim().toUpperCase();
+      if (!normalized || state.appliedPromotionCodes.includes(normalized)) return {};
+      return { appliedPromotionCodes: [...state.appliedPromotionCodes, normalized] };
+    }),
+
+  removePromotionCode: (code) =>
+    set((state) => {
+      const normalized = code.trim().toUpperCase();
+      return {
+        appliedPromotionCodes: state.appliedPromotionCodes.filter((c) => c !== normalized),
+      };
+    }),
+
   setPromotionPreview: (preview) =>
-    set({
-      appliedPromotions: preview.appliedPromotions,
-      giftLines: preview.giftLines,
-      rejectedPromotions: preview.rejectedPromotions,
-      promotionDiscountTotal: preview.totalDiscount,
-      promotionFallbackUsed: preview.fallbackUsed,
+    set(() => {
+      const allocMap: POSCartState['linePromotionAllocations'] = {};
+      for (const la of preview.lineAllocations ?? []) {
+        if (Number(la.discountAmount) > 0) {
+          allocMap[la.inventoryItemId] = {
+            discountAmount: la.discountAmount,
+            appliedPromotions: la.appliedPromotions ?? [],
+          };
+        }
+      }
+      return {
+        appliedPromotions: preview.appliedPromotions,
+        giftLines: preview.giftLines,
+        rejectedPromotions: preview.rejectedPromotions,
+        promotionDiscountTotal: preview.totalDiscount,
+        promotionFallbackUsed: preview.fallbackUsed,
+        linePromotionAllocations: allocMap,
+      };
     }),
 
   clearPromotions: () =>
     set({
       appliedCoupons: [],
+      appliedPromotionCodes: [],
+      linePromotionAllocations: {},
       appliedPromotions: [],
       giftLines: [],
       rejectedPromotions: [],
@@ -473,6 +534,8 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
       approvedByEmployeeId: '',
       pendingCustomerChange: null,
       appliedCoupons: [],
+      appliedPromotionCodes: [],
+      linePromotionAllocations: {},
       appliedPromotions: [],
       giftLines: [],
       rejectedPromotions: [],

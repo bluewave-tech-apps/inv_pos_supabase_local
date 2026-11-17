@@ -27,6 +27,7 @@ export const PromotionCalculationRequestSchema = z.object({
   customerGroupId: z.string().optional().nullable(),
   priceListId: z.string().optional().nullable(),
   couponCodes: z.array(z.string()).default([]),
+  promotionCodes: z.array(z.string()).default([]),
   evaluatedAt: z.string().optional(),
   isSimulation: z.boolean().default(false),
   lines: z.array(PromotionCartLineSchema).min(1),

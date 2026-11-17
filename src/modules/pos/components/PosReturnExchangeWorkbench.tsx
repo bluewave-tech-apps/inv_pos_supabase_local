@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { RefundReceiptTemplate } from '@/modules/refunds/components/blocks/RefundReceiptTemplate';
 import type { RefundRequestDTO } from '@/modules/refunds/types/refund.types';
+import { PermissionGate } from '@/modules/rbac/components/PermissionGate';
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -79,6 +81,9 @@ export interface PosReturnExchangeWorkbenchProps {
   posSessionId: string;
   registerSessionId?: string | null;
   defaultWarehouseId: string;
+  returnWindowDays?: number;
+  maxCashierRefundAmount?: number;
+  maxRefundWithoutApproval?: number;
 }
 
 const DEFAULT_DISPOSITION_BY_CONDITION: Record<ReturnCondition, ReturnDisposition> = {
@@ -95,8 +100,13 @@ export function PosReturnExchangeWorkbench({
   posSessionId,
   registerSessionId,
   defaultWarehouseId,
+  returnWindowDays = 30,
+  maxCashierRefundAmount = 1000,
+  maxRefundWithoutApproval = 500,
 }: PosReturnExchangeWorkbenchProps) {
   const queryClient = useQueryClient();
+  const { hasAnyPermission } = useAuthorization();
+  const canCashRefund = hasAnyPermission(['pos.refund.cash', 'refunds.payment.process_cash']);
   const [invoiceQuery, setInvoiceQuery] = useState('');
   const [lineStates, setLineStates] = useState<Record<string, LineSelectionState>>({});
   const [refundMethod, setRefundMethod] = useState<RefundMethod>('CASH');
@@ -285,6 +295,17 @@ export function PosReturnExchangeWorkbench({
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+        <Badge variant="outline" className="text-[10px]">
+          Return Window: {returnWindowDays} days
+        </Badge>
+        <Badge variant="outline" className="text-[10px]">
+          Max Cashier Refund: ${maxCashierRefundAmount}
+        </Badge>
+        <Badge variant="outline" className="text-[10px]">
+          Unapproved Cap: ${maxRefundWithoutApproval}
+        </Badge>
+      </div>
       {statusError && (
         <div className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
           <ShieldAlert className="h-4 w-4 shrink-0" />
@@ -504,6 +525,7 @@ export function PosReturnExchangeWorkbench({
               </CardContent>
             </Card>
 
+            <PermissionGate anyOf={['pos.exchange.create', 'refunds.exchange.process']}>
             <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-3">
                 <CardTitle className="flex items-center gap-2 text-base">
@@ -587,6 +609,7 @@ export function PosReturnExchangeWorkbench({
                 </CardContent>
               )}
             </Card>
+            </PermissionGate>
           </div>
 
           <div className="space-y-4 lg:col-span-4">
@@ -630,7 +653,9 @@ export function PosReturnExchangeWorkbench({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="CASH">CASH (Register Drawer)</SelectItem>
+                      {canCashRefund && (
+                        <SelectItem value="CASH">CASH (Register Drawer)</SelectItem>
+                      )}
                       <SelectItem value="STORE_CREDIT">STORE_CREDIT</SelectItem>
                       <SelectItem value="CARD">CARD</SelectItem>
                       <SelectItem value="BANK_TRANSFER">BANK_TRANSFER</SelectItem>
@@ -754,15 +779,23 @@ export function PosReturnExchangeWorkbench({
                   </TableCell>
                   <TableCell>
                     {ret.status !== 'POSTED' && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 text-xs"
-                        disabled={approveReturnMutation.isPending}
-                        onClick={() => approveReturnMutation.mutate(ret.id)}
+                      <PermissionGate
+                        anyOf={[
+                          'pos.return.approve',
+                          'pos.return.override',
+                          'refunds.approval.approve',
+                        ]}
                       >
-                        Approve & Post
-                      </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs"
+                          disabled={approveReturnMutation.isPending}
+                          onClick={() => approveReturnMutation.mutate(ret.id)}
+                        >
+                          Approve & Post
+                        </Button>
+                      </PermissionGate>
                     )}
                   </TableCell>
                 </TableRow>

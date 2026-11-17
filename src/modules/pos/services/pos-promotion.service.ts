@@ -1,4 +1,5 @@
 import Decimal from 'decimal.js'
+import { prisma } from '@/lib/db/prisma'
 import { authorizePromotionOperation } from '@/modules/promotions/services/promotion-auth.service'
 import { couponLifecycleService } from '@/modules/promotions/services/coupon-lifecycle.service'
 import {
@@ -7,6 +8,58 @@ import {
 } from '@/modules/promotions/services/promotion-calculation.service'
 import { promotionSettingsService } from '@/modules/promotions/services/promotion-settings.service'
 import { toPromoDecimal } from '@/modules/promotions/utils/promotion-math'
+
+export interface PosPromoCouponSearchItem {
+  id: string
+  kind: 'PROMOTION' | 'COUPON'
+  code: string
+  name: string
+  promotionId: string
+  promotionType: string
+  status: string
+  availability: 'VALID' | 'UPCOMING'
+  validFrom: string
+  validTo: string
+  rewardSummary: string
+  discountPercent?: string | null
+  discountAmount?: string | null
+  fixedUnitPrice?: string | null
+  minCartSubtotal?: string | null
+  remainingCapacity?: number | null
+}
+
+function formatRewardSummary(reward: any): string {
+  if (!reward) return 'Promo Rule'
+  switch (reward.rewardType) {
+    case 'PERCENTAGE':
+      return reward.discountPercent != null
+        ? `${Number(reward.discountPercent)}% OFF`
+        : 'Percentage OFF'
+    case 'FIXED_AMOUNT':
+      return reward.discountAmount != null
+        ? `${Number(reward.discountAmount).toFixed(2)} OFF`
+        : 'Fixed Discount'
+    case 'FIXED_UNIT_PRICE':
+      return reward.fixedUnitPrice != null
+        ? `Fixed @ ${Number(reward.fixedUnitPrice).toFixed(2)}`
+        : 'Fixed Unit Price'
+    case 'BUY_X_GET_Y_FREE':
+      return reward.buyQuantity && reward.getQuantity
+        ? `Buy ${Number(reward.buyQuantity)} Get ${Number(reward.getQuantity)} Free`
+        : 'Buy X Get Y Free'
+    case 'BUY_X_GET_PERCENT_OFF':
+      return reward.discountPercent != null
+        ? `Buy ${Number(reward.buyQuantity ?? 1)} Get ${Number(reward.discountPercent)}% OFF`
+        : 'Buy X Get % OFF'
+    case 'FREE_GIFT_ITEM':
+    case 'FREE_QUANTITY':
+      return `Free Gift (${Number(reward.giftQuantity ?? 1)})`
+    case 'VOLUME_TIER':
+      return 'Volume Tier Discount'
+    default:
+      return String(reward.rewardType || 'Promotion')
+  }
+}
 
 export interface PosPreviewRequest {
   companyId?: string
@@ -18,6 +71,7 @@ export interface PosPreviewRequest {
   customerGroupId?: string | null
   priceListId?: string | null
   couponCodes?: string[]
+  promotionCodes?: string[]
   lines: Array<{
     lineId: string
     inventoryItemId: string
@@ -65,8 +119,173 @@ export class PosPromotionService {
       customerGroupId: input.customerGroupId ?? null,
       priceListId: input.priceListId ?? null,
       couponCodes: input.couponCodes ?? [],
+      promotionCodes: input.promotionCodes ?? [],
       isSimulation: false,
       lines: input.lines,
+    })
+  }
+
+  /**
+   * Search live promotions and coupons from DB for POS searchable dropdown:
+   * - Hides expired items (validTo < now or terminal status EXPIRED/ARCHIVED/DISABLED/CANCELLED/REDEEMED)
+   * - Returns currently valid items (validFrom <= now <= validTo) as VALID
+   * - Returns scheduled/future items (validFrom > now) as UPCOMING
+   */
+  async searchEligiblePromotionsAndCoupons(params: {
+    companyId: string
+    search?: string
+    customerId?: string | null
+    limit?: number
+  }): Promise<PosPromoCouponSearchItem[]> {
+    const cid = BigInt(params.companyId)
+    const now = new Date()
+    const q = params.search?.trim() || ''
+    const takeLimit = Math.min(Math.max(1, params.limit ?? 30), 60)
+
+    const [promotions, coupons] = await Promise.all([
+      prisma.promotion.findMany({
+        where: {
+          companyId: cid,
+          deletedAt: null,
+          status: { in: ['ACTIVE', 'APPROVED', 'SCHEDULED'] },
+          validTo: { gte: now },
+          ...(q
+            ? {
+                OR: [
+                  { code: { contains: q, mode: 'insensitive' } },
+                  { name: { contains: q, mode: 'insensitive' } },
+                ],
+              }
+            : {}),
+        },
+        include: {
+          versions: {
+            orderBy: [{ isLocked: 'desc' }, { versionNumber: 'desc' }],
+            take: 1,
+            include: {
+              rewards: { orderBy: { sortOrder: 'asc' }, take: 1 },
+            },
+          },
+        },
+        orderBy: [{ priority: 'asc' }, { validFrom: 'asc' }],
+        take: takeLimit,
+      }),
+      prisma.coupon.findMany({
+        where: {
+          companyId: cid,
+          status: { in: ['CREATED', 'ASSIGNED', 'PARTIALLY_REDEEMED'] },
+          validTo: { gte: now },
+          ...(params.customerId
+            ? {
+                OR: [
+                  { assignedCustomerId: null },
+                  { assignedCustomerId: BigInt(params.customerId) },
+                ],
+              }
+            : { assignedCustomerId: null }),
+          ...(q
+            ? {
+                OR: [
+                  { codeNormalized: { contains: q.toUpperCase(), mode: 'insensitive' } },
+                  { campaign: { name: { contains: q, mode: 'insensitive' } } },
+                ],
+              }
+            : {}),
+        },
+        include: {
+          campaign: {
+            include: {
+              promotion: {
+                include: {
+                  versions: {
+                    orderBy: [{ isLocked: 'desc' }, { versionNumber: 'desc' }],
+                    take: 1,
+                    include: {
+                      rewards: { orderBy: { sortOrder: 'asc' }, take: 1 },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        orderBy: { validTo: 'asc' },
+        take: takeLimit,
+      }),
+    ])
+
+    const results: PosPromoCouponSearchItem[] = []
+
+    for (const p of promotions) {
+      const version = p.versions?.[0]
+      const reward = version?.rewards?.[0]
+      const startsInFuture = new Date(p.validFrom).getTime() > now.getTime()
+      const availability: 'VALID' | 'UPCOMING' = startsInFuture ? 'UPCOMING' : 'VALID'
+
+      results.push({
+        id: `promo:${p.id.toString()}`,
+        kind: 'PROMOTION',
+        code: p.code,
+        name: p.name,
+        promotionId: p.id.toString(),
+        promotionType: p.promotionType,
+        status: p.status,
+        availability,
+        validFrom: p.validFrom.toISOString(),
+        validTo: p.validTo.toISOString(),
+        rewardSummary: formatRewardSummary(reward),
+        discountPercent: reward?.discountPercent ? reward.discountPercent.toString() : null,
+        discountAmount: reward?.discountAmount ? reward.discountAmount.toString() : null,
+        fixedUnitPrice: reward?.fixedUnitPrice ? reward.fixedUnitPrice.toString() : null,
+        minCartSubtotal: version?.minCartSubtotal ? version.minCartSubtotal.toString() : null,
+        remainingCapacity:
+          p.maxTotalUses != null ? Math.max(0, p.maxTotalUses - p.currentTotalUses) : null,
+      })
+    }
+
+    for (const c of coupons) {
+      const remaining =
+        Number(c.maxRedemptions) - Number(c.currentRedemptions) - Number(c.reservedCount)
+      if (remaining <= 0) continue
+
+      const promo = c.campaign?.promotion
+      if (!promo || promo.deletedAt || new Date(promo.validTo).getTime() < now.getTime()) {
+        continue
+      }
+      if (['EXPIRED', 'ARCHIVED', 'REJECTED', 'DRAFT'].includes(promo.status)) {
+        continue
+      }
+
+      const version = promo.versions?.[0]
+      const reward = version?.rewards?.[0]
+      const startsInFuture =
+        new Date(c.validFrom).getTime() > now.getTime() ||
+        new Date(promo.validFrom).getTime() > now.getTime()
+      const availability: 'VALID' | 'UPCOMING' = startsInFuture ? 'UPCOMING' : 'VALID'
+
+      results.push({
+        id: `coupon:${c.id.toString()}`,
+        kind: 'COUPON',
+        code: c.code,
+        name: c.campaign?.name || promo.name,
+        promotionId: promo.id.toString(),
+        promotionType: promo.promotionType,
+        status: c.status,
+        availability,
+        validFrom: c.validFrom.toISOString(),
+        validTo: c.validTo.toISOString(),
+        rewardSummary: formatRewardSummary(reward),
+        discountPercent: reward?.discountPercent ? reward.discountPercent.toString() : null,
+        discountAmount: reward?.discountAmount ? reward.discountAmount.toString() : null,
+        fixedUnitPrice: reward?.fixedUnitPrice ? reward.fixedUnitPrice.toString() : null,
+        minCartSubtotal: version?.minCartSubtotal ? version.minCartSubtotal.toString() : null,
+        remainingCapacity: remaining,
+      })
+    }
+
+    return results.sort((a, b) => {
+      if (a.availability !== b.availability) return a.availability === 'VALID' ? -1 : 1
+      return a.code.localeCompare(b.code)
     })
   }
 

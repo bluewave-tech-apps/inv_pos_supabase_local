@@ -511,8 +511,15 @@ export class PosSalesService {
           }
         }
 
-        // Load hierarchical CHECKOUT & RECEIPT settings safely
-        const [requirePriceListVal, receiptHeaderVal, receiptFooterVal] = await Promise.all([
+        // Load hierarchical GENERAL, CHECKOUT, PAYMENT & RECEIPT settings safely
+        const [
+          requirePriceListVal,
+          requireCustomerVal,
+          allowSplitPaymentsVal,
+          maxPaymentMethodsVal,
+          receiptHeaderVal,
+          receiptFooterVal,
+        ] = await Promise.all([
           this.resolveHierarchySettingValue(tx, {
             companyId,
             branchId,
@@ -520,6 +527,30 @@ export class PosSalesService {
             posTerminalId: terminal.id,
             settingGroup: 'CHECKOUT',
             settingKey: 'require_price_list',
+          }),
+          this.resolveHierarchySettingValue(tx, {
+            companyId,
+            branchId,
+            storeId: terminal.storeId,
+            posTerminalId: terminal.id,
+            settingGroup: 'GENERAL',
+            settingKey: 'require_customer_on_sale',
+          }),
+          this.resolveHierarchySettingValue(tx, {
+            companyId,
+            branchId,
+            storeId: terminal.storeId,
+            posTerminalId: terminal.id,
+            settingGroup: 'PAYMENT',
+            settingKey: 'allow_split_payments',
+          }),
+          this.resolveHierarchySettingValue(tx, {
+            companyId,
+            branchId,
+            storeId: terminal.storeId,
+            posTerminalId: terminal.id,
+            settingGroup: 'PAYMENT',
+            settingKey: 'max_payment_methods_per_sale',
           }),
           this.resolveHierarchySettingValue(tx, {
             companyId,
@@ -539,6 +570,23 @@ export class PosSalesService {
           }),
         ]);
         const requirePriceList = requirePriceListVal === true;
+        if (requireCustomerVal === true && !validated.customerId) {
+          throw new Error(
+            'POS policy requires a registered customer profile to be attached before completing checkout.'
+          );
+        }
+        if (allowSplitPaymentsVal === false && validated.payments.length > 1) {
+          throw new Error('Split-tender payments are disabled by POS payment policy on this terminal.');
+        }
+        if (
+          typeof maxPaymentMethodsVal === 'number' &&
+          maxPaymentMethodsVal > 0 &&
+          validated.payments.length > maxPaymentMethodsVal
+        ) {
+          throw new Error(
+            `Checkout exceeds maximum allowed payment lines (${maxPaymentMethodsVal}) configured in POS settings.`
+          );
+        }
 
         // 4. Load items, validate server-authoritative pricing & resolve fulfillment warehouses
         const isRealDatabase = typeof (tx as { $queryRaw?: unknown }).$queryRaw === 'function';
@@ -976,6 +1024,7 @@ export class PosSalesService {
               ? customer.customerGroupId.toString()
               : null,
             couponCodes: validated.couponCodes ?? [],
+            promotionCodes: validated.promotionCodes ?? [],
             isSimulation: false,
             lines: loadedItems.map(({ lineId, itemInput, itemRecord }) => ({
               lineId,
@@ -2430,7 +2479,7 @@ export class PosSalesService {
 
   /**
    * Lookup products and live warehouse stock for POS grid/barcode scanner
-   * (Returns Available = On Hand - Reserved - Safety Stock)
+   * (Returns Available = On Hand - Reserved - Safety Stock + resolved Price List prices & variant details)
    */
   async lookupProductsForPOS(params: {
     companyId: string;
@@ -2438,33 +2487,77 @@ export class PosSalesService {
     search?: string;
     categoryId?: string;
     limit?: number;
+    inStockOnly?: boolean;
+    includeOtherWarehouses?: boolean;
+    posTerminalId?: string;
+    customerId?: string | null;
   }) {
     const companyId = BigInt(params.companyId);
     const warehouseId = BigInt(params.warehouseId);
+    const rawSearch = params.search?.trim() || undefined;
+
+    // Parse QR JSON or pipe-delimited barcode payload if scanned directly into search
+    let normalizedSearch = rawSearch;
+    if (rawSearch) {
+      if (rawSearch.startsWith('{') && rawSearch.endsWith('}')) {
+        try {
+          const parsed = JSON.parse(rawSearch) as Record<string, unknown>;
+          const candidate =
+            parsed.barcode ?? parsed.sku ?? parsed.code ?? parsed.inventoryCode ?? parsed.variantCode;
+          if (typeof candidate === 'string' && candidate.trim()) {
+            normalizedSearch = candidate.trim();
+          }
+        } catch {
+          // Keep rawSearch
+        }
+      } else if (rawSearch.includes('|')) {
+        const kvParts = rawSearch.split('|');
+        for (const part of kvParts) {
+          const [k, v] = part.split(':');
+          if (k && v && ['BC', 'BARCODE', 'SKU', 'CODE', 'INV'].includes(k.trim().toUpperCase())) {
+            normalizedSearch = v.trim();
+            break;
+          }
+        }
+      }
+    }
 
     const items = await prisma.inventoryItem.findMany({
       where: {
         companyId,
         status: 'ACTIVE',
-        ...(params.search
+        ...(normalizedSearch
           ? {
               OR: [
-                { inventoryCode: { contains: params.search, mode: 'insensitive' } },
+                { inventoryCode: { contains: normalizedSearch, mode: 'insensitive' } },
                 {
                   productVariant: {
                     OR: [
-                      { sku: { contains: params.search, mode: 'insensitive' } },
-                      { variantName: { contains: params.search, mode: 'insensitive' } },
+                      { sku: { contains: normalizedSearch, mode: 'insensitive' } },
+                      { variantCode: { contains: normalizedSearch, mode: 'insensitive' } },
+                      { variantName: { contains: normalizedSearch, mode: 'insensitive' } },
                       {
                         barcodes: {
                           some: {
-                            barcode: { contains: params.search, mode: 'insensitive' },
+                            isActive: true,
+                            barcode: { contains: normalizedSearch, mode: 'insensitive' },
                           },
                         },
                       },
                       {
                         product: {
-                          name: { contains: params.search, mode: 'insensitive' },
+                          OR: [
+                            { name: { contains: normalizedSearch, mode: 'insensitive' } },
+                            { primarySku: { contains: normalizedSearch, mode: 'insensitive' } },
+                            {
+                              barcodes: {
+                                some: {
+                                  isActive: true,
+                                  barcode: { contains: normalizedSearch, mode: 'insensitive' },
+                                },
+                              },
+                            },
+                          ],
                         },
                       },
                     ],
@@ -2487,17 +2580,59 @@ export class PosSalesService {
         stockUom: true,
         productVariant: {
           include: {
-            product: true,
+            product: {
+              include: {
+                barcodes: {
+                  where: { isActive: true },
+                  orderBy: [{ isPrimary: 'desc' }, { id: 'asc' }],
+                },
+                priceListItems: {
+                  where: {
+                    isActive: true,
+                    version: { status: 'PUBLISHED' },
+                  },
+                  include: {
+                    version: {
+                      include: { priceList: { select: { id: true, code: true, name: true, isDefault: true } } },
+                    },
+                  },
+                  take: 3,
+                },
+              },
+            },
             barcodes: {
-              where: { isPrimary: true },
-              take: 1,
+              where: { isActive: true },
+              orderBy: [{ isPrimary: 'desc' }, { id: 'asc' }],
+            },
+            attributeValues: {
+              include: {
+                attribute: { select: { name: true, code: true } },
+                attributeValue: { select: { value: true, colorHex: true } },
+              },
+            },
+            priceListItems: {
+              where: {
+                isActive: true,
+                version: { status: 'PUBLISHED' },
+              },
+              include: {
+                version: {
+                  include: { priceList: { select: { id: true, code: true, name: true, isDefault: true } } },
+                },
+              },
+              take: 3,
             },
           },
         },
         stockBalances: {
-          where: {
-            warehouseId,
-            stockStatus: 'AVAILABLE',
+          where: params.includeOtherWarehouses
+            ? { stockStatus: 'AVAILABLE' }
+            : {
+                warehouseId,
+                stockStatus: 'AVAILABLE',
+              },
+          include: {
+            warehouse: { select: { id: true, name: true, warehouseCode: true } },
           },
         },
         reorderPolicies: {
@@ -2513,12 +2648,22 @@ export class PosSalesService {
       orderBy: { id: 'asc' },
     });
 
-    return items.map((item) => {
-      const onHand = item.stockBalances.reduce(
+    const mapped = items.map((item: any) => {
+      const allBalances: any[] = Array.isArray(item.stockBalances) ? item.stockBalances : [];
+      const primaryWhBalances = allBalances.filter(
+        (b) => b.warehouseId === undefined || String(b.warehouseId) === String(warehouseId)
+      );
+      const otherWhBalances = params.includeOtherWarehouses
+        ? allBalances.filter(
+            (b) => b.warehouseId !== undefined && String(b.warehouseId) !== String(warehouseId)
+          )
+        : [];
+
+      const onHand = primaryWhBalances.reduce(
         (acc, b) => acc.plus(new Decimal(b.quantityOnHand.toString())),
         new Decimal(0)
       );
-      const reserved = item.stockBalances.reduce(
+      const reserved = primaryWhBalances.reduce(
         (acc, b) => acc.plus(new Decimal(b.quantityReserved.toString())),
         new Decimal(0)
       );
@@ -2527,27 +2672,218 @@ export class PosSalesService {
         : new Decimal(0);
       const available = Decimal.max(0, onHand.minus(reserved).minus(safetyStock));
 
+      const otherWarehousesMap = new Map<
+        string,
+        { warehouseId: string; warehouseName: string; warehouseCode: string; available: Decimal }
+      >();
+      for (const b of otherWhBalances) {
+        const whKey = String(b.warehouseId);
+        const net = Decimal.max(
+          0,
+          new Decimal(b.quantityOnHand.toString()).minus(new Decimal(b.quantityReserved.toString()))
+        );
+        if (net.lte(0)) continue;
+        const existing = otherWarehousesMap.get(whKey);
+        if (existing) {
+          existing.available = existing.available.plus(net);
+        } else {
+          otherWarehousesMap.set(whKey, {
+            warehouseId: whKey,
+            warehouseName: b.warehouse?.name || `WH #${whKey}`,
+            warehouseCode: b.warehouse?.warehouseCode || whKey,
+            available: net,
+          });
+        }
+      }
+
+      const variantBarcodes: string[] = (item.productVariant?.barcodes ?? []).map(
+        (bc: any) => String(bc.barcode)
+      );
+      const productBarcodes: string[] = (item.productVariant?.product?.barcodes ?? []).map(
+        (bc: any) => String(bc.barcode)
+      );
+      const allBarcodes = Array.from(new Set([...variantBarcodes, ...productBarcodes]));
+      const primaryBarcode = allBarcodes[0] || null;
+
+      // Resolve price from variant PriceListItem -> product PriceListItem -> fallback '25.0000'
+      const variantPriceItem =
+        (item.productVariant?.priceListItems ?? []).find(
+          (pli: any) => pli.version?.priceList?.isDefault
+        ) ?? item.productVariant?.priceListItems?.[0];
+      const productPriceItem =
+        (item.productVariant?.product?.priceListItems ?? []).find(
+          (pli: any) => pli.version?.priceList?.isDefault
+        ) ?? item.productVariant?.product?.priceListItems?.[0];
+
+      const chosenPriceItem = variantPriceItem ?? productPriceItem ?? null;
+      const unitPrice = chosenPriceItem
+        ? new Decimal(chosenPriceItem.unitPrice.toString()).toFixed(4)
+        : '25.0000';
+      const priceSource: 'VARIANT' | 'PRODUCT_FALLBACK' | 'DEFAULT_PRICE_LIST' = variantPriceItem
+        ? 'VARIANT'
+        : productPriceItem
+          ? 'PRODUCT_FALLBACK'
+          : 'DEFAULT_PRICE_LIST';
+      const priceListCode: string | null = chosenPriceItem?.version?.priceList?.code ?? null;
+      const priceListId: string | null = chosenPriceItem?.version?.priceList?.id
+        ? String(chosenPriceItem.version.priceList.id)
+        : null;
+      const priceListVersionId: string | null = chosenPriceItem?.priceListVersionId
+        ? String(chosenPriceItem.priceListVersionId)
+        : null;
+
+      const variantAttributes = (item.productVariant?.attributeValues ?? []).map((av: any) => ({
+        attributeName: av.attribute?.name ?? '',
+        value: av.attributeValue?.value ?? '',
+        colorHex: av.attributeValue?.colorHex ?? null,
+      }));
+
       return {
         inventoryItemId: item.id.toString(),
         productId: item.productVariant?.productId?.toString() ?? item.id.toString(),
         productVariantId: item.productVariantId?.toString() ?? null,
         inventoryCode: item.inventoryCode,
         sku: item.productVariant?.sku || item.inventoryCode,
-        barcode: item.productVariant?.barcodes?.[0]?.barcode || null,
+        variantCode: item.productVariant?.variantCode || item.productVariant?.sku || item.inventoryCode,
+        barcode: primaryBarcode,
+        allBarcodes,
         name:
           item.productVariant?.product?.name ||
           item.productVariant?.variantName ||
           item.inventoryCode,
         variantName: item.productVariant?.variantName || 'Default',
+        variantAttributes,
         unitOfMeasureId: item.stockUomId.toString(),
         unitSymbol: item.stockUom?.symbol || 'pc',
-        unitPrice: '25.0000',
+        unitPrice,
+        priceSource,
+        priceListCode,
+        priceListId,
+        priceListVersionId,
+        hasPublishedPrice: Boolean(chosenPriceItem),
         quantityOnHand: onHand.toFixed(4),
         quantityReserved: reserved.toFixed(4),
         safetyStock: safetyStock.toFixed(4),
         quantityAvailable: available.toFixed(4),
+        otherWarehousesStock: Array.from(otherWarehousesMap.values()).map((w) => ({
+          warehouseId: w.warehouseId,
+          warehouseName: w.warehouseName,
+          warehouseCode: w.warehouseCode,
+          quantityAvailable: w.available.toFixed(4),
+        })),
       };
     });
+
+    if (params.inStockOnly) {
+      return mapped.filter((m) => Number(m.quantityAvailable) > 0);
+    }
+
+    return mapped;
+  }
+
+  /**
+   * High-precision Barcode / QR / SKU lookup for camera or HID hardware scanners.
+   * Prioritizes exact match on product_barcodes.barcode, product_variants.sku,
+   * product_variants.variant_code, or inventory_items.inventory_code, and resolves
+   * authoritative POS price via PosPricingService when terminal/customer context is present.
+   */
+  async lookupProductByScanCode(params: {
+    companyId: string;
+    warehouseId: string;
+    code: string;
+    posTerminalId?: string | null;
+    customerId?: string | null;
+    storeId?: string | null;
+    branchId?: string | null;
+    includeOtherWarehouses?: boolean;
+  }) {
+    const raw = params.code.trim();
+    if (!raw) {
+      return { matched: null, candidates: [] };
+    }
+
+    let extractedCode = raw;
+    if (raw.startsWith('{') && raw.endsWith('}')) {
+      try {
+        const parsed = JSON.parse(raw) as Record<string, unknown>;
+        const candidate =
+          parsed.barcode ?? parsed.sku ?? parsed.code ?? parsed.inventoryCode ?? parsed.variantCode;
+        if (typeof candidate === 'string' && candidate.trim()) {
+          extractedCode = candidate.trim();
+        }
+      } catch {
+        // Ignore invalid JSON
+      }
+    } else if (raw.includes('|')) {
+      for (const seg of raw.split('|')) {
+        const [k, v] = seg.split(':');
+        if (k && v && ['BC', 'BARCODE', 'SKU', 'CODE', 'INV'].includes(k.trim().toUpperCase())) {
+          extractedCode = v.trim();
+          break;
+        }
+      }
+    }
+
+    const candidates = await this.lookupProductsForPOS({
+      companyId: params.companyId,
+      warehouseId: params.warehouseId,
+      search: extractedCode,
+      limit: 15,
+      includeOtherWarehouses: params.includeOtherWarehouses,
+      posTerminalId: params.posTerminalId ?? undefined,
+      customerId: params.customerId,
+    });
+
+    const targetLower = extractedCode.toLowerCase();
+    const exact =
+      candidates.find(
+        (c) =>
+          c.barcode?.toLowerCase() === targetLower ||
+          (c.allBarcodes ?? []).some((b: string) => b.toLowerCase() === targetLower) ||
+          c.sku?.toLowerCase() === targetLower ||
+          c.variantCode?.toLowerCase() === targetLower ||
+          c.inventoryCode?.toLowerCase() === targetLower
+      ) ??
+      (candidates.length === 1 ? candidates[0] : null);
+
+    if (!exact) {
+      return { matched: null, candidates, extractedCode };
+    }
+
+    // Attempt authoritative price resolution via PosPricingService
+    let resolvedItem = { ...exact };
+    try {
+      const priceRes = await PosPricingService.resolveScannedItemPrice({
+        companyId: params.companyId,
+        productId: exact.productId,
+        productVariantId: exact.productVariantId,
+        unitOfMeasureId: exact.unitOfMeasureId,
+        quantity: '1',
+        customerId: params.customerId ?? null,
+        posTerminalId: params.posTerminalId ?? null,
+        storeId: params.storeId ?? null,
+        branchId: params.branchId ?? null,
+      });
+      if (priceRes.status === 'RESOLVED') {
+        resolvedItem = {
+          ...exact,
+          unitPrice: priceRes.finalUnitPrice,
+          priceListId: priceRes.priceListId ?? exact.priceListId,
+          priceListVersionId: priceRes.versionId ?? exact.priceListVersionId,
+          priceListCode: priceRes.priceListCode ?? exact.priceListCode,
+          priceSource: (priceRes.priceSource as any) ?? exact.priceSource,
+          hasPublishedPrice: true,
+        };
+      }
+    } catch {
+      // Keep catalog/priceListItem price when PricingResolutionService has no override
+    }
+
+    return {
+      matched: resolvedItem,
+      candidates,
+      extractedCode,
+    };
   }
 
   private buildCheckoutResultFromExisting(

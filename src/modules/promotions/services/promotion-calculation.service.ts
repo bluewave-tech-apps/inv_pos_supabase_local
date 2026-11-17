@@ -274,11 +274,53 @@ export class PromotionCalculationService {
         }
       }
 
-      // 2. Fetch active promotions via read-through cache
-      const activePromotions = await promotionCacheService.getActivePromotions(
+      // 2. Fetch active promotions via read-through cache (+ explicitly requested promotionCodes)
+      const cachedPromotions = await promotionCacheService.getActivePromotions(
         input.companyId,
         evaluatedAt
       )
+      const activePromotions = [...cachedPromotions]
+
+      if (input.promotionCodes && input.promotionCodes.length > 0) {
+        const promoRepo = (prisma as any).promotion
+        if (promoRepo && typeof promoRepo.findMany === 'function') {
+          const requestedCodes = Array.from(
+            new Set(input.promotionCodes.map((c) => c.trim().toUpperCase()).filter(Boolean))
+          )
+          const existingCodes = new Set(activePromotions.map((p: any) => String(p.code).toUpperCase()))
+          const missingCodes = requestedCodes.filter((c) => !existingCodes.has(c))
+          if (missingCodes.length > 0) {
+            const extraPromos = await promoRepo.findMany({
+              where: {
+                companyId: BigInt(input.companyId),
+                code: { in: missingCodes, mode: 'insensitive' },
+                status: { in: ['ACTIVE', 'APPROVED', 'SCHEDULED'] },
+                deletedAt: null,
+                validFrom: { lte: evaluatedAt },
+                validTo: { gte: evaluatedAt },
+              },
+              include: {
+                exclusions: true,
+                versions: {
+                  orderBy: [{ isLocked: 'desc' }, { versionNumber: 'desc' }],
+                  take: 1,
+                  include: {
+                    conditionGroups: {
+                      include: { conditions: { orderBy: { sortOrder: 'asc' } } },
+                      orderBy: { sortOrder: 'asc' },
+                    },
+                    rewards: { orderBy: { sortOrder: 'asc' } },
+                    scopes: true,
+                    channels: true,
+                    schedules: true,
+                  },
+                },
+              },
+            })
+            activePromotions.push(...extraPromos)
+          }
+        }
+      }
 
       const rejectedPromotions: PromotionCalculationResult['rejectedPromotions'] = []
       const candidates: Array<

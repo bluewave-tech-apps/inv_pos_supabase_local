@@ -1,30 +1,51 @@
 /**
  * Point of Sale (POS) Terminal Cashier Route
- * Feature: 010-transactions-management (US1: T020)
+ * Features: 010-transactions-management & 014-pos-management-module
  * @module routes/pos/index
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Monitor,
-  Warehouse,
   Clock,
   Receipt,
   CheckCircle2,
   AlertCircle,
   RefreshCw,
+  RotateCcw,
+  ShieldCheck,
+  Settings2,
+  Lock,
+  Printer,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import {
   listPOSTerminalsServerFn,
   lookupPOSProductsServerFn,
   listCustomersServerFn,
   executePOSCheckoutServerFn,
+  listSuspendedPOSCartsServerFn,
 } from '@/modules/pos/api/pos-checkout.api';
+import {
+  resolveEffectivePosSettingsServerFn,
+  listTerminalPaymentMethodsServerFn,
+} from '@/modules/pos/api/pos-settings.api';
 import { usePOSCartStore } from '@/modules/pos/stores/pos-cart.store';
 import { POSProductGrid } from '@/modules/pos/components/POSProductGrid';
 import { POSCart } from '@/modules/pos/components/POSCart';
@@ -32,26 +53,48 @@ import {
   POSPaymentModal,
   type SplitPaymentLine,
 } from '@/modules/pos/components/POSPaymentModal';
-import { ScreenGuard } from '@/modules/rbac/components/PermissionGate';
+import { PosReturnExchangeWorkbench } from '@/modules/pos/components/PosReturnExchangeWorkbench';
+import { PermissionGate, ScreenGuard } from '@/modules/rbac/components/PermissionGate';
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
 
 export const Route = createFileRoute('/pos/')({
   component: POSTerminalCashierPage,
 });
 
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  USD: '$',
+  EGP: 'EGP ',
+  EUR: '€',
+  GBP: '£',
+  SAR: 'SAR ',
+  AED: 'AED ',
+};
+
 function POSTerminalCashierPage() {
+  const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
+  const [inStockOnly, setInStockOnly] = useState(false);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [isRefundModalOpen, setIsRefundModalOpen] = useState(false);
+  const [isIdleLocked, setIsIdleLocked] = useState(false);
   const [lastReceipt, setLastReceipt] = useState<any | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+
+  const { roles, hasPermission } = useAuthorization();
 
   const {
     selectedTerminalId,
     selectedSessionId,
     selectedWarehouseId,
+    selectedRegisterSessionId,
+    resumedFromSuspendedCartId,
     customerId,
     availableStoreCredit,
     items,
     appliedCoupons,
+    appliedPromotionCodes,
+    overrideReason,
+    approvedByEmployeeId,
     setTerminalSession,
     clearCart,
     getTotals,
@@ -73,8 +116,139 @@ function POSTerminalCashierPage() {
     }
   }, [terminals, selectedTerminalId, setTerminalSession]);
 
-  const { data: products = [], isLoading: isProductsLoading, refetch: refetchProducts } = useQuery({
-    queryKey: ['pos-products', selectedWarehouseId, searchQuery],
+  const activeTerminal = useMemo(
+    () => terminals.find((t) => t.id === selectedTerminalId) ?? terminals[0] ?? null,
+    [terminals, selectedTerminalId]
+  );
+
+  // Load effective hierarchical POS settings for active terminal (TERMINAL -> STORE -> BRANCH -> COMPANY -> DEFAULT)
+  const { data: resolvedSettings } = useQuery({
+    queryKey: [
+      'pos-effective-settings',
+      selectedTerminalId,
+      activeTerminal?.branchId,
+      activeTerminal?.storeId,
+    ],
+    enabled: Boolean(selectedTerminalId || activeTerminal?.id),
+    queryFn: () =>
+      resolveEffectivePosSettingsServerFn({
+        data: {
+          posTerminalId: selectedTerminalId || activeTerminal?.id || undefined,
+          branchId: activeTerminal?.branchId || undefined,
+          storeId: activeTerminal?.storeId || undefined,
+        },
+      }),
+  });
+
+  // Load terminal payment methods configuration
+  const { data: terminalPaymentMethods = [] } = useQuery({
+    queryKey: ['pos-terminal-payment-methods', selectedTerminalId],
+    enabled: Boolean(selectedTerminalId),
+    queryFn: () =>
+      listTerminalPaymentMethodsServerFn({
+        data: { terminalId: selectedTerminalId! },
+      }),
+  });
+
+  // Load suspended/held carts count for top panel badge
+  const { data: suspendedCarts = [] } = useQuery({
+    queryKey: ['pos-suspended-carts', selectedTerminalId],
+    enabled: Boolean(selectedTerminalId),
+    queryFn: () =>
+      listSuspendedPOSCartsServerFn({
+        data: {
+          terminalId: selectedTerminalId || undefined,
+          status: 'SUSPENDED',
+        },
+      }),
+  });
+
+  // Extract resolved POS settings with fallback defaults
+  const generalSettings = resolvedSettings?.values?.GENERAL ?? {};
+  const checkoutSettings = resolvedSettings?.values?.CHECKOUT ?? {};
+  const paymentSettings = resolvedSettings?.values?.PAYMENT ?? {};
+  const inventorySettings = resolvedSettings?.values?.INVENTORY ?? {};
+  const receiptSettings = resolvedSettings?.values?.RECEIPT ?? {};
+
+  const currencyCode = String(generalSettings.default_currency_code ?? 'USD').toUpperCase();
+  const currencySymbol = CURRENCY_SYMBOLS[currencyCode] ?? '$';
+  const requireCustomerOnSale = Boolean(generalSettings.require_customer_on_sale ?? false);
+  const autoLogoutMinutes = Number(generalSettings.auto_logout_minutes ?? 0);
+  const maxCashierRefundAmount = Number(generalSettings.max_cashier_refund_amount ?? 1000);
+  const maxRefundWithoutApproval = Number(generalSettings.max_refund_without_approval ?? 500);
+
+  const maxCashierDiscountPercent = Number(checkoutSettings.max_cashier_discount_percent ?? 15);
+  const requirePriceList = Boolean(checkoutSettings.require_price_list ?? false);
+  const allowPriceOverride = Boolean(checkoutSettings.allow_price_override ?? true);
+  const requireReasonOnDiscount = Boolean(checkoutSettings.require_reason_on_discount ?? true);
+  const allowSuspendedCarts = Boolean(checkoutSettings.allow_suspended_carts ?? true);
+  const enableBarcodeAutoAdd = Boolean(checkoutSettings.enable_barcode_auto_add ?? true);
+  const roundingIncrement = Number(checkoutSettings.rounding_increment ?? 0);
+
+  const allowSplitPayments = Boolean(paymentSettings.allow_split_payments ?? true);
+  const maxPaymentMethodsPerSale = Number(paymentSettings.max_payment_methods_per_sale ?? 4);
+  const allowOverTenderCashOnly = Boolean(paymentSettings.allow_over_tender_cash_only ?? true);
+  const requireReferenceForCard = Boolean(paymentSettings.require_reference_for_card ?? false);
+
+  const returnWindowDays = Number(inventorySettings.return_window_days ?? 30);
+  const stockCheckMode: 'STRICT' | 'WARN' =
+    inventorySettings.default_stock_check_mode === 'WARN' ? 'WARN' : 'STRICT';
+  const allowCrossBranchWarehouseView = Boolean(
+    inventorySettings.allow_cross_branch_warehouse_view ?? false
+  );
+
+  const autoPrintAfterCheckout = Boolean(receiptSettings.auto_print_after_checkout ?? false);
+
+  // Compute enabled payment methods from terminal capability toggles + PosTerminalPaymentMethod rows
+  const enabledPaymentMethods = useMemo(() => {
+    const configuredEnabled = terminalPaymentMethods
+      .filter((pm) => pm.isEnabled)
+      .map((pm) => pm.paymentMethod as SplitPaymentLine['paymentMethod']);
+    const baseList: Array<SplitPaymentLine['paymentMethod']> =
+      configuredEnabled.length > 0
+        ? configuredEnabled
+        : ['CASH', 'CARD', 'MOBILE_WALLET', 'BANK_TRANSFER', 'STORE_CREDIT', 'GIFT_CARD'];
+    return baseList.filter((m) => {
+      if (m === 'CASH' && activeTerminal?.allowCashSales === false) return false;
+      if (m === 'CARD' && activeTerminal?.allowCardSales === false) return false;
+      return true;
+    });
+  }, [terminalPaymentMethods, activeTerminal]);
+
+  // Inactivity Auto-Lock timer driven by GENERAL.auto_logout_minutes
+  useEffect(() => {
+    if (!autoLogoutMinutes || autoLogoutMinutes <= 0) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const resetTimer = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        setIsIdleLocked(true);
+      }, autoLogoutMinutes * 60 * 1000);
+    };
+    resetTimer();
+    window.addEventListener('mousemove', resetTimer);
+    window.addEventListener('keydown', resetTimer);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('mousemove', resetTimer);
+      window.removeEventListener('keydown', resetTimer);
+    };
+  }, [autoLogoutMinutes]);
+
+  const {
+    data: products = [],
+    isLoading: isProductsLoading,
+    refetch: refetchProducts,
+  } = useQuery({
+    queryKey: [
+      'pos-products',
+      selectedWarehouseId,
+      searchQuery,
+      inStockOnly,
+      allowCrossBranchWarehouseView,
+      selectedTerminalId,
+      customerId,
+    ],
     enabled: Boolean(selectedWarehouseId),
     queryFn: () =>
       lookupPOSProductsServerFn({
@@ -82,6 +256,10 @@ function POSTerminalCashierPage() {
           warehouseId: selectedWarehouseId!,
           search: searchQuery || undefined,
           limit: 40,
+          inStockOnly,
+          includeOtherWarehouses: allowCrossBranchWarehouseView,
+          posTerminalId: selectedTerminalId || undefined,
+          customerId: customerId ?? null,
         },
       }),
   });
@@ -100,13 +278,19 @@ function POSTerminalCashierPage() {
         data: {
           posTerminalId: selectedTerminalId,
           posSessionId: selectedSessionId,
+          registerSessionId: selectedRegisterSessionId || null,
           customerId,
           exchangeRate: '1.000000',
           allowPartialPayment: false,
           couponCodes: appliedCoupons,
+          promotionCodes: appliedPromotionCodes,
+          resumedFromSuspendedCartId: resumedFromSuspendedCartId || null,
+          overrideReason: overrideReason || null,
+          approvedByEmployeeId: approvedByEmployeeId || null,
           idempotencyKey: `POS-${selectedTerminalId}-${Date.now()}`,
           items: items.map((i) => ({
             inventoryItemId: i.inventoryItemId,
+            warehouseId: i.warehouseId || selectedWarehouseId || null,
             quantity: i.quantity,
             unitOfMeasureId: i.unitOfMeasureId,
             unitPrice: i.unitPrice,
@@ -118,6 +302,7 @@ function POSTerminalCashierPage() {
             basePrice: i.basePrice,
             priceSource: i.priceSource,
             pricingSnapshot: i.pricingSnapshot,
+            isManualPriceOverride: i.isManualPriceOverride,
             manualPriceReason: i.manualPriceReason,
             approvedByUserId: i.approvedByUserId,
           })),
@@ -135,6 +320,10 @@ function POSTerminalCashierPage() {
       setIsPaymentModalOpen(false);
       clearCart();
       refetchProducts();
+      queryClient.invalidateQueries({ queryKey: ['pos-suspended-carts'] });
+      if (autoPrintAfterCheckout && typeof window !== 'undefined') {
+        setTimeout(() => window.print(), 250);
+      }
     },
     onError: (err: any) => {
       setCheckoutError(err?.message || 'Checkout failed.');
@@ -143,127 +332,353 @@ function POSTerminalCashierPage() {
 
   const totals = getTotals();
 
+  const roleCheckItems = [
+    { label: 'POS Sale Checkout', perm: 'pos.sale.create' },
+    { label: 'Product / Barcode Lookup', perm: 'pos.product.lookup' },
+    { label: 'Customer Select', perm: 'pos.customer.select' },
+    { label: 'Customer Quick-Create', perm: 'pos.customer.quick_create' },
+    { label: 'Hold / Suspend Order', perm: 'pos.cart.suspend' },
+    { label: 'Resume Held Order', perm: 'pos.cart.resume' },
+    { label: 'Manual Discounts', perm: 'pos.discount.apply' },
+    { label: 'Price Override', perm: 'pos.price.override' },
+    { label: 'POS Returns & Refunds', perm: 'pos.return.create' },
+    { label: 'Approve / Override Returns', perm: 'pos.return.override' },
+  ];
+
   return (
     <ScreenGuard screenKey="pos.terminal">
       <div className="p-4 md:p-6 space-y-4 max-w-[1600px] mx-auto">
-      {/* Terminal Top Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <Monitor className="w-6 h-6 text-primary" />
-            POS Terminal Cashier
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            Live warehouse stock verification, split-tender checkout, and thermal receipt generation.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <select
-            value={selectedTerminalId || ''}
-            onChange={(e) => {
-              const t = terminals.find((term) => term.id === e.target.value);
-              if (t) {
-                setTerminalSession({
-                  terminalId: t.id,
-                  sessionId: t.activeSessionId,
-                  warehouseId: t.defaultWarehouseId,
-                });
-              }
-            }}
-            className="h-9 rounded-md border bg-background px-3 text-xs font-medium"
-          >
-            {terminals.length === 0 && <option value="">No Active POS Terminals</option>}
-            {terminals.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.code} — {t.name} ({t.defaultWarehouseName})
-              </option>
-            ))}
-          </select>
-
-          <Badge
-            variant={selectedSessionId ? 'default' : 'destructive'}
-            className="flex items-center gap-1 py-1"
-          >
-            <Clock className="w-3.5 h-3.5" />
-            {selectedSessionId ? `Session #${selectedSessionId} OPEN` : 'No Open Session'}
-          </Badge>
-
-          <Link to="/pos/sessions">
-            <Button variant="outline" size="sm">
-              Manage Drawer Session
-            </Button>
-          </Link>
-
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              refetchTerminals();
-              refetchProducts();
-            }}
-          >
-            <RefreshCw className="w-4 h-4" />
-          </Button>
-        </div>
-      </div>
-
-      {checkoutError && (
-        <div className="p-3 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive text-xs flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{checkoutError}</span>
-        </div>
-      )}
-
-      {lastReceipt && (
-        <Card className="border-emerald-300 bg-emerald-500/5">
-          <CardContent className="p-3 flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              <span>
-                Posted Invoice <strong>{lastReceipt.invoiceNumber}</strong> — Total:{' '}
-                <strong>${Number(lastReceipt.totalAmount).toFixed(2)}</strong> | Change Due:{' '}
-                <strong>${Number(lastReceipt.changeDue).toFixed(2)}</strong>
-              </span>
+        {/* Inactivity Auto-Lock Overlay */}
+        <Dialog open={isIdleLocked} onOpenChange={setIsIdleLocked}>
+          <DialogContent className="sm:max-w-md text-center">
+            <DialogHeader>
+              <DialogTitle className="flex items-center justify-center gap-2">
+                <Lock className="w-5 h-5 text-amber-500" />
+                POS Terminal Auto-Locked
+              </DialogTitle>
+              <DialogDescription>
+                Locked due to {autoLogoutMinutes} minute(s) of cashier inactivity per POS security
+                settings.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex justify-center gap-2 pt-2">
+              <Button variant="outline" asChild>
+                <Link to="/pos/pin">Verify Operator PIN</Link>
+              </Button>
+              <Button onClick={() => setIsIdleLocked(false)}>Resume Cashier Session</Button>
             </div>
-            <Button variant="outline" size="sm" onClick={() => setLastReceipt(null)}>
-              <Receipt className="w-3.5 h-3.5 mr-1" />
-              Dismiss Receipt
+          </DialogContent>
+        </Dialog>
+
+        {/* Returns & Refunds Modal (Permission + Terminal Capability Gated) */}
+        <Dialog open={isRefundModalOpen} onOpenChange={setIsRefundModalOpen}>
+          <DialogContent className="sm:max-w-[960px] max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <RotateCcw className="w-5 h-5 text-primary" />
+                POS Returns, Refunds &amp; Exchanges
+              </DialogTitle>
+              <DialogDescription>
+                Look up a posted POS invoice, inspect returned items, and issue a refund or
+                exchange on Terminal {activeTerminal?.code || selectedTerminalId || ''}.
+              </DialogDescription>
+            </DialogHeader>
+            <PosReturnExchangeWorkbench
+              terminalId={selectedTerminalId || activeTerminal?.id || ''}
+              posSessionId={selectedSessionId || activeTerminal?.activeSessionId || ''}
+              registerSessionId={selectedRegisterSessionId}
+              defaultWarehouseId={
+                selectedWarehouseId || activeTerminal?.defaultWarehouseId || ''
+              }
+              returnWindowDays={returnWindowDays}
+              maxCashierRefundAmount={maxCashierRefundAmount}
+              maxRefundWithoutApproval={maxRefundWithoutApproval}
+            />
+          </DialogContent>
+        </Dialog>
+
+        {/* Terminal Top Header */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+              <Monitor className="w-6 h-6 text-primary" />
+              POS Terminal Cashier
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              Live warehouse stock verification, QR/barcode camera &amp; device scanning, split-tender
+              checkout, and thermal receipt generation.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <PermissionGate anyOf={['pos.terminal.view', 'pos.sale.create']}>
+              <select
+                value={selectedTerminalId || ''}
+                onChange={(e) => {
+                  const t = terminals.find((term) => term.id === e.target.value);
+                  if (t) {
+                    setTerminalSession({
+                      terminalId: t.id,
+                      sessionId: t.activeSessionId,
+                      warehouseId: t.defaultWarehouseId,
+                    });
+                  }
+                }}
+                className="h-9 rounded-md border bg-background px-3 text-xs font-medium"
+              >
+                {terminals.length === 0 && <option value="">No Active POS Terminals</option>}
+                {terminals.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.code} — {t.name} ({t.defaultWarehouseName})
+                  </option>
+                ))}
+              </select>
+            </PermissionGate>
+
+            <Badge
+              variant={selectedSessionId ? 'default' : 'destructive'}
+              className="flex items-center gap-1 py-1"
+            >
+              <Clock className="w-3.5 h-3.5" />
+              {selectedSessionId ? `Session #${selectedSessionId} OPEN` : 'No Open Session'}
+            </Badge>
+
+            {/* Returns & Refunds Modal Trigger (gated by role/permission & terminal capability) */}
+            {activeTerminal?.allowReturns !== false && (
+              <PermissionGate anyOf={['pos.return.create', 'refunds.request.create_pos']}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsRefundModalOpen(true)}
+                  className="gap-1.5 text-xs"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 text-primary" />
+                  Returns &amp; Refunds
+                </Button>
+              </PermissionGate>
+            )}
+
+            <PermissionGate anyOf={['pos.session.view', 'pos.session.open', 'pos.sale.create']}>
+              <Link to="/pos/sessions">
+                <Button variant="outline" size="sm" className="text-xs">
+                  Manage Drawer Session
+                </Button>
+              </Link>
+            </PermissionGate>
+
+            {/* Role Checker & Active POS Settings Inspector Popover */}
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5 text-xs"
+                  title="Inspect Active POS Roles, Permissions & Terminal Settings"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+                  Roles &amp; POS Policy
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-80 p-3 space-y-3 text-xs" align="end">
+                <div className="space-y-1 border-b pb-2">
+                  <div className="font-semibold flex items-center justify-between">
+                    <span className="flex items-center gap-1.5">
+                      <ShieldCheck className="w-4 h-4 text-emerald-500" />
+                      Active Operator Roles
+                    </span>
+                    <Badge variant="secondary" className="text-[10px]">
+                      {roles.length} Role(s)
+                    </Badge>
+                  </div>
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {roles.length === 0 ? (
+                      <span className="text-muted-foreground">No roles assigned</span>
+                    ) : (
+                      roles.map((r) => (
+                        <Badge key={r.roleKey} variant="outline" className="text-[10px]">
+                          {r.roleName}
+                        </Badge>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-1 border-b pb-2">
+                  <div className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground">
+                    POS Permission Checks
+                  </div>
+                  <div className="grid grid-cols-1 gap-1 pt-1">
+                    {roleCheckItems.map((rc) => {
+                      const allowed = hasPermission(rc.perm);
+                      return (
+                        <div key={rc.perm} className="flex items-center justify-between">
+                          <span className="text-muted-foreground">{rc.label}</span>
+                          <Badge
+                            variant={allowed ? 'default' : 'destructive'}
+                            className="text-[9px] px-1.5 py-0 h-4"
+                          >
+                            {allowed ? 'Allowed' : 'Denied'}
+                          </Badge>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground flex items-center justify-between">
+                    <span className="flex items-center gap-1">
+                      <Settings2 className="w-3.5 h-3.5" />
+                      Applied POS Settings
+                    </span>
+                    <PermissionGate anyOf={['pos.settings.view', 'pos.settings.manage']}>
+                      <Link
+                        to="/pos/admin/settings/general"
+                        className="text-[10px] text-primary hover:underline"
+                      >
+                        Configure
+                      </Link>
+                    </PermissionGate>
+                  </div>
+                  <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] pt-1">
+                    <span className="text-muted-foreground">Currency:</span>
+                    <span className="font-mono font-medium text-right">{currencyCode}</span>
+                    <span className="text-muted-foreground">Stock Check:</span>
+                    <span className="font-mono font-medium text-right">{stockCheckMode}</span>
+                    <span className="text-muted-foreground">Barcode Auto-Add:</span>
+                    <span className="font-mono font-medium text-right">
+                      {enableBarcodeAutoAdd ? 'ON' : 'OFF'}
+                    </span>
+                    <span className="text-muted-foreground">Require Customer:</span>
+                    <span className="font-mono font-medium text-right">
+                      {requireCustomerOnSale ? 'YES' : 'NO'}
+                    </span>
+                    <span className="text-muted-foreground">Max Cashier Disc:</span>
+                    <span className="font-mono font-medium text-right">
+                      {maxCashierDiscountPercent}%
+                    </span>
+                    <span className="text-muted-foreground">Return Window:</span>
+                    <span className="font-mono font-medium text-right">{returnWindowDays}d</span>
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
+
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                refetchTerminals();
+                refetchProducts();
+              }}
+            >
+              <RefreshCw className="w-4 h-4" />
             </Button>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Main Split View: Product Grid (Left 8 cols) + Active Cart (Right 4 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-8">
-          <POSProductGrid
-            products={products}
-            isLoading={isProductsLoading}
-            onSearchChange={setSearchQuery}
-          />
+          </div>
         </div>
-        <div className="lg:col-span-4">
-          <POSCart
-            customers={customers}
-            onProceedToPayment={() => setIsPaymentModalOpen(true)}
-          />
-        </div>
-      </div>
 
-      <POSPaymentModal
-        isOpen={isPaymentModalOpen}
-        grandTotal={totals.grandTotal}
-        availableStoreCredit={availableStoreCredit}
-        hasCustomer={Boolean(customerId)}
-        isSubmitting={checkoutMutation.isPending}
-        onClose={() => setIsPaymentModalOpen(false)}
-        onConfirmCheckout={async (payments) => {
-          await checkoutMutation.mutateAsync(payments);
-        }}
-      />
+        {checkoutError && (
+          <div className="p-3 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{checkoutError}</span>
+          </div>
+        )}
+
+        {lastReceipt && (
+          <Card className="border-emerald-300 bg-emerald-500/5">
+            <CardContent className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                <span>
+                  Posted Invoice <strong>{lastReceipt.invoiceNumber}</strong> — Total:{' '}
+                  <strong>
+                    {currencySymbol}
+                    {Number(lastReceipt.totalAmount).toFixed(2)}
+                  </strong>{' '}
+                  | Change Due:{' '}
+                  <strong>
+                    {currencySymbol}
+                    {Number(lastReceipt.changeDue).toFixed(2)}
+                  </strong>
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <PermissionGate anyOf={['pos.receipt.print', 'pos.sale.create']}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => window.print()}
+                  >
+                    <Printer className="w-3.5 h-3.5 mr-1" />
+                    Print Receipt
+                  </Button>
+                </PermissionGate>
+                <Button variant="outline" size="sm" onClick={() => setLastReceipt(null)}>
+                  <Receipt className="w-3.5 h-3.5 mr-1" />
+                  Dismiss Receipt
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Main Split View: Product Grid (Left 8 cols) + Active Cart (Right 4 cols) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-8">
+            <POSProductGrid
+              products={products}
+              isLoading={isProductsLoading}
+              onSearchChange={setSearchQuery}
+              warehouseId={selectedWarehouseId}
+              terminalId={selectedTerminalId}
+              storeId={activeTerminal?.storeId}
+              branchId={activeTerminal?.branchId}
+              currencySymbol={currencySymbol}
+              enableBarcodeAutoAdd={enableBarcodeAutoAdd}
+              stockCheckMode={stockCheckMode}
+              requirePriceList={requirePriceList}
+              inStockOnly={inStockOnly}
+              onInStockOnlyChange={setInStockOnly}
+            />
+          </div>
+          <div className="lg:col-span-4">
+            <POSCart
+              customers={customers}
+              onProceedToPayment={() => setIsPaymentModalOpen(true)}
+              heldOrdersCount={suspendedCarts.length}
+              currencySymbol={currencySymbol}
+              requireCustomerOnSale={requireCustomerOnSale}
+              allowSuspendedCarts={allowSuspendedCarts}
+              allowPriceOverride={allowPriceOverride}
+              allowDiscounts={activeTerminal?.allowDiscounts !== false}
+              maxCashierDiscountPercent={maxCashierDiscountPercent}
+              requireReasonOnDiscount={requireReasonOnDiscount}
+              stockCheckMode={stockCheckMode}
+              roundingIncrement={roundingIncrement}
+            />
+          </div>
+        </div>
+
+        <POSPaymentModal
+          isOpen={isPaymentModalOpen}
+          grandTotal={totals.grandTotal}
+          availableStoreCredit={availableStoreCredit}
+          hasCustomer={Boolean(customerId)}
+          isSubmitting={checkoutMutation.isPending}
+          onClose={() => setIsPaymentModalOpen(false)}
+          onConfirmCheckout={async (payments) => {
+            await checkoutMutation.mutateAsync(payments);
+          }}
+          currencySymbol={currencySymbol}
+          allowSplitPayments={allowSplitPayments}
+          maxPaymentMethodsPerSale={maxPaymentMethodsPerSale}
+          allowOverTenderCashOnly={allowOverTenderCashOnly}
+          requireReferenceForCard={requireReferenceForCard}
+          enabledPaymentMethods={enabledPaymentMethods}
+        />
       </div>
     </ScreenGuard>
   );
 }
-

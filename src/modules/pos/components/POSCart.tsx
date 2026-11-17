@@ -1,18 +1,35 @@
 /**
- * POS Active Cart & Customer Price Recalculation Component
- * Feature: 010-transactions-management (US1: T019)
+ * POS Active Cart, Held Orders Top Panel, Searchable Customer Combobox & Per-Line Promo Breakdown
+ * Feature: 010-transactions-management & 014-pos-management-module
  */
 
-import React, { useState } from 'react';
-import { ShoppingCart, Trash2, UserCheck, Percent, CreditCard, Tag, Layers } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import {
+  ShoppingCart,
+  Trash2,
+  UserCheck,
+  UserPlus,
+  Percent,
+  CreditCard,
+  Tag,
+  PauseCircle,
+  Play,
+  Sparkles,
+  AlertTriangle,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
+import { PermissionGate } from '@/modules/rbac/components/PermissionGate';
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
 import { usePOSCartStore, type POSCartItem } from '../stores/pos-cart.store';
 import { CustomerChangeConfirmationModal } from './CustomerChangeConfirmationModal';
+import { CustomerSelectorDrawer } from './CustomerSelectorDrawer';
 import { PosPriceOverrideDialog } from './PosPriceOverrideDialog';
 import { PosPromotionPanel } from './PosPromotionPanel';
+import { PosHeldOrdersModal } from './PosHeldOrdersModal';
 import { recalculatePOSCartForCustomerServerFn } from '../api/pos-checkout.api';
 
 interface POSCartProps {
@@ -24,16 +41,40 @@ interface POSCartProps {
     availableCreditBalance: string;
   }>;
   onProceedToPayment: () => void;
+  heldOrdersCount?: number;
+  currencySymbol?: string;
+  requireCustomerOnSale?: boolean;
+  allowSuspendedCarts?: boolean;
+  allowPriceOverride?: boolean;
+  allowDiscounts?: boolean;
+  maxCashierDiscountPercent?: number;
+  requireReasonOnDiscount?: boolean;
+  stockCheckMode?: 'STRICT' | 'WARN';
+  roundingIncrement?: number;
 }
 
-export function POSCart({ customers, onProceedToPayment }: POSCartProps) {
+export function POSCart({
+  customers,
+  onProceedToPayment,
+  heldOrdersCount = 0,
+  currencySymbol = '$',
+  requireCustomerOnSale = false,
+  allowSuspendedCarts = true,
+  allowPriceOverride = true,
+  allowDiscounts = true,
+  maxCashierDiscountPercent,
+  requireReasonOnDiscount = true,
+  stockCheckMode = 'STRICT',
+  roundingIncrement = 0,
+}: POSCartProps) {
   const {
     items,
     customerId,
     customerName,
-    customerDiscountPercent,
     availableStoreCredit,
     selectedTerminalId,
+    resumedFromSuspendedCartId,
+    linePromotionAllocations,
     setCustomer,
     setPendingCustomerChange,
     updateItemQuantity,
@@ -43,14 +84,40 @@ export function POSCart({ customers, onProceedToPayment }: POSCartProps) {
     getTotals,
   } = usePOSCartStore();
 
+  const { hasPermission } = useAuthorization();
+
   const [overrideItem, setOverrideItem] = useState<POSCartItem | null>(null);
   const [overrideDialogOpen, setOverrideDialogOpen] = useState(false);
   const [isRecalculating, setIsRecalculating] = useState(false);
+  const [heldModalOpen, setHeldModalOpen] = useState(false);
+  const [heldModalTab, setHeldModalTab] = useState<'hold' | 'list'>('list');
+  const [customerDrawerOpen, setCustomerDrawerOpen] = useState(false);
 
   const totals = getTotals();
 
-  const handleSelectCustomer = async (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const val = e.target.value;
+  const customerOptions = useMemo<ComboboxOption[]>(() => {
+    const walkInOption: ComboboxOption = {
+      value: '__WALK_IN__',
+      label: 'Walk-In Retail Customer',
+      subLabel: requireCustomerOnSale ? 'Blocked by POS policy' : 'Standard retail counter sale',
+      badge: requireCustomerOnSale ? 'Restricted' : 'Default',
+      keywords: ['walk-in', 'walkin', 'anonymous', 'retail'],
+    };
+    const mapped = customers.map((c) => ({
+      value: c.id,
+      label: `${c.name} (${c.code})`,
+      subLabel:
+        Number(c.availableCreditBalance) > 0
+          ? `Store Credit: ${currencySymbol}${Number(c.availableCreditBalance).toFixed(2)}`
+          : `Customer Code: ${c.code}`,
+      badge: Number(c.discountPercent) > 0 ? `${c.discountPercent}% VIP` : undefined,
+      keywords: [c.name, c.code],
+    }));
+    return [walkInOption, ...mapped];
+  }, [customers, currencySymbol, requireCustomerOnSale]);
+
+  const handleSelectCustomerValue = async (rawVal: string) => {
+    const val = rawVal === '__WALK_IN__' ? '' : rawVal;
     if (!val) {
       if (items.length > 0) {
         setIsRecalculating(true);
@@ -151,55 +218,155 @@ export function POSCart({ customers, onProceedToPayment }: POSCartProps) {
     setOverrideDialogOpen(true);
   };
 
+  const canQuickCreateCustomer = hasPermission('pos.customer.quick_create');
+  const canApplyLineDiscount =
+    allowDiscounts && (hasPermission('pos.discount.apply') || hasPermission('pos.discount.override'));
+  const isMissingRequiredCustomer = requireCustomerOnSale && !customerId;
+
+  const grandTotalNum = Number(totals.grandTotal);
+  const roundedGrandTotal =
+    roundingIncrement > 0
+      ? Math.round(grandTotalNum / roundingIncrement) * roundingIncrement
+      : grandTotalNum;
+
   return (
     <Card className="h-full flex flex-col">
       <CustomerChangeConfirmationModal />
+      <CustomerSelectorDrawer open={customerDrawerOpen} onOpenChange={setCustomerDrawerOpen} />
       <PosPriceOverrideDialog
         item={overrideItem}
         open={overrideDialogOpen}
         onOpenChange={setOverrideDialogOpen}
       />
+      <PosHeldOrdersModal
+        open={heldModalOpen}
+        onOpenChange={setHeldModalOpen}
+        initialTab={heldModalTab}
+        currencySymbol={currencySymbol}
+      />
 
-      <CardHeader className="pb-3 border-b">
-        <div className="flex items-center justify-between">
+      <CardHeader className="pb-3 border-b space-y-2.5">
+        {/* Order Top Panel: Cart Title + Hold / Held Orders + Clear */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-base flex items-center gap-2">
             <ShoppingCart className="w-5 h-5 text-primary" />
-            Active Register Cart ({items.length})
+            <span>Active Register Cart ({items.length})</span>
+            {resumedFromSuspendedCartId && (
+              <Badge variant="secondary" className="text-[10px]">
+                Resumed
+              </Badge>
+            )}
           </CardTitle>
-          {items.length > 0 && (
-            <Button variant="ghost" size="sm" onClick={clearCart} className="text-destructive h-7">
-              Clear
-            </Button>
-          )}
+
+          <div className="flex items-center gap-1">
+            {allowSuspendedCarts && (
+              <>
+                <PermissionGate anyOf={['pos.cart.suspend', 'pos.sale.create']}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={items.length === 0}
+                    onClick={() => {
+                      setHeldModalTab('hold');
+                      setHeldModalOpen(true);
+                    }}
+                    className="h-7 px-2 text-xs gap-1"
+                    title="Hold / Park Current Order"
+                  >
+                    <PauseCircle className="w-3.5 h-3.5 text-amber-500" />
+                    Hold
+                  </Button>
+                </PermissionGate>
+
+                <PermissionGate anyOf={['pos.cart.resume', 'pos.sale.create']}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setHeldModalTab('list');
+                      setHeldModalOpen(true);
+                    }}
+                    className="h-7 px-2 text-xs gap-1"
+                    title="View & Resume Held Orders"
+                  >
+                    <Play className="w-3 h-3 text-primary" />
+                    Held ({heldOrdersCount})
+                  </Button>
+                </PermissionGate>
+              </>
+            )}
+
+            {items.length > 0 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={clearCart}
+                className="text-destructive h-7 px-2 text-xs"
+              >
+                Clear
+              </Button>
+            )}
+          </div>
         </div>
 
-        {/* Customer Selector */}
-        <div className="pt-2 space-y-2">
+        {/* Searchable Customer Selector */}
+        <div className="space-y-1.5">
           <div className="flex items-center gap-2">
-            <UserCheck className="w-4 h-4 text-muted-foreground" />
-            <select
-              value={customerId || ''}
-              onChange={handleSelectCustomer}
-              disabled={isRecalculating}
-              className="flex-1 h-8 rounded-md border bg-background px-2 text-xs"
-            >
-              <option value="">Walk-In Retail Customer</option>
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({c.code}) {Number(c.discountPercent) > 0 ? `- ${c.discountPercent}% VIP` : ''}
-                </option>
-              ))}
-            </select>
+            <UserCheck className="w-4 h-4 text-muted-foreground shrink-0" />
+            <div className="flex-1 min-w-0">
+              <PermissionGate
+                anyOf={['pos.customer.select', 'pos.sale.create']}
+                fallback={
+                  <div className="text-xs text-muted-foreground px-2 py-1 border rounded">
+                    {customerName || 'Walk-In Retail Customer'}
+                  </div>
+                }
+              >
+                <Combobox
+                  options={customerOptions}
+                  value={customerId || '__WALK_IN__'}
+                  onChange={handleSelectCustomerValue}
+                  disabled={isRecalculating}
+                  placeholder="Select or search customer..."
+                  searchPlaceholder="Search customer by name, code, or VIP tier..."
+                  emptyText="No matching customers found."
+                  allowClear={!requireCustomerOnSale && Boolean(customerId)}
+                  clearLabel="Reset to Walk-In Retail Customer"
+                  triggerClassName="h-8 text-xs"
+                  error={isMissingRequiredCustomer}
+                  footerAction={
+                    canQuickCreateCustomer
+                      ? {
+                          label: 'Quick Create / Search Customer...',
+                          icon: <UserPlus className="w-3.5 h-3.5" />,
+                          onClick: () => setCustomerDrawerOpen(true),
+                        }
+                      : undefined
+                  }
+                />
+              </PermissionGate>
+            </div>
           </div>
+
+          {isMissingRequiredCustomer && (
+            <div className="flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2 py-1 rounded">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              <span>POS policy requires selecting a customer before checkout.</span>
+            </div>
+          )}
 
           {customerId && (
             <div className="flex items-center justify-between text-xs bg-muted/50 px-2.5 py-1.5 rounded">
-              <span>
+              <span className="truncate">
                 Customer: <strong>{customerName}</strong>
               </span>
               {Number(availableStoreCredit) > 0 && (
-                <Badge variant="secondary" className="text-[10px]">
-                  Credit: ${Number(availableStoreCredit).toFixed(2)}
+                <Badge variant="secondary" className="text-[10px] shrink-0">
+                  Credit: {currencySymbol}
+                  {Number(availableStoreCredit).toFixed(2)}
                 </Badge>
               )}
             </div>
@@ -210,126 +377,237 @@ export function POSCart({ customers, onProceedToPayment }: POSCartProps) {
       <CardContent className="flex-1 overflow-y-auto p-3 space-y-2 max-h-[420px]">
         {items.length === 0 ? (
           <div className="py-12 text-center text-muted-foreground text-sm">
-            Scan a barcode or click a product to add items to the cart.
+            Scan a barcode/QR code or click a product variant to add items to the cart.
           </div>
         ) : (
-          items.map((item) => (
-            <div
-              key={item.inventoryItemId}
-              className="p-2.5 rounded-lg border bg-card space-y-2 text-xs"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="font-medium text-foreground">{item.name}</div>
-                  <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                    <span className="text-muted-foreground font-mono text-[11px]">
-                      {item.sku} • ${Number(item.unitPrice).toFixed(2)} / {item.unitSymbol}
-                    </span>
-                    {item.priceListCode && (
-                      <Badge variant="outline" className="text-[10px] px-1 py-0 h-4">
-                        {item.priceListCode}
-                      </Badge>
+          items.map((item) => {
+            const promoAlloc = linePromotionAllocations[item.inventoryItemId];
+            const promoDiscNum = Number(promoAlloc?.discountAmount ?? 0);
+            const netAfterPromo = Math.max(0, Number(item.lineTotal) - promoDiscNum);
+            const qtyNum = Number(item.quantity);
+            const availNum = Number(item.availableStock);
+            const isOverStock = qtyNum > availNum;
+
+            return (
+              <div
+                key={item.inventoryItemId}
+                className="p-2.5 rounded-lg border bg-card space-y-2 text-xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-medium text-foreground truncate">{item.name}</div>
+                    {item.variantName && item.variantName !== 'Default' && (
+                      <div className="text-[11px] text-muted-foreground truncate">
+                        Variant: {item.variantName}
+                      </div>
                     )}
-                    {item.priceSource === 'PRODUCT_FALLBACK' && (
-                      <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4 bg-amber-500/10 text-amber-600">
-                        Fallback
+                    <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                      <span className="text-muted-foreground font-mono text-[11px]">
+                        {item.sku} • {currencySymbol}
+                        {Number(item.unitPrice).toFixed(2)} / {item.unitSymbol}
+                      </span>
+                      <Badge
+                        variant={isOverStock ? 'destructive' : 'outline'}
+                        className="text-[9px] px-1 py-0 h-4"
+                      >
+                        Stock: {availNum.toFixed(0)} {item.unitSymbol}
                       </Badge>
-                    )}
-                    {item.isManualPriceOverride && (
-                      <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4 bg-purple-500/10 text-purple-600">
-                        Override
-                      </Badge>
+                      {item.priceListCode && (
+                        <Badge variant="outline" className="text-[10px] px-1 py-0 h-4">
+                          {item.priceListCode}
+                        </Badge>
+                      )}
+                      {item.priceSource === 'PRODUCT_FALLBACK' && (
+                        <Badge
+                          variant="secondary"
+                          className="text-[10px] px-1 py-0 h-4 bg-amber-500/10 text-amber-600"
+                        >
+                          Fallback
+                        </Badge>
+                      )}
+                      {item.isManualPriceOverride && (
+                        <Badge
+                          variant="secondary"
+                          className="text-[10px] px-1 py-0 h-4 bg-purple-500/10 text-purple-600"
+                        >
+                          Override
+                        </Badge>
+                      )}
+                    </div>
+
+                    {/* Per-Item Allocated Promotion / Coupon Discount Badge */}
+                    {promoDiscNum > 0 && (
+                      <div className="flex items-center gap-1 flex-wrap pt-1">
+                        <Badge
+                          variant="secondary"
+                          className="text-[10px] px-1.5 py-0 h-4 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 gap-1"
+                        >
+                          <Sparkles className="w-2.5 h-2.5" />
+                          Promo -{currencySymbol}
+                          {promoDiscNum.toFixed(2)}
+                          {promoAlloc.appliedPromotions.length > 0
+                            ? ` (${promoAlloc.appliedPromotions.map((p) => p.code).join(', ')})`
+                            : ''}
+                        </Badge>
+                      </div>
                     )}
                   </div>
-                </div>
-                <div className="flex items-center gap-1">
-                  <span className="font-bold text-sm">
-                    ${Number(item.lineTotal).toFixed(2)}
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    title="Manual Price Override"
-                    onClick={() => handleOpenOverride(item)}
-                    className="h-6 w-6 p-0 text-muted-foreground hover:text-primary"
-                  >
-                    <Tag className="w-3.5 h-3.5" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => removeItem(item.inventoryItemId)}
-                    className="h-6 w-6 p-0 text-destructive"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </Button>
-                </div>
-              </div>
 
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                <div>
-                  <label className="text-[10px] text-muted-foreground block">Qty</label>
-                  <Input
-                    type="number"
-                    min="0.0001"
-                    step="1"
-                    value={Number(item.quantity)}
-                    onChange={(e) => updateItemQuantity(item.inventoryItemId, e.target.value)}
-                    className="h-7 text-xs"
-                  />
+                  <div className="flex items-center gap-1 shrink-0">
+                    <div className="text-right">
+                      {promoDiscNum > 0 ? (
+                        <>
+                          <span className="block text-[10px] line-through text-muted-foreground">
+                            {currencySymbol}
+                            {Number(item.lineTotal).toFixed(2)}
+                          </span>
+                          <span className="font-bold text-sm text-emerald-600 dark:text-emerald-400">
+                            {currencySymbol}
+                            {netAfterPromo.toFixed(2)}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="font-bold text-sm">
+                          {currencySymbol}
+                          {Number(item.lineTotal).toFixed(2)}
+                        </span>
+                      )}
+                    </div>
+
+                    {allowPriceOverride && (
+                      <PermissionGate permission="pos.price.override">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          title="Manual Price Override"
+                          onClick={() => handleOpenOverride(item)}
+                          className="h-6 w-6 p-0 text-muted-foreground hover:text-primary"
+                        >
+                          <Tag className="w-3.5 h-3.5" />
+                        </Button>
+                      </PermissionGate>
+                    )}
+
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeItem(item.inventoryItemId)}
+                      className="h-6 w-6 p-0 text-destructive"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
                 </div>
-                <div>
-                  <label className="text-[10px] text-muted-foreground flex items-center gap-1">
-                    <Percent className="w-2.5 h-2.5" /> Discount ($)
-                  </label>
-                  <Input
-                    type="number"
-                    min="0"
-                    step="0.5"
-                    value={Number(item.discountAmount)}
-                    onChange={(e) => updateItemDiscount(item.inventoryItemId, e.target.value)}
-                    className="h-7 text-xs"
-                  />
+
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <div>
+                    <label className="text-[10px] text-muted-foreground block">Qty</label>
+                    <Input
+                      type="number"
+                      min="0.0001"
+                      max={stockCheckMode === 'STRICT' ? Math.max(1, availNum) : undefined}
+                      step="1"
+                      value={Number(item.quantity)}
+                      onChange={(e) => {
+                        const nextVal = Number(e.target.value);
+                        if (stockCheckMode === 'STRICT' && nextVal > availNum && availNum > 0) {
+                          updateItemQuantity(item.inventoryItemId, String(availNum));
+                        } else {
+                          updateItemQuantity(item.inventoryItemId, e.target.value);
+                        }
+                      }}
+                      className="h-7 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-muted-foreground flex items-center gap-1">
+                      <Percent className="w-2.5 h-2.5" /> Discount ({currencySymbol})
+                    </label>
+                    <Input
+                      type="number"
+                      min="0"
+                      step="0.5"
+                      disabled={!canApplyLineDiscount}
+                      value={Number(item.discountAmount)}
+                      onChange={(e) => updateItemDiscount(item.inventoryItemId, e.target.value)}
+                      className="h-7 text-xs"
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
-          ))
+            );
+          })
         )}
       </CardContent>
 
       {/* Totals & Checkout CTA */}
       <div className="p-4 border-t bg-muted/20 space-y-3">
-        <PosPromotionPanel />
+        <PosPromotionPanel
+          allowDiscounts={allowDiscounts}
+          maxCashierDiscountPercent={maxCashierDiscountPercent}
+          requireReasonOnDiscount={requireReasonOnDiscount}
+        />
+
         <div className="space-y-1 text-xs">
           <div className="flex justify-between">
             <span className="text-muted-foreground">Subtotal</span>
-            <span>${Number(totals.subtotal).toFixed(2)}</span>
+            <span>
+              {currencySymbol}
+              {Number(totals.subtotal).toFixed(2)}
+            </span>
           </div>
           <div className="flex justify-between text-amber-600">
             <span>Discounts</span>
-            <span>-${Number(totals.discountTotal).toFixed(2)}</span>
+            <span>
+              -{currencySymbol}
+              {Number(totals.discountTotal).toFixed(2)}
+            </span>
           </div>
+          {Number(totals.promotionDiscountTotal) > 0 && (
+            <div className="flex justify-between text-emerald-600 text-[11px]">
+              <span>↳ Promo / Coupon Savings</span>
+              <span>
+                -{currencySymbol}
+                {Number(totals.promotionDiscountTotal).toFixed(2)}
+              </span>
+            </div>
+          )}
           <div className="flex justify-between">
             <span className="text-muted-foreground">Tax</span>
-            <span>${Number(totals.taxTotal).toFixed(2)}</span>
+            <span>
+              {currencySymbol}
+              {Number(totals.taxTotal).toFixed(2)}
+            </span>
           </div>
           <div className="flex justify-between text-base font-bold pt-1 border-t">
             <span>Grand Total</span>
-            <span className="text-primary">${Number(totals.grandTotal).toFixed(2)}</span>
+            <span className="text-primary">
+              {currencySymbol}
+              {roundedGrandTotal.toFixed(2)}
+            </span>
           </div>
         </div>
 
-        <Button
-          className="w-full"
-          size="lg"
-          disabled={items.length === 0}
-          onClick={onProceedToPayment}
+        <PermissionGate
+          permission="pos.sale.create"
+          fallback={
+            <Button className="w-full" size="lg" disabled>
+              Missing Permission (pos.sale.create)
+            </Button>
+          }
         >
-          <CreditCard className="w-4 h-4 mr-2" />
-          Settle & Pay (${Number(totals.grandTotal).toFixed(2)})
-        </Button>
+          <Button
+            className="w-full"
+            size="lg"
+            disabled={items.length === 0 || isMissingRequiredCustomer}
+            onClick={onProceedToPayment}
+          >
+            <CreditCard className="w-4 h-4 mr-2" />
+            Settle &amp; Pay ({currencySymbol}
+            {roundedGrandTotal.toFixed(2)})
+          </Button>
+        </PermissionGate>
       </div>
     </Card>
   );
 }
-

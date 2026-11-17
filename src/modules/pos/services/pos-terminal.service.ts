@@ -40,6 +40,14 @@ export interface PosTerminalDTO {
   ipAddress: string | null
   isActive: boolean
   activeSessionId: string | null
+  terminalType?: PosTerminalType
+  allowCashSales?: boolean
+  allowCardSales?: boolean
+  allowReturns?: boolean
+  allowDiscounts?: boolean
+  allowOfflineSales?: boolean
+  warehouseSelectionPolicy?: PosWarehousePolicy
+  inventoryAvailabilityPolicy?: PosAvailabilityPolicy
 }
 
 export interface ListTerminalsFilter {
@@ -1197,6 +1205,14 @@ export class PosTerminalService {
       ipAddress: terminal.ipAddress,
       isActive: terminal.isActive,
       activeSessionId: openSession ? openSession.id.toString() : null,
+      terminalType: terminal.terminalType as PosTerminalType | undefined,
+      allowCashSales: terminal.allowCashSales ?? true,
+      allowCardSales: terminal.allowCardSales ?? true,
+      allowReturns: terminal.allowReturns ?? true,
+      allowDiscounts: terminal.allowDiscounts ?? true,
+      allowOfflineSales: terminal.allowOfflineSales ?? false,
+      warehouseSelectionPolicy: terminal.warehouseSelectionPolicy as PosWarehousePolicy | undefined,
+      inventoryAvailabilityPolicy: terminal.inventoryAvailabilityPolicy as PosAvailabilityPolicy | undefined,
     }
   }
 

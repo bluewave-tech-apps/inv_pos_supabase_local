@@ -67,6 +67,7 @@ export const POSCheckoutRequestSchema = z.object({
   approvedByEmployeeId: z.string().optional().nullable(),
   approvalId: z.string().uuid().optional().nullable(),
   couponCodes: z.array(z.string()).default([]),
+  promotionCodes: z.array(z.string()).default([]),
   applyPromotions: z.boolean().default(true),
   channel: z
     .enum(['POS', 'ONLINE_STORE', 'MOBILE_APP', 'DIRECT_SALES', 'B2B_WHOLESALE'])
@@ -152,6 +153,7 @@ export const SuspendCartSchema = z.object({
   customerId: z.string().optional().nullable(),
   cartReference: z.string().trim().min(1).max(50).optional(),
   couponCodes: z.array(z.string()).default([]),
+  promotionCodes: z.array(z.string()).default([]),
   notes: z.string().trim().max(500).optional().nullable(),
   expiresAt: z.string().datetime().optional().nullable(),
   lines: z
