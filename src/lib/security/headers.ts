@@ -8,9 +8,9 @@ export const defaultSecurityHeaders: Record<string, string> = {
   'X-Content-Type-Options': 'nosniff',
   // Referrer control
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  // Permissions Policy
+  // Permissions Policy (camera allowed for self to enable in-browser POS barcode scanner)
   'Permissions-Policy':
-    'camera=(), microphone=(), geolocation=(), browsing-topics=()',
+    'camera=(self), microphone=(), geolocation=(), browsing-topics=()',
   // Content Security Policy
   'Content-Security-Policy': [
     "default-src 'self'",
