@@ -5,6 +5,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
@@ -56,6 +57,7 @@ export const QualityInspectionModal: React.FC<QualityInspectionModalProps> = ({
   onSubmit,
   isSubmitting = false,
 }) => {
+  const { t } = useTranslation('purchasing');
   const [accepted, setAccepted] = useState('0.0000');
   const [damagedStock, setDamagedStock] = useState('0.0000');
   const [damagedRejected, setDamagedRejected] = useState('0.0000');
@@ -121,11 +123,10 @@ export const QualityInspectionModal: React.FC<QualityInspectionModalProps> = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
             <ShieldAlert className="h-5 w-5 text-amber-500" />
-            Quality Inspection & Defect Classification
+            {t('inspection.modalTitle', 'Quality Inspection & Defect Classification')}
           </DialogTitle>
           <DialogDescription>
-            Classify inspected delivery into 5 inventory and disposition buckets with strict
-            mathematical reconciliation.
+            {t('inspection.modalDescription', 'Classify inspected delivery into 5 inventory and disposition buckets with strict mathematical reconciliation.')}
           </DialogDescription>
         </DialogHeader>
 
@@ -136,7 +137,7 @@ export const QualityInspectionModal: React.FC<QualityInspectionModalProps> = ({
             <div className="text-xs text-muted-foreground">SKU: {lineData.sku}</div>
           </div>
           <div className="text-right">
-            <div className="text-xs text-muted-foreground">Delivered Base Qty</div>
+            <div className="text-xs text-muted-foreground">{t('inspection.deliveredBaseQty', 'Delivered Base Qty')}</div>
             <div className="font-mono font-bold text-base text-primary">
               {Number(totalInspected).toLocaleString(undefined, {
                 minimumFractionDigits: 2,

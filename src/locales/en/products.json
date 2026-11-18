@@ -1,6 +1,6 @@
 {
   "title": "Product Master Catalog",
-  "subtitle": "Authoritative product definitions, hierarchical categories, and lifecycle governance",
+  "subtitle": "Authoritative product definitions, hierarchical categories, brand registry, and lifecycle governance",
   "newProduct": "New Product",
   "editProduct": "Edit Product",
   "searchPlaceholder": "Search by product name, code, or SKU...",
@@ -25,12 +25,42 @@
     "exportCatalog": "Export Catalog",
     "bulkImport": "Bulk Import"
   },
-  "variants": {
-    "title": "Variants Matrix",
-    "attributes": "Product Attributes",
-    "addAttribute": "New Attribute",
-    "generateCombinations": "Generate Combinations",
-    "suggestedSku": "Suggested SKU"
+  "attributes": {
+    "title": "Catalog Attributes & Variants Matrix",
+    "loading": "Loading catalog attributes...",
+    "addAttribute": "New Attribute Definition",
+    "searchPlaceholder": "Search catalog attributes...",
+    "namePlaceholderEn": "e.g. Size, Color, Flavor",
+    "namePlaceholderAr": "e.g. المقاس، اللون، النكهة",
+    "codePlaceholder": "e.g. SIZE, COLOR, FLAVOR",
+    "displayType": "Display Control Type",
+    "typeButtonGroup": "Button Group",
+    "typeColorSwatch": "Color Swatch",
+    "typeDropdown": "Dropdown Select",
+    "typeRadioPills": "Radio Pills",
+    "allowableValues": "Allowable Dimension Values *",
+    "valCode": "Value Code (e.g. S, 250G)",
+    "valLabelEn": "Display Label (e.g. Small, 250g)",
+    "valLabelAr": "Arabic Label (optional)",
+    "generateCombinations": "Generate Variant Combinations",
+    "suggestedSku": "Suggested SKU Generation"
+  },
+  "brands": {
+    "title": "Brand Registry",
+    "loading": "Loading brand registry...",
+    "newBrand": "Register Brand",
+    "brandName": "Brand Name",
+    "brandCode": "Brand Code",
+    "company": "Company Entity",
+    "website": "Official Website",
+    "logo": "Brand Logo"
+  },
+  "categories": {
+    "title": "Hierarchical Category Tree",
+    "newCategory": "New Category",
+    "categoryName": "Category Name",
+    "categoryCode": "Category Code",
+    "parentCategory": "Parent Category (Root if empty)"
   },
   "uom": {
     "baseUnit": "Base Stocking Unit",
@@ -39,18 +69,17 @@
     "addConversion": "Add Conversion Ratio"
   },
   "storage": {
-    "coldChain": "Cold Chain / Refrigerated",
-    "tempRange": "Temperature Range",
-    "fragile": "Fragile / Careful Handling",
+    "coldChain": "Cold Chain / Refrigerated Storage",
+    "tempRange": "Temperature Operating Range (°C)",
+    "fragile": "Fragile / Careful Handling Required",
     "trackExpiration": "Track Expiration Dates",
     "trackBatchLot": "Track Batch / Lot Numbers",
-    "trackSerialNumber": "Track Serial Numbers"
+    "trackSerialNumber": "Track Unique Serial Numbers"
   },
   "importExport": {
     "title": "Bulk Catalog Operations",
-    "dryRun": "Dry-Run Pre-Flight Validation",
-    "commit": "Commit Import",
-    "exportCsv": "Export to CSV"
+    "downloadTemplate": "Download Master CSV Template",
+    "uploadCsv": "Upload Products CSV",
+    "exportCsv": "Export Full Catalog CSV"
   }
 }
-

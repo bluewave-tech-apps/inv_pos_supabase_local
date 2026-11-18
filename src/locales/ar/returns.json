@@ -1,0 +1,41 @@
+{
+  "title": "المرتجعات والاستبدال (RMA)",
+  "subtitle": "حوكمة مرتجعات العملاء، فحص وتصنيف حالة الصنف، رسوم إعادة التخزين، وإصدار أرصدة المتجر",
+  "rma": {
+    "title": "سجل مرتجعات العملاء",
+    "createRma": "طلب استرجاع جديد (RMA)",
+    "rmaNumber": "رقم طلب الإرجاع (RMA)",
+    "orderRef": "رقم الفاتورة الأصلية",
+    "customer": "العميل",
+    "returnedItems": "الأصناف المرتجعة",
+    "replacementItems": "الأصناف البديلة / الاستبدال",
+    "itemId": "كود الصنف / SKU",
+    "quantity": "الكمية",
+    "unitPrice": "سعر الوحدة",
+    "returnCredit": "قيمة البضاعة المرتجعة",
+    "replacementTotal": "إجمالي قيمة البديل",
+    "netDifference": "صافي الفرق المستحق / للدفع",
+    "conditionLabel": "تصنيف حالة الصنف",
+    "conditionGood": "ممتاز / قابل لإعادة البيع (غير مفتوح)",
+    "conditionDamaged": "تلف في الغلاف الخارجي",
+    "conditionDefective": "صنف معيب / لا يعمل",
+    "conditionQuarantine": "حجر صحي / يتطلب فحصاً فنياً",
+    "restockingFee": "رسوم إعادة التخزين",
+    "reasonLabel": "سبب الإرجاع",
+    "reasonCustomerMind": "تراجع العميل عن الشراء",
+    "reasonDefective": "الصنف تالف أو به عيب مصنعي",
+    "reasonWrongItem": "تم تسليم صنف بالخطأ",
+    "reasonExpired": "الصنف منتهي أو قارب على الانتهاء",
+    "dispositionCredit": "إصدار رصيد متجر دائن للعميل",
+    "dispositionRefund": "استرداد نقدي / عبر البطاقة",
+    "dispositionExchange": "استبدال فوري بنفس القيمة",
+    "confirmReturn": "تنفيذ الإرجاع وتحديث المخزون"
+  },
+  "status": {
+    "REQUESTED": "مطلوب",
+    "INSPECTING": "تحت الفحص الفني",
+    "APPROVED": "معتمد وتم الإرجاع للمخزن",
+    "REJECTED": "مرفوض",
+    "SETTLED": "تمت التسوية وصرف المبلغ"
+  }
+}

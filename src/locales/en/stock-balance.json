@@ -1,0 +1,40 @@
+{
+  "title": "Multi-Warehouse Stock Balances",
+  "subtitle": "Real-time ledger-calculated physical balances, allocated stocks, available to promise (ATP), and bin locations",
+  "grid": {
+    "title": "Live Inventory Balances Grid",
+    "noItemsFound": "No matching inventory items found",
+    "noItemsAdvice": "Try adjusting your search query, warehouse, or category filters.",
+    "virtualScrollActive": "Virtual scroll active for high-volume ledger performance",
+    "clearItemSelection": "Clear item selection",
+    "clearSearch": "Clear search query",
+    "loadingWarehouses": "Loading active warehouses...",
+    "clearWarehouseFilter": "Clear warehouse filter (All Warehouses)",
+    "generalBin": "General Bin / Unassigned Storage Area",
+    "noLocationsFound": "No storage bin locations found for this warehouse.",
+    "filteredByWarehouse": "Filtered by warehouse:",
+    "clearLocationFilter": "Clear bin location filter",
+    "itemLabel": "Item / SKU",
+    "codeLabel": "Inventory Code",
+    "warehouseLabel": "Warehouse",
+    "binLabel": "Bin Location",
+    "onHandQty": "Physical On-Hand",
+    "allocatedQty": "Allocated / Reserved",
+    "availableQty": "Available to Promise (ATP)",
+    "inTransitQty": "In-Transit Inbound",
+    "unitCost": "Weighted Average Unit Cost",
+    "totalValue": "Total Inventory Valuation",
+    "lowStockBadge": "Low Stock Alert",
+    "outOfStockBadge": "Out of Stock"
+  },
+  "filters": {
+    "searchPlaceholder": "Search by variant name, SKU, or barcode...",
+    "warehousePlaceholder": "Select warehouse facility...",
+    "categoryPlaceholder": "Filter by product category...",
+    "stockLevelPlaceholder": "Stock Level Status...",
+    "allLevels": "All Stock Levels",
+    "onlyInStock": "In Stock (> 0)",
+    "onlyLowStock": "Low Stock (≤ Reorder Point)",
+    "onlyOutOfStock": "Out of Stock (= 0)"
+  }
+}

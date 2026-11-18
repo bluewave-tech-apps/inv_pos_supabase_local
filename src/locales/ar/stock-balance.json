@@ -1,0 +1,40 @@
+{
+  "title": "أرصدة المخزون متعدد المستودعات",
+  "subtitle": "أرصدة فعلية لحظية محتسبة من دفتر الأستاذ، المخزون المحجوز، المتاح للبيع (ATP)، ومواقع التخزين بالأرفف",
+  "grid": {
+    "title": "جدول أرصدة المخزون اللحظي",
+    "noItemsFound": "لم يتم العثور على أصناف مطابقة",
+    "noItemsAdvice": "جرب تعديل عبارة البحث أو اختيار مستودع آخر أو تصنيف منتجات مختلف.",
+    "virtualScrollActive": "التمرير الافتراضي مفعل للأداء العالي مع الكميات الضخمة",
+    "clearItemSelection": "إلغاء تحديد الصنف",
+    "clearSearch": "مسح نص البحث",
+    "loadingWarehouses": "جارٍ تحميل المستودعات النشطة...",
+    "clearWarehouseFilter": "مسح فلتر المستودع (كافة المستودعات)",
+    "generalBin": "خانة عامة / منطقة تخزين غير محددة الرف",
+    "noLocationsFound": "لا توجد خانات تخزينية مسجلة لهذا المستودع.",
+    "filteredByWarehouse": "تصفية حسب مستودع:",
+    "clearLocationFilter": "مسح فلتر الخانة التخزينية",
+    "itemLabel": "الصنف / كود SKU",
+    "codeLabel": "كود المخزون",
+    "warehouseLabel": "المستودع",
+    "binLabel": "مكان التخزين (Bin)",
+    "onHandQty": "الرصيد الفعلي المتوفر",
+    "allocatedQty": "المحجوز لطلبيات مبيعات",
+    "availableQty": "المتاح للبيع والوعد (ATP)",
+    "inTransitQty": "بضاعة في الطريق واردة",
+    "unitCost": "متوسط التكلفة المرجح للوحدة",
+    "totalValue": "إجمالي القيمة التقديرية للمخزون",
+    "lowStockBadge": "تنبيه انخفاض المخزون",
+    "outOfStockBadge": "نفد من المخزون"
+  },
+  "filters": {
+    "searchPlaceholder": "البحث باسم الصنف، كود SKU، أو الباركود...",
+    "warehousePlaceholder": "اختر منشأة المستودع...",
+    "categoryPlaceholder": "تصفية حسب تصنيف المنتج...",
+    "stockLevelPlaceholder": "حالة توفر المخزون...",
+    "allLevels": "كافة مستويات المخزون",
+    "onlyInStock": "متوفر بالمخزن (> 0)",
+    "onlyLowStock": "منخفض (≤ نقطة إعادة الطلب)",
+    "onlyOutOfStock": "نفد تماماً (= 0)"
+  }
+}

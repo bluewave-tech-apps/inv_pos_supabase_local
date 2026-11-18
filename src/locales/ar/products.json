@@ -1,12 +1,12 @@
 {
-  "title": "سجل المنتجات الرئيسي",
-  "subtitle": "تعريفات المنتجات المعتمدة، التصنيفات الهرمية، وحوكمة دورة الحياة",
+  "title": "دليل المنتجات الرئيسي (Product Master)",
+  "subtitle": "التعريفات المعتمدة للمنتجات، التصنيفات الهرمية، سجل العلامات التجارية، وحوكمة دورة حياة المنتج",
   "newProduct": "منتج جديد",
   "editProduct": "تعديل المنتج",
-  "searchPlaceholder": "البحث بالاسم، الكود، أو رمز SKU...",
+  "searchPlaceholder": "البحث باسم المنتج، الكود، أو الباركود SKU...",
   "status": {
     "draft": "مسودة",
-    "pendingApproval": "قيد المراجعة والاعتماد",
+    "pendingApproval": "بانتظار الاعتماد",
     "active": "نشط",
     "inactive": "غير نشط",
     "archived": "مؤرشف",
@@ -16,41 +16,70 @@
     "submitForApproval": "إرسال للاعتماد",
     "approve": "اعتماد المنتج",
     "reject": "رفض",
-    "activate": "تنشيط",
+    "activate": "تفعيل",
     "deactivate": "تعطيل",
     "archive": "أرشفة",
-    "changeSku": "تغيير رمز SKU",
+    "changeSku": "تعديل كود SKU",
     "addBarcode": "إضافة باركود",
     "generateMatrix": "توليد مصفوفة المتغيرات",
-    "exportCatalog": "تصدير السجل",
-    "bulkImport": "استيراد مجمع"
+    "exportCatalog": "تصدير الكتالوج",
+    "bulkImport": "استيراد جماعي"
   },
-  "variants": {
-    "title": "مصفوفة المتغيرات",
-    "attributes": "سمات المنتج",
-    "addAttribute": "سمة جديدة",
-    "generateCombinations": "توليد التوافقات",
-    "suggestedSku": "رمز SKU المقترح"
+  "attributes": {
+    "title": "سمات الكتالوج ومصفوفة المتغيرات",
+    "loading": "جارٍ تحميل سمات الكتالوج...",
+    "addAttribute": "تعريف سمة جديدة",
+    "searchPlaceholder": "البحث في سمات الكتالوج...",
+    "namePlaceholderEn": "مثال: Size, Color, Flavor",
+    "namePlaceholderAr": "مثال: المقاس، اللون، النكهة",
+    "codePlaceholder": "مثال: SIZE, COLOR, FLAVOR",
+    "displayType": "طريقة العرض في واجهة المستخدم",
+    "typeButtonGroup": "مجموعة أزرار",
+    "typeColorSwatch": "لوحة عينات الألوان",
+    "typeDropdown": "قائمة منسدلة",
+    "typeRadioPills": "أزرار اختيار دائرية (Pills)",
+    "allowableValues": "القيم والأبعاد المسموح بها *",
+    "valCode": "كود القيمة (مثال: S, 250G)",
+    "valLabelEn": "الاسم بالإنجليزية (مثال: Small, 250g)",
+    "valLabelAr": "الاسم بالعربية (اختياري)",
+    "generateCombinations": "توليد كافة التوافيق والمتغيرات",
+    "suggestedSku": "اقتراح وتوليد كود SKU"
+  },
+  "brands": {
+    "title": "سجل العلامات التجارية والوكالات",
+    "loading": "جارٍ تحميل سجل العلامات التجارية...",
+    "newBrand": "تسجيل علامة تجارية جديدة",
+    "brandName": "اسم العلامة التجارية",
+    "brandCode": "كود العلامة",
+    "company": "الشركة المالكة / التابعة",
+    "website": "الموقع الإلكتروني الرسمي",
+    "logo": "شعار العلامة التجارية (Logo)"
+  },
+  "categories": {
+    "title": "شجرة التصنيفات الهرمية للمنتجات",
+    "newCategory": "تصنيف جديد",
+    "categoryName": "اسم التصنيف",
+    "categoryCode": "كود التصنيف",
+    "parentCategory": "التصنيف الأب (فارغ إذا كان رئيسياً)"
   },
   "uom": {
     "baseUnit": "وحدة التخزين الأساسية",
-    "packagingConversions": "تحويلات وحدات التعبئة والتغليف",
+    "packagingConversions": "معاملات تحويل وحدات التعبئة والتجزئة",
     "conversionFactor": "معامل التحويل الدقيق",
-    "addConversion": "إضافة نسبة تحويل"
+    "addConversion": "إضافة نسبة تحويل جديدة"
   },
   "storage": {
-    "coldChain": "سلسلة التبريد / مبرد",
-    "tempRange": "نطاق درجات الحرارة",
-    "fragile": "قابل للكسر / عناية فائقة",
-    "trackExpiration": "تتبع تاريخ الانتهاء",
-    "trackBatchLot": "تتبع أرقام التشغيلة / الدفعة",
-    "trackSerialNumber": "تتبع الأرقام التسلسلية"
+    "coldChain": "سلسلة تبريد / حفظ مبرد",
+    "tempRange": "نطاق درجات حرارة الحفظ (°C)",
+    "fragile": "قابل للكسر / يتطلب عناية في المناولة",
+    "trackExpiration": "تتبع تاريخ انتهاء الصلاحية",
+    "trackBatchLot": "تتبع أرقام التشغيلات والدفعات",
+    "trackSerialNumber": "تتبع الأرقام التسلسلية الفريدة"
   },
   "importExport": {
-    "title": "عمليات السجل المجمعة",
-    "dryRun": "معاينة وتحقق مبدئي (تشغيل تجريبي)",
-    "commit": "تأكيد واستيراد البيانات",
-    "exportCsv": "تصدير إلى ملف CSV"
+    "title": "العمليات الجماعية لكتالوج المنتجات",
+    "downloadTemplate": "تحميل نموذج ملف CSV المعتمد",
+    "uploadCsv": "رفع واستيراد ملف CSV",
+    "exportCsv": "تصدير كامل كتالوج المنتجات إلى CSV"
   }
 }
-

@@ -1,6 +1,6 @@
 {
-  "title": "Sales Management",
-  "subtitle": "Manage commercial orders, warehouse fulfillments, invoices, and customer credit.",
+  "title": "Sales Orders & Credit Governance",
+  "subtitle": "Manage commercial orders, warehouse fulfillments, sales invoices, revenue analytics, and credit exposure.",
   "nav": {
     "dashboard": "Sales Dashboard",
     "orders": "Sales Orders",
@@ -9,6 +9,13 @@
     "credit": "Credit Control",
     "reports": "Sales Reports",
     "settings": "Sales Policies"
+  },
+  "kpi": {
+    "postedRevenue": "Posted Revenue",
+    "totalOrders": "Total Sales Orders",
+    "openReceivables": "Open Receivables (AR)",
+    "avgFulfillmentCycle": "Avg Fulfillment Cycle (Hours)",
+    "channelPerformance": "Sales Channel Performance"
   },
   "statuses": {
     "DRAFT": "Draft",
@@ -47,11 +54,15 @@
   },
   "credit": {
     "limit": "Credit Limit",
-    "exposure": "Current Exposure",
+    "exposure": "Total Exposure",
     "available": "Available Credit",
     "openInvoices": "Open Invoices",
-    "committedOrders": "Committed Uninvoiced Orders",
+    "committedOrders": "Committed Unbilled Orders",
     "holdActive": "Credit Hold Active",
-    "termsDays": "Payment Terms (Days)"
+    "termsDays": "Payment Terms (Days)",
+    "maxOverdueDays": "Max Overdue Days Allowed",
+    "overrideModalTitle": "Credit Hold Override Authorization",
+    "overrideJustification": "Override Justification & Security Audit Note",
+    "overridePlaceholder": "e.g., Wire confirmation received from customer CFO and approved by credit committee..."
   }
 }

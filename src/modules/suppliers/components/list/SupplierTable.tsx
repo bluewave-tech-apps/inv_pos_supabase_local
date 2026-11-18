@@ -6,6 +6,7 @@
 
 import React from 'react';
 import { useNavigate } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
 import {
   Table,
   TableHeader,
@@ -46,6 +47,7 @@ export const SupplierTable: React.FC<SupplierTableProps> = ({
   onPageChange,
 }) => {
   const navigate = useNavigate();
+  const { t } = useTranslation('suppliers');
 
   const handleRowClick = (supplierId: string) => {
     navigate({
@@ -75,33 +77,33 @@ export const SupplierTable: React.FC<SupplierTableProps> = ({
                 className="cursor-pointer select-none text-xs font-semibold"
                 onClick={() => onSortChange('code')}
               >
-                Code {renderSortIndicator('code')}
+                {t('fields.code', 'Code')} {renderSortIndicator('code')}
               </TableHead>
               <TableHead
                 className="cursor-pointer select-none text-xs font-semibold"
                 onClick={() => onSortChange('name')}
               >
-                Supplier Name {renderSortIndicator('name')}
+                {t('fields.name', 'Supplier Name')} {renderSortIndicator('name')}
               </TableHead>
-              <TableHead className="text-xs font-semibold">Category</TableHead>
-              <TableHead className="text-xs font-semibold">Status</TableHead>
-              <TableHead className="text-xs font-semibold">Compliance</TableHead>
-              <TableHead className="text-xs font-semibold">Payment / Credit</TableHead>
-              <TableHead className="text-xs font-semibold">Primary Contact</TableHead>
-              <TableHead className="text-right text-xs font-semibold">Actions</TableHead>
+              <TableHead className="text-xs font-semibold">{t('fields.category', 'Category')}</TableHead>
+              <TableHead className="text-xs font-semibold">{t('fields.status', 'Status')}</TableHead>
+              <TableHead className="text-xs font-semibold">{t('fields.compliance', 'Compliance')}</TableHead>
+              <TableHead className="text-xs font-semibold">{t('fields.paymentCredit', 'Payment / Credit')}</TableHead>
+              <TableHead className="text-xs font-semibold">{t('fields.primaryContact', 'Primary Contact')}</TableHead>
+              <TableHead className="text-right text-xs font-semibold">{t('fields.actions', 'Actions')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableRow>
                 <TableCell colSpan={8} className="h-32 text-center text-muted-foreground text-sm">
-                  Loading supplier directory...
+                  {t('fields.loading', 'Loading supplier directory...')}
                 </TableCell>
               </TableRow>
             ) : suppliers.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={8} className="h-32 text-center text-muted-foreground text-sm">
-                  No suppliers found matching the criteria.
+                  {t('fields.noSuppliers', 'No suppliers found matching the criteria.')}
                 </TableCell>
               </TableRow>
             ) : (

@@ -1,0 +1,28 @@
+{
+  "title": "Units of Measure (UOM) Registry",
+  "subtitle": "Base stocking units, package packaging multiples, dimension measures, and conversion ratios",
+  "unitsList": {
+    "title": "Units of Measure Directory",
+    "newUnit": "Define New Unit",
+    "code": "Unit Symbol / Code",
+    "name": "Unit Name",
+    "category": "Measure Category",
+    "categoryQuantity": "Discrete Unit / Quantity",
+    "categoryWeight": "Mass / Weight",
+    "categoryVolume": "Liquid / Volume",
+    "categoryLength": "Length / Distance",
+    "baseUnit": "Base Standard Unit",
+    "conversionFactor": "Conversion Multiplier to Base",
+    "status": "Active Status"
+  },
+  "commonUnits": {
+    "piece": "Piece (PCS)",
+    "box": "Box (BOX)",
+    "carton": "Carton (CTN)",
+    "pallet": "Pallet (PLT)",
+    "kilogram": "Kilogram (KG)",
+    "gram": "Gram (G)",
+    "liter": "Liter (L)",
+    "meter": "Meter (M)"
+  }
+}

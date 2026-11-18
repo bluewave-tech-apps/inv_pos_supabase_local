@@ -1,0 +1,56 @@
+{
+  "title": "العروض الترويجية والخصومات والكوبونات",
+  "subtitle": "محرك قواعد العروض والخصومات، خصومات السلة المتدرجة، وحملات إصدار الكوبونات",
+  "campaigns": {
+    "title": "دليل حملات الكوبونات",
+    "newCampaign": "إنشاء حملة كوبونات جديدة",
+    "campaignName": "اسم الحملة",
+    "campaignNamePlaceholder": "مثال: عروض شهر رمضان 2026",
+    "linkedPromotion": "قاعدة العرض المرتبطة",
+    "campaignType": "نوع الحملة",
+    "typeSingle": "كود موحد عام لجميع العملاء",
+    "typeUniqueBulk": "أكواد فريدة للاستخدام لمرة واحدة (Bulk)",
+    "codesGenerated": "عدد الأكواد المنشأة",
+    "prefixLabel": "بادئة الكود (مثال: EGY-)",
+    "codeLength": "طول الكود العشوائي",
+    "usageLimitPerCode": "حد الاستخدام لكل كود",
+    "wizardTitle": "إنشاء حملة كوبونات وتوليد الأكواد",
+    "generateButton": "توليد وتفعيل الأكواد",
+    "successGenerated": "تم توليد وتفعيل أكواد الكوبونات بنجاح."
+  },
+  "conditions": {
+    "title": "منشئ شروط ومعايير العرض الترويجي",
+    "matchOperator": "منطق مطابقة الشروط:",
+    "operatorAnd": "يجب استيفاء جميع الشروط معاً (AND)",
+    "operatorOr": "استيفاء أي شرط من الشروط (OR)",
+    "addCondition": "إضافة شرط جديد",
+    "subtotalRule": "الحد الأدنى لقيمة السلة",
+    "minQuantityRule": "الحد الأدنى لكمية المنتجات",
+    "productIdRule": "منتج محدد بالباركود / SKU",
+    "categoryIdRule": "تصنيف المنتجات",
+    "brandIdRule": "العلامة التجارية / الشركة المصنعة",
+    "customerGroupIdRule": "فئة أو شريحة العملاء",
+    "priceListIdRule": "قائمة الأسعار المحددة",
+    "operatorEquals": "يساوي (=)",
+    "operatorNotEquals": "لا يساوي (≠)",
+    "operatorGte": "أكبر من أو يساوي (≥)",
+    "operatorLte": "أقل من أو يساوي (≤)"
+  },
+  "rewards": {
+    "title": "هيكل المكافأة وتطبيق الخصم",
+    "rewardType": "نوع المكافأة",
+    "percentageDiscount": "خصم بنسبة مئوية (%)",
+    "fixedDiscount": "خصم بمبلغ مالي ثابت",
+    "bogoFreeItem": "اشترِ منتج واحصل على آخر مجاناً (BOGO)",
+    "freeShipping": "شحن وتوصيل مجاني",
+    "maxDiscountCap": "الحد الأقصى لمبلغ الخصم",
+    "applyToHighestItem": "تطبيق الخصم على أعلى منتج سعراً فقط"
+  },
+  "status": {
+    "DRAFT": "مسودة",
+    "ACTIVE": "نشط",
+    "EXPIRED": "منتهي الصلاحية",
+    "PAUSED": "موقوف مؤقتاً",
+    "DEPLETED": "استنفدت حدود الاستخدام"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "title": "Warehouse Facilities & Storage Zones",
+  "subtitle": "Authoritative storage hubs, cold-chain refrigeration zones, bin locations, and branch service routing",
+  "facilities": {
+    "title": "Storage Hubs Directory",
+    "code": "Warehouse Code",
+    "name": "Warehouse Name",
+    "branch": "Operating Branch",
+    "type": "Warehouse Type",
+    "isColdChain": "Cold-Chain Certified",
+    "capacity": "Total Storage Volume (m³)",
+    "status": "Operational Status",
+    "actions": "Actions"
+  },
+  "serviceBranch": {
+    "title": "Branch Service Authorizations",
+    "operatingBranch": "Operating Branch",
+    "authStatus": "Authorization Status",
+    "approvedBy": "Approved By",
+    "authorizedOn": "Authorized On",
+    "chooseBranch": "Choose a branch to authorize...",
+    "authorizeButton": "Grant Service Authorization",
+    "denyButton": "Deny Branch Service Request",
+    "denyPrompt": "State operational reason for denying branch authorization:",
+    "denyPlaceholder": "e.g. Branch lacks certified cold-chain transit to this hub."
+  },
+  "bins": {
+    "title": "Bin & Rack Locations",
+    "zone": "Storage Zone",
+    "aisle": "Aisle",
+    "rack": "Rack / Bay",
+    "shelf": "Shelf Tier",
+    "binCode": "Bin Identifier Code",
+    "barcode": "Bin Barcode",
+    "capacityLimit": "Weight / Unit Limit"
+  },
+  "status": {
+    "ACTIVE": "Active",
+    "INACTIVE": "Inactive",
+    "MAINTENANCE": "Under Facility Maintenance",
+    "PENDING": "Pending Commissioning"
+  }
+}

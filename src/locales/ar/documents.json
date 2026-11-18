@@ -1,0 +1,56 @@
+{
+  "title": "إدارة المستندات والطباعة",
+  "subtitle": "إعداد قوالب المستندات الرسمية، إيصالات الطابعات الحرارية، ومرفقات الامتثال",
+  "templates": {
+    "title": "سجل قوالب المستندات",
+    "configTitle": "تكوين قالب طباعة المستند",
+    "templateName": "اسم القالب",
+    "templateNamePlaceholder": "مثال: إيصال نقاط البيع الحراري 80 مم مع الضريبة المصرية",
+    "documentType": "نوع المستند",
+    "paperFormat": "مقاس الورق",
+    "headerText": "نص الترويسة (Header)",
+    "headerPlaceholder": "الاسم التجاري للشركة، الرقم الضريبي، السجل التجاري...",
+    "footerText": "نص التذييل (Footer)",
+    "footerPlaceholder": "شكراً لتعاملكم معنا. مشغل بواسطة نظام إدارة المؤسسة...",
+    "returnPolicyText": "شروط وسياسة الاسترجاع",
+    "returnPolicyPlaceholder": "يُقبل الاسترجاع خلال 14 يوماً مع أصل الفاتورة وفقاً لقانون حماية المستهلك...",
+    "saveButton": "حفظ تكوين القالب",
+    "previewButton": "معاينة الطباعة"
+  },
+  "docTypes": {
+    "posReceipt": "إيصال نقطة البيع (POS)",
+    "commercialSalesInvoice": "فاتورة مبيعات ضريبية تجارية",
+    "salesReturnCreditNote": "إشعار دائن لمرتجع مبيعات",
+    "vendorPurchaseReturn": "إشعار مدين لمرتجع مشتريات (RTV)",
+    "deliveryNote": "إذن تسليم وصرف بضاعة من المستودع",
+    "stockTransferManifest": "بيان شحنة نقل بين المستودعات"
+  },
+  "paperFormats": {
+    "thermal80mm": "طابعة حرارية (80 مم)",
+    "thermal58mm": "طابعة حرارية (58 مم)",
+    "standardA4": "ورق قياسي (A4)",
+    "halfPageA5": "نصف صفحة (A5)"
+  },
+  "attachments": {
+    "title": "وثائق الامتثال والمرفقات",
+    "attachDocument": "إرفاق مستند جديد",
+    "uploadPlaceholder": "رفع ملف PDF أو صورة أو شهادة معتمدة...",
+    "docTypeLabel": "تصنيف المرفق",
+    "fileName": "اسم الملف",
+    "uploadedBy": "تم الرفع بواسطة",
+    "uploadedAt": "تاريخ الرفع",
+    "fileSize": "الحجم",
+    "actions": "الإجراءات",
+    "viewDocument": "عرض المستند",
+    "downloadDocument": "تحميل",
+    "deleteDocument": "حذف"
+  },
+  "categories": {
+    "msds": "صحيفة بيانات سلامة المواد (MSDS)",
+    "certificate": "شهادة جودة / أيزو",
+    "qualityQA": "تقرير فحص الجودة (QA)",
+    "userManual": "دليل التشغيل / المواصفات الفنية",
+    "commercialRegister": "السجل التجاري (CR)",
+    "taxCard": "البطاقة الضريبية"
+  }
+}

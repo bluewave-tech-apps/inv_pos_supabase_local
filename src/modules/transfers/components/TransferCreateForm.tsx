@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   ArrowRightLeft,
   Plus,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useTransferDraftStore } from '../stores/transfer-draft.store';
 import { createTransferRequestServerFn } from '../api/transfer-requests.api';
+import type { TransferDTO } from '../types/transfer.types';
 import { toTransferDecimal } from '../utils/transfer-math';
 import { DatePicker } from '@/components/ui/date-picker';
 
@@ -38,6 +40,7 @@ export const TransferCreateForm: React.FC<TransferCreateFormProps> = ({
   actorEmployeeId,
   onSuccess,
 }) => {
+  const { t } = useTranslation('transfers');
   const {
     sourceWarehouseId,
     destinationWarehouseId,
@@ -122,7 +125,7 @@ export const TransferCreateForm: React.FC<TransferCreateFormProps> = ({
 
     try {
       setSubmitting(true);
-      const created = await createTransferRequestServerFn({
+      const created = (await createTransferRequestServerFn({
         data: {
           companyId,
           sourceWarehouseId,
@@ -141,7 +144,7 @@ export const TransferCreateForm: React.FC<TransferCreateFormProps> = ({
             notes: l.notes || null,
           })),
         },
-      });
+      })) as TransferDTO;
 
       setSuccessMessage(
         submitImmediately
@@ -166,16 +169,16 @@ export const TransferCreateForm: React.FC<TransferCreateFormProps> = ({
           </div>
           <div>
             <h2 className="text-lg font-semibold text-slate-900">
-              Create Inter-Warehouse Transfer Request
+              {t('requests.newTransfer', 'Create Inter-Warehouse Transfer Request')}
             </h2>
             <p className="text-sm text-slate-500">
-              Three-Step ERP Workflow via Singleton Virtual Transit Warehouse
+              {t('subtitle', 'Three-Step ERP Workflow via Singleton Virtual Transit Warehouse')}
             </p>
           </div>
         </div>
         <div className="text-right text-xs text-slate-500">
-          <div>Total Qty: <span className="font-semibold text-slate-900">{getTotalQuantity()}</span></div>
-          <div>Est. Value: <span className="font-semibold text-slate-900">{getTotalEstimatedValue()}</span></div>
+          <div>{t('requests.totalQty', 'Total Qty:')} <span className="font-semibold text-slate-900">{getTotalQuantity()}</span></div>
+          <div>{t('requests.estValue', 'Est. Value:')} <span className="font-semibold text-slate-900">{getTotalEstimatedValue()}</span></div>
         </div>
       </div>
 

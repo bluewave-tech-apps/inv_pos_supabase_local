@@ -5,6 +5,7 @@
  */
 
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   GitBranch,
   Plus,
@@ -88,6 +89,7 @@ export function AssignmentsManager({
   onDeactivateAssignment,
   onCheckConflict,
 }: AssignmentsManagerProps) {
+  const { t } = useTranslation('pricing')
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [conflictData, setConflictData] = useState<CheckAssignmentConflictResult | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -172,15 +174,15 @@ export function AssignmentsManager({
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
             <GitBranch className="h-6 w-6 text-primary" />
-            Scope Assignments & Specificity Hierarchy
+            {t('assignments.title', 'Scope Assignments & Specificity Hierarchy')}
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Assign price lists to commercial scopes. The engine strictly resolves highest Specificity Rank (Customer 700 → Company 100).
+            {t('subtitle', 'Assign price lists to commercial scopes. The engine strictly resolves highest Specificity Rank (Customer 700 → Company 100).')}
           </p>
         </div>
         <PermissionGate permission="products.price_list.assign">
           <Button onClick={() => setIsCreateOpen(true)} className="gap-2 h-9">
-            <Plus className="h-4 w-4" /> New Scope Assignment
+            <Plus className="h-4 w-4" /> {t('assignments.assignToList', 'New Scope Assignment')}
           </Button>
         </PermissionGate>
       </div>

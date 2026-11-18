@@ -1,0 +1,55 @@
+{
+  "title": "Inter-Warehouse Transfers",
+  "subtitle": "Multi-facility stock transfers, transit tracking, 2-stage picking/receiving, and damage reconciliation",
+  "requests": {
+    "title": "Stock Transfer Requests",
+    "newTransfer": "Initiate Stock Transfer",
+    "transferCode": "Transfer Number",
+    "sourceWarehouse": "Source Warehouse (Origin)",
+    "destinationWarehouse": "Destination Warehouse (Destination)",
+    "priority": "Transfer Priority",
+    "priorityLow": "Low Priority",
+    "priorityNormal": "Normal Priority",
+    "priorityHigh": "High / Urgent Priority",
+    "totalQty": "Total Quantity",
+    "estValue": "Estimated Inventory Value",
+    "status": "Transfer Status",
+    "actions": "Actions",
+    "viewTransfer": "View Shipment Manifest",
+    "cancelTransfer": "Cancel Transfer",
+    "cancelPrompt": "Explain why this transfer is being cancelled:"
+  },
+  "lines": {
+    "code": "Item Code",
+    "variant": "Product Variant / SKU",
+    "uom": "Unit of Measure (UOM)",
+    "requestedQty": "Requested Quantity",
+    "pickedQty": "Picked Quantity",
+    "dispatchedQty": "Dispatched Quantity",
+    "receivedQty": "Received Quantity",
+    "damagedQty": "Damaged in Transit",
+    "availableQty": "Available at Origin"
+  },
+  "workflow": {
+    "stepRequested": "Transfer Requested",
+    "stepApproved": "Approval Granted",
+    "stepPicking": "Picking & Packing",
+    "stepDispatched": "Dispatched (In Transit)",
+    "stepReceived": "Received & Restocked",
+    "dispatchButton": "Confirm Warehouse Dispatch",
+    "receiveButton": "Inspect & Accept Inbound Goods",
+    "recordDamage": "Record Transit Damage Discrepancy",
+    "reviewCommentsPlaceholder": "Review comments / rejection or correction reason..."
+  },
+  "status": {
+    "DRAFT": "Draft",
+    "REQUESTED": "Pending Approval",
+    "APPROVED": "Approved for Picking",
+    "PICKED": "Picked & Packed",
+    "DISPATCHED": "In Transit",
+    "PARTIALLY_RECEIVED": "Partially Received",
+    "RECEIVED": "Fully Received & Closed",
+    "CANCELLED": "Cancelled",
+    "DISCREPANCY": "Closed with Discrepancy"
+  }
+}

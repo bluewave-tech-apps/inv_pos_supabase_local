@@ -1,0 +1,49 @@
+{
+  "title": "الهيكل التنظيمي والمقرات",
+  "subtitle": "التسلسل الهرمي للفروع، منافذ البيع بالتجزئة، مسارات التوزيع، وتعيينات المستودعات",
+  "branches": {
+    "title": "دليل الفروع والمراكز",
+    "branchDetails": "بيانات الفرع",
+    "editBranch": "تعديل إعدادات الفرع",
+    "loadingDetails": "جارٍ تحميل بيانات الفرع...",
+    "parentBranch": "الفرع الرئيسي التابع له",
+    "contactChannels": "قنوات الاتصال ومنسقو الشحن",
+    "noContactInfo": "لا تتوفر معلومات اتصال مسجلة",
+    "subBranches": "الفروع التابعة والأقسام",
+    "departments": "الإدارات والأقسام الداخلية",
+    "storesOutlets": "متاجر ومنافذ البيع بالتجزئة",
+    "codeLabel": "كود الفرع",
+    "nameLabel": "اسم الفرع",
+    "legalNameLabel": "الكيان القانوني المسجل",
+    "typeLabel": "نوع الفرع",
+    "statusLabel": "الحالة التشغيلية",
+    "timezoneLabel": "المنطقة الزمنية",
+    "currencyLabel": "العملة المحلية"
+  },
+  "warehouseRouting": {
+    "title": "تعيينات التوريد من المستودعات",
+    "storeOutlet": "منفذ البيع",
+    "targetWarehouse": "المستودع المستهدف",
+    "routingPriority": "أولوية التوجيه",
+    "requestedCapabilities": "القدرات اللوجستية المطلوبة",
+    "submitted": "تاريخ التقديم",
+    "reviewAction": "مراجعة الطلب",
+    "approveAssignment": "اعتماد مسار التوريد",
+    "denyAssignment": "رفض طلب التعيين",
+    "denyReasonPrompt": "وضّح سبب رفض مسار التوريد:",
+    "denyReasonPlaceholder": "مثال: تجاوز حصة تخصيص المخزون بين الفروع لهذا الربع السنوي."
+  },
+  "types": {
+    "HEADQUARTERS": "المقر الرئيسي للمؤسسة",
+    "REGIONAL_OFFICE": "الإدارة الإقليمية",
+    "RETAIL_STORE": "متجر بيع بالتجزئة",
+    "DISTRIBUTION_CENTER": "مركز توزيع ولوجستيات",
+    "WAREHOUSE_HUB": "مستودع مركزي رئيسي"
+  },
+  "status": {
+    "ACTIVE": "نشط",
+    "INACTIVE": "غير نشط",
+    "UNDER_MAINTENANCE": "تحت الصيانة",
+    "PENDING_APPROVAL": "بانتظار الاعتماد"
+  }
+}

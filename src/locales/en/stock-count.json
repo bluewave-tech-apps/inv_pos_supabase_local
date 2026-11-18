@@ -1,0 +1,54 @@
+{
+  "title": "Stocktaking & Cycle Counts",
+  "subtitle": "Full inventory stocktaking sessions, ABC cycle counts, blind counting, and ledger adjustment governance",
+  "sessions": {
+    "title": "Stocktaking Sessions Directory",
+    "newSession": "Schedule Stocktake Session",
+    "sessionNumber": "Session #",
+    "warehouse": "Warehouse Facility",
+    "countType": "Count Type",
+    "typeFull": "Full Comprehensive Stocktake",
+    "typeCycleAbc": "ABC Frequency Cycle Count",
+    "typeSpot": "Spot Check / Incident Count",
+    "varianceLines": "Lines with Variance",
+    "discrepancyImpact": "Net Discrepancy Impact",
+    "supervisor": "Assignee / Supervisor",
+    "submittedAt": "Submitted Date",
+    "status": "Session Status",
+    "actions": "Actions",
+    "noPendingApprovals": "No Pending Count Approvals",
+    "zeroVariances": "0 variances recorded (100% accurate count)"
+  },
+  "discrepancies": {
+    "title": "Stock Discrepancy Reconciliations",
+    "totalDiscrepancy": "Total Discrepancy Value",
+    "shortageLines": "Shortage Lines (Stock Loss)",
+    "surplusLines": "Surplus Lines (Stock Gain)",
+    "resolutionAction": "Resolution Action",
+    "actionStockAdjustment": "Post Double-Entry Stock Adjustment Ledger",
+    "actionRecounting": "Order Immediate Blind Recount",
+    "approvalModalTitle": "Supervisor Count Variance Approval",
+    "approvalModalDesc": "Review financial variance impact and approve double-entry ledger adjustment write-off.",
+    "approveAdjustment": "Authorize Ledger Adjustment",
+    "rejectAdjustment": "Reject & Require Recount"
+  },
+  "automationRules": {
+    "title": "Automated Cycle Count Policies",
+    "newRule": "Configure Automation Rule",
+    "ruleType": "Trigger Mechanism",
+    "ruleAbcCycle": "ABC Turnover Classification Cycle",
+    "ruleScheduled": "Scheduled Periodic Interval (Monthly / Quarterly)",
+    "ruleHighValue": "High Unit Value Movement Trigger",
+    "ruleRepeatAdj": "Frequent Discrepancy Flag Trigger",
+    "noRules": "No Automation Rules Configured"
+  },
+  "status": {
+    "DRAFT": "Draft / Scheduled",
+    "IN_PROGRESS": "Counting in Progress",
+    "COUNTED": "Count Recorded",
+    "RECOUNT_REQUESTED": "Blind Recount Requested",
+    "PENDING_APPROVAL": "Variance Pending Approval",
+    "APPROVED": "Approved & Reconciled",
+    "CANCELLED": "Cancelled"
+  }
+}

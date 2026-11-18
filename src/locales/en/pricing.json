@@ -1,0 +1,64 @@
+{
+  "title": "Pricing Governance & Price Lists",
+  "subtitle": "7-tier hierarchical pricing precedence engine, volume break schedules, and customer contracts",
+  "precedenceTiers": {
+    "title": "Price Precedence Hierarchy (SC-008 Invariant)",
+    "tier1": "1. Customer Contract Specific (Weight: 700)",
+    "tier2": "2. Customer Group Wholesale / Tier (Weight: 600)",
+    "tier3": "3. POS Terminal Specific Override (Weight: 500)",
+    "tier4": "4. Retail Store Outlet Specific (Weight: 400)",
+    "tier5": "5. Regional Branch Directorate (Weight: 300)",
+    "tier6": "6. Sales Channel / E-Commerce (Weight: 200)",
+    "tier7": "7. Company Master Default (Weight: 100)"
+  },
+  "priceLists": {
+    "title": "Price Lists Directory",
+    "newList": "New Price List",
+    "editList": "Edit Price List",
+    "code": "List Code",
+    "name": "List Name",
+    "currency": "Currency",
+    "scopeType": "Scope Type",
+    "targetEntity": "Target Entity",
+    "priority": "Priority Weight",
+    "validWindow": "Validity Window",
+    "startDate": "Effective Date",
+    "endDate": "Expiration Date",
+    "status": "Status",
+    "itemsCount": "Catalog Items"
+  },
+  "volumeBreaks": {
+    "title": "Volume Tier Breaks & Stepped Pricing",
+    "minQty": "Min Quantity",
+    "maxQty": "Max Quantity",
+    "unitPrice": "Unit Price",
+    "discountPercent": "Discount Percentage",
+    "addBreak": "Add Volume Tier"
+  },
+  "assignments": {
+    "title": "Price List Assignments Manager",
+    "assignToList": "Assign to Entity",
+    "conflictModalTitle": "Architecture Invariant Conflict Detected (SC-008)",
+    "conflictModalDesc": "Another active price list is already bound to this target entity within the same priority scope and validity window.",
+    "resolveConflict": "Resolve Conflict / Adjust Priority",
+    "overrideAllowed": "Explicit Supervisor Override"
+  },
+  "bulkImport": {
+    "title": "Bulk Import Price Items",
+    "dialogTitle": "Bulk Import Price Items via CSV",
+    "successCommitted": "Import Successfully Committed!",
+    "needTemplate": "Need the official import template?",
+    "downloadTemplate": "Download CSV Template",
+    "dragDropText": "Click to choose a CSV file or drag and drop",
+    "totalRows": "Total Rows",
+    "validRows": "Valid Rows",
+    "errorRows": "Validation Errors",
+    "commitButton": "Commit Price List Items"
+  },
+  "status": {
+    "DRAFT": "Draft",
+    "ACTIVE": "Active",
+    "EXPIRED": "Expired",
+    "SUSPENDED": "Suspended"
+  }
+}

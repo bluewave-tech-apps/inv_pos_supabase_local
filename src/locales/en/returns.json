@@ -1,0 +1,41 @@
+{
+  "title": "Returns & Exchanges (RMA)",
+  "subtitle": "Customer returns governance, condition grading, restocking fees, and store credit issuance",
+  "rma": {
+    "title": "Customer Returns Directory",
+    "createRma": "New Return Request (RMA)",
+    "rmaNumber": "RMA Number",
+    "orderRef": "Original Invoice #",
+    "customer": "Customer",
+    "returnedItems": "Returned Items",
+    "replacementItems": "Replacement Items / Exchanges",
+    "itemId": "Item SKU / Code",
+    "quantity": "Qty",
+    "unitPrice": "Unit Price",
+    "returnCredit": "Return Value Credit",
+    "replacementTotal": "Exchange Replacement Total",
+    "netDifference": "Net Difference Payable / Due",
+    "conditionLabel": "Condition Grading",
+    "conditionGood": "Good / Resellable (Unopened)",
+    "conditionDamaged": "Damaged Packaging",
+    "conditionDefective": "Defective / Non-Functional",
+    "conditionQuarantine": "Quarantine / Inspection Required",
+    "restockingFee": "Restocking Fee",
+    "reasonLabel": "Return Reason",
+    "reasonCustomerMind": "Customer Changed Mind",
+    "reasonDefective": "Item Defective / Broken",
+    "reasonWrongItem": "Shipped Wrong Item",
+    "reasonExpired": "Item Expired / Near Expiry",
+    "dispositionCredit": "Issue Customer Store Credit",
+    "dispositionRefund": "Cash / Card Refund",
+    "dispositionExchange": "Even Exchange",
+    "confirmReturn": "Process Return & Update Stock"
+  },
+  "status": {
+    "REQUESTED": "Requested",
+    "INSPECTING": "Under Technical Inspection",
+    "APPROVED": "Approved & Restocked",
+    "REJECTED": "Rejected / Denied",
+    "SETTLED": "Settled & Refunded"
+  }
+}

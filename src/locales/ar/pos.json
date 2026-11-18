@@ -1,0 +1,60 @@
+{
+  "title": "إدارة نقاط البيع (POS)",
+  "subtitle": "مركز التحكم في نقاط البيع، خزائن النقدية، الكاشيرات، الورديات، وتسوية عهدة الأدراج",
+  "registers": {
+    "title": "سجل خزائن ونقاط البيع (Cash Registers)",
+    "createRegister": "إنشاء خزينة نقدية جديدة",
+    "registerName": "اسم الخزينة",
+    "registerCode": "كود الخزينة",
+    "store": "المتجر / الفرع",
+    "currency": "العملة",
+    "status": "حالة الخزينة",
+    "activeDrawerSession": "جلسة الوردية المفتوحة حالياً",
+    "pairedTerminals": "الأجهزة ونقاط البيع المقترنة",
+    "actions": "الإجراءات",
+    "closedAvailable": "مغلقة / متاحة لبدء وردية",
+    "unpaired": "غير مقترنة بجهاز",
+    "pairToTerminal": "ربط واقتران بنقطة بيع",
+    "storeTerminal": "جهاز نقطة البيع بالمتجر"
+  },
+  "sessions": {
+    "title": "جلسات الخزينة وورديات الأدراج",
+    "openSession": "فتح جلسة خزينة وبدء الوردية",
+    "closeSession": "إغلاق الخزينة وتسوية الوردية",
+    "openingFloat": "رصيد الافتتاح النقدي (الفكة / العهدة)",
+    "expectedCash": "النقدية الدفترية المتوقعة بالدرج",
+    "actualCountedCash": "النقدية الفعلية المحصورة بالعد",
+    "cashVariance": "فرق النقدية (عجز / زيادة)",
+    "varianceReason": "تفسير وسبب فرق النقدية",
+    "handoverShift": "تسليم الوردية لكاشير آخر",
+    "reconcileVariance": "تسوية واعتماد فرق النقدية",
+    "cashIn": "إيداع نقدي (إدخال أموال للدرج)",
+    "cashOut": "سحب نقدي (توريد نقدية / مصروفات)"
+  },
+  "terminalOps": {
+    "title": "شاشة الكاشير والبيع السريع",
+    "barcodePlaceholder": "امسح الباركود، كود SKU، أو ابحث عن المنتج...",
+    "quickCatalog": "كتالوج الأصناف السريع",
+    "activeWarehouse": "مستودع الصرف المباشر",
+    "customerLookup": "البحث عن عميل واختياره",
+    "walkinCustomer": "عميل نقدي عابر (Walk-in)",
+    "holdCart": "تعليق / حفظ السلة مؤقتاً",
+    "resumeCart": "استرجاع السلة المعلقة",
+    "suspendedCartsQueue": "قائمة السلات المعلقة",
+    "lineDiscount": "خصم على بند محدد",
+    "cartDiscount": "خصم شامل على إجمالي السلة",
+    "priceOverride": "تعديل السعر بتفويض المشرف",
+    "splitTender": "دفع مجزأ (نقداً وبطاقة ومحفظة)",
+    "completeSale": "إتمام عملية البيع وطباعة الإيصال",
+    "reprintReceipt": "إعادة طباعة آخر إيصال",
+    "offlineQueue": "قائمة فواتير وضع عدم الاتصال (Offline)",
+    "syncOffline": "مزامنة المعاملات غير المتصلة"
+  },
+  "status": {
+    "OPEN": "مفتوحة ونشطة",
+    "CLOSED": "مغلقة ومسواة",
+    "CLOSING_REVIEW": "مراجعة الإغلاق / بانتظار تسوية الفروقات",
+    "MAINTENANCE": "تحت الصيانة",
+    "LOCKED": "مقفلة بتفويض المشرف"
+  }
+}

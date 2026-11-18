@@ -1,0 +1,60 @@
+{
+  "title": "Point of Sale (POS) Management",
+  "subtitle": "Control center for POS terminals, cash registers, cashiers, shifts, and drawer reconciliations",
+  "registers": {
+    "title": "Cash Registers Directory",
+    "createRegister": "Create Cash Register",
+    "registerName": "Register Name",
+    "registerCode": "Register Code",
+    "store": "Store / Branch",
+    "currency": "Currency",
+    "status": "Register Status",
+    "activeDrawerSession": "Active Drawer Session",
+    "pairedTerminals": "Paired Terminals",
+    "actions": "Actions",
+    "closedAvailable": "Closed / Available",
+    "unpaired": "Unpaired",
+    "pairToTerminal": "Pair Register to Terminal",
+    "storeTerminal": "Store Terminal"
+  },
+  "sessions": {
+    "title": "Cash Register Sessions & Drawer Shifts",
+    "openSession": "Open Cash Register Session",
+    "closeSession": "Close & Reconcile Register",
+    "openingFloat": "Opening Float Cash",
+    "expectedCash": "Expected Cash in Drawer",
+    "actualCountedCash": "Actual Counted Cash",
+    "cashVariance": "Cash Variance (Surplus / Shortage)",
+    "varianceReason": "Variance Explanation / Reason",
+    "handoverShift": "Handover Shift to Another Cashier",
+    "reconcileVariance": "Reconcile Cash Variance",
+    "cashIn": "Cash In (Add Funds to Drawer)",
+    "cashOut": "Cash Out (Drop Cash / Petty Expense)"
+  },
+  "terminalOps": {
+    "title": "POS Checkout Terminal Workspace",
+    "barcodePlaceholder": "Scan barcode, SKU, or search product...",
+    "quickCatalog": "Quick Catalog Grid",
+    "activeWarehouse": "Active Fulfillment Warehouse",
+    "customerLookup": "Customer Lookup & Selection",
+    "walkinCustomer": "Walk-in Guest Customer",
+    "holdCart": "Hold / Suspend Cart",
+    "resumeCart": "Resume Suspended Cart",
+    "suspendedCartsQueue": "Suspended Carts Queue",
+    "lineDiscount": "Line Item Discount",
+    "cartDiscount": "Cart Level Discount",
+    "priceOverride": "Manager Price Override",
+    "splitTender": "Split Tender Checkout",
+    "completeSale": "Finalize Sale & Print Receipt",
+    "reprintReceipt": "Reprint Last Receipt",
+    "offlineQueue": "Offline Transactions Queue",
+    "syncOffline": "Sync Offline Queue"
+  },
+  "status": {
+    "OPEN": "Open & Active",
+    "CLOSED": "Closed & Reconciled",
+    "CLOSING_REVIEW": "Closing Review / Variance Pending",
+    "MAINTENANCE": "Under Maintenance",
+    "LOCKED": "Locked by Supervisor"
+  }
+}

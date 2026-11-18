@@ -1,0 +1,56 @@
+{
+  "title": "Document & Print Management",
+  "subtitle": "Configure official document layouts, thermal receipt templates, and compliance attachments",
+  "templates": {
+    "title": "Document Templates Registry",
+    "configTitle": "Configure Document Print Template",
+    "templateName": "Template Name",
+    "templateNamePlaceholder": "e.g. Standard 80mm Egyptian VAT Receipt",
+    "documentType": "Document Type",
+    "paperFormat": "Paper Format",
+    "headerText": "Header Text",
+    "headerPlaceholder": "Company trade name, VAT number, commercial registration...",
+    "footerText": "Footer Text",
+    "footerPlaceholder": "Thank you for your business. Powered by Enterprise ERP...",
+    "returnPolicyText": "Return Policy Text",
+    "returnPolicyPlaceholder": "Returns accepted within 14 days with original receipt under consumer law...",
+    "saveButton": "Save Template Configuration",
+    "previewButton": "Print Preview"
+  },
+  "docTypes": {
+    "posReceipt": "POS Cashier Receipt",
+    "commercialSalesInvoice": "Commercial Sales Invoice (Tax Compliant)",
+    "salesReturnCreditNote": "Sales Return Credit Note",
+    "vendorPurchaseReturn": "Vendor Purchase Return (RTV Debit Note)",
+    "deliveryNote": "Warehouse Delivery & Dispatch Note",
+    "stockTransferManifest": "Inter-Warehouse Transfer Manifest"
+  },
+  "paperFormats": {
+    "thermal80mm": "Thermal Receipt (80mm)",
+    "thermal58mm": "Thermal Receipt (58mm)",
+    "standardA4": "Standard Sheet (A4)",
+    "halfPageA5": "Half-Page Sheet (A5)"
+  },
+  "attachments": {
+    "title": "Compliance Documents & Attachments",
+    "attachDocument": "Attach Document",
+    "uploadPlaceholder": "Upload PDF, PNG, or scanned legal certificate...",
+    "docTypeLabel": "Attachment Category",
+    "fileName": "File Name",
+    "uploadedBy": "Uploaded By",
+    "uploadedAt": "Uploaded Date",
+    "fileSize": "Size",
+    "actions": "Actions",
+    "viewDocument": "View Document",
+    "downloadDocument": "Download",
+    "deleteDocument": "Remove"
+  },
+  "categories": {
+    "msds": "MSDS / Hazmat Safety Sheet",
+    "certificate": "Quality / ISO Certificate",
+    "qualityQA": "Quality Assurance Report",
+    "userManual": "Operating Manual / Spec Sheet",
+    "commercialRegister": "Commercial Registration (CR)",
+    "taxCard": "Tax Clearance Card"
+  }
+}

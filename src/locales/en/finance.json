@@ -1,0 +1,34 @@
+{
+  "title": "Finance & General Ledger",
+  "subtitle": "Chart of accounts, fiscal calendar periods, double-entry journal vouchers, and Egyptian VAT tax governance",
+  "accounts": {
+    "title": "Chart of Accounts (COA)",
+    "code": "Account Code",
+    "name": "Account Name",
+    "type": "Account Type",
+    "typeAsset": "Asset",
+    "typeLiability": "Liability",
+    "typeEquity": "Equity",
+    "typeRevenue": "Revenue",
+    "typeExpense": "Expense",
+    "balance": "Current Net Balance",
+    "debit": "Debit Total",
+    "credit": "Credit Total"
+  },
+  "periods": {
+    "title": "Fiscal Periods & Year-End Closing",
+    "fiscalYear": "Fiscal Year",
+    "periodNumber": "Period #",
+    "startDate": "Period Start",
+    "endDate": "Period End",
+    "statusOpen": "Open for Posting",
+    "statusClosed": "Closed & Locked",
+    "closePeriodButton": "Lock Fiscal Period"
+  },
+  "tax": {
+    "title": "Tax & Statutory Egyptian VAT",
+    "vatRate": "Standard Egyptian VAT (14%)",
+    "withholdingTax": "Statutory Withholding Tax (WHT)",
+    "taxAuthorityReg": "Egyptian Tax Authority Registration #"
+  }
+}

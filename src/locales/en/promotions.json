@@ -1,0 +1,56 @@
+{
+  "title": "Promotions, Discounts & Coupons",
+  "subtitle": "Enterprise promotion rules engine, tiered cart discounts, and coupon campaign generation",
+  "campaigns": {
+    "title": "Coupon Campaigns Directory",
+    "newCampaign": "Create Coupon Campaign",
+    "campaignName": "Campaign Name",
+    "campaignNamePlaceholder": "e.g. Ramadan Special 2026",
+    "linkedPromotion": "Linked Promotion Rule",
+    "campaignType": "Campaign Type",
+    "typeSingle": "Single Universal Promo Code",
+    "typeUniqueBulk": "Unique Single-Use Bulk Codes",
+    "codesGenerated": "Codes Generated",
+    "prefixLabel": "Code Prefix (e.g. EGY-)",
+    "codeLength": "Random Code Length",
+    "usageLimitPerCode": "Usage Limit Per Code",
+    "wizardTitle": "Create Coupon Campaign & Generate Codes",
+    "generateButton": "Generate Campaign Codes",
+    "successGenerated": "Coupon codes generated and activated successfully."
+  },
+  "conditions": {
+    "title": "Promotion Condition Builder",
+    "matchOperator": "Match Operator Logic:",
+    "operatorAnd": "ALL conditions must match (AND)",
+    "operatorOr": "ANY condition may match (OR)",
+    "addCondition": "Add Rule Condition",
+    "subtotalRule": "Cart Subtotal Minimum",
+    "minQuantityRule": "Minimum Cart Quantity",
+    "productIdRule": "Specific Product SKU",
+    "categoryIdRule": "Product Category",
+    "brandIdRule": "Brand / Manufacturer",
+    "customerGroupIdRule": "Customer Group / Segment",
+    "priceListIdRule": "Price List Binding",
+    "operatorEquals": "Equals (=)",
+    "operatorNotEquals": "Does Not Equal (≠)",
+    "operatorGte": "Greater than or equal (≥)",
+    "operatorLte": "Less than or equal (≤)"
+  },
+  "rewards": {
+    "title": "Promotion Reward Structure",
+    "rewardType": "Reward Action",
+    "percentageDiscount": "Percentage Discount (%)",
+    "fixedDiscount": "Fixed Currency Discount",
+    "bogoFreeItem": "Buy X Get Y Free (BOGO)",
+    "freeShipping": "Free Delivery / Fulfillment",
+    "maxDiscountCap": "Maximum Discount Cap",
+    "applyToHighestItem": "Apply to highest value cart item only"
+  },
+  "status": {
+    "DRAFT": "Draft",
+    "ACTIVE": "Active",
+    "EXPIRED": "Expired",
+    "PAUSED": "Paused",
+    "DEPLETED": "Usage Limit Depleted"
+  }
+}

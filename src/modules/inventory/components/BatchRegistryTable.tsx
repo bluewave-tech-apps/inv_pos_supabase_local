@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Layers,
   Plus,
@@ -41,6 +42,7 @@ export function BatchRegistryTable({
   inventoryItemId,
   canManageBatches = true,
 }: BatchRegistryTableProps) {
+  const { t } = useTranslation('inventory')
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<BatchStatus | ''>('')
   const { data: batches = [], isLoading } = useBatchesQuery({
@@ -109,10 +111,10 @@ export function BatchRegistryTable({
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <Plus className="h-4 w-4 text-primary" />
-              Register New Production / Supplier Batch
+              {t('batchesPage.registerBatch', 'Register New Production / Supplier Batch')}
             </CardTitle>
             <CardDescription>
-              Create a master lot identity with manufacture, expiration, and retest governance dates.
+              {t('batchesPage.registerBatchDesc', 'Create a master lot identity with manufacture, expiration, and retest governance dates.')}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -126,7 +128,7 @@ export function BatchRegistryTable({
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
-                  <Label>Batch / Lot Number *</Label>
+                  <Label>{t('batchesPage.batchNumber', 'Batch / Lot Number *')}</Label>
                   <Input
                     required
                     placeholder="e.g. LOT-2026-001"
@@ -135,7 +137,7 @@ export function BatchRegistryTable({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Supplier Batch Reference</Label>
+                  <Label>{t('batchesPage.supplierBatch', 'Supplier Batch Reference')}</Label>
                   <Input
                     placeholder="e.g. VENDOR-LOT-992"
                     value={supplierBatchNumber}
@@ -143,7 +145,7 @@ export function BatchRegistryTable({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Quality / Inspection Notes</Label>
+                  <Label>{t('batchesPage.qualityNotes', 'Quality / Inspection Notes')}</Label>
                   <Input
                     placeholder="e.g. COA verified on arrival"
                     value={qualityNotes}
@@ -154,7 +156,7 @@ export function BatchRegistryTable({
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
-                  <Label>Manufacture Date</Label>
+                  <Label>{t('batchesPage.manufactureDate', 'Manufacture Date')}</Label>
                   <DatePicker
                     value={manufactureDate}
                     onChange={setManufactureDate}
@@ -163,7 +165,7 @@ export function BatchRegistryTable({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Expiration Date</Label>
+                  <Label>{t('batchesPage.expiryDate', 'Expiration Date')}</Label>
                   <DatePicker
                     value={expiryDate}
                     onChange={setExpiryDate}
@@ -172,7 +174,7 @@ export function BatchRegistryTable({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Retest Date</Label>
+                  <Label>{t('batchesPage.retestDate', 'Retest Date')}</Label>
                   <DatePicker
                     value={retestDate}
                     onChange={setRetestDate}

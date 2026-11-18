@@ -1,0 +1,46 @@
+{
+  "title": "Payments, Tender & Aging",
+  "subtitle": "Omni-channel payment collection, split tender cashier transactions, and AR aging buckets",
+  "aging": {
+    "title": "Accounts Receivable (AR) Aging Summary",
+    "customer": "Customer",
+    "days0_30": "0–30 Days (Current)",
+    "days31_60": "31–60 Days",
+    "days61_90": "61–90 Days",
+    "daysOver90": ">90 Days (Delinquent)",
+    "totalOpen": "Total Open Debt",
+    "storeCredits": "Available Store Credits",
+    "netReceivable": "Net Receivable",
+    "ledgerSync": "Ledger Sync Status",
+    "exportAgingCsv": "Export Aging Report"
+  },
+  "methods": {
+    "title": "Accepted Payment Methods",
+    "bankTransfer": "Direct Bank Transfer (Wire / ACH)",
+    "cash": "Cash Tender",
+    "card": "Credit / Debit Card (POS Terminal)",
+    "mobileWallet": "Mobile Wallet (InstaPay / Vodafone Cash)",
+    "storeCredit": "Customer Store Credit",
+    "loyaltyPoints": "Loyalty Points Redemption",
+    "check": "Bank Check / Promissory Note"
+  },
+  "transactions": {
+    "title": "Payment Receipts & Allocations",
+    "paymentRef": "Payment Reference #",
+    "invoiceRef": "Settled Invoice #",
+    "customerId": "Customer ID",
+    "amountPaid": "Amount Paid",
+    "changeDue": "Change Due",
+    "tenderedAmount": "Tendered Amount",
+    "transactionDate": "Transaction Date",
+    "status": "Payment Status"
+  },
+  "status": {
+    "PENDING": "Pending Clearance",
+    "COMPLETED": "Cleared & Settled",
+    "FAILED": "Failed / Declined",
+    "REFUNDED": "Refunded",
+    "PARTIALLY_REFUNDED": "Partially Refunded",
+    "VOIDED": "Voided"
+  }
+}

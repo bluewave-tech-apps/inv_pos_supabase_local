@@ -38,7 +38,14 @@
     "creditPeriodDays": "Credit Period (Days)",
     "leadTimeDays": "Standard Lead Time (Days)",
     "rating": "Vendor Rating",
-    "notes": "Internal Notes"
+    "notes": "Internal Notes",
+    "status": "Status",
+    "compliance": "Compliance",
+    "paymentCredit": "Payment / Credit",
+    "primaryContact": "Primary Contact",
+    "actions": "Actions",
+    "loading": "Loading supplier directory...",
+    "noSuppliers": "No suppliers found matching the criteria."
   },
   "dialogs": {
     "createTitle": "Register Enterprise Vendor",

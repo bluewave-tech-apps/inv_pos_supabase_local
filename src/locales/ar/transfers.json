@@ -1,0 +1,55 @@
+{
+  "title": "التحويلات بين المستودعات",
+  "subtitle": "مناقلات المخزون بين المقرات، تتبع البضائع في الطريق، الفحص والاستلام، وتسوية التوالف",
+  "requests": {
+    "title": "طلبات التحويل بين المستودعات",
+    "newTransfer": "بدء تحويل مخزني جديد",
+    "transferCode": "رقم التحويل",
+    "sourceWarehouse": "المستودع المصدر (المُرسِل)",
+    "destinationWarehouse": "المستودع الوجهة (المُستلِم)",
+    "priority": "أولوية التحويل",
+    "priorityLow": "أولوية منخفضة",
+    "priorityNormal": "أولوية عادية",
+    "priorityHigh": "أولوية قصوى / عاجل",
+    "totalQty": "إجمالي الكمية",
+    "estValue": "القيمة التقديرية للمخزون",
+    "status": "حالة التحويل",
+    "actions": "الإجراءات",
+    "viewTransfer": "عرض بيان الشحنة",
+    "cancelTransfer": "إلغاء التحويل",
+    "cancelPrompt": "يرجى توضيح سبب إلغاء هذا التحويل:"
+  },
+  "lines": {
+    "code": "كود الصنف",
+    "variant": "متغير المنتج / SKU",
+    "uom": "وحدة القياس (UOM)",
+    "requestedQty": "الكمية المطلوبة",
+    "pickedQty": "الكمية المحضرة للتجهيز",
+    "dispatchedQty": "الكمية المشحونة بالفعل",
+    "receivedQty": "الكمية المستلمة في الوجهة",
+    "damagedQty": "تالف أثناء النقل والشحن",
+    "availableQty": "المتاح بالمستودع المصدر"
+  },
+  "workflow": {
+    "stepRequested": "تم تقديم الطلب",
+    "stepApproved": "تم اعتماد التحويل",
+    "stepPicking": "جارٍ التجهيز والتعبئة",
+    "stepDispatched": "تم الشحن (بضاعة بالطريق)",
+    "stepReceived": "تم الاستلام وإيداع المخزون",
+    "dispatchButton": "تأكيد إذن صرف وخروج الشحنة",
+    "receiveButton": "فحص واستلام البضاعة الواردة",
+    "recordDamage": "تسجيل فاقد / تلفيات أثناء النقل",
+    "reviewCommentsPlaceholder": "ملاحظات الفحص / سبب الرفض أو التصحيح..."
+  },
+  "status": {
+    "DRAFT": "مسودة",
+    "REQUESTED": "بانتظار الاعتماد",
+    "APPROVED": "معتمد للتجهيز",
+    "PICKED": "تم التجهيز والتغليف",
+    "DISPATCHED": "في الطريق (شحنة منقولة)",
+    "PARTIALLY_RECEIVED": "مستلم جزئياً",
+    "RECEIVED": "مستلم بالكامل ومغلق",
+    "CANCELLED": "ملغى",
+    "DISCREPANCY": "مغلق مع وجود فروقات وتوالف"
+  }
+}

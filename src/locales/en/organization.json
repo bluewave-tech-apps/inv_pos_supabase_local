@@ -1,0 +1,49 @@
+{
+  "title": "Enterprise Organization & Facilities",
+  "subtitle": "Corporate branch hierarchies, retail store outlets, fulfillment routing, and warehouse assignments",
+  "branches": {
+    "title": "Branches Directory",
+    "branchDetails": "Branch Details",
+    "editBranch": "Edit Branch Configuration",
+    "loadingDetails": "Loading branch details...",
+    "parentBranch": "Parent Branch",
+    "contactChannels": "Contact Channels & Dispatchers",
+    "noContactInfo": "No contact information provided",
+    "subBranches": "Sub-branches & Divisions",
+    "departments": "Internal Departments",
+    "storesOutlets": "Retail Stores & Outlets",
+    "codeLabel": "Branch Code",
+    "nameLabel": "Branch Name",
+    "legalNameLabel": "Official Registered Entity",
+    "typeLabel": "Branch Type",
+    "statusLabel": "Operating Status",
+    "timezoneLabel": "Timezone",
+    "currencyLabel": "Local Currency"
+  },
+  "warehouseRouting": {
+    "title": "Warehouse Fulfillment Assignments",
+    "storeOutlet": "Store Outlet",
+    "targetWarehouse": "Target Warehouse",
+    "routingPriority": "Routing Priority",
+    "requestedCapabilities": "Requested Capabilities",
+    "submitted": "Submitted",
+    "reviewAction": "Review Action",
+    "approveAssignment": "Approve Route Assignment",
+    "denyAssignment": "Deny Assignment Request",
+    "denyReasonPrompt": "Explain reason for routing rejection:",
+    "denyReasonPlaceholder": "e.g. Cross-branch inventory allocation quota exceeded for this quarter."
+  },
+  "types": {
+    "HEADQUARTERS": "Corporate Headquarters",
+    "REGIONAL_OFFICE": "Regional Directorate",
+    "RETAIL_STORE": "Retail Store Outlet",
+    "DISTRIBUTION_CENTER": "Distribution Center",
+    "WAREHOUSE_HUB": "Central Logistics Hub"
+  },
+  "status": {
+    "ACTIVE": "Active",
+    "INACTIVE": "Inactive",
+    "UNDER_MAINTENANCE": "Under Maintenance",
+    "PENDING_APPROVAL": "Pending Approval"
+  }
+}

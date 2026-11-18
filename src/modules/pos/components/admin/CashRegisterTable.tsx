@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link2, Plus, Vault } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -61,6 +62,7 @@ export function CashRegisterTable({
   canUpdate = true,
   canPair = true,
 }: CashRegisterTableProps) {
+  const { t } = useTranslation('pos')
   const queryClient = useQueryClient()
   const [createOpen, setCreateOpen] = useState(false)
   const [pairTarget, setPairTarget] = useState<CashRegisterRowDto | null>(null)
@@ -163,12 +165,12 @@ export function CashRegisterTable({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Register</TableHead>
-                <TableHead>Store / Branch</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Active Drawer Session</TableHead>
-                <TableHead>Paired Terminals</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>{t('registers.registerName', 'Register')}</TableHead>
+                <TableHead>{t('registers.store', 'Store / Branch')}</TableHead>
+                <TableHead>{t('registers.status', 'Status')}</TableHead>
+                <TableHead>{t('registers.activeDrawerSession', 'Active Drawer Session')}</TableHead>
+                <TableHead>{t('registers.pairedTerminals', 'Paired Terminals')}</TableHead>
+                <TableHead className="text-right">{t('registers.actions', 'Actions')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
