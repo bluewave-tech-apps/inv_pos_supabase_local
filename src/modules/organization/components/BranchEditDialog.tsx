@@ -11,8 +11,9 @@ import {
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { GitBranch, Building2, AlertTriangle, Loader2 } from 'lucide-react'
+import { GitBranch, Building2, AlertTriangle, Loader2, UserCheck, ShieldAlert } from 'lucide-react'
 import { updateBranchServerFn } from '../api/organization.server'
+import { BranchManagerCombobox } from './BranchManagerCombobox'
 
 interface BranchEditDialogProps {
   isOpen: boolean
@@ -21,6 +22,7 @@ interface BranchEditDialogProps {
   companies: any[]
   branchTypes: any[]
   allBranches: any[]
+  canAssignManager?: boolean
   onSuccess: () => void
 }
 
@@ -31,6 +33,7 @@ export const BranchEditDialog: React.FC<BranchEditDialogProps> = ({
   companies,
   branchTypes,
   allBranches,
+  canAssignManager = false,
   onSuccess,
 }) => {
   const { t } = useTranslation()
@@ -42,6 +45,7 @@ export const BranchEditDialog: React.FC<BranchEditDialogProps> = ({
     name: '',
     branchTypeId: 1,
     parentBranchId: '',
+    managerEmployeeId: '',
     email: '',
     phone: '',
     isActive: true,
@@ -59,6 +63,7 @@ export const BranchEditDialog: React.FC<BranchEditDialogProps> = ({
         name: branch.name || '',
         branchTypeId: branch.branchTypeId ? Number(branch.branchTypeId) : 1,
         parentBranchId: branch.parentBranchId?.toString() || '',
+        managerEmployeeId: branch.managerEmployeeId?.toString() || '',
         email: branch.email || '',
         phone: branch.phone || '',
         isActive: branch.isActive ?? true,
@@ -116,6 +121,9 @@ export const BranchEditDialog: React.FC<BranchEditDialogProps> = ({
           name: formData.name.trim(),
           branchTypeId: Number(formData.branchTypeId),
           parentBranchId: formData.parentBranchId ? formData.parentBranchId : null,
+          ...(canAssignManager
+            ? { managerEmployeeId: formData.managerEmployeeId ? formData.managerEmployeeId : null }
+            : {}),
           email: formData.email ? formData.email.trim() : null,
           phone: formData.phone ? formData.phone.trim() : null,
           isActive: formData.isActive,
@@ -244,6 +252,35 @@ export const BranchEditDialog: React.FC<BranchEditDialogProps> = ({
             </select>
             <p className="text-[11px] text-slate-400">
               * Descendants and self are hidden to prevent circular parent references.
+            </p>
+          </div>
+
+          {/* Branch Manager */}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-medium">
+              {t('lookups.pages.branches.colManager', 'Branch Manager')} *
+            </Label>
+            {canAssignManager ? (
+              <BranchManagerCombobox
+                companyId={formData.companyId}
+                currentBranchId={formData.id}
+                value={formData.managerEmployeeId}
+                onChange={(empId) => setFormData((prev) => ({ ...prev, managerEmployeeId: empId }))}
+                placeholder={t('lookups.pages.branches.selectManagerPrompt', 'Choose active employee...')}
+              />
+            ) : (
+              <div className="flex items-center justify-between px-3 py-2 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
+                <span className="text-slate-700 dark:text-slate-300 font-medium">
+                  {branch?.manager?.fullName || t('lookups.pages.branches.unassigned', 'Unassigned')}
+                </span>
+                <span className="text-[10px] text-muted-foreground italic flex items-center gap-1">
+                  <ShieldAlert className="h-3 w-3" />
+                  {t('lookups.pages.branches.managerAssignRestricted', 'Read-only')}
+                </span>
+              </div>
+            )}
+            <p className="text-[11px] text-slate-400">
+              * Every active branch must have a designated manager who is active and authenticated.
             </p>
           </div>
 

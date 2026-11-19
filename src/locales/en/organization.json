@@ -18,7 +18,10 @@
     "typeLabel": "Branch Type",
     "statusLabel": "Operating Status",
     "timezoneLabel": "Timezone",
-    "currencyLabel": "Local Currency"
+    "currencyLabel": "Local Currency",
+    "managerLabel": "Branch Manager",
+    "unassigned": "Unassigned",
+    "assignManager": "Assign Branch Manager"
   },
   "warehouseRouting": {
     "title": "Warehouse Fulfillment Assignments",

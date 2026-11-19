@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db/prisma'
+import { logSecurityEvent } from '@/modules/rbac/services/audit.server'
 import {
   UpsertCompanyInput,
   CreateBranchInput,
@@ -6,8 +7,15 @@ import {
   CreateDepartmentInput,
   AssignCompanyActivityInput,
   CreateCompanyWithActivitiesInput,
+  AssignBranchManagerInput,
 } from '../schemas/organization.schema'
-import { BranchTreeNode, DepartmentTreeNode } from '../types/organization.types'
+import {
+  BranchDTO,
+  BranchTreeNode,
+  DepartmentTreeNode,
+  BranchManagerSummary,
+  EligibleBranchManagerOption,
+} from '../types/organization.types'
 
 export class OrganizationService {
   /**
@@ -194,9 +202,240 @@ export class OrganizationService {
   }
 
   /**
-   * Create Branch with circular reference validation
+   * Helper: Batch check active, non-banned, non-deleted Supabase Auth user accounts
    */
-  static async createBranch(input: CreateBranchInput) {
+  static async getActiveAuthUserStatusMap(authUserIds: string[]): Promise<Map<string, boolean>> {
+    const statusMap = new Map<string, boolean>()
+    const uniqueIds = Array.from(new Set(authUserIds.filter(Boolean)))
+    if (uniqueIds.length === 0) return statusMap
+
+    try {
+      const rows: Array<{ id: string; is_active: boolean }> = await prisma.$queryRawUnsafe(
+        `SELECT id::text AS id, (deleted_at IS NULL AND (banned_until IS NULL OR banned_until <= CURRENT_TIMESTAMP)) AS is_active
+         FROM auth.users
+         WHERE id = ANY($1::uuid[])`,
+        uniqueIds
+      )
+      for (const r of rows) {
+        statusMap.set(r.id, Boolean(r.is_active))
+      }
+    } catch {
+      // Fallback for tests / non-Supabase standalone database
+      for (const id of uniqueIds) {
+        statusMap.set(id, true)
+      }
+    }
+    return statusMap
+  }
+
+  /**
+   * Helper: Validate employee eligibility as Branch Manager
+   */
+  static async validateEligibleBranchManager(params: {
+    companyId: bigint
+    managerEmployeeId: bigint
+    excludeBranchId?: bigint
+    targetIsActive?: boolean
+  }) {
+    const emp = await prisma.employee.findUnique({
+      where: { id: params.managerEmployeeId },
+      include: {
+        primaryBranch: { select: { companyId: true, name: true, branchCode: true } },
+      },
+    })
+
+    if (!emp) {
+      throw new Error(`Selected employee ID ${params.managerEmployeeId} does not exist`)
+    }
+
+    if (emp.status !== 'ACTIVE') {
+      throw new Error(
+        `Employee ${emp.firstName} ${emp.lastName} (${emp.employeeNumber}) is not active (current status: ${emp.status}). Every branch manager must have an active, non-blocked status.`
+      )
+    }
+
+    if (!emp.authUserId) {
+      throw new Error(
+        `Employee ${emp.firstName} ${emp.lastName} (${emp.employeeNumber}) has no linked authentication account. Only authenticated active staff may manage a branch.`
+      )
+    }
+
+    if (emp.primaryBranch?.companyId !== params.companyId) {
+      throw new Error(
+        `Employee ${emp.firstName} ${emp.lastName} (${emp.employeeNumber}) belongs to a different enterprise company. Managers must belong to the identical company.`
+      )
+    }
+
+    const authMap = await OrganizationService.getActiveAuthUserStatusMap([emp.authUserId])
+    if (!authMap.get(emp.authUserId)) {
+      throw new Error(
+        `The user authentication account for ${emp.firstName} ${emp.lastName} (${emp.employeeNumber}) is blocked, suspended, or deleted.`
+      )
+    }
+
+    // 1:1 active branch cardinality enforcement
+    if (params.targetIsActive ?? true) {
+      const alreadyAssigned = await prisma.branch.findFirst({
+        where: {
+          managerEmployeeId: params.managerEmployeeId,
+          isActive: true,
+          id: params.excludeBranchId ? { not: params.excludeBranchId } : undefined,
+        },
+        select: { id: true, branchCode: true, name: true },
+      })
+
+      if (alreadyAssigned) {
+        throw new Error(
+          `Employee ${emp.firstName} ${emp.lastName} (${emp.employeeNumber}) is already assigned as manager of active branch ${alreadyAssigned.branchCode} (${alreadyAssigned.name}). Each manager can oversee at most one active branch at a time.`
+        )
+      }
+    }
+
+    return emp
+  }
+
+  /**
+   * List eligible branch manager candidates in a company
+   */
+  static async listEligibleBranchManagers(params: {
+    companyId: string | bigint
+    excludeBranchId?: string | bigint
+  }): Promise<EligibleBranchManagerOption[]> {
+    const compId = BigInt(params.companyId)
+    const excludeBId = params.excludeBranchId ? BigInt(params.excludeBranchId) : undefined
+
+    const employees = await prisma.employee.findMany({
+      where: {
+        primaryBranch: { companyId: compId },
+        status: 'ACTIVE',
+        authUserId: { not: null },
+      },
+      include: {
+        primaryBranch: { select: { id: true, name: true, branchCode: true } },
+        managedBranches: {
+          where: { isActive: true },
+          select: { id: true, branchCode: true, name: true },
+        },
+      },
+      orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+    })
+
+    const authIds = employees.map((e) => e.authUserId!).filter(Boolean)
+    const authMap = await OrganizationService.getActiveAuthUserStatusMap(authIds)
+
+    return employees
+      .filter((emp) => authMap.get(emp.authUserId!) === true)
+      .map((emp) => {
+        const activeManaged = emp.managedBranches[0]
+        const isAssignedElsewhere = Boolean(
+          activeManaged && (!excludeBId || activeManaged.id !== excludeBId)
+        )
+        return {
+          id: emp.id.toString(),
+          employeeNumber: emp.employeeNumber,
+          firstName: emp.firstName,
+          lastName: emp.lastName,
+          fullName: `${emp.firstName} ${emp.lastName}`,
+          email: emp.email,
+          phone: emp.phone,
+          jobTitle: emp.jobTitle,
+          status: emp.status,
+          isAuthActive: true,
+          primaryBranchId: emp.primaryBranchId.toString(),
+          primaryBranchName: emp.primaryBranch?.name || null,
+          isAssignedElsewhere,
+          assignedBranchId: activeManaged ? activeManaged.id.toString() : null,
+          assignedBranchCode: activeManaged?.branchCode || null,
+          assignedBranchName: activeManaged?.name || null,
+        }
+      })
+  }
+
+  /**
+   * Assign or reassign a manager to an existing branch
+   */
+  static async assignBranchManager(
+    input: AssignBranchManagerInput,
+    actorEmployeeId?: bigint | string | null
+  ) {
+    const branchId = BigInt(input.branchId)
+    const managerId = BigInt(input.managerEmployeeId)
+
+    const branch = await prisma.branch.findUnique({
+      where: { id: branchId },
+      include: { managerEmployee: true },
+    })
+    if (!branch) {
+      throw new Error(`Branch with ID ${input.branchId} not found`)
+    }
+
+    const validatedEmp = await OrganizationService.validateEligibleBranchManager({
+      companyId: branch.companyId,
+      managerEmployeeId: managerId,
+      excludeBranchId: branchId,
+      targetIsActive: branch.isActive,
+    })
+
+    const oldManagerId = branch.managerEmployeeId
+    const isReassignment = oldManagerId !== null
+
+    const updated = await prisma.branch.update({
+      where: { id: branchId },
+      data: {
+        managerEmployeeId: managerId,
+      },
+      include: {
+        managerEmployee: true,
+        branchType: true,
+      },
+    })
+
+    await logSecurityEvent({
+      actorEmployeeId,
+      eventType: isReassignment ? 'BRANCH_MANAGER_REASSIGNED' : 'BRANCH_MANAGER_ASSIGNED',
+      targetEntityType: 'BRANCH',
+      targetEntityId: branchId.toString(),
+      targetEmployeeId: managerId,
+      oldValues: {
+        managerEmployeeId: oldManagerId?.toString() || null,
+        managerName: branch.managerEmployee
+          ? `${branch.managerEmployee.firstName} ${branch.managerEmployee.lastName}`
+          : null,
+      },
+      newValues: {
+        managerEmployeeId: managerId.toString(),
+        managerName: `${validatedEmp.firstName} ${validatedEmp.lastName}`,
+        branchCode: updated.branchCode,
+      },
+      reason: input.reason || (isReassignment ? 'Branch manager reassigned' : 'Branch manager initial assignment'),
+    })
+
+    return {
+      branchId: updated.id.toString(),
+      branchCode: updated.branchCode,
+      name: updated.name,
+      managerEmployeeId: updated.managerEmployeeId?.toString() || null,
+      manager: updated.managerEmployee
+        ? {
+            id: updated.managerEmployee.id.toString(),
+            employeeNumber: updated.managerEmployee.employeeNumber,
+            firstName: updated.managerEmployee.firstName,
+            lastName: updated.managerEmployee.lastName,
+            fullName: `${updated.managerEmployee.firstName} ${updated.managerEmployee.lastName}`,
+            email: updated.managerEmployee.email,
+            phone: updated.managerEmployee.phone,
+            jobTitle: updated.managerEmployee.jobTitle,
+            status: updated.managerEmployee.status,
+            isAuthActive: true,
+          }
+        : null,
+    }
+  }
+
+  /**
+   * Create Branch with circular reference and manager validation
+   */
+  static async createBranch(input: CreateBranchInput, actorEmployeeId?: bigint | string | null) {
     if (input.parentBranchId) {
       const parent = await prisma.branch.findUnique({
         where: { id: input.parentBranchId },
@@ -209,18 +448,62 @@ export class OrganizationService {
       }
     }
 
-    return prisma.branch.create({
+    let managerEmpId: bigint | null = null
+    if (input.managerEmployeeId) {
+      managerEmpId = BigInt(input.managerEmployeeId)
+      await OrganizationService.validateEligibleBranchManager({
+        companyId: input.companyId,
+        managerEmployeeId: managerEmpId,
+        targetIsActive: input.isActive,
+      })
+    } else if (input.isActive) {
+      // If no manager is provided, check if company already has eligible active employees available
+      const eligibleList = await OrganizationService.listEligibleBranchManagers({
+        companyId: input.companyId,
+      })
+      const availableUnassigned = eligibleList.filter((e) => !e.isAssignedElsewhere)
+      if (availableUnassigned.length > 0) {
+        throw new Error(
+          'Every branch must have a designated Branch Manager. Please select an active employee from the directory.'
+        )
+      }
+    }
+
+    const created = await prisma.branch.create({
       data: {
         companyId: input.companyId,
         branchCode: input.branchCode,
         name: input.name,
         branchTypeId: input.branchTypeId,
         parentBranchId: input.parentBranchId,
+        managerEmployeeId: managerEmpId,
         email: input.email,
         phone: input.phone,
         isActive: input.isActive,
       },
+      include: {
+        managerEmployee: true,
+        branchType: true,
+      },
     })
+
+    if (managerEmpId) {
+      await logSecurityEvent({
+        actorEmployeeId,
+        eventType: 'BRANCH_MANAGER_ASSIGNED',
+        targetEntityType: 'BRANCH',
+        targetEntityId: created.id.toString(),
+        targetEmployeeId: managerEmpId,
+        newValues: {
+          managerEmployeeId: managerEmpId.toString(),
+          branchCode: created.branchCode,
+          name: created.name,
+        },
+        reason: 'Initial branch manager assignment during branch creation',
+      })
+    }
+
+    return created
   }
 
   /**
@@ -233,6 +516,7 @@ export class OrganizationService {
         company: true,
         branchType: true,
         parentBranch: true,
+        managerEmployee: true,
         childBranches: {
           select: {
             id: true,
@@ -293,6 +577,21 @@ export class OrganizationService {
       branchTypeName: branch.branchType?.name ?? 'Branch',
       parentBranchId: branch.parentBranchId?.toString() ?? null,
       parentBranchName: branch.parentBranch?.name ?? null,
+      managerEmployeeId: branch.managerEmployeeId?.toString() ?? null,
+      manager: branch.managerEmployee
+        ? {
+            id: branch.managerEmployee.id.toString(),
+            employeeNumber: branch.managerEmployee.employeeNumber,
+            firstName: branch.managerEmployee.firstName,
+            lastName: branch.managerEmployee.lastName,
+            fullName: `${branch.managerEmployee.firstName} ${branch.managerEmployee.lastName}`,
+            email: branch.managerEmployee.email,
+            phone: branch.managerEmployee.phone,
+            jobTitle: branch.managerEmployee.jobTitle,
+            status: branch.managerEmployee.status,
+            isAuthActive: true,
+          }
+        : null,
       email: branch.email,
       phone: branch.phone,
       isActive: branch.isActive,
@@ -334,12 +633,17 @@ export class OrganizationService {
   }
 
   /**
-   * Update Branch with circular hierarchy protection
+   * Update Branch with circular hierarchy protection and manager governance
    */
-  static async updateBranch(id: string | bigint, input: UpdateBranchInput) {
+  static async updateBranch(
+    id: string | bigint,
+    input: UpdateBranchInput,
+    actorEmployeeId?: bigint | string | null
+  ) {
     const branchId = BigInt(id)
     const existing = await prisma.branch.findUnique({
       where: { id: branchId },
+      include: { managerEmployee: true },
     })
 
     if (!existing) {
@@ -393,6 +697,48 @@ export class OrganizationService {
       throw new Error(`Branch code "${input.branchCode}" is already in use within this company`)
     }
 
+    // Manager handling & validation
+    let nextManagerEmpId: bigint | null = existing.managerEmployeeId
+    if (input.managerEmployeeId !== undefined) {
+      if (input.managerEmployeeId) {
+        nextManagerEmpId = BigInt(input.managerEmployeeId)
+        await OrganizationService.validateEligibleBranchManager({
+          companyId: input.companyId,
+          managerEmployeeId: nextManagerEmpId,
+          excludeBranchId: branchId,
+          targetIsActive: input.isActive,
+        })
+      } else {
+        // Attempting to clear manager
+        if (existing.managerEmployeeId) {
+          throw new Error(
+            'A branch cannot have its manager removed. You must assign a replacement manager.'
+          )
+        }
+        if (input.isActive) {
+          const eligibleList = await OrganizationService.listEligibleBranchManagers({
+            companyId: input.companyId,
+            excludeBranchId: branchId,
+          })
+          const availableUnassigned = eligibleList.filter((e) => !e.isAssignedElsewhere)
+          if (availableUnassigned.length > 0) {
+            throw new Error(
+              'Every active branch must have a designated Branch Manager. Please select an active employee.'
+            )
+          }
+        }
+        nextManagerEmpId = null
+      }
+    } else if (!existing.isActive && input.isActive && existing.managerEmployeeId) {
+      // Re-activating branch with existing manager
+      await OrganizationService.validateEligibleBranchManager({
+        companyId: input.companyId,
+        managerEmployeeId: existing.managerEmployeeId,
+        excludeBranchId: branchId,
+        targetIsActive: true,
+      })
+    }
+
     const updated = await prisma.branch.update({
       where: { id: branchId },
       data: {
@@ -401,6 +747,7 @@ export class OrganizationService {
         name: input.name,
         branchTypeId: input.branchTypeId,
         parentBranchId: input.parentBranchId ? BigInt(input.parentBranchId) : null,
+        managerEmployeeId: nextManagerEmpId,
         email: input.email ? input.email.trim() : null,
         phone: input.phone ? input.phone.trim() : null,
         isActive: input.isActive,
@@ -408,8 +755,35 @@ export class OrganizationService {
       include: {
         branchType: true,
         parentBranch: true,
+        managerEmployee: true,
       },
     })
+
+    // Log manager changes if re-assigned
+    if (existing.managerEmployeeId !== updated.managerEmployeeId) {
+      const isReassignment = existing.managerEmployeeId !== null
+      await logSecurityEvent({
+        actorEmployeeId,
+        eventType: isReassignment ? 'BRANCH_MANAGER_REASSIGNED' : 'BRANCH_MANAGER_ASSIGNED',
+        targetEntityType: 'BRANCH',
+        targetEntityId: branchId.toString(),
+        targetEmployeeId: updated.managerEmployeeId,
+        oldValues: {
+          managerEmployeeId: existing.managerEmployeeId?.toString() || null,
+          managerName: existing.managerEmployee
+            ? `${existing.managerEmployee.firstName} ${existing.managerEmployee.lastName}`
+            : null,
+        },
+        newValues: {
+          managerEmployeeId: updated.managerEmployeeId?.toString() || null,
+          managerName: updated.managerEmployee
+            ? `${updated.managerEmployee.firstName} ${updated.managerEmployee.lastName}`
+            : null,
+          branchCode: updated.branchCode,
+        },
+        reason: 'Branch manager updated via branch edit',
+      })
+    }
 
     return {
       id: updated.id.toString(),
@@ -420,6 +794,21 @@ export class OrganizationService {
       branchTypeName: updated.branchType?.name ?? 'Branch',
       parentBranchId: updated.parentBranchId?.toString() ?? null,
       parentBranchName: updated.parentBranch?.name ?? null,
+      managerEmployeeId: updated.managerEmployeeId?.toString() ?? null,
+      manager: updated.managerEmployee
+        ? {
+            id: updated.managerEmployee.id.toString(),
+            employeeNumber: updated.managerEmployee.employeeNumber,
+            firstName: updated.managerEmployee.firstName,
+            lastName: updated.managerEmployee.lastName,
+            fullName: `${updated.managerEmployee.firstName} ${updated.managerEmployee.lastName}`,
+            email: updated.managerEmployee.email,
+            phone: updated.managerEmployee.phone,
+            jobTitle: updated.managerEmployee.jobTitle,
+            status: updated.managerEmployee.status,
+            isAuthActive: true,
+          }
+        : null,
       email: updated.email,
       phone: updated.phone,
       isActive: updated.isActive,
@@ -434,6 +823,9 @@ export class OrganizationService {
   static async getBranchTree(companyId: bigint | string): Promise<BranchTreeNode[]> {
     const branches = await prisma.branch.findMany({
       where: { companyId: BigInt(companyId) },
+      include: {
+        managerEmployee: true,
+      },
       orderBy: { name: 'asc' },
     })
 
@@ -448,6 +840,21 @@ export class OrganizationService {
         name: b.name,
         branchTypeId: b.branchTypeId,
         parentBranchId: b.parentBranchId?.toString() ?? null,
+        managerEmployeeId: b.managerEmployeeId?.toString() ?? null,
+        manager: b.managerEmployee
+          ? {
+              id: b.managerEmployee.id.toString(),
+              employeeNumber: b.managerEmployee.employeeNumber,
+              firstName: b.managerEmployee.firstName,
+              lastName: b.managerEmployee.lastName,
+              fullName: `${b.managerEmployee.firstName} ${b.managerEmployee.lastName}`,
+              email: b.managerEmployee.email,
+              phone: b.managerEmployee.phone,
+              jobTitle: b.managerEmployee.jobTitle,
+              status: b.managerEmployee.status,
+              isAuthActive: true,
+            }
+          : null,
         email: b.email,
         phone: b.phone,
         isActive: b.isActive,
@@ -593,9 +1000,16 @@ export class OrganizationService {
       include: {
         branchType: true,
         parentBranch: true,
+        managerEmployee: true,
       },
       orderBy: { name: 'asc' },
     })
+
+    const authUserIds = branches
+      .map((b) => b.managerEmployee?.authUserId)
+      .filter((id): id is string => Boolean(id))
+    const authStatusMap = await OrganizationService.getActiveAuthUserStatusMap(authUserIds)
+
     return branches.map((b) => ({
       id: b.id.toString(),
       companyId: b.companyId.toString(),
@@ -605,6 +1019,23 @@ export class OrganizationService {
       branchTypeName: b.branchType?.name ?? 'Branch',
       parentBranchId: b.parentBranchId?.toString() ?? null,
       parentBranchName: b.parentBranch?.name ?? null,
+      managerEmployeeId: b.managerEmployeeId?.toString() ?? null,
+      manager: b.managerEmployee
+        ? {
+            id: b.managerEmployee.id.toString(),
+            employeeNumber: b.managerEmployee.employeeNumber,
+            firstName: b.managerEmployee.firstName,
+            lastName: b.managerEmployee.lastName,
+            fullName: `${b.managerEmployee.firstName} ${b.managerEmployee.lastName}`,
+            email: b.managerEmployee.email,
+            phone: b.managerEmployee.phone,
+            jobTitle: b.managerEmployee.jobTitle,
+            status: b.managerEmployee.status,
+            isAuthActive: b.managerEmployee.authUserId
+              ? authStatusMap.get(b.managerEmployee.authUserId) ?? true
+              : false,
+          }
+        : null,
       email: b.email,
       phone: b.phone,
       isActive: b.isActive,

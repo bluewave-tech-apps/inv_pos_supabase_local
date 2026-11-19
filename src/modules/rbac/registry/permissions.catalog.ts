@@ -1266,6 +1266,15 @@ export const STANDARD_PERMISSIONS: CatalogPermission[] = [
     description: 'Modify operating branch details, parent hierarchy, and operational status',
     sensitivity: 'ELEVATED',
   },
+  {
+    key: 'organization.branch.assign_manager',
+    moduleKey: 'organization',
+    resource: 'branch',
+    action: 'assign_manager',
+    displayName: 'Assign Branch Manager',
+    description: 'Assign or reassign an active eligible employee as the operational manager of an operating branch',
+    sensitivity: 'ELEVATED',
+  },
 
     // --- STORES & WAREHOUSE ASSIGNMENTS ---
   {

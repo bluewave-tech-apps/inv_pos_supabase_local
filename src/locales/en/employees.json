@@ -55,7 +55,9 @@
     "deactivateSuccess": "Employee deactivated successfully.",
     "deactivateBtn": "Deactivate Employee Account",
     "noRoles": "No roles assigned to this employee.",
-    "noBranches": "No branches assigned to this employee."
+    "noBranches": "No branches assigned to this employee.",
+    "managedBranch": "Managed Branch",
+    "branchManager": "Branch Manager"
   },
   "wizard": {
     "title": "Invite New Employee",

@@ -20,6 +20,11 @@ export const createBranchSchema = z.object({
   name: z.string().min(2).max(150),
   branchTypeId: z.number().int().positive(),
   parentBranchId: z.union([z.string(), z.bigint(), z.number()]).transform((v) => BigInt(v)).optional().nullable(),
+  managerEmployeeId: z
+    .union([z.string(), z.bigint(), z.number()])
+    .transform((v) => (v ? BigInt(v) : null))
+    .optional()
+    .nullable(),
   email: z.string().email().max(150).optional().nullable().or(z.literal('')),
   phone: z.string().max(30).optional().nullable().or(z.literal('')),
   isActive: z.boolean().default(true),
@@ -32,9 +37,20 @@ export const updateBranchSchema = z.object({
   name: z.string().min(2).max(150),
   branchTypeId: z.number().int().positive(),
   parentBranchId: z.union([z.string(), z.bigint(), z.number()]).transform((v) => BigInt(v)).optional().nullable(),
+  managerEmployeeId: z
+    .union([z.string(), z.bigint(), z.number()])
+    .transform((v) => (v ? BigInt(v) : null))
+    .optional()
+    .nullable(),
   email: z.string().email().max(150).optional().nullable().or(z.literal('')),
   phone: z.string().max(30).optional().nullable().or(z.literal('')),
   isActive: z.boolean().default(true),
+})
+
+export const assignBranchManagerSchema = z.object({
+  branchId: z.union([z.string(), z.bigint(), z.number()]).transform((v) => BigInt(v)),
+  managerEmployeeId: z.union([z.string(), z.bigint(), z.number()]).transform((v) => BigInt(v)),
+  reason: z.string().trim().max(500).optional().nullable(),
 })
 
 export const createDepartmentSchema = z.object({
@@ -93,4 +109,5 @@ export type CreateBranchInput = z.infer<typeof createBranchSchema>
 export type UpdateBranchInput = z.infer<typeof updateBranchSchema>
 export type CreateDepartmentInput = z.infer<typeof createDepartmentSchema>
 export type AssignCompanyActivityInput = z.infer<typeof assignCompanyActivitySchema>
+export type AssignBranchManagerInput = z.infer<typeof assignBranchManagerSchema>
 export type CreateCompanyWithActivitiesInput = z.infer<typeof createCompanyWithActivitiesSchema>

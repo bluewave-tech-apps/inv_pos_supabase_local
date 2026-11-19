@@ -74,10 +74,15 @@ export function EmployeeListTable({
         )
       case 'DEACTIVATED':
       case 'SUSPENDED':
+      case 'BLOCKED':
         return (
           <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-[11px] font-medium text-red-400 border border-red-500/20">
             <Ban className="h-3 w-3" />
-            {status === 'SUSPENDED' ? t('common.status.suspended') : t('common.status.terminated')}
+            {status === 'BLOCKED'
+              ? t('common.status.blocked', 'Blocked')
+              : status === 'SUSPENDED'
+                ? t('common.status.suspended')
+                : t('common.status.terminated')}
           </span>
         )
       default:

@@ -31,6 +31,9 @@ function EmployeeDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['employee', employeeId] })
       queryClient.invalidateQueries({ queryKey: ['employees'] })
     },
+    onError: (err: any) => {
+      alert(err?.message || 'Failed to deactivate employee')
+    },
   })
 
   const handleDeactivate = () => {

@@ -7,6 +7,7 @@ import {
   createCompanyWithActivitiesSchema,
   createBranchSchema,
   updateBranchSchema,
+  assignBranchManagerSchema,
   createDepartmentSchema,
   assignCompanyActivitySchema,
 } from '../schemas/organization.schema'
@@ -37,11 +38,11 @@ export const getActiveCompanyServerFn = createServerFn({ method: 'GET' })
 export const createBranchServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => createBranchSchema.parse(data))
   .handler(async ({ data }) => {
-    await authorizeOperation({
+    const auth = await authorizeOperation({
       requiredPermission: 'organization.branch.create',
-      throwOnDenied: false,
+      throwOnDenied: true,
     })
-    return OrganizationService.createBranch(data)
+    return OrganizationService.createBranch(data, auth.actorEmployeeId)
   })
 
 export const getBranchByIdServerFn = createServerFn({ method: 'GET' })
@@ -49,7 +50,7 @@ export const getBranchByIdServerFn = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     await authorizeOperation({
       requiredPermission: 'organization.branch.view',
-      throwOnDenied: false,
+      throwOnDenied: true,
     })
     return OrganizationService.getBranchById(data)
   })
@@ -57,12 +58,50 @@ export const getBranchByIdServerFn = createServerFn({ method: 'GET' })
 export const updateBranchServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => updateBranchSchema.parse(data))
   .handler(async ({ data }) => {
-    await authorizeOperation({
+    const auth = await authorizeOperation({
       requiredPermission: 'organization.branch.update',
       branchId: data.id ? data.id.toString() : undefined,
-      throwOnDenied: false,
+      throwOnDenied: true,
     })
-    return OrganizationService.updateBranch(data.id, data)
+    if (data.managerEmployeeId !== undefined) {
+      await authorizeOperation({
+        requiredPermission: 'organization.branch.assign_manager',
+        branchId: data.id ? data.id.toString() : undefined,
+        throwOnDenied: true,
+      })
+    }
+    return OrganizationService.updateBranch(data.id, data, auth.actorEmployeeId)
+  })
+
+export const assignBranchManagerServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => assignBranchManagerSchema.parse(data))
+  .handler(async ({ data }) => {
+    const auth = await authorizeOperation({
+      requiredPermission: 'organization.branch.assign_manager',
+      branchId: data.branchId ? data.branchId.toString() : undefined,
+      throwOnDenied: true,
+    })
+    return OrganizationService.assignBranchManager(data, auth.actorEmployeeId)
+  })
+
+export const listEligibleBranchManagersServerFn = createServerFn({ method: 'GET' })
+  .validator((data: unknown) =>
+    z
+      .object({
+        companyId: z.string(),
+        currentBranchId: z.string().optional(),
+      })
+      .parse(data)
+  )
+  .handler(async ({ data }) => {
+    await authorizeOperation({
+      requiredPermission: 'organization.branch.view',
+      throwOnDenied: true,
+    })
+    return OrganizationService.listEligibleBranchManagers({
+      companyId: data.companyId,
+      currentBranchId: data.currentBranchId,
+    })
   })
 
 export const getBranchTreeServerFn = createServerFn({ method: 'GET' })

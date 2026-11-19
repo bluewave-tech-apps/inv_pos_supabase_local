@@ -78,7 +78,7 @@ export const loginServerFn = createServerFn({ method: 'POST' })
 
     // 3. Status checks
     if (employee) {
-      if (employee.status === 'DEACTIVATED' || employee.status === 'SUSPENDED') {
+      if (employee.status === 'DEACTIVATED' || employee.status === 'SUSPENDED' || employee.status === 'BLOCKED') {
         await logSecurityEvent({
           actorAuthId: authUser.id,
           actorEmployeeId: employee.id,

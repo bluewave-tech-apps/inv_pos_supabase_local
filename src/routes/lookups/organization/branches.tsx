@@ -24,6 +24,11 @@ import {
   Mail,
   Eye,
   Edit2,
+  UserCheck,
+  UserX,
+  UserCog,
+  AlertTriangle,
+  ShieldAlert,
 } from 'lucide-react'
 import {
   listBranchesServerFn,
@@ -35,6 +40,8 @@ import {
 import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
 import { BranchDetailsDialog } from '@/modules/organization/components/BranchDetailsDialog'
 import { BranchEditDialog } from '@/modules/organization/components/BranchEditDialog'
+import { BranchManagerCombobox } from '@/modules/organization/components/BranchManagerCombobox'
+import { AssignBranchManagerDialog } from '@/modules/organization/components/AssignBranchManagerDialog'
 
 export const Route = createFileRoute('/lookups/organization/branches')({
   component: BranchesPage,
@@ -49,6 +56,21 @@ interface BranchRecord {
   branchTypeName: string
   parentBranchId: string | null
   parentBranchName: string | null
+  managerEmployeeId?: string | null
+  manager?: {
+    id: string
+    employeeNumber: string
+    firstName: string
+    lastName: string
+    fullName: string
+    email: string
+    phone?: string | null
+    jobTitle?: string | null
+    status: string
+    isAuthActive?: boolean
+  } | null
+  managerName?: string
+  managerEmployeeNumber?: string
   email: string | null
   phone: string | null
   isActive: boolean
@@ -61,12 +83,16 @@ function BranchesPage() {
   const canView = hasPermission('organization.branch.view')
   const canCreate = hasPermission('organization.branch.create')
   const canUpdate = hasPermission('organization.branch.update')
+  const canAssignManager = hasPermission('organization.branch.assign_manager')
 
   const [viewingBranchId, setViewingBranchId] = useState<string | null>(null)
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false)
 
   const [editingBranch, setEditingBranch] = useState<BranchRecord | null>(null)
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
+
+  const [managingBranch, setManagingBranch] = useState<any | null>(null)
+  const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false)
 
   const [companies, setCompanies] = useState<any[]>([])
   const [companyId, setCompanyId] = useState<string>('')
@@ -92,6 +118,7 @@ function BranchesPage() {
     name: '',
     branchTypeId: 1,
     parentBranchId: '',
+    managerEmployeeId: '',
     email: '',
     phone: '',
     isActive: true,
@@ -106,7 +133,12 @@ function BranchesPage() {
         listBranchesServerFn({ data: targetCompanyId }),
         getBranchTreeServerFn({ data: targetCompanyId }).catch(() => []),
       ])
-      setData(branches)
+      const mappedBranches: BranchRecord[] = (branches || []).map((b: any) => ({
+        ...b,
+        managerName: b.manager?.fullName || '',
+        managerEmployeeNumber: b.manager?.employeeNumber || '',
+      }))
+      setData(mappedBranches)
       setTreeData(tree)
 
       // Auto-expand Level 0 and Level 1 by default
@@ -177,11 +209,25 @@ function BranchesPage() {
       branchTypeName: branch.branchTypeName || '',
       parentBranchId: branch.parentBranchId ? branch.parentBranchId.toString() : null,
       parentBranchName: branch.parentBranchName || null,
+      managerEmployeeId: branch.managerEmployeeId ? branch.managerEmployeeId.toString() : null,
+      manager: branch.manager || null,
       email: branch.email || null,
       phone: branch.phone || null,
       isActive: branch.isActive ?? true,
     })
     setIsEditDialogOpen(true)
+  }
+
+  const handleOpenAssign = (branch: any) => {
+    setManagingBranch({
+      id: branch.id?.toString(),
+      companyId: branch.companyId?.toString() || companyId,
+      branchCode: branch.branchCode,
+      name: branch.name,
+      managerEmployeeId: branch.managerEmployeeId ? branch.managerEmployeeId.toString() : null,
+      manager: branch.manager || null,
+    })
+    setIsAssignDialogOpen(true)
   }
 
   const handleOpenCreate = () => {
@@ -192,6 +238,7 @@ function BranchesPage() {
       name: '',
       branchTypeId: branchTypes[0]?.id ?? 1,
       parentBranchId: '',
+      managerEmployeeId: '',
       email: '',
       phone: '',
       isActive: true,
@@ -206,6 +253,7 @@ function BranchesPage() {
       ...prev,
       companyId: newCId,
       parentBranchId: '',
+      managerEmployeeId: '',
     }))
 
     if (newCId === companyId) {
@@ -237,6 +285,7 @@ function BranchesPage() {
           name: formData.name.trim(),
           branchTypeId: Number(formData.branchTypeId),
           parentBranchId: formData.parentBranchId ? formData.parentBranchId : null,
+          managerEmployeeId: formData.managerEmployeeId ? formData.managerEmployeeId : null,
           email: formData.email ? formData.email.trim() : null,
           phone: formData.phone ? formData.phone.trim() : null,
           isActive: formData.isActive,
@@ -293,6 +342,60 @@ function BranchesPage() {
         ),
     },
     {
+      header: t('lookups.pages.branches.colManager', 'Branch Manager'),
+      accessorKey: 'managerName',
+      sortable: true,
+      cell: (item) => {
+        if (!item.manager) {
+          return (
+            <div className="flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                <AlertTriangle className="h-3 w-3" />
+                {t('lookups.pages.branches.unassigned', 'Unassigned')}
+              </span>
+              {canAssignManager && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 px-1.5 text-[10px] text-amber-600 dark:text-amber-400 hover:bg-amber-500/15"
+                  onClick={() => handleOpenAssign(item)}
+                >
+                  {t('lookups.pages.branches.assignAction', 'Assign')}
+                </Button>
+              )}
+            </div>
+          )
+        }
+
+        const isManagerActive = item.manager.status === 'ACTIVE'
+        const isAuthActive = item.manager.isAuthActive !== false
+
+        return (
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-1.5 font-medium text-xs text-foreground">
+              <UserCheck className="h-3.5 w-3.5 text-emerald-500" />
+              <span>{item.manager.fullName}</span>
+              <span className="font-mono text-[10px] text-muted-foreground">
+                ({item.manager.employeeNumber})
+              </span>
+            </div>
+            <div className="flex items-center gap-1">
+              {!isManagerActive || !isAuthActive ? (
+                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[10px] font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+                  <UserX className="h-2.5 w-2.5" />
+                  {!isManagerActive ? item.manager.status : 'Auth Inactive'}
+                </span>
+              ) : (
+                <span className="text-[10px] text-muted-foreground">
+                  {item.manager.jobTitle || 'Manager'}
+                </span>
+              )}
+            </div>
+          </div>
+        )
+      },
+    },
+    {
       header: t('lookups.pages.branches.colPhoneEmail'),
       cell: (item) => (
         <div className="text-[11px] space-y-0.5">
@@ -330,6 +433,17 @@ function BranchesPage() {
           >
             <Eye className="h-3.5 w-3.5" />
           </Button>
+          {canAssignManager && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 w-7 p-0 text-slate-500 hover:text-amber-600 dark:hover:text-amber-400"
+              title={t('lookups.pages.branches.assignOrChangeManager', 'Assign or Change Manager')}
+              onClick={() => handleOpenAssign(item)}
+            >
+              <UserCog className="h-3.5 w-3.5" />
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"
@@ -355,6 +469,11 @@ function BranchesPage() {
   const retailStoresCount = data.filter((b) => b.branchTypeName?.includes('Retail')).length
   const activeBranchesCount = data.filter((b) => b.isActive).length
 
+  // Governance: Active branches with unassigned or non-active / blocked managers
+  const branchesNeedingManager = data.filter(
+    (b) => b.isActive && (!b.manager || b.manager.status !== 'ACTIVE' || b.manager.isAuthActive === false)
+  )
+
   // Tree helper: Check if self or descendants match search
   const hasMatchingBranchDescendant = (node: any, term: string): boolean => {
     if (!term.trim()) return true
@@ -363,7 +482,9 @@ function BranchesPage() {
       node.name.toLowerCase().includes(lower) ||
       node.branchCode.toLowerCase().includes(lower) ||
       Boolean(node.email && node.email.toLowerCase().includes(lower)) ||
-      Boolean(node.phone && node.phone.includes(term.trim()))
+      Boolean(node.phone && node.phone.includes(term.trim())) ||
+      Boolean(node.manager?.fullName && node.manager.fullName.toLowerCase().includes(lower)) ||
+      Boolean(node.manager?.employeeNumber && node.manager.employeeNumber.toLowerCase().includes(lower))
     if (selfMatches) return true
     if (node.children && node.children.length > 0) {
       return node.children.some((child: any) => hasMatchingBranchDescendant(child, term))
@@ -409,7 +530,9 @@ function BranchesPage() {
             node.name.toLowerCase().includes(lower) ||
             node.branchCode.toLowerCase().includes(lower) ||
             Boolean(node.email && node.email.toLowerCase().includes(lower)) ||
-            Boolean(node.phone && node.phone.includes(treeSearchTerm.trim()))
+            Boolean(node.phone && node.phone.includes(treeSearchTerm.trim())) ||
+            Boolean(node.manager?.fullName && node.manager.fullName.toLowerCase().includes(lower)) ||
+            Boolean(node.manager?.employeeNumber && node.manager.employeeNumber.toLowerCase().includes(lower))
 
           return (
             <div key={node.id} className="space-y-1">
@@ -449,6 +572,25 @@ function BranchesPage() {
                     {node.name}
                   </span>
 
+                  {/* Branch Manager Pill */}
+                  {node.manager ? (
+                    <span
+                      className={`text-[10px] font-medium px-2 py-0.5 rounded-full flex items-center gap-1 shrink-0 ${
+                        node.manager.status === 'ACTIVE' && node.manager.isAuthActive !== false
+                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                          : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
+                      }`}
+                      title={`Manager: ${node.manager.fullName} (${node.manager.employeeNumber})`}
+                    >
+                      <UserCheck className="h-2.5 w-2.5" />
+                      <span className="truncate max-w-[130px]">{node.manager.fullName}</span>
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shrink-0">
+                      {t('lookups.pages.branches.unassigned', 'Unassigned')}
+                    </span>
+                  )}
+
                   {hasChildren && (
                     <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
                       {node.children.length} {node.children.length === 1 ? 'branch' : 'branches'}
@@ -472,6 +614,17 @@ function BranchesPage() {
                   >
                     <Eye className="h-3 w-3" />
                   </Button>
+                  {canAssignManager && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 w-6 p-0 text-slate-500 hover:text-amber-600 dark:hover:text-amber-400"
+                      title={t('lookups.pages.branches.assignOrChangeManager', 'Assign or Change Manager')}
+                      onClick={() => handleOpenAssign(node)}
+                    >
+                      <UserCog className="h-3 w-3" />
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     size="sm"
@@ -563,6 +716,53 @@ function BranchesPage() {
         </div>
       </LookupPageHeader>
 
+      {/* Governance Attention Warning Banner */}
+      {branchesNeedingManager.length > 0 && (
+        <div className="flex items-start justify-between gap-3 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs shadow-xs">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+            <div>
+              <span className="font-bold">
+                {t('lookups.pages.branches.managerGovernanceAlertTitle', 'Branch Manager Governance Attention Required')}:
+              </span>{' '}
+              <span>
+                {branchesNeedingManager.length === 1
+                  ? t(
+                      'lookups.pages.branches.singleBranchNeedsManager',
+                      '1 active branch lacks an active, designated manager.'
+                    )
+                  : t(
+                      'lookups.pages.branches.multipleBranchesNeedManager',
+                      '{{count}} active branches lack an active, designated manager.',
+                      { count: branchesNeedingManager.length }
+                    )}
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                <span className="text-[11px] text-muted-foreground mr-1">
+                  {t('lookups.pages.branches.branchesRequiringAction', 'Branches requiring assignment')}:
+                </span>
+                {branchesNeedingManager.slice(0, 6).map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => (canAssignManager ? handleOpenAssign(b) : handleOpenView(b.id))}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded font-mono text-[10px] font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-900 dark:text-amber-200 border border-amber-500/40 cursor-pointer transition-colors"
+                  >
+                    <span>{b.branchCode}</span>
+                    <span className="font-sans font-normal opacity-80">({b.name})</span>
+                  </button>
+                ))}
+                {branchesNeedingManager.length > 6 && (
+                  <span className="text-[10px] text-muted-foreground">
+                    +{branchesNeedingManager.length - 6} {t('common.more', 'more')}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* KPI Metric Summary Bar */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121824] shadow-xs">
@@ -605,7 +805,7 @@ function BranchesPage() {
           data={data}
           isLoading={isLoading}
           searchPlaceholder={t('lookups.pages.branches.searchPlaceholder')}
-          searchFields={['branchCode', 'name', 'branchTypeName']}
+          searchFields={['branchCode', 'name', 'branchTypeName', 'managerName', 'managerEmployeeNumber']}
           onCreateNew={handleOpenCreate}
           createButtonLabel={t('lookups.pages.branches.createButton')}
           initialPageSize={25}
@@ -800,6 +1000,25 @@ function BranchesPage() {
               className="text-xs"
             />
           </div>
+
+          {/* Branch Manager Selection */}
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              {t('lookups.pages.branches.colManager', 'Branch Manager')}
+            </label>
+            <BranchManagerCombobox
+              companyId={formData.companyId}
+              value={formData.managerEmployeeId}
+              onChange={(empId) => setFormData({ ...formData, managerEmployeeId: empId })}
+              placeholder={t('lookups.pages.branches.selectManagerPrompt', 'Choose active employee...')}
+            />
+            <span className="text-[10px] text-slate-400 mt-0.5 block">
+              {t(
+                'lookups.pages.branches.managerCreateHelp',
+                'Designate an active, authenticated employee to lead this branch.'
+              )}
+            </span>
+          </div>
         </div>
 
         <div className="flex items-center gap-2 pt-2">
@@ -825,7 +1044,9 @@ function BranchesPage() {
         }}
         branchId={viewingBranchId}
         onOpenEdit={(b) => handleOpenEdit(b)}
+        onOpenAssignManager={(b) => handleOpenAssign(b)}
         canEdit={canUpdate}
+        canAssignManager={canAssignManager}
       />
 
       {/* Edit Branch Dialog */}
@@ -839,6 +1060,20 @@ function BranchesPage() {
         companies={companies}
         branchTypes={branchTypes}
         allBranches={data}
+        canAssignManager={canAssignManager}
+        onSuccess={async () => {
+          await loadBranchesForCompany(companyId)
+        }}
+      />
+
+      {/* Assign Branch Manager Dialog */}
+      <AssignBranchManagerDialog
+        isOpen={isAssignDialogOpen}
+        onClose={() => {
+          setIsAssignDialogOpen(false)
+          setManagingBranch(null)
+        }}
+        branch={managingBranch}
         onSuccess={async () => {
           await loadBranchesForCompany(companyId)
         }}

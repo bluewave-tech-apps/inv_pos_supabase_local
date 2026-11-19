@@ -115,6 +115,10 @@ export const getEmployeeDetailServerFn = createServerFn({ method: 'GET' })
       include: {
         department: { select: { id: true, name: true } },
         primaryBranch: { select: { id: true, name: true } },
+        managedBranches: {
+          where: { isActive: true },
+          select: { id: true, branchCode: true, name: true, isActive: true },
+        },
         roleAssignments: {
           include: {
             role: true,
@@ -150,6 +154,14 @@ export const getEmployeeDetailServerFn = createServerFn({ method: 'GET' })
       departmentName: emp.department?.name || null,
       primaryBranchId: emp.primaryBranchId.toString(),
       primaryBranchName: emp.primaryBranch?.name || null,
+      managedBranch: emp.managedBranches?.[0]
+        ? {
+            id: emp.managedBranches[0].id.toString(),
+            branchCode: emp.managedBranches[0].branchCode,
+            name: emp.managedBranches[0].name,
+            isActive: emp.managedBranches[0].isActive,
+          }
+        : null,
       status: emp.status as any,
       isAuthLinked: !!emp.authUserId,
       isPasswordChanged: emp.isPasswordChanged ?? false,
@@ -686,6 +698,27 @@ export const deactivateEmployeeServerFn = createServerFn({ method: 'POST' })
 
     if (!employee) {
       return { success: false, message: 'Employee not found' }
+    }
+
+    // Check if employee currently manages any active branch
+    const managedBranches = await prisma.branch.findMany({
+      where: {
+        managerEmployeeId: employeeId,
+        isActive: true,
+      },
+      select: {
+        id: true,
+        branchCode: true,
+        name: true,
+      },
+    })
+
+    if (managedBranches.length > 0) {
+      const branchListStr = managedBranches.map((b) => `${b.branchCode} (${b.name})`).join(', ')
+      return {
+        success: false,
+        message: `Cannot deactivate ${employee.firstName} ${employee.lastName} because they currently manage active branch(es): ${branchListStr}. Please assign a replacement branch manager first.`,
+      }
     }
 
     // 1. Update employee status
