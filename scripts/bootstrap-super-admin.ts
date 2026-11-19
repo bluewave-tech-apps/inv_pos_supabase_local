@@ -182,6 +182,18 @@ async function bootstrapSuperAdmin() {
     console.log(`✓ Created employee profile: ${targetEmployeeNumber} (ID: ${employee.id})`)
   }
 
+  // 3b. Designate initial super admin employee as Branch Manager for HQ branch if unassigned
+  const currentHqBranch = await prisma.branch.findUnique({ where: { id: branch.id } })
+  if (currentHqBranch && currentHqBranch.managerEmployeeId === null) {
+    await prisma.branch.update({
+      where: { id: currentHqBranch.id },
+      data: { managerEmployeeId: employee.id },
+    })
+    console.log(
+      `✓ Designated ${targetEmployeeNumber} as Branch Manager for Branch ${currentHqBranch.branchCode} (${currentHqBranch.name})`
+    )
+  }
+
   // 4. Ensure SUPER_ADMIN role exists
   const superAdminRole = await prisma.role.upsert({
     where: { key: 'super_admin' },

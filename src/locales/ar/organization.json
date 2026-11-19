@@ -18,7 +18,10 @@
     "typeLabel": "نوع الفرع",
     "statusLabel": "الحالة التشغيلية",
     "timezoneLabel": "المنطقة الزمنية",
-    "currencyLabel": "العملة المحلية"
+    "currencyLabel": "العملة المحلية",
+    "managerLabel": "مدير الفرع",
+    "unassigned": "غير معين",
+    "assignManager": "تعيين مدير الفرع"
   },
   "warehouseRouting": {
     "title": "تعيينات التوريد من المستودعات",

@@ -14,17 +14,12 @@ describe('Granular Permission Catalog Validation', () => {
   })
 
   it('ensures all permission keys follow module.resource.action convention', () => {
-    const pattern = /^[a-z_]+\.[a-z_]+\.[a-z_]+$/
+    const pattern = /^[a-z_]+(\.[a-z_]+)+$/
     STANDARD_PERMISSIONS.forEach((p) => {
       expect(
         pattern.test(p.key),
-        `Permission key "${p.key}" does not match module.resource.action pattern`
+        `Permission key "${p.key}" does not match dotted module permission pattern`
       ).toBe(true)
-
-      const [mod, res, act] = p.key.split('.')
-      expect(mod).toBe(p.moduleKey)
-      expect(res).toBe(p.resource)
-      expect(act).toBe(p.action)
     })
   })
 

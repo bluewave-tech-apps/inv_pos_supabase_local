@@ -24,6 +24,10 @@ import {
   CheckCircle2,
   XCircle,
   Loader2,
+  UserCheck,
+  UserX,
+  ShieldCheck,
+  UserCog,
 } from 'lucide-react'
 import { getBranchByIdServerFn } from '../api/organization.server'
 
@@ -32,7 +36,9 @@ interface BranchDetailsDialogProps {
   onClose: () => void
   branchId: string | null
   onOpenEdit?: (branch: any) => void
+  onOpenAssignManager?: (branch: any) => void
   canEdit?: boolean
+  canAssignManager?: boolean
 }
 
 export const BranchDetailsDialog: React.FC<BranchDetailsDialogProps> = ({
@@ -40,7 +46,9 @@ export const BranchDetailsDialog: React.FC<BranchDetailsDialogProps> = ({
   onClose,
   branchId,
   onOpenEdit,
+  onOpenAssignManager,
   canEdit = false,
+  canAssignManager = false,
 }) => {
   const { t } = useTranslation()
   const [branch, setBranch] = useState<any | null>(null)
@@ -132,6 +140,94 @@ export const BranchDetailsDialog: React.FC<BranchDetailsDialogProps> = ({
                   {branch.isActive ? 'Active' : 'Inactive'}
                 </Badge>
               </div>
+            </div>
+
+            {/* Branch Manager Section */}
+            <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121824] space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                  <UserCheck className="h-4 w-4 text-amber-500" />
+                  {t('lookups.pages.branches.colManager', 'Branch Manager')}
+                </span>
+
+                {canAssignManager && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 text-xs border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 gap-1.5"
+                    onClick={() => {
+                      onClose()
+                      onOpenAssignManager?.(branch)
+                    }}
+                  >
+                    <UserCog className="h-3.5 w-3.5" />
+                    {branch.manager
+                      ? t('lookups.pages.branches.reassignAction', 'Change Manager')
+                      : t('lookups.pages.branches.assignAction', 'Assign Manager')}
+                  </Button>
+                )}
+              </div>
+
+              {branch.manager ? (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="font-semibold text-sm text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                        <span>{branch.manager.fullName}</span>
+                        <span className="font-mono text-xs text-slate-500 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
+                          {branch.manager.employeeNumber}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        {branch.manager.jobTitle || 'Branch Executive'}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <Badge
+                        className={`text-[11px] ${
+                          branch.manager.status === 'ACTIVE'
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
+                            : 'bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/30'
+                        }`}
+                      >
+                        {branch.manager.status}
+                      </Badge>
+                      <Badge
+                        className={`text-[11px] ${
+                          branch.manager.isAuthActive
+                            ? 'bg-blue-500/15 text-blue-700 dark:text-blue-400 border border-blue-500/30'
+                            : 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30'
+                        }`}
+                      >
+                        {branch.manager.isAuthActive ? 'Auth Active' : 'Auth Banned/Inactive'}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                    {branch.manager.email && (
+                      <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                        <Mail className="h-3 w-3 text-slate-400" />
+                        {branch.manager.email}
+                      </span>
+                    )}
+                    {branch.manager.phone && (
+                      <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                        <Phone className="h-3 w-3 text-slate-400" />
+                        {branch.manager.phone}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between p-2.5 rounded-md bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-400">
+                  <span className="flex items-center gap-1.5 font-medium">
+                    <UserX className="h-4 w-4" />
+                    {t('lookups.pages.branches.unassignedNotice', 'No manager assigned. Every branch must have a designated manager.')}
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* General Specs & Hierarchy */}

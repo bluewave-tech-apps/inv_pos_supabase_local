@@ -505,7 +505,7 @@ export const STANDARD_PERMISSIONS: CatalogPermission[] = [
     sensitivity: 'CRITICAL',
   },
   {
-    key: 'inventory.count.lock.manage',
+    key: 'inventory.count.lock_manage',
     moduleKey: 'inventory',
     resource: 'count',
     action: 'lock_manage',
@@ -523,7 +523,7 @@ export const STANDARD_PERMISSIONS: CatalogPermission[] = [
     sensitivity: 'CRITICAL',
   },
   {
-    key: 'inventory.count.automation.manage',
+    key: 'inventory.count.automation_manage',
     moduleKey: 'inventory',
     resource: 'count',
     action: 'automation_manage',
@@ -1264,6 +1264,15 @@ export const STANDARD_PERMISSIONS: CatalogPermission[] = [
     action: 'update',
     displayName: 'Update Operating Branch',
     description: 'Modify operating branch details, parent hierarchy, and operational status',
+    sensitivity: 'ELEVATED',
+  },
+  {
+    key: 'organization.branch.assign_manager',
+    moduleKey: 'organization',
+    resource: 'branch',
+    action: 'assign_manager',
+    displayName: 'Assign Branch Manager',
+    description: 'Assign or reassign an active eligible employee as the operational manager of an operating branch',
     sensitivity: 'ELEVATED',
   },
 

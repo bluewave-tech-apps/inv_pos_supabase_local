@@ -12,6 +12,7 @@ import {
   User,
   Shield,
   Building2,
+  GitBranch,
   Calendar,
   Mail,
   Phone,
@@ -163,6 +164,12 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
                   Unlinked
                 </span>
               )}
+              {employee.managedBranch && (
+                <span className="rounded-full bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 text-[11px] font-semibold text-amber-400 flex items-center gap-1">
+                  <GitBranch className="h-3 w-3" />
+                  {t('employees.detail.branchManager', 'Branch Manager')}: {employee.managedBranch.branchCode}
+                </span>
+              )}
             </div>
             <p className="text-xs text-slate-400 mt-1">
               {employee.jobTitle || 'Corporate Staff'} &bull; {employee.primaryBranchName || 'No Branch'}
@@ -260,11 +267,21 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
                 </span>
                 <span className="text-white">{employee.departmentName || 'General Staff'}</span>
               </div>
-              <div className="flex items-center justify-between py-1.5">
+              <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
                 <span className="text-slate-400 flex items-center gap-1.5">
                   <Building2 className="h-3.5 w-3.5" /> {t('employees.detail.primaryBranch')}
                 </span>
                 <span className="text-white">{employee.primaryBranchName || 'Unassigned'}</span>
+              </div>
+              <div className="flex items-center justify-between py-1.5">
+                <span className="text-slate-400 flex items-center gap-1.5">
+                  <GitBranch className="h-3.5 w-3.5 text-amber-400" /> {t('employees.detail.managedBranch', 'Managed Branch')}
+                </span>
+                <span className="font-semibold text-amber-400">
+                  {employee.managedBranch
+                    ? `${employee.managedBranch.name} (${employee.managedBranch.branchCode})`
+                    : t('employees.detail.none', 'None')}
+                </span>
               </div>
             </CardContent>
           </Card>

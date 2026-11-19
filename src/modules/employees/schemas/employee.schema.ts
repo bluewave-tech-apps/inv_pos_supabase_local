@@ -23,7 +23,7 @@ export const createEmployeeSchema = z.object({
   departmentId: z.string().optional().nullable(),
   primaryBranchId: z.string().min(1, 'Primary reporting branch is required'),
   status: z
-    .enum(['DRAFT', 'INVITED', 'PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'DEACTIVATED'])
+    .enum(['DRAFT', 'INVITED', 'PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'BLOCKED', 'DEACTIVATED'])
     .default('ACTIVE'),
   initialPassword: z.string().min(8, 'Temporary password must be at least 8 characters').optional(),
   initialRoles: z.array(initialRoleAssignmentSchema).optional(),
@@ -47,7 +47,7 @@ export const updateEmployeeSchema = z.object({
   departmentId: z.string().optional().nullable(),
   primaryBranchId: z.string().optional(),
   status: z
-    .enum(['DRAFT', 'INVITED', 'PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'DEACTIVATED'])
+    .enum(['DRAFT', 'INVITED', 'PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'BLOCKED', 'DEACTIVATED'])
     .optional(),
   isPasswordChanged: z.boolean().optional(),
 })

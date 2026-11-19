@@ -23,6 +23,7 @@ export interface ComboboxOption {
   subLabel?: string
   badge?: string
   keywords?: string[]
+  disabled?: boolean
 }
 
 export interface ComboboxProps {
@@ -179,8 +180,15 @@ export function Combobox({
                       key={option.value}
                       value={`${option.label} ${option.subLabel || ''} ${option.badge || ''}`}
                       keywords={option.keywords}
-                      onSelect={() => handleSelect(option.value)}
-                      className="flex items-center justify-between text-xs py-2"
+                      disabled={option.disabled}
+                      onSelect={() => {
+                        if (option.disabled) return
+                        handleSelect(option.value)
+                      }}
+                      className={cn(
+                        'flex items-center justify-between text-xs py-2',
+                        option.disabled && 'opacity-50 cursor-not-allowed pointer-events-none'
+                      )}
                     >
                       <div className="flex items-center gap-2 min-w-0 flex-1">
                         <Check

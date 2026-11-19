@@ -41,12 +41,14 @@ export type SecurityEventType =
   | 'AUTH_LOGOUT'
   | 'AUTH_PASSWORD_RESET_REQUESTED'
   | 'AUTH_PASSWORD_RESET_COMPLETED'
+  | 'BRANCH_MANAGER_ASSIGNED'
+  | 'BRANCH_MANAGER_REASSIGNED'
 
 export interface RecordSecurityEventInput {
   actorAuthId?: string | null
   actorEmployeeId?: bigint | string | null
   eventType: SecurityEventType | string
-  targetEntityType: 'ROLE' | 'ASSIGNMENT' | 'OVERRIDE' | 'EMPLOYEE' | 'POLICY' | 'DOCUMENT' | 'AUTH'
+  targetEntityType: 'ROLE' | 'ASSIGNMENT' | 'OVERRIDE' | 'EMPLOYEE' | 'POLICY' | 'DOCUMENT' | 'AUTH' | 'BRANCH'
   targetEntityId: string
   targetEmployeeId?: bigint | string | null
   oldValues?: Record<string, any> | null

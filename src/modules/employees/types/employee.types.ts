@@ -12,6 +12,7 @@ export type EmployeeStatus =
   | 'PENDING_VERIFICATION'
   | 'ACTIVE'
   | 'SUSPENDED'
+  | 'BLOCKED'
   | 'DEACTIVATED'
 
 export interface InitialRoleAssignmentInput {
@@ -74,7 +75,15 @@ export interface EmployeeListItem {
   updatedAt: string
 }
 
+export interface ManagedBranchSummary {
+  id: string
+  branchCode: string
+  name: string
+  isActive: boolean
+}
+
 export interface EmployeeDetail extends EmployeeListItem {
+  managedBranch?: ManagedBranchSummary | null
   roles: Array<{
     assignmentId: string
     roleId: string

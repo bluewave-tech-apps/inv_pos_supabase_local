@@ -47,6 +47,7 @@ export const DEFAULT_ROLES: DefaultRoleDefinition[] = [
       'organization.branch.view',
       'organization.branch.create',
       'organization.branch.update',
+      'organization.branch.assign_manager',
       'security.overview.view',
       'security.matrix.view',
       'security.matrix.update',
