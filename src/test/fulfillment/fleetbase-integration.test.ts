@@ -102,6 +102,58 @@ describe('Fleetbase Platform Integration & Webhook Tests', () => {
     });
   });
 
+  describe('assignDriver', () => {
+    it('successfully assigns a driver and returns serializable response', async () => {
+      vi.mocked(prisma.shipment.findFirst).mockResolvedValue({
+        id: 703n,
+        companyId: 1n,
+        shipmentNumber: 'SHP-003',
+        status: 'READY_FOR_DISPATCH',
+      } as any);
+
+      vi.mocked(prisma.shipment.update).mockResolvedValue({
+        id: 703n,
+        companyId: 1n,
+        shipmentNumber: 'SHP-003',
+        carrierCode: 'FLEETBASE',
+        notes: 'Assigned Fleetbase driver: John Doe (drv_123)',
+        status: 'READY_FOR_DISPATCH',
+      } as any);
+
+      const result = await adapterService.assignDriver({
+        companyId: '1',
+        shipmentId: '703',
+        driverId: 'drv_123',
+        driverName: 'John Doe',
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.shipmentId).toBe('703');
+      expect(result.carrierCode).toBe('FLEETBASE');
+      expect(result.notes).toContain('John Doe');
+      expect(prisma.shipment.update).toHaveBeenCalledWith({
+        where: { id: 703n },
+        data: {
+          carrierCode: 'FLEETBASE',
+          notes: 'Assigned Fleetbase driver: John Doe (drv_123)',
+        },
+      });
+    });
+
+    it('throws error when shipment is not found', async () => {
+      vi.mocked(prisma.shipment.findFirst).mockResolvedValue(null);
+
+      await expect(
+        adapterService.assignDriver({
+          companyId: '1',
+          shipmentId: '999',
+          driverId: 'drv_123',
+          driverName: 'John Doe',
+        })
+      ).rejects.toThrow(/Shipment #999 not found/);
+    });
+  });
+
   describe('FleetbaseWebhookService HMAC & Deduplication', () => {
     const secret = 'fleetbase_test_secret_key_12345';
 

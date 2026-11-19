@@ -180,13 +180,22 @@ export class FleetbaseAdapterService {
       throw new Error(`Shipment #${validated.shipmentId} not found.`);
     }
 
-    return await prisma.shipment.update({
+    const updated = await prisma.shipment.update({
       where: { id: shipmentIdBig },
       data: {
         carrierCode: 'FLEETBASE',
         notes: `Assigned Fleetbase driver: ${validated.driverName} (${validated.driverId})`,
       },
     });
+
+    return {
+      success: true,
+      shipmentId: updated.id.toString(),
+      shipmentNumber: updated.shipmentNumber,
+      carrierCode: updated.carrierCode,
+      notes: updated.notes,
+      status: updated.status,
+    };
   }
 
   /**
