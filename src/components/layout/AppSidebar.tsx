@@ -59,6 +59,11 @@ import {
   GitMerge,
   Upload,
   ClipboardList,
+  Navigation,
+  Send,
+  PackageCheck,
+  Box,
+  AlertTriangle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -558,6 +563,75 @@ export function AppSidebar({
           labelKey: "nav.salesCredit",
           icon: ShieldAlert,
           requiredPermission: "sales.credit.view",
+        },
+      ],
+    },
+    {
+      titleKey: "nav.sectionFulfillment",
+      items: [
+        {
+          to: "/fulfillment",
+          labelKey: "nav.fulfillmentDashboard",
+          icon: LayoutDashboard,
+          anyRequiredPermissions: [
+            "fulfillment_delivery.reports.view",
+            "fulfillment_delivery.allocation.view",
+            "fulfillment_delivery.shipments.view",
+          ],
+        },
+        {
+          to: "/fulfillment/allocation",
+          labelKey: "nav.fulfillmentAllocation",
+          icon: Layers,
+          requiredPermission: "fulfillment_delivery.allocation.view",
+        },
+        {
+          to: "/fulfillment/picking",
+          labelKey: "nav.fulfillmentPicking",
+          icon: PackageCheck,
+          requiredPermission: "fulfillment_delivery.picking.view",
+        },
+        {
+          to: "/fulfillment/packing",
+          labelKey: "nav.fulfillmentPacking",
+          icon: Box,
+          requiredPermission: "fulfillment_delivery.packing.view",
+        },
+        {
+          to: "/fulfillment/shipments",
+          labelKey: "nav.fulfillmentShipments",
+          icon: Truck,
+          requiredPermission: "fulfillment_delivery.shipments.view",
+        },
+        {
+          to: "/fulfillment/dispatch",
+          labelKey: "nav.fulfillmentDispatch",
+          icon: Send,
+          requiredPermission: "fulfillment_delivery.shipments.manage",
+        },
+        {
+          to: "/fulfillment/pickup",
+          labelKey: "nav.fulfillmentPickup",
+          icon: Store,
+          requiredPermission: "fulfillment_delivery.pickup.view",
+        },
+        {
+          to: "/fulfillment/tracking",
+          labelKey: "nav.fulfillmentTracking",
+          icon: Navigation,
+          requiredPermission: "fulfillment_delivery.tracking.view",
+        },
+        {
+          to: "/fulfillment/review",
+          labelKey: "nav.fulfillmentReview",
+          icon: ShieldCheck,
+          requiredPermission: "fulfillment_delivery.review.view",
+        },
+        {
+          to: "/fulfillment/exceptions",
+          labelKey: "nav.fulfillmentExceptions",
+          icon: AlertTriangle,
+          requiredPermission: "fulfillment_delivery.exceptions.view",
         },
       ],
     },

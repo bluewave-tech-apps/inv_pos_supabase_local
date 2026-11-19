@@ -78,6 +78,8 @@ export interface POSCheckoutResult {
     warehouseId: string;
     wasAlternativeWarehouse: boolean;
   }>;
+  reservationId?: string | null;
+  deliveryMethod?: string | null;
   appliedPromotions?: Array<{
     promotionId: string;
     code: string;
@@ -1486,37 +1488,76 @@ export class PosSalesService {
           },
         });
 
-        // 8. Post Stock Deduction via TransactionPostingEngine
-        const anyNegativeOverride = loadedItems.some((i) => i.requiresNegativeOverride);
-        const stockPostResult = await transactionPostingEngine.postSalesIssue(
-          {
-            companyId: companyId.toString(),
-            warehouseId: primaryWarehouseId.toString(),
-            salesInvoiceId: createdInvoice.id.toString(),
-            invoiceNumber: seqResult.documentNumber,
-            idempotencyKey: validated.idempotencyKey,
-            actorEmployeeId: cashierEmpId.toString(),
-            allowNegativeOverride: anyNegativeOverride,
-            lines: computedLines.map((l) => ({
-              inventoryItemId: l.inventoryItemId.toString(),
-              warehouseId: l.fulfilledWarehouseId.toString(),
-              locationId: l.locationId,
-              batchId: l.batchId,
-              quantity: l.quantity.toFixed(4),
-              unitCost: l.unitCostSnapshot.toFixed(4),
-              serialNumbers: l.serialNumbers,
-              notes: l.notes ?? undefined,
-            })),
-          },
-          tx
+        // 8. Post Stock Deduction via TransactionPostingEngine or Reserve for Deferred Delivery
+        const isDeferredDelivery = Boolean(
+          validated.deliveryDetails &&
+          validated.deliveryDetails.deliveryMethod !== 'IMMEDIATE_SALE'
         );
 
-        await tx.salesInvoice.update({
-          where: { id: createdInvoice.id },
-          data: {
-            inventoryTransactionId: BigInt(stockPostResult.transactionId),
-          },
-        });
+        let stockPostResult: { transactionId: string | null; reservationId?: string | null };
+
+        if (isDeferredDelivery) {
+          const { stockReservationsService } = await import(
+            '@/modules/inventory/services/stock-reservations.service'
+          );
+          const reservation = await stockReservationsService.createReservation(
+            {
+              companyId: companyId.toString(),
+              warehouseId: primaryWarehouseId.toString(),
+              referenceType: 'FULFILLMENT',
+              referenceId: createdInvoice.id.toString(),
+              notes: `POS ${validated.deliveryDetails!.deliveryMethod} reservation for invoice #${seqResult.documentNumber}`,
+              lines: computedLines.map((l) => ({
+                inventoryItemId: l.inventoryItemId.toString(),
+                warehouseId: l.fulfilledWarehouseId.toString(),
+                locationId: l.locationId,
+                batchId: l.batchId,
+                quantity: l.quantity.toFixed(4),
+              })),
+            },
+            cashierEmpId.toString()
+          );
+
+          stockPostResult = {
+            transactionId: null,
+            reservationId: reservation.reservationId,
+          };
+        } else {
+          const anyNegativeOverride = loadedItems.some((i) => i.requiresNegativeOverride);
+          const issueResult = await transactionPostingEngine.postSalesIssue(
+            {
+              companyId: companyId.toString(),
+              warehouseId: primaryWarehouseId.toString(),
+              salesInvoiceId: createdInvoice.id.toString(),
+              invoiceNumber: seqResult.documentNumber,
+              idempotencyKey: validated.idempotencyKey,
+              actorEmployeeId: cashierEmpId.toString(),
+              allowNegativeOverride: anyNegativeOverride,
+              lines: computedLines.map((l) => ({
+                inventoryItemId: l.inventoryItemId.toString(),
+                warehouseId: l.fulfilledWarehouseId.toString(),
+                locationId: l.locationId,
+                batchId: l.batchId,
+                quantity: l.quantity.toFixed(4),
+                unitCost: l.unitCostSnapshot.toFixed(4),
+                serialNumbers: l.serialNumbers,
+                notes: l.notes ?? undefined,
+              })),
+            },
+            tx
+          );
+
+          stockPostResult = {
+            transactionId: issueResult.transactionId,
+          };
+
+          await tx.salesInvoice.update({
+            where: { id: createdInvoice.id },
+            data: {
+              inventoryTransactionId: BigInt(issueResult.transactionId),
+            },
+          });
+        }
 
         // 8b. Persist Promotion Applications, Redemptions & Outbox Events atomically
         if (promoCalcResult && promoCalcResult.appliedPromotions.length > 0) {
@@ -1769,7 +1810,7 @@ export class PosSalesService {
               invoiceType: 'POS',
               totalAmount: formatDecimal4(grandTotalDec),
               paidAmount: formatDecimal4(netPaidAmount),
-              inventoryTransactionId: stockPostResult.transactionId,
+              inventoryTransactionId: stockPostResult.transactionId || '',
             },
           },
           tx
@@ -1863,7 +1904,9 @@ export class PosSalesService {
           isIdempotentReplay: false,
           invoiceId: createdInvoice.id.toString(),
           invoiceNumber: createdInvoice.invoiceNumber,
-          inventoryTransactionId: stockPostResult.transactionId,
+          inventoryTransactionId: stockPostResult.transactionId || '',
+          reservationId: stockPostResult.reservationId ?? null,
+          deliveryMethod: validated.deliveryDetails?.deliveryMethod ?? null,
           registerSessionId: activeRegisterSessionId?.toString() ?? null,
           employeeShiftId: activeShiftId?.toString() ?? null,
           status: 'POSTED',

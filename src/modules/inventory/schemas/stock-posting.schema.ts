@@ -25,6 +25,7 @@ export const InventoryTransactionTypeSchema = z.enum([
   'TRANSFER_RECEIPT',
   'INVENTORY_REVERSAL',
   'STOCK_RECONCILIATION',
+  'STATUS_TRANSFER',
 ]);
 
 export const InventoryTransactionStatusSchema = z.enum([

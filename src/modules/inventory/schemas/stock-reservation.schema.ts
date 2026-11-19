@@ -10,6 +10,7 @@ export const ReservationReferenceTypeSchema = z.enum([
   'POS_ORDER',
   'TRANSFER_ORDER',
   'MANUAL',
+  'FULFILLMENT',
 ]);
 
 export const ReservationStatusSchema = z.enum([

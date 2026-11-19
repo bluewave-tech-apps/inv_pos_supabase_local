@@ -21,7 +21,8 @@ export type InventoryTransactionType =
   | 'TRANSFER_DISPATCH'
   | 'TRANSFER_RECEIPT'
   | 'INVENTORY_REVERSAL'
-  | 'STOCK_RECONCILIATION';
+  | 'STOCK_RECONCILIATION'
+  | 'STATUS_TRANSFER';
 
 export type InventoryTransactionStatus =
   | 'DRAFT'
@@ -47,7 +48,8 @@ export type ReservationReferenceType =
   | 'SALES_ORDER'
   | 'POS_ORDER'
   | 'TRANSFER_ORDER'
-  | 'MANUAL';
+  | 'MANUAL'
+  | 'FULFILLMENT';
 
 export type ReconciliationStatus =
   | 'IN_PROGRESS'

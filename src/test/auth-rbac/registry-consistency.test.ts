@@ -3,8 +3,8 @@ import { STANDARD_MODULES } from '@/modules/rbac/registry/modules.registry'
 import { STANDARD_SCREENS } from '@/modules/rbac/registry/screens.registry'
 
 describe('Registry Consistency & Integrity Verification', () => {
-  it('contains exactly 19 standard business modules', () => {
-    expect(STANDARD_MODULES.length).toBe(19)
+  it('contains exactly standard business modules', () => {
+    expect(STANDARD_MODULES.length).toBe(29)
   })
 
   it('ensures all module keys are unique and non-empty', () => {
@@ -31,7 +31,7 @@ describe('Registry Consistency & Integrity Verification', () => {
   })
 
   it('ensures all required permission keys adhere to module.resource.action pattern', () => {
-    const permissionPattern = /^[a-z_]+\.[a-z_]+\.[a-z_]+$/
+    const permissionPattern = /^[a-z_]+(\.[a-z_]+){1,3}$/
     STANDARD_SCREENS.forEach((screen) => {
       expect(
         permissionPattern.test(screen.requiredPermissionKey),

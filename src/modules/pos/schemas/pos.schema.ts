@@ -4,6 +4,7 @@
  */
 
 import { z } from 'zod';
+import { POSDeliveryDetailsSchema } from './pos-delivery.schema';
 
 export const PaymentMethodSchema = z.enum([
   'CASH',
@@ -76,6 +77,7 @@ export const POSCheckoutRequestSchema = z.object({
   notes: z.string().optional().nullable(),
   offlineClientOperationId: z.string().optional().nullable(),
   resumedFromSuspendedCartId: z.string().uuid().optional().nullable(),
+  deliveryDetails: POSDeliveryDetailsSchema.optional().nullable(),
 });
 
 export const OpenPOSSessionRequestSchema = z.object({

@@ -1,0 +1,62 @@
+{
+  "title": "إدارة التنفيذ والشحن",
+  "subtitle": "تخصيص المستودعات، وانتقاء الشحنات، والتعبئة متعددة الطرود، والترحيل، وإثبات التسليم المعتمد.",
+  "dashboard": "لوحة المعلومات",
+  "orders": "أوامر التنفيذ",
+  "allocation": "تخصيص المستودعات",
+  "picking": "موجات الانتقاء",
+  "packing": "محطات التعبئة",
+  "shipments": "إدارة الشحنات",
+  "dispatch": "مركز الترحيل والتسليم",
+  "pickup": "استلام العملاء من المتجر",
+  "tracking": "تتبع الأسطول المباشر",
+  "review": "مراجعة إثباتات التسليم",
+  "exceptions": "قائمة الاستثناءات",
+  "settings": "الإعدادات",
+  "reports": "تقارير الأداء",
+  "statuses": {
+    "DRAFT": "مسودة",
+    "PENDING_ALLOCATION": "بانتظار التخصيص",
+    "ALLOCATED": "مخصص",
+    "PICKING": "جاري الانتقاء",
+    "PICKED": "تم الانتقاء",
+    "QUALITY_INSPECTION": "فحص الجودة",
+    "QUALITY_PASSED": "اجتاز الفحص",
+    "QUALITY_FAILED": "فشل الفحص",
+    "PACKING": "جاري التعبئة",
+    "PACKED": "معبأ بالكامل",
+    "READY_FOR_PICKUP": "جاهز للاستلام",
+    "READY_FOR_DISPATCH": "جاهز للترحيل",
+    "DISPATCHED": "تم الترحيل",
+    "IN_TRANSIT": "قيد التوصيل",
+    "DELIVERED": "تم التسليم",
+    "DELIVERY_FAILED": "فشل التسليم",
+    "AWAITING_REVIEW": "بانتظار المراجعة",
+    "RETURNED": "مرتجع",
+    "CANCELLED": "ملغي"
+  },
+  "shipmentTypes": {
+    "CUSTOMER_PICKUP": "استلام العميل من المتجر",
+    "STORE_DELIVERY": "توصيل من المتجر",
+    "COMPANY_DELIVERY": "أسطول توصيل الشركة",
+    "COURIER_DELIVERY": "توصيل شركة شحن خارجية",
+    "INTERNAL_TRANSFER_DELIVERY": "توصيل نقل داخلي"
+  },
+  "actions": {
+    "allocate": "تخصيص المخزون",
+    "pick": "تنفيذ الانتقاء",
+    "pack": "تعبئة الطرود",
+    "dispatch": "تأكيد الترحيل",
+    "verifyPickup": "التحقق من استلام العميل",
+    "reviewPod": "مراجعة إثبات التسليم",
+    "resolveException": "حل الاستثناء",
+    "postGoodsIssue": "ترحيل إخراج البضاعة"
+  },
+  "pod": {
+    "recipientName": "اسم المستلم",
+    "signature": "توقيع العميل",
+    "photo": "صورة إثبات التسليم",
+    "otp": "رمز التحقق OTP",
+    "manualConfirmed": "تأكيد التسليم المباشر يدوياً"
+  }
+}

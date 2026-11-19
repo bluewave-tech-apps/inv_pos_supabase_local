@@ -27,12 +27,25 @@ export class PosCheckoutService {
 
     // Ensure the commercial SalesOrder + SalesInvoiceAllocation link exists (even for non-replay)
     const invoiceId = BigInt(result.invoiceId);
+    const isDeferredDelivery = Boolean(
+      input.deliveryDetails &&
+      input.deliveryDetails.deliveryMethod !== 'IMMEDIATE_SALE'
+    );
+
+    let customerIdForFulfillment: string | null = null;
+    let branchIdForFulfillment: string | null = null;
+    let companyIdForFulfillment: string | null = null;
+    let warehouseIdForFulfillment: string | null = null;
 
     const linkedOrder = await prisma.$transaction(async (tx) => {
       const invoice = await tx.salesInvoice.findUniqueOrThrow({
         where: { id: invoiceId },
         include: { lines: true, allocations: true },
       });
+
+      companyIdForFulfillment = invoice.companyId.toString();
+      branchIdForFulfillment = invoice.branchId.toString();
+      warehouseIdForFulfillment = invoice.lines[0]?.warehouseId?.toString() || invoice.branchId.toString();
 
       if (invoice.salesOrderId) {
         const existingOrder = await tx.salesOrder.findUnique({
@@ -56,6 +69,7 @@ export class PosCheckoutService {
         const walkIn = await customerSettingsService.ensureWalkinCustomer(invoice.companyId, tx);
         customerId = walkIn.id;
       }
+      customerIdForFulfillment = customerId.toString();
 
       const policy = await salesPolicyService.resolveEffectivePolicy(
         {
@@ -91,7 +105,7 @@ export class PosCheckoutService {
           salesTypeId: policy.salesTypeId ? BigInt(policy.salesTypeId) : null,
           approvalStatus: 'NONE',
           paymentStatus: invoice.paymentStatus === 'PAID' ? 'PAID' : 'PARTIALLY_PAID',
-          fulfillmentStatus: 'FULFILLED',
+          fulfillmentStatus: isDeferredDelivery ? 'PENDING' : 'FULFILLED',
           currencyId: invoice.currencyId,
           exchangeRate: invoice.exchangeRate,
           subtotal: invoice.subtotal,
@@ -107,12 +121,21 @@ export class PosCheckoutService {
               inventoryItemId: il.inventoryItemId,
               warehouseId: il.warehouseId,
               orderedQuantity: il.quantity,
-              fulfilledQuantity: il.quantity,
-              reservedQuantity: 0,
+              fulfilledQuantity: isDeferredDelivery ? 0 : il.quantity,
+              reservedQuantity: isDeferredDelivery ? il.quantity : 0,
               invoicedQuantity: il.quantity,
               unitOfMeasureId: il.unitOfMeasureId,
               unitPrice: il.unitPrice,
               discountPercent: 0,
+              taxRate: 0,
+              lineTotal: il.lineTotal,
+              priceListId: il.priceListId,
+              priceListVersionId: il.priceListVersionId,
+            })),
+          },
+        },
+        include: { lines: true },
+      });
               taxRate: 0,
               lineTotal: il.lineTotal,
               priceListId: il.priceListId,
@@ -187,10 +210,27 @@ export class PosCheckoutService {
       };
     });
 
+    let fulfillmentLinkResult: any = null;
+    if (isDeferredDelivery && input.deliveryDetails && companyIdForFulfillment && branchIdForFulfillment) {
+      const { posFulfillmentLinkService } = await import('./pos-fulfillment-link.service');
+      fulfillmentLinkResult = await posFulfillmentLinkService.createFulfillmentForOrder({
+        salesOrderId: linkedOrder.salesOrderId,
+        companyId: companyIdForFulfillment,
+        branchId: branchIdForFulfillment,
+        customerId: customerIdForFulfillment,
+        warehouseId: warehouseIdForFulfillment || branchIdForFulfillment,
+        deliveryDetails: input.deliveryDetails,
+        reservationId: (result as any).reservationId,
+        actorEmployeeId,
+      });
+    }
+
     return {
       ...result,
       salesOrderId: linkedOrder.salesOrderId,
       salesOrderNumber: linkedOrder.salesOrderNumber,
+      fulfillmentId: fulfillmentLinkResult?.fulfillment?.id?.toString() ?? null,
+      shipmentId: fulfillmentLinkResult?.shipment?.id?.toString() ?? null,
     };
   }
 

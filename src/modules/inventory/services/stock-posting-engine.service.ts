@@ -566,6 +566,7 @@ export class StockPostingEngine implements IStockPostingEngine {
       TRANSFER_RECEIPT: 'TR',
       INVENTORY_REVERSAL: 'REV',
       STOCK_RECONCILIATION: 'REC',
+      STATUS_TRANSFER: 'ST',
     };
     const prefix = prefixes[type] || 'TX';
     const timestamp = Date.now().toString().slice(-8);

@@ -302,6 +302,17 @@ export const STANDARD_MODULES: RegisteredModule[] = [
     isNavVisible: true,
     parentModuleKey: 'sales',
   },
+  {
+    id: 29,
+    key: 'fulfillment_delivery',
+    name: 'Fulfillment & Delivery',
+    description: 'Order fulfillment, warehouse picking, packing, shipments, delivery tracking, and proof of delivery',
+    icon: 'PackageCheck',
+    routePrefix: '/fulfillment',
+    displayOrder: 67,
+    isNavVisible: true,
+    parentModuleKey: 'sales',
+  },
 ]
 
 

@@ -25,6 +25,11 @@ const DEFAULT_PREFIXES: Record<string, string> = {
   CREDIT_NOTE: 'CRN',
   STOCK_COUNT_PLAN: 'CNT-PLAN',
   STOCK_COUNT_SESSION: 'CNT-SESS',
+  FULFILLMENT: 'FUL',
+  PICKING_TASK: 'PCK',
+  PACKAGE: 'PKG',
+  SHIPMENT: 'SHP',
+  QUALITY_INSPECTION: 'QCI',
 };
 
 export interface NextSequenceOptions {

@@ -1,0 +1,62 @@
+{
+  "title": "Fulfillment & Shipment Management",
+  "subtitle": "Warehouse allocation, wave picking, multi-package packing, dispatch, and Proof of Delivery governance.",
+  "dashboard": "Dashboard",
+  "orders": "Fulfillment Orders",
+  "allocation": "Warehouse Allocation",
+  "picking": "Picking Waves",
+  "packing": "Packing Stations",
+  "shipments": "Shipment Management",
+  "dispatch": "Dispatch Center",
+  "pickup": "Customer Pickups",
+  "tracking": "Live Fleet Tracking",
+  "review": "Delivery Reviews",
+  "exceptions": "Exceptions Queue",
+  "settings": "Settings",
+  "reports": "Performance Reports",
+  "statuses": {
+    "DRAFT": "Draft",
+    "PENDING_ALLOCATION": "Pending Allocation",
+    "ALLOCATED": "Allocated",
+    "PICKING": "Picking",
+    "PICKED": "Picked",
+    "QUALITY_INSPECTION": "Quality Inspection",
+    "QUALITY_PASSED": "Quality Passed",
+    "QUALITY_FAILED": "Quality Failed",
+    "PACKING": "Packing",
+    "PACKED": "Packed",
+    "READY_FOR_PICKUP": "Ready for Pickup",
+    "READY_FOR_DISPATCH": "Ready for Dispatch",
+    "DISPATCHED": "Dispatched",
+    "IN_TRANSIT": "In Transit",
+    "DELIVERED": "Delivered",
+    "DELIVERY_FAILED": "Delivery Failed",
+    "AWAITING_REVIEW": "Awaiting Review",
+    "RETURNED": "Returned",
+    "CANCELLED": "Cancelled"
+  },
+  "shipmentTypes": {
+    "CUSTOMER_PICKUP": "Customer Pickup",
+    "STORE_DELIVERY": "Store Delivery",
+    "COMPANY_DELIVERY": "Company Fleet Delivery",
+    "COURIER_DELIVERY": "External Courier Delivery",
+    "INTERNAL_TRANSFER_DELIVERY": "Internal Transfer Delivery"
+  },
+  "actions": {
+    "allocate": "Allocate Stock",
+    "pick": "Execute Picking",
+    "pack": "Pack Parcels",
+    "dispatch": "Confirm Dispatch",
+    "verifyPickup": "Verify Customer Pickup",
+    "reviewPod": "Review Proof of Delivery",
+    "resolveException": "Resolve Exception",
+    "postGoodsIssue": "Post Goods Issue"
+  },
+  "pod": {
+    "recipientName": "Recipient Name",
+    "signature": "Customer Signature",
+    "photo": "Delivery Photo",
+    "otp": "OTP Verification Code",
+    "manualConfirmed": "Manual Direct Handover Confirmed"
+  }
+}
