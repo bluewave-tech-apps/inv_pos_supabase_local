@@ -93,4 +93,26 @@
 
 ---
 
+## [2026-11-18 20:00] - Supabase Studio GraphiQL 500 Statement Timeout & Manifest 401 Unauthorized
 
+- **Type**: Infrastructure & Integration
+- **Severity**: High
+- **File**: `inventory/volumes/db/roles.sql:10` & `inventory/volumes/api/kong.yml:455`
+- **Agent**: @software-engineer
+- **Root Cause**:
+  1. The self-hosted PostgreSQL database contains 255 tables and complex foreign key graphs in the `public` schema. When Supabase Studio's GraphiQL interface loads at `/project/default/integrations/graphiql/graphiql`, it issues a comprehensive GraphQL schema introspection query (`/api/platform/projects/default/api/graphql` -> Kong `/graphql/v1` -> PostgREST `/rpc/graphql`). Compiling this AST in `pg_graphql` requires ~3.8–4.7 seconds. However, PostgreSQL's `anon` role was configured with the default `statement_timeout = 3s`. PostgreSQL aborted the query with code `57014: canceling statement due to statement timeout`, PostgREST raised HTTP 500, and Studio reported `Failed to load resource: the server responded with a status of 500 (Internal Server Error)`.
+  2. In `inventory/volumes/api/kong.yml`, all routes under `/` were intercepted by the `dashboard` catch-all service protected with HTTP Basic Authentication (`basic-auth`). Modern browsers fetch `<link rel="manifest" href="/favicon/manifest.json">` as an unauthenticated subresource by default, resulting in `Failed to load resource: the server responded with a status of 401 (Unauthorized)`.
+- **Error Message**:
+  ```
+  manifest.json:1  Failed to load resource: the server responded with a status of 401 (Unauthorized)
+  graphiql:1 Manifest fetch from http://localhost:8001/favicon/manifest.json failed, code 401
+  :8001/api/platform/projects/default/api/graphql:1  Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+  ```
+- **Fix Applied**:
+  1. Updated [inventory/volumes/db/roles.sql](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/inventory/volumes/db/roles.sql) to set `statement_timeout = '30s'` for roles `anon`, `authenticated`, and `authenticator`. Applied these settings directly to the live `supabase-inventory-db` database catalog, updated `graphql_public.graphql` with a 30s statement timeout, and executed `NOTIFY pgrst, 'reload config';`.
+  2. Added an unauthenticated route `studio-favicon` for `/favicon` in [inventory/volumes/api/kong.yml](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/inventory/volumes/api/kong.yml) before the protected `dashboard` service, and restarted `supabase-inventory-kong`.
+  3. Validated with automated test scripts that the full introspection query succeeds with HTTP 200 in ~4.7s returning 6.3 MB, and `/favicon/manifest.json` returns HTTP 200 without authentication.
+- **Prevention**: In applications with large database schemas (100+ tables), default 3-second statement timeouts for PostgREST anon roles must be scaled appropriately to accommodate introspection and nested queries. Static subresources (favicons, manifests) should always have dedicated unauthenticated bypass routes in API gateways.
+- **Status**: Fixed
+
+---
