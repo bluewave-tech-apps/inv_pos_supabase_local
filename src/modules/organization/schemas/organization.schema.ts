@@ -109,5 +109,5 @@ export type CreateBranchInput = z.infer<typeof createBranchSchema>
 export type UpdateBranchInput = z.infer<typeof updateBranchSchema>
 export type CreateDepartmentInput = z.infer<typeof createDepartmentSchema>
 export type AssignCompanyActivityInput = z.infer<typeof assignCompanyActivitySchema>
-export type AssignBranchManagerInput = z.infer<typeof assignBranchManagerSchema>
+export type AssignBranchManagerInput = z.input<typeof assignBranchManagerSchema>
 export type CreateCompanyWithActivitiesInput = z.infer<typeof createCompanyWithActivitiesSchema>

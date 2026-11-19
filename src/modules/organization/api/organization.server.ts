@@ -42,7 +42,7 @@ export const createBranchServerFn = createServerFn({ method: 'POST' })
       requiredPermission: 'organization.branch.create',
       throwOnDenied: true,
     })
-    return OrganizationService.createBranch(data, auth.actorEmployeeId)
+    return OrganizationService.createBranch(data, auth.employeeId)
   })
 
 export const getBranchByIdServerFn = createServerFn({ method: 'GET' })
@@ -70,7 +70,7 @@ export const updateBranchServerFn = createServerFn({ method: 'POST' })
         throwOnDenied: true,
       })
     }
-    return OrganizationService.updateBranch(data.id, data, auth.actorEmployeeId)
+    return OrganizationService.updateBranch(data.id, data, auth.employeeId)
   })
 
 export const assignBranchManagerServerFn = createServerFn({ method: 'POST' })
@@ -81,7 +81,7 @@ export const assignBranchManagerServerFn = createServerFn({ method: 'POST' })
       branchId: data.branchId ? data.branchId.toString() : undefined,
       throwOnDenied: true,
     })
-    return OrganizationService.assignBranchManager(data, auth.actorEmployeeId)
+    return OrganizationService.assignBranchManager(data, auth.employeeId)
   })
 
 export const listEligibleBranchManagersServerFn = createServerFn({ method: 'GET' })

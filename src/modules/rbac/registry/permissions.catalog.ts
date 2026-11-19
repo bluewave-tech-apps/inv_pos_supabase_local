@@ -505,7 +505,7 @@ export const STANDARD_PERMISSIONS: CatalogPermission[] = [
     sensitivity: 'CRITICAL',
   },
   {
-    key: 'inventory.count.lock.manage',
+    key: 'inventory.count.lock_manage',
     moduleKey: 'inventory',
     resource: 'count',
     action: 'lock_manage',
@@ -523,7 +523,7 @@ export const STANDARD_PERMISSIONS: CatalogPermission[] = [
     sensitivity: 'CRITICAL',
   },
   {
-    key: 'inventory.count.automation.manage',
+    key: 'inventory.count.automation_manage',
     moduleKey: 'inventory',
     resource: 'count',
     action: 'automation_manage',

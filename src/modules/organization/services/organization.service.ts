@@ -300,9 +300,14 @@ export class OrganizationService {
   static async listEligibleBranchManagers(params: {
     companyId: string | bigint
     excludeBranchId?: string | bigint
+    currentBranchId?: string | bigint
   }): Promise<EligibleBranchManagerOption[]> {
     const compId = BigInt(params.companyId)
-    const excludeBId = params.excludeBranchId ? BigInt(params.excludeBranchId) : undefined
+    const excludeBId = params.excludeBranchId
+      ? BigInt(params.excludeBranchId)
+      : params.currentBranchId
+        ? BigInt(params.currentBranchId)
+        : undefined
 
     const employees = await prisma.employee.findMany({
       where: {
