@@ -597,3 +597,5 @@ export class StockReservationsService implements IStockReservationsService {
     };
   }
 }
+
+export const stockReservationsService = new StockReservationsService();

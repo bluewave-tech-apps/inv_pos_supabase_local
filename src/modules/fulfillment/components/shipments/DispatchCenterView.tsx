@@ -33,6 +33,7 @@ interface DispatchCenterViewProps {
     notes?: string;
   }) => Promise<void>;
   onPostGoodsIssue?: (shipmentId: string) => Promise<void>;
+  onFleetbaseDispatch?: (shipment: ShipmentRow) => void;
 }
 
 export const DispatchCenterView: React.FC<DispatchCenterViewProps> = ({
@@ -40,6 +41,7 @@ export const DispatchCenterView: React.FC<DispatchCenterViewProps> = ({
   isLoading = false,
   onDispatchShipment,
   onPostGoodsIssue,
+  onFleetbaseDispatch,
 }) => {
   const [selectedShipment, setSelectedShipment] = useState<ShipmentRow | null>(null);
   const [carrierCode, setCarrierCode] = useState('DHL');
@@ -206,6 +208,26 @@ export const DispatchCenterView: React.FC<DispatchCenterViewProps> = ({
                     ) : (
                       <span className="text-amber-600 font-semibold">Will post automatically on dispatch</span>
                     )}
+                  </div>
+                </div>
+
+                <div className="pt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => selectedShipment && onFleetbaseDispatch?.(selectedShipment)}
+                    className="w-full text-xs font-semibold text-blue-700 bg-blue-50/70 border-blue-200 hover:bg-blue-100/80 gap-2 h-9"
+                  >
+                    <Truck className="w-4 h-4 text-blue-600" />
+                    Dispatch to Fleetbase App
+                  </Button>
+                  <div className="relative my-3">
+                    <div className="absolute inset-0 flex items-center">
+                      <span className="w-full border-t" />
+                    </div>
+                    <div className="relative flex justify-center text-[10px] uppercase">
+                      <span className="bg-card px-2 text-muted-foreground">Or Manual Courier Handover</span>
+                    </div>
                   </div>
                 </div>
 

@@ -6,7 +6,7 @@
  */
 
 import React, { useState } from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   listShipmentsFn,
@@ -16,6 +16,9 @@ import {
 } from '@/modules/fulfillment/api/shipment-management.server';
 import { ShipmentsTable, ShipmentRow } from '@/modules/fulfillment/components/shipments/ShipmentsTable';
 import { CustomerPickupVerificationModal } from '@/modules/fulfillment/components/shipments/CustomerPickupVerificationModal';
+import { FleetbaseOrderDispatchModal } from '@/modules/fulfillment/components/shipments/FleetbaseOrderDispatchModal';
+import { Button } from '@/components/ui/button';
+import { Truck } from 'lucide-react';
 import { toast } from 'sonner';
 
 export const Route = createFileRoute('/fulfillment/shipments')({
@@ -25,6 +28,7 @@ export const Route = createFileRoute('/fulfillment/shipments')({
 function ShipmentsPage() {
   const queryClient = useQueryClient();
   const [selectedPickupShipment, setSelectedPickupShipment] = useState<ShipmentRow | null>(null);
+  const [selectedFleetbaseShipment, setSelectedFleetbaseShipment] = useState<ShipmentRow | null>(null);
 
   const companyId = '1';
 
@@ -129,11 +133,27 @@ function ShipmentsPage() {
 
   return (
     <div className="p-6 space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Shipment Management</h1>
+          <p className="text-sm text-muted-foreground">
+            Monitor shipments, handle customer pickup verification, and dispatch parcels to Fleetbase
+          </p>
+        </div>
+        <Link to="/fulfillment/fleetbase">
+          <Button variant="outline" className="gap-2 text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
+            <Truck className="w-4 h-4 text-blue-600" />
+            Fleetbase Fleet Hub
+          </Button>
+        </Link>
+      </div>
+
       <ShipmentsTable
         shipments={rows}
         isLoading={isLoading}
         onPostGoodsIssue={(id) => postGoodsIssueMutation.mutate(id)}
         onCustomerPickupVerify={(shipment) => setSelectedPickupShipment(shipment)}
+        onFleetbaseDispatch={(shipment) => setSelectedFleetbaseShipment(shipment)}
         onCourierHandover={(shipment) => {
           const carrier = prompt('Enter Carrier (e.g. DHL, ARAMEX):', 'DHL');
           if (!carrier) return;
@@ -157,6 +177,13 @@ function ShipmentsPage() {
         onConfirmPickup={async (params) => {
           await customerPickupMutation.mutateAsync(params);
         }}
+      />
+
+      <FleetbaseOrderDispatchModal
+        isOpen={!!selectedFleetbaseShipment}
+        onClose={() => setSelectedFleetbaseShipment(null)}
+        shipment={selectedFleetbaseShipment}
+        companyId={companyId}
       />
     </div>
   );

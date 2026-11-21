@@ -185,7 +185,7 @@ export class FleetbaseWebhookService {
         if (nextStatus === 'DELIVERED') {
           await tx.fulfillment.update({
             where: { id: shipment.fulfillmentId },
-            data: { status: 'DELIVERED' },
+            data: { status: 'COMPLETED' },
           });
         }
 

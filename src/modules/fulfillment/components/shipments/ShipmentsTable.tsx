@@ -56,6 +56,7 @@ interface ShipmentsTableProps {
   onPostGoodsIssue?: (shipmentId: string) => void;
   onCourierHandover?: (shipment: ShipmentRow) => void;
   onCustomerPickupVerify?: (shipment: ShipmentRow) => void;
+  onFleetbaseDispatch?: (shipment: ShipmentRow) => void;
   onViewDetails?: (shipmentId: string) => void;
 }
 
@@ -65,6 +66,7 @@ export const ShipmentsTable: React.FC<ShipmentsTableProps> = ({
   onPostGoodsIssue,
   onCourierHandover,
   onCustomerPickupVerify,
+  onFleetbaseDispatch,
   onViewDetails,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -241,6 +243,19 @@ export const ShipmentsTable: React.FC<ShipmentsTableProps> = ({
                             <Store className="w-3.5 h-3.5 mr-1" /> Verify Pickup
                           </Button>
                         )}
+                        {shipment.shipmentType !== 'CUSTOMER_PICKUP' &&
+                          (shipment.status === 'READY_FOR_DISPATCH' ||
+                            shipment.status === 'DRAFT' ||
+                            shipment.status === 'PACKED') && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => onFleetbaseDispatch?.(shipment)}
+                              className="text-xs h-8 text-blue-600 border-blue-200 hover:bg-blue-50"
+                            >
+                              <Truck className="w-3.5 h-3.5 mr-1" /> Fleetbase
+                            </Button>
+                          )}
                         {shipment.shipmentType !== 'CUSTOMER_PICKUP' &&
                           shipment.status === 'READY_FOR_DISPATCH' && (
                             <Button

@@ -57,6 +57,7 @@ function FulfillmentDashboardPage() {
     { title: 'Packing Stations', desc: 'Multi-package carton packing', to: '/fulfillment/packing', icon: Package, color: 'text-sky-600' },
     { title: 'Dispatch Center', desc: 'Carrier handover & 3PL sync', to: '/fulfillment/dispatch', icon: Truck, color: 'text-amber-600' },
     { title: 'Customer Pickups', desc: 'Verify OTP & hand over parcels', to: '/fulfillment/pickup', icon: Store, color: 'text-emerald-600' },
+    { title: 'Fleetbase Fleet Hub', desc: 'Addresses, order types & live fleet', to: '/fulfillment/fleetbase', icon: Truck, color: 'text-blue-600' },
     { title: 'Delivery Reviews', desc: 'Audit photo & signature proofs', to: '/fulfillment/review', icon: ShieldCheck, color: 'text-purple-600' },
     { title: 'Live Fleet Tracking', desc: 'Active driver GPS telemetry', to: '/fulfillment/tracking', icon: Navigation, color: 'text-blue-500' },
     { title: 'Exceptions Queue', desc: 'Damaged & shortage tickets', to: '/fulfillment/exceptions', icon: ShieldAlert, color: 'text-destructive' },
@@ -73,6 +74,11 @@ function FulfillmentDashboardPage() {
           </p>
         </div>
         <div className="flex gap-2">
+          <Link to="/fulfillment/fleetbase">
+            <Button variant="outline" size="sm" className="gap-1.5 border-blue-200 text-blue-700 hover:bg-blue-50">
+              <Truck className="w-4 h-4 text-blue-600" /> Fleetbase Hub
+            </Button>
+          </Link>
           <Link to="/fulfillment/settings">
             <Button variant="outline" size="sm" className="gap-1.5">
               <Settings className="w-4 h-4" /> Settings

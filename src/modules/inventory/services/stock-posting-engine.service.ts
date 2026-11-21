@@ -574,3 +574,5 @@ export class StockPostingEngine implements IStockPostingEngine {
     return `${prefix}-${timestamp}-${rand}`;
   }
 }
+
+export const stockPostingEngine = new StockPostingEngine();

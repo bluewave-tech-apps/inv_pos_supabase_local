@@ -136,15 +136,6 @@ export class PosCheckoutService {
         },
         include: { lines: true },
       });
-              taxRate: 0,
-              lineTotal: il.lineTotal,
-              priceListId: il.priceListId,
-              priceListVersionId: il.priceListVersionId,
-            })),
-          },
-        },
-        include: { lines: true },
-      });
 
       // Link SalesInvoice -> SalesOrder (allowed by fn_prevent_posted_invoice_mutation)
       await tx.salesInvoice.update({

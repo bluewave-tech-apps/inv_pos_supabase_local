@@ -5,8 +5,8 @@
  * @module routes/fulfillment/dispatch
  */
 
-import React from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import React, { useState } from 'react';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   listShipmentsFn,
@@ -14,7 +14,10 @@ import {
   recordCourierHandoverFn,
 } from '@/modules/fulfillment/api/shipment-management.server';
 import { DispatchCenterView } from '@/modules/fulfillment/components/shipments/DispatchCenterView';
+import { FleetbaseOrderDispatchModal } from '@/modules/fulfillment/components/shipments/FleetbaseOrderDispatchModal';
 import { ShipmentRow } from '@/modules/fulfillment/components/shipments/ShipmentsTable';
+import { Button } from '@/components/ui/button';
+import { Truck } from 'lucide-react';
 import { toast } from 'sonner';
 
 export const Route = createFileRoute('/fulfillment/dispatch')({
@@ -24,6 +27,7 @@ export const Route = createFileRoute('/fulfillment/dispatch')({
 function DispatchCenterPage() {
   const queryClient = useQueryClient();
   const companyId = '1';
+  const [selectedFleetbaseShipment, setSelectedFleetbaseShipment] = useState<ShipmentRow | null>(null);
 
   const { data: shipmentsData, isLoading } = useQuery({
     queryKey: ['shipments-dispatch', companyId],
@@ -98,6 +102,21 @@ function DispatchCenterPage() {
 
   return (
     <div className="p-6 space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Dispatch Center</h1>
+          <p className="text-sm text-muted-foreground">
+            Manage handover and autonomous dispatch to Fleetbase driver fleet
+          </p>
+        </div>
+        <Link to="/fulfillment/fleetbase">
+          <Button variant="outline" className="gap-2 text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
+            <Truck className="w-4 h-4 text-blue-600" />
+            Fleetbase Fleet Hub
+          </Button>
+        </Link>
+      </div>
+
       <DispatchCenterView
         shipments={rows}
         isLoading={isLoading}
@@ -107,6 +126,16 @@ function DispatchCenterPage() {
         onDispatchShipment={async (params) => {
           await dispatchMutation.mutateAsync(params);
         }}
+        onFleetbaseDispatch={(shipment) => {
+          setSelectedFleetbaseShipment(shipment);
+        }}
+      />
+
+      <FleetbaseOrderDispatchModal
+        isOpen={!!selectedFleetbaseShipment}
+        onClose={() => setSelectedFleetbaseShipment(null)}
+        shipment={selectedFleetbaseShipment}
+        companyId={companyId}
       />
     </div>
   );
