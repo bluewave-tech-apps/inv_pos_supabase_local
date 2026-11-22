@@ -3,7 +3,7 @@
  */
 
 import { create } from 'zustand'
-import { Workbox } from 'workbox-window'
+import type { Workbox } from 'workbox-window'
 
 export const BACKGROUND_SYNC_TAG = 'invpos-offline-sync'
 
@@ -49,6 +49,7 @@ export async function registerPwaServiceWorker(
   if (wbInstance) return
 
   try {
+    const { Workbox } = await import('workbox-window')
     const wb = new Workbox('/sw.js', { scope: '/' })
     wbInstance = wb
 
