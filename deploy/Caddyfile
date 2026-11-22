@@ -1,0 +1,50 @@
+# Caddy v2 HTTPS Reverse Proxy for Inventory & POS PWA
+#
+# - For public domain: set PWA_DOMAIN=pos.yourdomain.com (automatic Let's Encrypt TLS)
+# - For on-prem LAN POS terminals: set PWA_DOMAIN=pos.local and uncomment `tls internal`
+
+{$PWA_DOMAIN:localhost} {
+	# Uncomment for on-prem LAN / self-signed internal CA:
+	# tls internal
+
+	encode zstd gzip
+
+	# Service Worker MUST NEVER be HTTP-cached
+	@sw path /sw.js
+	header @sw {
+		Cache-Control "no-cache, no-store, must-revalidate"
+		Service-Worker-Allowed "/"
+		Content-Type "application/javascript; charset=utf-8"
+	}
+
+	# Web App Manifest
+	@manifest path /manifest.webmanifest
+	header @manifest {
+		Content-Type "application/manifest+json; charset=utf-8"
+		Cache-Control "public, max-age=3600"
+	}
+
+	# Content-hashed Vite static bundles: 1-year immutable cache
+	@assets path /assets/*
+	header @assets {
+		Cache-Control "public, max-age=31536000, immutable"
+	}
+
+	# PWA icons
+	@icons path /icons/*
+	header @icons {
+		Cache-Control "public, max-age=86400"
+	}
+
+	# API & Health checks: never cached at proxy
+	@api path /api/* /_serverFn*
+	header @api {
+		Cache-Control "no-store"
+	}
+
+	reverse_proxy app:3000 {
+		header_up Host {host}
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}

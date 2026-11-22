@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b0e14" />
+    <title>Offline — Inventory &amp; POS Platform</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1.5rem;
+        background: #0b0e14;
+        color: #f1f5f9;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      }
+      .card {
+        width: 100%;
+        max-width: 460px;
+        background: #131926;
+        border: 1px solid #222d42;
+        border-radius: 14px;
+        padding: 2rem;
+        text-align: center;
+        box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.35rem 0.75rem;
+        border-radius: 999px;
+        background: rgba(251, 191, 36, 0.14);
+        border: 1px solid rgba(251, 191, 36, 0.35);
+        color: #fbbf24;
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      h1 {
+        margin: 1rem 0 0.5rem;
+        font-size: 1.4rem;
+        font-weight: 700;
+      }
+      p {
+        margin: 0 0 1.5rem;
+        color: #94a3b8;
+        font-size: 0.92rem;
+        line-height: 1.55;
+      }
+      .actions {
+        display: flex;
+        flex-direction: column;
+        gap: 0.65rem;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.7rem 1rem;
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 0.9rem;
+        text-decoration: none;
+        cursor: pointer;
+        border: 1px solid transparent;
+      }
+      .btn-primary {
+        background: #fbbf24;
+        color: #0b0e14;
+      }
+      .btn-secondary {
+        background: #1e2638;
+        color: #e2e8f0;
+        border-color: #2d3850;
+      }
+      .lang-toggle {
+        margin-top: 1.25rem;
+        background: transparent;
+        border: none;
+        color: #64748b;
+        font-size: 0.8rem;
+        cursor: pointer;
+        text-decoration: underline;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="badge" id="badge">Offline Mode</div>
+      <h1 id="title">You are currently offline</h1>
+      <p id="desc">
+        This page was not cached yet. Your queued POS checkouts and Stock Count entries remain safely stored on this device and will synchronize automatically once connection returns.
+      </p>
+      <div class="actions">
+        <button class="btn btn-primary" id="retryBtn" onclick="window.location.reload()">
+          Retry Connection
+        </button>
+        <a class="btn btn-secondary" id="posLink" href="/pos">Open POS Terminal</a>
+        <a class="btn btn-secondary" id="scLink" href="/stock-count">Open Stock Count</a>
+      </div>
+      <button class="lang-toggle" id="langToggle" onclick="toggleLang()">العربية</button>
+    </main>
+    <script>
+      const copy = {
+        en: {
+          dir: 'ltr',
+          badge: 'Offline Mode',
+          title: 'You are currently offline',
+          desc: 'This page was not cached yet. Your queued POS checkouts and Stock Count entries remain safely stored on this device and will synchronize automatically once connection returns.',
+          retry: 'Retry Connection',
+          pos: 'Open POS Terminal',
+          sc: 'Open Stock Count',
+          toggle: 'العربية',
+        },
+        ar: {
+          dir: 'rtl',
+          badge: 'وضع عدم الاتصال',
+          title: 'أنت غير متصل بالإنترنت حالياً',
+          desc: 'لم يتم تخزين هذه الصفحة مؤقتاً بعد. عمليات نقطة البيع وجرد المخزون المعلقة محفوظة بأمان على هذا الجهاز وستتم مزامنتها تلقائياً فور عودة الاتصال.',
+          retry: 'إعادة المحاولة',
+          pos: 'فتح نقطة البيع',
+          sc: 'فتح جرد المخزون',
+          toggle: 'English',
+        },
+      };
+      let currentLang = (localStorage.getItem('app_i18n_lang') || localStorage.getItem('i18nextLng') || navigator.language || 'en').startsWith('ar') ? 'ar' : 'en';
+      function render() {
+        const t = copy[currentLang];
+        document.documentElement.lang = currentLang;
+        document.documentElement.dir = t.dir;
+        document.getElementById('badge').textContent = t.badge;
+        document.getElementById('title').textContent = t.title;
+        document.getElementById('desc').textContent = t.desc;
+        document.getElementById('retryBtn').textContent = t.retry;
+        document.getElementById('posLink').textContent = t.pos;
+        document.getElementById('scLink').textContent = t.sc;
+        document.getElementById('langToggle').textContent = t.toggle;
+      }
+      function toggleLang() {
+        currentLang = currentLang === 'ar' ? 'en' : 'ar';
+        render();
+      }
+      render();
+      window.addEventListener('online', () => window.location.reload());
+    </script>
+  </body>
+</html>

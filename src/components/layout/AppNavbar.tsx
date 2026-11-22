@@ -41,6 +41,9 @@ import { useUIStore } from "@/stores/ui.store";
 import { useAuth } from "@/modules/auth/hooks/useAuth";
 import { useAuthorization } from "@/modules/rbac/hooks/useAuthorization";
 import { NotificationBell } from "@/modules/notifications/components/NotificationBell";
+import { PwaInstallButton } from "@/components/pwa/PwaInstallButton";
+import { LogoutPendingSyncDialog } from "@/components/pwa/LogoutPendingSyncDialog";
+import { getPendingOfflineCounts } from "@/lib/pwa/sync-orchestrator";
 
 interface AppNavbarProps {
   isSidebarCollapsed?: boolean;
@@ -86,6 +89,25 @@ export function AppNavbar({
   const { roles: activeRoles } = useAuthorization();
 
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [logoutWarningOpen, setLogoutWarningOpen] = useState(false);
+  const [pendingLogoutCount, setPendingLogoutCount] = useState(0);
+
+  const performLogout = async () => {
+    await logout();
+    navigate({ to: "/auth/login" });
+  };
+
+  const handleSignOutClick = async () => {
+    const scopeId =
+      employeeProfile?.companyId ?? employeeProfile?.primaryBranchId ?? null;
+    const counts = getPendingOfflineCounts(scopeId);
+    if (counts.totalPending > 0) {
+      setPendingLogoutCount(counts.totalPending);
+      setLogoutWarningOpen(true);
+      return;
+    }
+    await performLogout();
+  };
 
   // Track fullscreen state
   useEffect(() => {
@@ -513,6 +535,9 @@ export function AppNavbar({
             </DropdownMenuContent>
           </DropdownMenu>
 
+          {/* PWA Install Button (hidden when already installed) */}
+          <PwaInstallButton />
+
           {/* User Avatar Dropdown or Sign In */}
           {isAuthenticated ? (
             <DropdownMenu>
@@ -591,10 +616,7 @@ export function AppNavbar({
 
                 <DropdownMenuItem
                   destructive
-                  onClick={async () => {
-                    await logout();
-                    navigate({ to: "/auth/login" });
-                  }}
+                  onClick={handleSignOutClick}
                   className="cursor-pointer"
                 >
                   <LogOut className="mr-2 h-3.5 w-3.5" />
@@ -615,6 +637,13 @@ export function AppNavbar({
           )}
         </div>
       </header>
+
+      <LogoutPendingSyncDialog
+        open={logoutWarningOpen}
+        onOpenChange={setLogoutWarningOpen}
+        pendingCount={pendingLogoutCount}
+        onConfirmLogout={performLogout}
+      />
     </TooltipProvider>
   );
 }

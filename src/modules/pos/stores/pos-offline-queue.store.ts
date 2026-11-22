@@ -7,12 +7,15 @@
  */
 
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import { createIdbZustandStorage } from '@/lib/pwa/idb'
+import { requestBackgroundSync } from '@/lib/pwa/register-sw'
 import type { PosJsonObject } from '../types/pos.types'
 
 export interface LocalQueuedOfflineOperation {
   localOperationId: string
   idempotencyKey: string
+  companyId?: string | null
   posTerminalId: string
   posDeviceId?: string | null
   operationType: 'CHECKOUT' | 'CASH_MOVEMENT'
@@ -65,7 +68,7 @@ export const usePosOfflineQueueStore = create<PosOfflineQueueState>()(
       setLastSyncResult: (timestamp, error = null) =>
         set({ lastSyncedAt: timestamp, lastSyncError: error }),
 
-      enqueueOperation: (op) =>
+      enqueueOperation: (op) => {
         set((state) => {
           const exists = state.operations.some(
             (item) =>
@@ -85,7 +88,9 @@ export const usePosOfflineQueueStore = create<PosOfflineQueueState>()(
               },
             ],
           }
-        }),
+        })
+        void requestBackgroundSync()
+      },
 
       markOperationResult: (localOperationId, update) =>
         set((state) => ({
@@ -111,6 +116,9 @@ export const usePosOfflineQueueStore = create<PosOfflineQueueState>()(
     }),
     {
       name: 'pos_offline_operations_queue_v1',
+      storage: createJSONStorage(() =>
+        createIdbZustandStorage('pos_offline_queue', 'pos_offline_operations_queue_v1')
+      ),
     }
   )
 )

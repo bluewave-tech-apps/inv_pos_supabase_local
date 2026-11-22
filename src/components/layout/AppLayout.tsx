@@ -6,6 +6,7 @@ import { Radio, Database, Layers } from "lucide-react";
 import { AppSidebar } from "./AppSidebar";
 import { AppNavbar } from "./AppNavbar";
 import { CommandSearchDialog } from "./CommandSearchDialog";
+import { PwaStatusBar } from "@/components/pwa/PwaStatusBar";
 import { FirstLoginPasswordDialog } from "@/modules/employees/components/FirstLoginPasswordDialog";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { useUIStore } from "@/stores/ui.store";
@@ -65,6 +66,7 @@ export function AppLayout() {
         <div className="border-b border-slate-200 dark:border-[#1e2638] bg-white/90 dark:bg-[#0b0e14]/90 px-4 py-1 text-[11px] text-slate-500 dark:text-slate-400 transition-colors">
           <div className="mx-auto flex w-full items-center justify-between">
             <div className="flex items-center gap-3 sm:gap-4 font-mono text-[10px] sm:text-[11px]">
+              <PwaStatusBar />
               <span className="hidden md:flex items-center gap-1 text-slate-600 dark:text-slate-400">
                 <Layers className="h-3 w-3 text-purple-500 dark:text-purple-400" />
                 <span>{t("app.eventOutbox")}</span>

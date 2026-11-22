@@ -1,0 +1,39 @@
+{
+  "status": {
+    "online": "Online",
+    "offline": "Offline Mode",
+    "reconnecting": "Reconnecting...",
+    "syncing": "Syncing...",
+    "authRequired": "Sign in to sync"
+  },
+  "popover": {
+    "title": "PWA Sync & Offline Status",
+    "posPending": "Pending POS Operations",
+    "stockCountPending": "Pending Stock Counts",
+    "conflicts": "POS Sync Conflicts",
+    "lastSync": "Last synced",
+    "syncNow": "Sync Now",
+    "openQueue": "Open Queue"
+  },
+  "update": {
+    "title": "New version available",
+    "description": "Reload when ready to apply the latest updates.",
+    "action": "Update now",
+    "updating": "Updating...",
+    "dismiss": "Dismiss"
+  },
+  "install": {
+    "button": "Install App",
+    "iosTitle": "Install InvPOS on iOS",
+    "iosDescription": "Install this app on your home screen for full-screen POS and offline support.",
+    "iosStep1": "Tap the Share button in Safari",
+    "iosStep2": "Scroll down and tap \"Add to Home Screen\"",
+    "iosStep3": "Tap \"Add\" in the top-right corner"
+  },
+  "logoutWarning": {
+    "title": "Unsynced Offline Operations",
+    "description": "You have {{count}} unsynced POS or Stock Count operation(s). Signing out will immediately clear cached catalogs and query data, while keeping your unsynced queue safely stored on this device for this terminal.",
+    "syncAndLogout": "Sync Now & Sign Out",
+    "logoutKeepQueue": "Sign Out & Keep Queue"
+  }
+}

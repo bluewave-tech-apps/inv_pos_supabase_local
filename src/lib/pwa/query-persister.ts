@@ -1,0 +1,46 @@
+/**
+ * TanStack Query IndexedDB Persister
+ * Persists read-only query snapshots to IndexedDB (`query_cache` store)
+ * while excluding sensitive auth/session queries.
+ */
+
+import type { PersistedClient, Persister } from '@tanstack/react-query-persist-client'
+import { idbDelete, idbGet, idbSet } from './idb'
+
+export const QUERY_CACHE_KEY = 'tanstack_query_client_v1'
+export const QUERY_CACHE_BUSTER = 'invpos-pwa-v1'
+export const QUERY_CACHE_MAX_AGE_MS = 1000 * 60 * 60 * 24 // 24 hours
+
+const EXCLUDED_QUERY_PREFIXES = ['auth', 'session', 'current-user', 'login', 'password']
+
+export function shouldPersistQueryKey(queryKey: readonly unknown[]): boolean {
+  const first = String(queryKey[0] ?? '').toLowerCase()
+  return !EXCLUDED_QUERY_PREFIXES.some((prefix) => first.includes(prefix))
+}
+
+export function createIdbQueryPersister(): Persister {
+  return {
+    persistClient: async (client: PersistedClient) => {
+      try {
+        await idbSet('query_cache', QUERY_CACHE_KEY, client)
+      } catch (err) {
+        console.warn('[pwa/query-persister] Failed to persist query cache:', err)
+      }
+    },
+    restoreClient: async () => {
+      try {
+        return await idbGet<PersistedClient>('query_cache', QUERY_CACHE_KEY)
+      } catch (err) {
+        console.warn('[pwa/query-persister] Failed to restore query cache:', err)
+        return undefined
+      }
+    },
+    removeClient: async () => {
+      try {
+        await idbDelete('query_cache', QUERY_CACHE_KEY)
+      } catch (err) {
+        console.warn('[pwa/query-persister] Failed to clear query cache:', err)
+      }
+    },
+  }
+}

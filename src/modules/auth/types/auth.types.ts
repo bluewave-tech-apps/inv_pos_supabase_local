@@ -34,6 +34,7 @@ export interface AcceptInvitationRequest {
 
 export interface AuthEmployeeProfile {
   id: string
+  companyId?: string | null
   employeeNumber: string
   firstName: string
   lastName: string

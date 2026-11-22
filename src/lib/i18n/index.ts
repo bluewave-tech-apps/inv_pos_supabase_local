@@ -58,6 +58,8 @@ import enUnits from '@/locales/en/units.json'
 import arUnits from '@/locales/ar/units.json'
 import enWarehouse from '@/locales/en/warehouse.json'
 import arWarehouse from '@/locales/ar/warehouse.json'
+import enPwa from '@/locales/en/pwa.json'
+import arPwa from '@/locales/ar/pwa.json'
 
 const resources = {
   en: {
@@ -122,6 +124,7 @@ const resources = {
     transfers: enTransfers,
     units: enUnits,
     warehouse: enWarehouse,
+    pwa: enPwa,
   },
   ar: {
     translation: {
@@ -185,6 +188,7 @@ const resources = {
     transfers: arTransfers,
     units: arUnits,
     warehouse: arWarehouse,
+    pwa: arPwa,
   },
 }
 

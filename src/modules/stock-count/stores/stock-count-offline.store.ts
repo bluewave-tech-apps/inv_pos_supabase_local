@@ -5,13 +5,18 @@
  */
 
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { createIdbZustandStorage } from '@/lib/pwa/idb';
+import { requestBackgroundSync } from '@/lib/pwa/register-sw';
 import type { SubmitCountEntryInput } from '../schemas/count-entry.schema';
 
 export interface QueuedCountEntry extends SubmitCountEntryInput {
   queueId: string;
   queuedAt: string;
   counterEmployeeId: string;
+  companyId?: string | null;
+  status?: 'QUEUED' | 'SYNCING' | 'SYNCED' | 'FAILED';
+  lastError?: string | null;
 }
 
 interface StockCountOfflineState {
@@ -21,7 +26,12 @@ interface StockCountOfflineState {
   lastSyncError: string | null;
 
   // Actions
-  enqueueEntry: (entry: SubmitCountEntryInput, counterEmployeeId: string) => void;
+  enqueueEntry: (
+    entry: SubmitCountEntryInput,
+    counterEmployeeId: string,
+    companyId?: string | null
+  ) => void;
+  markEntryFailed: (queueId: string, error: string) => void;
   removeQueuedEntry: (queueId: string) => void;
   clearQueue: () => void;
   setSyncing: (syncing: boolean) => void;
@@ -31,13 +41,13 @@ interface StockCountOfflineState {
 
 export const useStockCountOfflineStore = create<StockCountOfflineState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       queuedEntries: [],
       isSyncing: false,
       lastSyncAt: null,
       lastSyncError: null,
 
-      enqueueEntry: (entry, counterEmployeeId) =>
+      enqueueEntry: (entry, counterEmployeeId, companyId = null) => {
         set((state) => ({
           queuedEntries: [
             ...state.queuedEntries,
@@ -46,8 +56,20 @@ export const useStockCountOfflineStore = create<StockCountOfflineState>()(
               queueId: `queue_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
               queuedAt: new Date().toISOString(),
               counterEmployeeId,
+              companyId,
+              status: 'QUEUED',
+              lastError: null,
             },
           ],
+        }));
+        void requestBackgroundSync();
+      },
+
+      markEntryFailed: (queueId, error) =>
+        set((state) => ({
+          queuedEntries: state.queuedEntries.map((e) =>
+            e.queueId === queueId ? { ...e, status: 'FAILED', lastError: error } : e
+          ),
         })),
 
       removeQueuedEntry: (queueId) =>
@@ -74,6 +96,9 @@ export const useStockCountOfflineStore = create<StockCountOfflineState>()(
     }),
     {
       name: 'stock-count-offline-cache',
+      storage: createJSONStorage(() =>
+        createIdbZustandStorage('stock_count_offline_queue', 'stock-count-offline-cache')
+      ),
     }
   )
 );

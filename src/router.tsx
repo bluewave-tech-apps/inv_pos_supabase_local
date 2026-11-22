@@ -8,7 +8,20 @@ export function getRouter() {
     defaultOptions: {
       queries: {
         staleTime: 1000 * 60 * 5, // 5 minutes
+        gcTime: 1000 * 60 * 60 * 24, // 24 hours for IndexedDB persistence
+        networkMode: 'offlineFirst',
         refetchOnWindowFocus: false,
+        retry: (failureCount, error) => {
+          if (typeof navigator !== 'undefined' && !navigator.onLine) return false
+          const msg = error instanceof Error ? error.message.toLowerCase() : ''
+          if (msg.includes('401') || msg.includes('403') || msg.includes('404')) {
+            return false
+          }
+          return failureCount < 2
+        },
+      },
+      mutations: {
+        networkMode: 'offlineFirst',
       },
     },
   })

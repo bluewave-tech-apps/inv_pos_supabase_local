@@ -8,6 +8,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { safeJSONStorage } from '@/lib/storage/safeStorage'
+import { purgeReadCachesOnLogout } from '@/lib/pwa/idb'
 import { supabase } from '@/lib/supabase/client'
 import {
   loginServerFn,
@@ -124,6 +125,22 @@ export function useAuth() {
         }
 
         if (session?.user) {
+          // If offline, preserve hydrated session so PWA reload works seamlessly
+          if (typeof navigator !== 'undefined' && !navigator.onLine) {
+            const hydrated = useAuthStore.getState()
+            if (isMounted) {
+              setSession(
+                hydrated.user ?? {
+                  id: session.user.id,
+                  email: session.user.email || '',
+                  emailConfirmedAt: session.user.email_confirmed_at,
+                },
+                hydrated.employeeProfile
+              )
+            }
+            return
+          }
+
           // Fetch linked employee profile from server with session token fallback
           const current = await getCurrentSessionServerFn({
             data: { accessToken: session.access_token },
@@ -146,6 +163,17 @@ export function useAuth() {
           if (isMounted) clearSession()
         }
       } catch (err) {
+        const isOfflineError =
+          (typeof navigator !== 'undefined' && !navigator.onLine) ||
+          (err instanceof TypeError && err.message.toLowerCase().includes('fetch'))
+        const hydrated = useAuthStore.getState()
+        if (isOfflineError && hydrated.isAuthenticated && hydrated.user) {
+          console.warn('[useAuth] Offline boot — preserving hydrated session until reconnect.')
+          if (isMounted) {
+            setLoading(false)
+          }
+          return
+        }
         console.error('[useAuth] Initialization failed:', err)
         if (isMounted) clearSession()
       }
@@ -227,6 +255,12 @@ export function useAuth() {
       await supabase.auth.signOut()
     } catch (err) {
       console.warn('[useAuth] Supabase signOut warning:', err)
+    }
+    try {
+      // Multi-tenant security: wipe read caches immediately while keeping scoped unsynced offline queues
+      await purgeReadCachesOnLogout()
+    } catch (err) {
+      console.warn('[useAuth] PWA read cache purge warning:', err)
     }
     clearSession()
     return { success: true }

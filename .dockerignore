@@ -1,0 +1,11 @@
+node_modules
+dist
+.git
+.env
+.env.local
+backups
+inventory/volumes
+.playwright-mcp
+*.log
+vite_out.txt
+vite_err.txt
