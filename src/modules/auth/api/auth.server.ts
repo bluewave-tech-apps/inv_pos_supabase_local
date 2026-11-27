@@ -16,6 +16,7 @@ import { prisma } from '@/lib/db/prisma'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { getSupabaseAdmin } from '@/lib/supabase/admin'
 import { logSecurityEvent } from '@/modules/rbac/services/audit.server'
+import { buildEmployeeLookupWhere } from '../utils/employee-lookup'
 import type { AuthSessionResponse, AuthEmployeeProfile } from '../types/auth.types'
 
 /**
@@ -50,99 +51,105 @@ export const loginServerFn = createServerFn({ method: 'POST' })
 
     const authUser = authData.user
 
-    // 2. Lookup linked Employee profile
-    const employee = await prisma.employee.findFirst({
-      where: {
-        OR: [
-          { authUserId: authUser.id },
-          { email: authUser.email },
-        ],
-      },
-      include: {
-        department: { select: { id: true, name: true } },
-        primaryBranch: { select: { id: true, name: true } },
-      },
-    })
-
-    // If employee exists by email but isn't linked to this authUserId yet, link them!
-    if (employee && !employee.authUserId) {
-      await prisma.employee.update({
-        where: { id: employee.id },
-        data: {
-          authUserId: authUser.id,
-          status: employee.status === 'INVITED' || employee.status === 'DRAFT' ? 'ACTIVE' : employee.status,
-          joinedAt: new Date(),
+    try {
+      // 2. Lookup linked Employee profile
+      const employee = await prisma.employee.findFirst({
+        where: buildEmployeeLookupWhere(authUser.id, authUser.email),
+        include: {
+          department: { select: { id: true, name: true } },
+          primaryBranch: { select: { id: true, name: true } },
         },
       })
-    }
 
-    // 3. Status checks
-    if (employee) {
-      if (employee.status === 'DEACTIVATED' || employee.status === 'SUSPENDED' || employee.status === 'BLOCKED') {
-        await logSecurityEvent({
-          actorAuthId: authUser.id,
-          actorEmployeeId: employee.id,
-          eventType: 'AUTH_LOGIN_FAILED',
-          targetEntityType: 'AUTH',
-          targetEntityId: authUser.id,
-          reason: `Account status is ${employee.status}`,
+      // If employee exists by email but isn't linked to this authUserId yet, link them!
+      if (employee && !employee.authUserId) {
+        await prisma.employee.update({
+          where: { id: employee.id },
+          data: {
+            authUserId: authUser.id,
+            status: employee.status === 'INVITED' || employee.status === 'DRAFT' ? 'ACTIVE' : employee.status,
+            joinedAt: new Date(),
+          },
         })
+      }
 
-        return {
-          success: false,
-          message: `Your account has been ${employee.status.toLowerCase()}. Please contact your system administrator.`,
-          session: null,
-          employeeProfile: null,
+      // 3. Status checks
+      if (employee) {
+        if (employee.status === 'DEACTIVATED' || employee.status === 'SUSPENDED' || employee.status === 'BLOCKED') {
+          await logSecurityEvent({
+            actorAuthId: authUser.id,
+            actorEmployeeId: employee.id,
+            eventType: 'AUTH_LOGIN_FAILED',
+            targetEntityType: 'AUTH',
+            targetEntityId: authUser.id,
+            reason: `Account status is ${employee.status}`,
+          })
+
+          return {
+            success: false,
+            message: `Your account has been ${employee.status.toLowerCase()}. Please contact your system administrator.`,
+            session: null,
+            employeeProfile: null,
+          }
         }
       }
-    }
 
-    // 4. Construct employee profile response
-    let employeeProfile: AuthEmployeeProfile | null = null
-    if (employee) {
-      employeeProfile = {
-        id: employee.id.toString(),
-        employeeNumber: employee.employeeNumber,
-        firstName: employee.firstName,
-        lastName: employee.lastName,
-        fullName: `${employee.firstName} ${employee.lastName}`,
-        email: employee.email,
-        jobTitle: employee.jobTitle,
-        departmentId: employee.departmentId ? employee.departmentId.toString() : null,
-        departmentName: employee.department?.name || null,
-        primaryBranchId: employee.primaryBranchId.toString(),
-        primaryBranchName: employee.primaryBranch?.name || null,
-        status: employee.status as any,
-        isPasswordChanged: employee.isPasswordChanged ?? false,
+      // 4. Construct employee profile response
+      let employeeProfile: AuthEmployeeProfile | null = null
+      if (employee) {
+        employeeProfile = {
+          id: employee.id.toString(),
+          employeeNumber: employee.employeeNumber,
+          firstName: employee.firstName,
+          lastName: employee.lastName,
+          fullName: `${employee.firstName} ${employee.lastName}`,
+          email: employee.email,
+          jobTitle: employee.jobTitle,
+          departmentId: employee.departmentId ? employee.departmentId.toString() : null,
+          departmentName: employee.department?.name || null,
+          primaryBranchId: employee.primaryBranchId.toString(),
+          primaryBranchName: employee.primaryBranch?.name || null,
+          status: employee.status as any,
+          isPasswordChanged: employee.isPasswordChanged ?? false,
+        }
       }
-    }
 
-    // 5. Audit log successful sign in
-    await logSecurityEvent({
-      actorAuthId: authUser.id,
-      actorEmployeeId: employee?.id || null,
-      eventType: 'AUTH_LOGIN_SUCCESS',
-      targetEntityType: 'AUTH',
-      targetEntityId: authUser.id,
-      reason: 'User logged in successfully',
-    })
+      // 5. Audit log successful sign in
+      await logSecurityEvent({
+        actorAuthId: authUser.id,
+        actorEmployeeId: employee?.id || null,
+        eventType: 'AUTH_LOGIN_SUCCESS',
+        targetEntityType: 'AUTH',
+        targetEntityId: authUser.id,
+        reason: 'User logged in successfully',
+      })
 
-    return {
-      success: true,
-      message: 'Sign in successful',
-      session: authData.session
-        ? {
-            accessToken: authData.session.access_token,
-            refreshToken: authData.session.refresh_token,
-            expiresAt: authData.session.expires_at || Math.floor(Date.now() / 1000) + 3600,
-            user: {
-              id: authUser.id,
-              email: authUser.email || '',
-              emailConfirmedAt: authUser.email_confirmed_at || null,
-            },
-          }
-        : null,
-      employeeProfile,
+      return {
+        success: true,
+        message: 'Sign in successful',
+        session: authData.session
+          ? {
+              accessToken: authData.session.access_token,
+              refreshToken: authData.session.refresh_token,
+              expiresAt: authData.session.expires_at || Math.floor(Date.now() / 1000) + 3600,
+              user: {
+                id: authUser.id,
+                email: authUser.email || '',
+                emailConfirmedAt: authUser.email_confirmed_at || null,
+              },
+            }
+          : null,
+        employeeProfile,
+      }
+    } catch (err: unknown) {
+      console.error('[loginServerFn] Database error while resolving employee profile:', err)
+      return {
+        success: false,
+        message:
+          'Unable to complete sign in due to a database connection error. Please try again or contact your administrator.',
+        session: null,
+        employeeProfile: null,
+      }
     }
   })
 
@@ -306,12 +313,7 @@ export const getCurrentSessionServerFn = createServerFn({ method: 'GET' })
     }
 
     const employee = await prisma.employee.findFirst({
-      where: {
-        OR: [
-          { authUserId: user.id },
-          { email: user.email },
-        ],
-      },
+      where: buildEmployeeLookupWhere(user.id, user.email),
       include: {
         department: { select: { id: true, name: true } },
         primaryBranch: { select: { id: true, name: true } },
@@ -399,12 +401,7 @@ export const completeFirstLoginPasswordChangeServerFn = createServerFn({ method:
       }
 
       const employee = await prisma.employee.findFirst({
-        where: {
-          OR: [
-            { authUserId: user.id },
-            { email: user.email },
-          ],
-        },
+        where: buildEmployeeLookupWhere(user.id, user.email),
       })
 
       if (employee) {

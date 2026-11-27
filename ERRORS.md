@@ -116,3 +116,29 @@
 - **Status**: Fixed
 
 ---
+
+## [2026-11-28 00:42] - Prisma `employee.findFirst()` `ECONNREFUSED` on Port `6433` in `auth.server.ts`
+
+- **Type**: Configuration & Runtime
+- **Severity**: Critical
+- **File**: `.env:9`, `src/modules/auth/api/auth.server.ts:54`, `src/lib/db/prisma.ts:52`
+- **Agent**: @software-engineer
+- **Root Cause**:
+  1. `.env` configured `DATABASE_URL` with port `6433` (`localhost:6433`), where no database or pooler service was listening (`ECONNREFUSED`). The local Supabase Docker stack exposes `supabase-inventory-db` directly on `localhost:5433` and `supabase-inventory-pooler` (Supavisor) on `localhost:6544` / `5443`.
+  2. `auth.server.ts` constructed `{ OR: [{ authUserId }, { email }] }` inline across three server functions without guarding against undefined/blank emails, and `loginServerFn` allowed raw Prisma errors to propagate unhandled to the client.
+- **Error Message**:
+  ```
+  PrismaClientKnownRequestError:
+  Invalid `prisma.employee.findFirst()` invocation in
+  src/modules/auth/api/auth.server.ts:54:44
+  code: 'ECONNREFUSED'
+  ```
+- **Fix Applied**:
+  1. Updated [.env](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/.env) and [.env.example](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/.env.example) `DATABASE_URL` to use `localhost:5433/inventory`.
+  2. Attached a `pool.on('error', ...)` listener once on `pg.Pool` creation in [src/lib/db/prisma.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/lib/db/prisma.ts).
+  3. Extracted `buildEmployeeLookupWhere` into [src/modules/auth/utils/employee-lookup.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/modules/auth/utils/employee-lookup.ts) (keeping `auth.server.ts` strictly `createServerFn`-only), applied it to all three employee lookups, and wrapped `loginServerFn`'s employee lookup/linking flow in a safe `try/catch`.
+  4. Added unit and live connectivity tests in [src/test/auth-rbac/auth-employee-lookup.test.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/test/auth-rbac/auth-employee-lookup.test.ts).
+- **Prevention**: Keep `.env` and `.env.example` ports synchronized with `inventory/.env` (`POSTGRES_HOST_PORT=5433`), avoid unguarded `OR` clauses with optional fields in Prisma queries, and catch database errors in `createServerFn` auth boundaries.
+- **Status**: Fixed
+
+---
