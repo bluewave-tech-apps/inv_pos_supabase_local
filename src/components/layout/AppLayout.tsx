@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Outlet } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslation } from "react-i18next";
@@ -29,6 +29,17 @@ export function AppLayout() {
     toggleMobileSidebar,
     setCommandSearchOpen,
   } = useUIStore();
+
+  const [utcTime, setUtcTime] = useState<string>("--:--:--");
+
+  useEffect(() => {
+    const updateClock = () => {
+      setUtcTime(new Date().toISOString().substring(11, 19));
+    };
+    updateClock();
+    const intervalId = window.setInterval(updateClock, 1000);
+    return () => window.clearInterval(intervalId);
+  }, []);
 
   return (
     <div className="flex min-h-screen w-full bg-slate-50 text-slate-900 dark:bg-[#0b0e14] dark:text-slate-100 font-sans antialiased selection:bg-amber-400 selection:text-slate-950 transition-colors duration-200">
@@ -73,7 +84,7 @@ export function AppLayout() {
               </span>
             </div>
             <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
-              UTC {new Date().toISOString().substring(11, 19)}
+              UTC {utcTime}
             </div>
           </div>
         </div>

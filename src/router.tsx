@@ -1,5 +1,6 @@
 import { createRouter } from '@tanstack/react-router'
 import { QueryClient } from '@tanstack/react-query'
+import { isBrowserOffline } from '@/lib/pwa/connectivity'
 import { routeTree } from './routeTree.gen'
 import { NotFoundPage } from './components/common/NotFoundPage'
 
@@ -12,7 +13,7 @@ export function getRouter() {
         networkMode: 'offlineFirst',
         refetchOnWindowFocus: false,
         retry: (failureCount, error) => {
-          if (typeof navigator !== 'undefined' && !navigator.onLine) return false
+          if (isBrowserOffline()) return false
           const msg = error instanceof Error ? error.message.toLowerCase() : ''
           if (msg.includes('401') || msg.includes('403') || msg.includes('404')) {
             return false

@@ -11,6 +11,8 @@ export interface PublicRuntimeConfig {
   supabaseKey: string
 }
 
+export const RUNTIME_CONFIG_ELEMENT_ID = '__app_config__'
+
 declare global {
   interface Window {
     __APP_CONFIG__?: PublicRuntimeConfig
@@ -29,7 +31,34 @@ export function readBrowserRuntimeConfig(): PublicRuntimeConfig | undefined {
   if (typeof window === 'undefined') {
     return undefined
   }
-  return window.__APP_CONFIG__
+  if (window.__APP_CONFIG__) {
+    return window.__APP_CONFIG__
+  }
+  if (typeof document === 'undefined') {
+    return undefined
+  }
+  const el = document.getElementById(RUNTIME_CONFIG_ELEMENT_ID)
+  if (!el?.textContent) {
+    return undefined
+  }
+  try {
+    const parsed = JSON.parse(el.textContent) as Partial<PublicRuntimeConfig>
+    if (
+      parsed &&
+      typeof parsed.supabaseUrl === 'string' &&
+      typeof parsed.supabaseKey === 'string'
+    ) {
+      const config: PublicRuntimeConfig = {
+        supabaseUrl: parsed.supabaseUrl,
+        supabaseKey: parsed.supabaseKey,
+      }
+      window.__APP_CONFIG__ = config
+      return config
+    }
+  } catch {
+    // Ignore malformed runtime config script content
+  }
+  return undefined
 }
 
 export function serializeRuntimeConfig(config: PublicRuntimeConfig): string {

@@ -8,6 +8,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { safeJSONStorage } from '@/lib/storage/safeStorage'
+import { isBrowserOffline } from '@/lib/pwa/connectivity'
 import { purgeReadCachesOnLogout } from '@/lib/pwa/idb'
 import { supabase } from '@/lib/supabase/client'
 import {
@@ -126,7 +127,7 @@ export function useAuth() {
 
         if (session?.user) {
           // If offline, preserve hydrated session so PWA reload works seamlessly
-          if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          if (isBrowserOffline()) {
             const hydrated = useAuthStore.getState()
             if (isMounted) {
               setSession(
@@ -164,7 +165,7 @@ export function useAuth() {
         }
       } catch (err) {
         const isOfflineError =
-          (typeof navigator !== 'undefined' && !navigator.onLine) ||
+          isBrowserOffline() ||
           (err instanceof TypeError && err.message.toLowerCase().includes('fetch'))
         const hydrated = useAuthStore.getState()
         if (isOfflineError && hydrated.isAuthenticated && hydrated.user) {
