@@ -1,11 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { supabase } from '@/lib/supabase/client'
 import {
   loginServerFn,
-  registerServerFn,
   forgotPasswordServerFn,
   getCurrentSessionServerFn,
 } from '../api/auth.server'
-import { LoginInput, RegisterInput, ForgotPasswordInput } from '../schemas/auth.schema'
+import { LoginInput, ForgotPasswordInput } from '../schemas/auth.schema'
 
 export const AUTH_KEYS = {
   all: ['auth'] as const,
@@ -15,7 +15,19 @@ export const AUTH_KEYS = {
 export function useSessionQuery() {
   return useQuery({
     queryKey: AUTH_KEYS.session(),
-    queryFn: async () => getCurrentSessionServerFn(),
+    queryFn: async () => {
+      if (typeof window !== 'undefined') {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession()
+        if (session?.access_token) {
+          return getCurrentSessionServerFn({
+            headers: { Authorization: `Bearer ${session.access_token}` },
+          })
+        }
+      }
+      return getCurrentSessionServerFn()
+    },
     staleTime: 1000 * 60 * 5,
   })
 }
@@ -29,14 +41,6 @@ export function useLoginMutation() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: AUTH_KEYS.session() })
-    },
-  })
-}
-
-export function useRegisterMutation() {
-  return useMutation({
-    mutationFn: async (payload: RegisterInput) => {
-      return registerServerFn({ data: payload })
     },
   })
 }
