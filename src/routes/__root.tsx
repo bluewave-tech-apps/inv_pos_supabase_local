@@ -4,6 +4,7 @@ import {
   HeadContent,
   Scripts,
 } from '@tanstack/react-router'
+import { createServerFn } from '@tanstack/react-start'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { AppLayout } from '@/components/layout/AppLayout'
@@ -15,14 +16,26 @@ import {
   QUERY_CACHE_MAX_AGE_MS,
   shouldPersistQueryKey,
 } from '@/lib/pwa/query-persister'
+import {
+  getServerPublicRuntimeConfig,
+  readBrowserRuntimeConfig,
+  serializeRuntimeConfig,
+} from '@/lib/runtime-config'
 import { useUIStore } from '@/stores/ui.store'
 import { useLanguage } from '@/lib/i18n/useLanguage'
 import '@/lib/i18n'
 import '@/styles/globals.css'
 
+const getPublicRuntimeConfig = createServerFn({ method: 'GET' }).handler(
+  async () => getServerPublicRuntimeConfig(),
+)
+
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient
 }>()({
+  loader: async () => await getPublicRuntimeConfig(),
+  staleTime: Infinity,
+  shouldReload: false,
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
@@ -67,6 +80,12 @@ export const Route = createRootRouteWithContext<{
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext()
+  const loaderConfig = Route.useLoaderData()
+  const runtimeConfig = loaderConfig ??
+    readBrowserRuntimeConfig() ?? {
+      supabaseUrl: '',
+      supabaseKey: '',
+    }
   const initializeTheme = useUIStore((state) => state.initializeTheme)
   const resolvedTheme = useUIStore((state) => state.resolvedTheme)
   const { language, isRtl } = useLanguage()
@@ -90,6 +109,12 @@ function RootComponent() {
     >
       <head>
         <HeadContent />
+        <script
+          id="__app_config__"
+          dangerouslySetInnerHTML={{
+            __html: `window.__APP_CONFIG__=${serializeRuntimeConfig(runtimeConfig)};`,
+          }}
+        />
       </head>
       <body className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#0b0e14] dark:text-slate-100 font-sans antialiased selection:bg-amber-400 selection:text-slate-950 transition-colors duration-200">
         <PwaRuntimeProvider>

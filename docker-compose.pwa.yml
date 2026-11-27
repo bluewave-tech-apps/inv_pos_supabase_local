@@ -13,13 +13,18 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: production
+      HOST: 0.0.0.0
       PORT: 3000
+      APP_URL: ${APP_URL:-https://${PWA_DOMAIN:-localhost}}
       DATABASE_URL: ${DATABASE_URL}
-      DIRECT_URL: ${DIRECT_URL}
+      DIRECT_URL: ${DIRECT_URL:-}
+      PG_SSL: ${PG_SSL:-}
       VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-http://host.docker.internal:8001}
       VITE_SUPABASE_KEY: ${VITE_SUPABASE_KEY}
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
       INTEGRATION_ENCRYPTION_KEY: ${INTEGRATION_ENCRYPTION_KEY}
+      BANKING_ENCRYPTION_KEY: ${BANKING_ENCRYPTION_KEY:-}
+      RUN_MIGRATIONS: ${RUN_MIGRATIONS:-false}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     expose:

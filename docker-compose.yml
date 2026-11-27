@@ -1,0 +1,57 @@
+# Coolify Production Docker Compose Stack
+# Connects to an external Supabase / PostgreSQL instance (Coolify Supabase service or Supabase Cloud).
+# Coolify's built-in Traefik/Caddy proxy handles TLS termination and routes public traffic to port 3000.
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
+        VITE_SUPABASE_KEY: ${VITE_SUPABASE_KEY:-}
+    restart: unless-stopped
+    stop_grace_period: 20s
+    security_opt:
+      - no-new-privileges:true
+    expose:
+      - "3000"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: ${PORT:-3000}
+      APP_URL: ${APP_URL}
+      DATABASE_URL: ${DATABASE_URL}
+      DIRECT_URL: ${DIRECT_URL:-}
+      PG_SSL: ${PG_SSL:-}
+      PG_SSL_REJECT_UNAUTHORIZED: ${PG_SSL_REJECT_UNAUTHORIZED:-true}
+      PG_POOL_MAX: ${PG_POOL_MAX:-10}
+      VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
+      VITE_SUPABASE_KEY: ${VITE_SUPABASE_KEY}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+      INTEGRATION_ENCRYPTION_KEY: ${INTEGRATION_ENCRYPTION_KEY}
+      INTEGRATION_ENCRYPTION_KEY_VERSION: ${INTEGRATION_ENCRYPTION_KEY_VERSION:-1}
+      BANKING_ENCRYPTION_KEY: ${BANKING_ENCRYPTION_KEY:-}
+      RUN_MIGRATIONS: ${RUN_MIGRATIONS:-false}
+      CSP_EXTRA_CONNECT_SRC: ${CSP_EXTRA_CONNECT_SRC:-}
+      FLEETBASE_HOST: ${FLEETBASE_HOST:-}
+      FLEETBASE_KEY: ${FLEETBASE_KEY:-}
+      FLEETBASE_WEBHOOK_SECRET: ${FLEETBASE_WEBHOOK_SECRET:-}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# Optional: Uncomment if self-hosted Supabase runs on the same Coolify server
+# and you want container-to-container connectivity over Coolify's shared network.
+# networks:
+#   default:
+#     name: coolify
+#     external: true

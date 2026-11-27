@@ -46,7 +46,10 @@ function getEnv(): SupabaseEnv {
       : undefined
 
   const raw = {
-    VITE_SUPABASE_URL: metaEnv?.VITE_SUPABASE_URL || process.env.VITE_SUPABASE_URL,
+    VITE_SUPABASE_URL:
+      metaEnv?.VITE_SUPABASE_URL ||
+      process.env.VITE_SUPABASE_URL ||
+      process.env.SUPABASE_URL,
     VITE_SUPABASE_KEY: metaEnv?.VITE_SUPABASE_KEY || process.env.VITE_SUPABASE_KEY,
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
   }
@@ -69,7 +72,9 @@ export function getSupabaseConfig(): SupabaseEnv {
 
 // Convenience re-exports for common access patterns
 export const SUPABASE_URL =
-  process.env.VITE_SUPABASE_URL || 'http://localhost:8001'
+  process.env.VITE_SUPABASE_URL ||
+  process.env.SUPABASE_URL ||
+  'http://localhost:8001'
 export const SUPABASE_ANON_KEY =
   process.env.VITE_SUPABASE_KEY || ''
 export const SUPABASE_SERVICE_ROLE_KEY =

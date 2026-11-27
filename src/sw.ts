@@ -29,6 +29,7 @@ registerRoute(
 registerRoute(
   ({ url }) =>
     url.pathname.startsWith('/api/health') ||
+    url.pathname.startsWith('/api/ready') ||
     url.pathname.startsWith('/api/auth') ||
     url.pathname.startsWith('/_serverFn') ||
     url.pathname.includes('/auth/v1/') ||

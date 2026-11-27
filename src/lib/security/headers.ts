@@ -1,6 +1,72 @@
 /**
  * Security headers configuration for TanStack Start SSR & API responses
  */
+
+function addOriginWithWebsocket(origins: Set<string>, rawUrl: string | undefined): void {
+  if (!rawUrl) return
+  const trimmed = rawUrl.trim()
+  if (!trimmed) return
+
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      origins.add(parsed.origin)
+      const wsProtocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:'
+      origins.add(`${wsProtocol}//${parsed.host}`)
+    } else if (parsed.protocol === 'ws:' || parsed.protocol === 'wss:') {
+      origins.add(parsed.origin)
+    }
+  } catch {
+    // Allow literal CSP tokens like 'self' or wildcard host patterns if valid non-whitespace
+    if (!/\s/.test(trimmed)) {
+      origins.add(trimmed)
+    }
+  }
+}
+
+export function resolveConnectSrcOrigins(
+  env: Record<string, string | undefined> = typeof process !== 'undefined'
+    ? process.env
+    : {},
+): string[] {
+  const origins = new Set<string>(["'self'", 'https://*.supabase.co', 'wss://*.supabase.co'])
+
+  if (env.NODE_ENV !== 'production') {
+    origins.add('http://localhost:8001')
+    origins.add('ws://localhost:8001')
+  }
+
+  addOriginWithWebsocket(origins, env.VITE_SUPABASE_URL)
+  addOriginWithWebsocket(origins, env.SUPABASE_URL)
+
+  if (env.CSP_EXTRA_CONNECT_SRC) {
+    for (const token of env.CSP_EXTRA_CONNECT_SRC.split(/[\s,]+/)) {
+      addOriginWithWebsocket(origins, token)
+    }
+  }
+
+  return Array.from(origins)
+}
+
+export function buildContentSecurityPolicy(
+  env: Record<string, string | undefined> = typeof process !== 'undefined'
+    ? process.env
+    : {},
+): string {
+  const connectSrc = resolveConnectSrcOrigins(env).join(' ')
+  return [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: https: blob:",
+    "font-src 'self' data:",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    `connect-src ${connectSrc}`,
+    "frame-ancestors 'none'",
+  ].join('; ')
+}
+
 export const defaultSecurityHeaders: Record<string, string> = {
   // Prevent clickjacking
   'X-Frame-Options': 'DENY',
@@ -12,25 +78,34 @@ export const defaultSecurityHeaders: Record<string, string> = {
   'Permissions-Policy':
     'camera=(self), microphone=(), geolocation=(), browsing-topics=()',
   // Content Security Policy (PWA-ready: allows same-origin Service Worker & Web App Manifest)
-  'Content-Security-Policy': [
-    "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: https: blob:",
-    "font-src 'self' data:",
-    "worker-src 'self'",
-    "manifest-src 'self'",
-    "connect-src 'self' http://localhost:8001 https://*.supabase.co ws://localhost:8001 wss://*.supabase.co",
-    "frame-ancestors 'none'",
-  ].join('; '),
+  'Content-Security-Policy': buildContentSecurityPolicy(),
 }
 
-export function applySecurityHeaders(headers: Headers): Headers {
+export function applySecurityHeaders(
+  headers: Headers,
+  opts?: { isHttps?: boolean },
+): Headers {
   for (const [key, value] of Object.entries(defaultSecurityHeaders)) {
+    if (key === 'Content-Security-Policy') continue
     if (!headers.has(key)) {
       headers.set(key, value)
     }
   }
+
+  if (!headers.has('Content-Security-Policy')) {
+    const env = typeof process !== 'undefined' ? process.env : undefined
+    headers.set('Content-Security-Policy', buildContentSecurityPolicy(env))
+  }
+
+  const isProd =
+    typeof process !== 'undefined' && process.env.NODE_ENV === 'production'
+  if ((opts?.isHttps || isProd) && !headers.has('Strict-Transport-Security')) {
+    headers.set(
+      'Strict-Transport-Security',
+      'max-age=31536000; includeSubDomains',
+    )
+  }
+
   return headers
 }
 
