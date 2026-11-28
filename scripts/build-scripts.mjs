@@ -10,32 +10,39 @@ import { build as esbuild } from 'esbuild'
 const rootDir = process.cwd()
 const outDir = path.resolve(rootDir, 'dist', 'scripts')
 
+const scriptsToBundle = [
+  { entry: 'bootstrap-super-admin.ts', out: 'bootstrap-super-admin.mjs' },
+  { entry: 'seed-catalog-100.ts', out: 'seed-catalog-100.mjs' },
+]
+
 async function main() {
   fs.mkdirSync(outDir, { recursive: true })
 
-  const entryPoint = path.resolve(rootDir, 'scripts', 'bootstrap-super-admin.ts')
-  const outfile = path.resolve(outDir, 'bootstrap-super-admin.mjs')
+  for (const script of scriptsToBundle) {
+    const entryPoint = path.resolve(rootDir, 'scripts', script.entry)
+    const outfile = path.resolve(outDir, script.out)
 
-  await esbuild({
-    entryPoints: [entryPoint],
-    outfile,
-    bundle: true,
-    platform: 'node',
-    format: 'esm',
-    target: ['node22'],
-    sourcemap: false,
-    external: [
-      'pg',
-      '@prisma/adapter-pg',
-      '@prisma/client',
-      '@supabase/supabase-js',
-      'dotenv',
-      'dotenv/config',
-      'zod',
-    ],
-  })
+    await esbuild({
+      entryPoints: [entryPoint],
+      outfile,
+      bundle: true,
+      platform: 'node',
+      format: 'esm',
+      target: ['node22'],
+      sourcemap: false,
+      external: [
+        'pg',
+        '@prisma/adapter-pg',
+        '@prisma/client',
+        '@supabase/supabase-js',
+        'dotenv',
+        'dotenv/config',
+        'zod',
+      ],
+    })
 
-  console.log(`[build-scripts] Bundled ${outfile}`)
+    console.log(`[build-scripts] Bundled ${outfile}`)
+  }
 }
 
 main().catch((err) => {

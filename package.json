@@ -23,7 +23,8 @@
     "functions:sync": "node scripts/sync-functions.js",
     "bootstrap:admin": "tsx scripts/bootstrap-super-admin.ts",
     "typecheck": "tsc --noEmit",
-    "seed:egypt": "tsx scripts/seed-egypt-data.ts"
+    "seed:egypt": "tsx scripts/seed-egypt-data.ts",
+    "seed:catalog-100": "tsx scripts/seed-catalog-100.ts"
   },
   "dependencies": {
     "@fleetbase/sdk": "^2.1.1",

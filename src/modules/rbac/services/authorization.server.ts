@@ -43,12 +43,19 @@ export const getMyAuthorizationServerFn = createServerFn({ method: 'GET' })
           role: {
             include: {
               rolePermissions: {
-                include: { permission: true },
+                include: {
+                  permission: {
+                    select: { key: true },
+                  },
+                },
               },
             },
           },
           scopes: {
-            include: { branch: true, warehouse: true },
+            include: {
+              branch: { select: { name: true } },
+              warehouse: { select: { name: true } },
+            },
           },
         },
       }),
