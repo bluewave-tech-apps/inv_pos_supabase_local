@@ -131,3 +131,42 @@ export function createServerSupabaseClient(token?: string): SupabaseClient {
     },
   })
 }
+
+/**
+ * Cookie-backed Supabase client for server requests.
+ * Always uses HTTP cookies (even when an Authorization Bearer header is present)
+ * so server-side signOut reliably clears SSR auth cookies.
+ */
+export function createCookieSupabaseClient(): SupabaseClient | null {
+  let request: Request | null = null
+  try {
+    request = getRequest()
+  } catch {
+    return null
+  }
+
+  if (!request) {
+    return null
+  }
+
+  return createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    cookies: {
+      getAll() {
+        const cookieHeader = request?.headers.get('Cookie') ?? ''
+        return parseCookieHeader(cookieHeader)
+      },
+      setAll(cookiesToSet: Array<{ name: string; value: string; options: any }>) {
+        cookiesToSet.forEach(({ name, value, options }) => {
+          try {
+            appendResponseHeader(
+              'Set-Cookie',
+              serializeCookieHeader(name, value, options),
+            )
+          } catch {
+            // Ignore if headers are already sent or immutable
+          }
+        })
+      },
+    },
+  })
+}

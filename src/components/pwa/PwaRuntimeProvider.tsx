@@ -11,7 +11,7 @@
 
 import React, { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { probeServerHealth, useConnectivityStore } from '@/lib/pwa/connectivity'
+import { isBrowserOffline, probeServerHealth, useConnectivityStore } from '@/lib/pwa/connectivity'
 import { registerPwaServiceWorker } from '@/lib/pwa/register-sw'
 import { getPendingOfflineCounts, runOfflineSyncCycle } from '@/lib/pwa/sync-orchestrator'
 import { useAuthStore } from '@/modules/auth/hooks/useAuth'
@@ -27,6 +27,12 @@ export function PwaRuntimeProvider({ children }: PwaRuntimeProviderProps) {
 
   useEffect(() => {
     if (typeof window === 'undefined') return
+
+    // Sync real browser connectivity after hydration completes so SSR and initial render agree
+    if (isBrowserOffline()) {
+      useConnectivityStore.getState().setBrowserOnline(false)
+      usePosOfflineQueueStore.getState().setOnlineStatus(false)
+    }
 
     const triggerSync = (silent = false) => {
       void runOfflineSyncCycle({ queryClient, silent })

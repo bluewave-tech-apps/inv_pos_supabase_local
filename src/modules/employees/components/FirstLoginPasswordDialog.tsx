@@ -99,42 +99,42 @@ export function FirstLoginPasswordDialog() {
     setErrorMessage(null)
 
     try {
-      // 1. Update password directly via authenticated client Supabase session
-      const { error: clientUpdateError } = await supabase.auth.updateUser({
-        password: newPassword,
-      })
-
-      if (clientUpdateError) {
-        setErrorMessage(clientUpdateError.message || 'Failed to update user password')
-        setIsSubmitting(false)
-        return
-      }
-
-      // 2. Fetch current active session token for server confirmation & audit
+      // 1. Fetch current active session token for server verification & audit
       const { data: sessionData } = await supabase.auth.getSession()
       const accessToken = sessionData.session?.access_token
 
-      // 3. Complete first-login password change on server (database sync & audit log)
+      // 2. Complete first-login password change on server (single authoritative update + DB sync & audit)
       const res = await completeFirstLoginPasswordChangeServerFn({
         data: {
           newPassword,
-          accessToken,
         },
+        headers: accessToken
+          ? { Authorization: `Bearer ${accessToken}` }
+          : undefined,
       })
 
       if (res.success) {
+        await supabase.auth.refreshSession().catch(() => {})
         // Update local session state to remove the modal
         if (employeeProfile) {
           setSession(user, {
             ...employeeProfile,
+            status:
+              employeeProfile.status === 'INVITED'
+                ? 'ACTIVE'
+                : employeeProfile.status,
             isPasswordChanged: true,
           })
         }
       } else {
         setErrorMessage(res.message || 'Failed to update password')
       }
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to complete password change')
+    } catch (err: unknown) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : 'Failed to complete password change',
+      )
     } finally {
       setIsSubmitting(false)
     }

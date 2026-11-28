@@ -22,12 +22,23 @@ interface ConnectivityState {
   setBrowserOnline: (online: boolean) => void
 }
 
-const initialOnline = typeof navigator !== 'undefined' ? navigator.onLine : true
+/**
+ * Returns `true` only when running in a browser whose `navigator.onLine`
+ * explicitly reports `false`. Prevents Node.js v21+ (`navigator.onLine === undefined`)
+ * from being treated as offline during SSR.
+ */
+export function isBrowserOffline(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof navigator !== 'undefined' &&
+    navigator.onLine === false
+  )
+}
 
 export const useConnectivityStore = create<ConnectivityState>()((set) => ({
-  status: initialOnline ? 'online' : 'offline',
-  isBrowserOnline: initialOnline,
-  isServerReachable: initialOnline,
+  status: 'online',
+  isBrowserOnline: true,
+  isServerReachable: true,
   lastCheckedAt: null,
   latencyMs: null,
   consecutiveFailures: 0,
@@ -74,7 +85,7 @@ export async function probeServerHealth(timeoutMs = 4000): Promise<boolean> {
     return true
   }
 
-  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+  if (isBrowserOffline()) {
     useConnectivityStore.getState().setBrowserOnline(false)
     return false
   }

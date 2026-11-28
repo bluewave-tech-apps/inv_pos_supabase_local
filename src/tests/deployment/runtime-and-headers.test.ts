@@ -1,12 +1,19 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   applySecurityHeaders,
   buildContentSecurityPolicy,
   resolveConnectSrcOrigins,
 } from '@/lib/security/headers'
-import { serializeRuntimeConfig } from '@/lib/runtime-config'
+import {
+  readBrowserRuntimeConfig,
+  RUNTIME_CONFIG_ELEMENT_ID,
+  serializeRuntimeConfig,
+} from '@/lib/runtime-config'
 
 describe('Production Deployment Runtime Config & Security Headers', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
   it('dynamically includes custom Supabase HTTP and WebSocket origins in CSP connect-src', () => {
     const origins = resolveConnectSrcOrigins({
       NODE_ENV: 'production',
@@ -59,5 +66,46 @@ describe('Production Deployment Runtime Config & Security Headers', () => {
       supabaseUrl: 'https://example.com/?a=1&b=2',
       supabaseKey: '</script><script>alert(1)</script>',
     })
+  })
+
+  it('reads and caches runtime config from the JSON script element in the DOM', () => {
+    const config = {
+      supabaseUrl: 'https://supa.pos.local/?a=1&b=2',
+      supabaseKey: 'sb_publishable_test_key',
+    }
+    const serialized = serializeRuntimeConfig(config)
+    // Simulate browser HTML parser decoding \u003c / \u003e / \u0026 inside <script type="application/json">
+    const scriptTextContent = JSON.stringify(config)
+    expect(serialized).not.toContain('<')
+
+    const mockWindow: Record<string, unknown> = {}
+    const getElementById = vi.fn((id: string) =>
+      id === RUNTIME_CONFIG_ELEMENT_ID ? { textContent: scriptTextContent } : null,
+    )
+
+    vi.stubGlobal('window', mockWindow)
+    vi.stubGlobal('document', { getElementById })
+
+    expect(readBrowserRuntimeConfig()).toEqual(config)
+    expect(mockWindow.__APP_CONFIG__).toEqual(config)
+    expect(getElementById).toHaveBeenCalledTimes(1)
+
+    // Subsequent calls return the cached window.__APP_CONFIG__ without re-querying the DOM
+    expect(readBrowserRuntimeConfig()).toEqual(config)
+    expect(getElementById).toHaveBeenCalledTimes(1)
+  })
+
+  it('prefers pre-existing window.__APP_CONFIG__ over DOM lookup', () => {
+    const preExisting = {
+      supabaseUrl: 'https://override.pos.local',
+      supabaseKey: 'override-key',
+    }
+    const getElementById = vi.fn()
+
+    vi.stubGlobal('window', { __APP_CONFIG__: preExisting })
+    vi.stubGlobal('document', { getElementById })
+
+    expect(readBrowserRuntimeConfig()).toEqual(preExisting)
+    expect(getElementById).not.toHaveBeenCalled()
   })
 })

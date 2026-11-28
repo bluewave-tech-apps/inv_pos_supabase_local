@@ -5,25 +5,18 @@ import pg from 'pg'
 const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient
   pgPool?: pg.Pool
+  pgConnectionString?: string
 }
 
-const DEV_FALLBACK_DATABASE_URL =
-  'postgresql://postgres:a67ff0910bd113c20dc8d25515a92eb0@localhost:5433/inventory'
-
-function resolveConnectionString(): string | undefined {
+function resolveConnectionString(): string {
   const configured = process.env.DATABASE_URL || process.env.DIRECT_URL
-  if (configured) {
-    return configured
+  if (!configured) {
+    throw new Error(
+      '[Prisma] Neither DATABASE_URL nor DIRECT_URL is configured. Check your environment configuration.',
+    )
   }
 
-  if (process.env.NODE_ENV !== 'production') {
-    return DEV_FALLBACK_DATABASE_URL
-  }
-
-  console.error(
-    '[Prisma] Neither DATABASE_URL nor DIRECT_URL is set in production environment.',
-  )
-  return undefined
+  return configured
 }
 
 function resolveSslConfig(): pg.PoolConfig['ssl'] {
@@ -49,10 +42,37 @@ function parsePositiveInt(raw: string | undefined, fallback: number): number {
 
 const connectionString = resolveConnectionString()
 
-const pool =
-  globalForPrisma.pgPool ??
-  new pg.Pool({
-    connectionString,
+function initializePrismaAndPool(targetConnectionString: string): {
+  prismaClient: PrismaClient
+  poolInstance: pg.Pool
+} {
+  if (
+    globalForPrisma.prisma &&
+    globalForPrisma.pgPool &&
+    globalForPrisma.pgConnectionString === targetConnectionString
+  ) {
+    return {
+      prismaClient: globalForPrisma.prisma,
+      poolInstance: globalForPrisma.pgPool,
+    }
+  }
+
+  // Tear down stale pool/client if connection string changed during dev reload
+  if (globalForPrisma.prisma) {
+    const stalePrisma = globalForPrisma.prisma
+    void stalePrisma.$disconnect().catch((err) => {
+      console.warn('[Prisma] Failed to disconnect stale PrismaClient:', err)
+    })
+  }
+  if (globalForPrisma.pgPool) {
+    const stalePool = globalForPrisma.pgPool
+    void stalePool.end().catch((err) => {
+      console.warn('[Prisma] Failed to end stale pg.Pool:', err)
+    })
+  }
+
+  const createdPool = new pg.Pool({
+    connectionString: targetConnectionString,
     max: parsePositiveInt(process.env.PG_POOL_MAX, 10),
     idleTimeoutMillis: parsePositiveInt(process.env.PG_IDLE_TIMEOUT_MS, 30000),
     connectionTimeoutMillis: parsePositiveInt(
@@ -62,11 +82,12 @@ const pool =
     ssl: resolveSslConfig(),
   })
 
-const adapter = new PrismaPg(pool)
+  createdPool.on('error', (err) => {
+    console.error('[Prisma][pg.Pool] Unexpected idle client error:', err)
+  })
 
-export const prisma =
-  globalForPrisma.prisma ??
-  new PrismaClient({
+  const adapter = new PrismaPg(createdPool)
+  const createdPrisma = new PrismaClient({
     adapter,
     log:
       process.env.NODE_ENV === 'development'
@@ -74,16 +95,30 @@ export const prisma =
         : ['error'],
   })
 
-if (process.env.NODE_ENV !== 'production') {
-  globalForPrisma.prisma = prisma
-  globalForPrisma.pgPool = pool
+  if (process.env.NODE_ENV !== 'production') {
+    globalForPrisma.prisma = createdPrisma
+    globalForPrisma.pgPool = createdPool
+    globalForPrisma.pgConnectionString = targetConnectionString
+  }
+
+  return {
+    prismaClient: createdPrisma,
+    poolInstance: createdPool,
+  }
 }
 
-export const pgPool = pool
+const { prismaClient, poolInstance } = initializePrismaAndPool(connectionString)
+
+export const prisma = prismaClient
+
+export const pgPool = poolInstance
 
 export async function closePrismaPool(): Promise<void> {
   await prisma.$disconnect()
-  await pool.end()
+  await pgPool.end()
+  globalForPrisma.prisma = undefined
+  globalForPrisma.pgPool = undefined
+  globalForPrisma.pgConnectionString = undefined
 }
 
 // Allow JSON.stringify to handle BigInt values natively

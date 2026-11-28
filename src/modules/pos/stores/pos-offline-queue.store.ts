@@ -55,7 +55,7 @@ interface PosOfflineQueueState {
 export const usePosOfflineQueueStore = create<PosOfflineQueueState>()(
   persist(
     (set) => ({
-      isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
+      isOnline: true,
       isSyncing: false,
       lastSyncedAt: null,
       lastSyncError: null,

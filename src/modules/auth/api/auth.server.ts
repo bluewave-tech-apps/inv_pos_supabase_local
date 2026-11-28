@@ -2,21 +2,37 @@
  * Authentication Server Functions
  * Feature: 003-auth-rbac-system
  * @module modules/auth/api/auth.server
+ *
+ * IMPORTANT: Only export `createServerFn` functions from this file so TanStack
+ * Start strips all Prisma/Node server dependencies from client bundles.
  */
 
 import { createServerFn } from '@tanstack/react-start'
-import { z } from 'zod'
 import {
   loginSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
-  registerSchema,
+  completeFirstLoginPasswordSchema,
 } from '../schemas/auth.schema'
 import { prisma } from '@/lib/db/prisma'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { getSupabaseAdmin } from '@/lib/supabase/admin'
 import { logSecurityEvent } from '@/modules/rbac/services/audit.server'
-import type { AuthSessionResponse, AuthEmployeeProfile } from '../types/auth.types'
+import {
+  EMPLOYEE_PROFILE_INCLUDE,
+  extractRequestAuditContext,
+  findEmployeeForAuthUser,
+  formatSanitizedDatabaseError,
+  isBlockedEmployeeStatus,
+  isLoginDisallowedEmployeeStatus,
+  mapEmployeeToAuthProfile,
+  resolveAuthenticatedUser,
+  signOutCurrentRequestSession,
+} from '../services/auth-session.server'
+import type {
+  AuthSessionResponse,
+  CurrentSessionResponse,
+} from '../types/auth.types'
 
 /**
  * Server function: Authenticate user with Supabase Auth & link Employee profile
@@ -24,67 +40,54 @@ import type { AuthSessionResponse, AuthEmployeeProfile } from '../types/auth.typ
 export const loginServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => loginSchema.parse(data))
   .handler(async ({ data }): Promise<AuthSessionResponse> => {
-    const supabase = createServerSupabaseClient()
+    const { ipAddress, userAgent } = extractRequestAuditContext()
 
-    // 1. Authenticate with Supabase Auth
-    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-      email: data.email,
-      password: data.password,
-    })
+    try {
+      const supabase = createServerSupabaseClient()
 
-    if (authError || !authData.user) {
-      await logSecurityEvent({
-        eventType: 'AUTH_LOGIN_FAILED',
-        targetEntityType: 'AUTH',
-        targetEntityId: data.email,
-        reason: authError?.message || 'Invalid credentials',
-      })
+      // 1. Authenticate with Supabase Auth
+      const { data: authData, error: authError } =
+        await supabase.auth.signInWithPassword({
+          email: data.email,
+          password: data.password,
+        })
 
-      return {
-        success: false,
-        message: authError?.message || 'Invalid email or password',
-        session: null,
-        employeeProfile: null,
+      if (authError || !authData.user) {
+        await logSecurityEvent({
+          eventType: 'AUTH_LOGIN_FAILED',
+          targetEntityType: 'AUTH',
+          targetEntityId: data.email,
+          ipAddress,
+          userAgent,
+          reason: authError?.message || 'Invalid credentials',
+        })
+
+        return {
+          success: false,
+          message: authError?.message || 'Invalid email or password',
+          session: null,
+          employeeProfile: null,
+        }
       }
-    }
 
-    const authUser = authData.user
+      const authUser = authData.user
 
-    // 2. Lookup linked Employee profile
-    const employee = await prisma.employee.findFirst({
-      where: {
-        OR: [
-          { authUserId: authUser.id },
-          { email: authUser.email },
-        ],
-      },
-      include: {
-        department: { select: { id: true, name: true } },
-        primaryBranch: { select: { id: true, name: true } },
-      },
-    })
+      // 2. Lookup linked Employee profile (UUID authUserId first, unlinked email fallback)
+      let employee = await findEmployeeForAuthUser(authUser.id, authUser.email)
 
-    // If employee exists by email but isn't linked to this authUserId yet, link them!
-    if (employee && !employee.authUserId) {
-      await prisma.employee.update({
-        where: { id: employee.id },
-        data: {
-          authUserId: authUser.id,
-          status: employee.status === 'INVITED' || employee.status === 'DRAFT' ? 'ACTIVE' : employee.status,
-          joinedAt: new Date(),
-        },
-      })
-    }
+      // 3. Enforce account status BEFORE performing any account linking or updates
+      if (employee && isBlockedEmployeeStatus(employee.status)) {
+        await signOutCurrentRequestSession()
 
-    // 3. Status checks
-    if (employee) {
-      if (employee.status === 'DEACTIVATED' || employee.status === 'SUSPENDED' || employee.status === 'BLOCKED') {
         await logSecurityEvent({
           actorAuthId: authUser.id,
           actorEmployeeId: employee.id,
           eventType: 'AUTH_LOGIN_FAILED',
           targetEntityType: 'AUTH',
           targetEntityId: authUser.id,
+          targetEmployeeId: employee.id,
+          ipAddress,
+          userAgent,
           reason: `Account status is ${employee.status}`,
         })
 
@@ -95,77 +98,165 @@ export const loginServerFn = createServerFn({ method: 'POST' })
           employeeProfile: null,
         }
       }
-    }
 
-    // 4. Construct employee profile response
-    let employeeProfile: AuthEmployeeProfile | null = null
-    if (employee) {
-      employeeProfile = {
-        id: employee.id.toString(),
-        employeeNumber: employee.employeeNumber,
-        firstName: employee.firstName,
-        lastName: employee.lastName,
-        fullName: `${employee.firstName} ${employee.lastName}`,
-        email: employee.email,
-        jobTitle: employee.jobTitle,
-        departmentId: employee.departmentId ? employee.departmentId.toString() : null,
-        departmentName: employee.department?.name || null,
-        primaryBranchId: employee.primaryBranchId.toString(),
-        primaryBranchName: employee.primaryBranch?.name || null,
-        status: employee.status as any,
-        isPasswordChanged: employee.isPasswordChanged ?? false,
+      if (employee && employee.status === 'DRAFT') {
+        await signOutCurrentRequestSession()
+
+        await logSecurityEvent({
+          actorAuthId: authUser.id,
+          actorEmployeeId: employee.id,
+          eventType: 'AUTH_LOGIN_FAILED',
+          targetEntityType: 'AUTH',
+          targetEntityId: authUser.id,
+          targetEmployeeId: employee.id,
+          ipAddress,
+          userAgent,
+          reason: 'Account status is DRAFT (not invited or activated)',
+        })
+
+        return {
+          success: false,
+          message:
+            'Your account has not been activated yet. Please contact your system administrator.',
+          session: null,
+          employeeProfile: null,
+        }
       }
-    }
 
-    // 5. Audit log successful sign in
-    await logSecurityEvent({
-      actorAuthId: authUser.id,
-      actorEmployeeId: employee?.id || null,
-      eventType: 'AUTH_LOGIN_SUCCESS',
-      targetEntityType: 'AUTH',
-      targetEntityId: authUser.id,
-      reason: 'User logged in successfully',
-    })
+      // 4. Link unlinked Employee profile after verifying confirmed email
+      if (employee && !employee.authUserId) {
+        if (!authUser.email_confirmed_at) {
+          await signOutCurrentRequestSession()
 
-    return {
-      success: true,
-      message: 'Sign in successful',
-      session: authData.session
-        ? {
-            accessToken: authData.session.access_token,
-            refreshToken: authData.session.refresh_token,
-            expiresAt: authData.session.expires_at || Math.floor(Date.now() / 1000) + 3600,
-            user: {
-              id: authUser.id,
-              email: authUser.email || '',
-              emailConfirmedAt: authUser.email_confirmed_at || null,
-            },
+          await logSecurityEvent({
+            actorAuthId: authUser.id,
+            actorEmployeeId: employee.id,
+            eventType: 'AUTH_LOGIN_FAILED',
+            targetEntityType: 'AUTH',
+            targetEntityId: authUser.id,
+            targetEmployeeId: employee.id,
+            ipAddress,
+            userAgent,
+            reason: 'Email address must be confirmed before linking employee account',
+          })
+
+          return {
+            success: false,
+            message: 'Please verify your email address before signing in.',
+            session: null,
+            employeeProfile: null,
           }
-        : null,
-      employeeProfile,
+        }
+
+        employee = await prisma.employee.update({
+          where: { id: employee.id },
+          data: {
+            authUserId: authUser.id,
+            status: employee.status === 'INVITED' ? 'ACTIVE' : employee.status,
+            joinedAt: employee.joinedAt ?? new Date(),
+          },
+          include: EMPLOYEE_PROFILE_INCLUDE,
+        })
+      }
+
+      // 5. Construct employee profile response from the updated record
+      const employeeProfile = employee ? mapEmployeeToAuthProfile(employee) : null
+
+      // 6. Audit log successful sign in
+      await logSecurityEvent({
+        actorAuthId: authUser.id,
+        actorEmployeeId: employee?.id ?? null,
+        eventType: 'AUTH_LOGIN_SUCCESS',
+        targetEntityType: 'AUTH',
+        targetEntityId: authUser.id,
+        targetEmployeeId: employee?.id ?? null,
+        ipAddress,
+        userAgent,
+        reason: 'User logged in successfully',
+      })
+
+      return {
+        success: true,
+        message: 'Sign in successful',
+        session: authData.session
+          ? {
+              accessToken: authData.session.access_token,
+              refreshToken: authData.session.refresh_token,
+              expiresAt:
+                authData.session.expires_at || Math.floor(Date.now() / 1000) + 3600,
+              user: {
+                id: authUser.id,
+                email: authUser.email || '',
+                emailConfirmedAt: authUser.email_confirmed_at || null,
+              },
+            }
+          : null,
+        employeeProfile,
+      }
+    } catch (err: unknown) {
+      await signOutCurrentRequestSession()
+      console.error(
+        '[loginServerFn] Database or auth service error:',
+        formatSanitizedDatabaseError(err),
+      )
+
+      return {
+        success: false,
+        message:
+          'Unable to complete sign in due to a service connection error. Please try again or contact your administrator.',
+        session: null,
+        employeeProfile: null,
+      }
     }
   })
 
 /**
  * Server function: Sign out user & terminate session
  */
-export const logoutServerFn = createServerFn({ method: 'POST' })
-  .handler(async () => {
-    const supabase = createServerSupabaseClient()
-    await supabase.auth.signOut()
+export const logoutServerFn = createServerFn({ method: 'POST' }).handler(
+  async () => {
+    const { ipAddress, userAgent } = extractRequestAuditContext()
 
-    await logSecurityEvent({
-      eventType: 'AUTH_LOGOUT',
-      targetEntityType: 'AUTH',
-      targetEntityId: 'CURRENT_USER',
-      reason: 'User initiated sign out',
-    })
+    try {
+      const user = await resolveAuthenticatedUser()
+      let employeeId: bigint | null = null
+
+      if (user) {
+        try {
+          const employee = await findEmployeeForAuthUser(user.id, user.email)
+          employeeId = employee?.id ?? null
+        } catch {
+          // Best-effort actor lookup during logout
+        }
+      }
+
+      await signOutCurrentRequestSession()
+
+      await logSecurityEvent({
+        actorAuthId: user?.id ?? null,
+        actorEmployeeId: employeeId,
+        eventType: 'AUTH_LOGOUT',
+        targetEntityType: 'AUTH',
+        targetEntityId: user?.id ?? 'ANONYMOUS',
+        targetEmployeeId: employeeId,
+        ipAddress,
+        userAgent,
+        reason: 'User initiated sign out',
+      })
+    } catch (err: unknown) {
+      await signOutCurrentRequestSession()
+      console.warn(
+        '[logoutServerFn] Warning during sign out:',
+        formatSanitizedDatabaseError(err),
+      )
+    }
 
     return {
       success: true,
       message: 'Signed out successfully',
     }
-  })
+  },
+)
 
 /**
  * Server function: Send password recovery email (Safe generic response)
@@ -173,27 +264,42 @@ export const logoutServerFn = createServerFn({ method: 'POST' })
 export const forgotPasswordServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => forgotPasswordSchema.parse(data))
   .handler(async ({ data }) => {
+    const { ipAddress, userAgent, origin } = extractRequestAuditContext()
     const supabase = createServerSupabaseClient()
+    const redirectBase = process.env.APP_URL || origin || 'http://localhost:3055'
 
     try {
-      await supabase.auth.resetPasswordForEmail(data.email, {
-        redirectTo: `${process.env.APP_URL || 'http://localhost:3000'}/auth/reset-password`,
+      const { error } = await supabase.auth.resetPasswordForEmail(data.email, {
+        redirectTo: `${redirectBase}/auth/reset-password`,
       })
 
-      await logSecurityEvent({
-        eventType: 'AUTH_PASSWORD_RESET_REQUESTED',
-        targetEntityType: 'AUTH',
-        targetEntityId: data.email,
-        reason: 'Password reset link sent',
-      })
-    } catch (err) {
+      if (error) {
+        console.warn(
+          '[forgotPasswordServerFn] Suppressed reset error:',
+          error.message,
+        )
+      } else {
+        await logSecurityEvent({
+          eventType: 'AUTH_PASSWORD_RESET_REQUESTED',
+          targetEntityType: 'AUTH',
+          targetEntityId: data.email,
+          ipAddress,
+          userAgent,
+          reason: 'Password reset link sent',
+        })
+      }
+    } catch (err: unknown) {
       // Safe generic failure — do not expose email existence
-      console.warn('[ForgotPassword] Suppressed error to prevent user enumeration:', err)
+      console.warn(
+        '[forgotPasswordServerFn] Suppressed exception:',
+        formatSanitizedDatabaseError(err),
+      )
     }
 
     return {
       success: true,
-      message: 'If an account exists with this email, a password reset link has been dispatched.',
+      message:
+        'If an account exists with this email, a password reset link has been dispatched.',
     }
   })
 
@@ -203,242 +309,251 @@ export const forgotPasswordServerFn = createServerFn({ method: 'POST' })
 export const resetPasswordServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => resetPasswordSchema.parse(data))
   .handler(async ({ data }) => {
-    const supabase = createServerSupabaseClient()
+    const { ipAddress, userAgent } = extractRequestAuditContext()
 
-    const { error } = await supabase.auth.updateUser({
-      password: data.newPassword,
-    })
+    try {
+      const user = await resolveAuthenticatedUser()
+      if (!user) {
+        return {
+          success: false,
+          message:
+            'Your password reset session has expired. Please request a new reset link.',
+        }
+      }
 
-    if (error) {
+      const supabase = createServerSupabaseClient()
+      const { error } = await supabase.auth.updateUser({
+        password: data.newPassword,
+      })
+
+      if (error) {
+        console.warn(
+          '[resetPasswordServerFn] Password update rejected:',
+          error.message,
+        )
+        return {
+          success: false,
+          message:
+            'Unable to update password. Please request a new reset link and ensure your password meets all requirements.',
+        }
+      }
+
+      const employee = await findEmployeeForAuthUser(user.id, user.email)
+      if (employee && !isLoginDisallowedEmployeeStatus(employee.status)) {
+        await prisma.employee.update({
+          where: { id: employee.id },
+          data: {
+            authUserId: employee.authUserId ?? user.id,
+            isPasswordChanged: true,
+            status: employee.status === 'INVITED' ? 'ACTIVE' : employee.status,
+            joinedAt: employee.joinedAt ?? new Date(),
+          },
+        })
+      }
+
+      await logSecurityEvent({
+        actorAuthId: user.id,
+        actorEmployeeId: employee?.id ?? null,
+        eventType: 'AUTH_PASSWORD_RESET_COMPLETED',
+        targetEntityType: 'AUTH',
+        targetEntityId: user.id,
+        targetEmployeeId: employee?.id ?? null,
+        ipAddress,
+        userAgent,
+        reason: 'Password reset completed successfully',
+      })
+
+      return {
+        success: true,
+        message: 'Your password has been updated successfully. You can now log in.',
+      }
+    } catch (err: unknown) {
+      console.error(
+        '[resetPasswordServerFn] Unexpected error:',
+        formatSanitizedDatabaseError(err),
+      )
       return {
         success: false,
-        message: error.message,
+        message: 'Unable to update password due to a server error. Please try again.',
       }
-    }
-
-    await logSecurityEvent({
-      eventType: 'AUTH_PASSWORD_RESET_COMPLETED',
-      targetEntityType: 'AUTH',
-      targetEntityId: 'CURRENT_USER',
-      reason: 'Password reset completed successfully',
-    })
-
-    return {
-      success: true,
-      message: 'Your password has been updated successfully. You can now log in.',
-    }
-  })
-
-/**
- * Server function: Restricted public registration (Quarantined with 0 privileges)
- */
-export const registerServerFn = createServerFn({ method: 'POST' })
-  .validator((data: unknown) => registerSchema.parse(data))
-  .handler(async ({ data }) => {
-    const supabase = createServerSupabaseClient()
-
-    const { data: authData, error } = await supabase.auth.signUp({
-      email: data.email,
-      password: data.password,
-      options: {
-        data: {
-          full_name: data.fullName,
-        },
-      },
-    })
-
-    if (error) {
-      return {
-        success: false,
-        message: error.message,
-      }
-    }
-
-    await logSecurityEvent({
-      actorAuthId: authData.user?.id || null,
-      eventType: 'AUTH_REGISTRATION_QUARANTINED',
-      targetEntityType: 'AUTH',
-      targetEntityId: data.email,
-      reason: 'User registered via public form; placed in quarantined zero-permission state pending employee linking',
-    })
-
-    return {
-      success: true,
-      message:
-        'Account created successfully. Because this is an enterprise application, your account has zero operational access until an administrator approves and assigns your employee profile.',
     }
   })
 
 /**
  * Server function: Get current session user and linked employee
+ * Reads Authorization: Bearer header or SSR cookies (never query-string tokens).
  */
-export const getCurrentSessionServerFn = createServerFn({ method: 'GET' })
-  .validator((data?: unknown) =>
-    z.object({ accessToken: z.string().optional() }).optional().parse(data)
-  )
-  .handler(async ({ data }) => {
-    let user: any = null
-
-    // 1. Attempt verification via passed accessToken if provided
-    if (data?.accessToken) {
-      const tokenClient = createServerSupabaseClient(data.accessToken)
-      const { data: tokenUserData, error: tokenError } = await tokenClient.auth.getUser(data.accessToken)
-      if (!tokenError && tokenUserData?.user) {
-        user = tokenUserData.user
-      }
-    }
-
-    // 2. Attempt verification via cookies / request context
-    if (!user) {
-      const cookieClient = createServerSupabaseClient()
-      const { data: cookieUserData, error: cookieError } = await cookieClient.auth.getUser()
-      if (!cookieError && cookieUserData?.user) {
-        user = cookieUserData.user
-      }
-    }
+export const getCurrentSessionServerFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<CurrentSessionResponse> => {
+    const { ipAddress, userAgent } = extractRequestAuditContext()
+    const user = await resolveAuthenticatedUser()
 
     if (!user) {
       return {
         user: null,
         employee: null,
         isAuthenticated: false,
+        errorCode: 'UNAUTHENTICATED',
       }
     }
 
-    const employee = await prisma.employee.findFirst({
-      where: {
-        OR: [
-          { authUserId: user.id },
-          { email: user.email },
-        ],
-      },
-      include: {
-        department: { select: { id: true, name: true } },
-        primaryBranch: { select: { id: true, name: true } },
-      },
-    })
+    try {
+      const employee = await findEmployeeForAuthUser(user.id, user.email)
 
-    return {
-      user: {
-        id: user.id,
-        email: user.email || '',
-        emailConfirmedAt: user.email_confirmed_at || null,
-      },
-      employee: employee
-        ? {
-            id: employee.id.toString(),
-            employeeNumber: employee.employeeNumber,
-            firstName: employee.firstName,
-            lastName: employee.lastName,
-            fullName: `${employee.firstName} ${employee.lastName}`,
-            email: employee.email,
-            jobTitle: employee.jobTitle,
-            departmentId: employee.departmentId?.toString() || null,
-            departmentName: employee.department?.name || null,
-            primaryBranchId: employee.primaryBranchId.toString(),
-            primaryBranchName: employee.primaryBranch?.name || null,
-            status: employee.status as any,
-            isPasswordChanged: employee.isPasswordChanged ?? false,
-          }
-        : null,
-      isAuthenticated: true,
+      if (employee && isLoginDisallowedEmployeeStatus(employee.status)) {
+        await signOutCurrentRequestSession()
+
+        await logSecurityEvent({
+          actorAuthId: user.id,
+          actorEmployeeId: employee.id,
+          eventType: 'AUTH_SESSION_REJECTED',
+          targetEntityType: 'AUTH',
+          targetEntityId: user.id,
+          targetEmployeeId: employee.id,
+          ipAddress,
+          userAgent,
+          reason: `Session rejected because employee status is ${employee.status}`,
+        })
+
+        return {
+          user: null,
+          employee: null,
+          isAuthenticated: false,
+          errorCode: 'ACCOUNT_DISABLED',
+          message: `Your account is ${employee.status.toLowerCase()}. Please contact your administrator.`,
+        }
+      }
+
+      return {
+        user: {
+          id: user.id,
+          email: user.email || '',
+          emailConfirmedAt: user.email_confirmed_at || null,
+        },
+        employee: employee ? mapEmployeeToAuthProfile(employee) : null,
+        isAuthenticated: true,
+      }
+    } catch (err: unknown) {
+      console.error(
+        '[getCurrentSessionServerFn] Database error while resolving employee profile:',
+        formatSanitizedDatabaseError(err),
+      )
+
+      return {
+        user: {
+          id: user.id,
+          email: user.email || '',
+          emailConfirmedAt: user.email_confirmed_at || null,
+        },
+        employee: null,
+        isAuthenticated: false,
+        errorCode: 'DATABASE_UNAVAILABLE',
+        message:
+          'Unable to verify employee session due to a temporary database connection issue.',
+      }
     }
-  })
+  },
+)
 
 /**
  * Server function: Complete first-login password change and mark flag
  */
-export const completeFirstLoginPasswordChangeServerFn = createServerFn({ method: 'POST' })
-  .validator((data: unknown) =>
-    z
-      .object({
-        newPassword: z
-          .string()
-          .min(8, 'Password must be at least 8 characters')
-          .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
-          .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
-          .regex(/[0-9]/, 'Password must contain at least one number')
-          .regex(/[^A-Za-z0-9]/, 'Password must contain at least one special symbol'),
-        accessToken: z.string().optional(),
-      })
-      .parse(data)
-  )
+export const completeFirstLoginPasswordChangeServerFn = createServerFn({
+  method: 'POST',
+})
+  .validator((data: unknown) => completeFirstLoginPasswordSchema.parse(data))
   .handler(async ({ data }) => {
-    let user: any = null
-
-    // 1. Attempt verification via passed accessToken if provided
-    if (data.accessToken) {
-      const tokenClient = createServerSupabaseClient(data.accessToken)
-      const { data: tokenUserData, error: tokenError } = await tokenClient.auth.getUser(data.accessToken)
-      if (!tokenError && tokenUserData?.user) {
-        user = tokenUserData.user
-      }
-    }
-
-    // 2. Attempt verification via cookies / request context
-    if (!user) {
-      const cookieClient = createServerSupabaseClient()
-      const { data: cookieUserData, error: cookieError } = await cookieClient.auth.getUser()
-      if (!cookieError && cookieUserData?.user) {
-        user = cookieUserData.user
-      }
-    }
+    const { ipAddress, userAgent } = extractRequestAuditContext()
+    const user = await resolveAuthenticatedUser(data.accessToken)
 
     if (!user) {
       return { success: false, message: 'Unauthorized session' }
     }
 
     try {
-      const admin = getSupabaseAdmin()
-      const { error: updateError } = await admin.auth.admin.updateUserById(user.id, {
-        password: data.newPassword,
-      })
+      // 1. Lookup and authorize employee BEFORE mutating credentials via Admin API
+      const employee = await findEmployeeForAuthUser(user.id, user.email)
 
-      if (updateError) {
-        return { success: false, message: updateError.message }
+      if (!employee) {
+        return {
+          success: false,
+          message: 'No employee profile is linked to this account.',
+        }
       }
 
-      const employee = await prisma.employee.findFirst({
-        where: {
-          OR: [
-            { authUserId: user.id },
-            { email: user.email },
-          ],
+      if (isLoginDisallowedEmployeeStatus(employee.status)) {
+        await signOutCurrentRequestSession()
+        return {
+          success: false,
+          message:
+            'Your account is not eligible to change password. Please contact your administrator.',
+        }
+      }
+
+      if (employee.authUserId && employee.authUserId !== user.id) {
+        return {
+          success: false,
+          message: 'Account ownership mismatch. Please contact your administrator.',
+        }
+      }
+
+      // 2. Single authoritative password update via Supabase Admin API
+      const admin = getSupabaseAdmin()
+      const { error: updateError } = await admin.auth.admin.updateUserById(
+        user.id,
+        {
+          password: data.newPassword,
+        },
+      )
+
+      if (updateError) {
+        console.warn(
+          '[completeFirstLoginPasswordChangeServerFn] Admin update failed:',
+          updateError.message,
+        )
+        return {
+          success: false,
+          message:
+            'Unable to update password. Please ensure your password meets all requirements and try again.',
+        }
+      }
+
+      // 3. Persist employee password-changed flag and activation status
+      await prisma.employee.update({
+        where: { id: employee.id },
+        data: {
+          authUserId: employee.authUserId ?? user.id,
+          isPasswordChanged: true,
+          status: employee.status === 'INVITED' ? 'ACTIVE' : employee.status,
+          joinedAt: employee.joinedAt ?? new Date(),
         },
       })
 
-      if (employee) {
-        await prisma.employee.update({
-          where: { id: employee.id },
-          data: {
-            authUserId: user.id,
-            isPasswordChanged: true,
-            status: employee.status === 'INVITED' ? 'ACTIVE' : employee.status,
-            joinedAt: employee.joinedAt || new Date(),
-          },
-        })
-
-        await logSecurityEvent({
-          actorAuthId: user.id,
-          actorEmployeeId: employee.id,
-          eventType: 'PASSWORD_INITIAL_CHANGE_COMPLETED',
-          targetEntityType: 'EMPLOYEE',
-          targetEntityId: employee.id.toString(),
-          targetEmployeeId: employee.id,
-          reason: 'Employee changed default temporary password upon first login',
-        })
-      }
+      await logSecurityEvent({
+        actorAuthId: user.id,
+        actorEmployeeId: employee.id,
+        eventType: 'PASSWORD_INITIAL_CHANGE_COMPLETED',
+        targetEntityType: 'EMPLOYEE',
+        targetEntityId: employee.id.toString(),
+        targetEmployeeId: employee.id,
+        ipAddress,
+        userAgent,
+        reason: 'Employee changed default temporary password upon first login',
+      })
 
       return {
         success: true,
         message: 'Password updated successfully.',
       }
-    } catch (err: any) {
-      console.error('[completeFirstLoginPasswordChangeServerFn] Error:', err)
+    } catch (err: unknown) {
+      console.error(
+        '[completeFirstLoginPasswordChangeServerFn] Error:',
+        formatSanitizedDatabaseError(err),
+      )
       return {
         success: false,
-        message: err.message || 'Failed to update password',
+        message:
+          'Unable to complete password update due to a server error. Please try again.',
       }
     }
   })
-

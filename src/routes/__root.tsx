@@ -5,7 +5,7 @@ import {
   Scripts,
 } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient } from '@tanstack/react-query'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { NotFoundPage } from '@/components/common/NotFoundPage'
@@ -19,6 +19,7 @@ import {
 import {
   getServerPublicRuntimeConfig,
   readBrowserRuntimeConfig,
+  RUNTIME_CONFIG_ELEMENT_ID,
   serializeRuntimeConfig,
 } from '@/lib/runtime-config'
 import { useUIStore } from '@/stores/ui.store'
@@ -89,12 +90,8 @@ function RootComponent() {
   const initializeTheme = useUIStore((state) => state.initializeTheme)
   const resolvedTheme = useUIStore((state) => state.resolvedTheme)
   const { language, isRtl } = useLanguage()
-  const isBrowser = typeof window !== 'undefined'
 
-  const persister = useMemo(
-    () => (isBrowser ? createIdbQueryPersister() : null),
-    [isBrowser]
-  )
+  const persister = useMemo(() => createIdbQueryPersister(), [])
 
   useEffect(() => {
     initializeTheme()
@@ -106,13 +103,15 @@ function RootComponent() {
       dir={isRtl ? 'rtl' : 'ltr'}
       className={resolvedTheme === 'dark' ? 'dark' : ''}
       data-theme={resolvedTheme}
+      suppressHydrationWarning
     >
       <head>
         <HeadContent />
         <script
-          id="__app_config__"
+          id={RUNTIME_CONFIG_ELEMENT_ID}
+          type="application/json"
           dangerouslySetInnerHTML={{
-            __html: `window.__APP_CONFIG__=${serializeRuntimeConfig(runtimeConfig)};`,
+            __html: serializeRuntimeConfig(runtimeConfig),
           }}
         />
       </head>
@@ -125,24 +124,20 @@ function RootComponent() {
     </html>
   )
 
-  if (persister) {
-    return (
-      <PersistQueryClientProvider
-        client={queryClient}
-        persistOptions={{
-          persister,
-          maxAge: QUERY_CACHE_MAX_AGE_MS,
-          buster: QUERY_CACHE_BUSTER,
-          dehydrateOptions: {
-            shouldDehydrateQuery: (query) =>
-              query.state.status === 'success' && shouldPersistQueryKey(query.queryKey),
-          },
-        }}
-      >
-        {appTree}
-      </PersistQueryClientProvider>
-    )
-  }
-
-  return <QueryClientProvider client={queryClient}>{appTree}</QueryClientProvider>
+  return (
+    <PersistQueryClientProvider
+      client={queryClient}
+      persistOptions={{
+        persister,
+        maxAge: QUERY_CACHE_MAX_AGE_MS,
+        buster: QUERY_CACHE_BUSTER,
+        dehydrateOptions: {
+          shouldDehydrateQuery: (query) =>
+            query.state.status === 'success' && shouldPersistQueryKey(query.queryKey),
+        },
+      }}
+    >
+      {appTree}
+    </PersistQueryClientProvider>
+  )
 }

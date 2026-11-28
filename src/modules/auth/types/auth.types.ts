@@ -45,8 +45,25 @@ export interface AuthEmployeeProfile {
   departmentName?: string | null
   primaryBranchId: string
   primaryBranchName?: string | null
-  status: 'DRAFT' | 'INVITED' | 'PENDING_VERIFICATION' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED'
+  status: 'DRAFT' | 'INVITED' | 'PENDING_VERIFICATION' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED' | 'BLOCKED'
   isPasswordChanged: boolean
+}
+
+export type SessionErrorCode =
+  | 'UNAUTHENTICATED'
+  | 'ACCOUNT_DISABLED'
+  | 'DATABASE_UNAVAILABLE'
+
+export interface CurrentSessionResponse {
+  user: {
+    id: string
+    email: string
+    emailConfirmedAt: string | null
+  } | null
+  employee: AuthEmployeeProfile | null
+  isAuthenticated: boolean
+  errorCode?: SessionErrorCode
+  message?: string
 }
 
 export interface AuthSessionResponse {
