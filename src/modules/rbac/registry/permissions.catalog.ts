@@ -2194,6 +2194,15 @@ export const STANDARD_PERMISSIONS: CatalogPermission[] = [
     sensitivity: 'SENSITIVE',
   },
   {
+    key: 'products.price_list.version.bypass_sod',
+    moduleKey: 'price_lists',
+    resource: 'version',
+    action: 'bypass_sod',
+    displayName: 'Bypass Price List Version Approval SoD',
+    description: 'Allow self-approval of submitted price list versions and override Separation of Duties',
+    sensitivity: 'CRITICAL',
+  },
+  {
     key: 'products.price_list.version.reject',
     moduleKey: 'price_lists',
     resource: 'version',

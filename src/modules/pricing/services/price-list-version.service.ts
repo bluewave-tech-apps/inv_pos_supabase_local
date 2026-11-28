@@ -301,11 +301,12 @@ export class PriceListVersionService {
   }
 
   /**
-   * Approve pending version (enforces separation of duties)
+   * Approve pending version (enforces separation of duties unless bypass is authorized)
    */
   static async approveVersion(
     input: ApproveVersionInput,
-    actorEmployeeId?: string | bigint | null
+    actorEmployeeId?: string | bigint | null,
+    options?: { allowSelfApproval?: boolean }
   ): Promise<PriceListVersionDTO> {
     const p = prisma as any
     const versionIdBigInt = BigInt(input.versionId)
@@ -323,12 +324,14 @@ export class PriceListVersionService {
       throw new Error(`INVALID_TRANSITION: Cannot transition from ${existing.status} to APPROVED.`)
     }
 
-    // Separation of duties check: Submitter cannot approve their own submission!
-    if (
+    // Separation of duties check: Submitter cannot approve their own submission unless explicitly authorized
+    const isSelfApproval = Boolean(
       actorEmployeeIdBigInt &&
       existing.submittedByEmployeeId &&
       existing.submittedByEmployeeId.toString() === actorEmployeeIdBigInt.toString()
-    ) {
+    )
+
+    if (isSelfApproval && !options?.allowSelfApproval) {
       throw new Error('SEPARATION_OF_DUTIES_VIOLATION: Submitter cannot self-approve a price list version.')
     }
 
@@ -341,12 +344,21 @@ export class PriceListVersionService {
       },
     })
 
+    const baseNote = input.approvalNotes ?? 'Approved version for publishing'
+    const auditNotes =
+      isSelfApproval && options?.allowSelfApproval
+        ? `[SoD Bypass Authorized] ${baseNote}`
+        : baseNote
+
     await PricingAuditService.logAction({
       priceListId: existing.priceListId,
       priceListVersionId: versionIdBigInt,
       action: 'APPROVED',
       actorEmployeeId: actorEmployeeIdBigInt,
-      notes: input.approvalNotes ?? 'Approved version for publishing',
+      notes: auditNotes,
+      ...(isSelfApproval && options?.allowSelfApproval
+        ? { diffPayload: { sodBypassed: true } }
+        : {}),
     })
 
     return this.getVersionById(versionIdBigInt)

@@ -4,7 +4,8 @@
  * @module modules/pricing/components/PriceItemsTable
  */
 
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import {
   Search,
   Plus,
@@ -18,10 +19,12 @@ import {
   Download,
   UploadCloud,
   Calculator,
+  Package,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
+import { VirtualCombobox, type VirtualComboboxOption } from '@/components/ui/virtual-combobox'
 import {
   Table,
   TableBody,
@@ -43,8 +46,15 @@ import { QuantityTiersModal } from './QuantityTiersModal'
 import { BulkImportDialog } from './BulkImportDialog'
 import { CostPriceAdvisorModal } from './CostPriceAdvisorModal'
 import { PermissionGate } from '@/modules/rbac/components/PermissionGate'
-import { exportPriceListServerFn } from '../api/price-items.api'
-import type { PriceListItemDTO, PriceListVersionDTO } from '../types/pricing.types'
+import {
+  exportPriceListServerFn,
+  listPricingCatalogItemsServerFn,
+} from '../api/price-items.api'
+import type {
+  PriceListItemDTO,
+  PriceListVersionDTO,
+  PricingCatalogEntryDTO,
+} from '../types/pricing.types'
 import type { QuantityTierInput } from '../schemas/price-item.schema'
 
 interface PriceItemsTableProps {
@@ -80,8 +90,10 @@ export function PriceItemsTable({
   const [isImportOpen, setIsImportOpen] = useState(false)
   const [isAdvisorOpen, setIsAdvisorOpen] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
 
   const handleExport = async () => {
+    setExportError(null)
     setIsExporting(true)
     try {
       const res = await exportPriceListServerFn({ data: { versionId: version.id } })
@@ -93,20 +105,206 @@ export function PriceItemsTable({
       document.body.appendChild(link)
       link.click()
       document.body.removeChild(link)
+      URL.revokeObjectURL(url)
     } catch (err: any) {
-      alert(err.message || 'Export failed')
+      setExportError(err?.message || 'Export failed')
     } finally {
       setIsExporting(false)
     }
   }
 
   // Add form fields
+  const [catalogFilter, setCatalogFilter] = useState<'ALL' | 'PRODUCT' | 'VARIANT'>('ALL')
+  const [selectedCatalogKey, setSelectedCatalogKey] = useState('')
   const [productId, setProductId] = useState('')
   const [variantId, setVariantId] = useState('')
-  const [unitOfMeasureId, setUnitOfMeasureId] = useState('1')
+  const [unitOfMeasureId, setUnitOfMeasureId] = useState('')
   const [unitPrice, setUnitPrice] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+
+  const { data: catalogData, isLoading: isLoadingCatalog } = useQuery({
+    queryKey: ['pricing-catalog-items', version.id],
+    queryFn: () => listPricingCatalogItemsServerFn({ data: { versionId: version.id } }),
+    enabled: isAddOpen,
+  })
+
+  const pricedUomsByKey = useMemo(() => {
+    const map = new Map<string, string[]>()
+    for (const item of items) {
+      const key = item.productVariantId
+        ? `variant:${item.productVariantId}`
+        : `product:${item.productId}`
+      const existing = map.get(key) ?? []
+      existing.push(item.unitOfMeasureCode || `#${item.unitOfMeasureId}`)
+      map.set(key, existing)
+    }
+    return map
+  }, [items])
+
+  const catalogEntries = catalogData?.entries ?? []
+
+  const catalogCounts = useMemo(() => {
+    let productCount = 0
+    let variantCount = 0
+    for (const entry of catalogEntries) {
+      if (entry.kind === 'PRODUCT') productCount++
+      else variantCount++
+    }
+    return {
+      all: catalogEntries.length,
+      product: productCount,
+      variant: variantCount,
+    }
+  }, [catalogEntries])
+
+  const selectedCatalogEntry = useMemo<PricingCatalogEntryDTO | null>(() => {
+    if (!selectedCatalogKey) return null
+    return catalogEntries.find((e) => e.key === selectedCatalogKey) ?? null
+  }, [catalogEntries, selectedCatalogKey])
+
+  const catalogOptions: VirtualComboboxOption[] = useMemo(() => {
+    return catalogEntries
+      .filter((entry) => catalogFilter === 'ALL' || entry.kind === catalogFilter)
+      .map((entry) => {
+        const pricedUoms = pricedUomsByKey.get(entry.key)
+        const isPriced = Boolean(pricedUoms && pricedUoms.length > 0)
+
+        if (entry.kind === 'PRODUCT') {
+          return {
+            value: entry.key,
+            label: `[${entry.productCode}] ${entry.productName}`,
+            code: entry.sku,
+            subLabel: `SKU: ${entry.sku} • ${entry.categoryName} • Base UOM: ${entry.baseUomCode}${
+              isPriced ? ` • Priced (${pricedUoms!.join(', ')})` : ''
+            }`,
+            badge: isPriced ? 'Base • Priced' : 'Base Product',
+            keywords: [
+              entry.productCode,
+              entry.productName,
+              entry.sku,
+              entry.categoryName,
+              entry.productId,
+              ...entry.barcodes,
+            ],
+          }
+        }
+
+        return {
+          value: entry.key,
+          label: `${entry.productName} — ${entry.variantName}`,
+          code: entry.sku,
+          subLabel: `SKU: ${entry.sku} • ${entry.variantCode}${
+            entry.attributesSummary ? ` • ${entry.attributesSummary}` : ''
+          }${isPriced ? ` • Priced (${pricedUoms!.join(', ')})` : ''}`,
+          badge: isPriced ? 'Variant • Priced' : 'Variant',
+          keywords: [
+            entry.productCode,
+            entry.productName,
+            entry.variantCode ?? '',
+            entry.variantName ?? '',
+            entry.sku,
+            entry.categoryName,
+            entry.attributesSummary ?? '',
+            entry.productId,
+            entry.productVariantId ?? '',
+            ...entry.barcodes,
+          ],
+        }
+      })
+  }, [catalogEntries, catalogFilter, pricedUomsByKey])
+
+  const uomOptions: VirtualComboboxOption[] = useMemo(() => {
+    const uoms = catalogData?.uoms ?? []
+    if (uoms.length === 0) return []
+
+    const options: VirtualComboboxOption[] = []
+    const addedIds = new Set<string>()
+
+    if (selectedCatalogEntry) {
+      const base = uoms.find((u) => u.id === selectedCatalogEntry.baseUomId)
+      if (base) {
+        addedIds.add(base.id)
+        options.push({
+          value: base.id,
+          label: `${base.name} (${base.code})`,
+          code: base.code,
+          subLabel: `Category: ${base.categoryName} • Item Base UOM`,
+          badge: 'Base Unit',
+          keywords: [base.name, base.code, 'base'],
+        })
+      }
+
+      const conversions = (catalogData?.conversions ?? []).filter(
+        (c) =>
+          c.productId === selectedCatalogEntry.productId &&
+          (!c.variantId || c.variantId === selectedCatalogEntry.productVariantId)
+      )
+
+      for (const conv of conversions) {
+        if (addedIds.has(conv.toUomId)) continue
+        addedIds.add(conv.toUomId)
+        options.push({
+          value: conv.toUomId,
+          label: `${conv.toUomName} (${conv.toUomCode})`,
+          code: conv.toUomCode,
+          subLabel: `Configured Conversion (x${Number(conv.conversionFactor)})`,
+          badge: `x${Number(conv.conversionFactor)}`,
+          keywords: [conv.toUomName, conv.toUomCode, 'conversion'],
+        })
+      }
+    }
+
+    for (const u of uoms) {
+      if (addedIds.has(u.id)) continue
+      options.push({
+        value: u.id,
+        label: `${u.name} (${u.code})`,
+        code: u.code,
+        subLabel: `Category: ${u.categoryName}`,
+        badge: u.isBaseUnit ? 'Base' : undefined,
+        keywords: [u.name, u.code, u.categoryName],
+      })
+    }
+
+    return options
+  }, [catalogData, selectedCatalogEntry])
+
+  const isExactDuplicate = useMemo(() => {
+    if (!productId || !unitOfMeasureId) return false
+    return items.some(
+      (item) =>
+        item.productId === productId &&
+        (item.productVariantId ?? '') === (variantId ?? '') &&
+        item.unitOfMeasureId === unitOfMeasureId
+    )
+  }, [items, productId, variantId, unitOfMeasureId])
+
+  const resetAddForm = () => {
+    setCatalogFilter('ALL')
+    setSelectedCatalogKey('')
+    setProductId('')
+    setVariantId('')
+    setUnitOfMeasureId('')
+    setUnitPrice('')
+    setFormError(null)
+  }
+
+  const handleSelectCatalogEntry = (key: string) => {
+    setSelectedCatalogKey(key)
+    setFormError(null)
+    if (!key) {
+      setProductId('')
+      setVariantId('')
+      setUnitOfMeasureId('')
+      return
+    }
+    const entry = catalogEntries.find((e) => e.key === key)
+    if (!entry) return
+    setProductId(entry.productId)
+    setVariantId(entry.productVariantId ?? '')
+    setUnitOfMeasureId(entry.baseUomId)
+  }
 
   const isImmutable = version.status === 'PUBLISHED' || version.status === 'RETIRED'
 
@@ -122,6 +320,7 @@ export function PriceItemsTable({
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!productId || !unitOfMeasureId || isExactDuplicate) return
     setFormError(null)
     setIsSubmitting(true)
     try {
@@ -132,9 +331,7 @@ export function PriceItemsTable({
         unitPrice: parseFloat(unitPrice).toFixed(4),
       })
       setIsAddOpen(false)
-      setProductId('')
-      setVariantId('')
-      setUnitPrice('')
+      resetAddForm()
     } catch (err: any) {
       setFormError(err.message || 'Failed to add price item')
     } finally {
@@ -169,6 +366,25 @@ export function PriceItemsTable({
           <span>
             This version is {version.status}. Prices and volume tiers are permanently immutable and cannot be altered or removed.
           </span>
+        </div>
+      )}
+
+      {/* Export Error Banner */}
+      {exportError && (
+        <div className="flex items-center justify-between gap-2 p-3 bg-destructive/10 border border-destructive/20 rounded-lg text-destructive text-xs">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{exportError}</span>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-6 px-2 text-xs text-destructive hover:text-destructive"
+            onClick={() => setExportError(null)}
+          >
+            Dismiss
+          </Button>
         </div>
       )}
 
@@ -222,7 +438,10 @@ export function PriceItemsTable({
               <PermissionGate permission="products.price_list.items.create">
                 <Button
                   size="sm"
-                  onClick={() => setIsAddOpen(true)}
+                  onClick={() => {
+                    resetAddForm()
+                    setIsAddOpen(true)
+                  }}
                   className="gap-1.5 h-8 text-xs"
                 >
                   <Plus className="h-3.5 w-3.5" /> Add Price
@@ -364,13 +583,19 @@ export function PriceItemsTable({
       </div>
 
       {/* Add Price Item Dialog */}
-      <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-        <DialogContent className="sm:max-w-[450px]">
+      <Dialog
+        open={isAddOpen}
+        onOpenChange={(open) => {
+          setIsAddOpen(open)
+          if (!open) resetAddForm()
+        }}
+      >
+        <DialogContent className="sm:max-w-[520px]">
           <form onSubmit={handleAddSubmit}>
             <DialogHeader>
               <DialogTitle>Add Item Price</DialogTitle>
               <DialogDescription>
-                Add base product selling price or variant-specific override.
+                Search and select a base product or variant override to set its selling price.
               </DialogDescription>
             </DialogHeader>
 
@@ -381,40 +606,103 @@ export function PriceItemsTable({
             )}
 
             <div className="grid gap-4 py-4">
+              {/* Type Filter Pills */}
               <div className="grid gap-2">
-                <Label htmlFor="productId">Product ID</Label>
-                <Input
-                  id="productId"
-                  placeholder="e.g. 1"
-                  value={productId}
-                  onChange={(e) => setProductId(e.target.value)}
-                  required
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="catalogItemPicker">Product / Variant *</Label>
+                  <div className="flex items-center gap-1">
+                    {(
+                      [
+                        { key: 'ALL', label: `All (${catalogCounts.all})` },
+                        { key: 'PRODUCT', label: `Base Products (${catalogCounts.product})` },
+                        { key: 'VARIANT', label: `Variants (${catalogCounts.variant})` },
+                      ] as const
+                    ).map((tab) => (
+                      <Button
+                        key={tab.key}
+                        type="button"
+                        size="sm"
+                        variant={catalogFilter === tab.key ? 'default' : 'outline'}
+                        onClick={() => setCatalogFilter(tab.key)}
+                        className="h-6 px-2 text-[11px]"
+                      >
+                        {tab.label}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+
+                <VirtualCombobox
+                  id="catalogItemPicker"
+                  options={catalogOptions}
+                  value={selectedCatalogKey}
+                  onChange={handleSelectCatalogEntry}
+                  isLoading={isLoadingCatalog}
+                  modal={true}
+                  allowClear={true}
+                  placeholder="Search by product name, variant, SKU, code, or barcode..."
+                  searchPlaceholder="Type product name, SKU, barcode, or attribute..."
+                  emptyText="No active products or variants match your search."
                 />
+
+                {selectedCatalogEntry && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-[11px]">
+                    <Package className="h-3.5 w-3.5 text-primary shrink-0" />
+                    <Badge variant="outline" className="text-[10px]">
+                      {selectedCatalogEntry.kind === 'VARIANT'
+                        ? 'Variant Override'
+                        : 'Base Product'}
+                    </Badge>
+                    <span className="font-mono text-foreground">
+                      SKU: {selectedCatalogEntry.sku}
+                    </span>
+                    <span className="text-muted-foreground">
+                      Product #{selectedCatalogEntry.productId}
+                      {selectedCatalogEntry.productVariantId
+                        ? ` • Variant #${selectedCatalogEntry.productVariantId}`
+                        : ''}
+                    </span>
+                  </div>
+                )}
               </div>
 
+              {/* Searchable Unit of Measure Picker */}
               <div className="grid gap-2">
-                <Label htmlFor="variantId">Variant ID (Optional for override)</Label>
-                <Input
-                  id="variantId"
-                  placeholder="Leave empty for base product price"
-                  value={variantId}
-                  onChange={(e) => setVariantId(e.target.value)}
-                />
-              </div>
-
-              <div className="grid gap-2">
-                <Label htmlFor="unitOfMeasureId">Unit of Measure ID</Label>
-                <Input
-                  id="unitOfMeasureId"
-                  placeholder="e.g. 1"
+                <Label htmlFor="unitOfMeasurePicker">Unit of Measure *</Label>
+                <VirtualCombobox
+                  id="unitOfMeasurePicker"
+                  options={uomOptions}
                   value={unitOfMeasureId}
-                  onChange={(e) => setUnitOfMeasureId(e.target.value)}
-                  required
+                  onChange={(val) => {
+                    setUnitOfMeasureId(val)
+                    setFormError(null)
+                  }}
+                  disabled={!selectedCatalogEntry || isLoadingCatalog}
+                  isLoading={isLoadingCatalog}
+                  modal={true}
+                  allowClear={false}
+                  placeholder={
+                    selectedCatalogEntry
+                      ? 'Select unit of measure...'
+                      : 'Select a product or variant first'
+                  }
+                  searchPlaceholder="Search UOM by name or code..."
+                  emptyText="No active units of measure found."
                 />
               </div>
 
+              {isExactDuplicate && (
+                <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>
+                    This product/variant and UOM already has a price in this version. Choose a
+                    different UOM or edit the existing row.
+                  </span>
+                </div>
+              )}
+
               <div className="grid gap-2">
-                <Label htmlFor="unitPrice">Unit Selling Price</Label>
+                <Label htmlFor="unitPrice">Unit Selling Price *</Label>
                 <Input
                   id="unitPrice"
                   type="number"
@@ -432,7 +720,16 @@ export function PriceItemsTable({
               <Button type="button" variant="outline" onClick={() => setIsAddOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={isSubmitting}>
+              <Button
+                type="submit"
+                disabled={
+                  isSubmitting ||
+                  !productId ||
+                  !unitOfMeasureId ||
+                  !unitPrice ||
+                  isExactDuplicate
+                }
+              >
                 {isSubmitting ? 'Adding...' : 'Add Item Price'}
               </Button>
             </DialogFooter>

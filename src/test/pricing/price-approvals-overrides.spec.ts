@@ -141,4 +141,57 @@ describe('User Story 9: Separation of Duties & Price Override Governance', () =>
     expect(result.discountPercentage).toBe('25.00')
     expect(result.approvedByEmployeeId).toContain('SUPERVISOR')
   })
+
+  it('T077-5: should allow submitter self-approval when allowSelfApproval SoD bypass is authorized', async () => {
+    const p = prisma as any
+
+    vi.spyOn(p.priceListVersion, 'findUnique').mockResolvedValue({
+      id: BigInt(51),
+      priceListId: BigInt(1),
+      versionNumber: 3,
+      status: 'PENDING_APPROVAL',
+      submittedByEmployeeId: BigInt(101),
+      submittedAt: new Date(),
+    })
+
+    vi.spyOn(p.priceListVersion, 'update').mockResolvedValue({
+      id: BigInt(51),
+      status: 'APPROVED',
+      approvedByEmployeeId: BigInt(101),
+    })
+
+    vi.spyOn(PriceListVersionService, 'getVersionById').mockResolvedValue({
+      id: '51',
+      priceListId: '1',
+      versionNumber: 3,
+      currencyId: '1',
+      status: 'APPROVED',
+      effectiveFrom: '2026-01-01T00:00:00Z',
+      taxInclusive: false,
+      approvedByEmployeeId: '101',
+      createdAt: '',
+      updatedAt: '',
+    })
+
+    const auditSpy = vi.spyOn(PricingAuditService, 'logAction').mockResolvedValue({} as any)
+
+    const approved = await PriceListVersionService.approveVersion(
+      {
+        versionId: '51',
+        approvalNotes: 'Urgent promo approval by admin',
+      },
+      '101',
+      { allowSelfApproval: true }
+    )
+
+    expect(approved.status).toBe('APPROVED')
+    expect(auditSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'APPROVED',
+        actorEmployeeId: BigInt(101),
+        notes: '[SoD Bypass Authorized] Urgent promo approval by admin',
+        diffPayload: { sodBypassed: true },
+      })
+    )
+  })
 })

@@ -34,6 +34,7 @@ export interface VirtualComboboxProps {
   className?: string
   triggerClassName?: string
   popoverWidth?: string | number
+  modal?: boolean
   error?: boolean
   id?: string
 }
@@ -52,6 +53,7 @@ export function VirtualCombobox({
   className,
   triggerClassName,
   popoverWidth,
+  modal = false,
   error = false,
   id,
 }: VirtualComboboxProps) {
@@ -151,7 +153,7 @@ export function VirtualCombobox({
 
   return (
     <div className={cn('relative w-full', className)}>
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={setOpen} modal={modal}>
         <PopoverTrigger asChild>
           <Button
             id={id}
@@ -250,6 +252,7 @@ export function VirtualCombobox({
           {/* List Area */}
           <div
             ref={listRef}
+            onWheel={(e) => e.stopPropagation()}
             className="max-h-72 overflow-y-auto p-1 divide-y divide-border/20"
             tabIndex={-1}
           >
