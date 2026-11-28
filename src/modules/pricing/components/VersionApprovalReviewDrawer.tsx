@@ -36,6 +36,7 @@ import type { PriceListVersionDTO } from '../types/pricing.types'
 interface VersionApprovalReviewDrawerProps {
   version: PriceListVersionDTO | null
   currentEmployeeId?: string
+  canBypassSod?: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
   onActionComplete?: () => void
@@ -44,6 +45,7 @@ interface VersionApprovalReviewDrawerProps {
 export const VersionApprovalReviewDrawer: React.FC<VersionApprovalReviewDrawerProps> = ({
   version,
   currentEmployeeId,
+  canBypassSod = false,
   open,
   onOpenChange,
   onActionComplete,
@@ -60,9 +62,10 @@ export const VersionApprovalReviewDrawer: React.FC<VersionApprovalReviewDrawerPr
     Boolean(currentEmployeeId) &&
     Boolean(version.submittedByEmployeeId) &&
     version.submittedByEmployeeId === currentEmployeeId
+  const isBlockedBySod = isSubmitter && !canBypassSod
 
   const handleApprove = async () => {
-    if (isSubmitter) {
+    if (isBlockedBySod) {
       setError('Separation of Duties violation: Submitter cannot self-approve a price list version.')
       return
     }
@@ -131,8 +134,8 @@ export const VersionApprovalReviewDrawer: React.FC<VersionApprovalReviewDrawerPr
             </div>
           )}
 
-          {/* Separation of Duties Warning */}
-          {isSubmitter && (
+          {/* Separation of Duties Warning / Bypass Notice */}
+          {isBlockedBySod && (
             <div className="p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 text-amber-800 dark:text-amber-200 rounded-lg space-y-1">
               <div className="font-semibold flex items-center gap-1.5">
                 <AlertTriangle className="h-4 w-4 text-amber-600" />
@@ -141,6 +144,19 @@ export const VersionApprovalReviewDrawer: React.FC<VersionApprovalReviewDrawerPr
               <p>
                 You submitted this version for review. To ensure governance integrity, another
                 authorized employee must review and approve it.
+              </p>
+            </div>
+          )}
+
+          {isSubmitter && canBypassSod && (
+            <div className="p-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 text-blue-800 dark:text-blue-200 rounded-lg space-y-1">
+              <div className="font-semibold flex items-center gap-1.5">
+                <ShieldCheck className="h-4 w-4 text-blue-600" />
+                Separation of Duties Bypass Authorized
+              </div>
+              <p>
+                You submitted this version. Your role includes SoD bypass permission; self-approval
+                will be explicitly logged in the audit trail.
               </p>
             </div>
           )}
@@ -193,7 +209,7 @@ export const VersionApprovalReviewDrawer: React.FC<VersionApprovalReviewDrawerPr
               placeholder="e.g. Reviewed pricing changes against supplier catalogue"
               value={approvalNotes}
               onChange={(e) => setApprovalNotes(e.target.value)}
-              disabled={isSubmitter}
+              disabled={isBlockedBySod}
               className="h-8 text-xs"
             />
           </div>
@@ -226,7 +242,7 @@ export const VersionApprovalReviewDrawer: React.FC<VersionApprovalReviewDrawerPr
           <Button
             size="sm"
             onClick={handleApprove}
-            disabled={isSubmitting || isSubmitter}
+            disabled={isSubmitting || isBlockedBySod}
             className="gap-1 bg-emerald-600 hover:bg-emerald-700"
           >
             <CheckCircle2 className="h-3.5 w-3.5" /> Approve Version

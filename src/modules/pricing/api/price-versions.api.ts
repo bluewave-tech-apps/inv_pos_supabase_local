@@ -117,7 +117,19 @@ export const approveVersionServerFn = createServerFn({ method: 'POST' })
     const { requirePricingPermission } = await import('../utils/pricing-auth.server')
     const auth = await requirePricingPermission('products.price_list.version.approve')
     const { actorEmployeeId: _ignored, ...input } = data
-    return await PriceListVersionService.approveVersion(input, auth.employeeId)
+    let allowSelfApproval = false
+    if (auth.employeeId) {
+      const { authorizeOperation } = await import('@/modules/rbac/services/operation-authorizer.server')
+      const canBypass = await authorizeOperation({
+        requiredPermission: 'products.price_list.version.bypass_sod',
+        employeeId: auth.employeeId,
+        throwOnDenied: false,
+      })
+      allowSelfApproval = canBypass.allowed
+    }
+    return await PriceListVersionService.approveVersion(input, auth.employeeId, {
+      allowSelfApproval,
+    })
   })
 
 export const rejectVersionServerFn = createServerFn({ method: 'POST' })

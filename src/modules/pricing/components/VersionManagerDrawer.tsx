@@ -73,6 +73,7 @@ export function VersionManagerDrawer({
   const [isCloneOpen, setIsCloneOpen] = useState(false)
   const [cloneSourceId, setCloneSourceId] = useState<string | null>(null)
   const [isSubmitOpen, setIsSubmitOpen] = useState(false)
+  const [isApproveOpen, setIsApproveOpen] = useState(false)
   const [isRejectOpen, setIsRejectOpen] = useState(false)
   const [isPublishOpen, setIsPublishOpen] = useState(false)
   const [targetVersionId, setTargetVersionId] = useState<string | null>(null)
@@ -80,9 +81,11 @@ export function VersionManagerDrawer({
   // Dialog fields
   const [effectiveFrom, setEffectiveFrom] = useState(new Date().toISOString().slice(0, 16))
   const [notes, setNotes] = useState('')
+  const [approvalNotes, setApprovalNotes] = useState('')
   const [rejectionReason, setRejectionReason] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
 
   const getStatusBadge = (status: VersionStatus) => {
     switch (status) {
@@ -185,6 +188,31 @@ export function VersionManagerDrawer({
     }
   }
 
+  const handleApproveVersion = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!targetVersionId) return
+    setIsSubmitting(true)
+    setErrorMsg(null)
+    try {
+      await onApproveVersion(targetVersionId, approvalNotes.trim() || undefined)
+      setIsApproveOpen(false)
+      setApprovalNotes('')
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to approve version')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const handleRetireVersion = async (versionId: string) => {
+    setActionError(null)
+    try {
+      await onRetireVersion(versionId)
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to retire version')
+    }
+  }
+
   const handlePublishVersion = async () => {
     if (!targetVersionId) return
     setIsSubmitting(true)
@@ -214,13 +242,36 @@ export function VersionManagerDrawer({
         </div>
         <PermissionGate permission="products.price_list.version.create">
           <div className="flex items-center gap-2">
-            <Button size="sm" onClick={() => setIsNewDraftOpen(true)} className="gap-1.5 h-8">
+            <Button
+              size="sm"
+              onClick={() => {
+                setErrorMsg(null)
+                setNotes('')
+                setIsNewDraftOpen(true)
+              }}
+              className="gap-1.5 h-8"
+            >
               <Plus className="h-3.5 w-3.5" />
               New Draft
             </Button>
           </div>
         </PermissionGate>
       </div>
+
+      {actionError && (
+        <div className="p-3 bg-destructive/10 border border-destructive/20 text-destructive text-xs rounded-md flex items-center justify-between gap-2">
+          <span>{actionError}</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-6 px-2 text-xs text-destructive hover:text-destructive"
+            onClick={() => setActionError(null)}
+          >
+            Dismiss
+          </Button>
+        </div>
+      )}
 
       {/* Version List Cards */}
       <div className="space-y-3">
@@ -274,6 +325,8 @@ export function VersionManagerDrawer({
                       className="h-7 text-xs gap-1"
                       onClick={(e) => {
                         e.stopPropagation()
+                        setErrorMsg(null)
+                        setNotes('')
                         setCloneSourceId(ver.id)
                         setIsCloneOpen(true)
                       }}
@@ -291,6 +344,8 @@ export function VersionManagerDrawer({
                         className="h-7 text-xs gap-1 text-primary hover:text-primary"
                         onClick={(e) => {
                           e.stopPropagation()
+                          setErrorMsg(null)
+                          setNotes('')
                           setTargetVersionId(ver.id)
                           setIsSubmitOpen(true)
                         }}
@@ -309,6 +364,7 @@ export function VersionManagerDrawer({
                         className="h-7 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700"
                         onClick={(e) => {
                           e.stopPropagation()
+                          setErrorMsg(null)
                           setTargetVersionId(ver.id)
                           setIsPublishOpen(true)
                         }}
@@ -328,7 +384,10 @@ export function VersionManagerDrawer({
                           className="h-7 text-xs gap-1 bg-blue-600 hover:bg-blue-700"
                           onClick={(e) => {
                             e.stopPropagation()
-                            onApproveVersion(ver.id)
+                            setErrorMsg(null)
+                            setApprovalNotes('')
+                            setTargetVersionId(ver.id)
+                            setIsApproveOpen(true)
                           }}
                         >
                           <CheckCircle className="h-3 w-3" /> Approve
@@ -341,6 +400,8 @@ export function VersionManagerDrawer({
                           className="h-7 text-xs gap-1 text-destructive hover:bg-destructive/10"
                           onClick={(e) => {
                             e.stopPropagation()
+                            setErrorMsg(null)
+                            setRejectionReason('')
                             setTargetVersionId(ver.id)
                             setIsRejectOpen(true)
                           }}
@@ -360,7 +421,7 @@ export function VersionManagerDrawer({
                         className="h-7 text-xs gap-1 text-slate-500 hover:text-slate-700 ml-auto"
                         onClick={(e) => {
                           e.stopPropagation()
-                          onRetireVersion(ver.id)
+                          handleRetireVersion(ver.id)
                         }}
                       >
                         <Archive className="h-3 w-3" /> Retire
@@ -506,6 +567,61 @@ export function VersionManagerDrawer({
               </Button>
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? 'Submitting...' : 'Submit Version'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Approve Version Dialog */}
+      <Dialog
+        open={isApproveOpen}
+        onOpenChange={(open) => {
+          setIsApproveOpen(open)
+          if (!open) setErrorMsg(null)
+        }}
+      >
+        <DialogContent className="sm:max-w-[450px]">
+          <form onSubmit={handleApproveVersion}>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-blue-600">
+                <CheckCircle className="h-5 w-5" />
+                Approve Price List Version
+              </DialogTitle>
+              <DialogDescription>
+                Approves this pending version so it is ready to be published. Separation of duties applies unless bypassed by authorized roles.
+              </DialogDescription>
+            </DialogHeader>
+
+            {errorMsg && (
+              <div className="mt-2 p-2.5 bg-destructive/10 text-destructive text-xs rounded-md">
+                {errorMsg}
+              </div>
+            )}
+
+            <div className="grid gap-4 py-4">
+              <div className="grid gap-2">
+                <Label htmlFor="approvalNotes">Approval Notes (Optional)</Label>
+                <Textarea
+                  id="approvalNotes"
+                  placeholder="e.g. Verified margins and promotional discounts..."
+                  value={approvalNotes}
+                  onChange={(e) => setApprovalNotes(e.target.value)}
+                  rows={3}
+                />
+              </div>
+            </div>
+
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsApproveOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                className="bg-blue-600 hover:bg-blue-700"
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? 'Approving...' : 'Confirm Approval'}
               </Button>
             </DialogFooter>
           </form>

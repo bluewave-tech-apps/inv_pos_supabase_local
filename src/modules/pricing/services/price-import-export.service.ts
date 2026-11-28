@@ -58,7 +58,7 @@ export class PriceImportExportService {
         items: {
           include: {
             product: true,
-            productVariant: true,
+            variant: true,
             unitOfMeasure: true,
             quantityTiers: true,
           },
@@ -73,10 +73,14 @@ export class PriceImportExportService {
     const rows: PriceExportRow[] = []
 
     for (const item of version.items) {
-      const pSku = item.product?.sku || `PROD-${item.productId}`
+      const pSku =
+        item.product?.primarySku ||
+        item.product?.sku ||
+        item.product?.productCode ||
+        `PROD-${item.productId}`
       const pName = item.product?.name || `Product #${item.productId}`
-      const vSku = item.productVariant?.sku || null
-      const vName = item.productVariant?.variantName || null
+      const vSku = item.variant?.sku || null
+      const vName = item.variant?.variantName || null
       const uomCode = item.unitOfMeasure?.code || 'PCS'
       const unitPrice = item.unitPrice.toString()
 
@@ -171,13 +175,15 @@ export class PriceImportExportService {
     })
 
     const uoms = await p.unitOfMeasure.findMany({
-      where: { companyId: companyIdBigInt },
+      where: { isActive: true },
     })
 
     const productMap = new Map<string, any>()
     const variantMap = new Map<string, any>()
     for (const pr of products) {
-      if (pr.sku) productMap.set(pr.sku.toUpperCase(), pr)
+      const pSkuVal = pr.primarySku || pr.sku
+      if (pSkuVal) productMap.set(pSkuVal.toUpperCase(), pr)
+      if (pr.productCode) productMap.set(pr.productCode.toUpperCase(), pr)
       for (const vr of pr.variants || []) {
         if (vr.sku) variantMap.set(vr.sku.toUpperCase(), { variant: vr, product: pr })
       }

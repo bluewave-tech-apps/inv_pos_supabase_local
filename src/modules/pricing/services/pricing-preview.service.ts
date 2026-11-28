@@ -218,7 +218,7 @@ export class PricingPreviewService {
           items: {
             include: {
               product: true,
-              productVariant: true,
+              variant: true,
             },
           },
         },
@@ -229,7 +229,7 @@ export class PricingPreviewService {
           items: {
             include: {
               product: true,
-              productVariant: true,
+              variant: true,
             },
           },
         },
@@ -261,7 +261,7 @@ export class PricingPreviewService {
 
       const refItem = itemB || itemA
       const productName = refItem?.product?.name || `Product #${refItem?.productId}`
-      const variantName = refItem?.productVariant?.variantName || null
+      const variantName = refItem?.variant?.variantName || null
 
       if (itemA && !itemB) {
         itemsDiff.push({

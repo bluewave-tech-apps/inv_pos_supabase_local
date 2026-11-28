@@ -136,6 +136,50 @@ export interface PriceListItemDTO {
   quantityTiers?: PriceListQuantityTierDTO[]
 }
 
+export interface PricingCatalogEntryDTO {
+  key: string
+  kind: 'PRODUCT' | 'VARIANT'
+  productId: string
+  productVariantId: string | null
+  productCode: string
+  productName: string
+  variantCode: string | null
+  variantName: string | null
+  sku: string
+  barcodes: string[]
+  categoryName: string
+  baseUomId: string
+  baseUomCode: string
+  baseUomName: string
+  attributesSummary: string | null
+}
+
+export interface PricingUomOptionDTO {
+  id: string
+  code: string
+  name: string
+  symbol: string | null
+  isBaseUnit: boolean
+  categoryName: string
+}
+
+export interface PricingProductUomConversionDTO {
+  id: string
+  productId: string
+  variantId: string | null
+  fromUomId: string
+  toUomId: string
+  toUomCode: string
+  toUomName: string
+  conversionFactor: string
+}
+
+export interface PricingCatalogLookupResponseDTO {
+  entries: PricingCatalogEntryDTO[]
+  uoms: PricingUomOptionDTO[]
+  conversions: PricingProductUomConversionDTO[]
+}
+
 export interface PriceListQuantityTierDTO {
   id: string
   priceListItemId: string
