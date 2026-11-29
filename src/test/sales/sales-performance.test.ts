@@ -103,6 +103,7 @@ describe('Performance Benchmark & Outbox Exponential Backoff (T068, T069)', () =
         exchangeRate: '1.000000',
         submitForApproval: false,
         enforceChannelRules: false,
+        enforceStockAvailability: false,
         lines: [
           {
             inventoryItemId: fiftyItemIds[0],
@@ -140,6 +141,7 @@ describe('Performance Benchmark & Outbox Exponential Backoff (T068, T069)', () =
         exchangeRate: '1.000000',
         submitForApproval: false,
         enforceChannelRules: false,
+        enforceStockAvailability: false,
         lines,
       },
       actorEmpId.toString()

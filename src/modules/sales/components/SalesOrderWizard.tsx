@@ -1,15 +1,112 @@
 /**
- * Sales Order Wizard with Multi-Warehouse Line Allocation
- * Feature: 010-transactions-management (US2: T026)
+ * Commercial Sales Order Creation Wizard (Multi-Warehouse Allocation + Live Stock Balance Check)
+ * Built with shadcn/ui, React Hook Form, Zod, TanStack Query, and Framer Motion.
  */
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Decimal from 'decimal.js';
-import { Plus, Trash2, Warehouse, CheckCircle2, FileText, Tag } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { format } from 'date-fns';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import {
+  AlertTriangle,
+  Building2,
+  CalendarDays,
+  CheckCircle2,
+  FileText,
+  Info,
+  Loader2,
+  Plus,
+  Receipt,
+  RefreshCw,
+  ShieldAlert,
+  Sparkles,
+  Tag,
+  Trash2,
+  User,
+  Warehouse,
+} from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
+import { DatePicker } from '@/components/ui/date-picker';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
+  getSalesOrderStockAvailabilityServerFn,
+  resolveSalesOrderLinePriceServerFn,
+} from '../api/sales-orders.api';
+import {
+  SalesOrderCreateFormSchema,
+  type SalesOrderCreateFormValues,
+} from '../schemas/sales.schema';
+import type {
+  ItemStockAvailabilityDTO,
+  StockAvailabilityPolicySummary,
+  StockAvailabilityStatus,
+} from '../services/sales-stock-availability.service';
+import { SalesOrderLineStockBadge } from './orders/SalesOrderLineStockBadge';
+
+export interface SalesOrderWizardCustomerOption {
+  id: string;
+  name: string;
+  code: string;
+}
+
+export interface SalesOrderWizardBranchOption {
+  id: string;
+  name: string;
+  code?: string;
+}
+
+export interface SalesOrderWizardWarehouseOption {
+  id: string;
+  name: string;
+  code?: string;
+  branchId: string;
+  branchName: string;
+  isCentral?: boolean;
+  allowNegativeStock?: boolean;
+  servicedBranchIds?: string[];
+}
+
+export interface SalesOrderWizardItemOption {
+  id: string;
+  productId: string;
+  variantId: string;
+  name: string;
+  variantName?: string;
+  sku: string;
+  uomId: string;
+  uomCode: string;
+  productType: string;
+  isStockTracked: boolean;
+  defaultPrice?: string;
+  defaultTaxRate: string;
+}
+
+export interface SalesOrderWizardCurrency {
+  id: number;
+  code: string;
+  symbol: string;
+  decimalPlaces: number;
+}
 
 export interface SalesOrderWizardLine {
   inventoryItemId: string;
@@ -22,24 +119,95 @@ export interface SalesOrderWizardLine {
   priceListVersionId?: string | null;
   priceListCode?: string | null;
   priceListName?: string | null;
+  basePrice?: string | null;
   priceSource?: string | null;
-  pricingSnapshot?: any | null;
+  pricingSnapshot?: unknown | null;
+}
+
+export interface SalesOrderCreatePayload {
+  customerId: string;
+  branchId?: string;
+  orderDate: string;
+  deliveryDate?: string;
+  notes?: string;
+  lines: SalesOrderWizardLine[];
+}
+
+export interface SalesOrderFormOptions {
+  customers: SalesOrderWizardCustomerOption[];
+  branches: SalesOrderWizardBranchOption[];
+  warehouses: SalesOrderWizardWarehouseOption[];
+  items: SalesOrderWizardItemOption[];
+  currency: SalesOrderWizardCurrency;
+  policy: StockAvailabilityPolicySummary;
 }
 
 interface SalesOrderWizardProps {
-  customers: Array<{ id: string; name: string; code: string }>;
-  branches: Array<{ id: string; name: string }>;
-  warehouses: Array<{ id: string; name: string; isCentral?: boolean }>;
-  items: Array<{ id: string; name: string; sku: string; defaultPrice?: string }>;
+  customers: SalesOrderWizardCustomerOption[];
+  branches: SalesOrderWizardBranchOption[];
+  warehouses: SalesOrderWizardWarehouseOption[];
+  items: SalesOrderWizardItemOption[];
+  currency?: SalesOrderWizardCurrency;
+  policy?: StockAvailabilityPolicySummary;
   isSubmitting: boolean;
-  onSubmitOrder: (payload: {
-    customerId: string;
-    branchId: string;
-    deliveryDate?: string;
-    notes?: string;
-    lines: SalesOrderWizardLine[];
-  }) => Promise<void>;
+  submitError?: string | null;
+  onSubmitOrder: (payload: SalesOrderCreatePayload) => Promise<void>;
   onCancel?: () => void;
+}
+
+interface ComputedLineStockState {
+  hasSelection: boolean;
+  isLoading: boolean;
+  isStockTracked: boolean;
+  quantityOnHand: string;
+  quantityReserved: string;
+  quantityAvailable: string;
+  requestedTotalForPair: string;
+  lineCountForPair: number;
+  uomCode: string;
+  allowNegativeStock: boolean;
+  allowBackorders: boolean;
+  status: StockAvailabilityStatus;
+  isBlocked: boolean;
+  maxSettableForThisLine: number;
+}
+
+function formatQuantityShort(raw: string): string {
+  try {
+    const dec = new Decimal(raw || '0');
+    if (dec.isInteger()) return dec.toFixed(0);
+    return dec.toFixed(4).replace(/\.?0+$/, '');
+  } catch {
+    return raw || '0';
+  }
+}
+
+function computeLineFinancials(line: {
+  orderedQuantity: string;
+  unitPrice: string;
+  discountPercent: string;
+  taxRate: string;
+}) {
+  try {
+    const qty = new Decimal(line.orderedQuantity || '0');
+    const price = new Decimal(line.unitPrice || '0');
+    const discPct = new Decimal(line.discountPercent || '0');
+    const taxPct = new Decimal(line.taxRate || '0');
+    const gross = qty.times(price);
+    const disc = gross.times(discPct).dividedBy(100);
+    const taxable = Decimal.max(0, gross.minus(disc));
+    const tax = taxable.times(taxPct).dividedBy(100);
+    const lineTotal = taxable.plus(tax);
+    return { gross, disc, taxable, tax, lineTotal };
+  } catch {
+    return {
+      gross: new Decimal(0),
+      disc: new Decimal(0),
+      taxable: new Decimal(0),
+      tax: new Decimal(0),
+      lineTotal: new Decimal(0),
+    };
+  }
 }
 
 export function SalesOrderWizard({
@@ -47,262 +215,1374 @@ export function SalesOrderWizard({
   branches,
   warehouses,
   items,
+  currency = { id: 1, code: 'EGP', symbol: '$', decimalPlaces: 2 },
+  policy = {
+    allowBackorders: false,
+    insufficientStockPolicy: 'REJECT_ORDER',
+    requiresManagerApprovalForDiscount: true,
+    maxUnapprovedDiscountPercent: '10.00',
+  },
   isSubmitting,
+  submitError,
   onSubmitOrder,
   onCancel,
 }: SalesOrderWizardProps) {
-  const [customerId, setCustomerId] = useState(customers[0]?.id || '');
-  const [branchId, setBranchId] = useState(branches[0]?.id || '');
-  const [deliveryDate, setDeliveryDate] = useState('');
-  const [notes, setNotes] = useState('');
-  const [lines, setLines] = useState<SalesOrderWizardLine[]>([
-    {
-      inventoryItemId: items[0]?.id || '',
-      warehouseId: warehouses[0]?.id || '',
-      orderedQuantity: '10.0000',
-      unitPrice: items[0]?.defaultPrice || '100.0000',
-      discountPercent: '0.00',
-      taxRate: '10.00',
+  const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
+  const firstItem = items[0];
+  const firstWarehouse = warehouses[0];
+
+  const form = useForm<SalesOrderCreateFormValues>({
+    resolver: zodResolver(SalesOrderCreateFormSchema),
+    mode: 'onChange',
+    defaultValues: {
+      customerId: customers[0]?.id ?? '',
+      branchId: '',
+      orderDate: todayStr,
+      deliveryDate: '',
+      notes: '',
+      lines: [
+        {
+          inventoryItemId: firstItem?.id ?? '',
+          warehouseId: firstWarehouse?.id ?? '',
+          orderedQuantity: '1',
+          unitPrice: firstItem?.defaultPrice ?? '0.00',
+          discountPercent: '0.00',
+          taxRate: firstItem?.defaultTaxRate ?? '0.00',
+          priceListId: null,
+          priceListVersionId: null,
+          priceListCode: null,
+          priceListName: null,
+          basePrice: null,
+          priceSource: null,
+          pricingSnapshot: null,
+        },
+      ],
     },
+  });
+
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: 'lines',
+  });
+
+  const watchedCustomerId = useWatch({ control: form.control, name: 'customerId' });
+  const watchedBranchId = useWatch({ control: form.control, name: 'branchId' });
+  const watchedOrderDate = useWatch({ control: form.control, name: 'orderDate' });
+  const watchedLines = useWatch({ control: form.control, name: 'lines' });
+
+  // Track lines whose unitPrice was manually edited by the user, plus async price resolution state
+  const manualPriceFieldIdsRef = useRef<Set<string>>(new Set());
+  const priceRequestSeqRef = useRef<Record<string, number>>({});
+  const [resolvingPriceFieldIds, setResolvingPriceFieldIds] = useState<Record<string, boolean>>({});
+  const didInitialResolveRef = useRef(false);
+
+  const itemsById = useMemo(() => new Map(items.map((it) => [it.id, it])), [items]);
+  const branchesById = useMemo(() => new Map(branches.map((b) => [b.id, b])), [branches]);
+  const warehousesById = useMemo(() => new Map(warehouses.map((w) => [w.id, w])), [warehouses]);
+
+  const sortedUniqueItemIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const line of watchedLines ?? []) {
+      if (line?.inventoryItemId) ids.add(line.inventoryItemId);
+    }
+    return Array.from(ids).sort();
+  }, [watchedLines]);
+
+  const stockQuery = useQuery({
+    queryKey: ['sales-order-stock-availability', sortedUniqueItemIds],
+    queryFn: () =>
+      getSalesOrderStockAvailabilityServerFn({
+        data: { inventoryItemIds: sortedUniqueItemIds },
+      }),
+    enabled: sortedUniqueItemIds.length > 0,
+    staleTime: 15_000,
+    placeholderData: keepPreviousData,
+  });
+
+  const effectivePolicy = stockQuery.data?.policy ?? policy;
+
+  const stockByItemMap = useMemo(() => {
+    const map = new Map<string, ItemStockAvailabilityDTO>();
+    for (const item of stockQuery.data?.items ?? []) {
+      map.set(item.inventoryItemId, item);
+    }
+    return map;
+  }, [stockQuery.data]);
+
+  const resolveLinePrice = useCallback(
+    async (
+      fieldId: string,
+      params: {
+        inventoryItemId: string;
+        quantity: string;
+        customerId?: string;
+        branchId?: string;
+      },
+      options?: { force?: boolean }
+    ) => {
+      if (!params.inventoryItemId) return;
+      if (!options?.force && manualPriceFieldIdsRef.current.has(fieldId)) return;
+
+      const seq = (priceRequestSeqRef.current[fieldId] ?? 0) + 1;
+      priceRequestSeqRef.current[fieldId] = seq;
+      setResolvingPriceFieldIds((prev) => ({ ...prev, [fieldId]: true }));
+
+      try {
+        const qtyVal = Number(params.quantity) > 0 ? params.quantity : '1';
+        const res = await resolveSalesOrderLinePriceServerFn({
+          data: {
+            inventoryItemId: params.inventoryItemId,
+            quantity: qtyVal,
+            customerId: params.customerId || undefined,
+            branchId: params.branchId || undefined,
+          },
+        });
+
+        // Ignore stale responses or lines manually overridden while request was in flight
+        if (priceRequestSeqRef.current[fieldId] !== seq) return;
+        if (!options?.force && manualPriceFieldIdsRef.current.has(fieldId)) return;
+
+        const currentIdx = fields.findIndex((f) => f.id === fieldId);
+        if (currentIdx === -1) return;
+
+        if (res.status === 'RESOLVED' && res.unitPrice !== null) {
+          if (options?.force) {
+            manualPriceFieldIdsRef.current.delete(fieldId);
+          }
+          const formatted = new Decimal(res.unitPrice).toFixed(
+            Math.max(2, Math.min(4, currency.decimalPlaces || 2))
+          );
+          form.setValue(`lines.${currentIdx}.unitPrice`, formatted, {
+            shouldValidate: true,
+            shouldDirty: true,
+          });
+          form.setValue(`lines.${currentIdx}.priceListId`, res.priceListId);
+          form.setValue(`lines.${currentIdx}.priceListVersionId`, res.priceListVersionId);
+          form.setValue(`lines.${currentIdx}.priceListCode`, res.priceListCode);
+          form.setValue(`lines.${currentIdx}.priceListName`, res.priceListName);
+          form.setValue(`lines.${currentIdx}.basePrice`, res.basePrice);
+          form.setValue(`lines.${currentIdx}.priceSource`, res.priceSource);
+          form.setValue(`lines.${currentIdx}.pricingSnapshot`, res.pricingSnapshot);
+        } else {
+          form.setValue(`lines.${currentIdx}.priceListId`, null);
+          form.setValue(`lines.${currentIdx}.priceListVersionId`, null);
+          form.setValue(`lines.${currentIdx}.priceListCode`, null);
+          form.setValue(`lines.${currentIdx}.priceListName`, null);
+          form.setValue(`lines.${currentIdx}.basePrice`, null);
+          form.setValue(`lines.${currentIdx}.priceSource`, null);
+          form.setValue(`lines.${currentIdx}.pricingSnapshot`, null);
+        }
+      } catch {
+        // Leave existing unit price untouched on transient lookup failure
+      } finally {
+        if (priceRequestSeqRef.current[fieldId] === seq) {
+          setResolvingPriceFieldIds((prev) => {
+            const next = { ...prev };
+            delete next[fieldId];
+            return next;
+          });
+        }
+      }
+    },
+    [currency.decimalPlaces, fields, form]
+  );
+
+  // Initial price resolution for the preselected first line
+  useEffect(() => {
+    if (didInitialResolveRef.current) return;
+    const firstField = fields[0];
+    const firstLine = watchedLines?.[0];
+    if (firstField && firstLine?.inventoryItemId) {
+      didInitialResolveRef.current = true;
+      void resolveLinePrice(firstField.id, {
+        inventoryItemId: firstLine.inventoryItemId,
+        quantity: firstLine.orderedQuantity || '1',
+        customerId: watchedCustomerId,
+        branchId: watchedBranchId,
+      });
+    }
+  }, [fields, resolveLinePrice, watchedBranchId, watchedCustomerId, watchedLines]);
+
+  // Re-resolve non-manual line prices when Customer or Branch changes
+  const prevContextRef = useRef({
+    customerId: customers[0]?.id ?? '',
+    branchId: '',
+  });
+  useEffect(() => {
+    const prev = prevContextRef.current;
+    if (prev.customerId === watchedCustomerId && prev.branchId === watchedBranchId) {
+      return;
+    }
+    prevContextRef.current = {
+      customerId: watchedCustomerId,
+      branchId: watchedBranchId ?? '',
+    };
+
+    fields.forEach((field, idx) => {
+      const line = watchedLines?.[idx];
+      if (!line?.inventoryItemId || manualPriceFieldIdsRef.current.has(field.id)) return;
+      void resolveLinePrice(field.id, {
+        inventoryItemId: line.inventoryItemId,
+        quantity: line.orderedQuantity || '1',
+        customerId: watchedCustomerId,
+        branchId: watchedBranchId,
+      });
+    });
+  }, [fields, resolveLinePrice, watchedBranchId, watchedCustomerId, watchedLines]);
+
+  // Aggregate requested quantities per (inventoryItemId, warehouseId) across all lines
+  const pairTotals = useMemo(() => {
+    const map = new Map<string, { totalQty: Decimal; count: number }>();
+    for (const line of watchedLines ?? []) {
+      if (!line?.inventoryItemId || !line?.warehouseId) continue;
+      const key = `${line.inventoryItemId}:${line.warehouseId}`;
+      let qtyDec = new Decimal(0);
+      try {
+        qtyDec = new Decimal(line.orderedQuantity || '0');
+      } catch {
+        qtyDec = new Decimal(0);
+      }
+      const existing = map.get(key);
+      if (existing) {
+        existing.totalQty = existing.totalQty.plus(qtyDec);
+        existing.count += 1;
+      } else {
+        map.set(key, { totalQty: qtyDec, count: 1 });
+      }
+    }
+    return map;
+  }, [watchedLines]);
+
+  // Compute stock availability state per line
+  const linesStockStates: ComputedLineStockState[] = useMemo(() => {
+    const allowPolicyBackorder =
+      effectivePolicy.allowBackorders ||
+      effectivePolicy.insufficientStockPolicy === 'BACKORDER_REMAINDER';
+
+    return (watchedLines ?? []).map((line) => {
+      const hasSelection = Boolean(line?.inventoryItemId && line?.warehouseId);
+      const itemOption = line?.inventoryItemId ? itemsById.get(line.inventoryItemId) : undefined;
+      const whOption = line?.warehouseId ? warehousesById.get(line.warehouseId) : undefined;
+      const itemStock = line?.inventoryItemId ? stockByItemMap.get(line.inventoryItemId) : undefined;
+      const whStock = itemStock?.warehouses.find((w) => w.warehouseId === line?.warehouseId);
+
+      const isStockTracked = itemStock?.isStockTracked ?? itemOption?.isStockTracked ?? true;
+      const uomCode = itemStock?.uomCode ?? itemOption?.uomCode ?? 'UNIT';
+      const allowNegativeStock =
+        whStock?.allowNegativeStock ?? whOption?.allowNegativeStock ?? false;
+
+      if (!hasSelection) {
+        return {
+          hasSelection: false,
+          isLoading: false,
+          isStockTracked,
+          quantityOnHand: '0.0000',
+          quantityReserved: '0.0000',
+          quantityAvailable: '0.0000',
+          requestedTotalForPair: '0.0000',
+          lineCountForPair: 0,
+          uomCode,
+          allowNegativeStock,
+          allowBackorders: allowPolicyBackorder,
+          status: 'AVAILABLE',
+          isBlocked: false,
+          maxSettableForThisLine: 0,
+        };
+      }
+
+      if (!itemStock && stockQuery.isFetching) {
+        return {
+          hasSelection: true,
+          isLoading: true,
+          isStockTracked,
+          quantityOnHand: '0.0000',
+          quantityReserved: '0.0000',
+          quantityAvailable: '0.0000',
+          requestedTotalForPair: '0.0000',
+          lineCountForPair: 1,
+          uomCode,
+          allowNegativeStock,
+          allowBackorders: allowPolicyBackorder,
+          status: 'AVAILABLE',
+          isBlocked: false,
+          maxSettableForThisLine: 0,
+        };
+      }
+
+      if (!isStockTracked) {
+        return {
+          hasSelection: true,
+          isLoading: false,
+          isStockTracked: false,
+          quantityOnHand: '0.0000',
+          quantityReserved: '0.0000',
+          quantityAvailable: '0.0000',
+          requestedTotalForPair: line.orderedQuantity || '0',
+          lineCountForPair: 1,
+          uomCode,
+          allowNegativeStock,
+          allowBackorders: allowPolicyBackorder,
+          status: 'NOT_TRACKED',
+          isBlocked: false,
+          maxSettableForThisLine: 0,
+        };
+      }
+
+      const onHandStr = whStock?.quantityOnHand ?? '0.0000';
+      const reservedStr = whStock?.quantityReserved ?? '0.0000';
+      const availStr = whStock?.quantityAvailable ?? '0.0000';
+      const availDec = new Decimal(availStr);
+
+      const pairKey = `${line.inventoryItemId}:${line.warehouseId}`;
+      const pairInfo = pairTotals.get(pairKey);
+      const totalPairQty = pairInfo?.totalQty ?? new Decimal(line.orderedQuantity || '0');
+      const lineCountForPair = pairInfo?.count ?? 1;
+
+      let thisLineQty = new Decimal(0);
+      try {
+        thisLineQty = new Decimal(line.orderedQuantity || '0');
+      } catch {
+        thisLineQty = new Decimal(0);
+      }
+
+      const otherLinesQty = Decimal.max(0, totalPairQty.minus(thisLineQty));
+      const maxSettable = Decimal.max(0, availDec.minus(otherLinesQty));
+      const shortage = Decimal.max(0, totalPairQty.minus(availDec));
+      const allowOverride = allowNegativeStock || allowPolicyBackorder;
+
+      let status: StockAvailabilityStatus = 'AVAILABLE';
+      if (shortage.gt(0)) {
+        if (availDec.lte(0)) {
+          status = allowOverride ? 'OUT_OF_STOCK_BACKORDER_ALLOWED' : 'OUT_OF_STOCK_BLOCKED';
+        } else {
+          status = allowOverride ? 'INSUFFICIENT_BACKORDER_ALLOWED' : 'INSUFFICIENT_BLOCKED';
+        }
+      }
+
+      const isBlocked =
+        status === 'INSUFFICIENT_BLOCKED' || status === 'OUT_OF_STOCK_BLOCKED';
+
+      return {
+        hasSelection: true,
+        isLoading: false,
+        isStockTracked: true,
+        quantityOnHand: onHandStr,
+        quantityReserved: reservedStr,
+        quantityAvailable: availStr,
+        requestedTotalForPair: totalPairQty.toFixed(4),
+        lineCountForPair,
+        uomCode,
+        allowNegativeStock,
+        allowBackorders: allowPolicyBackorder,
+        status,
+        isBlocked,
+        maxSettableForThisLine: Number(maxSettable.toFixed(4)),
+      };
+    });
+  }, [
+    effectivePolicy.allowBackorders,
+    effectivePolicy.insufficientStockPolicy,
+    itemsById,
+    pairTotals,
+    stockByItemMap,
+    stockQuery.isFetching,
+    warehousesById,
+    watchedLines,
   ]);
 
-  const addLine = () => {
-    setLines((prev) => [
-      ...prev,
-      {
-        inventoryItemId: items[0]?.id || '',
-        warehouseId: warehouses[0]?.id || '',
-        orderedQuantity: '1.0000',
-        unitPrice: items[0]?.defaultPrice || '100.0000',
-        discountPercent: '0.00',
-        taxRate: '10.00',
-      },
-    ]);
+  const blockedLines = useMemo(() => {
+    const out: Array<{ idx: number; sku: string; warehouseName: string; available: string; requested: string; uomCode: string }> = [];
+    linesStockStates.forEach((st, idx) => {
+      if (!st.isBlocked) return;
+      const line = watchedLines?.[idx];
+      const item = line?.inventoryItemId ? itemsById.get(line.inventoryItemId) : undefined;
+      const wh = line?.warehouseId ? warehousesById.get(line.warehouseId) : undefined;
+      out.push({
+        idx,
+        sku: item?.sku ?? 'Item',
+        warehouseName: wh?.name ?? 'Warehouse',
+        available: st.quantityAvailable,
+        requested: st.requestedTotalForPair,
+        uomCode: st.uomCode,
+      });
+    });
+    return out;
+  }, [itemsById, linesStockStates, warehousesById, watchedLines]);
+
+  const isAnyStockUnresolved = linesStockStates.some((st) => st.isLoading);
+  const hasBlockedStock = blockedLines.length > 0;
+
+  // Derived branch display when Branch selector is left empty
+  const resolvedBranchInfo = useMemo(() => {
+    if (watchedBranchId) {
+      const selected = branchesById.get(watchedBranchId);
+      return {
+        isAuto: false,
+        name: selected?.name ?? 'Selected Branch',
+      };
+    }
+    const firstLineWhId = watchedLines?.[0]?.warehouseId;
+    const firstWh = firstLineWhId ? warehousesById.get(firstLineWhId) : undefined;
+    if (firstWh) {
+      return {
+        isAuto: true,
+        name: firstWh.branchName,
+      };
+    }
+    const fallbackBranch = branches[0];
+    return {
+      isAuto: true,
+      name: fallbackBranch?.name ?? 'Company Default Branch',
+    };
+  }, [branches, branchesById, warehousesById, watchedBranchId, watchedLines]);
+
+  // Financial totals
+  const totals = useMemo(() => {
+    let subtotal = new Decimal(0);
+    let discountTotal = new Decimal(0);
+    let taxTotal = new Decimal(0);
+    let grandTotal = new Decimal(0);
+    let totalUnits = new Decimal(0);
+    let maxDiscountPct = 0;
+
+    for (const line of watchedLines ?? []) {
+      const f = computeLineFinancials(line);
+      subtotal = subtotal.plus(f.gross);
+      discountTotal = discountTotal.plus(f.disc);
+      taxTotal = taxTotal.plus(f.tax);
+      grandTotal = grandTotal.plus(f.lineTotal);
+      try {
+        totalUnits = totalUnits.plus(new Decimal(line.orderedQuantity || '0'));
+      } catch {
+        // ignore invalid intermediate input
+      }
+      const dPct = Number(line.discountPercent || '0');
+      if (!Number.isNaN(dPct) && dPct > maxDiscountPct) {
+        maxDiscountPct = dPct;
+      }
+    }
+
+    const requiresDiscountApproval =
+      effectivePolicy.requiresManagerApprovalForDiscount &&
+      maxDiscountPct > Number(effectivePolicy.maxUnapprovedDiscountPercent || '10');
+
+    return {
+      subtotal,
+      discountTotal,
+      taxTotal,
+      grandTotal,
+      totalUnits,
+      requiresDiscountApproval,
+      maxDiscountPct,
+    };
+  }, [
+    effectivePolicy.maxUnapprovedDiscountPercent,
+    effectivePolicy.requiresManagerApprovalForDiscount,
+    watchedLines,
+  ]);
+
+  // Combobox options
+  const customerOptions: ComboboxOption[] = useMemo(
+    () =>
+      customers.map((c) => ({
+        value: c.id,
+        label: c.name,
+        badge: c.code,
+        keywords: [c.name, c.code],
+      })),
+    [customers]
+  );
+
+  const branchOptions: ComboboxOption[] = useMemo(
+    () =>
+      branches.map((b) => ({
+        value: b.id,
+        label: b.name,
+        badge: b.code,
+        keywords: [b.name, b.code ?? ''],
+      })),
+    [branches]
+  );
+
+  const itemOptions: ComboboxOption[] = useMemo(
+    () =>
+      items.map((it) => ({
+        value: it.id,
+        label: it.name,
+        subLabel: `${it.sku} • UoM: ${it.uomCode}${!it.isStockTracked ? ' • Non-Stock' : ''}`,
+        badge: it.sku,
+        keywords: [it.sku, it.name, it.variantName ?? '', it.uomCode],
+      })),
+    [items]
+  );
+
+  // Build prioritized warehouse options per selected product & selected branch
+  const getWarehouseOptionsForLine = useCallback(
+    (inventoryItemId: string): ComboboxOption[] => {
+      const itemStock = inventoryItemId ? stockByItemMap.get(inventoryItemId) : undefined;
+      const itemMeta = inventoryItemId ? itemsById.get(inventoryItemId) : undefined;
+
+      const sorted = [...warehouses].sort((a, b) => {
+        if (watchedBranchId) {
+          const rank = (w: SalesOrderWizardWarehouseOption) => {
+            if (w.branchId === watchedBranchId) return 0;
+            if (w.servicedBranchIds?.includes(watchedBranchId) || w.isCentral) return 1;
+            return 2;
+          };
+          const diff = rank(a) - rank(b);
+          if (diff !== 0) return diff;
+        }
+        if (Boolean(a.isCentral) !== Boolean(b.isCentral)) {
+          return a.isCentral ? -1 : 1;
+        }
+        return a.name.localeCompare(b.name);
+      });
+
+      return sorted.map((wh) => {
+        const whStock = itemStock?.warehouses.find((w) => w.warehouseId === wh.id);
+        const isBranchMatch = Boolean(watchedBranchId && wh.branchId === watchedBranchId);
+        const isServicing = Boolean(
+          watchedBranchId && wh.servicedBranchIds?.includes(watchedBranchId)
+        );
+
+        const tags: string[] = [wh.branchName];
+        if (isBranchMatch) tags.push('Selected Branch');
+        else if (isServicing) tags.push('Services Branch');
+        if (wh.isCentral) tags.push('Central');
+        if (wh.allowNegativeStock) tags.push('Neg. Stock OK');
+
+        let stockBadge: string | undefined;
+        if (inventoryItemId) {
+          if (itemMeta && !itemMeta.isStockTracked) {
+            stockBadge = 'Non-Stock';
+          } else if (whStock) {
+            const avail = new Decimal(whStock.quantityAvailable);
+            stockBadge = avail.gt(0)
+              ? `Avail: ${formatQuantityShort(whStock.quantityAvailable)} ${itemStock?.uomCode ?? ''}`
+              : 'Out of stock';
+          } else if (stockQuery.isFetching) {
+            stockBadge = 'Checking...';
+          }
+        }
+
+        return {
+          value: wh.id,
+          label: wh.name,
+          subLabel: tags.join(' • '),
+          badge: stockBadge,
+          keywords: [wh.name, wh.code ?? '', wh.branchName, wh.isCentral ? 'central' : ''],
+        };
+      });
+    },
+    [itemsById, stockByItemMap, stockQuery.isFetching, warehouses, watchedBranchId]
+  );
+
+  const handleAddLine = () => {
+    const preferredWarehouse =
+      (watchedBranchId
+        ? warehouses.find((w) => w.branchId === watchedBranchId)
+        : undefined) ??
+      warehouses[0];
+
+    const defaultItem = items[0];
+    append({
+      inventoryItemId: defaultItem?.id ?? '',
+      warehouseId: preferredWarehouse?.id ?? '',
+      orderedQuantity: '1',
+      unitPrice: defaultItem?.defaultPrice ?? '0.00',
+      discountPercent: '0.00',
+      taxRate: defaultItem?.defaultTaxRate ?? '0.00',
+      priceListId: null,
+      priceListVersionId: null,
+      priceListCode: null,
+      priceListName: null,
+      basePrice: null,
+      priceSource: null,
+      pricingSnapshot: null,
+    });
   };
 
-  const updateLine = (idx: number, patch: Partial<SalesOrderWizardLine>) => {
-    setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, ...patch } : l)));
-  };
+  // Resolve price for newly appended lines when they appear with a preselected item
+  const knownFieldIdsRef = useRef<Set<string>>(new Set(fields.map((f) => f.id)));
+  useEffect(() => {
+    for (let i = 0; i < fields.length; i += 1) {
+      const f = fields[i];
+      if (!knownFieldIdsRef.current.has(f.id)) {
+        knownFieldIdsRef.current.add(f.id);
+        const line = watchedLines?.[i];
+        if (line?.inventoryItemId) {
+          void resolveLinePrice(f.id, {
+            inventoryItemId: line.inventoryItemId,
+            quantity: line.orderedQuantity || '1',
+            customerId: watchedCustomerId,
+            branchId: watchedBranchId,
+          });
+        }
+      }
+    }
+  }, [fields, resolveLinePrice, watchedBranchId, watchedCustomerId, watchedLines]);
 
-  const removeLine = (idx: number) => {
-    setLines((prev) => prev.filter((_, i) => i !== idx));
-  };
+  const onFormSubmit = form.handleSubmit(async (values) => {
+    if (hasBlockedStock || isAnyStockUnresolved) return;
 
-  const grandTotal = lines.reduce((acc, l) => {
-    const qty = new Decimal(l.orderedQuantity || '0');
-    const price = new Decimal(l.unitPrice || '0');
-    const discPct = new Decimal(l.discountPercent || '0');
-    const taxPct = new Decimal(l.taxRate || '0');
-    const gross = qty.times(price);
-    const disc = gross.times(discPct).dividedBy(100);
-    const taxable = Decimal.max(0, gross.minus(disc));
-    const tax = taxable.times(taxPct).dividedBy(100);
-    return acc.plus(taxable.plus(tax));
-  }, new Decimal(0));
+    await onSubmitOrder({
+      customerId: values.customerId,
+      branchId: values.branchId?.trim() ? values.branchId.trim() : undefined,
+      orderDate: values.orderDate,
+      deliveryDate: values.deliveryDate?.trim() ? values.deliveryDate.trim() : undefined,
+      notes: values.notes?.trim() ? values.notes.trim() : undefined,
+      lines: values.lines.map((l) => ({
+        inventoryItemId: l.inventoryItemId,
+        warehouseId: l.warehouseId,
+        orderedQuantity: l.orderedQuantity,
+        unitPrice: l.unitPrice,
+        discountPercent: l.discountPercent || '0.00',
+        taxRate: l.taxRate || '0.00',
+        priceListId: l.priceListId ?? null,
+        priceListVersionId: l.priceListVersionId ?? null,
+        priceListCode: l.priceListCode ?? null,
+        priceListName: l.priceListName ?? null,
+        basePrice: l.basePrice ?? null,
+        priceSource: l.priceSource ?? null,
+        pricingSnapshot: l.pricingSnapshot ?? null,
+      })),
+    });
+  });
+
+  const currencyDecimals = Math.max(2, Math.min(4, currency.decimalPlaces || 2));
+  const currencyPrefix = currency.symbol || currency.code || '$';
 
   return (
-    <Card className="shadow-sm">
-      <CardHeader className="border-b">
-        <CardTitle className="text-lg flex items-center gap-2">
-          <FileText className="w-5 h-5 text-primary" />
-          Create Multi-Warehouse Sales Order
-        </CardTitle>
-      </CardHeader>
+    <TooltipProvider delayDuration={200}>
+      <form onSubmit={onFormSubmit} className="space-y-6" noValidate>
+        {/* Header / Commercial Context Card */}
+        <Card className="shadow-sm border-border/70">
+          <CardHeader className="border-b border-border/60 pb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <FileText className="w-5 h-5 text-primary" />
+                  Create Multi-Warehouse Sales Order
+                </CardTitle>
+                <CardDescription className="mt-1">
+                  Select a customer, optionally scope to a branch, set order dates, and allocate
+                  lines across warehouses with live stock verification.
+                </CardDescription>
+              </div>
+              <Badge variant="outline" className="self-start sm:self-center gap-1.5 px-2.5 py-1">
+                <Building2 className="w-3.5 h-3.5 text-primary" />
+                {resolvedBranchInfo.isAuto
+                  ? `Auto Branch: ${resolvedBranchInfo.name}`
+                  : `Branch: ${resolvedBranchInfo.name}`}
+              </Badge>
+            </div>
+          </CardHeader>
 
-      <CardContent className="p-4 space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label className="text-xs font-medium block mb-1">Customer *</label>
-            <select
-              value={customerId}
-              onChange={(e) => setCustomerId(e.target.value)}
-              className="w-full h-9 rounded-md border bg-background px-3 text-xs"
-            >
-              <option value="">Select Customer</option>
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({c.code})
-                </option>
-              ))}
-            </select>
-          </div>
+          <CardContent className="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* Customer */}
+            <div className="space-y-1.5">
+              <Label htmlFor="so-customer" className="flex items-center gap-1.5">
+                <User className="w-3.5 h-3.5 text-muted-foreground" />
+                Customer <span className="text-destructive">*</span>
+              </Label>
+              <Controller
+                control={form.control}
+                name="customerId"
+                render={({ field, fieldState }) => (
+                  <>
+                    <Combobox
+                      id="so-customer"
+                      options={customerOptions}
+                      value={field.value}
+                      onChange={field.onChange}
+                      placeholder="Select customer..."
+                      searchPlaceholder="Search customer name or code..."
+                      emptyText="No active customers found."
+                      error={Boolean(fieldState.error)}
+                    />
+                    {fieldState.error && (
+                      <p className="text-[11px] text-destructive">{fieldState.error.message}</p>
+                    )}
+                  </>
+                )}
+              />
+            </div>
 
-          <div>
-            <label className="text-xs font-medium block mb-1">Branch *</label>
-            <select
-              value={branchId}
-              onChange={(e) => setBranchId(e.target.value)}
-              className="w-full h-9 rounded-md border bg-background px-3 text-xs"
-            >
-              <option value="">Select Branch</option>
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="text-xs font-medium block mb-1">Expected Delivery Date</label>
-            <Input
-              type="date"
-              value={deliveryDate}
-              onChange={(e) => setDeliveryDate(e.target.value)}
-              className="h-9 text-xs"
-            />
-          </div>
-        </div>
-
-        {/* Multi-Warehouse Allocation Lines */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h4 className="text-sm font-semibold flex items-center gap-1.5">
-              <Warehouse className="w-4 h-4 text-primary" />
-              Order Lines & Split Warehouse Allocation
-            </h4>
-            <Button type="button" variant="outline" size="sm" onClick={addLine}>
-              <Plus className="w-3.5 h-3.5 mr-1" />
-              Add Warehouse Allocation Line
-            </Button>
-          </div>
-
-          <div className="space-y-2">
-            {lines.map((line, idx) => (
-              <div
-                key={idx}
-                className="p-3 rounded-lg border bg-muted/20 grid grid-cols-12 gap-2 items-end"
-              >
-                <div className="col-span-3">
-                  <label className="text-[11px] text-muted-foreground block mb-1">
-                    Product / Item
-                  </label>
-                  <select
-                    value={line.inventoryItemId}
-                    onChange={(e) => updateLine(idx, { inventoryItemId: e.target.value })}
-                    className="w-full h-8 rounded border bg-background px-2 text-xs"
-                  >
-                    <option value="">Select Item</option>
-                    {items.map((it) => (
-                      <option key={it.id} value={it.id}>
-                        {it.sku} — {it.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="col-span-3">
-                  <label className="text-[11px] text-muted-foreground block mb-1">
-                    Fulfillment Warehouse
-                  </label>
-                  <select
-                    value={line.warehouseId}
-                    onChange={(e) => updateLine(idx, { warehouseId: e.target.value })}
-                    className="w-full h-8 rounded border bg-background px-2 text-xs"
-                  >
-                    <option value="">Select Warehouse</option>
-                    {warehouses.map((wh) => (
-                      <option key={wh.id} value={wh.id}>
-                        {wh.name} {wh.isCentral ? '(Central)' : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="col-span-2">
-                  <label className="text-[11px] text-muted-foreground block mb-1">Qty</label>
-                  <Input
-                    type="number"
-                    min="0.01"
-                    step="1"
-                    value={line.orderedQuantity}
-                    onChange={(e) => updateLine(idx, { orderedQuantity: e.target.value })}
-                    className="h-8 text-xs"
+            {/* Branch (Optional) */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="so-branch" className="flex items-center gap-1.5">
+                  <Building2 className="w-3.5 h-3.5 text-muted-foreground" />
+                  Branch <span className="text-[10px] text-muted-foreground">(Optional)</span>
+                </Label>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Info className="w-3.5 h-3.5 text-muted-foreground cursor-help" />
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    Leave empty to auto-derive the branch from your first fulfillment warehouse.
+                  </TooltipContent>
+                </Tooltip>
+              </div>
+              <Controller
+                control={form.control}
+                name="branchId"
+                render={({ field }) => (
+                  <Combobox
+                    id="so-branch"
+                    options={branchOptions}
+                    value={field.value || ''}
+                    onChange={field.onChange}
+                    allowClear
+                    clearLabel="Auto-derive from warehouse"
+                    placeholder="Auto-derive from warehouse"
+                    searchPlaceholder="Search branch..."
+                    emptyText="No active branches found."
                   />
-                </div>
+                )}
+              />
+              {!watchedBranchId && (
+                <p className="text-[11px] text-muted-foreground">
+                  Auto-derived from first line&apos;s warehouse ({resolvedBranchInfo.name}).
+                </p>
+              )}
+            </div>
 
-                <div className="col-span-2">
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-[11px] text-muted-foreground block">
-                      Unit Price ($)
-                    </label>
-                    {line.priceListCode && (
-                      <Badge variant="outline" className="text-[9px] px-1 py-0 h-3.5">
-                        {line.priceListCode}
+            {/* Order Date */}
+            <div className="space-y-1.5">
+              <Label htmlFor="so-order-date" className="flex items-center gap-1.5">
+                <CalendarDays className="w-3.5 h-3.5 text-muted-foreground" />
+                Order Date <span className="text-destructive">*</span>
+              </Label>
+              <Controller
+                control={form.control}
+                name="orderDate"
+                render={({ field, fieldState }) => (
+                  <>
+                    <DatePicker
+                      id="so-order-date"
+                      value={field.value}
+                      onChange={field.onChange}
+                      placeholder="Select order date"
+                    />
+                    {fieldState.error && (
+                      <p className="text-[11px] text-destructive">{fieldState.error.message}</p>
+                    )}
+                  </>
+                )}
+              />
+            </div>
+
+            {/* Expected Delivery Date */}
+            <div className="space-y-1.5">
+              <Label htmlFor="so-delivery-date" className="flex items-center gap-1.5">
+                <CalendarDays className="w-3.5 h-3.5 text-muted-foreground" />
+                Expected Delivery Date
+              </Label>
+              <Controller
+                control={form.control}
+                name="deliveryDate"
+                render={({ field, fieldState }) => (
+                  <>
+                    <DatePicker
+                      id="so-delivery-date"
+                      value={field.value || undefined}
+                      onChange={field.onChange}
+                      minDate={watchedOrderDate || undefined}
+                      allowClear
+                      placeholder="Select expected delivery..."
+                    />
+                    {fieldState.error && (
+                      <p className="text-[11px] text-destructive">{fieldState.error.message}</p>
+                    )}
+                  </>
+                )}
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Order Lines & Multi-Warehouse Allocation Card */}
+        <Card className="shadow-sm border-border/70">
+          <CardHeader className="border-b border-border/60 pb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Warehouse className="w-4 h-4 text-primary" />
+                  Order Lines &amp; Split Warehouse Allocation
+                </CardTitle>
+
+                {sortedUniqueItemIds.length > 0 && (
+                  <>
+                    {isAnyStockUnresolved ? (
+                      <Badge variant="secondary" className="gap-1 text-[11px]">
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        Verifying stock...
+                      </Badge>
+                    ) : hasBlockedStock ? (
+                      <Badge variant="destructive" className="gap-1 text-[11px]">
+                        <AlertTriangle className="h-3 w-3" />
+                        {blockedLines.length} line shortage{blockedLines.length > 1 ? 's' : ''}
+                      </Badge>
+                    ) : (
+                      <Badge
+                        variant="outline"
+                        className="gap-1 text-[11px] border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
+                      >
+                        <CheckCircle2 className="h-3 w-3" />
+                        Stock Verified
                       </Badge>
                     )}
-                  </div>
-                  <Input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={line.unitPrice}
-                    onChange={(e) => updateLine(idx, { unitPrice: e.target.value })}
-                    className="h-8 text-xs"
-                  />
-                </div>
+                  </>
+                )}
+              </div>
 
-                <div className="col-span-1">
-                  <label className="text-[11px] text-muted-foreground block mb-1">Tax %</label>
-                  <Input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={line.taxRate}
-                    onChange={(e) => updateLine(idx, { taxRate: e.target.value })}
-                    className="h-8 text-xs"
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => stockQuery.refetch()}
+                  disabled={stockQuery.isFetching || sortedUniqueItemIds.length === 0}
+                  className="h-8 text-xs"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 mr-1.5 ${stockQuery.isFetching ? 'animate-spin' : ''}`}
                   />
-                </div>
+                  Refresh Stock
+                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={handleAddLine}>
+                  <Plus className="w-3.5 h-3.5 mr-1.5" />
+                  Add Allocation Line
+                </Button>
+              </div>
+            </div>
+          </CardHeader>
 
-                <div className="col-span-1 flex justify-end">
-                  {lines.length > 1 && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => removeLine(idx)}
-                      className="h-8 w-8 p-0 text-destructive"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
-                  )}
+          <CardContent className="p-4 space-y-3">
+            <AnimatePresence initial={false}>
+              {fields.map((field, idx) => {
+                const line = watchedLines?.[idx];
+                const stockState = linesStockStates[idx];
+                const lineFin = line
+                  ? computeLineFinancials(line)
+                  : { lineTotal: new Decimal(0), disc: new Decimal(0) };
+                const warehouseOptions = getWarehouseOptionsForLine(line?.inventoryItemId ?? '');
+                const isPriceResolving = Boolean(resolvingPriceFieldIds[field.id]);
+                const discountNum = Number(line?.discountPercent || '0');
+                const exceedsUnapprovedDiscount =
+                  effectivePolicy.requiresManagerApprovalForDiscount &&
+                  !Number.isNaN(discountNum) &&
+                  discountNum > Number(effectivePolicy.maxUnapprovedDiscountPercent || '10');
+
+                return (
+                  <motion.div
+                    key={field.id}
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.15 }}
+                    className={`p-3.5 rounded-lg border space-y-3 transition-colors ${
+                      stockState?.isBlocked
+                        ? 'border-destructive/60 bg-destructive/5'
+                        : 'border-border/80 bg-muted/20'
+                    }`}
+                  >
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+                      {/* Product / Item */}
+                      <div className="lg:col-span-3 space-y-1">
+                        <Label className="text-[11px] text-muted-foreground">
+                          Product / Item <span className="text-destructive">*</span>
+                        </Label>
+                        <Controller
+                          control={form.control}
+                          name={`lines.${idx}.inventoryItemId`}
+                          render={({ field: itemField, fieldState }) => (
+                            <>
+                              <Combobox
+                                options={itemOptions}
+                                value={itemField.value}
+                                onChange={(newItemId) => {
+                                  itemField.onChange(newItemId);
+                                  manualPriceFieldIdsRef.current.delete(field.id);
+                                  const selectedMeta = itemsById.get(newItemId);
+                                  if (selectedMeta) {
+                                    form.setValue(
+                                      `lines.${idx}.taxRate`,
+                                      selectedMeta.defaultTaxRate,
+                                      { shouldValidate: true }
+                                    );
+                                  }
+                                  void resolveLinePrice(
+                                    field.id,
+                                    {
+                                      inventoryItemId: newItemId,
+                                      quantity: line?.orderedQuantity || '1',
+                                      customerId: watchedCustomerId,
+                                      branchId: watchedBranchId,
+                                    },
+                                    { force: true }
+                                  );
+                                }}
+                                placeholder="Select product..."
+                                searchPlaceholder="Search SKU or product name..."
+                                emptyText="No active products found."
+                                triggerClassName="h-9 text-xs"
+                                error={Boolean(fieldState.error)}
+                              />
+                              {fieldState.error && (
+                                <p className="text-[11px] text-destructive">
+                                  {fieldState.error.message}
+                                </p>
+                              )}
+                            </>
+                          )}
+                        />
+                      </div>
+
+                      {/* Fulfillment Warehouse */}
+                      <div className="lg:col-span-3 space-y-1">
+                        <Label className="text-[11px] text-muted-foreground">
+                          Fulfillment Warehouse <span className="text-destructive">*</span>
+                        </Label>
+                        <Controller
+                          control={form.control}
+                          name={`lines.${idx}.warehouseId`}
+                          render={({ field: whField, fieldState }) => (
+                            <>
+                              <Combobox
+                                options={warehouseOptions}
+                                value={whField.value}
+                                onChange={whField.onChange}
+                                placeholder="Select warehouse..."
+                                searchPlaceholder="Search warehouse or branch..."
+                                emptyText="No active warehouses found."
+                                triggerClassName="h-9 text-xs"
+                                error={Boolean(fieldState.error)}
+                              />
+                              {fieldState.error && (
+                                <p className="text-[11px] text-destructive">
+                                  {fieldState.error.message}
+                                </p>
+                              )}
+                            </>
+                          )}
+                        />
+                      </div>
+
+                      {/* Quantity */}
+                      <div className="lg:col-span-1 space-y-1">
+                        <Label className="text-[11px] text-muted-foreground">
+                          Qty <span className="text-destructive">*</span>
+                        </Label>
+                        <Controller
+                          control={form.control}
+                          name={`lines.${idx}.orderedQuantity`}
+                          render={({ field: qtyField, fieldState }) => (
+                            <>
+                              <Input
+                                type="number"
+                                min="0.0001"
+                                step="any"
+                                value={qtyField.value}
+                                onChange={qtyField.onChange}
+                                onBlur={() => {
+                                  qtyField.onBlur();
+                                  if (
+                                    line?.inventoryItemId &&
+                                    !manualPriceFieldIdsRef.current.has(field.id)
+                                  ) {
+                                    void resolveLinePrice(field.id, {
+                                      inventoryItemId: line.inventoryItemId,
+                                      quantity: qtyField.value || '1',
+                                      customerId: watchedCustomerId,
+                                      branchId: watchedBranchId,
+                                    });
+                                  }
+                                }}
+                                className={`h-9 text-xs font-mono ${
+                                  fieldState.error || stockState?.isBlocked
+                                    ? 'border-destructive focus-visible:ring-destructive'
+                                    : ''
+                                }`}
+                              />
+                              {fieldState.error && (
+                                <p className="text-[11px] text-destructive">
+                                  {fieldState.error.message}
+                                </p>
+                              )}
+                            </>
+                          )}
+                        />
+                      </div>
+
+                      {/* Unit Price */}
+                      <div className="lg:col-span-2 space-y-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <Label className="text-[11px] text-muted-foreground">
+                            Unit Price ({currencyPrefix})
+                          </Label>
+                          {line?.priceSource === 'MANUAL' ? (
+                            <Badge variant="outline" className="text-[9px] px-1 py-0 h-4">
+                              Manual
+                            </Badge>
+                          ) : line?.priceListCode ? (
+                            <Badge
+                              variant="secondary"
+                              className="text-[9px] px-1 py-0 h-4 gap-0.5 max-w-[90px] truncate"
+                              title={line.priceListName ?? line.priceListCode}
+                            >
+                              <Tag className="w-2.5 h-2.5 shrink-0" />
+                              {line.priceListCode}
+                            </Badge>
+                          ) : null}
+                        </div>
+                        <Controller
+                          control={form.control}
+                          name={`lines.${idx}.unitPrice`}
+                          render={({ field: priceField, fieldState }) => (
+                            <>
+                              <div className="flex items-center gap-1">
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  value={priceField.value}
+                                  onChange={(e) => {
+                                    manualPriceFieldIdsRef.current.add(field.id);
+                                    form.setValue(`lines.${idx}.priceSource`, 'MANUAL');
+                                    priceField.onChange(e.target.value);
+                                  }}
+                                  className="h-9 text-xs font-mono"
+                                />
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      disabled={!line?.inventoryItemId || isPriceResolving}
+                                      onClick={() =>
+                                        void resolveLinePrice(
+                                          field.id,
+                                          {
+                                            inventoryItemId: line?.inventoryItemId ?? '',
+                                            quantity: line?.orderedQuantity || '1',
+                                            customerId: watchedCustomerId,
+                                            branchId: watchedBranchId,
+                                          },
+                                          { force: true }
+                                        )
+                                      }
+                                      className="h-9 w-8 shrink-0"
+                                    >
+                                      {isPriceResolving ? (
+                                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                      ) : (
+                                        <Sparkles className="w-3.5 h-3.5 text-primary" />
+                                      )}
+                                    </Button>
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    Resolve price from active Price List
+                                  </TooltipContent>
+                                </Tooltip>
+                              </div>
+                              {fieldState.error && (
+                                <p className="text-[11px] text-destructive">
+                                  {fieldState.error.message}
+                                </p>
+                              )}
+                            </>
+                          )}
+                        />
+                      </div>
+
+                      {/* Discount % */}
+                      <div className="lg:col-span-1 space-y-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <Label className="text-[11px] text-muted-foreground">Disc %</Label>
+                          {exceedsUnapprovedDiscount && (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <ShieldAlert className="w-3.5 h-3.5 text-amber-400 cursor-help" />
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                Exceeds unapproved limit ({effectivePolicy.maxUnapprovedDiscountPercent}
+                                %). Order will require manager approval.
+                              </TooltipContent>
+                            </Tooltip>
+                          )}
+                        </div>
+                        <Controller
+                          control={form.control}
+                          name={`lines.${idx}.discountPercent`}
+                          render={({ field: discField, fieldState }) => (
+                            <>
+                              <Input
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="0.01"
+                                value={discField.value}
+                                onChange={discField.onChange}
+                                className={`h-9 text-xs font-mono ${
+                                  exceedsUnapprovedDiscount ? 'border-amber-500/60' : ''
+                                }`}
+                              />
+                              {fieldState.error && (
+                                <p className="text-[11px] text-destructive">
+                                  {fieldState.error.message}
+                                </p>
+                              )}
+                            </>
+                          )}
+                        />
+                      </div>
+
+                      {/* Tax % */}
+                      <div className="lg:col-span-1 space-y-1">
+                        <Label className="text-[11px] text-muted-foreground">Tax %</Label>
+                        <Controller
+                          control={form.control}
+                          name={`lines.${idx}.taxRate`}
+                          render={({ field: taxField, fieldState }) => (
+                            <>
+                              <Input
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="0.01"
+                                value={taxField.value}
+                                onChange={taxField.onChange}
+                                className="h-9 text-xs font-mono"
+                              />
+                              {fieldState.error && (
+                                <p className="text-[11px] text-destructive">
+                                  {fieldState.error.message}
+                                </p>
+                              )}
+                            </>
+                          )}
+                        />
+                      </div>
+
+                      {/* Line Total + Remove */}
+                      <div className="lg:col-span-1 flex lg:flex-col items-center lg:items-end justify-between gap-1 pt-1 lg:pt-0">
+                        <span className="text-[11px] text-muted-foreground">Total</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-semibold font-mono tabular-nums">
+                            {currencyPrefix}
+                            {lineFin.lineTotal.toFixed(currencyDecimals)}
+                          </span>
+                          {fields.length > 1 && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => {
+                                manualPriceFieldIdsRef.current.delete(field.id);
+                                remove(idx);
+                              }}
+                              className="h-7 w-7 text-destructive hover:bg-destructive/10"
+                              title="Remove line"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Live Stock Balance Check Bar */}
+                    <div className="pt-2 border-t border-border/50">
+                      <SalesOrderLineStockBadge
+                        hasSelection={stockState?.hasSelection ?? false}
+                        isLoading={stockState?.isLoading ?? false}
+                        isStockTracked={stockState?.isStockTracked ?? true}
+                        quantityOnHand={stockState?.quantityOnHand ?? '0.0000'}
+                        quantityReserved={stockState?.quantityReserved ?? '0.0000'}
+                        quantityAvailable={stockState?.quantityAvailable ?? '0.0000'}
+                        requestedTotalForPair={stockState?.requestedTotalForPair ?? '0.0000'}
+                        lineCountForPair={stockState?.lineCountForPair ?? 0}
+                        uomCode={stockState?.uomCode ?? 'UNIT'}
+                        allowNegativeStock={stockState?.allowNegativeStock ?? false}
+                        allowBackorders={stockState?.allowBackorders ?? false}
+                        status={stockState?.status ?? 'AVAILABLE'}
+                        maxSettableForThisLine={stockState?.maxSettableForThisLine ?? 0}
+                        onSetMax={() => {
+                          if (!stockState || stockState.maxSettableForThisLine <= 0) return;
+                          form.setValue(
+                            `lines.${idx}.orderedQuantity`,
+                            String(stockState.maxSettableForThisLine),
+                            { shouldValidate: true, shouldDirty: true }
+                          );
+                        }}
+                      />
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
+          </CardContent>
+        </Card>
+
+        {/* Notes & Financial Summary */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <Card className="lg:col-span-7 shadow-sm border-border/70">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm">Commercial &amp; Delivery Notes</CardTitle>
+              <CardDescription className="text-xs">
+                Optional instructions for warehouse picking, carrier dispatch, or billing terms.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              <Controller
+                control={form.control}
+                name="notes"
+                render={({ field, fieldState }) => (
+                  <>
+                    <Textarea
+                      rows={4}
+                      placeholder="Add delivery instructions, customer PO reference, or special packaging notes..."
+                      value={field.value ?? ''}
+                      onChange={field.onChange}
+                    />
+                    {fieldState.error && (
+                      <p className="text-[11px] text-destructive">{fieldState.error.message}</p>
+                    )}
+                  </>
+                )}
+              />
+            </CardContent>
+          </Card>
+
+          <Card className="lg:col-span-5 shadow-sm border-border/70">
+            <CardHeader className="pb-3 border-b border-border/60">
+              <CardTitle className="text-sm flex items-center justify-between">
+                <span className="flex items-center gap-2">
+                  <Receipt className="w-4 h-4 text-primary" />
+                  Order Summary
+                </span>
+                <Badge variant="outline" className="text-[11px] font-mono">
+                  {currency.code}
+                </Badge>
+              </CardTitle>
+            </CardHeader>
+
+            <CardContent className="p-4 space-y-3">
+              <div className="space-y-1.5 text-xs">
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Order Branch</span>
+                  <span className="font-medium text-foreground">
+                    {resolvedBranchInfo.name}
+                    {resolvedBranchInfo.isAuto ? ' (Auto)' : ''}
+                  </span>
+                </div>
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Lines / Total Units</span>
+                  <span className="font-mono text-foreground">
+                    {fields.length} line{fields.length > 1 ? 's' : ''} •{' '}
+                    {formatQuantityShort(totals.totalUnits.toFixed(4))} units
+                  </span>
+                </div>
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Subtotal (Gross)</span>
+                  <span className="font-mono text-foreground">
+                    {currencyPrefix}
+                    {totals.subtotal.toFixed(currencyDecimals)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Line Discounts</span>
+                  <span className="font-mono text-amber-400">
+                    -{currencyPrefix}
+                    {totals.discountTotal.toFixed(currencyDecimals)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Estimated Tax</span>
+                  <span className="font-mono text-foreground">
+                    {currencyPrefix}
+                    {totals.taxTotal.toFixed(currencyDecimals)}
+                  </span>
+                </div>
+                <div className="pt-2 border-t border-border/60 flex justify-between items-baseline">
+                  <span className="text-sm font-semibold">Estimated Order Total</span>
+                  <span className="text-xl font-bold font-mono text-primary">
+                    {currencyPrefix}
+                    {totals.grandTotal.toFixed(currencyDecimals)}
+                  </span>
                 </div>
               </div>
-            ))}
-          </div>
-        </div>
 
-        <div className="flex items-center justify-between pt-4 border-t">
-          <div className="text-sm font-bold">
-            Estimated Order Total:{' '}
-            <span className="text-primary">${grandTotal.toFixed(2)}</span>
-          </div>
+              {totals.requiresDiscountApproval && (
+                <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 flex items-start gap-2 text-xs text-amber-300">
+                  <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div>
+                    Discount ({totals.maxDiscountPct.toFixed(2)}%) exceeds unapproved limit (
+                    {effectivePolicy.maxUnapprovedDiscountPercent}%). Order will be submitted as{' '}
+                    <strong>PENDING_APPROVAL</strong>.
+                  </div>
+                </div>
+              )}
 
-          <div className="flex items-center gap-2">
-            {onCancel && (
-              <Button type="button" variant="outline" onClick={onCancel}>
-                Cancel
-              </Button>
-            )}
-            <Button
-              disabled={isSubmitting || !customerId || !branchId}
-              onClick={() =>
-                onSubmitOrder({
-                  customerId,
-                  branchId,
-                  deliveryDate: deliveryDate || undefined,
-                  notes: notes || undefined,
-                  lines,
-                })
-              }
-            >
-              <CheckCircle2 className="w-4 h-4 mr-2" />
-              {isSubmitting ? 'Creating Order...' : 'Save Sales Order'}
-            </Button>
-          </div>
+              {hasBlockedStock && (
+                <div className="rounded-md border border-destructive/40 bg-destructive/10 p-2.5 space-y-1 text-xs text-destructive">
+                  <div className="font-semibold flex items-center gap-1.5">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    Insufficient Stock Balance
+                  </div>
+                  <ul className="list-disc pl-5 space-y-0.5 text-[11px]">
+                    {blockedLines.map((b) => (
+                      <li key={b.idx}>
+                        Line {b.idx + 1} ({b.sku} @ {b.warehouseName}): requested{' '}
+                        {formatQuantityShort(b.requested)} {b.uomCode}, available{' '}
+                        {formatQuantityShort(b.available)} {b.uomCode}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {submitError && (
+                <div className="rounded-md border border-destructive/40 bg-destructive/10 p-2.5 text-xs text-destructive">
+                  {submitError}
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                {onCancel && (
+                  <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
+                    Cancel
+                  </Button>
+                )}
+                <Button
+                  type="submit"
+                  disabled={
+                    isSubmitting ||
+                    hasBlockedStock ||
+                    isAnyStockUnresolved ||
+                    !form.formState.isValid
+                  }
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Creating Order...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4 mr-2" />
+                      Save Sales Order
+                    </>
+                  )}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
         </div>
-      </CardContent>
-    </Card>
+      </form>
+    </TooltipProvider>
   );
 }
-

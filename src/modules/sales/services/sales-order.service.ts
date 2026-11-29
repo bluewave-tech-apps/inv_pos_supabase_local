@@ -32,6 +32,7 @@ import { salesApprovalService } from './sales-approval.service';
 import { salesAuditService } from './sales-audit.service';
 import { salesAuthService } from './sales-auth.service';
 import { salesCreditService } from './sales-credit.service';
+import { salesStockAvailabilityService } from './sales-stock-availability.service';
 import {
   UpdateSalesOrderRequestSchema,
   type UpdateSalesOrderRequest,
@@ -46,10 +47,63 @@ export class SalesOrderService {
     actorEmployeeId?: string
   ) {
     const validated = CreateSalesOrderRequestSchema.parse(input);
-    const branch = await prisma.branch.findUniqueOrThrow({
-      where: { id: BigInt(validated.branchId) },
-      include: { company: true },
-    });
+
+    let branch: Awaited<ReturnType<typeof prisma.branch.findUniqueOrThrow<{
+      where: { id: bigint };
+      include: { company: true };
+    }>>> | null = null;
+
+    if (validated.branchId) {
+      branch = await prisma.branch.findUniqueOrThrow({
+        where: { id: BigInt(validated.branchId) },
+        include: { company: true },
+      });
+      if (validated.companyId && branch.companyId !== BigInt(validated.companyId)) {
+        throw new Error(`Branch #${validated.branchId} does not belong to the active company.`);
+      }
+    } else {
+      const firstLineWhId = validated.lines[0]?.warehouseId;
+      if (firstLineWhId) {
+        const firstWarehouse = await prisma.warehouse.findUnique({
+          where: { id: BigInt(firstLineWhId) },
+          include: { branch: { include: { company: true } } },
+        });
+        if (firstWarehouse?.branch) {
+          if (
+            !validated.companyId ||
+            firstWarehouse.branch.companyId === BigInt(validated.companyId)
+          ) {
+            branch = firstWarehouse.branch;
+          }
+        }
+      }
+
+      if (!branch && actorEmployeeId) {
+        const emp = await prisma.employee.findUnique({
+          where: { id: BigInt(actorEmployeeId) },
+          include: { primaryBranch: { include: { company: true } } },
+        });
+        if (emp?.primaryBranch) {
+          if (!validated.companyId || emp.primaryBranch.companyId === BigInt(validated.companyId)) {
+            branch = emp.primaryBranch;
+          }
+        }
+      }
+
+      if (!branch && validated.companyId) {
+        branch = await prisma.branch.findFirst({
+          where: { companyId: BigInt(validated.companyId), isActive: true },
+          include: { company: true },
+          orderBy: { id: 'asc' },
+        });
+      }
+
+      if (!branch) {
+        throw new Error(
+          'Unable to resolve a Branch for this sales order. Please select a Branch or valid Fulfillment Warehouse.'
+        );
+      }
+    }
 
     const companyId = validated.companyId ? BigInt(validated.companyId) : branch.companyId;
     const customerId = BigInt(validated.customerId);
@@ -81,6 +135,28 @@ export class SalesOrderService {
       salesTypeId: validated.salesTypeId ?? null,
       salesTypeCode: validated.salesTypeCode ?? null,
     });
+
+    if (validated.enforceStockAvailability !== false) {
+      const stockValidation = await salesStockAvailabilityService.validateLinesStockAvailability({
+        companyId,
+        lines: validated.lines.map((l) => ({
+          inventoryItemId: l.inventoryItemId,
+          warehouseId: l.warehouseId,
+          orderedQuantity: l.orderedQuantity,
+        })),
+        effectivePolicy,
+      });
+
+      if (!stockValidation.isAllValid) {
+        const details = stockValidation.blockedViolations
+          .map(
+            (v) =>
+              `${v.sku} (${v.itemName}) at ${v.warehouseName}: requested ${v.requestedQuantity} ${v.uomCode}, available ${v.quantityAvailable} ${v.uomCode} (shortage ${v.shortageQuantity})`
+          )
+          .join('; ');
+        throw new Error(`Insufficient available stock: ${details}`);
+      }
+    }
 
     const invRecords = await prisma.inventoryItem.findMany({
       where: {

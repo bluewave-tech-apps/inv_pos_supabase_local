@@ -5,15 +5,19 @@
 
 import React from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { useQuery, useMutation } from '@tanstack/react-query';
-import { ArrowLeft, ShoppingBag } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, Loader2, ShoppingBag } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
   createSalesOrderServerFn,
   getSalesOrderFormOptionsServerFn,
 } from '@/modules/sales/api/sales-orders.api';
-import { SalesOrderWizard } from '@/modules/sales/components/orders/SalesOrderWizard';
+import {
+  SalesOrderWizard,
+  type SalesOrderCreatePayload,
+} from '@/modules/sales/components/orders/SalesOrderWizard';
 
 export const Route = createFileRoute('/sales/orders/create')({
   component: CreateSalesOrderPage,
@@ -21,32 +25,46 @@ export const Route = createFileRoute('/sales/orders/create')({
 
 function CreateSalesOrderPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
-  const { data: options, isLoading } = useQuery({
+  const { data: options, isLoading, error: loadError } = useQuery({
     queryKey: ['sales-order-form-options'],
     queryFn: () => getSalesOrderFormOptionsServerFn(),
   });
 
   const createMutation = useMutation({
-    mutationFn: (payload: any) =>
+    mutationFn: (payload: SalesOrderCreatePayload) =>
       createSalesOrderServerFn({
         data: {
           customerId: payload.customerId,
-          branchId: payload.branchId,
+          branchId: payload.branchId || undefined,
+          orderDate: payload.orderDate,
           deliveryDate: payload.deliveryDate || undefined,
           notes: payload.notes || undefined,
-          lines: payload.lines.map((l: any) => ({
+          lines: payload.lines.map((l) => ({
             inventoryItemId: l.inventoryItemId,
             warehouseId: l.warehouseId,
             orderedQuantity: l.orderedQuantity,
             unitPrice: l.unitPrice,
             discountPercent: l.discountPercent || '0.00',
             taxRate: l.taxRate || '0.00',
+            priceListId: l.priceListId ?? null,
+            priceListVersionId: l.priceListVersionId ?? null,
+            basePrice: l.basePrice ?? null,
+            priceSource: l.priceSource ?? null,
+            pricingSnapshot: l.pricingSnapshot ?? null,
           })),
         },
       }),
-    onSuccess: (created) => {
+    onSuccess: async (created) => {
+      await queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
+      toast.success(`Sales Order ${created.orderNumber} created`);
       navigate({ to: '/sales/orders/$orderId', params: { orderId: created.id } });
+    },
+    onError: (err) => {
+      const message =
+        err instanceof Error ? err.message : 'Failed to create sales order. Please try again.';
+      toast.error(message);
     },
   });
 
@@ -65,15 +83,25 @@ function CreateSalesOrderPage() {
             New Commercial Sales Order
           </h1>
           <p className="text-sm text-muted-foreground">
-            Configure customer, branch, warehouse line allocations, discounts, and taxes.
+            Configure customer, optional branch, warehouse line allocations with live stock checks,
+            pricing, discounts, and taxes.
           </p>
         </div>
       </div>
 
-      {isLoading || !options ? (
+      {isLoading ? (
         <Card>
-          <CardContent className="p-8 text-center text-muted-foreground">
+          <CardContent className="p-10 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="w-4 h-4 animate-spin" />
             Loading catalog, customers, and warehouse allocations...
+          </CardContent>
+        </Card>
+      ) : loadError || !options ? (
+        <Card className="border-destructive/40">
+          <CardContent className="p-6 text-sm text-destructive">
+            {loadError instanceof Error
+              ? loadError.message
+              : 'Unable to load sales order form options.'}
           </CardContent>
         </Card>
       ) : (
@@ -82,7 +110,12 @@ function CreateSalesOrderPage() {
           branches={options.branches}
           warehouses={options.warehouses}
           items={options.items}
+          currency={options.currency}
+          policy={options.policy}
           isSubmitting={createMutation.isPending}
+          submitError={
+            createMutation.error instanceof Error ? createMutation.error.message : null
+          }
           onSubmitOrder={async (payload) => {
             await createMutation.mutateAsync(payload);
           }}

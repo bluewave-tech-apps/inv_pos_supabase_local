@@ -5,6 +5,18 @@
 
 import { z } from 'zod';
 
+function toDateOnlyKey(val?: string | null): string | null {
+  if (!val) return null;
+  const trimmed = val.trim();
+  if (!trimmed) return null;
+  if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
+    return trimmed.slice(0, 10);
+  }
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toISOString().slice(0, 10);
+}
+
 export const SalesOrderLineInputSchema = z.object({
   inventoryItemId: z.string(),
   warehouseId: z.string(),
@@ -24,32 +36,129 @@ export const SalesOrderLineInputSchema = z.object({
   approvedByUserId: z.string().optional().nullable(),
 });
 
-export const CreateSalesOrderRequestSchema = z.object({
-  companyId: z.string().optional(),
-  customerId: z.string(),
-  branchId: z.string(),
-  orderDate: z.string().optional(),
-  deliveryDate: z.string().optional().nullable(),
-  currencyId: z.number().int().optional(),
-  exchangeRate: z.string().default('1.000000'),
-  lines: z.array(SalesOrderLineInputSchema).min(1, 'Order must contain at least one line'),
-  couponCodes: z.array(z.string()).default([]),
-  applyPromotions: z.boolean().default(true),
-  channel: z
-    .enum(['POS', 'ONLINE_STORE', 'MOBILE_APP', 'DIRECT_SALES', 'B2B_WHOLESALE'])
-    .default('B2B_WHOLESALE'),
+export const CreateSalesOrderRequestSchema = z
+  .object({
+    companyId: z.string().optional(),
+    customerId: z.string().min(1, 'Customer is required'),
+    branchId: z
+      .string()
+      .trim()
+      .optional()
+      .nullable()
+      .transform((v) => (v && v.length > 0 ? v : undefined)),
+    orderDate: z.string().optional(),
+    deliveryDate: z.string().optional().nullable(),
+    currencyId: z.number().int().optional(),
+    exchangeRate: z.string().default('1.000000'),
+    lines: z.array(SalesOrderLineInputSchema).min(1, 'Order must contain at least one line'),
+    couponCodes: z.array(z.string()).default([]),
+    applyPromotions: z.boolean().default(true),
+    enforceStockAvailability: z.boolean().default(true),
+    channel: z
+      .enum(['POS', 'ONLINE_STORE', 'MOBILE_APP', 'DIRECT_SALES', 'B2B_WHOLESALE'])
+      .default('B2B_WHOLESALE'),
+    salesChannelId: z.string().uuid().optional().nullable(),
+    salesTypeId: z.string().optional().nullable(),
+    salesTypeCode: z.string().optional().nullable(),
+    shippingAddressId: z.string().optional().nullable(),
+    deliveryMethodCode: z.string().max(50).optional().nullable(),
+    paymentMethodCode: z.string().optional().nullable(),
+    salesChannelPaymentMethodId: z.string().uuid().optional().nullable(),
+    autoConfirm: z.boolean().optional(),
+    submitForApproval: z.boolean().optional(),
+    enforceChannelRules: z.boolean().default(true),
+    notes: z.string().optional().nullable(),
+  })
+  .superRefine((data, ctx) => {
+    const deliveryKey = toDateOnlyKey(data.deliveryDate);
+    if (!deliveryKey) return;
+    const orderKey = toDateOnlyKey(data.orderDate) ?? new Date().toISOString().slice(0, 10);
+    if (deliveryKey < orderKey) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['deliveryDate'],
+        message: 'Expected delivery date cannot be earlier than order date',
+      });
+    }
+  });
+
+export const CheckSalesOrderStockRequestSchema = z.object({
+  inventoryItemIds: z.array(z.string().min(1)).min(1),
+  warehouseIds: z.array(z.string().min(1)).optional(),
   salesChannelId: z.string().uuid().optional().nullable(),
   salesTypeId: z.string().optional().nullable(),
   salesTypeCode: z.string().optional().nullable(),
-  shippingAddressId: z.string().optional().nullable(),
-  deliveryMethodCode: z.string().max(50).optional().nullable(),
-  paymentMethodCode: z.string().optional().nullable(),
-  salesChannelPaymentMethodId: z.string().uuid().optional().nullable(),
-  autoConfirm: z.boolean().optional(),
-  submitForApproval: z.boolean().optional(),
-  enforceChannelRules: z.boolean().default(true),
-  notes: z.string().optional().nullable(),
 });
+export type CheckSalesOrderStockRequest = z.infer<typeof CheckSalesOrderStockRequestSchema>;
+
+export const ResolveSalesOrderLinePriceRequestSchema = z.object({
+  inventoryItemId: z.string().min(1),
+  quantity: z.string().refine((val) => Number(val) > 0, 'Quantity must be positive'),
+  customerId: z.string().optional(),
+  branchId: z.string().optional(),
+  salesChannelId: z.string().uuid().optional().nullable(),
+});
+export type ResolveSalesOrderLinePriceRequest = z.infer<
+  typeof ResolveSalesOrderLinePriceRequestSchema
+>;
+
+export const SalesOrderCreateFormLineSchema = z.object({
+  inventoryItemId: z.string().min(1, 'Product is required'),
+  warehouseId: z.string().min(1, 'Fulfillment warehouse is required'),
+  orderedQuantity: z
+    .string()
+    .refine((v) => v.trim() !== '' && !Number.isNaN(Number(v)) && Number(v) > 0, {
+      message: 'Quantity must be greater than 0',
+    }),
+  unitPrice: z
+    .string()
+    .refine((v) => v.trim() !== '' && !Number.isNaN(Number(v)) && Number(v) >= 0, {
+      message: 'Unit price cannot be negative',
+    }),
+  discountPercent: z
+    .string()
+    .refine(
+      (v) => v.trim() === '' || (!Number.isNaN(Number(v)) && Number(v) >= 0 && Number(v) <= 100),
+      { message: 'Discount % must be between 0 and 100' }
+    ),
+  taxRate: z
+    .string()
+    .refine(
+      (v) => v.trim() === '' || (!Number.isNaN(Number(v)) && Number(v) >= 0 && Number(v) <= 100),
+      { message: 'Tax % must be between 0 and 100' }
+    ),
+  priceListId: z.string().optional().nullable(),
+  priceListVersionId: z.string().optional().nullable(),
+  priceListCode: z.string().optional().nullable(),
+  priceListName: z.string().optional().nullable(),
+  basePrice: z.string().optional().nullable(),
+  priceSource: z.string().optional().nullable(),
+  pricingSnapshot: z.any().optional().nullable(),
+});
+
+export const SalesOrderCreateFormSchema = z
+  .object({
+    customerId: z.string().min(1, 'Customer is required'),
+    branchId: z.string().optional().default(''),
+    orderDate: z.string().min(1, 'Order date is required'),
+    deliveryDate: z.string().optional().default(''),
+    notes: z.string().max(2000, 'Notes cannot exceed 2000 characters').optional().default(''),
+    lines: z.array(SalesOrderCreateFormLineSchema).min(1, 'At least one order line is required'),
+  })
+  .superRefine((data, ctx) => {
+    const deliveryKey = toDateOnlyKey(data.deliveryDate);
+    const orderKey = toDateOnlyKey(data.orderDate);
+    if (deliveryKey && orderKey && deliveryKey < orderKey) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['deliveryDate'],
+        message: 'Expected delivery date cannot be earlier than order date',
+      });
+    }
+  });
+
+export type SalesOrderCreateFormValues = z.infer<typeof SalesOrderCreateFormSchema>;
+export type SalesOrderCreateFormLineValues = z.infer<typeof SalesOrderCreateFormLineSchema>;
 
 export const ConfirmSalesOrderRequestSchema = z.object({
   companyId: z.string().optional(),
