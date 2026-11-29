@@ -5,15 +5,14 @@
 
 import React, { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { Monitor, ArrowLeft, CreditCard } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import {
-  executePOSCheckoutServerFn,
-  listPOSTerminalsServerFn,
-} from '@/modules/pos/api/pos-checkout.api';
+import { executePOSCheckoutServerFn } from '@/modules/pos/api/pos-checkout.api';
+import { PosSessionLockOverlay } from '@/modules/pos/components/PosSessionLockOverlay';
+import { usePosActiveTerminalSession } from '@/modules/pos/hooks/usePosActiveTerminalSession';
 import { usePOSCartStore } from '@/modules/pos/stores/pos-cart.store';
 import {
   PosCheckoutModal,
@@ -30,29 +29,43 @@ function PosTerminalCheckoutPage() {
   const cart = usePOSCartStore();
   const [completedResult, setCompletedResult] = useState<PosCheckoutResultSummary | null>(null);
 
-  const { data: terminals } = useQuery({
-    queryKey: ['pos-terminals-list'],
-    queryFn: () => listPOSTerminalsServerFn({ data: { onlyActive: true } }),
-  });
-
-  const terminal = (terminals ?? []).find((t: any) => String(t.id) === String(terminalId));
+  const {
+    terminals,
+    activeTerminal: terminal,
+    activeSessionId,
+    activeWarehouseId,
+    isLoadingTerminals,
+    hasOpenSession,
+    isSessionBlocked,
+    refetchTerminals,
+    openSession,
+    isOpeningSession,
+    openSessionError,
+    resetOpenSessionError,
+  } = usePosActiveTerminalSession({ overrideTerminalId: terminalId });
 
   const checkoutMutation = useMutation({
-    mutationFn: () =>
-      executePOSCheckoutServerFn({
+    mutationFn: () => {
+      if (!activeSessionId) {
+        throw new Error('Active OPEN session is required before POS checkout.');
+      }
+      const warehouseFallback = activeWarehouseId || terminal?.defaultWarehouseId || '1';
+      return executePOSCheckoutServerFn({
         data: {
           posTerminalId: terminalId,
-          posSessionId: cart.posSessionId || '0',
+          posSessionId: activeSessionId,
           customerId: cart.customerId || null,
-          warehouseId: cart.warehouseId || terminal?.defaultWarehouseId || '1',
+          warehouseId: warehouseFallback,
           idempotencyKey: `POS-${terminalId}-${Date.now()}`,
           items: cart.items.map((item) => ({
             inventoryItemId: item.inventoryItemId,
-            warehouseId: item.warehouseId,
+            warehouseId: item.warehouseId || warehouseFallback,
             quantity: String(item.quantity),
+            unitOfMeasureId: item.unitOfMeasureId,
             unitPrice: String(item.unitPrice),
-            discountPercent: String(item.discountPercent ?? '0'),
-            taxRate: String(item.taxRate ?? '0'),
+            discountAmount: String(item.discountAmount ?? '0'),
+            taxRatePercent: String(item.taxRatePercent ?? '0'),
+            taxAmount: String(item.taxAmount ?? '0'),
           })),
           payments: [
             {
@@ -61,84 +74,104 @@ function PosTerminalCheckoutPage() {
             },
           ],
         } as any,
-      }),
+      });
+    },
     onSuccess: (res: any) => {
       setCompletedResult(res);
       cart.clearCart();
+    },
+    onError: () => {
+      void refetchTerminals();
     },
   });
 
   return (
     <ScreenGuard screenKey="pos.ops.terminal_checkout">
       <div className="p-6 max-w-5xl mx-auto space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" asChild>
-            <Link to="/pos">
-              <ArrowLeft className="w-4 h-4 mr-1" />
-              POS Terminals
-            </Link>
-          </Button>
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              <Monitor className="w-6 h-6 text-primary" />
-              {terminal?.name || `Terminal #${terminalId}`}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Counter checkout & immediate Goods Issue settlement
-            </p>
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/pos">
+                <ArrowLeft className="w-4 h-4 mr-1" />
+                POS Terminals
+              </Link>
+            </Button>
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+                <Monitor className="w-6 h-6 text-primary" />
+                {terminal?.name || `Terminal #${terminalId}`}
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                Counter checkout & immediate Goods Issue settlement
+              </p>
+            </div>
           </div>
+          <Badge variant="outline">{terminal?.code || terminalId}</Badge>
         </div>
-        <Badge variant="outline">{terminal?.code || terminalId}</Badge>
-      </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Active Cart ({cart.items.length} items)</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {cart.items.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Cart is currently empty. Add items from the main POS counter workspace.
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {cart.items.map((item, idx) => (
-                <div
-                  key={`${item.inventoryItemId}-${idx}`}
-                  className="flex items-center justify-between p-2 rounded border text-sm"
-                >
-                  <div>
-                    <div className="font-medium">{item.name}</div>
-                    <div className="text-xs text-muted-foreground">
-                      Qty: {item.quantity} x {item.unitPrice}
+        <PosSessionLockOverlay
+          isLocked={isSessionBlocked}
+          isLoading={isLoadingTerminals}
+          terminal={terminal}
+          terminals={terminals}
+          onOpenSession={openSession}
+          isOpeningSession={isOpeningSession}
+          openSessionError={openSessionError}
+          onResetOpenSessionError={resetOpenSessionError}
+          onRefresh={() => {
+            void refetchTerminals();
+          }}
+        >
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Active Cart ({cart.items.length} items)</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {cart.items.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Cart is currently empty. Add items from the main POS counter workspace.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {cart.items.map((item, idx) => (
+                    <div
+                      key={`${item.inventoryItemId}-${idx}`}
+                      className="flex items-center justify-between p-2 rounded border text-sm"
+                    >
+                      <div>
+                        <div className="font-medium">{item.name}</div>
+                        <div className="text-xs text-muted-foreground">
+                          Qty: {item.quantity} x {item.unitPrice}
+                        </div>
+                      </div>
+                      <div className="font-mono font-medium">
+                        {(Number(item.quantity) * Number(item.unitPrice)).toFixed(2)}
+                      </div>
                     </div>
-                  </div>
-                  <div className="font-mono font-medium">
-                    {(Number(item.quantity) * Number(item.unitPrice)).toFixed(2)}
+                  ))}
+                  <div className="flex justify-end pt-2">
+                    <Button
+                      onClick={() => {
+                        if (hasOpenSession) checkoutMutation.mutate();
+                      }}
+                      disabled={!hasOpenSession || checkoutMutation.isPending}
+                    >
+                      <CreditCard className="w-4 h-4 mr-2" />
+                      Complete POS Checkout
+                    </Button>
                   </div>
                 </div>
-              ))}
-              <div className="flex justify-end pt-2">
-                <Button
-                  onClick={() => checkoutMutation.mutate()}
-                  disabled={checkoutMutation.isPending}
-                >
-                  <CreditCard className="w-4 h-4 mr-2" />
-                  Complete POS Checkout
-                </Button>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+              )}
+            </CardContent>
+          </Card>
+        </PosSessionLockOverlay>
 
-      <PosCheckoutModal
-        open={Boolean(completedResult)}
-        result={completedResult}
-        onClose={() => setCompletedResult(null)}
-        onPrintReceipt={() => window.print()}
-      />
+        <PosCheckoutModal
+          open={Boolean(completedResult)}
+          result={completedResult}
+          onClose={() => setCompletedResult(null)}
+          onPrintReceipt={() => window.print()}
+        />
       </div>
     </ScreenGuard>
   );

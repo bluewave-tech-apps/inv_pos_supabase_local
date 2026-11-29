@@ -44,7 +44,6 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import {
-  listPOSTerminalsServerFn,
   lookupPOSProductsServerFn,
   listCustomersServerFn,
   executePOSCheckoutServerFn,
@@ -54,9 +53,11 @@ import {
   resolveEffectivePosSettingsServerFn,
   listTerminalPaymentMethodsServerFn,
 } from '@/modules/pos/api/pos-settings.api';
+import { usePosActiveTerminalSession } from '@/modules/pos/hooks/usePosActiveTerminalSession';
 import { usePOSCartStore } from '@/modules/pos/stores/pos-cart.store';
 import { POSProductGrid } from '@/modules/pos/components/POSProductGrid';
 import { POSCart } from '@/modules/pos/components/POSCart';
+import { PosSessionLockOverlay } from '@/modules/pos/components/PosSessionLockOverlay';
 import {
   POSPaymentModal,
   type SplitPaymentLine,
@@ -104,31 +105,38 @@ function POSTerminalCashierPage() {
     appliedPromotionCodes,
     overrideReason,
     approvedByEmployeeId,
-    setTerminalSession,
     clearCart,
     getTotals,
   } = usePOSCartStore();
 
-  const { data: terminals = [], refetch: refetchTerminals } = useQuery({
-    queryKey: ['pos-terminals'],
-    queryFn: () => listPOSTerminalsServerFn({ data: { onlyActive: true } }),
-  });
+  const {
+    terminals,
+    activeTerminal,
+    activeTerminalId,
+    activeSessionId,
+    activeWarehouseId,
+    isLoadingTerminals,
+    hasOpenSession,
+    isSessionBlocked,
+    refetchTerminals,
+    selectTerminal,
+    openSession,
+    isOpeningSession,
+    openSessionError,
+    resetOpenSessionError,
+  } = usePosActiveTerminalSession();
+
+  const effectiveTerminalId = activeTerminalId ?? selectedTerminalId;
+  const effectiveSessionId = activeSessionId ?? selectedSessionId;
+  const effectiveWarehouseId = activeWarehouseId ?? selectedWarehouseId;
 
   useEffect(() => {
-    if (!selectedTerminalId && terminals.length > 0) {
-      const first = terminals[0];
-      setTerminalSession({
-        terminalId: first.id,
-        sessionId: first.activeSessionId,
-        warehouseId: first.defaultWarehouseId,
-      });
+    if (!hasOpenSession) {
+      setIsPaymentModalOpen(false);
+      setIsRefundModalOpen(false);
+      setIsMobileCartOpen(false);
     }
-  }, [terminals, selectedTerminalId, setTerminalSession]);
-
-  const activeTerminal = useMemo(
-    () => terminals.find((t) => t.id === selectedTerminalId) ?? terminals[0] ?? null,
-    [terminals, selectedTerminalId]
-  );
+  }, [hasOpenSession]);
 
   const terminalOptions = useMemo<ComboboxOption[]>(
     () =>
@@ -291,13 +299,13 @@ function POSTerminalCashierPage() {
 
   const checkoutMutation = useMutation({
     mutationFn: (payments: SplitPaymentLine[]) => {
-      if (!selectedTerminalId || !selectedSessionId) {
+      if (!effectiveTerminalId || !effectiveSessionId) {
         throw new Error('Please select a terminal with an active OPEN session before checkout.');
       }
       return executePOSCheckoutServerFn({
         data: {
-          posTerminalId: selectedTerminalId,
-          posSessionId: selectedSessionId,
+          posTerminalId: effectiveTerminalId,
+          posSessionId: effectiveSessionId,
           registerSessionId: selectedRegisterSessionId || null,
           customerId,
           exchangeRate: '1.000000',
@@ -307,10 +315,10 @@ function POSTerminalCashierPage() {
           resumedFromSuspendedCartId: resumedFromSuspendedCartId || null,
           overrideReason: overrideReason || null,
           approvedByEmployeeId: approvedByEmployeeId || null,
-          idempotencyKey: `POS-${selectedTerminalId}-${Date.now()}`,
+          idempotencyKey: `POS-${effectiveTerminalId}-${Date.now()}`,
           items: items.map((i) => ({
             inventoryItemId: i.inventoryItemId,
-            warehouseId: i.warehouseId || selectedWarehouseId || null,
+            warehouseId: i.warehouseId || effectiveWarehouseId || null,
             quantity: i.quantity,
             unitOfMeasureId: i.unitOfMeasureId,
             unitPrice: i.unitPrice,
@@ -347,6 +355,7 @@ function POSTerminalCashierPage() {
     },
     onError: (err: any) => {
       setCheckoutError(err?.message || 'Checkout failed.');
+      void refetchTerminals();
     },
   });
 
@@ -395,8 +404,8 @@ function POSTerminalCashierPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Returns & Refunds Modal (Permission + Terminal Capability Gated) */}
-        <Dialog open={isRefundModalOpen} onOpenChange={setIsRefundModalOpen}>
+        {/* Returns & Refunds Modal (Permission + Terminal Capability + Session Gated) */}
+        <Dialog open={isRefundModalOpen && hasOpenSession} onOpenChange={setIsRefundModalOpen}>
           <DialogContent className="w-[95vw] max-w-6xl sm:max-w-6xl max-h-[92vh] flex flex-col gap-0 p-0 overflow-hidden">
             <DialogHeader className="shrink-0 border-b border-slate-200 dark:border-[#222d42] px-6 py-4 pr-12">
               <DialogTitle className="flex items-center gap-2">
@@ -443,16 +452,9 @@ function POSTerminalCashierPage() {
               <div className="w-full sm:w-[260px]">
                 <Combobox
                   options={terminalOptions}
-                  value={selectedTerminalId || ''}
+                  value={effectiveTerminalId || ''}
                   onChange={(val) => {
-                    const t = terminals.find((term) => term.id === val);
-                    if (t) {
-                      setTerminalSession({
-                        terminalId: t.id,
-                        sessionId: t.activeSessionId,
-                        warehouseId: t.defaultWarehouseId,
-                      });
-                    }
+                    selectTerminal(val);
                   }}
                   placeholder={
                     terminals.length === 0 ? 'No Active POS Terminals' : 'Select POS Terminal...'
@@ -465,21 +467,31 @@ function POSTerminalCashierPage() {
             </PermissionGate>
 
             <Badge
-              variant={selectedSessionId ? 'default' : 'destructive'}
+              variant={hasOpenSession ? 'default' : 'destructive'}
               className="flex items-center gap-1 py-1"
             >
               <Clock className="w-3.5 h-3.5" />
-              {selectedSessionId ? `Session #${selectedSessionId} OPEN` : 'No Open Session'}
+              {hasOpenSession ? `Session #${effectiveSessionId} OPEN` : 'No Open Session'}
             </Badge>
 
-            {/* Returns & Refunds Modal Trigger (gated by role/permission & terminal capability) */}
+            {/* Returns & Refunds Modal Trigger (gated by role/permission, terminal capability & open session) */}
             {activeTerminal?.allowReturns !== false && (
               <PermissionGate anyOf={['pos.return.create', 'refunds.request.create_pos']}>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => setIsRefundModalOpen(true)}
+                  disabled={!hasOpenSession}
+                  title={
+                    !hasOpenSession
+                      ? 'Open a terminal session before processing returns & refunds'
+                      : undefined
+                  }
+                  onClick={() => {
+                    if (hasOpenSession) {
+                      setIsRefundModalOpen(true);
+                    }
+                  }}
                   className="gap-1.5 text-xs"
                 >
                   <RotateCcw className="w-3.5 h-3.5 text-primary" />
@@ -653,66 +665,116 @@ function POSTerminalCashierPage() {
           </Card>
         )}
 
-        {/* Main Split View: Product Grid (Left) + Sticky Active Cart (Right on lg+) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 xl:gap-6 items-start">
-          <div className="lg:col-span-7 xl:col-span-8 min-w-0">
-            <POSProductGrid
-              products={products}
-              isLoading={isProductsLoading}
-              onSearchChange={setSearchQuery}
-              warehouseId={selectedWarehouseId}
-              terminalId={selectedTerminalId}
-              storeId={activeTerminal?.storeId}
-              branchId={activeTerminal?.branchId}
-              currencySymbol={currencySymbol}
-              enableBarcodeAutoAdd={enableBarcodeAutoAdd}
-              stockCheckMode={stockCheckMode}
-              requirePriceList={requirePriceList}
-              inStockOnly={inStockOnly}
-              onInStockOnlyChange={setInStockOnly}
-            />
+        {/* Main Split View: Product Grid (Left) + Sticky Active Cart (Right on lg+), blocked until OPEN session */}
+        <PosSessionLockOverlay
+          isLocked={isSessionBlocked}
+          isLoading={isLoadingTerminals}
+          terminal={activeTerminal}
+          terminals={terminals}
+          currencySymbol={currencySymbol}
+          onOpenSession={openSession}
+          isOpeningSession={isOpeningSession}
+          openSessionError={openSessionError}
+          onResetOpenSessionError={resetOpenSessionError}
+          onRefresh={() => {
+            void refetchTerminals();
+          }}
+        >
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 xl:gap-6 items-start">
+            <div className="lg:col-span-7 xl:col-span-8 min-w-0">
+              <POSProductGrid
+                products={products}
+                isLoading={isProductsLoading}
+                onSearchChange={setSearchQuery}
+                warehouseId={effectiveWarehouseId}
+                terminalId={effectiveTerminalId}
+                storeId={activeTerminal?.storeId}
+                branchId={activeTerminal?.branchId}
+                currencySymbol={currencySymbol}
+                enableBarcodeAutoAdd={enableBarcodeAutoAdd}
+                stockCheckMode={stockCheckMode}
+                requirePriceList={requirePriceList}
+                inStockOnly={inStockOnly}
+                onInStockOnlyChange={setInStockOnly}
+                disabled={!hasOpenSession}
+              />
+            </div>
+            <div className="hidden lg:block lg:col-span-5 xl:col-span-4 lg:sticky lg:top-4 min-w-0">
+              <POSCart
+                customers={customers}
+                onProceedToPayment={() => {
+                  if (hasOpenSession) {
+                    setIsPaymentModalOpen(true);
+                  }
+                }}
+                heldOrdersCount={suspendedCarts.length}
+                currencySymbol={currencySymbol}
+                requireCustomerOnSale={requireCustomerOnSale}
+                allowSuspendedCarts={allowSuspendedCarts}
+                allowPriceOverride={allowPriceOverride}
+                allowDiscounts={activeTerminal?.allowDiscounts !== false}
+                maxCashierDiscountPercent={maxCashierDiscountPercent}
+                requireReasonOnDiscount={requireReasonOnDiscount}
+                stockCheckMode={stockCheckMode}
+                roundingIncrement={roundingIncrement}
+                disabled={!hasOpenSession}
+              />
+            </div>
           </div>
-          <div className="hidden lg:block lg:col-span-5 xl:col-span-4 lg:sticky lg:top-4 min-w-0">
-            <POSCart
-              customers={customers}
-              onProceedToPayment={() => setIsPaymentModalOpen(true)}
-              heldOrdersCount={suspendedCarts.length}
-              currencySymbol={currencySymbol}
-              requireCustomerOnSale={requireCustomerOnSale}
-              allowSuspendedCarts={allowSuspendedCarts}
-              allowPriceOverride={allowPriceOverride}
-              allowDiscounts={activeTerminal?.allowDiscounts !== false}
-              maxCashierDiscountPercent={maxCashierDiscountPercent}
-              requireReasonOnDiscount={requireReasonOnDiscount}
-              stockCheckMode={stockCheckMode}
-              roundingIncrement={roundingIncrement}
-            />
-          </div>
-        </div>
+        </PosSessionLockOverlay>
 
         {/* Mobile / Tablet Sticky Bottom Cart Summary Bar (< lg) */}
         <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85 px-3 py-2.5 shadow-lg">
           <div className="flex items-center justify-between gap-3 max-w-[1600px] mx-auto">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <Badge variant="secondary" className="text-xs font-semibold tabular-nums">
-                  {items.length} {items.length === 1 ? 'line' : 'lines'} ·{' '}
-                  {Number.isInteger(totalItemUnits) ? totalItemUnits : totalItemUnits.toFixed(2)} qty
-                </Badge>
+                {!hasOpenSession ? (
+                  <Badge variant="destructive" className="text-xs font-semibold gap-1">
+                    <Lock className="w-3 h-3" />
+                    No Open Session
+                  </Badge>
+                ) : (
+                  <Badge variant="secondary" className="text-xs font-semibold tabular-nums">
+                    {items.length} {items.length === 1 ? 'line' : 'lines'} ·{' '}
+                    {Number.isInteger(totalItemUnits) ? totalItemUnits : totalItemUnits.toFixed(2)} qty
+                  </Badge>
+                )}
               </div>
               <div className="text-sm font-bold text-primary tabular-nums truncate pt-0.5">
-                {currencySymbol}
-                {Number(totals.grandTotal).toFixed(2)}
+                {hasOpenSession ? (
+                  <>
+                    {currencySymbol}
+                    {Number(totals.grandTotal).toFixed(2)}
+                  </>
+                ) : (
+                  <span className="text-xs font-normal text-muted-foreground">
+                    Open a session to enable checkout
+                  </span>
+                )}
               </div>
             </div>
             <Button
               type="button"
               size="lg"
-              onClick={() => setIsMobileCartOpen(true)}
+              disabled={!hasOpenSession}
+              onClick={() => {
+                if (hasOpenSession) {
+                  setIsMobileCartOpen(true);
+                }
+              }}
               className="shrink-0 gap-2"
             >
-              <ShoppingCart className="w-4 h-4" />
-              <span>View Cart &amp; Pay</span>
+              {hasOpenSession ? (
+                <>
+                  <ShoppingCart className="w-4 h-4" />
+                  <span>View Cart &amp; Pay</span>
+                </>
+              ) : (
+                <>
+                  <Lock className="w-4 h-4" />
+                  <span>Session Locked</span>
+                </>
+              )}
             </Button>
           </div>
         </div>
@@ -732,6 +794,7 @@ function POSTerminalCashierPage() {
                 isDrawer
                 customers={customers}
                 onProceedToPayment={() => {
+                  if (!hasOpenSession) return;
                   setIsMobileCartOpen(false);
                   setIsPaymentModalOpen(true);
                 }}
@@ -745,13 +808,14 @@ function POSTerminalCashierPage() {
                 requireReasonOnDiscount={requireReasonOnDiscount}
                 stockCheckMode={stockCheckMode}
                 roundingIncrement={roundingIncrement}
+                disabled={!hasOpenSession}
               />
             </div>
           </SheetContent>
         </Sheet>
 
         <POSPaymentModal
-          isOpen={isPaymentModalOpen}
+          isOpen={isPaymentModalOpen && hasOpenSession}
           grandTotal={totals.grandTotal}
           availableStoreCredit={availableStoreCredit}
           hasCustomer={Boolean(customerId)}

@@ -1,6 +1,5 @@
 import React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ShoppingCart, PackageSearch } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -8,8 +7,9 @@ import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { PosRouteErrorFallback } from '@/modules/pos/components/PosErrorBoundary'
 import { ProductSearchPanel } from '@/modules/pos/components/ProductSearchPanel'
+import { PosSessionLockOverlay } from '@/modules/pos/components/PosSessionLockOverlay'
+import { usePosActiveTerminalSession } from '@/modules/pos/hooks/usePosActiveTerminalSession'
 import { usePOSCartStore } from '@/modules/pos/stores/pos-cart.store'
-import { listPOSTerminalsServerFn } from '@/modules/pos/api/pos-checkout.api'
 
 export const Route = createFileRoute('/pos/catalog')({
   head: () => ({
@@ -25,16 +25,24 @@ export const Route = createFileRoute('/pos/catalog')({
 })
 
 function PosCatalogPage() {
-  const { selectedTerminalId, selectedWarehouseId, items, getTotals } = usePOSCartStore()
-  const { data: terminals = [] } = useQuery({
-    queryKey: ['pos-terminals-catalog'],
-    queryFn: () => listPOSTerminalsServerFn({ data: { onlyActive: true } }),
-  })
+  const { items, getTotals } = usePOSCartStore()
+  const {
+    terminals,
+    activeTerminal,
+    activeTerminalId,
+    activeWarehouseId,
+    isLoadingTerminals,
+    hasOpenSession,
+    isSessionBlocked,
+    refetchTerminals,
+    openSession,
+    isOpeningSession,
+    openSessionError,
+    resetOpenSessionError,
+  } = usePosActiveTerminalSession()
 
-  const activeTerminal =
-    terminals.find((t) => t.id === selectedTerminalId) ?? terminals[0] ?? null
-  const terminalId = selectedTerminalId || activeTerminal?.id || ''
-  const warehouseId = selectedWarehouseId || activeTerminal?.defaultWarehouseId || ''
+  const terminalId = activeTerminalId || ''
+  const warehouseId = activeWarehouseId || ''
   const totals = getTotals()
 
   return (
@@ -63,22 +71,43 @@ function PosCatalogPage() {
             <Badge variant="outline" className="py-1.5 px-3">
               {items.length} items · ${Number(totals.grandTotal).toFixed(2)}
             </Badge>
-            <Button size="sm" asChild>
-              <Link to="/pos/checkout">
+            {hasOpenSession ? (
+              <Button size="sm" asChild>
+                <Link to="/pos/checkout">
+                  <ShoppingCart className="h-4 w-4 mr-1.5" />
+                  Go to Checkout
+                </Link>
+              </Button>
+            ) : (
+              <Button size="sm" disabled>
                 <ShoppingCart className="h-4 w-4 mr-1.5" />
                 Go to Checkout
-              </Link>
-            </Button>
+              </Button>
+            )}
           </div>
         </div>
 
-        {!terminalId || !warehouseId ? (
-          <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
-            Select or activate a POS terminal first to browse catalog items.
-          </div>
-        ) : (
-          <ProductSearchPanel terminalId={terminalId} warehouseId={warehouseId} />
-        )}
+        <PosSessionLockOverlay
+          isLocked={isSessionBlocked}
+          isLoading={isLoadingTerminals}
+          terminal={activeTerminal}
+          terminals={terminals}
+          onOpenSession={openSession}
+          isOpeningSession={isOpeningSession}
+          openSessionError={openSessionError}
+          onResetOpenSessionError={resetOpenSessionError}
+          onRefresh={() => {
+            void refetchTerminals()
+          }}
+        >
+          {!terminalId || !warehouseId ? (
+            <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
+              Select or activate a POS terminal first to browse catalog items.
+            </div>
+          ) : (
+            <ProductSearchPanel terminalId={terminalId} warehouseId={warehouseId} />
+          )}
+        </PosSessionLockOverlay>
       </div>
     </ScreenGuard>
   )

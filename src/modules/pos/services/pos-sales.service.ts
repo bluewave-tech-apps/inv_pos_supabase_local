@@ -2124,6 +2124,27 @@ export class PosSalesService {
       });
     }
 
+    const openSession = await prisma.posSession.findFirst({
+      where: validated.posSessionId
+        ? {
+            id: BigInt(validated.posSessionId),
+            terminalId: terminal.id,
+            companyId: terminal.companyId,
+          }
+        : {
+            terminalId: terminal.id,
+            companyId: terminal.companyId,
+            status: 'OPEN',
+          },
+      select: { id: true, status: true },
+    });
+
+    if (!openSession || openSession.status !== 'OPEN') {
+      throw new Error(
+        `POS Terminal ${terminal.terminalCode} has no active OPEN session. Open a drawer session before holding a cart.`
+      );
+    }
+
     const refCode =
       validated.cartReference?.trim() ||
       `HOLD-${terminal.terminalCode}-${Date.now().toString(36).toUpperCase()}`;
@@ -2135,7 +2156,7 @@ export class PosSalesService {
           branchId: terminal.branchId,
           storeId: terminal.storeId,
           posTerminalId: terminal.id,
-          posSessionId: validated.posSessionId ? BigInt(validated.posSessionId) : null,
+          posSessionId: openSession.id,
           customerId: validated.customerId ? BigInt(validated.customerId) : null,
           createdByEmployeeId: BigInt(employeeId),
           cartReference: refCode,

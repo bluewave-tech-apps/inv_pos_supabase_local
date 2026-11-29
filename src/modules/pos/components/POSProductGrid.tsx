@@ -3,7 +3,7 @@
  * Feature: 010-transactions-management & 014-pos-management-module
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Search,
   Barcode,
@@ -75,6 +75,7 @@ interface POSProductGridProps {
   requirePriceList?: boolean;
   inStockOnly?: boolean;
   onInStockOnlyChange?: (val: boolean) => void;
+  disabled?: boolean;
 }
 
 export function POSProductGrid({
@@ -91,6 +92,7 @@ export function POSProductGrid({
   requirePriceList = false,
   inStockOnly = false,
   onInStockOnlyChange,
+  disabled = false,
 }: POSProductGridProps) {
   const [searchInput, setSearchInput] = useState('');
   const [localInStockOnly, setLocalInStockOnly] = useState(false);
@@ -105,8 +107,15 @@ export function POSProductGrid({
 
   const { items: cartItems, customerId, addItem } = usePOSCartStore();
 
+  useEffect(() => {
+    if (disabled) {
+      setScannerOpen(false);
+    }
+  }, [disabled]);
+
   const effectiveInStockOnly = onInStockOnlyChange ? inStockOnly : localInStockOnly;
   const toggleInStockOnly = () => {
+    if (disabled) return;
     const next = !effectiveInStockOnly;
     if (onInStockOnlyChange) {
       onInStockOnlyChange(next);
@@ -120,6 +129,7 @@ export function POSProductGrid({
     : products;
 
   const handleAddProductToCart = (product: POSLookupItem) => {
+    if (disabled) return;
     const avail = Number(product.quantityAvailable);
     const inCartQty = Number(
       cartItems.find((i) => i.inventoryItemId === product.inventoryItemId)?.quantity ?? 0
@@ -171,12 +181,14 @@ export function POSProductGrid({
   };
 
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (disabled) return;
     const val = e.target.value;
     setSearchInput(val);
     onSearchChange(val);
   };
 
   const handleBarcodeEnter = async (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (disabled) return;
     if (e.key !== 'Enter') return;
     const query = searchInput.trim();
     if (!query) return;
@@ -275,6 +287,7 @@ export function POSProductGrid({
             value={searchInput}
             onChange={handleSearch}
             onKeyDown={handleBarcodeEnter}
+            disabled={disabled}
             placeholder="Scan barcode / QR or search by SKU, code, variant, or product name..."
             className="pl-9 pr-20 h-9"
           />
@@ -285,8 +298,10 @@ export function POSProductGrid({
                 type="button"
                 variant="ghost"
                 size="sm"
+                disabled={disabled}
                 title="Open Camera / Hardware QR & Barcode Scanner"
                 onClick={() => {
+                  if (disabled) return;
                   setPreviewItem(products[0] ?? null);
                   setScannerMode('read');
                   setScannerOpen(true);
@@ -306,7 +321,9 @@ export function POSProductGrid({
               type="button"
               variant="outline"
               size="sm"
+              disabled={disabled}
               onClick={() => {
+                if (disabled) return;
                 setPreviewItem(products[0] ?? null);
                 setScannerMode('read');
                 setScannerOpen(true);
@@ -322,6 +339,7 @@ export function POSProductGrid({
             type="button"
             variant={effectiveInStockOnly ? 'default' : 'outline'}
             size="sm"
+            disabled={disabled}
             onClick={toggleInStockOnly}
             className="h-9 text-xs gap-1.5 flex-1 sm:flex-none"
           >
@@ -397,12 +415,12 @@ export function POSProductGrid({
               <Card
                 key={product.inventoryItemId}
                 className={`transition-all hover:shadow-md ${
-                  isBlockedByStock
+                  disabled || isBlockedByStock
                     ? 'opacity-65'
                     : 'cursor-pointer hover:border-primary'
                 }`}
                 onClick={() => {
-                  if (!isBlockedByStock) {
+                  if (!disabled && !isBlockedByStock) {
                     handleAddProductToCart(product);
                   }
                 }}
@@ -419,14 +437,16 @@ export function POSProductGrid({
                       <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
+                          disabled={disabled}
                           title="Show QR Code & Barcode"
                           onClick={(e) => {
                             e.stopPropagation();
+                            if (disabled) return;
                             setPreviewItem(product);
                             setScannerMode('show');
                             setScannerOpen(true);
                           }}
-                          className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-primary transition-colors"
+                          className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-primary transition-colors disabled:opacity-50"
                         >
                           <QrCode className="w-3.5 h-3.5" />
                         </button>
@@ -515,7 +535,7 @@ export function POSProductGrid({
                     <Button
                       size="sm"
                       variant="secondary"
-                      disabled={isBlockedByStock}
+                      disabled={disabled || isBlockedByStock}
                       onClick={(e) => {
                         e.stopPropagation();
                         handleAddProductToCart(product);

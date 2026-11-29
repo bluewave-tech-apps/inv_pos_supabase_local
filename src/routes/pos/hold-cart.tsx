@@ -10,6 +10,8 @@ import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { PosRouteErrorFallback } from '@/modules/pos/components/PosErrorBoundary'
 import { suspendPOSCartServerFn } from '@/modules/pos/api/pos-checkout.api'
+import { PosSessionLockOverlay } from '@/modules/pos/components/PosSessionLockOverlay'
+import { usePosActiveTerminalSession } from '@/modules/pos/hooks/usePosActiveTerminalSession'
 import { usePOSCartStore } from '@/modules/pos/stores/pos-cart.store'
 
 export const Route = createFileRoute('/pos/hold-cart')({
@@ -28,9 +30,6 @@ export const Route = createFileRoute('/pos/hold-cart')({
 function PosHoldCartPage() {
   const navigate = useNavigate()
   const {
-    selectedTerminalId,
-    selectedSessionId,
-    selectedWarehouseId,
     customerId,
     appliedCoupons,
     items,
@@ -38,25 +37,41 @@ function PosHoldCartPage() {
     getTotals,
   } = usePOSCartStore()
 
+  const {
+    terminals,
+    activeTerminal,
+    activeTerminalId,
+    activeSessionId,
+    activeWarehouseId,
+    isLoadingTerminals,
+    hasOpenSession,
+    isSessionBlocked,
+    refetchTerminals,
+    openSession,
+    isOpeningSession,
+    openSessionError,
+    resetOpenSessionError,
+  } = usePosActiveTerminalSession()
+
   const [cartReference, setCartReference] = useState('')
   const [notes, setNotes] = useState('')
 
   const suspendMutation = useMutation({
     mutationFn: () => {
-      if (!selectedTerminalId || items.length === 0) {
-        throw new Error('Select a terminal and add items before holding cart.')
+      if (!activeTerminalId || !activeSessionId || items.length === 0) {
+        throw new Error('Select a terminal with an OPEN session and add items before holding cart.')
       }
       return suspendPOSCartServerFn({
         data: {
-          posTerminalId: selectedTerminalId,
-          posSessionId: selectedSessionId || null,
+          posTerminalId: activeTerminalId,
+          posSessionId: activeSessionId,
           customerId: customerId || null,
           cartReference: cartReference.trim() || undefined,
           couponCodes: appliedCoupons,
           notes: notes.trim() || null,
           lines: items.map((it) => ({
             inventoryItemId: it.inventoryItemId,
-            warehouseId: it.warehouseId || selectedWarehouseId || '1',
+            warehouseId: it.warehouseId || activeWarehouseId || '1',
             unitOfMeasureId: it.unitOfMeasureId,
             quantity: it.quantity,
             manualUnitPrice: it.isManualPriceOverride ? it.unitPrice : null,
@@ -69,6 +84,9 @@ function PosHoldCartPage() {
     onSuccess: () => {
       clearCart()
       navigate({ to: '/pos/suspended-carts' })
+    },
+    onError: () => {
+      void refetchTerminals()
     },
   })
 
@@ -100,49 +118,65 @@ function PosHoldCartPage() {
           </Button>
         </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              Cart Summary ({items.length} line(s) · ${Number(totals.grandTotal).toFixed(2)})
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-1.5">
-              <Label>Hold Reference Tag (Optional)</Label>
-              <Input
-                value={cartReference}
-                onChange={(e) => setCartReference(e.target.value)}
-                placeholder="e.g. TABLE-4, JOHN-RETURN-SOON"
-              />
-            </div>
+        <PosSessionLockOverlay
+          isLocked={isSessionBlocked}
+          isLoading={isLoadingTerminals}
+          terminal={activeTerminal}
+          terminals={terminals}
+          onOpenSession={openSession}
+          isOpeningSession={isOpeningSession}
+          openSessionError={openSessionError}
+          onResetOpenSessionError={resetOpenSessionError}
+          onRefresh={() => {
+            void refetchTerminals()
+          }}
+        >
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">
+                Cart Summary ({items.length} line(s) · ${Number(totals.grandTotal).toFixed(2)})
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-1.5">
+                <Label>Hold Reference Tag (Optional)</Label>
+                <Input
+                  value={cartReference}
+                  onChange={(e) => setCartReference(e.target.value)}
+                  placeholder="e.g. TABLE-4, JOHN-RETURN-SOON"
+                />
+              </div>
 
-            <div className="space-y-1.5">
-              <Label>Notes</Label>
-              <Input
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Customer stepped out to get wallet..."
-              />
-            </div>
+              <div className="space-y-1.5">
+                <Label>Notes</Label>
+                <Input
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Customer stepped out to get wallet..."
+                />
+              </div>
 
-            {suspendMutation.error && (
-              <p className="text-xs text-destructive">
-                {suspendMutation.error instanceof Error
-                  ? suspendMutation.error.message
-                  : 'Failed to suspend cart'}
-              </p>
-            )}
+              {suspendMutation.error && (
+                <p className="text-xs text-destructive">
+                  {suspendMutation.error instanceof Error
+                    ? suspendMutation.error.message
+                    : 'Failed to suspend cart'}
+                </p>
+              )}
 
-            <Button
-              disabled={items.length === 0 || !selectedTerminalId || suspendMutation.isPending}
-              onClick={() => suspendMutation.mutate()}
-              className="w-full"
-            >
-              <CheckCircle2 className="h-4 w-4 mr-2" />
-              {suspendMutation.isPending ? 'Suspending Cart...' : 'Confirm Hold Cart'}
-            </Button>
-          </CardContent>
-        </Card>
+              <Button
+                disabled={!hasOpenSession || items.length === 0 || !activeTerminalId || suspendMutation.isPending}
+                onClick={() => {
+                  if (hasOpenSession) suspendMutation.mutate()
+                }}
+                className="w-full"
+              >
+                <CheckCircle2 className="h-4 w-4 mr-2" />
+                {suspendMutation.isPending ? 'Suspending Cart...' : 'Confirm Hold Cart'}
+              </Button>
+            </CardContent>
+          </Card>
+        </PosSessionLockOverlay>
       </div>
     </ScreenGuard>
   )

@@ -3,8 +3,8 @@
  * Feature: 010-transactions-management (US3: T032)
  */
 
-import React, { useState } from 'react';
-import { Banknote, Play } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { AlertCircle, Banknote, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
@@ -19,6 +19,10 @@ interface OpenSessionDialogProps {
     openingFloat: string;
     notes?: string;
   }) => Promise<void>;
+  defaultTerminalId?: string | null;
+  lockTerminalSelection?: boolean;
+  currencySymbol?: string;
+  errorMessage?: string | null;
 }
 
 export function OpenSessionDialog({
@@ -27,29 +31,64 @@ export function OpenSessionDialog({
   isSubmitting,
   onClose,
   onConfirmOpen,
+  defaultTerminalId,
+  lockTerminalSelection = false,
+  currencySymbol = '$',
+  errorMessage = null,
 }: OpenSessionDialogProps) {
-  const [terminalId, setTerminalId] = useState(terminals[0]?.id || '');
+  const [terminalId, setTerminalId] = useState(
+    defaultTerminalId || terminals[0]?.id || ''
+  );
   const [openingFloat, setOpeningFloat] = useState('100.00');
   const [notes, setNotes] = useState('');
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const preferred = defaultTerminalId || terminals[0]?.id || '';
+    if (preferred) {
+      setTerminalId(preferred);
+    }
+    setNotes('');
+  }, [isOpen, defaultTerminalId, terminals]);
+
   if (!isOpen) return null;
 
+  const parsedFloat = Number(openingFloat);
+  const isValidFloat =
+    openingFloat.trim() !== '' && !Number.isNaN(parsedFloat) && parsedFloat >= 0;
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div
+      className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="open-pos-session-title"
+    >
       <Card className="w-full max-w-md shadow-xl">
         <CardHeader className="border-b">
-          <CardTitle className="text-base flex items-center gap-2">
+          <CardTitle
+            id="open-pos-session-title"
+            className="text-base flex items-center gap-2"
+          >
             <Banknote className="w-5 h-5 text-primary" />
             Open Cash Drawer Session
           </CardTitle>
         </CardHeader>
         <CardContent className="p-4 space-y-4">
+          {errorMessage && (
+            <div className="p-2.5 rounded-md border border-destructive/40 bg-destructive/10 text-destructive text-xs flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
+
           <div>
             <label className="text-xs font-medium block mb-1">POS Terminal *</label>
             <select
               value={terminalId}
+              disabled={lockTerminalSelection || isSubmitting}
               onChange={(e) => setTerminalId(e.target.value)}
-              className="w-full h-9 rounded-md border bg-background px-3 text-xs"
+              className="w-full h-9 rounded-md border bg-background px-3 text-xs disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <option value="">Select Terminal</option>
               {terminals.map((t) => (
@@ -61,7 +100,9 @@ export function OpenSessionDialog({
           </div>
 
           <div>
-            <label className="text-xs font-medium block mb-1">Opening Float ($) *</label>
+            <label className="text-xs font-medium block mb-1">
+              Opening Float ({currencySymbol.trim() || '$'}) *
+            </label>
             <Input
               type="number"
               min="0"
@@ -87,12 +128,12 @@ export function OpenSessionDialog({
               Cancel
             </Button>
             <Button
-              disabled={isSubmitting || !terminalId}
+              disabled={isSubmitting || !terminalId || !isValidFloat}
               onClick={() =>
                 onConfirmOpen({
                   posTerminalId: terminalId,
                   openingFloat,
-                  notes: notes || undefined,
+                  notes: notes.trim() || undefined,
                 })
               }
             >

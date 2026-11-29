@@ -3,7 +3,7 @@
  * Feature: 010-transactions-management & 014-pos-management-module
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ShoppingCart,
   Trash2,
@@ -53,6 +53,7 @@ interface POSCartProps {
   stockCheckMode?: 'STRICT' | 'WARN';
   roundingIncrement?: number;
   isDrawer?: boolean;
+  disabled?: boolean;
   className?: string;
 }
 
@@ -70,6 +71,7 @@ export function POSCart({
   stockCheckMode = 'STRICT',
   roundingIncrement = 0,
   isDrawer = false,
+  disabled = false,
   className,
 }: POSCartProps) {
   const {
@@ -98,6 +100,14 @@ export function POSCart({
   const [heldModalTab, setHeldModalTab] = useState<'hold' | 'list'>('list');
   const [customerDrawerOpen, setCustomerDrawerOpen] = useState(false);
 
+  useEffect(() => {
+    if (disabled) {
+      setHeldModalOpen(false);
+      setCustomerDrawerOpen(false);
+      setOverrideDialogOpen(false);
+    }
+  }, [disabled]);
+
   const totals = getTotals();
 
   const customerOptions = useMemo<ComboboxOption[]>(() => {
@@ -122,6 +132,7 @@ export function POSCart({
   }, [customers, currencySymbol, requireCustomerOnSale]);
 
   const handleSelectCustomerValue = async (rawVal: string) => {
+    if (disabled) return;
     const val = rawVal === '__WALK_IN__' ? '' : rawVal;
     if (!val) {
       if (items.length > 0) {
@@ -219,6 +230,7 @@ export function POSCart({
   };
 
   const handleOpenOverride = (item: POSCartItem) => {
+    if (disabled) return;
     setOverrideItem(item);
     setOverrideDialogOpen(true);
   };
@@ -280,8 +292,9 @@ export function POSCart({
                     type="button"
                     variant="outline"
                     size="sm"
-                    disabled={items.length === 0}
+                    disabled={disabled || items.length === 0}
                     onClick={() => {
+                      if (disabled) return;
                       setHeldModalTab('hold');
                       setHeldModalOpen(true);
                     }}
@@ -298,7 +311,9 @@ export function POSCart({
                     type="button"
                     variant="outline"
                     size="sm"
+                    disabled={disabled}
                     onClick={() => {
+                      if (disabled) return;
                       setHeldModalTab('list');
                       setHeldModalOpen(true);
                     }}
@@ -317,7 +332,10 @@ export function POSCart({
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={clearCart}
+                disabled={disabled}
+                onClick={() => {
+                  if (!disabled) clearCart();
+                }}
                 className="text-destructive h-7 px-2 text-xs"
               >
                 Clear
@@ -343,7 +361,7 @@ export function POSCart({
                   options={customerOptions}
                   value={customerId || '__WALK_IN__'}
                   onChange={handleSelectCustomerValue}
-                  disabled={isRecalculating}
+                  disabled={disabled || isRecalculating}
                   placeholder="Select or search customer..."
                   searchPlaceholder="Search customer by name, code, or VIP tier..."
                   emptyText="No matching customers found."
@@ -499,6 +517,7 @@ export function POSCart({
                         <Button
                           variant="ghost"
                           size="sm"
+                          disabled={disabled}
                           title="Manual Price Override"
                           onClick={() => handleOpenOverride(item)}
                           className="h-6 w-6 p-0 text-muted-foreground hover:text-primary"
@@ -511,7 +530,10 @@ export function POSCart({
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => removeItem(item.inventoryItemId)}
+                      disabled={disabled}
+                      onClick={() => {
+                        if (!disabled) removeItem(item.inventoryItemId);
+                      }}
                       className="h-6 w-6 p-0 text-destructive"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -533,9 +555,12 @@ export function POSCart({
                       min={1}
                       max={stockCheckMode === 'STRICT' && availNum > 0 ? availNum : undefined}
                       step={1}
+                      disabled={disabled}
                       value={item.quantity}
                       ariaLabel={`Quantity for ${item.name}`}
-                      onChange={(val) => updateItemQuantity(item.inventoryItemId, val)}
+                      onChange={(val) => {
+                        if (!disabled) updateItemQuantity(item.inventoryItemId, val);
+                      }}
                     />
                   </div>
                   <div className="space-y-1">
@@ -553,10 +578,12 @@ export function POSCart({
                       max={lineGross}
                       step={0.5}
                       precision={2}
-                      disabled={!canApplyLineDiscount}
+                      disabled={disabled || !canApplyLineDiscount}
                       value={item.discountAmount}
                       ariaLabel={`Discount for ${item.name}`}
-                      onChange={(val) => updateItemDiscount(item.inventoryItemId, val)}
+                      onChange={(val) => {
+                        if (!disabled) updateItemDiscount(item.inventoryItemId, val);
+                      }}
                     />
                   </div>
                 </div>
@@ -626,8 +653,10 @@ export function POSCart({
           <Button
             className="w-full"
             size="lg"
-            disabled={items.length === 0 || isMissingRequiredCustomer}
-            onClick={onProceedToPayment}
+            disabled={disabled || items.length === 0 || isMissingRequiredCustomer}
+            onClick={() => {
+              if (!disabled) onProceedToPayment();
+            }}
           >
             <CreditCard className="w-4 h-4 mr-2" />
             Settle &amp; Pay ({currencySymbol}

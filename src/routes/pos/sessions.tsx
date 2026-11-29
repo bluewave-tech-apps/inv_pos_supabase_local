@@ -5,7 +5,7 @@
 
 import React, { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   Clock,
@@ -115,6 +115,7 @@ export const Route = createFileRoute('/pos/sessions')({
 });
 
 function POSSessionsReconciliationPage() {
+  const queryClient = useQueryClient();
   const { hasPermission } = useAuthorization();
   const canReconcile = hasPermission('pos.session.reconcile');
 
@@ -140,6 +141,7 @@ function POSSessionsReconciliationPage() {
     onSuccess: () => {
       setErrorMessage(null);
       setIsOpenModal(false);
+      void queryClient.invalidateQueries({ queryKey: ['pos-terminals'] });
       refetch();
     },
     onError: (err: unknown) => {
@@ -152,6 +154,7 @@ function POSSessionsReconciliationPage() {
     onSuccess: () => {
       setErrorMessage(null);
       setClosingSession(null);
+      void queryClient.invalidateQueries({ queryKey: ['pos-terminals'] });
       refetch();
     },
     onError: (err: unknown) => {
