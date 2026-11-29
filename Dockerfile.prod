@@ -33,7 +33,7 @@ RUN apk add --no-cache tini libc6-compat
 WORKDIR /app
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0
-ENV PORT=3000
+ENV PORT=4000
 
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
 
@@ -48,10 +48,10 @@ COPY --from=builder --chown=appuser:appgroup /app/docker/entrypoint.sh ./docker/
 RUN sed -i 's/\r$//' /app/docker/entrypoint.sh && chmod +x /app/docker/entrypoint.sh
 
 USER appuser
-EXPOSE 3000
+EXPOSE 4000
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
-  CMD wget -qO- "http://127.0.0.1:${PORT:-3000}/api/health" >/dev/null 2>&1 || exit 1
+  CMD wget -qO- "http://127.0.0.1:${PORT:-4000}/api/health" >/dev/null 2>&1 || exit 1
 
 ENTRYPOINT ["/sbin/tini", "--", "/app/docker/entrypoint.sh"]
 CMD ["node", "scripts/prod-server.mjs"]
