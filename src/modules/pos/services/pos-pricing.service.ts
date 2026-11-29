@@ -65,6 +65,103 @@ function isValidUuid(value: string | null | undefined): value is string {
 
 export class PosPricingService {
   /**
+   * Resolve terminal commercial context (salesChannelId, storeId, branchId)
+   * when posTerminalId is supplied so STORE/BRANCH/SALES_CHANNEL scopes always apply.
+   */
+  public static async resolveTerminalCommercialContext(
+    companyId: string,
+    posTerminalId?: string | null,
+    explicitChannelId?: string | null,
+    explicitStoreId?: string | null,
+    explicitBranchId?: string | null
+  ): Promise<{
+    salesChannelId: string | undefined
+    storeId: string | undefined
+    branchId: string | undefined
+  }> {
+    let storeId = explicitStoreId ?? undefined
+    let branchId = explicitBranchId ?? undefined
+    let termChannelId: string | null = null
+    let termChannelCode: string | null = null
+
+    if (posTerminalId && typeof (prisma as any).posTerminal?.findUnique === 'function') {
+      try {
+        const term = await prisma.posTerminal.findUnique({
+          where: { id: posTerminalId },
+          select: {
+            salesChannelId: true,
+            salesChannel: true,
+            storeId: true,
+            branchId: true,
+          },
+        })
+        if (term) {
+          if (!storeId && term.storeId) storeId = term.storeId
+          if (!branchId && term.branchId !== undefined && term.branchId !== null) {
+            branchId = term.branchId.toString()
+          }
+          termChannelId = term.salesChannelId ?? null
+          termChannelCode = term.salesChannel ?? null
+        }
+      } catch {
+        // Ignore lookup error and fall back safely
+      }
+    }
+
+    const salesChannelId = await this.resolveEffectiveSalesChannelIdFromHint(
+      companyId,
+      explicitChannelId,
+      termChannelId,
+      termChannelCode
+    )
+
+    return { salesChannelId, storeId, branchId }
+  }
+
+  private static async resolveEffectiveSalesChannelIdFromHint(
+    companyId: string,
+    explicitChannelId?: string | null,
+    termChannelId?: string | null,
+    termChannelCode?: string | null
+  ): Promise<string | undefined> {
+    const trimmedExplicit = explicitChannelId?.trim()
+    if (trimmedExplicit) {
+      if (isValidUuid(trimmedExplicit)) return trimmedExplicit
+      try {
+        const companyIdBigInt = BigInt(companyId)
+        const ch = await prisma.salesChannel?.findFirst?.({
+          where: { companyId: companyIdBigInt, code: trimmedExplicit, status: 'ACTIVE' },
+          select: { id: true },
+        })
+        if (ch?.id) return ch.id
+      } catch {
+        // Ignore lookup failure
+      }
+      return trimmedExplicit
+    }
+
+    if (termChannelId) return termChannelId
+    try {
+      const companyIdBigInt = BigInt(companyId)
+      if (termChannelCode) {
+        const ch = await prisma.salesChannel?.findFirst?.({
+          where: { companyId: companyIdBigInt, code: termChannelCode, status: 'ACTIVE' },
+          select: { id: true },
+        })
+        if (ch?.id) return ch.id
+        return termChannelCode
+      }
+      const defaultPos = await prisma.salesChannel?.findFirst?.({
+        where: { companyId: companyIdBigInt, code: 'POS', status: 'ACTIVE' },
+        select: { id: true },
+      })
+      return defaultPos?.id ?? 'POS'
+    } catch {
+      return 'POS'
+    }
+  }
+
+  /**
    * Resolve effective sales channel UUID or code for pricing resolution
    */
   public static async resolveEffectiveSalesChannelId(
@@ -72,46 +169,12 @@ export class PosPricingService {
     posTerminalId?: string | null,
     explicitChannelId?: string | null
   ): Promise<string | undefined> {
-    const trimmedExplicit = explicitChannelId?.trim()
-    if (trimmedExplicit) {
-      if (isValidUuid(trimmedExplicit)) return trimmedExplicit
-      try {
-        const companyIdBigInt = BigInt(companyId)
-        const ch = await prisma.salesChannel.findFirst({
-          where: { companyId: companyIdBigInt, code: trimmedExplicit, status: 'ACTIVE' },
-          select: { id: true },
-        })
-        if (ch?.id) return ch.id
-      } catch {
-        // Ignore lookup failure and fall back safely to explicit code
-      }
-      return trimmedExplicit
-    }
-    try {
-      const companyIdBigInt = BigInt(companyId)
-      if (posTerminalId) {
-        const term = await prisma.posTerminal.findUnique({
-          where: { id: posTerminalId },
-          select: { salesChannelId: true, salesChannel: true },
-        })
-        if (term?.salesChannelId) return term.salesChannelId
-        if (term?.salesChannel) {
-          const ch = await prisma.salesChannel.findFirst({
-            where: { companyId: companyIdBigInt, code: term.salesChannel, status: 'ACTIVE' },
-            select: { id: true },
-          })
-          if (ch?.id) return ch.id
-          return term.salesChannel
-        }
-      }
-      const defaultPos = await prisma.salesChannel.findFirst({
-        where: { companyId: companyIdBigInt, code: 'POS', status: 'ACTIVE' },
-        select: { id: true },
-      })
-      return defaultPos?.id ?? 'POS'
-    } catch {
-      return trimmedExplicit || 'POS'
-    }
+    const resolved = await this.resolveTerminalCommercialContext(
+      companyId,
+      posTerminalId,
+      explicitChannelId
+    )
+    return resolved.salesChannelId
   }
 
   /**
@@ -132,10 +195,12 @@ export class PosPricingService {
     manualPrice?: string | null
     manualPriceReason?: string | null
   }): Promise<PricingResolutionResult> {
-    const effectiveSalesChannelId = await this.resolveEffectiveSalesChannelId(
+    const terminalCtx = await this.resolveTerminalCommercialContext(
       params.companyId,
       params.posTerminalId,
-      params.salesChannelId
+      params.salesChannelId,
+      params.storeId,
+      params.branchId
     )
 
     const context: PricingResolutionContext = {
@@ -146,10 +211,10 @@ export class PosPricingService {
       quantity: params.quantity,
       customerId: params.customerId ?? undefined,
       customerGroupIds: params.customerGroupIds,
-      salesChannelId: effectiveSalesChannelId,
+      salesChannelId: terminalCtx.salesChannelId,
       posTerminalId: params.posTerminalId ?? undefined,
-      storeId: params.storeId ?? undefined,
-      branchId: params.branchId ?? undefined,
+      storeId: terminalCtx.storeId,
+      branchId: terminalCtx.branchId,
       manualPrice: params.manualPrice ?? undefined,
       manualPriceReason: params.manualPriceReason ?? undefined,
       allowManualOverride: Boolean(params.manualPrice),
@@ -182,20 +247,22 @@ export class PosPricingService {
       }
     }
 
-    const effectiveSalesChannelId = await this.resolveEffectiveSalesChannelId(
+    const terminalCtx = await this.resolveTerminalCommercialContext(
       params.companyId,
       params.posTerminalId,
-      params.salesChannelId
+      params.salesChannelId,
+      params.storeId,
+      params.branchId
     )
 
     const bulkReq: BulkPricingResolutionRequest = {
       companyId: params.companyId,
       customerId: params.newCustomerId ?? undefined,
       customerGroupIds: params.newCustomerGroupIds,
-      salesChannelId: effectiveSalesChannelId,
+      salesChannelId: terminalCtx.salesChannelId,
       posTerminalId: params.posTerminalId ?? undefined,
-      storeId: params.storeId ?? undefined,
-      branchId: params.branchId ?? undefined,
+      storeId: terminalCtx.storeId,
+      branchId: terminalCtx.branchId,
       lines: params.items.map((it) => ({
         lineId: it.inventoryItemId,
         productId: it.productId,

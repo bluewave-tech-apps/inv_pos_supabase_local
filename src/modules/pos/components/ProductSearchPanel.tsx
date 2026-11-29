@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Search, Plus, Warehouse, PackageCheck, AlertCircle } from 'lucide-react';
+import { Search, Plus, Warehouse, PackageCheck, AlertCircle, Tag } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -26,7 +26,7 @@ export function ProductSearchPanel({
   const { customerId, addItem } = usePOSCartStore();
 
   const { data: products = [], isLoading } = useQuery({
-    queryKey: ['pos-catalog-search', warehouseId, search],
+    queryKey: ['pos-catalog-search', warehouseId, terminalId, customerId, search],
     enabled: Boolean(warehouseId),
     queryFn: () =>
       lookupPOSProductsServerFn({
@@ -34,6 +34,8 @@ export function ProductSearchPanel({
           warehouseId,
           search: search.trim() || undefined,
           limit: 48,
+          posTerminalId: terminalId || undefined,
+          customerId: customerId ?? null,
         },
       }),
   });
@@ -116,6 +118,13 @@ export function ProductSearchPanel({
           <Warehouse className="h-3.5 w-3.5" />
           WH #{warehouseId}
         </Badge>
+        {products[0]?.activePriceListCode && (
+          <Badge variant="outline" className="gap-1 py-1.5 px-3 border-primary/30 bg-primary/5">
+            <Tag className="h-3.5 w-3.5 text-primary" />
+            <span>{products[0].activePriceListName || products[0].activePriceListCode}</span>
+            <span className="font-mono text-muted-foreground">({products[0].activePriceListCode})</span>
+          </Badge>
+        )}
       </div>
 
       {isLoading ? (
@@ -161,13 +170,30 @@ export function ProductSearchPanel({
                   </div>
 
                   <div className="flex items-center justify-between pt-1 border-t">
-                    <span className="text-sm font-semibold tabular-nums">
-                      ${Number(prod.unitPrice).toFixed(2)}
-                    </span>
+                    {prod.hasPublishedPrice === false ? (
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] px-1.5 py-0 border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300"
+                      >
+                        Unpriced
+                      </Badge>
+                    ) : (
+                      <div className="flex flex-col">
+                        <span className="text-sm font-semibold tabular-nums">
+                          {prod.currencySymbol || '$'}
+                          {Number(prod.unitPrice).toFixed(2)}
+                        </span>
+                        {prod.priceListCode && (
+                          <span className="text-[10px] font-mono text-muted-foreground">
+                            {prod.priceListCode}
+                          </span>
+                        )}
+                      </div>
+                    )}
                     <Button
                       size="sm"
                       variant="secondary"
-                      disabled={addingId === prod.inventoryItemId}
+                      disabled={addingId === prod.inventoryItemId || prod.hasPublishedPrice === false}
                       onClick={() => handleAdd(prod)}
                     >
                       <Plus className="h-3.5 w-3.5 mr-1" />

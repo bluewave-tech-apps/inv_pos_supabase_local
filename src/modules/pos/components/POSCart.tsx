@@ -54,6 +54,8 @@ interface POSCartProps {
   roundingIncrement?: number;
   isDrawer?: boolean;
   disabled?: boolean;
+  storeId?: string | null;
+  branchId?: string | null;
   className?: string;
 }
 
@@ -72,6 +74,8 @@ export function POSCart({
   roundingIncrement = 0,
   isDrawer = false,
   disabled = false,
+  storeId,
+  branchId,
   className,
 }: POSCartProps) {
   const {
@@ -142,6 +146,8 @@ export function POSCart({
             data: {
               customerId: null,
               posTerminalId: selectedTerminalId || undefined,
+              storeId: storeId || undefined,
+              branchId: branchId || undefined,
               items: items.map((i) => ({
                 inventoryItemId: i.inventoryItemId,
                 productId: i.productId || i.inventoryItemId,
@@ -191,6 +197,8 @@ export function POSCart({
           data: {
             customerId: found.id,
             posTerminalId: selectedTerminalId || undefined,
+            storeId: storeId || undefined,
+            branchId: branchId || undefined,
             items: items.map((i) => ({
               inventoryItemId: i.inventoryItemId,
               productId: i.productId || i.inventoryItemId,

@@ -418,7 +418,7 @@ export class PriceListAssignmentService {
         ],
       },
       include: {
-        priceList: { select: { code: true, name: true, status: true } },
+        priceList: { select: { code: true, name: true, status: true, archivedAt: true } },
       },
       orderBy: [
         { specificityRank: 'desc' },
@@ -426,9 +426,9 @@ export class PriceListAssignmentService {
       ],
     })
 
-    // Filter only those whose parent price list is ACTIVE
+    // Filter only those whose parent price list is ACTIVE and not archived
     const activeListAssignments = records.filter(
-      (a: any) => a.priceList && a.priceList.status === 'ACTIVE'
+      (a: any) => a.priceList && a.priceList.status === 'ACTIVE' && !a.priceList.archivedAt
     )
 
     const mappedRecords: PriceListAssignmentDTO[] = activeListAssignments.map((a: any) => ({
@@ -471,11 +471,17 @@ export class PriceListAssignmentService {
             defaultPriceListId: { not: null },
           },
           include: {
-            defaultPriceList: { select: { id: true, code: true, name: true, status: true } },
+            defaultPriceList: {
+              select: { id: true, code: true, name: true, status: true, archivedAt: true },
+            },
           },
         })
         for (const grp of groupsWithDefaults) {
-          if (grp.defaultPriceList && grp.defaultPriceList.status === 'ACTIVE') {
+          if (
+            grp.defaultPriceList &&
+            grp.defaultPriceList.status === 'ACTIVE' &&
+            !grp.defaultPriceList.archivedAt
+          ) {
             mappedRecords.push({
               id: `group-default-${grp.id.toString()}`,
               companyId: companyIdBigInt.toString(),
@@ -496,6 +502,56 @@ export class PriceListAssignmentService {
               updatedAt: grp.updatedAt.toISOString(),
             })
           }
+        }
+      }
+    }
+
+    // Fallback to PosTerminal.defaultPriceListId when no explicit POS_TERMINAL assignment exists
+    if (
+      context.posTerminalId &&
+      typeof (prisma as any).posTerminal?.findFirst === 'function'
+    ) {
+      const hasExplicitTerminalAssignment = mappedRecords.some(
+        (r) => r.scopeType === 'POS_TERMINAL' && r.targetId === context.posTerminalId
+      )
+      if (!hasExplicitTerminalAssignment) {
+        const terminal = await prisma.posTerminal.findFirst({
+          where: {
+            id: context.posTerminalId,
+            companyId: companyIdBigInt,
+            deletedAt: null,
+            defaultPriceListId: { not: null },
+          },
+          include: {
+            defaultPriceList: {
+              select: { id: true, code: true, name: true, status: true, archivedAt: true },
+            },
+          },
+        })
+        if (
+          terminal?.defaultPriceList &&
+          terminal.defaultPriceList.status === 'ACTIVE' &&
+          !terminal.defaultPriceList.archivedAt
+        ) {
+          mappedRecords.push({
+            id: `terminal-default-${terminal.id}`,
+            companyId: companyIdBigInt.toString(),
+            priceListId: terminal.defaultPriceList.id.toString(),
+            priceListCode: terminal.defaultPriceList.code,
+            priceListName: terminal.defaultPriceList.name,
+            scopeType: 'POS_TERMINAL',
+            targetId: terminal.id,
+            salesChannelId: null,
+            isDefault: true,
+            specificityRank: SPECIFICITY_RANKS.POS_TERMINAL,
+            priority: 1,
+            validFrom: new Date(0).toISOString(),
+            validTo: null,
+            isActive: true,
+            createdByEmployeeId: null,
+            createdAt: terminal.createdAt.toISOString(),
+            updatedAt: terminal.updatedAt.toISOString(),
+          })
         }
       }
     }

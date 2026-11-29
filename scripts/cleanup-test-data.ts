@@ -29,13 +29,13 @@ const KEEP_SUPPLIERS = [179, 316];
 const KEEP_CUSTOMERS = [553, 554];
 const KEEP_PRICE_LISTS = [67, 68, 70];
 const KEEP_POS_SESSIONS = [1, 2, 16];
-const KEEP_SALES_INVOICES = [1, 2, 36, 37, 48];
-const KEEP_SALES_ORDERS = [1, 5, 6, 9, 10, 11];
+const KEEP_SALES_INVOICES = [1, 2, 36, 37, 48, 110, 111];
+const KEEP_SALES_ORDERS = [1, 5, 6, 9, 10, 11, 13, 14];
 const KEEP_REFUND_REQUESTS = [1, 2];
 const KEEP_REFUND_REASONS = [1, 2];
 const KEEP_SALES_RETURNS = [1];
-const KEEP_PAYMENT_TRANSACTIONS = [1, 2, 3, 29, 30, 45];
-const KEEP_INVENTORY_TRANSACTIONS = [1, 2, 3, 4, 20, 23, 24, 44, 45, 79, 99];
+const KEEP_PAYMENT_TRANSACTIONS = [1, 2, 3, 29, 30, 45, 102, 103];
+const KEEP_INVENTORY_TRANSACTIONS = [1, 2, 3, 4, 20, 23, 24, 44, 45, 79, 99, 200, 201];
 const KEEP_STOCK_RESERVATIONS = [838];
 const KEEP_DOCUMENT_SEQUENCES = [768, 771, 772, 773, 774, 775, 813, 814];
 
@@ -149,6 +149,11 @@ async function main(): Promise<void> {
       params: [KEEP_REFUND_REQUESTS],
     },
     {
+      table: 'customer_credits',
+      sql: 'DELETE FROM public.customer_credits WHERE customer_id <> ALL($1::bigint[])',
+      params: [KEEP_CUSTOMERS],
+    },
+    {
       table: 'refund_requests',
       sql: 'DELETE FROM public.refund_requests WHERE id <> ALL($1::bigint[])',
       params: [KEEP_REFUND_REQUESTS],
@@ -222,11 +227,26 @@ async function main(): Promise<void> {
     { table: 'pos_suspended_carts', sql: 'DELETE FROM public.pos_suspended_carts' },
     { table: 'pos_employee_shifts', sql: 'DELETE FROM public.pos_employee_shifts' },
     {
+      table: 'pos_action_approvals',
+      sql: 'DELETE FROM public.pos_action_approvals WHERE pos_session_id IS NULL OR pos_session_id <> ALL($1::bigint[])',
+      params: [KEEP_POS_SESSIONS],
+    },
+    {
       table: 'pos_sessions',
       sql: 'DELETE FROM public.pos_sessions WHERE id <> ALL($1::bigint[])',
       params: [KEEP_POS_SESSIONS],
     },
     { table: 'pos_register_sessions', sql: 'DELETE FROM public.pos_register_sessions' },
+    {
+      table: 'pos_terminal_employees',
+      sql: 'DELETE FROM public.pos_terminal_employees WHERE pos_terminal_id::text <> ALL($1::text[]) OR employee_id <> ALL($2::bigint[])',
+      params: [KEEP_POS_TERMINALS, KEEP_EMPLOYEES],
+    },
+    {
+      table: 'pos_terminal_payment_methods',
+      sql: 'DELETE FROM public.pos_terminal_payment_methods WHERE pos_terminal_id::text <> ALL($1::text[])',
+      params: [KEEP_POS_TERMINALS],
+    },
     {
       table: 'pos_terminal_registers',
       sql: 'DELETE FROM public.pos_terminal_registers WHERE pos_terminal_id::text <> ALL($1::text[])',
@@ -241,6 +261,11 @@ async function main(): Promise<void> {
       table: 'document_sequences',
       sql: 'DELETE FROM public.document_sequences WHERE id <> ALL($1::bigint[])',
       params: [KEEP_DOCUMENT_SEQUENCES],
+    },
+    {
+      table: 'pos_settings',
+      sql: 'DELETE FROM public.pos_settings WHERE company_id <> 1 OR (pos_terminal_id IS NOT NULL AND pos_terminal_id::text <> ALL($1::text[]))',
+      params: [KEEP_POS_TERMINALS],
     },
     {
       table: 'pos_terminals',
@@ -301,6 +326,18 @@ async function main(): Promise<void> {
       table: 'price_list_assignments',
       sql: 'DELETE FROM public.price_list_assignments WHERE price_list_id <> ALL($1::bigint[])',
       params: [KEEP_PRICE_LISTS],
+    },
+    {
+      table: 'price_list_quantity_tiers',
+      sql: `DELETE FROM public.price_list_quantity_tiers
+            WHERE price_list_item_id IN (
+              SELECT id FROM public.price_list_items
+              WHERE product_id <> ALL($1::bigint[])
+                 OR price_list_version_id IN (
+                   SELECT id FROM public.price_list_versions WHERE price_list_id <> ALL($2::bigint[])
+                 )
+            )`,
+      params: [KEEP_PRODUCTS, KEEP_PRICE_LISTS],
     },
     {
       table: 'price_list_items',
@@ -449,6 +486,11 @@ async function main(): Promise<void> {
     },
     { table: 'approval_policies', sql: 'DELETE FROM public.approval_policies' },
     {
+      table: 'employee_pos_credentials',
+      sql: 'DELETE FROM public.employee_pos_credentials WHERE employee_id <> ALL($1::bigint[])',
+      params: [KEEP_EMPLOYEES],
+    },
+    {
       table: 'employees',
       sql: 'DELETE FROM public.employees WHERE id <> ALL($1::bigint[])',
       params: [KEEP_EMPLOYEES],
@@ -560,16 +602,16 @@ async function main(): Promise<void> {
   // Clean test auth.users in a separate transaction
   if (isDryRun) {
     const authRes = await client.query(
-      `SELECT count(*)::int AS cnt FROM auth.users WHERE email LIKE '%@sec.test' AND email <> ALL($1::text[])`,
+      `SELECT count(*)::int AS cnt FROM auth.users WHERE email <> ALL($1::text[])`,
       [KEEP_AUTH_EMAILS],
     );
     summary.push({ table: 'auth.users', deleted: authRes.rows[0].cnt });
-    console.log(`[DRY RUN] auth.users matching '%@sec.test' to delete: ${authRes.rows[0].cnt}`);
+    console.log(`[DRY RUN] auth.users (non-original) to delete: ${authRes.rows[0].cnt}`);
   } else {
     try {
       await client.query('BEGIN');
       const authRes = await client.query(
-        `DELETE FROM auth.users WHERE email LIKE '%@sec.test' AND email <> ALL($1::text[])`,
+        `DELETE FROM auth.users WHERE email <> ALL($1::text[])`,
         [KEEP_AUTH_EMAILS],
       );
       await client.query('COMMIT');

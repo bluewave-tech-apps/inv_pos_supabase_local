@@ -19,6 +19,7 @@ import type {
   PosJsonObject,
   PosReturnWarehousePolicy,
   PosTerminalDto,
+  PosTerminalPriceListSummaryDto,
   PosTerminalStatus,
   PosTerminalType,
   PosTerminalWarehouseDto,
@@ -49,6 +50,10 @@ export interface PosTerminalDTO {
   allowOfflineSales?: boolean
   warehouseSelectionPolicy?: PosWarehousePolicy
   inventoryAvailabilityPolicy?: PosAvailabilityPolicy
+  defaultPriceListId?: string | null
+  defaultPriceList?: PosTerminalPriceListSummaryDto | null
+  defaultCurrencyCode?: string | null
+  defaultCurrencySymbol?: string | null
 }
 
 export interface ListTerminalsFilter {
@@ -223,6 +228,10 @@ export class PosTerminalService {
     const assignedWarehouseId = BigInt(validated.defaultWarehouseId)
     await this.assertWarehouseAllowedForStore(companyId, store.id, store.branchId, assignedWarehouseId)
 
+    if (validated.defaultPriceListId) {
+      await this.assertActiveEffectivePriceList(companyId, BigInt(validated.defaultPriceListId))
+    }
+
     const duplicate = await prisma.posTerminal.findFirst({
       where: {
         storeId: store.id,
@@ -347,6 +356,7 @@ export class PosTerminalService {
     storeId?: string
     onlyActive?: boolean
   }): Promise<PosTerminalDTO[]> {
+    const now = new Date()
     const terminals = await prisma.posTerminal.findMany({
       where: {
         companyId: BigInt(params.companyId),
@@ -359,6 +369,20 @@ export class PosTerminalService {
         branch: true,
         store: true,
         assignedWarehouse: true,
+        defaultCurrency: { select: { id: true, code: true, symbol: true } },
+        defaultPriceList: {
+          include: {
+            versions: {
+              where: { status: 'PUBLISHED', effectiveFrom: { lte: now } },
+              orderBy: [{ effectiveFrom: 'desc' }, { versionNumber: 'desc' }],
+              take: 1,
+              include: {
+                currency: { select: { id: true, code: true, symbol: true } },
+                _count: { select: { items: { where: { isActive: true } } } },
+              },
+            },
+          },
+        },
         sessions: { where: { status: 'OPEN' }, take: 1 },
       },
       orderBy: { terminalCode: 'asc' },
@@ -435,6 +459,7 @@ export class PosTerminalService {
    * Backward-compatible get by ID.
    */
   async getTerminalById(terminalId: string, companyId?: string): Promise<PosTerminalDTO> {
+    const now = new Date()
     const terminal = await prisma.posTerminal.findFirst({
       where: {
         id: terminalId,
@@ -445,6 +470,20 @@ export class PosTerminalService {
         branch: true,
         store: true,
         assignedWarehouse: true,
+        defaultCurrency: { select: { id: true, code: true, symbol: true } },
+        defaultPriceList: {
+          include: {
+            versions: {
+              where: { status: 'PUBLISHED', effectiveFrom: { lte: now } },
+              orderBy: [{ effectiveFrom: 'desc' }, { versionNumber: 'desc' }],
+              take: 1,
+              include: {
+                currency: { select: { id: true, code: true, symbol: true } },
+                _count: { select: { items: { where: { isActive: true } } } },
+              },
+            },
+          },
+        },
         sessions: { where: { status: 'OPEN' }, take: 1 },
       },
     })
@@ -465,6 +504,7 @@ export class PosTerminalService {
     companyId?: string | bigint,
     includeDeleted = false
   ): Promise<PosTerminalDto> {
+    const now = new Date()
     const row = await prisma.posTerminal.findFirst({
       where: {
         id: terminalId,
@@ -475,6 +515,21 @@ export class PosTerminalService {
         branch: { select: { name: true } },
         store: { select: { name: true } },
         assignedWarehouse: { select: { name: true } },
+        defaultCurrency: { select: { id: true, code: true, symbol: true } },
+        receiptTemplate: { select: { id: true, templateName: true, layoutFormat: true } },
+        defaultPriceList: {
+          include: {
+            versions: {
+              where: { status: 'PUBLISHED', effectiveFrom: { lte: now } },
+              orderBy: [{ effectiveFrom: 'desc' }, { versionNumber: 'desc' }],
+              take: 1,
+              include: {
+                currency: { select: { id: true, code: true, symbol: true } },
+                _count: { select: { items: { where: { isActive: true } } } },
+              },
+            },
+          },
+        },
         warehouses: {
           include: { warehouse: { select: { name: true, warehouseCode: true } } },
           orderBy: [{ isDefault: 'desc' }, { priority: 'asc' }],
@@ -561,6 +616,10 @@ export class PosTerminalService {
         existing.branchId,
         nextDefaultWhId
       )
+    }
+
+    if (validated.defaultPriceListId) {
+      await this.assertActiveEffectivePriceList(companyId, BigInt(validated.defaultPriceListId))
     }
 
     const actorId = params.actorEmployeeId ? BigInt(String(params.actorEmployeeId)) : null
@@ -684,6 +743,7 @@ export class PosTerminalService {
           terminalCode: existing.terminalCode,
           name: existing.name,
           assignedWarehouseId: existing.assignedWarehouseId.toString(),
+          defaultPriceListId: existing.defaultPriceListId?.toString() ?? null,
           warehouseSelectionPolicy: existing.warehouseSelectionPolicy,
           inventoryAvailabilityPolicy: existing.inventoryAvailabilityPolicy,
         },
@@ -691,6 +751,7 @@ export class PosTerminalService {
           terminalCode: updated.terminalCode,
           name: updated.name,
           assignedWarehouseId: updated.assignedWarehouseId.toString(),
+          defaultPriceListId: updated.defaultPriceListId?.toString() ?? null,
           warehouseSelectionPolicy: updated.warehouseSelectionPolicy,
           inventoryAvailabilityPolicy: updated.inventoryAvailabilityPolicy,
           changedFields: Object.keys(validated),
@@ -987,6 +1048,7 @@ export class PosTerminalService {
    */
   async listTerminalAdminLookups(companyIdInput: string | bigint) {
     const companyId = BigInt(String(companyIdInput))
+    const now = new Date()
     const [stores, warehouses, priceLists, currencies, templates, storeWarehouses, serviceBranches] =
       await Promise.all([
         prisma.store.findMany({
@@ -1000,9 +1062,29 @@ export class PosTerminalService {
           orderBy: { name: 'asc' },
         }),
         prisma.priceList.findMany({
-          where: { companyId, status: 'ACTIVE' },
-          select: { id: true, code: true, name: true },
-          orderBy: { name: 'asc' },
+          where: {
+            companyId,
+            status: 'ACTIVE',
+            archivedAt: null,
+            versions: {
+              some: {
+                status: 'PUBLISHED',
+                effectiveFrom: { lte: now },
+              },
+            },
+          },
+          include: {
+            versions: {
+              where: { status: 'PUBLISHED', effectiveFrom: { lte: now } },
+              orderBy: [{ effectiveFrom: 'desc' }, { versionNumber: 'desc' }],
+              take: 1,
+              include: {
+                currency: { select: { id: true, code: true, symbol: true } },
+                _count: { select: { items: { where: { isActive: true } } } },
+              },
+            },
+          },
+          orderBy: [{ isDefault: 'desc' }, { name: 'asc' }],
         }),
         prisma.currency.findMany({
           select: { id: true, code: true, name: true, symbol: true },
@@ -1047,11 +1129,7 @@ export class PosTerminalService {
         branchId: sb.branchId.toString(),
         warehouseId: sb.warehouseId.toString(),
       })),
-      priceLists: priceLists.map((pl) => ({
-        id: pl.id.toString(),
-        code: pl.code,
-        name: pl.name,
-      })),
+      priceLists: priceLists.map((pl) => this.buildPriceListSummary(pl)),
       currencies,
       receiptTemplates: templates.map((t) => ({
         id: t.id.toString(),
@@ -1191,8 +1269,71 @@ export class PosTerminalService {
     )
   }
 
+  /**
+   * Validates that a price list belongs to the company, is ACTIVE (not archived),
+   * and has at least one PUBLISHED version effective now.
+   */
+  async assertActiveEffectivePriceList(companyId: bigint, priceListId: bigint): Promise<void> {
+    if (typeof (prisma as any).priceList?.findFirst !== 'function') {
+      return
+    }
+    const now = new Date()
+    const valid = await prisma.priceList.findFirst({
+      where: {
+        id: priceListId,
+        companyId,
+        status: 'ACTIVE',
+        archivedAt: null,
+        versions: {
+          some: {
+            status: 'PUBLISHED',
+            effectiveFrom: { lte: now },
+          },
+        },
+      },
+      select: { id: true },
+    })
+
+    if (!valid) {
+      throw new Error(
+        `Price list #${priceListId.toString()} is not active or has no effective published version.`
+      )
+    }
+  }
+
+  private buildPriceListSummary(pl: any): PosTerminalPriceListSummaryDto {
+    const activeVersion = Array.isArray(pl?.versions) ? pl.versions[0] ?? null : null
+    const isEffectiveActive =
+      pl?.status === 'ACTIVE' && !pl?.archivedAt && Boolean(activeVersion)
+
+    return {
+      id: pl.id.toString(),
+      code: pl.code,
+      name: pl.name,
+      type: pl.type ?? 'RETAIL',
+      status: pl.status ?? 'ACTIVE',
+      archivedAt: pl.archivedAt ? new Date(pl.archivedAt).toISOString() : null,
+      isEffectiveActive,
+      isDefault: Boolean(pl.isDefault),
+      allowManualOverride: Boolean(pl.allowManualOverride),
+      activeVersionId: activeVersion ? activeVersion.id.toString() : null,
+      activeVersionNumber: activeVersion ? Number(activeVersion.versionNumber) : null,
+      effectiveFrom: activeVersion?.effectiveFrom
+        ? new Date(activeVersion.effectiveFrom).toISOString()
+        : null,
+      currencyId: activeVersion?.currency?.id ?? activeVersion?.currencyId ?? null,
+      currencyCode: activeVersion?.currency?.code ?? null,
+      currencySymbol: activeVersion?.currency?.symbol ?? null,
+      taxInclusive: Boolean(activeVersion?.taxInclusive),
+      pricedItemsCount: Number(activeVersion?._count?.items ?? 0),
+    }
+  }
+
   private mapTerminalDTO(terminal: any): PosTerminalDTO {
     const openSession = terminal.sessions?.[0] ?? null
+    const defaultPriceList = terminal.defaultPriceList
+      ? this.buildPriceListSummary(terminal.defaultPriceList)
+      : null
     return {
       id: terminal.id,
       companyId: terminal.companyId.toString(),
@@ -1215,10 +1356,17 @@ export class PosTerminalService {
       allowOfflineSales: terminal.allowOfflineSales ?? false,
       warehouseSelectionPolicy: terminal.warehouseSelectionPolicy as PosWarehousePolicy | undefined,
       inventoryAvailabilityPolicy: terminal.inventoryAvailabilityPolicy as PosAvailabilityPolicy | undefined,
+      defaultPriceListId: terminal.defaultPriceListId ? terminal.defaultPriceListId.toString() : null,
+      defaultPriceList,
+      defaultCurrencyCode: terminal.defaultCurrency?.code ?? null,
+      defaultCurrencySymbol: terminal.defaultCurrency?.symbol ?? null,
     }
   }
 
   private mapTerminalDetailDto(row: any): PosTerminalDto {
+    const defaultPriceListInfo = row.defaultPriceList
+      ? this.buildPriceListSummary(row.defaultPriceList)
+      : null
     return {
       id: row.id,
       companyId: row.companyId.toString(),
@@ -1235,8 +1383,12 @@ export class PosTerminalService {
       salesChannel: row.salesChannel,
       salesChannelId: row.salesChannelId ?? null,
       defaultPriceListId: row.defaultPriceListId ? row.defaultPriceListId.toString() : null,
+      defaultPriceListInfo,
       defaultCurrencyId: row.defaultCurrencyId ?? null,
+      defaultCurrencyCode: row.defaultCurrency?.code ?? null,
+      defaultCurrencySymbol: row.defaultCurrency?.symbol ?? null,
       receiptTemplateId: row.receiptTemplateId ? row.receiptTemplateId.toString() : null,
+      receiptTemplateName: row.receiptTemplate?.templateName ?? null,
       receiptHeader: row.receiptHeader ?? null,
       receiptFooter: row.receiptFooter ?? null,
       ipAddress: row.ipAddress ?? null,

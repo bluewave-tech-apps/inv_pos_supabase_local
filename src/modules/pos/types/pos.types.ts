@@ -262,6 +262,26 @@ export interface PosTerminalRegisterLinkDto {
   updatedAt: string
 }
 
+export interface PosTerminalPriceListSummaryDto {
+  id: string
+  code: string
+  name: string
+  type: string
+  status: string
+  archivedAt: string | null
+  isEffectiveActive: boolean
+  isDefault: boolean
+  allowManualOverride: boolean
+  activeVersionId: string | null
+  activeVersionNumber: number | null
+  effectiveFrom: string | null
+  currencyId: number | null
+  currencyCode: string | null
+  currencySymbol: string | null
+  taxInclusive: boolean
+  pricedItemsCount: number
+}
+
 export interface PosTerminalDto {
   id: string
   companyId: string
@@ -278,8 +298,12 @@ export interface PosTerminalDto {
   salesChannel: string
   salesChannelId?: string | null
   defaultPriceListId?: string | null
+  defaultPriceListInfo?: PosTerminalPriceListSummaryDto | null
   defaultCurrencyId?: number | null
+  defaultCurrencyCode?: string | null
+  defaultCurrencySymbol?: string | null
   receiptTemplateId?: string | null
+  receiptTemplateName?: string | null
   receiptHeader?: string | null
   receiptFooter?: string | null
   ipAddress?: string | null

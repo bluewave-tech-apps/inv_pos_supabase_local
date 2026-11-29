@@ -20,6 +20,7 @@ import {
   Lock,
   Printer,
   ShoppingCart,
+  Tag,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -55,7 +56,7 @@ import {
 } from '@/modules/pos/api/pos-settings.api';
 import { usePosActiveTerminalSession } from '@/modules/pos/hooks/usePosActiveTerminalSession';
 import { usePOSCartStore } from '@/modules/pos/stores/pos-cart.store';
-import { POSProductGrid } from '@/modules/pos/components/POSProductGrid';
+import { POSProductGrid, type ActivePosPriceListSummary } from '@/modules/pos/components/POSProductGrid';
 import { POSCart } from '@/modules/pos/components/POSCart';
 import { PosSessionLockOverlay } from '@/modules/pos/components/PosSessionLockOverlay';
 import {
@@ -204,8 +205,7 @@ function POSTerminalCashierPage() {
   const inventorySettings = resolvedSettings?.values?.INVENTORY ?? {};
   const receiptSettings = resolvedSettings?.values?.RECEIPT ?? {};
 
-  const currencyCode = String(generalSettings.default_currency_code ?? 'USD').toUpperCase();
-  const currencySymbol = CURRENCY_SYMBOLS[currencyCode] ?? '$';
+  const settingsCurrencyCode = String(generalSettings.default_currency_code ?? 'USD').toUpperCase();
   const requireCustomerOnSale = Boolean(generalSettings.require_customer_on_sale ?? false);
   const autoLogoutMinutes = Number(generalSettings.auto_logout_minutes ?? 0);
   const maxCashierRefundAmount = Number(generalSettings.max_cashier_refund_amount ?? 1000);
@@ -297,6 +297,47 @@ function POSTerminalCashierPage() {
         },
       }),
   });
+
+  const activePriceList = useMemo<ActivePosPriceListSummary | null>(() => {
+    const fromProducts = products[0];
+    if (fromProducts?.activePriceListCode) {
+      return {
+        code: fromProducts.activePriceListCode,
+        name: fromProducts.activePriceListName || fromProducts.activePriceListCode,
+        versionNumber: fromProducts.activePriceListVersionNumber,
+        scope: fromProducts.activePriceListScope,
+        currencyCode: fromProducts.activePriceListCurrencyCode,
+        currencySymbol: fromProducts.activePriceListCurrencySymbol,
+        taxInclusive: fromProducts.activePriceListTaxInclusive,
+      };
+    }
+    const termPl = activeTerminal?.defaultPriceList;
+    if (termPl?.isEffectiveActive) {
+      return {
+        code: termPl.code,
+        name: termPl.name,
+        versionNumber: termPl.activeVersionNumber,
+        scope: 'POS_TERMINAL',
+        currencyCode: termPl.currencyCode,
+        currencySymbol: termPl.currencySymbol,
+        taxInclusive: termPl.taxInclusive,
+      };
+    }
+    return null;
+  }, [products, activeTerminal]);
+
+  const currencyCode = (
+    activePriceList?.currencyCode ||
+    activeTerminal?.defaultCurrencyCode ||
+    settingsCurrencyCode ||
+    'USD'
+  ).toUpperCase();
+
+  const currencySymbol =
+    activePriceList?.currencySymbol ||
+    activeTerminal?.defaultCurrencySymbol ||
+    CURRENCY_SYMBOLS[currencyCode] ||
+    `${currencyCode} `;
 
   const { data: customers = [] } = useQuery({
     queryKey: ['pos-customers'],
@@ -480,6 +521,20 @@ function POSTerminalCashierPage() {
               <Clock className="w-3.5 h-3.5" />
               {hasOpenSession ? `Session #${effectiveSessionId} OPEN` : 'No Open Session'}
             </Badge>
+
+            {activePriceList && (
+              <Badge
+                variant="outline"
+                className="flex items-center gap-1 py-1 border-primary/30 bg-primary/5 text-xs"
+                title={`Active Price List: ${activePriceList.name} (${activePriceList.code})`}
+              >
+                <Tag className="w-3 h-3 text-primary" />
+                <span className="font-mono">{activePriceList.code}</span>
+                {activePriceList.currencyCode && (
+                  <span className="text-muted-foreground">· {activePriceList.currencyCode}</span>
+                )}
+              </Badge>
+            )}
 
             {/* Returns & Refunds Modal Trigger (gated by role/permission, terminal capability & open session) */}
             {activeTerminal?.allowReturns !== false && (
@@ -724,6 +779,8 @@ function POSTerminalCashierPage() {
                 enableBarcodeAutoAdd={enableBarcodeAutoAdd}
                 stockCheckMode={stockCheckMode}
                 requirePriceList={requirePriceList}
+                allowPriceOverride={allowPriceOverride}
+                activePriceList={activePriceList}
                 inStockOnly={inStockOnly}
                 onInStockOnlyChange={setInStockOnly}
                 disabled={!hasOpenSession}
@@ -732,6 +789,8 @@ function POSTerminalCashierPage() {
             <div className="hidden lg:block lg:col-span-5 xl:col-span-4 lg:sticky lg:top-4 min-w-0">
               <POSCart
                 customers={customers}
+                storeId={activeTerminal?.storeId}
+                branchId={activeTerminal?.branchId}
                 onProceedToPayment={() => {
                   if (hasOpenSession) {
                     setIsPaymentModalOpen(true);
@@ -823,6 +882,8 @@ function POSTerminalCashierPage() {
               <POSCart
                 isDrawer
                 customers={customers}
+                storeId={activeTerminal?.storeId}
+                branchId={activeTerminal?.branchId}
                 onProceedToPayment={() => {
                   if (!hasOpenSession) return;
                   setIsMobileCartOpen(false);

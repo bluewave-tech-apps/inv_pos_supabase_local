@@ -15,6 +15,8 @@ import {
   AlertTriangle,
   CheckCircle2,
   Loader2,
+  Tag,
+  Layers,
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -44,11 +46,33 @@ export interface POSLookupItem {
   unitOfMeasureId: string;
   unitSymbol: string;
   unitPrice: string;
+  basePrice?: string;
   priceSource?: 'VARIANT' | 'PRODUCT_FALLBACK' | 'DEFAULT_PRICE_LIST' | 'MANUAL_OVERRIDE';
   priceListCode?: string | null;
+  priceListName?: string | null;
   priceListId?: string | null;
   priceListVersionId?: string | null;
+  priceListVersionNumber?: number | null;
+  currencyCode?: string | null;
+  currencySymbol?: string | null;
+  taxInclusive?: boolean;
+  appliedScope?: string | null;
   hasPublishedPrice?: boolean;
+  pricingStatus?: 'RESOLVED' | 'UNPRICED' | 'CONFLICT';
+  pricingError?: string | null;
+  pricingSnapshot?: any | null;
+  quantityTiers?: Array<{
+    minQuantity: string;
+    maxQuantity: string | null;
+    unitPrice: string;
+  }>;
+  activePriceListCode?: string | null;
+  activePriceListName?: string | null;
+  activePriceListVersionNumber?: number | null;
+  activePriceListScope?: string | null;
+  activePriceListCurrencyCode?: string | null;
+  activePriceListCurrencySymbol?: string | null;
+  activePriceListTaxInclusive?: boolean;
   quantityOnHand: string;
   quantityReserved: string;
   safetyStock?: string;
@@ -59,6 +83,16 @@ export interface POSLookupItem {
     warehouseCode: string;
     quantityAvailable: string;
   }>;
+}
+
+export interface ActivePosPriceListSummary {
+  code: string;
+  name: string;
+  versionNumber?: number | null;
+  scope?: string | null;
+  currencyCode?: string | null;
+  currencySymbol?: string | null;
+  taxInclusive?: boolean;
 }
 
 interface POSProductGridProps {
@@ -73,10 +107,22 @@ interface POSProductGridProps {
   enableBarcodeAutoAdd?: boolean;
   stockCheckMode?: 'STRICT' | 'WARN';
   requirePriceList?: boolean;
+  allowPriceOverride?: boolean;
+  activePriceList?: ActivePosPriceListSummary | null;
   inStockOnly?: boolean;
   onInStockOnlyChange?: (val: boolean) => void;
   disabled?: boolean;
 }
+
+const SCOPE_LABELS: Record<string, string> = {
+  CUSTOMER: 'Customer',
+  CUSTOMER_GROUP: 'Customer Group',
+  POS_TERMINAL: 'Terminal Default',
+  STORE: 'Store',
+  BRANCH: 'Branch',
+  SALES_CHANNEL: 'Channel',
+  COMPANY: 'Company',
+};
 
 export function POSProductGrid({
   products,
@@ -90,12 +136,15 @@ export function POSProductGrid({
   enableBarcodeAutoAdd = true,
   stockCheckMode = 'STRICT',
   requirePriceList = false,
+  allowPriceOverride = true,
+  activePriceList = null,
   inStockOnly = false,
   onInStockOnlyChange,
   disabled = false,
 }: POSProductGridProps) {
   const [searchInput, setSearchInput] = useState('');
   const [localInStockOnly, setLocalInStockOnly] = useState(false);
+  const [pricedOnly, setPricedOnly] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scannerMode, setScannerMode] = useState<'read' | 'show'>('read');
   const [previewItem, setPreviewItem] = useState<POSLookupItem | null>(null);
@@ -124,9 +173,25 @@ export function POSProductGrid({
     }
   };
 
-  const displayedProducts = effectiveInStockOnly
-    ? products.filter((p) => Number(p.quantityAvailable) > 0)
-    : products;
+  const displayedProducts = products.filter((p) => {
+    if (effectiveInStockOnly && Number(p.quantityAvailable) <= 0) return false;
+    if (pricedOnly && p.hasPublishedPrice === false) return false;
+    return true;
+  });
+
+  const resolvedBannerPriceList: ActivePosPriceListSummary | null =
+    activePriceList ??
+    (products[0]?.activePriceListCode
+      ? {
+          code: products[0].activePriceListCode,
+          name: products[0].activePriceListName || products[0].activePriceListCode,
+          versionNumber: products[0].activePriceListVersionNumber,
+          scope: products[0].activePriceListScope,
+          currencyCode: products[0].activePriceListCurrencyCode,
+          currencySymbol: products[0].activePriceListCurrencySymbol,
+          taxInclusive: products[0].activePriceListTaxInclusive,
+        }
+      : null);
 
   const handleAddProductToCart = (product: POSLookupItem) => {
     if (disabled) return;
@@ -135,10 +200,20 @@ export function POSProductGrid({
       cartItems.find((i) => i.inventoryItemId === product.inventoryItemId)?.quantity ?? 0
     );
 
-    if (requirePriceList && product.hasPublishedPrice === false) {
+    if (product.pricingStatus === 'CONFLICT') {
       setScanNotice({
         type: 'error',
-        message: `POS policy requires an active published Price List for "${product.name} (${product.variantName})".`,
+        message:
+          product.pricingError ||
+          `Pricing conflict detected for "${product.name} (${product.variantName})". Resolve overlapping Price List assignments first.`,
+      });
+      return;
+    }
+
+    if (product.hasPublishedPrice === false && (requirePriceList || !allowPriceOverride)) {
+      setScanNotice({
+        type: 'error',
+        message: `"${product.name} (${product.variantName})" is unpriced in the active Price List and cannot be added without a published price.`,
       });
       return;
     }
@@ -162,15 +237,22 @@ export function POSProductGrid({
       unitOfMeasureId: product.unitOfMeasureId,
       unitSymbol: product.unitSymbol,
       unitPrice: product.unitPrice,
-      basePrice: product.unitPrice,
+      basePrice: product.basePrice ?? product.unitPrice,
       availableStock: product.quantityAvailable,
       priceListId: product.priceListId ?? null,
       priceListVersionId: product.priceListVersionId ?? null,
       priceListCode: product.priceListCode ?? null,
+      priceListName: product.priceListName ?? null,
       priceSource: product.priceSource ?? 'DEFAULT_PRICE_LIST',
+      pricingSnapshot: product.pricingSnapshot ?? null,
     });
 
-    if (avail <= inCartQty && stockCheckMode === 'WARN') {
+    if (product.hasPublishedPrice === false) {
+      setScanNotice({
+        type: 'warning',
+        message: `Added "${product.name} (${product.variantName})" as unpriced — set a manual override price in the cart before checkout.`,
+      });
+    } else if (avail <= inCartQty && stockCheckMode === 'WARN') {
       setScanNotice({
         type: 'warning',
         message: `Added "${product.name} (${product.variantName})" with low/zero stock warning (Available: ${avail.toFixed(0)} ${product.unitSymbol}).`,
@@ -346,8 +428,50 @@ export function POSProductGrid({
             <Filter className="w-3.5 h-3.5" />
             <span>{effectiveInStockOnly ? 'In-Stock Only' : 'All Variants'}</span>
           </Button>
+
+          <Button
+            type="button"
+            variant={pricedOnly ? 'default' : 'outline'}
+            size="sm"
+            disabled={disabled}
+            onClick={() => setPricedOnly((prev) => !prev)}
+            className="h-9 text-xs gap-1.5 flex-1 sm:flex-none"
+          >
+            <Tag className="w-3.5 h-3.5" />
+            <span>{pricedOnly ? 'Priced Only' : 'All Prices'}</span>
+          </Button>
         </div>
       </div>
+
+      {resolvedBannerPriceList && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <Tag className="w-3.5 h-3.5 text-primary shrink-0" />
+            <span className="font-semibold text-foreground truncate">
+              {resolvedBannerPriceList.name}
+            </span>
+            <Badge variant="outline" className="font-mono text-[10px] px-1.5 py-0">
+              {resolvedBannerPriceList.code}
+              {resolvedBannerPriceList.versionNumber ? ` · v${resolvedBannerPriceList.versionNumber}` : ''}
+            </Badge>
+            {resolvedBannerPriceList.scope && (
+              <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                {SCOPE_LABELS[resolvedBannerPriceList.scope] ?? resolvedBannerPriceList.scope}
+              </Badge>
+            )}
+          </div>
+          <div className="flex items-center gap-2 shrink-0 text-[11px] text-muted-foreground">
+            {resolvedBannerPriceList.currencyCode && (
+              <span className="font-mono font-medium text-foreground">
+                {resolvedBannerPriceList.currencyCode}
+              </span>
+            )}
+            <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+              {resolvedBannerPriceList.taxInclusive ? 'Tax Incl.' : 'Tax Excl.'}
+            </Badge>
+          </div>
+        </div>
+      )}
 
       {scanNotice && (
         <div
@@ -405,7 +529,15 @@ export function POSProductGrid({
             );
             const remainingAfterCart = Math.max(0, avail - inCartQty);
             const isOutOfStock = avail <= 0;
+            const isUnpriced = product.hasPublishedPrice === false;
+            const isBlockedByUnpriced =
+              isUnpriced && (requirePriceList || !allowPriceOverride || product.pricingStatus === 'CONFLICT');
             const isBlockedByStock = stockCheckMode === 'STRICT' && remainingAfterCart <= 0;
+            const isCardBlocked = isBlockedByStock || isBlockedByUnpriced;
+            const itemCurrency = product.currencySymbol || currencySymbol;
+            const nextTier = (product.quantityTiers ?? []).find(
+              (t) => Number(t.minQuantity) > 1
+            );
             const otherWhTotal = (product.otherWarehousesStock ?? []).reduce(
               (sum, w) => sum + Number(w.quantityAvailable),
               0
@@ -415,12 +547,12 @@ export function POSProductGrid({
               <Card
                 key={product.inventoryItemId}
                 className={`transition-all hover:shadow-md ${
-                  disabled || isBlockedByStock
+                  disabled || isCardBlocked
                     ? 'opacity-65'
                     : 'cursor-pointer hover:border-primary'
                 }`}
                 onClick={() => {
-                  if (!disabled && !isBlockedByStock) {
+                  if (!disabled && !isCardBlocked) {
                     handleAddProductToCart(product);
                   }
                 }}
@@ -520,27 +652,60 @@ export function POSProductGrid({
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between pt-2 border-t">
-                    <div>
-                      <span className="font-bold text-primary text-sm">
-                        {currencySymbol}
-                        {Number(product.unitPrice).toFixed(2)}
-                      </span>
-                      {product.priceListCode && (
-                        <span className="block text-[9px] font-mono text-muted-foreground">
-                          {product.priceListCode}
-                        </span>
+                  <div className="flex items-center justify-between pt-2 border-t gap-2">
+                    <div className="min-w-0">
+                      {isUnpriced ? (
+                        <div className="flex flex-col gap-0.5">
+                          <Badge
+                            variant="outline"
+                            className="w-fit text-[10px] px-1.5 py-0 border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300"
+                          >
+                            {product.pricingStatus === 'CONFLICT' ? 'Price Conflict' : 'Unpriced'}
+                          </Badge>
+                          <span className="text-[9px] text-muted-foreground truncate">
+                            {isBlockedByUnpriced ? 'Not in active list' : 'Manual price req.'}
+                          </span>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-bold text-primary text-sm tabular-nums">
+                              {itemCurrency}
+                              {Number(product.unitPrice).toFixed(2)}
+                            </span>
+                            {product.taxInclusive && (
+                              <span className="text-[9px] text-muted-foreground">incl.</span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1">
+                            {product.priceListCode && (
+                              <span className="text-[9px] font-mono text-muted-foreground truncate max-w-[110px]">
+                                {product.priceListCode}
+                              </span>
+                            )}
+                            {nextTier && (
+                              <span
+                                className="inline-flex items-center gap-0.5 text-[9px] text-emerald-600 dark:text-emerald-400 font-medium"
+                                title={`Volume discount: ${Number(nextTier.minQuantity)}+ @ ${itemCurrency}${Number(nextTier.unitPrice).toFixed(2)}`}
+                              >
+                                <Layers className="w-2.5 h-2.5" />
+                                {Number(nextTier.minQuantity)}+: {itemCurrency}
+                                {Number(nextTier.unitPrice).toFixed(2)}
+                              </span>
+                            )}
+                          </div>
+                        </>
                       )}
                     </div>
                     <Button
                       size="sm"
                       variant="secondary"
-                      disabled={disabled || isBlockedByStock}
+                      disabled={disabled || isCardBlocked}
                       onClick={(e) => {
                         e.stopPropagation();
                         handleAddProductToCart(product);
                       }}
-                      className="h-7 px-2"
+                      className="h-7 px-2 shrink-0"
                     >
                       <Plus className="w-3.5 h-3.5 mr-1" />
                       Add

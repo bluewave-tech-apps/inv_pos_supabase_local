@@ -105,7 +105,12 @@ function PosCatalogPage() {
               Select or activate a POS terminal first to browse catalog items.
             </div>
           ) : (
-            <ProductSearchPanel terminalId={terminalId} warehouseId={warehouseId} />
+            <ProductSearchPanel
+              terminalId={terminalId}
+              warehouseId={warehouseId}
+              storeId={activeTerminal?.storeId}
+              branchId={activeTerminal?.branchId}
+            />
           )}
         </PosSessionLockOverlay>
       </div>

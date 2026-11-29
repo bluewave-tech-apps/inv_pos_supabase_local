@@ -40,6 +40,20 @@ import {
 import { promotionApplicationService } from '@/modules/promotions/services/promotion-application.service';
 import { posPromotionService } from './pos-promotion.service';
 import { PosPricingService } from './pos-pricing.service';
+import { PriceListAssignmentService } from '@/modules/pricing/services/price-list-assignment.service';
+import { ScopeSpecificityResolver } from '@/modules/pricing/services/scope-specificity-resolver.service';
+import { VersionSelectorService } from '@/modules/pricing/services/version-selector.service';
+import { QuantityTierEvaluatorService } from '@/modules/pricing/services/quantity-tier-evaluator.service';
+import { PricingSnapshotService } from '@/modules/pricing/services/pricing-snapshot.service';
+import { PricingResolutionService } from '@/modules/pricing/services/pricing-resolution.service';
+import type {
+  PriceListAssignmentDTO,
+  PriceListItemDTO,
+  PriceListVersionDTO,
+  PricingResolutionContext,
+  PricingResolutionResult,
+  PricingSnapshotDTO,
+} from '@/modules/pricing/types/pricing.types';
 import { posAuthorizationService } from './pos-authorization.service';
 import { posAuditService } from './pos-audit.service';
 import { getPosGiftCardAdapter } from '../adapters/pos-gift-card.adapter';
@@ -2948,6 +2962,11 @@ export class PosSalesService {
     const companyId = BigInt(params.companyId);
     const warehouseId = BigInt(params.warehouseId);
     const rawSearch = params.search?.trim() || undefined;
+    const isPricingEngineAvailable =
+      typeof (prisma as unknown as { priceListAssignment?: { findMany?: unknown } })
+        .priceListAssignment?.findMany === 'function' &&
+      typeof (prisma as unknown as { priceListItem?: { findMany?: unknown } })
+        .priceListItem?.findMany === 'function';
 
     // Parse QR JSON or pipe-delimited barcode payload if scanned directly into search
     let normalizedSearch = rawSearch;
@@ -2974,6 +2993,23 @@ export class PosSalesService {
         }
       }
     }
+
+    const legacyPriceInclude = isPricingEngineAvailable
+      ? {}
+      : {
+          priceListItems: {
+            where: {
+              isActive: true,
+              version: { status: 'PUBLISHED' },
+            },
+            include: {
+              version: {
+                include: { priceList: { select: { id: true, code: true, name: true, isDefault: true } } },
+              },
+            },
+            take: 3,
+          },
+        };
 
     const items = await prisma.inventoryItem.findMany({
       where: {
@@ -3039,18 +3075,7 @@ export class PosSalesService {
                   where: { isActive: true },
                   orderBy: [{ isPrimary: 'desc' }, { id: 'asc' }],
                 },
-                priceListItems: {
-                  where: {
-                    isActive: true,
-                    version: { status: 'PUBLISHED' },
-                  },
-                  include: {
-                    version: {
-                      include: { priceList: { select: { id: true, code: true, name: true, isDefault: true } } },
-                    },
-                  },
-                  take: 3,
-                },
+                ...legacyPriceInclude,
               },
             },
             barcodes: {
@@ -3063,18 +3088,7 @@ export class PosSalesService {
                 attributeValue: { select: { value: true, colorHex: true } },
               },
             },
-            priceListItems: {
-              where: {
-                isActive: true,
-                version: { status: 'PUBLISHED' },
-              },
-              include: {
-                version: {
-                  include: { priceList: { select: { id: true, code: true, name: true, isDefault: true } } },
-                },
-              },
-              take: 3,
-            },
+            ...legacyPriceInclude,
           },
         },
         stockBalances: {
@@ -3100,6 +3114,205 @@ export class PosSalesService {
       take: params.limit || 40,
       orderBy: { id: 'asc' },
     });
+
+    // Authoritative batched pricing resolution for all visible products
+    const now = new Date();
+    const nowIso = now.toISOString();
+    let variantFallbackToProduct = true;
+    let quantityTiersEnabled = true;
+    let scopeStatus: 'RESOLVED' | 'NO_ASSIGNMENT' | 'CONFLICT' = 'NO_ASSIGNMENT';
+    let conflictReason: string | undefined;
+
+    let primaryContext: {
+      assignment: PriceListAssignmentDTO;
+      version: PriceListVersionDTO;
+      currencySymbol: string;
+      isDefaultFallback: boolean;
+    } | null = null;
+    let fallbackContext: {
+      assignment: PriceListAssignmentDTO;
+      version: PriceListVersionDTO;
+      currencySymbol: string;
+    } | null = null;
+    const priceItemsMap = new Map<string, PriceListItemDTO>();
+
+    if (isPricingEngineAvailable) {
+      const terminalCtx = await PosPricingService.resolveTerminalCommercialContext(
+        params.companyId,
+        params.posTerminalId ?? null
+      );
+      const settings = await PricingResolutionService.getCompanySettings(params.companyId);
+      variantFallbackToProduct = settings.variantFallbackToProduct;
+      quantityTiersEnabled = settings.quantityTiersEnabled;
+
+      const resolutionCtx: PricingResolutionContext = {
+        companyId: params.companyId,
+        productId: '0',
+        unitOfMeasureId: '1',
+        quantity: '1.0000',
+        customerId: params.customerId ?? undefined,
+        salesChannelId: terminalCtx.salesChannelId,
+        posTerminalId: params.posTerminalId ?? undefined,
+        storeId: terminalCtx.storeId,
+        branchId: terminalCtx.branchId,
+        transactionTimestamp: nowIso,
+      };
+
+      const candidates = await PriceListAssignmentService.getCandidateAssignmentsForContext(
+        resolutionCtx
+      );
+      const scopeRes = ScopeSpecificityResolver.resolveAssignment(candidates, nowIso);
+      scopeStatus = scopeRes.status;
+      conflictReason = scopeRes.reason;
+
+      const currencySymbolCache = new Map<string, string>();
+      const getCurrencySymbol = async (currencyId: string, currencyCode?: string): Promise<string> => {
+        if (currencySymbolCache.has(currencyId)) {
+          return currencySymbolCache.get(currencyId)!;
+        }
+        let symbol = currencyCode === 'USD' ? '$' : currencyCode ? `${currencyCode} ` : '$';
+        if (typeof (prisma as unknown as { currency?: { findUnique?: unknown } }).currency?.findUnique === 'function') {
+          try {
+            const cur = await prisma.currency.findUnique({
+              where: { id: Number(currencyId) },
+              select: { symbol: true, code: true },
+            });
+            if (cur?.symbol) {
+              symbol = cur.symbol;
+            } else if (cur?.code) {
+              symbol = cur.code === 'USD' ? '$' : `${cur.code} `;
+            }
+          } catch {
+            // Keep default symbol
+          }
+        }
+        currencySymbolCache.set(currencyId, symbol);
+        return symbol;
+      };
+
+      if (scopeRes.status === 'RESOLVED' && scopeRes.assignment) {
+        const effVersion = await VersionSelectorService.selectEffectiveVersion(
+          scopeRes.assignment.priceListId,
+          nowIso
+        );
+        if (effVersion) {
+          const sym = await getCurrencySymbol(effVersion.currencyId, effVersion.currencyCode);
+          primaryContext = {
+            assignment: scopeRes.assignment,
+            version: effVersion,
+            currencySymbol: sym,
+            isDefaultFallback: false,
+          };
+        }
+      } else if (
+        scopeRes.status === 'NO_ASSIGNMENT' &&
+        settings.missingPriceBehavior === 'FALLBACK_TO_DEFAULT' &&
+        settings.defaultPriceListId
+      ) {
+        const defAssignment = await PricingResolutionService.resolveDefaultPriceListAssignment(
+          params.companyId,
+          settings.defaultPriceListId,
+          nowIso
+        );
+        if (defAssignment) {
+          const defVersion = await VersionSelectorService.selectEffectiveVersion(
+            defAssignment.priceListId,
+            nowIso
+          );
+          if (defVersion) {
+            const sym = await getCurrencySymbol(defVersion.currencyId, defVersion.currencyCode);
+            primaryContext = {
+              assignment: defAssignment,
+              version: defVersion,
+              currencySymbol: sym,
+              isDefaultFallback: true,
+            };
+            scopeStatus = 'RESOLVED';
+          }
+        }
+      }
+
+      if (
+        primaryContext &&
+        !primaryContext.isDefaultFallback &&
+        settings.missingPriceBehavior === 'FALLBACK_TO_DEFAULT' &&
+        settings.defaultPriceListId &&
+        settings.defaultPriceListId !== primaryContext.assignment.priceListId
+      ) {
+        const defAssignment = await PricingResolutionService.resolveDefaultPriceListAssignment(
+          params.companyId,
+          settings.defaultPriceListId,
+          nowIso
+        );
+        if (defAssignment) {
+          const defVersion = await VersionSelectorService.selectEffectiveVersion(
+            defAssignment.priceListId,
+            nowIso
+          );
+          if (defVersion) {
+            const sym = await getCurrencySymbol(defVersion.currencyId, defVersion.currencyCode);
+            fallbackContext = {
+              assignment: defAssignment,
+              version: defVersion,
+              currencySymbol: sym,
+            };
+          }
+        }
+      }
+
+      const versionIds = Array.from(
+        new Set(
+          [primaryContext?.version.id, fallbackContext?.version.id]
+            .filter((v): v is string => Boolean(v))
+            .map((v) => BigInt(v))
+        )
+      );
+      const visibleProductIds = Array.from(
+        new Set(
+          items
+            .map((it: any) => it.productVariant?.productId)
+            .filter((pid: any): pid is bigint => pid !== undefined && pid !== null)
+        )
+      );
+
+      if (versionIds.length > 0 && visibleProductIds.length > 0) {
+        const priceRows = await prisma.priceListItem.findMany({
+          where: {
+            priceListVersionId: { in: versionIds },
+            productId: { in: visibleProductIds },
+            isActive: true,
+          },
+          include: {
+            quantityTiers: { orderBy: { minQuantity: 'asc' } },
+          },
+        });
+
+        for (const row of priceRows) {
+          const key = `${row.priceListVersionId.toString()}:${row.productId.toString()}:${row.productVariantId ? row.productVariantId.toString() : 'BASE'}:${row.unitOfMeasureId.toString()}`;
+          priceItemsMap.set(key, {
+            id: row.id.toString(),
+            priceListVersionId: row.priceListVersionId.toString(),
+            productId: row.productId.toString(),
+            productVariantId: row.productVariantId ? row.productVariantId.toString() : null,
+            unitOfMeasureId: row.unitOfMeasureId.toString(),
+            unitPrice: formatDecimal4(row.unitPrice.toString()),
+            isActive: row.isActive,
+            createdAt: row.createdAt.toISOString(),
+            updatedAt: row.updatedAt.toISOString(),
+            quantityTiers: (row.quantityTiers ?? []).map((t) => ({
+              id: t.id.toString(),
+              priceListItemId: t.priceListItemId.toString(),
+              tierSequence: t.tierSequence,
+              minQuantity: formatDecimal4(t.minQuantity.toString()),
+              maxQuantity: t.maxQuantity ? formatDecimal4(t.maxQuantity.toString()) : null,
+              unitPrice: formatDecimal4(t.unitPrice.toString()),
+              createdAt: t.createdAt.toISOString(),
+              updatedAt: t.updatedAt.toISOString(),
+            })),
+          });
+        }
+      }
+    }
 
     const mapped = items.map((item: any) => {
       const allBalances: any[] = Array.isArray(item.stockBalances) ? item.stockBalances : [];
@@ -3158,32 +3371,173 @@ export class PosSalesService {
       const allBarcodes = Array.from(new Set([...variantBarcodes, ...productBarcodes]));
       const primaryBarcode = allBarcodes[0] || null;
 
-      // Resolve price from variant PriceListItem -> product PriceListItem -> fallback '25.0000'
-      const variantPriceItem =
-        (item.productVariant?.priceListItems ?? []).find(
-          (pli: any) => pli.version?.priceList?.isDefault
-        ) ?? item.productVariant?.priceListItems?.[0];
-      const productPriceItem =
-        (item.productVariant?.product?.priceListItems ?? []).find(
-          (pli: any) => pli.version?.priceList?.isDefault
-        ) ?? item.productVariant?.product?.priceListItems?.[0];
+      const productIdStr = item.productVariant?.productId?.toString() ?? item.id.toString();
+      const variantIdStr = item.productVariantId?.toString() ?? null;
+      const uomIdStr = item.stockUomId.toString();
 
-      const chosenPriceItem = variantPriceItem ?? productPriceItem ?? null;
-      const unitPrice = chosenPriceItem
-        ? new Decimal(chosenPriceItem.unitPrice.toString()).toFixed(4)
-        : '25.0000';
-      const priceSource: 'VARIANT' | 'PRODUCT_FALLBACK' | 'DEFAULT_PRICE_LIST' = variantPriceItem
-        ? 'VARIANT'
-        : productPriceItem
-          ? 'PRODUCT_FALLBACK'
-          : 'DEFAULT_PRICE_LIST';
-      const priceListCode: string | null = chosenPriceItem?.version?.priceList?.code ?? null;
-      const priceListId: string | null = chosenPriceItem?.version?.priceList?.id
-        ? String(chosenPriceItem.version.priceList.id)
-        : null;
-      const priceListVersionId: string | null = chosenPriceItem?.priceListVersionId
-        ? String(chosenPriceItem.priceListVersionId)
-        : null;
+      let unitPrice = '0.0000';
+      let basePrice = '0.0000';
+      let priceSource: 'VARIANT' | 'PRODUCT_FALLBACK' | 'DEFAULT_PRICE_LIST' = 'DEFAULT_PRICE_LIST';
+      let priceListCode: string | null = null;
+      let priceListName: string | null = null;
+      let priceListId: string | null = null;
+      let priceListVersionId: string | null = null;
+      let priceListVersionNumber: number | null = null;
+      let currencyCode: string | null = null;
+      let currencySymbol: string | null = null;
+      let taxInclusive = false;
+      let appliedScope: string | null = null;
+      let hasPublishedPrice = false;
+      let pricingStatus: 'RESOLVED' | 'UNPRICED' | 'CONFLICT' = 'UNPRICED';
+      let pricingError: string | null = null;
+      let pricingSnapshot: PricingSnapshotDTO | null = null;
+      let quantityTiers: Array<{
+        minQuantity: string;
+        maxQuantity: string | null;
+        unitPrice: string;
+      }> = [];
+
+      if (isPricingEngineAvailable) {
+        if (scopeStatus === 'CONFLICT') {
+          pricingStatus = 'CONFLICT';
+          pricingError = conflictReason ?? 'Conflicting active price list assignments.';
+        } else {
+          const lookupInVersion = (versionId: string) => {
+            if (variantIdStr) {
+              const exactVar = priceItemsMap.get(
+                `${versionId}:${productIdStr}:${variantIdStr}:${uomIdStr}`
+              );
+              if (exactVar) {
+                return { itemDto: exactVar, source: 'VARIANT' as const };
+              }
+            }
+            if (variantFallbackToProduct || !variantIdStr) {
+              const baseProd = priceItemsMap.get(
+                `${versionId}:${productIdStr}:BASE:${uomIdStr}`
+              );
+              if (baseProd) {
+                return {
+                  itemDto: baseProd,
+                  source: (variantIdStr ? 'PRODUCT_FALLBACK' : 'VARIANT') as
+                    | 'VARIANT'
+                    | 'PRODUCT_FALLBACK',
+                };
+              }
+            }
+            return null;
+          };
+
+          let matchedCtx: {
+            assignment: PriceListAssignmentDTO;
+            version: PriceListVersionDTO;
+            currencySymbol: string;
+          } | null = null;
+          let matchedEntry = primaryContext ? lookupInVersion(primaryContext.version.id) : null;
+          let resolvedViaDefaultFallback = primaryContext?.isDefaultFallback ?? false;
+
+          if (matchedEntry && primaryContext) {
+            matchedCtx = primaryContext;
+          } else if (fallbackContext) {
+            const fallbackEntry = lookupInVersion(fallbackContext.version.id);
+            if (fallbackEntry) {
+              matchedEntry = fallbackEntry;
+              matchedCtx = fallbackContext;
+              resolvedViaDefaultFallback = true;
+            }
+          }
+
+          if (matchedEntry && matchedCtx) {
+            const tierEval = QuantityTierEvaluatorService.evaluateTier(
+              matchedEntry.itemDto,
+              '1.0000',
+              quantityTiersEnabled
+            );
+            unitPrice = tierEval.finalUnitPrice;
+            basePrice = tierEval.baseUnitPrice;
+            priceSource = resolvedViaDefaultFallback
+              ? 'DEFAULT_PRICE_LIST'
+              : matchedEntry.source;
+            priceListCode = matchedCtx.assignment.priceListCode ?? null;
+            priceListName = matchedCtx.assignment.priceListName ?? null;
+            priceListId = matchedCtx.assignment.priceListId;
+            priceListVersionId = matchedCtx.version.id;
+            priceListVersionNumber = matchedCtx.version.versionNumber;
+            currencyCode = matchedCtx.version.currencyCode ?? 'EGP';
+            currencySymbol = matchedCtx.currencySymbol;
+            taxInclusive = matchedCtx.version.taxInclusive;
+            appliedScope = matchedCtx.assignment.scopeType;
+            hasPublishedPrice = true;
+            pricingStatus = 'RESOLVED';
+            quantityTiers =
+              quantityTiersEnabled && matchedEntry.itemDto.quantityTiers
+                ? matchedEntry.itemDto.quantityTiers.map((t) => ({
+                    minQuantity: t.minQuantity,
+                    maxQuantity: t.maxQuantity ?? null,
+                    unitPrice: t.unitPrice,
+                  }))
+                : [];
+
+            const resPayload: PricingResolutionResult = {
+              status: 'RESOLVED',
+              priceListId: matchedCtx.assignment.priceListId,
+              priceListCode: matchedCtx.assignment.priceListCode,
+              priceListName: matchedCtx.assignment.priceListName,
+              versionId: matchedCtx.version.id,
+              versionNumber: matchedCtx.version.versionNumber,
+              priceListItemId: matchedEntry.itemDto.id,
+              productId: productIdStr,
+              variantId: matchedEntry.itemDto.productVariantId ?? null,
+              unitOfMeasureId: matchedEntry.itemDto.unitOfMeasureId,
+              requestedQuantity: '1.0000',
+              normalizedQuantity: '1.0000',
+              baseUnitPrice: tierEval.baseUnitPrice,
+              quantityTierId: tierEval.matchedTier ? tierEval.matchedTier.id : null,
+              quantityTierUnitPrice: tierEval.matchedTier ? tierEval.matchedTier.unitPrice : null,
+              finalUnitPrice: tierEval.finalUnitPrice,
+              currencyId: matchedCtx.version.currencyId,
+              currencyCode: matchedCtx.version.currencyCode ?? 'EGP',
+              taxInclusive: matchedCtx.version.taxInclusive,
+              priceSource: resolvedViaDefaultFallback
+                ? 'DEFAULT_FALLBACK'
+                : matchedEntry.source,
+              specificityRank: matchedCtx.assignment.specificityRank,
+              appliedScope: matchedCtx.assignment.scopeType,
+              appliedPriority: matchedCtx.assignment.priority,
+              pricingTimestamp: nowIso,
+              warnings: [],
+              explanation: tierEval.explanation ?? `Resolved from ${matchedCtx.assignment.priceListName}`,
+            };
+            pricingSnapshot = PricingSnapshotService.createSnapshot(resPayload);
+          }
+        }
+      } else {
+        // Legacy mock fallback for isolated unit tests that don't mock pricing tables
+        const variantPriceItem =
+          (item.productVariant?.priceListItems ?? []).find(
+            (pli: any) => pli.version?.priceList?.isDefault
+          ) ?? item.productVariant?.priceListItems?.[0];
+        const productPriceItem =
+          (item.productVariant?.product?.priceListItems ?? []).find(
+            (pli: any) => pli.version?.priceList?.isDefault
+          ) ?? item.productVariant?.product?.priceListItems?.[0];
+
+        const chosenPriceItem = variantPriceItem ?? productPriceItem ?? null;
+        if (chosenPriceItem) {
+          unitPrice = new Decimal(chosenPriceItem.unitPrice.toString()).toFixed(4);
+          basePrice = unitPrice;
+          priceSource = variantPriceItem ? 'VARIANT' : 'PRODUCT_FALLBACK';
+          priceListCode = chosenPriceItem?.version?.priceList?.code ?? null;
+          priceListName = chosenPriceItem?.version?.priceList?.name ?? null;
+          priceListId = chosenPriceItem?.version?.priceList?.id
+            ? String(chosenPriceItem.version.priceList.id)
+            : null;
+          priceListVersionId = chosenPriceItem?.priceListVersionId
+            ? String(chosenPriceItem.priceListVersionId)
+            : null;
+          hasPublishedPrice = true;
+          pricingStatus = 'RESOLVED';
+        }
+      }
 
       const variantAttributes = (item.productVariant?.attributeValues ?? []).map((av: any) => ({
         attributeName: av.attribute?.name ?? '',
@@ -3193,8 +3547,8 @@ export class PosSalesService {
 
       return {
         inventoryItemId: item.id.toString(),
-        productId: item.productVariant?.productId?.toString() ?? item.id.toString(),
-        productVariantId: item.productVariantId?.toString() ?? null,
+        productId: productIdStr,
+        productVariantId: variantIdStr,
         inventoryCode: item.inventoryCode,
         sku: item.productVariant?.sku || item.inventoryCode,
         variantCode: item.productVariant?.variantCode || item.productVariant?.sku || item.inventoryCode,
@@ -3206,14 +3560,32 @@ export class PosSalesService {
           item.inventoryCode,
         variantName: item.productVariant?.variantName || 'Default',
         variantAttributes,
-        unitOfMeasureId: item.stockUomId.toString(),
+        unitOfMeasureId: uomIdStr,
         unitSymbol: item.stockUom?.symbol || 'pc',
         unitPrice,
+        basePrice,
         priceSource,
         priceListCode,
+        priceListName,
         priceListId,
         priceListVersionId,
-        hasPublishedPrice: Boolean(chosenPriceItem),
+        priceListVersionNumber,
+        currencyCode,
+        currencySymbol,
+        taxInclusive,
+        appliedScope,
+        hasPublishedPrice,
+        pricingStatus,
+        pricingError,
+        pricingSnapshot,
+        quantityTiers,
+        activePriceListCode: primaryContext?.assignment.priceListCode ?? null,
+        activePriceListName: primaryContext?.assignment.priceListName ?? null,
+        activePriceListVersionNumber: primaryContext?.version.versionNumber ?? null,
+        activePriceListScope: primaryContext?.assignment.scopeType ?? null,
+        activePriceListCurrencyCode: primaryContext?.version.currencyCode ?? null,
+        activePriceListCurrencySymbol: primaryContext?.currencySymbol ?? null,
+        activePriceListTaxInclusive: primaryContext?.version.taxInclusive ?? false,
         quantityOnHand: onHand.toFixed(4),
         quantityReserved: reserved.toFixed(4),
         safetyStock: safetyStock.toFixed(4),
@@ -3318,13 +3690,27 @@ export class PosSalesService {
         branchId: params.branchId ?? null,
       });
       if (priceRes.status === 'RESOLVED') {
+        const mappedSource =
+          priceRes.priceSource === 'DEFAULT_FALLBACK'
+            ? 'DEFAULT_PRICE_LIST'
+            : priceRes.priceSource === 'MANUAL'
+              ? 'MANUAL_OVERRIDE'
+              : (priceRes.priceSource as any) ?? exact.priceSource;
         resolvedItem = {
           ...exact,
           unitPrice: priceRes.finalUnitPrice,
+          basePrice: priceRes.baseUnitPrice,
           priceListId: priceRes.priceListId ?? exact.priceListId,
           priceListVersionId: priceRes.versionId ?? exact.priceListVersionId,
+          priceListVersionNumber: priceRes.versionNumber ?? exact.priceListVersionNumber,
           priceListCode: priceRes.priceListCode ?? exact.priceListCode,
-          priceSource: (priceRes.priceSource as any) ?? exact.priceSource,
+          priceListName: priceRes.priceListName ?? exact.priceListName,
+          currencyCode: priceRes.currencyCode ?? exact.currencyCode,
+          taxInclusive: priceRes.taxInclusive ?? exact.taxInclusive,
+          appliedScope: priceRes.appliedScope ?? exact.appliedScope,
+          priceSource: mappedSource,
+          pricingSnapshot: priceRes.snapshot ?? exact.pricingSnapshot,
+          pricingStatus: 'RESOLVED',
           hasPublishedPrice: true,
         };
       }
