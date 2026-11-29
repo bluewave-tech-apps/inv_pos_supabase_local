@@ -20,6 +20,9 @@ services:
       - no-new-privileges:true
     expose:
       - "3000"
+    env_file:
+      - path: .env.production
+        required: false
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
@@ -28,8 +31,8 @@ services:
       APP_URL: ${APP_URL:-}
       DATABASE_URL: ${DATABASE_URL:-}
       DIRECT_URL: ${DIRECT_URL:-}
-      PG_SSL: ${PG_SSL:-require}
-      PG_SSL_REJECT_UNAUTHORIZED: ${PG_SSL_REJECT_UNAUTHORIZED:-true}
+      PG_SSL: ${PG_SSL:-no-verify}
+      PG_SSL_REJECT_UNAUTHORIZED: ${PG_SSL_REJECT_UNAUTHORIZED:-false}
       PG_POOL_MAX: ${PG_POOL_MAX:-10}
       PG_IDLE_TIMEOUT_MS: ${PG_IDLE_TIMEOUT_MS:-30000}
       PG_CONNECTION_TIMEOUT_MS: ${PG_CONNECTION_TIMEOUT_MS:-5000}
