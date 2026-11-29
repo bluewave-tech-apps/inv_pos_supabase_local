@@ -20,15 +20,17 @@ export class FleetbaseClientService {
   private apiKey: string;
 
   constructor() {
+    const isProd = process.env.NODE_ENV === 'production';
+
     this.apiKey =
-      process.env.VITE_FLEETBASE_KEY ||
       process.env.FLEETBASE_KEY ||
-      'flb_live_gBXokpYJkjzDPRbyHHRa0IQ7jj1VqkMJ';
+      process.env.VITE_FLEETBASE_KEY ||
+      (isProd ? '' : 'flb_live_gBXokpYJkjzDPRbyHHRa0IQ7jj1VqkMJ');
 
     this.host =
       process.env.FLEETBASE_HOST ||
       process.env.VITE_FLEETBASE_HOST ||
-      'http://localhost:8000';
+      (isProd ? 'https://api.fleetbase.io' : 'http://localhost:8000');
   }
 
   /**
@@ -38,7 +40,7 @@ export class FleetbaseClientService {
     if (!this.client) {
       if (!this.apiKey) {
         throw new Error(
-          'Fleetbase API key is missing. Please configure VITE_FLEETBASE_KEY in .env.'
+          'Fleetbase API key is missing. Please configure FLEETBASE_KEY in your environment.'
         );
       }
       this.client = new Fleetbase(this.apiKey, {
