@@ -6,7 +6,7 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
     await i18n.changeLanguage('en')
   })
 
-  it('should verify all 27 module namespaces exist in i18n resources', () => {
+  it('should verify all 28 module namespaces exist in i18n resources', () => {
     const modules = [
       'admin',
       'auth',
@@ -14,6 +14,7 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
       'documents',
       'employees',
       'finance',
+      'fulfillment',
       'inventory',
       'organization',
       'payments',
@@ -66,6 +67,7 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
       'documents',
       'employees',
       'finance',
+      'fulfillment',
       'inventory',
       'organization',
       'payments',
@@ -125,6 +127,9 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
     expect(i18n.t('stockCount:discrepancies.totalDiscrepancy')).toBe('Total Discrepancy Value')
     expect(i18n.t('suppliers:fields.primaryContact')).toBe('Primary Contact')
     expect(i18n.t('finance:tax.vatRate')).toBe('Standard Egyptian VAT (14%)')
+    expect(i18n.t('fulfillment:title')).toBe('Fulfillment & Shipment Management')
+    expect(i18n.t('fulfillment:statuses.READY_FOR_DISPATCH')).toBe('Ready for Dispatch')
+    expect(i18n.t('fulfillment:actions.postGoodsIssue')).toBe('Post Goods Issue')
     expect(i18n.t('units:unitsList.conversionFactor')).toBe('Conversion Multiplier to Base')
 
     // Arabic assertions
@@ -146,6 +151,9 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
     expect(i18n.t('stockCount:discrepancies.totalDiscrepancy')).toBe('إجمالي قيمة الفروقات')
     expect(i18n.t('suppliers:fields.primaryContact')).toBe('جهة الاتصال الرئيسية')
     expect(i18n.t('finance:tax.vatRate')).toBe('ضريبة القيمة المضافة المصرية القياسية (14%)')
+    expect(i18n.t('fulfillment:title')).toBe('إدارة التنفيذ والشحن')
+    expect(i18n.t('fulfillment:statuses.READY_FOR_DISPATCH')).toBe('جاهز للترحيل')
+    expect(i18n.t('fulfillment:actions.postGoodsIssue')).toBe('ترحيل إخراج البضاعة')
     expect(i18n.t('units:unitsList.conversionFactor')).toBe('معامل التحويل للوحدة الأساسية')
   })
 })

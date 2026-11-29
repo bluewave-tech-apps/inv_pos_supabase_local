@@ -6,6 +6,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
+import { ACTIVE_NON_DELETED_WAREHOUSE_WHERE } from "@/modules/warehouse/utils/warehouse-filters";
 import { getTenantContext } from "@/modules/products/api/tenant-context.server";
 import { salesOrderService } from "../services/sales-order.service";
 import { salesCancellationService } from "../services/sales-cancellation.service";
@@ -198,7 +199,7 @@ export const getSalesOrderFormOptionsServerFn = createServerFn({
         orderBy: { name: "asc" },
       }),
       prisma.warehouse.findMany({
-        where: { branch: { companyId } },
+        where: { branch: { companyId }, ...ACTIVE_NON_DELETED_WAREHOUSE_WHERE },
         orderBy: [{ isCentral: "desc" }, { name: "asc" }],
       }),
       prisma.inventoryItem.findMany({

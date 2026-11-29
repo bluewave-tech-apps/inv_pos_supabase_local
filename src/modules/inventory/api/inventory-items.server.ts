@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { getTenantContext } from '@/modules/products/api/tenant-context.server'
 import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server'
 import { prisma } from '@/lib/db/prisma'
+import { ACTIVE_NON_DELETED_WAREHOUSE_WHERE } from '@/modules/warehouse/utils/warehouse-filters'
 import { VIRTUAL_TRANSIT_WAREHOUSE_CODE } from '@/modules/transfers/services/transfer-settings.service'
 import {
   InventoryItemFilterSchema,
@@ -88,6 +89,7 @@ export const getInventoryOnboardingLookupsServerFn = createServerFn({ method: 'G
           branch: { companyId: ctx.companyId },
           warehouseCode: { not: VIRTUAL_TRANSIT_WAREHOUSE_CODE },
           transitWarehouseSettings: { none: {} },
+          ...ACTIVE_NON_DELETED_WAREHOUSE_WHERE,
         },
         include: {
           branch: { select: { id: true, name: true, branchCode: true } },

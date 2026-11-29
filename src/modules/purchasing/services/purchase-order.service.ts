@@ -6,6 +6,7 @@
 
 import Decimal from 'decimal.js';
 import { prisma } from '@/lib/db/prisma';
+import { ACTIVE_NON_DELETED_WAREHOUSE_WHERE } from '@/modules/warehouse/utils/warehouse-filters';
 import { resolveInventoryItemForCatalogLine } from '@/modules/inventory/services/inventory-items.service';
 import {
   TransferSettingsService,
@@ -117,6 +118,7 @@ export class PurchaseOrderService {
       where: {
         id: warehouseId,
         branchId: branchId,
+        ...ACTIVE_NON_DELETED_WAREHOUSE_WHERE,
       },
     });
 

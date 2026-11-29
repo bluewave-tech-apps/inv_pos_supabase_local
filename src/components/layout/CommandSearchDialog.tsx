@@ -52,6 +52,11 @@ import {
   Tag,
   GitMerge,
   Upload,
+  PackageCheck,
+  Box,
+  Send,
+  Navigation,
+  AlertTriangle,
 } from "lucide-react";
 import { useAuthorization } from "@/modules/rbac/hooks/useAuthorization";
 import {
@@ -447,6 +452,130 @@ export function CommandSearchDialog({
                 >
                   <ShieldAlert className="mr-2 h-4 w-4 text-amber-500" />
                   <span>{t("nav.salesCredit")}</span>
+                </CommandItem>
+              )}
+            </CommandGroup>
+            <CommandSeparator />
+          </>
+        )}
+
+        {/* Fulfillment & Delivery */}
+        {(isSuperAdmin ||
+          isAuthLoading ||
+          hasAnyPermission([
+            "fulfillment_delivery.reports.view",
+            "fulfillment_delivery.allocation.view",
+            "fulfillment_delivery.picking.view",
+            "fulfillment_delivery.packing.view",
+            "fulfillment_delivery.shipments.view",
+            "fulfillment_delivery.shipments.manage",
+            "fulfillment_delivery.pickup.view",
+            "fulfillment_delivery.tracking.view",
+            "fulfillment_delivery.review.view",
+            "fulfillment_delivery.exceptions.view",
+          ])) && (
+          <>
+            <CommandGroup heading={t("nav.sectionFulfillment")}>
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasAnyPermission([
+                  "fulfillment_delivery.reports.view",
+                  "fulfillment_delivery.allocation.view",
+                  "fulfillment_delivery.shipments.view",
+                ])) && (
+                <CommandItem onSelect={() => handleSelectRoute("/fulfillment")}>
+                  <LayoutDashboard className="mr-2 h-4 w-4 text-amber-500" />
+                  <span>{t("nav.fulfillmentDashboard")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("fulfillment_delivery.allocation.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/fulfillment/allocation")}
+                >
+                  <Layers className="mr-2 h-4 w-4 text-sky-400" />
+                  <span>{t("nav.fulfillmentAllocation")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("fulfillment_delivery.picking.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/fulfillment/picking")}
+                >
+                  <PackageCheck className="mr-2 h-4 w-4 text-indigo-400" />
+                  <span>{t("nav.fulfillmentPicking")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("fulfillment_delivery.packing.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/fulfillment/packing")}
+                >
+                  <Box className="mr-2 h-4 w-4 text-sky-400" />
+                  <span>{t("nav.fulfillmentPacking")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("fulfillment_delivery.shipments.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/fulfillment/shipments")}
+                >
+                  <Truck className="mr-2 h-4 w-4 text-amber-500" />
+                  <span>{t("nav.fulfillmentShipments")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("fulfillment_delivery.shipments.manage")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/fulfillment/dispatch")}
+                >
+                  <Send className="mr-2 h-4 w-4 text-amber-500" />
+                  <span>{t("nav.fulfillmentDispatch")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("fulfillment_delivery.pickup.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/fulfillment/pickup")}
+                >
+                  <Store className="mr-2 h-4 w-4 text-emerald-500" />
+                  <span>{t("nav.fulfillmentPickup")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("fulfillment_delivery.tracking.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/fulfillment/tracking")}
+                >
+                  <Navigation className="mr-2 h-4 w-4 text-sky-400" />
+                  <span>{t("nav.fulfillmentTracking")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("fulfillment_delivery.review.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/fulfillment/review")}
+                >
+                  <ShieldCheck className="mr-2 h-4 w-4 text-purple-400" />
+                  <span>{t("nav.fulfillmentReview")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("fulfillment_delivery.exceptions.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/fulfillment/exceptions")}
+                >
+                  <AlertTriangle className="mr-2 h-4 w-4 text-rose-400" />
+                  <span>{t("nav.fulfillmentExceptions")}</span>
                 </CommandItem>
               )}
             </CommandGroup>

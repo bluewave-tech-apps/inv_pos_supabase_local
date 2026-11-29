@@ -1,4 +1,4 @@
-import { PrismaClient } from '../../generated/prisma/client.ts'
+import { PrismaClient, Prisma, $Enums } from '../../generated/prisma/client.ts'
 import { PrismaPg } from '@prisma/adapter-pg'
 import pg from 'pg'
 
@@ -6,6 +6,7 @@ const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient
   pgPool?: pg.Pool
   pgConnectionString?: string
+  prismaSchemaFingerprint?: string
 }
 
 function resolveConnectionString(): string {
@@ -40,16 +41,58 @@ function parsePositiveInt(raw: string | undefined, fallback: number): number {
   return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback
 }
 
+function computePrismaSchemaFingerprint(): string {
+  const parts: string[] = []
+
+  if (Prisma && typeof Prisma === 'object') {
+    const prismaRecord = Prisma as Record<string, unknown>
+    if (prismaRecord.ModelName && typeof prismaRecord.ModelName === 'object') {
+      parts.push(
+        `models:${Object.keys(prismaRecord.ModelName as Record<string, unknown>)
+          .sort()
+          .join(',')}`,
+      )
+    }
+    for (const [key, value] of Object.entries(prismaRecord)
+      .filter(([k]) => k.endsWith('ScalarFieldEnum'))
+      .sort(([a], [b]) => a.localeCompare(b))) {
+      const fields =
+        value && typeof value === 'object'
+          ? Object.keys(value as Record<string, unknown>).sort().join(',')
+          : ''
+      parts.push(`${key}:${fields}`)
+    }
+  }
+
+  if ($Enums && typeof $Enums === 'object') {
+    for (const [key, value] of Object.entries($Enums as Record<string, unknown>).sort(
+      ([a], [b]) => a.localeCompare(b),
+    )) {
+      const values =
+        value && typeof value === 'object'
+          ? Object.values(value as Record<string, unknown>).map(String).sort().join(',')
+          : ''
+      parts.push(`enum:${key}:${values}`)
+    }
+  }
+
+  return parts.length > 0 ? parts.join('|') : 'default'
+}
+
 const connectionString = resolveConnectionString()
 
 function initializePrismaAndPool(targetConnectionString: string): {
   prismaClient: PrismaClient
   poolInstance: pg.Pool
 } {
+  const targetSchemaFingerprint = computePrismaSchemaFingerprint()
+
   if (
     globalForPrisma.prisma &&
     globalForPrisma.pgPool &&
-    globalForPrisma.pgConnectionString === targetConnectionString
+    globalForPrisma.pgConnectionString === targetConnectionString &&
+    globalForPrisma.prismaSchemaFingerprint === targetSchemaFingerprint &&
+    globalForPrisma.prisma instanceof PrismaClient
   ) {
     return {
       prismaClient: globalForPrisma.prisma,
@@ -57,7 +100,7 @@ function initializePrismaAndPool(targetConnectionString: string): {
     }
   }
 
-  // Tear down stale pool/client if connection string changed during dev reload
+  // Tear down stale pool/client if connection string or generated Prisma schema/client changed during dev reload
   if (globalForPrisma.prisma) {
     const stalePrisma = globalForPrisma.prisma
     void stalePrisma.$disconnect().catch((err) => {
@@ -99,6 +142,7 @@ function initializePrismaAndPool(targetConnectionString: string): {
     globalForPrisma.prisma = createdPrisma
     globalForPrisma.pgPool = createdPool
     globalForPrisma.pgConnectionString = targetConnectionString
+    globalForPrisma.prismaSchemaFingerprint = targetSchemaFingerprint
   }
 
   return {
@@ -119,6 +163,7 @@ export async function closePrismaPool(): Promise<void> {
   globalForPrisma.prisma = undefined
   globalForPrisma.pgPool = undefined
   globalForPrisma.pgConnectionString = undefined
+  globalForPrisma.prismaSchemaFingerprint = undefined
 }
 
 // Allow JSON.stringify to handle BigInt values natively

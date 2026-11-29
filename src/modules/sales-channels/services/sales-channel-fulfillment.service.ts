@@ -5,6 +5,7 @@
  */
 
 import { prisma } from '@/lib/db/prisma'
+import { ACTIVE_NON_DELETED_WAREHOUSE_WHERE } from '@/modules/warehouse/utils/warehouse-filters'
 import {
   AssignFulfillmentLocationContractSchema,
   UpdateFulfillmentLocationContractSchema,
@@ -70,7 +71,7 @@ export class SalesChannelFulfillmentService {
         orderBy: [{ name: 'asc' }],
       }),
       prisma.warehouse.findMany({
-        where: { branch: { companyId: cid } },
+        where: { branch: { companyId: cid }, ...ACTIVE_NON_DELETED_WAREHOUSE_WHERE },
         include: {
           branch: { select: { id: true, name: true } },
           serviceBranches: {
@@ -127,7 +128,7 @@ export class SalesChannelFulfillmentService {
         select: { id: true, branchCode: true, name: true },
       }),
       prisma.warehouse.findFirst({
-        where: { id: warehouseId, branch: { companyId } },
+        where: { id: warehouseId, branch: { companyId }, ...ACTIVE_NON_DELETED_WAREHOUSE_WHERE },
         include: {
           branch: { select: { id: true, companyId: true } },
           serviceBranches: {

@@ -46,12 +46,16 @@ export type SecurityEventType =
   | 'PASSWORD_INITIAL_CHANGE_COMPLETED'
   | 'BRANCH_MANAGER_ASSIGNED'
   | 'BRANCH_MANAGER_REASSIGNED'
+  | 'WAREHOUSE_CREATED'
+  | 'WAREHOUSE_UPDATED'
+  | 'WAREHOUSE_STATUS_UPDATED'
+  | 'WAREHOUSE_SOFT_DELETED'
 
 export interface RecordSecurityEventInput {
   actorAuthId?: string | null
   actorEmployeeId?: bigint | string | null
   eventType: SecurityEventType | string
-  targetEntityType: 'ROLE' | 'ASSIGNMENT' | 'OVERRIDE' | 'EMPLOYEE' | 'POLICY' | 'DOCUMENT' | 'AUTH' | 'BRANCH'
+  targetEntityType: 'ROLE' | 'ASSIGNMENT' | 'OVERRIDE' | 'EMPLOYEE' | 'POLICY' | 'DOCUMENT' | 'AUTH' | 'BRANCH' | 'WAREHOUSE'
   targetEntityId: string
   targetEmployeeId?: bigint | string | null
   oldValues?: Record<string, any> | null

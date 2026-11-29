@@ -181,7 +181,8 @@ export const listPurchasingWarehousesServerFn = createServerFn({ method: 'GET' }
     const warehouses = await prisma.warehouse.findMany({
       where: {
         branchId: BigInt(branchId),
-        warehouseStatus: { isActive: true },
+        deletedAt: null,
+        warehouseStatus: { isActive: true, code: { not: 'DELETED' } },
         warehouseCode: { not: VIRTUAL_TRANSIT_WAREHOUSE_CODE },
         transitWarehouseSettings: { none: {} },
       },

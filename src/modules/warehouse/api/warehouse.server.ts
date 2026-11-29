@@ -1,8 +1,16 @@
 import { createServerFn } from '@tanstack/react-start'
+import { prisma } from '@/lib/db/prisma'
 import { WarehouseService } from '../services/warehouse.service'
-import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server'
+import {
+  authorizeOperation,
+  resolveAuthorizedWarehouseScope,
+} from '@/modules/rbac/services/operation-authorizer.server'
+import { logSecurityEvent } from '@/modules/rbac/services/audit.server'
 import {
   createWarehouseSchema,
+  updateWarehouseSchema,
+  warehouseIdSchema,
+  softDeleteWarehouseSchema,
   updateWarehouseStatusSchema,
   createWarehouseZoneSchema,
   createWarehouseLocationSchema,
@@ -12,22 +20,248 @@ import {
 export const createWarehouseServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => createWarehouseSchema.parse(data))
   .handler(async ({ data }) => {
-    await authorizeOperation({
-      requiredPermission: 'warehouse.topology.create',
+    const auth = await authorizeOperation({
+      requiredPermission: 'warehouses.warehouse.create',
       branchId: String(data.branchId),
-      throwOnDenied: false,
+      throwOnDenied: true,
     })
-    return WarehouseService.createWarehouse(data)
+
+    const created = await WarehouseService.createWarehouse(data)
+
+    await logSecurityEvent({
+      actorAuthId: auth.authUserId,
+      actorEmployeeId: auth.employeeId,
+      eventType: 'WAREHOUSE_CREATED',
+      targetEntityType: 'WAREHOUSE',
+      targetEntityId: created.id.toString(),
+      newValues: {
+        branchId: created.branchId.toString(),
+        warehouseCode: created.warehouseCode,
+        name: created.name,
+        warehouseTypeId: created.warehouseTypeId,
+        warehouseStatusId: created.warehouseStatusId,
+        allowNegativeStock: created.allowNegativeStock,
+        isCentral: created.isCentral,
+      },
+    })
+
+    return {
+      id: created.id.toString(),
+      branchId: created.branchId.toString(),
+      warehouseCode: created.warehouseCode,
+      name: created.name,
+      warehouseTypeId: created.warehouseTypeId,
+      warehouseStatusId: created.warehouseStatusId,
+      allowNegativeStock: created.allowNegativeStock,
+      isCentral: created.isCentral,
+      createdAt: created.createdAt.toISOString(),
+      updatedAt: created.updatedAt.toISOString(),
+    }
+  })
+
+export const getWarehouseByIdServerFn = createServerFn({ method: 'GET' })
+  .validator((data: unknown) => {
+    if (typeof data === 'string' || typeof data === 'number' || typeof data === 'bigint') {
+      return { warehouseId: BigInt(data) }
+    }
+    return warehouseIdSchema.parse(data)
+  })
+  .handler(async ({ data }) => {
+    const existing = await prisma.warehouse.findUnique({
+      where: { id: data.warehouseId },
+      select: { id: true, branchId: true },
+    })
+    if (!existing) {
+      throw new Error(`Warehouse ID ${data.warehouseId} not found`)
+    }
+
+    await authorizeOperation({
+      requiredPermission: 'warehouses.warehouse.view',
+      branchId: existing.branchId.toString(),
+      warehouseId: existing.id.toString(),
+      throwOnDenied: true,
+    })
+
+    return WarehouseService.getWarehouseById(existing.id)
+  })
+
+export const updateWarehouseServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => updateWarehouseSchema.parse(data))
+  .handler(async ({ data }) => {
+    const existing = await prisma.warehouse.findUnique({
+      where: { id: data.warehouseId },
+      select: { id: true, branchId: true },
+    })
+    if (!existing) {
+      throw new Error(`Warehouse ID ${data.warehouseId} not found`)
+    }
+
+    const auth = await authorizeOperation({
+      requiredPermission: 'warehouses.warehouse.update',
+      branchId: existing.branchId.toString(),
+      warehouseId: existing.id.toString(),
+      throwOnDenied: true,
+    })
+
+    if (data.branchId !== existing.branchId) {
+      await authorizeOperation({
+        requiredPermission: 'warehouses.warehouse.update',
+        branchId: data.branchId.toString(),
+        throwOnDenied: true,
+      })
+    }
+
+    const { before, after } = await WarehouseService.updateWarehouse(data)
+
+    await logSecurityEvent({
+      actorAuthId: auth.authUserId,
+      actorEmployeeId: auth.employeeId,
+      eventType: 'WAREHOUSE_UPDATED',
+      targetEntityType: 'WAREHOUSE',
+      targetEntityId: after.id.toString(),
+      oldValues: {
+        branchId: before.branchId.toString(),
+        warehouseCode: before.warehouseCode,
+        name: before.name,
+        description: before.description,
+        warehouseTypeId: before.warehouseTypeId,
+        warehouseStatusId: before.warehouseStatusId,
+        allowNegativeStock: before.allowNegativeStock,
+        isCentral: before.isCentral,
+      },
+      newValues: {
+        branchId: after.branchId.toString(),
+        warehouseCode: after.warehouseCode,
+        name: after.name,
+        description: after.description,
+        warehouseTypeId: after.warehouseTypeId,
+        warehouseStatusId: after.warehouseStatusId,
+        allowNegativeStock: after.allowNegativeStock,
+        isCentral: after.isCentral,
+      },
+    })
+
+    return {
+      id: after.id.toString(),
+      branchId: after.branchId.toString(),
+      warehouseCode: after.warehouseCode,
+      name: after.name,
+      warehouseTypeId: after.warehouseTypeId,
+      warehouseStatusId: after.warehouseStatusId,
+      allowNegativeStock: after.allowNegativeStock,
+      isCentral: after.isCentral,
+      updatedAt: after.updatedAt.toISOString(),
+    }
   })
 
 export const updateWarehouseStatusServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => updateWarehouseStatusSchema.parse(data))
   .handler(async ({ data }) => {
-    await authorizeOperation({
-      requiredPermission: 'warehouse.topology.update',
-      throwOnDenied: false,
+    const existing = await prisma.warehouse.findUnique({
+      where: { id: data.warehouseId },
+      select: { id: true, branchId: true, warehouseStatusId: true },
     })
-    return WarehouseService.updateWarehouseStatus(data)
+    if (!existing) {
+      throw new Error(`Warehouse ID ${data.warehouseId} not found`)
+    }
+
+    const auth = await authorizeOperation({
+      requiredPermission: 'warehouses.warehouse.update',
+      branchId: existing.branchId.toString(),
+      warehouseId: existing.id.toString(),
+      throwOnDenied: true,
+    })
+
+    const updated = await WarehouseService.updateWarehouseStatus(data)
+
+    await logSecurityEvent({
+      actorAuthId: auth.authUserId,
+      actorEmployeeId: auth.employeeId,
+      eventType: 'WAREHOUSE_STATUS_UPDATED',
+      targetEntityType: 'WAREHOUSE',
+      targetEntityId: existing.id.toString(),
+      oldValues: { warehouseStatusId: existing.warehouseStatusId },
+      newValues: { warehouseStatusId: updated.warehouseStatusId },
+    })
+
+    return {
+      id: updated.id.toString(),
+      warehouseStatusId: updated.warehouseStatusId,
+      updatedAt: updated.updatedAt.toISOString(),
+    }
+  })
+
+export const checkWarehouseUsageServerFn = createServerFn({ method: 'GET' })
+  .validator((data: unknown) => {
+    if (typeof data === 'string' || typeof data === 'number' || typeof data === 'bigint') {
+      return { warehouseId: BigInt(data) }
+    }
+    return warehouseIdSchema.parse(data)
+  })
+  .handler(async ({ data }) => {
+    const existing = await prisma.warehouse.findUnique({
+      where: { id: data.warehouseId },
+      select: { id: true, branchId: true },
+    })
+    if (!existing) {
+      throw new Error(`Warehouse ID ${data.warehouseId} not found`)
+    }
+
+    await authorizeOperation({
+      requiredPermission: 'warehouses.warehouse.view',
+      branchId: existing.branchId.toString(),
+      warehouseId: existing.id.toString(),
+      throwOnDenied: true,
+    })
+
+    return WarehouseService.getWarehouseUsage(existing.id)
+  })
+
+export const softDeleteWarehouseServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => softDeleteWarehouseSchema.parse(data))
+  .handler(async ({ data }) => {
+    const existing = await prisma.warehouse.findUnique({
+      where: { id: data.warehouseId },
+      select: { id: true, branchId: true },
+    })
+    if (!existing) {
+      throw new Error(`Warehouse ID ${data.warehouseId} not found`)
+    }
+
+    const auth = await authorizeOperation({
+      requiredPermission: 'warehouses.warehouse.delete',
+      branchId: existing.branchId.toString(),
+      warehouseId: existing.id.toString(),
+      throwOnDenied: true,
+    })
+
+    const result = await WarehouseService.softDeleteWarehouse(existing.id, auth.employeeId)
+
+    await logSecurityEvent({
+      actorAuthId: auth.authUserId,
+      actorEmployeeId: auth.employeeId,
+      eventType: 'WAREHOUSE_SOFT_DELETED',
+      targetEntityType: 'WAREHOUSE',
+      targetEntityId: existing.id.toString(),
+      oldValues: {
+        warehouseCode: result.before.warehouseCode,
+        name: result.before.name,
+        warehouseStatusId: result.before.warehouseStatusId,
+        deletedAt: null,
+      },
+      newValues: {
+        warehouseStatusId: result.after.warehouseStatusId,
+        deletedAt: result.after.deletedAt?.toISOString() ?? null,
+        deletedByEmployeeId: result.after.deletedByEmployeeId?.toString() ?? null,
+      },
+      reason: data.reason ?? null,
+    })
+
+    return {
+      success: true,
+      warehouseId: existing.id.toString(),
+      deletedAt: result.after.deletedAt?.toISOString() ?? null,
+    }
   })
 
 export const createWarehouseZoneServerFn = createServerFn({ method: 'POST' })
@@ -82,8 +316,11 @@ export const createWarehouseTypeServerFn = createServerFn({ method: 'POST' })
   })
 
 export const listWarehouseStatusesServerFn = createServerFn({ method: 'GET' })
-  .handler(async () => {
-    return WarehouseService.listWarehouseStatuses()
+  .validator((input: unknown) => ({
+    includeSystemDeleted: Boolean((input as { includeSystemDeleted?: boolean } | undefined)?.includeSystemDeleted),
+  }))
+  .handler(async ({ data }) => {
+    return WarehouseService.listWarehouseStatuses(data.includeSystemDeleted)
   })
 
 export const createWarehouseStatusServerFn = createServerFn({ method: 'POST' })
@@ -95,7 +332,15 @@ export const createWarehouseStatusServerFn = createServerFn({ method: 'POST' })
 export const listWarehousesServerFn = createServerFn({ method: 'GET' })
   .validator((branchId: unknown) => (branchId ? String(branchId) : undefined))
   .handler(async ({ data }) => {
-    return WarehouseService.listWarehouses(data)
+    const scope = await resolveAuthorizedWarehouseScope({
+      requiredPermission: 'warehouses.warehouse.view',
+      throwOnDenied: true,
+    })
+
+    return WarehouseService.listWarehouses({
+      branchId: data,
+      scope,
+    })
   })
 
 export const listWarehouseZoneTypesServerFn = createServerFn({ method: 'GET' })

@@ -6,6 +6,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { prisma } from '@/lib/db/prisma';
+import { ACTIVE_NON_DELETED_WAREHOUSE_WHERE } from '@/modules/warehouse/utils/warehouse-filters';
 import { getTenantContext } from '@/modules/products/api/tenant-context.server';
 import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server';
 import { StockPostingEngine } from '../services/stock-posting-engine.service';
@@ -148,7 +149,7 @@ export const listWarehousesForStockServerFn = createServerFn({ method: 'GET' })
   .handler(async () => {
     const ctx = await getTenantContext();
     const warehouses = await prisma.warehouse.findMany({
-      where: { branch: { companyId: ctx.companyId } },
+      where: { branch: { companyId: ctx.companyId }, ...ACTIVE_NON_DELETED_WAREHOUSE_WHERE },
       select: { id: true, name: true, warehouseCode: true },
       orderBy: { name: 'asc' },
     });

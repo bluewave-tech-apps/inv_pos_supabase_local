@@ -17,7 +17,9 @@ describe('Store-Warehouse Assignment: Capabilities, Priority & Lifecycles (User 
     const currency = await prisma.currency.findUniqueOrThrow({ where: { code: 'EGP' } })
     const branchType = await prisma.branchType.findFirstOrThrow()
     const warehouseType = await prisma.warehouseType.findFirstOrThrow()
-    const warehouseStatus = await prisma.warehouseStatus.findFirstOrThrow()
+    const warehouseStatus = await prisma.warehouseStatus.findFirstOrThrow({
+      where: { code: 'ACTIVE' },
+    })
 
     // 1. Company
     const company = await prisma.company.upsert({
@@ -61,32 +63,44 @@ describe('Store-Warehouse Assignment: Capabilities, Priority & Lifecycles (User 
     branchBId = bB.id
 
     // 3. Warehouses: Local (Branch A) and Cross-Branch (Branch B)
-    const whLocal = await prisma.warehouse.upsert({
-      where: { branchId_warehouseCode: { branchId: branchAId, warehouseCode: 'WH-LOCAL-01' } },
-      update: { isCentral: false },
-      create: {
-        branchId: branchAId,
-        warehouseCode: 'WH-LOCAL-01',
-        name: 'Local Distribution Warehouse',
-        warehouseTypeId: warehouseType.id,
-        warehouseStatusId: warehouseStatus.id,
-        isCentral: false,
-      },
+    const existingWhLocal = await prisma.warehouse.findFirst({
+      where: { branchId: branchAId, warehouseCode: 'WH-LOCAL-01', deletedAt: null },
     })
+    const whLocal = existingWhLocal
+      ? await prisma.warehouse.update({
+          where: { id: existingWhLocal.id },
+          data: { isCentral: false, warehouseStatusId: warehouseStatus.id },
+        })
+      : await prisma.warehouse.create({
+          data: {
+            branchId: branchAId,
+            warehouseCode: 'WH-LOCAL-01',
+            name: 'Local Distribution Warehouse',
+            warehouseTypeId: warehouseType.id,
+            warehouseStatusId: warehouseStatus.id,
+            isCentral: false,
+          },
+        })
     localWarehouseId = whLocal.id
 
-    const whCross = await prisma.warehouse.upsert({
-      where: { branchId_warehouseCode: { branchId: branchBId, warehouseCode: 'WH-CROSS-01' } },
-      update: { isCentral: false },
-      create: {
-        branchId: branchBId,
-        warehouseCode: 'WH-CROSS-01',
-        name: 'Branch B Regional Hub',
-        warehouseTypeId: warehouseType.id,
-        warehouseStatusId: warehouseStatus.id,
-        isCentral: false,
-      },
+    const existingWhCross = await prisma.warehouse.findFirst({
+      where: { branchId: branchBId, warehouseCode: 'WH-CROSS-01', deletedAt: null },
     })
+    const whCross = existingWhCross
+      ? await prisma.warehouse.update({
+          where: { id: existingWhCross.id },
+          data: { isCentral: false, warehouseStatusId: warehouseStatus.id },
+        })
+      : await prisma.warehouse.create({
+          data: {
+            branchId: branchBId,
+            warehouseCode: 'WH-CROSS-01',
+            name: 'Branch B Regional Hub',
+            warehouseTypeId: warehouseType.id,
+            warehouseStatusId: warehouseStatus.id,
+            isCentral: false,
+          },
+        })
     crossBranchWarehouseId = whCross.id
 
     // 4. Employee

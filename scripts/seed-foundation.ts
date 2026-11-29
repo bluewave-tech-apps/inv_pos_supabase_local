@@ -128,16 +128,17 @@ export async function seedFoundation() {
   }
 
   const warehouseStatusesData = [
-    { code: 'DRAFT', name: 'Draft / Setup' },
-    { code: 'ACTIVE', name: 'Active Operational' },
-    { code: 'INACTIVE', name: 'Temporarily Inactive' },
-    { code: 'CLOSED', name: 'Permanently Closed' },
+    { code: 'DRAFT', name: 'Draft / Setup', isActive: true },
+    { code: 'ACTIVE', name: 'Active Operational', isActive: true },
+    { code: 'INACTIVE', name: 'Temporarily Inactive', isActive: true },
+    { code: 'CLOSED', name: 'Permanently Closed', isActive: false },
+    { code: 'DELETED', name: 'Deleted', isActive: false },
   ]
 
   for (const ws of warehouseStatusesData) {
     await prisma.warehouseStatus.upsert({
       where: { code: ws.code },
-      update: { name: ws.name },
+      update: { name: ws.name, isActive: ws.isActive },
       create: ws,
     })
   }
@@ -427,24 +428,31 @@ export async function seedFoundation() {
   })
 
   // Main Warehouse
-  await prisma.warehouse.upsert({
+  const existingMainWh = await prisma.warehouse.findFirst({
     where: {
-      branchId_warehouseCode: {
-        branchId: branch.id,
-        warehouseCode: 'WH-CENTRAL-01',
-      },
-    },
-    update: { name: 'Central Logistics Hub' },
-    create: {
       branchId: branch.id,
       warehouseCode: 'WH-CENTRAL-01',
-      name: 'Central Logistics Hub',
-      warehouseTypeId: mainWhType.id,
-      warehouseStatusId: activeWhStatus.id,
-      description: 'Primary automated logistics and pallet distribution warehouse',
-      allowNegativeStock: false,
+      deletedAt: null,
     },
   })
+  if (existingMainWh) {
+    await prisma.warehouse.update({
+      where: { id: existingMainWh.id },
+      data: { name: 'Central Logistics Hub' },
+    })
+  } else {
+    await prisma.warehouse.create({
+      data: {
+        branchId: branch.id,
+        warehouseCode: 'WH-CENTRAL-01',
+        name: 'Central Logistics Hub',
+        warehouseTypeId: mainWhType.id,
+        warehouseStatusId: activeWhStatus.id,
+        description: 'Primary automated logistics and pallet distribution warehouse',
+        allowNegativeStock: false,
+      },
+    })
+  }
 
   console.log(`✓ Seeded Enterprise Profile, Primary Branch, and Central Warehouse`)
   console.log('🎉 Foundation database seeding completed successfully!')

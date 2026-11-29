@@ -25,24 +25,31 @@ describe('Foundation Database: Cross-Domain Integration Suite (Phases A–E)', (
     const mainWhType = await prisma.warehouseType.findUniqueOrThrow({ where: { code: 'MAIN' } })
     const activeWhStatus = await prisma.warehouseStatus.findUniqueOrThrow({ where: { code: 'ACTIVE' } })
 
-    await prisma.warehouse.upsert({
+    const existingCentralWh = await prisma.warehouse.findFirst({
       where: {
-        branchId_warehouseCode: {
-          branchId: hqBranch.id,
-          warehouseCode: 'WH-CENTRAL-01',
-        },
-      },
-      update: { name: 'Central Logistics Hub' },
-      create: {
         branchId: hqBranch.id,
         warehouseCode: 'WH-CENTRAL-01',
-        name: 'Central Logistics Hub',
-        warehouseTypeId: mainWhType.id,
-        warehouseStatusId: activeWhStatus.id,
-        description: 'Primary automated logistics and pallet distribution warehouse',
-        allowNegativeStock: false,
+        deletedAt: null,
       },
     })
+    if (existingCentralWh) {
+      await prisma.warehouse.update({
+        where: { id: existingCentralWh.id },
+        data: { name: 'Central Logistics Hub' },
+      })
+    } else {
+      await prisma.warehouse.create({
+        data: {
+          branchId: hqBranch.id,
+          warehouseCode: 'WH-CENTRAL-01',
+          name: 'Central Logistics Hub',
+          warehouseTypeId: mainWhType.id,
+          warehouseStatusId: activeWhStatus.id,
+          description: 'Primary automated logistics and pallet distribution warehouse',
+          allowNegativeStock: false,
+        },
+      })
+    }
   })
 
   it('should verify end-to-end integration across all 5 foundation domains', async () => {

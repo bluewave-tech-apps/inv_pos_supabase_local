@@ -4,9 +4,10 @@
  * @module modules/fulfillment/services/fulfillment-allocation.service
  */
 
-import { prisma } from '@/lib/db/prisma';
-import type { Prisma } from '@/generated/prisma/client';
-import Decimal from 'decimal.js';
+import { prisma } from "@/lib/db/prisma";
+import { ACTIVE_NON_DELETED_WAREHOUSE_WHERE } from "@/modules/warehouse/utils/warehouse-filters";
+import type { Prisma } from "@/generated/prisma/client";
+import Decimal from "decimal.js";
 import {
   CreateFulfillmentRequestSchema,
   AllocateFulfillmentRequestSchema,
@@ -16,18 +17,21 @@ import {
   type AllocateFulfillmentRequest,
   type CrossBranchApprovalRequest,
   type CancelFulfillmentRequest,
-} from '../schemas/fulfillment-allocation.schema';
+} from "../schemas/fulfillment-allocation.schema";
 import type {
   FulfillmentDTO,
   FulfillmentAllocationResponse,
   AllocationSplitDTO,
   FulfillmentStatus,
-} from '../types/fulfillment.types';
-import { documentSequenceService } from '@/modules/documents/services/document-sequence.service';
-import { stockReservationsService } from '@/modules/inventory/services/stock-reservations.service';
-import { CountLockService } from '@/modules/stock-count/services/count-lock.service';
-import { fulfillmentAuditService } from './fulfillment-audit.service';
-import { toBaseQuantity, calculateRemainingQuantity } from '../utils/fulfillment-math';
+} from "../types/fulfillment.types";
+import { documentSequenceService } from "@/modules/documents/services/document-sequence.service";
+import { stockReservationsService } from "@/modules/inventory/services/stock-reservations.service";
+import { CountLockService } from "@/modules/stock-count/services/count-lock.service";
+import { fulfillmentAuditService } from "./fulfillment-audit.service";
+import {
+  toBaseQuantity,
+  calculateRemainingQuantity,
+} from "../utils/fulfillment-math";
 
 export class FulfillmentAllocationService {
   private countLockService = new CountLockService();
@@ -37,7 +41,7 @@ export class FulfillmentAllocationService {
    */
   async createFulfillmentFromOrder(
     input: CreateFulfillmentRequest,
-    actorEmployeeId?: string | bigint
+    actorEmployeeId?: string | bigint,
   ): Promise<FulfillmentDTO> {
     const validated = CreateFulfillmentRequestSchema.parse(input);
     const companyIdBigInt = BigInt(validated.companyId);
@@ -71,18 +75,23 @@ export class FulfillmentAllocationService {
     const fulfillmentNumber = await documentSequenceService.nextNumber({
       companyId: companyIdBigInt,
       branchId: salesOrder.branchId,
-      documentType: 'FULFILLMENT',
+      documentType: "FULFILLMENT",
     });
 
     // 3. Resolve Initial Warehouse
-    let resolvedWarehouseId = validated.warehouseId ? BigInt(validated.warehouseId) : null;
+    let resolvedWarehouseId = validated.warehouseId
+      ? BigInt(validated.warehouseId)
+      : null;
     if (!resolvedWarehouseId) {
       // Check first line's warehouse or default branch warehouse
       if (salesOrder.lines.length > 0 && salesOrder.lines[0].warehouseId) {
         resolvedWarehouseId = salesOrder.lines[0].warehouseId;
       } else {
         const defaultWh = await prisma.warehouse.findFirst({
-          where: { branchId: salesOrder.branchId },
+          where: {
+            branchId: salesOrder.branchId,
+            ...ACTIVE_NON_DELETED_WAREHOUSE_WHERE,
+          },
           select: { id: true },
         });
         resolvedWarehouseId = defaultWh?.id ?? null;
@@ -92,14 +101,14 @@ export class FulfillmentAllocationService {
     if (!resolvedWarehouseId) {
       // Fallback to central warehouse
       const centralWh = await prisma.warehouse.findFirst({
-        where: { isCentral: true },
+        where: { isCentral: true, ...ACTIVE_NON_DELETED_WAREHOUSE_WHERE },
         select: { id: true },
       });
       resolvedWarehouseId = centralWh?.id ?? null;
     }
 
     if (!resolvedWarehouseId) {
-      throw new Error('No eligible warehouse found for fulfillment.');
+      throw new Error("No eligible warehouse found for fulfillment.");
     }
 
     // 4. Create Fulfillment + Line Items in Transaction
@@ -111,7 +120,7 @@ export class FulfillmentAllocationService {
           warehouseId: resolvedWarehouseId,
           salesOrderId: salesOrderIdBigInt,
           fulfillmentNumber,
-          status: 'PENDING_ALLOCATION',
+          status: "PENDING_ALLOCATION",
           priority: validated.priority,
           shippingAddressId: validated.shippingAddressId
             ? BigInt(validated.shippingAddressId)
@@ -120,11 +129,11 @@ export class FulfillmentAllocationService {
           lines: {
             create: validated.lines.map((line) => {
               const soLine = salesOrder.lines.find(
-                (l) => l.id.toString() === line.salesOrderLineId
+                (l) => l.id.toString() === line.salesOrderLineId,
               );
               const uomId = line.unitOfMeasureId
                 ? BigInt(line.unitOfMeasureId)
-                : soLine?.unitOfMeasureId ?? soLine?.inventoryItem.stockUomId;
+                : (soLine?.unitOfMeasureId ?? soLine?.inventoryItem.stockUomId);
               const baseUomId = soLine?.inventoryItem.stockUomId ?? uomId;
 
               return {
@@ -132,14 +141,16 @@ export class FulfillmentAllocationService {
                 inventoryItemId: BigInt(line.inventoryItemId),
                 unitOfMeasureId: uomId!,
                 baseUnitOfMeasureId: baseUomId!,
-                conversionFactor: '1.0000',
-                requestedQuantity: new Decimal(line.requestedQuantity).toFixed(4),
-                reservedQuantity: '0.0000',
-                pickedQuantity: '0.0000',
-                acceptedQuantity: '0.0000',
-                packedQuantity: '0.0000',
-                issuedQuantity: '0.0000',
-                cancelledQuantity: '0.0000',
+                conversionFactor: "1.0000",
+                requestedQuantity: new Decimal(line.requestedQuantity).toFixed(
+                  4,
+                ),
+                reservedQuantity: "0.0000",
+                pickedQuantity: "0.0000",
+                acceptedQuantity: "0.0000",
+                packedQuantity: "0.0000",
+                issuedQuantity: "0.0000",
+                cancelledQuantity: "0.0000",
                 notes: line.notes ?? null,
               };
             }),
@@ -169,13 +180,13 @@ export class FulfillmentAllocationService {
         {
           companyId: companyIdBigInt,
           fulfillmentId: fulfillment.id,
-          previousStatus: 'DRAFT',
-          newStatus: 'PENDING_ALLOCATION',
+          previousStatus: "DRAFT",
+          newStatus: "PENDING_ALLOCATION",
           changedByEmployeeId: actorEmployeeId,
-          operationType: 'CREATE_FULFILLMENT',
-          reason: 'Fulfillment order generated from sales order',
+          operationType: "CREATE_FULFILLMENT",
+          reason: "Fulfillment order generated from sales order",
         },
-        tx
+        tx,
       );
 
       return this.mapToDto(fulfillment);
@@ -187,7 +198,7 @@ export class FulfillmentAllocationService {
    */
   async allocateFulfillment(
     input: AllocateFulfillmentRequest,
-    actorEmployeeId?: string | bigint
+    actorEmployeeId?: string | bigint,
   ): Promise<FulfillmentAllocationResponse> {
     const validated = AllocateFulfillmentRequestSchema.parse(input);
     const companyIdBigInt = BigInt(validated.companyId);
@@ -210,12 +221,12 @@ export class FulfillmentAllocationService {
     }
 
     if (
-      fulfillment.status !== 'DRAFT' &&
-      fulfillment.status !== 'PENDING_ALLOCATION' &&
-      fulfillment.status !== 'WAITING_STOCK'
+      fulfillment.status !== "DRAFT" &&
+      fulfillment.status !== "PENDING_ALLOCATION" &&
+      fulfillment.status !== "WAITING_STOCK"
     ) {
       throw new Error(
-        `Fulfillment #${fulfillment.fulfillmentNumber} cannot be allocated in ${fulfillment.status} status.`
+        `Fulfillment #${fulfillment.fulfillmentNumber} cannot be allocated in ${fulfillment.status} status.`,
       );
     }
 
@@ -234,8 +245,13 @@ export class FulfillmentAllocationService {
     }
 
     // 3. Cross-Branch Check
-    const isCrossBranch = targetWarehouse.branchId !== fulfillment.salesOrder.branchId;
-    if (isCrossBranch && !fulfillment.crossBranchApproved && !validated.forceCrossBranchApproval) {
+    const isCrossBranch =
+      targetWarehouse.branchId !== fulfillment.salesOrder.branchId;
+    if (
+      isCrossBranch &&
+      !fulfillment.crossBranchApproved &&
+      !validated.forceCrossBranchApproval
+    ) {
       return {
         success: false,
         fulfillmentId: fulfillment.id.toString(),
@@ -253,15 +269,15 @@ export class FulfillmentAllocationService {
       warehouseId: targetWhId.toString(),
     });
 
-    if (lockEvaluation.isBlocked) {
-      if (lockEvaluation.lockMode === 'HARD_FREEZE') {
+    if (lockEvaluation.isLocked) {
+      if (lockEvaluation.lockMode === "HARD_FREEZE") {
         throw new Error(
-          `Warehouse '${targetWarehouse.name}' is under HARD_FREEZE stock count lock. Allocation blocked.`
+          `Warehouse '${targetWarehouse.name}' is under HARD_FREEZE stock count lock. Allocation blocked.`,
         );
       }
-      if (lockEvaluation.requiresOverride) {
+      if (lockEvaluation.requiresSupervisorOverride) {
         throw new Error(
-          `Warehouse '${targetWarehouse.name}' is under active stock count lock. Supervisor override required.`
+          `Warehouse '${targetWarehouse.name}' is under active stock count lock. Supervisor override required.`,
         );
       }
     }
@@ -273,7 +289,7 @@ export class FulfillmentAllocationService {
     const reservationLines = fulfillment.lines.map((l) => ({
       inventoryItemId: l.inventoryItemId.toString(),
       warehouseId: targetWhId.toString(),
-      quantityRequested: new Decimal(l.requestedQuantity).toNumber(),
+      quantityRequested: new Decimal(l.requestedQuantity).toFixed(4),
     }));
 
     let reservationResult;
@@ -281,17 +297,18 @@ export class FulfillmentAllocationService {
       reservationResult = await stockReservationsService.createReservation(
         {
           companyId: validated.companyId,
-          referenceType: 'FULFILLMENT',
+          referenceType: "FULFILLMENT",
           referenceId: fulfillment.fulfillmentNumber,
           expiresAt: reservationExpiresAt.toISOString(),
           notes: `Stock reserved for Fulfillment #${fulfillment.fulfillmentNumber}`,
           allowPartialAllocation: true,
           lines: reservationLines,
         },
-        actorEmployeeId
+        actorEmployeeId?.toString(),
       );
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Stock reservation failed';
+      const message =
+        err instanceof Error ? err.message : "Stock reservation failed";
       throw new Error(`Allocation stock reservation failed: ${message}`);
     }
 
@@ -303,7 +320,7 @@ export class FulfillmentAllocationService {
     await prisma.$transaction(async (tx) => {
       for (const line of fulfillment.lines) {
         const resLine = reservationResult.lines.find(
-          (rl) => rl.inventoryItemId === line.inventoryItemId.toString()
+          (rl) => rl.inventoryItemId === line.inventoryItemId.toString(),
         );
         const reservedQty = new Decimal(resLine?.quantityReserved ?? 0);
         const requestedQty = new Decimal(line.requestedQuantity);
@@ -327,10 +344,10 @@ export class FulfillmentAllocationService {
       }
 
       const newStatus: FulfillmentStatus = allFulfilled
-        ? 'RESERVED'
+        ? "RESERVED"
         : anyFulfilled
-          ? 'PARTIALLY_FULFILLED'
-          : 'WAITING_STOCK';
+          ? "PARTIALLY_FULFILLED"
+          : "WAITING_STOCK";
 
       await tx.fulfillment.update({
         where: { id: fulfillment.id },
@@ -338,7 +355,9 @@ export class FulfillmentAllocationService {
           warehouseId: targetWhId,
           status: newStatus,
           allocatedAt: new Date(),
-          crossBranchApproved: isCrossBranch ? true : fulfillment.crossBranchApproved,
+          crossBranchApproved: isCrossBranch
+            ? true
+            : fulfillment.crossBranchApproved,
         },
       });
 
@@ -350,10 +369,10 @@ export class FulfillmentAllocationService {
           previousStatus: fulfillment.status,
           newStatus,
           changedByEmployeeId: actorEmployeeId,
-          operationType: 'ALLOCATE_FULFILLMENT',
+          operationType: "ALLOCATE_FULFILLMENT",
           reason: `Stock allocated to warehouse #${targetWhId}`,
         },
-        tx
+        tx,
       );
     });
 
@@ -361,7 +380,11 @@ export class FulfillmentAllocationService {
       success: true,
       fulfillmentId: fulfillment.id.toString(),
       fulfillmentNumber: fulfillment.fulfillmentNumber,
-      status: allFulfilled ? 'RESERVED' : anyFulfilled ? 'PARTIALLY_FULFILLED' : 'WAITING_STOCK',
+      status: allFulfilled
+        ? "RESERVED"
+        : anyFulfilled
+          ? "PARTIALLY_FULFILLED"
+          : "WAITING_STOCK",
       allocatedWarehouseId: targetWarehouse.id.toString(),
       hasBackorders: !allFulfilled,
       requiresCrossBranchApproval: false,
@@ -375,7 +398,7 @@ export class FulfillmentAllocationService {
   async splitAllocationAcrossWarehouses(
     fulfillmentId: string,
     companyId: string,
-    actorEmployeeId?: string | bigint
+    actorEmployeeId?: string | bigint,
   ): Promise<AllocationSplitDTO[]> {
     const fulfillment = await prisma.fulfillment.findFirst({
       where: {
@@ -401,7 +424,7 @@ export class FulfillmentAllocationService {
       where: {
         companyId: BigInt(companyId),
         inventoryItemId: { in: itemIds },
-        stockStatus: 'AVAILABLE',
+        stockStatus: "AVAILABLE",
       },
       include: {
         warehouse: { select: { id: true, name: true } },
@@ -412,17 +435,21 @@ export class FulfillmentAllocationService {
 
     for (const line of fulfillment.lines) {
       const requestedQty = new Decimal(line.requestedQuantity);
-      let remaining = new Decimal(line.requestedQuantity).sub(line.reservedQuantity);
+      let remaining = new Decimal(line.requestedQuantity).sub(
+        line.reservedQuantity,
+      );
 
       if (remaining.lte(0)) continue;
 
       const matchingStock = stockRows.filter(
-        (sr) => sr.inventoryItemId === line.inventoryItemId
+        (sr) => sr.inventoryItemId === line.inventoryItemId,
       );
 
       for (const stock of matchingStock) {
         if (remaining.lte(0)) break;
-        const avail = new Decimal(stock.quantityOnHand).sub(stock.quantityReserved);
+        const avail = new Decimal(stock.quantityOnHand).sub(
+          stock.quantityReserved,
+        );
         if (avail.lte(0)) continue;
 
         const allocQty = Decimal.min(remaining, avail);
@@ -444,7 +471,9 @@ export class FulfillmentAllocationService {
           inventoryItemId: line.inventoryItemId.toString(),
           requestedQuantity: requestedQty.toNumber(),
           allocatedQuantity: allocQty.toNumber(),
-          backorderedQuantity: remaining.isNegative() ? 0 : remaining.toNumber(),
+          backorderedQuantity: remaining.isNegative()
+            ? 0
+            : remaining.toNumber(),
         });
       }
     }
@@ -457,7 +486,7 @@ export class FulfillmentAllocationService {
    */
   async approveCrossBranchFulfillment(
     input: CrossBranchApprovalRequest,
-    actorEmployeeId?: string | bigint
+    actorEmployeeId?: string | bigint,
   ): Promise<FulfillmentDTO> {
     const validated = CrossBranchApprovalRequestSchema.parse(input);
     const companyIdBigInt = BigInt(validated.companyId);
@@ -471,7 +500,9 @@ export class FulfillmentAllocationService {
         },
         data: {
           crossBranchApproved: true,
-          crossBranchApprovedById: actorEmployeeId ? BigInt(actorEmployeeId) : null,
+          crossBranchApprovedById: actorEmployeeId
+            ? BigInt(actorEmployeeId)
+            : null,
           crossBranchApprovedAt: new Date(),
           notes: validated.reason,
         },
@@ -490,10 +521,10 @@ export class FulfillmentAllocationService {
           previousStatus: fulfillment.status,
           newStatus: fulfillment.status,
           changedByEmployeeId: actorEmployeeId,
-          operationType: 'APPROVE_CROSS_BRANCH',
+          operationType: "APPROVE_CROSS_BRANCH",
           reason: validated.reason,
         },
-        tx
+        tx,
       );
 
       return fulfillment;
@@ -507,7 +538,7 @@ export class FulfillmentAllocationService {
    */
   async cancelFulfillment(
     input: CancelFulfillmentRequest,
-    actorEmployeeId?: string | bigint
+    actorEmployeeId?: string | bigint,
   ): Promise<FulfillmentDTO> {
     const validated = CancelFulfillmentRequestSchema.parse(input);
     const companyIdBigInt = BigInt(validated.companyId);
@@ -528,11 +559,13 @@ export class FulfillmentAllocationService {
     }
 
     if (
-      fulfillment.status === 'DISPATCHED' ||
-      fulfillment.status === 'COMPLETED' ||
-      fulfillment.status === 'CANCELLED'
+      fulfillment.status === "DISPATCHED" ||
+      fulfillment.status === "COMPLETED" ||
+      fulfillment.status === "CANCELLED"
     ) {
-      throw new Error(`Fulfillment #${fulfillment.fulfillmentNumber} cannot be cancelled in ${fulfillment.status} status.`);
+      throw new Error(
+        `Fulfillment #${fulfillment.fulfillmentNumber} cannot be cancelled in ${fulfillment.status} status.`,
+      );
     }
 
     // Collect reservation IDs to release
@@ -540,8 +573,8 @@ export class FulfillmentAllocationService {
       new Set(
         fulfillment.lines
           .map((l) => l.stockReservationId)
-          .filter((id): id is bigint => id !== null)
-      )
+          .filter((id): id is bigint => id !== null),
+      ),
     );
 
     // Release stock reservations
@@ -549,11 +582,10 @@ export class FulfillmentAllocationService {
       try {
         await stockReservationsService.releaseReservation(
           {
-            companyId: validated.companyId,
             reservationId: resId.toString(),
             reason: `Fulfillment #${fulfillment.fulfillmentNumber} cancelled: ${validated.reason}`,
           },
-          actorEmployeeId?.toString()
+          actorEmployeeId?.toString(),
         );
       } catch (err: unknown) {
         console.warn(`Could not release reservation #${resId}:`, err);
@@ -565,9 +597,11 @@ export class FulfillmentAllocationService {
       const result = await tx.fulfillment.update({
         where: { id: fulfillment.id },
         data: {
-          status: 'CANCELLED',
+          status: "CANCELLED",
           cancelledAt: new Date(),
-          cancelledByEmployeeId: actorEmployeeId ? BigInt(actorEmployeeId) : null,
+          cancelledByEmployeeId: actorEmployeeId
+            ? BigInt(actorEmployeeId)
+            : null,
           cancellationReason: validated.reason,
         },
         include: {
@@ -583,12 +617,12 @@ export class FulfillmentAllocationService {
           companyId: companyIdBigInt,
           fulfillmentId: fulfillment.id,
           previousStatus: fulfillment.status,
-          newStatus: 'CANCELLED',
+          newStatus: "CANCELLED",
           changedByEmployeeId: actorEmployeeId,
-          operationType: 'CANCEL_FULFILLMENT',
+          operationType: "CANCEL_FULFILLMENT",
           reason: validated.reason,
         },
-        tx
+        tx,
       );
 
       return result;
@@ -614,8 +648,10 @@ export class FulfillmentAllocationService {
       posSessionId: entity.posSessionId?.toString() ?? null,
       shippingAddressId: entity.shippingAddressId?.toString() ?? null,
       crossBranchApproved: entity.crossBranchApproved,
-      crossBranchApprovedById: entity.crossBranchApprovedById?.toString() ?? null,
-      crossBranchApprovedAt: entity.crossBranchApprovedAt?.toISOString() ?? null,
+      crossBranchApprovedById:
+        entity.crossBranchApprovedById?.toString() ?? null,
+      crossBranchApprovedAt:
+        entity.crossBranchApprovedAt?.toISOString() ?? null,
       notes: entity.notes,
       allocatedAt: entity.allocatedAt?.toISOString() ?? null,
       pickedAt: entity.pickedAt?.toISOString() ?? null,

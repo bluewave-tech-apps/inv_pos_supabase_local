@@ -446,21 +446,24 @@ model WarehouseStatus {
 }
 
 model Warehouse {
-  id                 BigInt   @id @default(autoincrement())
-  branchId           BigInt   @map("branch_id")
-  warehouseTypeId    Int      @map("warehouse_type_id") @db.SmallInt
-  warehouseStatusId  Int      @map("warehouse_status_id") @db.SmallInt
-  warehouseCode      String   @map("warehouse_code") @db.VarChar(30)
-  name               String   @db.VarChar(150)
-  description        String?  @db.Text
-  allowNegativeStock Boolean  @default(false) @map("allow_negative_stock")
-  isCentral          Boolean  @default(false) @map("is_central")
-  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                  BigInt    @id @default(autoincrement())
+  branchId            BigInt    @map("branch_id")
+  warehouseTypeId     Int       @map("warehouse_type_id") @db.SmallInt
+  warehouseStatusId   Int       @map("warehouse_status_id") @db.SmallInt
+  warehouseCode       String    @map("warehouse_code") @db.VarChar(30)
+  name                String    @db.VarChar(150)
+  description         String?   @db.Text
+  allowNegativeStock  Boolean   @default(false) @map("allow_negative_stock")
+  isCentral           Boolean   @default(false) @map("is_central")
+  deletedAt           DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedByEmployeeId BigInt?   @map("deleted_by_employee_id")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   branch              Branch                      @relation(fields: [branchId], references: [id], onDelete: Restrict)
   warehouseType       WarehouseType               @relation(fields: [warehouseTypeId], references: [id], onDelete: Restrict)
   warehouseStatus     WarehouseStatus             @relation(fields: [warehouseStatusId], references: [id], onDelete: Restrict)
+  deletedByEmployee   Employee?                   @relation("WarehouseDeletedBy", fields: [deletedByEmployeeId], references: [id], onDelete: SetNull)
   zones               WarehouseZone[]
   locations           WarehouseLocation[]
   warehouseAddresses  WarehouseAddress[]
@@ -513,7 +516,8 @@ model Warehouse {
   pickingTasks                     PickingTask[]
   fulfillmentConfigurations        FulfillmentConfiguration[]
 
-  @@unique([branchId, warehouseCode])
+  @@index([branchId, warehouseCode])
+  @@index([deletedAt])
   @@index([isCentral])
   @@index([warehouseTypeId])
   @@index([warehouseStatusId])
@@ -1131,6 +1135,7 @@ model Employee {
   shipmentStatusHistories          ShipmentStatusHistory[]          @relation("ShipmentStatusActor")
   reportedFulfillmentExceptions    FulfillmentException[]           @relation("ExceptionReporter")
   resolvedFulfillmentExceptions    FulfillmentException[]           @relation("ExceptionResolver")
+  deletedWarehouses                Warehouse[]                      @relation("WarehouseDeletedBy")
 
   @@index([status, primaryBranchId])
   @@map("employees")

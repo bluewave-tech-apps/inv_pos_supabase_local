@@ -1,3 +1,5 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { describe, it, expect, beforeEach } from 'vitest'
 import i18n from '@/lib/i18n'
 import { useTheme } from '@/lib/theme/useTheme'
@@ -91,6 +93,60 @@ describe('i18n & Navigation Translations', () => {
     expect(i18n.t('security.modules.title')).toBe('سجل وحدات النظام')
     expect(i18n.t('security.screens.title')).toBe('سجل الشاشات والمسارات')
     expect(i18n.t('security.userProfile.rolesKpi')).toBe('الأدوار')
+  })
+
+  it('should have complete translations for fulfillment sidebar navigation in EN and AR', async () => {
+    await i18n.changeLanguage('en')
+    expect(i18n.t('nav.sectionFulfillment')).toBe('Fulfillment & Delivery')
+    expect(i18n.t('nav.fulfillmentDashboard')).toBe('Fulfillment Dashboard')
+    expect(i18n.t('nav.fulfillmentAllocation')).toBe('Warehouse Allocation')
+    expect(i18n.t('nav.fulfillmentPicking')).toBe('Picking Waves')
+    expect(i18n.t('nav.fulfillmentPacking')).toBe('Packing Stations')
+    expect(i18n.t('nav.fulfillmentShipments')).toBe('Shipment Management')
+    expect(i18n.t('nav.fulfillmentDispatch')).toBe('Dispatch Center')
+    expect(i18n.t('nav.fulfillmentPickup')).toBe('Customer Pickups')
+    expect(i18n.t('nav.fulfillmentTracking')).toBe('Live Fleet Tracking')
+    expect(i18n.t('nav.fulfillmentReview')).toBe('Delivery Reviews')
+    expect(i18n.t('nav.fulfillmentExceptions')).toBe('Exceptions Queue')
+
+    await i18n.changeLanguage('ar')
+    expect(i18n.t('nav.sectionFulfillment')).toBe('التنفيذ والتوصيل')
+    expect(i18n.t('nav.fulfillmentDashboard')).toBe('لوحة التنفيذ والشحن')
+    expect(i18n.t('nav.fulfillmentAllocation')).toBe('تخصيص المستودعات')
+    expect(i18n.t('nav.fulfillmentPicking')).toBe('موجات الانتقاء')
+    expect(i18n.t('nav.fulfillmentPacking')).toBe('محطات التعبئة')
+    expect(i18n.t('nav.fulfillmentShipments')).toBe('إدارة الشحنات')
+    expect(i18n.t('nav.fulfillmentDispatch')).toBe('مركز الترحيل والتسليم')
+    expect(i18n.t('nav.fulfillmentPickup')).toBe('استلام العملاء')
+    expect(i18n.t('nav.fulfillmentTracking')).toBe('تتبع الأسطول المباشر')
+    expect(i18n.t('nav.fulfillmentReview')).toBe('مراجعة إثباتات التسليم')
+    expect(i18n.t('nav.fulfillmentExceptions')).toBe('قائمة الاستثناءات')
+  })
+
+  it('should resolve every nav.* key referenced in AppSidebar.tsx for both EN and AR', () => {
+    const sidebarPath = path.resolve(process.cwd(), 'src/components/layout/AppSidebar.tsx')
+    const sidebarSource = fs.readFileSync(sidebarPath, 'utf8')
+    const keyMatches = [
+      ...sidebarSource.matchAll(/(?:titleKey|labelKey|tooltipKey):\s*['"](nav\.[^'"]+)['"]/g),
+    ].map((match) => match[1])
+    const uniqueKeys = [...new Set(keyMatches)]
+
+    expect(uniqueKeys.length).toBeGreaterThan(0)
+
+    const missingInEn: string[] = []
+    const missingInAr: string[] = []
+
+    for (const key of uniqueKeys) {
+      if (!i18n.exists(key, { lng: 'en' }) || i18n.t(key, { lng: 'en' }) === key) {
+        missingInEn.push(key)
+      }
+      if (!i18n.exists(key, { lng: 'ar' }) || i18n.t(key, { lng: 'ar' }) === key) {
+        missingInAr.push(key)
+      }
+    }
+
+    expect(missingInEn).toEqual([])
+    expect(missingInAr).toEqual([])
   })
 })
 

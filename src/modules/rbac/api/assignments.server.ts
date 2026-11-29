@@ -7,6 +7,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { prisma } from '@/lib/db/prisma'
+import { ACTIVE_NON_DELETED_WAREHOUSE_WHERE } from '@/modules/warehouse/utils/warehouse-filters'
 import { logSecurityEvent } from '../services/audit.server'
 import { authorizeOperation } from '../services/operation-authorizer.server'
 import {
@@ -247,6 +248,7 @@ export const getScopeTargetsServerFn = createServerFn({ method: 'GET' })
         orderBy: { name: 'asc' },
       }),
       prisma.warehouse.findMany({
+        where: { ...ACTIVE_NON_DELETED_WAREHOUSE_WHERE },
         select: { id: true, name: true, branchId: true },
         orderBy: { name: 'asc' },
       }),

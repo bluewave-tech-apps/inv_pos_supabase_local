@@ -41,7 +41,9 @@ function WarehouseStatusesPage() {
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const result = await listWarehouseStatusesServerFn();
+      const result = await listWarehouseStatusesServerFn({
+        data: { includeSystemDeleted: true },
+      });
       setData(result);
     } catch (err: any) {
       console.error(err);
@@ -97,6 +99,16 @@ function WarehouseStatusesPage() {
       header: t("lookups.pages.warehouseStatuses.colName", "Status Label"),
       accessorKey: "name",
       sortable: true,
+      cell: (item) => (
+        <div className="flex items-center gap-2">
+          <span>{item.name}</span>
+          {item.code === "DELETED" && (
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+              {t("common.systemReserved", "SYSTEM")}
+            </span>
+          )}
+        </div>
+      ),
     },
     {
       header: t(

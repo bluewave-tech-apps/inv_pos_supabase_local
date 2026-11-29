@@ -20,7 +20,9 @@ describe('Central Warehouse Authorization & Cross-Branch Approval Governance (Us
     const currency = await prisma.currency.findUniqueOrThrow({ where: { code: 'EGP' } })
     const branchType = await prisma.branchType.findFirstOrThrow()
     const warehouseType = await prisma.warehouseType.findFirstOrThrow()
-    const warehouseStatus = await prisma.warehouseStatus.findFirstOrThrow()
+    const warehouseStatus = await prisma.warehouseStatus.findFirstOrThrow({
+      where: { code: 'ACTIVE' },
+    })
 
     // 1. Company
     const company = await prisma.company.upsert({
@@ -64,18 +66,24 @@ describe('Central Warehouse Authorization & Cross-Branch Approval Governance (Us
     regionalBranchId = reg.id
 
     // 3. Central Warehouse under HQ
-    const centralWh = await prisma.warehouse.upsert({
-      where: { branchId_warehouseCode: { branchId: hqBranchId, warehouseCode: 'WH-CENTRAL-01' } },
-      update: { isCentral: true },
-      create: {
-        branchId: hqBranchId,
-        warehouseCode: 'WH-CENTRAL-01',
-        name: 'Central Mega Distribution Center',
-        warehouseTypeId: warehouseType.id,
-        warehouseStatusId: warehouseStatus.id,
-        isCentral: true,
-      },
+    const existingCentralWh = await prisma.warehouse.findFirst({
+      where: { branchId: hqBranchId, warehouseCode: 'WH-CENTRAL-01', deletedAt: null },
     })
+    const centralWh = existingCentralWh
+      ? await prisma.warehouse.update({
+          where: { id: existingCentralWh.id },
+          data: { isCentral: true, warehouseStatusId: warehouseStatus.id },
+        })
+      : await prisma.warehouse.create({
+          data: {
+            branchId: hqBranchId,
+            warehouseCode: 'WH-CENTRAL-01',
+            name: 'Central Mega Distribution Center',
+            warehouseTypeId: warehouseType.id,
+            warehouseStatusId: warehouseStatus.id,
+            isCentral: true,
+          },
+        })
     centralWarehouseId = centralWh.id
 
     // 4. Employees: Requester (Store Manager / Requester) & Reviewer (Logistics Director)

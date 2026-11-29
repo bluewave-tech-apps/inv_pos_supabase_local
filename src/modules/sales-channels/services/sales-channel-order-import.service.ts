@@ -171,6 +171,7 @@ export class SalesChannelOrderImportService {
       const defaultWh = await prisma.warehouse.findFirst({
         where: {
           branch: { companyId, isActive: true },
+          deletedAt: null,
           warehouseStatus: { code: 'ACTIVE' },
           warehouseCode: { not: 'WH-TRANSIT-VIRTUAL' },
           transitWarehouseSettings: { none: {} },

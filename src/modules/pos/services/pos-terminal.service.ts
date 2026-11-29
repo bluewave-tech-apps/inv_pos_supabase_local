@@ -6,6 +6,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Prisma } from '@/generated/prisma/client'
 import { prisma } from '@/lib/db/prisma'
+import { ACTIVE_NON_DELETED_WAREHOUSE_WHERE } from '@/modules/warehouse/utils/warehouse-filters'
 import { CreatePosTerminalSchema, type CreatePosTerminalInput } from '../schemas/pos.schema'
 import {
   CreatePosTerminalInputSchema,
@@ -994,7 +995,7 @@ export class PosTerminalService {
           orderBy: { name: 'asc' },
         }),
         prisma.warehouse.findMany({
-          where: { branch: { companyId } },
+          where: { branch: { companyId }, ...ACTIVE_NON_DELETED_WAREHOUSE_WHERE },
           include: { branch: { select: { id: true, name: true } } },
           orderBy: { name: 'asc' },
         }),
@@ -1144,6 +1145,7 @@ export class PosTerminalService {
       where: {
         id: warehouseId,
         branch: { companyId },
+        ...ACTIVE_NON_DELETED_WAREHOUSE_WHERE,
       },
       select: { id: true, branchId: true },
     })

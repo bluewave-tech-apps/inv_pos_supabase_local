@@ -1,143 +1,104 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { Eye, Edit2, Trash2, Loader2 } from "lucide-react";
 import { LookupPageHeader } from "@/components/lookups/LookupPageHeader";
 import {
   LookupDataTable,
   type ColumnDef,
 } from "@/components/lookups/LookupDataTable";
-import { LookupFormDialog } from "@/components/lookups/LookupFormDialog";
-import { Input } from "@/components/ui/input";
-import {
-  listWarehousesServerFn,
-  listWarehouseTypesServerFn,
-  listWarehouseStatusesServerFn,
-  createWarehouseServerFn,
-  updateWarehouseStatusServerFn,
-} from "@/modules/warehouse/api/warehouse.server";
+import { Button } from "@/components/ui/button";
 import { listBranchesServerFn } from "@/modules/organization/api/organization.server";
+import { useAuthorization } from "@/modules/rbac/hooks/useAuthorization";
+import { AccessDeniedNotice } from "@/modules/rbac/components/PermissionGate";
+import {
+  useWarehouses,
+  useWarehouseTypes,
+  useWarehouseStatuses,
+} from "@/modules/warehouse/queries/useWarehouses";
+import type { WarehouseListItemDTO } from "@/modules/warehouse/types/warehouse.types";
+import { WarehouseDetailsDialog } from "@/modules/warehouse/components/WarehouseDetailsDialog";
+import { WarehouseFormDialog } from "@/modules/warehouse/components/WarehouseFormDialog";
+import { WarehouseDeleteDialog } from "@/modules/warehouse/components/WarehouseDeleteDialog";
 
 export const Route = createFileRoute("/lookups/warehouse/warehouses")({
   component: WarehousesPage,
 });
 
-interface WarehouseRecord {
-  id: string;
-  branchId: string;
-  branchName: string;
-  warehouseCode: string;
-  name: string;
-  description?: string | null;
-  warehouseTypeId: number;
-  warehouseTypeName: string;
-  warehouseStatusId: number;
-  warehouseStatusName: string;
-  isOperational: boolean;
-  allowNegativeStock: boolean;
-  createdAt?: string;
-}
-
 function WarehousesPage() {
   const { t } = useTranslation();
-  const [data, setData] = useState<WarehouseRecord[]>([]);
-  const [branches, setBranches] = useState<any[]>([]);
-  const [types, setTypes] = useState<any[]>([]);
-  const [statuses, setStatuses] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
+  const { hasPermission, isLoading: authLoading } = useAuthorization();
 
-  const [formData, setFormData] = useState({
-    branchId: "",
-    warehouseCode: "",
-    name: "",
-    warehouseTypeId: 1,
-    warehouseStatusId: 1,
-    description: "",
-    allowNegativeStock: false,
+  const canView = hasPermission("warehouses.warehouse.view");
+  const canCreate = hasPermission("warehouses.warehouse.create");
+  const canUpdate = hasPermission("warehouses.warehouse.update");
+  const canDelete = hasPermission("warehouses.warehouse.delete");
+
+  const [viewingWarehouseId, setViewingWarehouseId] = useState<string | null>(
+    null,
+  );
+  const [isViewOpen, setIsViewOpen] = useState(false);
+
+  const [formMode, setFormMode] = useState<"create" | "edit">("create");
+  const [editingWarehouse, setEditingWarehouse] =
+    useState<WarehouseListItemDTO | null>(null);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+
+  const [deletingWarehouse, setDeletingWarehouse] =
+    useState<WarehouseListItemDTO | null>(null);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+
+  const { data = [], isLoading } = useWarehouses(canView);
+  const { data: types = [] } = useWarehouseTypes(canView);
+  const { data: statuses = [] } = useWarehouseStatuses(canView);
+  const { data: branches = [] } = useQuery({
+    queryKey: ["warehouses", "branches"],
+    queryFn: () => listBranchesServerFn({}),
+    enabled: canView,
   });
 
-  const loadData = async () => {
-    setIsLoading(true);
-    try {
-      const [whList, branchList, typeList, statusList] = await Promise.all([
-        listWarehousesServerFn({}),
-        listBranchesServerFn({}),
-        listWarehouseTypesServerFn({ data: true }),
-        listWarehouseStatusesServerFn(),
-      ]);
+  if (authLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[50vh] text-slate-500">
+        <Loader2 className="h-7 w-7 animate-spin text-amber-500 mb-2" />
+        <p className="text-xs font-medium">
+          {t("common.loading", "Checking access authorization...")}
+        </p>
+      </div>
+    );
+  }
 
-      setData(whList);
-      setBranches(branchList);
-      setTypes(typeList);
-      setStatuses(statusList);
-      if (branchList.length > 0 && !formData.branchId) {
-        setFormData((prev) => ({
-          ...prev,
-          branchId: branchList[0].id,
-          warehouseTypeId: typeList[0]?.id ?? 1,
-          warehouseStatusId: statusList[0]?.id ?? 1,
-        }));
-      }
-    } catch (err: any) {
-      console.error(err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
-  }, []);
+  if (!canView) {
+    return <AccessDeniedNotice screenKey="warehouses.facilities" />;
+  }
 
   const handleOpenCreate = () => {
-    setFormData({
-      branchId: branches[0]?.id ? String(branches[0].id) : "",
-      warehouseCode: "",
-      name: "",
-      warehouseTypeId: types[0]?.id ?? 1,
-      warehouseStatusId: statuses[0]?.id ?? 1,
-      description: "",
-      allowNegativeStock: false,
-    });
-    setFormError(null);
-    setIsDialogOpen(true);
+    if (!canCreate) return;
+    setFormMode("create");
+    setEditingWarehouse(null);
+    setIsFormOpen(true);
   };
 
-  const handleSubmit = async () => {
-    setIsSubmitting(true);
-    setFormError(null);
-    try {
-      await createWarehouseServerFn({
-        data: {
-          branchId: formData.branchId,
-          warehouseCode: formData.warehouseCode.trim().toUpperCase(),
-          name: formData.name.trim(),
-          warehouseTypeId: Number(formData.warehouseTypeId),
-          warehouseStatusId: Number(formData.warehouseStatusId),
-          description: formData.description
-            ? formData.description.trim()
-            : null,
-          allowNegativeStock: formData.allowNegativeStock,
-        },
-      });
-      setIsDialogOpen(false);
-      loadData();
-    } catch (err: any) {
-      setFormError(
-        err?.message ||
-          t(
-            "lookups.pages.warehouses.errorCreate",
-            "Failed to create warehouse",
-          ),
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
+  const handleOpenView = (item: WarehouseListItemDTO) => {
+    setViewingWarehouseId(item.id);
+    setIsViewOpen(true);
   };
 
-  const columns: ColumnDef<WarehouseRecord>[] = [
+  const handleOpenEdit = (item: WarehouseListItemDTO) => {
+    if (!canUpdate) return;
+    setFormMode("edit");
+    setEditingWarehouse(item);
+    setIsFormOpen(true);
+  };
+
+  const handleOpenDelete = (item: WarehouseListItemDTO) => {
+    if (!canDelete) return;
+    setDeletingWarehouse(item);
+    setIsDeleteOpen(true);
+  };
+
+  const columns: ColumnDef<WarehouseListItemDTO>[] = [
     {
       header: t("lookups.pages.warehouses.colCode", "Code"),
       accessorKey: "warehouseCode",
@@ -165,11 +126,32 @@ function WarehousesPage() {
       ),
     },
     {
+      header: t("lookups.pages.warehouses.colCentral", "Central Facility"),
+      accessorKey: "isCentral",
+      sortable: true,
+      cell: (item) =>
+        item.isCentral ? (
+          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30">
+            {t("lookups.pages.warehouses.centralBadge", "CENTRAL HUB")}
+          </span>
+        ) : (
+          <span className="text-[11px] text-slate-400">
+            {t("lookups.pages.warehouses.branchFacility", "Branch")}
+          </span>
+        ),
+    },
+    {
       header: t("lookups.pages.warehouses.colStatus", "Status"),
       accessorKey: "warehouseStatusName",
       sortable: true,
       cell: (item) => (
-        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+        <span
+          className={
+            item.isOperational
+              ? "inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"
+              : "inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+          }
+        >
           {item.warehouseStatusName}
         </span>
       ),
@@ -205,8 +187,12 @@ function WarehousesPage() {
           { label: t("lookups.categories.warehouse", "Warehouse") },
           { label: t("lookups.pages.warehouses.title", "Warehouses") },
         ]}
-        actionLabel={t("lookups.pages.warehouses.actionLabel", "New Warehouse")}
-        onAction={handleOpenCreate}
+        actionLabel={
+          canCreate
+            ? t("lookups.pages.warehouses.actionLabel", "New Warehouse")
+            : undefined
+        }
+        onAction={canCreate ? handleOpenCreate : undefined}
       />
 
       <LookupDataTable
@@ -222,192 +208,89 @@ function WarehousesPage() {
           "name",
           "branchName",
           "warehouseTypeName",
+          "warehouseStatusName",
         ]}
-        onCreateNew={handleOpenCreate}
+        onCreateNew={canCreate ? handleOpenCreate : undefined}
         createButtonLabel={t(
           "lookups.pages.warehouses.createButton",
           "Add Warehouse",
         )}
+        renderRowActions={(item) => (
+          <>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => handleOpenView(item)}
+              title={t(
+                "lookups.pages.warehouses.viewDetails",
+                "View Warehouse Details",
+              )}
+              className="h-7 w-7 text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              <Eye className="h-3.5 w-3.5" />
+            </Button>
+
+            {canUpdate && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => handleOpenEdit(item)}
+                title={t("lookups.pages.warehouses.editAction", "Edit Warehouse")}
+                className="h-7 w-7 text-slate-500 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <Edit2 className="h-3.5 w-3.5" />
+              </Button>
+            )}
+
+            {canDelete && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => handleOpenDelete(item)}
+                title={t(
+                  "lookups.pages.warehouses.deleteAction",
+                  "Delete Warehouse",
+                )}
+                className="h-7 w-7 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            )}
+          </>
+        )}
       />
 
-      <LookupFormDialog
-        open={isDialogOpen}
-        onOpenChange={setIsDialogOpen}
-        title={t("lookups.pages.warehouses.dialogTitle", "Create Warehouse")}
-        description={t(
-          "lookups.pages.warehouses.dialogDesc",
-          "Establish a physical facility belonging strictly to an enterprise branch.",
-        )}
-        onSubmit={handleSubmit}
-        isSubmitting={isSubmitting}
-        submitLabel={t(
-          "lookups.pages.warehouses.submitLabel",
-          "Create Warehouse",
-        )}
-        maxWidth="lg"
-      >
-        {formError && (
-          <div className="p-2.5 text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/30 rounded border border-rose-200 dark:border-rose-900">
-            {formError}
-          </div>
-        )}
+      <WarehouseDetailsDialog
+        isOpen={isViewOpen}
+        onClose={() => setIsViewOpen(false)}
+        warehouseId={viewingWarehouseId}
+        canUpdate={canUpdate}
+        canDelete={canDelete}
+        onOpenEdit={(wh) => handleOpenEdit(wh)}
+        onOpenDelete={(wh) => handleOpenDelete(wh)}
+      />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              {t(
-                "lookups.pages.warehouses.operatingBranch",
-                "Operating Branch",
-              )}{" "}
-              <span className="text-rose-500">*</span>
-            </label>
-            <select
-              value={formData.branchId}
-              onChange={(e) =>
-                setFormData({ ...formData, branchId: e.target.value })
-              }
-              className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
-            >
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name} ({b.branchCode})
-                </option>
-              ))}
-            </select>
-          </div>
+      <WarehouseFormDialog
+        open={isFormOpen}
+        onOpenChange={setIsFormOpen}
+        mode={formMode}
+        warehouse={editingWarehouse}
+        branches={branches.map((b: any) => ({
+          id: String(b.id),
+          branchCode: String(b.branchCode ?? ""),
+          name: String(b.name ?? ""),
+        }))}
+        types={types}
+        statuses={statuses}
+      />
 
-          <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              {t("lookups.pages.warehouses.warehouseCode", "Warehouse Code")}{" "}
-              <span className="text-rose-500">*</span>
-            </label>
-            <Input
-              type="text"
-              placeholder={t(
-                "lookups.pages.warehouses.placeholderCode",
-                "e.g. WH-EAST-01",
-              )}
-              value={formData.warehouseCode}
-              onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  warehouseCode: e.target.value.toUpperCase(),
-                })
-              }
-              required
-              className="font-mono text-xs uppercase"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              {t("lookups.pages.warehouses.warehouseName", "Warehouse Name")}{" "}
-              <span className="text-rose-500">*</span>
-            </label>
-            <Input
-              type="text"
-              placeholder={t(
-                "lookups.pages.warehouses.placeholderName",
-                "e.g. Eastern Region Automated Hub",
-              )}
-              value={formData.name}
-              onChange={(e) =>
-                setFormData({ ...formData, name: e.target.value })
-              }
-              required
-              className="text-xs"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              {t("lookups.pages.warehouses.warehouseType", "Warehouse Type")}{" "}
-              <span className="text-rose-500">*</span>
-            </label>
-            <select
-              value={formData.warehouseTypeId}
-              onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  warehouseTypeId: Number(e.target.value),
-                })
-              }
-              className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
-            >
-              {types.map((tItem) => (
-                <option key={tItem.id} value={tItem.id}>
-                  {tItem.name} ({tItem.code})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              {t(
-                "lookups.pages.warehouses.initialStatus",
-                "Initial Operational Status",
-              )}{" "}
-              <span className="text-rose-500">*</span>
-            </label>
-            <select
-              value={formData.warehouseStatusId}
-              onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  warehouseStatusId: Number(e.target.value),
-                })
-              }
-              className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
-            >
-              {statuses.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.code})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              {t("common.description", "Description")}
-            </label>
-            <Input
-              type="text"
-              placeholder={t(
-                "lookups.pages.warehouses.placeholderDesc",
-                "Facility address notes, total capacity, square footage...",
-              )}
-              value={formData.description}
-              onChange={(e) =>
-                setFormData({ ...formData, description: e.target.value })
-              }
-              className="text-xs"
-            />
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-          <input
-            type="checkbox"
-            id="wh-neg-stock"
-            checked={formData.allowNegativeStock}
-            onChange={(e) =>
-              setFormData({ ...formData, allowNegativeStock: e.target.checked })
-            }
-            className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
-          />
-          <label
-            htmlFor="wh-neg-stock"
-            className="text-xs text-slate-700 dark:text-slate-300"
-          >
-            {t(
-              "lookups.pages.warehouses.allowNegativeDesc",
-              "Allow negative inventory balance (Disable strict on-hand stock validation)",
-            )}
-          </label>
-        </div>
-      </LookupFormDialog>
+      <WarehouseDeleteDialog
+        open={isDeleteOpen}
+        onOpenChange={setIsDeleteOpen}
+        warehouse={deletingWarehouse}
+        canUpdate={canUpdate}
+        onOpenEdit={(wh) => handleOpenEdit(wh)}
+      />
     </div>
   );
 }

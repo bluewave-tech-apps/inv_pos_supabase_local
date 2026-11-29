@@ -1,11 +1,59 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-const mockPoolEnd = vi.fn().mockResolvedValue(undefined)
-const mockPoolOn = vi.fn()
-const mockDisconnect = vi.fn().mockResolvedValue(undefined)
+const {
+  mockPoolEnd,
+  mockPoolOn,
+  mockDisconnect,
+  poolCtorCalls,
+  clientCtorCalls,
+  MockPrismaClientV1,
+  MockPrismaClientV2,
+  mockPrismaState,
+} = vi.hoisted(() => {
+  const mockPoolEnd = vi.fn().mockResolvedValue(undefined)
+  const mockPoolOn = vi.fn()
+  const mockDisconnect = vi.fn().mockResolvedValue(undefined)
+  const poolCtorCalls: Array<{ connectionString?: string }> = []
+  const clientCtorCalls: string[] = []
 
-const poolCtorCalls: Array<{ connectionString?: string }> = []
-const clientCtorCalls: number[] = []
+  class MockPrismaClientV1 {
+    $disconnect = mockDisconnect
+    constructor(_opts: unknown) {
+      clientCtorCalls.push('v1')
+    }
+  }
+
+  class MockPrismaClientV2 {
+    $disconnect = mockDisconnect
+    constructor(_opts: unknown) {
+      clientCtorCalls.push('v2')
+    }
+  }
+
+  const mockPrismaState: {
+    PrismaClient: typeof MockPrismaClientV1 | typeof MockPrismaClientV2
+    Prisma: Record<string, unknown>
+    $Enums: Record<string, unknown>
+  } = {
+    PrismaClient: MockPrismaClientV1,
+    Prisma: {
+      ModelName: { Warehouse: 'Warehouse' },
+      WarehouseScalarFieldEnum: { id: 'id', warehouseCode: 'warehouseCode' },
+    },
+    $Enums: {},
+  }
+
+  return {
+    mockPoolEnd,
+    mockPoolOn,
+    mockDisconnect,
+    poolCtorCalls,
+    clientCtorCalls,
+    MockPrismaClientV1,
+    MockPrismaClientV2,
+    mockPrismaState,
+  }
+})
 
 vi.mock('pg', () => {
   class MockPool {
@@ -28,23 +76,26 @@ vi.mock('@prisma/adapter-pg', () => {
   return { PrismaPg: MockPrismaPg }
 })
 
-vi.mock('../../generated/prisma/client.ts', () => {
-  class MockPrismaClient {
-    $disconnect = mockDisconnect
-    constructor(_opts: unknown) {
-      clientCtorCalls.push(1)
-    }
-  }
-  return { PrismaClient: MockPrismaClient }
-})
+vi.mock('../../generated/prisma/client.ts', () => ({
+  get PrismaClient() {
+    return mockPrismaState.PrismaClient
+  },
+  get Prisma() {
+    return mockPrismaState.Prisma
+  },
+  get $Enums() {
+    return mockPrismaState.$Enums
+  },
+}))
 
-describe('Prisma singleton connectionString invalidation', () => {
+describe('Prisma singleton connectionString & schema invalidation', () => {
   const originalDbUrl = process.env.DATABASE_URL
   const originalDirectUrl = process.env.DIRECT_URL
   const globalForPrisma = globalThis as unknown as {
     prisma?: unknown
     pgPool?: unknown
     pgConnectionString?: string
+    prismaSchemaFingerprint?: string
   }
 
   beforeEach(() => {
@@ -55,6 +106,13 @@ describe('Prisma singleton connectionString invalidation', () => {
     globalForPrisma.prisma = undefined
     globalForPrisma.pgPool = undefined
     globalForPrisma.pgConnectionString = undefined
+    globalForPrisma.prismaSchemaFingerprint = undefined
+    mockPrismaState.PrismaClient = MockPrismaClientV1
+    mockPrismaState.Prisma = {
+      ModelName: { Warehouse: 'Warehouse' },
+      WarehouseScalarFieldEnum: { id: 'id', warehouseCode: 'warehouseCode' },
+    }
+    mockPrismaState.$Enums = {}
   })
 
   afterEach(() => {
@@ -79,7 +137,7 @@ describe('Prisma singleton connectionString invalidation', () => {
     )
   })
 
-  it('reuses cached pool & client when connectionString is unchanged, and recreates when it changes', async () => {
+  it('reuses cached pool & client when connectionString and schema are unchanged, and recreates when connectionString changes', async () => {
     process.env.DATABASE_URL = 'postgresql://postgres:pw@localhost:5433/inventory'
 
     const mod1 = await import('@/lib/db/prisma')
@@ -101,6 +159,51 @@ describe('Prisma singleton connectionString invalidation', () => {
     expect(mod3.pgPool).not.toBe(mod1.pgPool)
     expect(poolCtorCalls).toHaveLength(2)
     expect(poolCtorCalls[1]?.connectionString).toContain('localhost:5434')
+    expect(mockDisconnect).toHaveBeenCalledTimes(1)
+    expect(mockPoolEnd).toHaveBeenCalledTimes(1)
+  })
+
+  it('invalidates and recreates client when generated Prisma schema fields change', async () => {
+    process.env.DATABASE_URL = 'postgresql://postgres:pw@localhost:5433/inventory'
+
+    const mod1 = await import('@/lib/db/prisma')
+    expect(clientCtorCalls).toEqual(['v1'])
+
+    // Simulate `prisma generate` adding `deletedAt` to WarehouseScalarFieldEnum
+    mockPrismaState.Prisma = {
+      ModelName: { Warehouse: 'Warehouse' },
+      WarehouseScalarFieldEnum: {
+        id: 'id',
+        warehouseCode: 'warehouseCode',
+        deletedAt: 'deletedAt',
+      },
+    }
+
+    vi.resetModules()
+    const mod2 = await import('@/lib/db/prisma')
+
+    expect(mod2.prisma).not.toBe(mod1.prisma)
+    expect(mod2.pgPool).not.toBe(mod1.pgPool)
+    expect(clientCtorCalls).toEqual(['v1', 'v1'])
+    expect(mockDisconnect).toHaveBeenCalledTimes(1)
+    expect(mockPoolEnd).toHaveBeenCalledTimes(1)
+  })
+
+  it('invalidates and recreates client when PrismaClient constructor changes', async () => {
+    process.env.DATABASE_URL = 'postgresql://postgres:pw@localhost:5433/inventory'
+
+    const mod1 = await import('@/lib/db/prisma')
+    expect(mod1.prisma).toBeInstanceOf(MockPrismaClientV1)
+
+    // Simulate `prisma generate` producing a new PrismaClient class with identical scalar fields
+    mockPrismaState.PrismaClient = MockPrismaClientV2
+
+    vi.resetModules()
+    const mod2 = await import('@/lib/db/prisma')
+
+    expect(mod2.prisma).not.toBe(mod1.prisma)
+    expect(mod2.prisma).toBeInstanceOf(MockPrismaClientV2)
+    expect(clientCtorCalls).toEqual(['v1', 'v2'])
     expect(mockDisconnect).toHaveBeenCalledTimes(1)
     expect(mockPoolEnd).toHaveBeenCalledTimes(1)
   })

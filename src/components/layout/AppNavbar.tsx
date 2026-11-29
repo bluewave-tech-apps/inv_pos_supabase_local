@@ -226,6 +226,39 @@ export function AppNavbar({
     if (currentPath.startsWith("/settings/security"))
       return t("nav.sectionSecurity");
 
+    if (currentPath.startsWith("/fulfillment/allocation"))
+      return `${t("nav.sectionFulfillment")} • ${t("nav.fulfillmentAllocation")}`;
+    if (currentPath.startsWith("/fulfillment/awaiting-fulfillment"))
+      return `${t("nav.sectionFulfillment")} • ${t("nav.fulfillmentAllocation")}`;
+    if (currentPath.startsWith("/fulfillment/picking"))
+      return `${t("nav.sectionFulfillment")} • ${t("nav.fulfillmentPicking")}`;
+    if (currentPath.startsWith("/fulfillment/packing"))
+      return `${t("nav.sectionFulfillment")} • ${t("nav.fulfillmentPacking")}`;
+    if (currentPath.startsWith("/fulfillment/shipments"))
+      return `${t("nav.sectionFulfillment")} • ${t("nav.fulfillmentShipments")}`;
+    if (currentPath.startsWith("/fulfillment/dispatch"))
+      return `${t("nav.sectionFulfillment")} • ${t("nav.fulfillmentDispatch")}`;
+    if (currentPath.startsWith("/fulfillment/pickup"))
+      return `${t("nav.sectionFulfillment")} • ${t("nav.fulfillmentPickup")}`;
+    if (currentPath.startsWith("/fulfillment/tracking"))
+      return `${t("nav.sectionFulfillment")} • ${t("nav.fulfillmentTracking")}`;
+    if (currentPath.startsWith("/fulfillment/review"))
+      return `${t("nav.sectionFulfillment")} • ${t("nav.fulfillmentReview")}`;
+    if (currentPath.startsWith("/fulfillment/exceptions"))
+      return `${t("nav.sectionFulfillment")} • ${t("nav.fulfillmentExceptions")}`;
+    if (currentPath.startsWith("/fulfillment/orders"))
+      return `${t("nav.sectionFulfillment")} • ${t("nav.fulfillmentOrders")}`;
+    if (currentPath.startsWith("/fulfillment/quality"))
+      return `${t("nav.sectionFulfillment")} • ${t("nav.fulfillmentQuality")}`;
+    if (currentPath.startsWith("/fulfillment/fleetbase"))
+      return `${t("nav.sectionFulfillment")} • ${t("nav.fulfillmentFleetbase")}`;
+    if (currentPath.startsWith("/fulfillment/reports"))
+      return `${t("nav.sectionFulfillment")} • ${t("nav.fulfillmentReports")}`;
+    if (currentPath.startsWith("/fulfillment/settings"))
+      return `${t("nav.sectionFulfillment")} • ${t("nav.fulfillmentSettings")}`;
+    if (currentPath.startsWith("/fulfillment"))
+      return `${t("nav.sectionFulfillment")} • ${t("nav.fulfillmentDashboard")}`;
+
     if (currentPath.startsWith("/admin")) return t("nav.admin");
     if (currentPath.startsWith("/lookups/geography"))
       return `${t("nav.lookupsHub")} • ${t("nav.lookupsGeography")}`;

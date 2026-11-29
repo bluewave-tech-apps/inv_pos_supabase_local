@@ -16,6 +16,8 @@ import enEmployees from '@/locales/en/employees.json'
 import arEmployees from '@/locales/ar/employees.json'
 import enFinance from '@/locales/en/finance.json'
 import arFinance from '@/locales/ar/finance.json'
+import enFulfillment from '@/locales/en/fulfillment.json'
+import arFulfillment from '@/locales/ar/fulfillment.json'
 import enInventory from '@/locales/en/inventory.json'
 import arInventory from '@/locales/ar/inventory.json'
 import enOrganization from '@/locales/en/organization.json'
@@ -71,6 +73,7 @@ const resources = {
       documents: enDocuments,
       employees: { ...(enTranslations.employees || {}), ...enEmployees },
       finance: enFinance,
+      fulfillment: enFulfillment,
       inventory: { ...(enTranslations.inventory || {}), ...enInventory },
       organization: enOrganization,
       payments: enPayments,
@@ -99,6 +102,7 @@ const resources = {
     documents: enDocuments,
     employees: enEmployees,
     finance: enFinance,
+    fulfillment: enFulfillment,
     inventory: enInventory,
     organization: enOrganization,
     payments: enPayments,
@@ -135,6 +139,7 @@ const resources = {
       documents: arDocuments,
       employees: { ...(arTranslations.employees || {}), ...arEmployees },
       finance: arFinance,
+      fulfillment: arFulfillment,
       inventory: { ...(arTranslations.inventory || {}), ...arInventory },
       organization: arOrganization,
       payments: arPayments,
@@ -163,6 +168,7 @@ const resources = {
     documents: arDocuments,
     employees: arEmployees,
     finance: arFinance,
+    fulfillment: arFulfillment,
     inventory: arInventory,
     organization: arOrganization,
     payments: arPayments,

@@ -8,6 +8,7 @@
 import Decimal from 'decimal.js'
 import { Prisma } from '@/generated/prisma/client'
 import { prisma } from '@/lib/db/prisma'
+import { ACTIVE_NON_DELETED_WAREHOUSE_WHERE } from '@/modules/warehouse/utils/warehouse-filters'
 import { toDecimal } from '@/lib/math/decimal'
 import {
   ChannelAvailabilityQueryContractSchema,
@@ -245,7 +246,7 @@ export class SalesChannelInventoryService {
         select: { id: true, code: true },
       }),
       prisma.warehouse.findFirst({
-        where: { id: warehouseId, branch: { companyId } },
+        where: { id: warehouseId, branch: { companyId }, ...ACTIVE_NON_DELETED_WAREHOUSE_WHERE },
         select: { id: true, warehouseCode: true },
       }),
       prisma.productVariant.findFirst({

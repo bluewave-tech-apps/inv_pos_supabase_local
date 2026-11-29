@@ -16,7 +16,9 @@ describe('Assignment Audit History & Operational Visibility (User Story 6)', () 
     const currency = await prisma.currency.findUniqueOrThrow({ where: { code: 'EGP' } })
     const branchType = await prisma.branchType.findFirstOrThrow()
     const warehouseType = await prisma.warehouseType.findFirstOrThrow()
-    const warehouseStatus = await prisma.warehouseStatus.findFirstOrThrow()
+    const warehouseStatus = await prisma.warehouseStatus.findFirstOrThrow({
+      where: { code: 'ACTIVE' },
+    })
 
     // 1. Company & Branch
     const company = await prisma.company.upsert({
@@ -46,18 +48,24 @@ describe('Assignment Audit History & Operational Visibility (User Story 6)', () 
     branchId = branch.id
 
     // 2. Warehouse
-    const wh = await prisma.warehouse.upsert({
-      where: { branchId_warehouseCode: { branchId, warehouseCode: 'WH-AUDIT-01' } },
-      update: { isCentral: false },
-      create: {
-        branchId,
-        warehouseCode: 'WH-AUDIT-01',
-        name: 'Audit Target Warehouse',
-        warehouseTypeId: warehouseType.id,
-        warehouseStatusId: warehouseStatus.id,
-        isCentral: false,
-      },
+    const existingWh = await prisma.warehouse.findFirst({
+      where: { branchId, warehouseCode: 'WH-AUDIT-01', deletedAt: null },
     })
+    const wh = existingWh
+      ? await prisma.warehouse.update({
+          where: { id: existingWh.id },
+          data: { isCentral: false, warehouseStatusId: warehouseStatus.id },
+        })
+      : await prisma.warehouse.create({
+          data: {
+            branchId,
+            warehouseCode: 'WH-AUDIT-01',
+            name: 'Audit Target Warehouse',
+            warehouseTypeId: warehouseType.id,
+            warehouseStatusId: warehouseStatus.id,
+            isCentral: false,
+          },
+        })
     warehouseId = wh.id
 
     // 3. Employee

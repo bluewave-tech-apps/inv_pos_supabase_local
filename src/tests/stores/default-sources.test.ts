@@ -17,7 +17,9 @@ describe('Default Operational Source Governance (User Story 3)', () => {
     const currency = await prisma.currency.findUniqueOrThrow({ where: { code: 'EGP' } })
     const branchType = await prisma.branchType.findFirstOrThrow()
     const warehouseType = await prisma.warehouseType.findFirstOrThrow()
-    const warehouseStatus = await prisma.warehouseStatus.findFirstOrThrow()
+    const warehouseStatus = await prisma.warehouseStatus.findFirstOrThrow({
+      where: { code: 'ACTIVE' },
+    })
 
     // 1. Base Setup
     const company = await prisma.company.upsert({
@@ -60,43 +62,61 @@ describe('Default Operational Source Governance (User Story 3)', () => {
     actorEmployeeId = employee.id
 
     // 2. Warehouses
-    const wh1 = await prisma.warehouse.upsert({
-      where: { branchId_warehouseCode: { branchId, warehouseCode: 'WH-DEF-01' } },
-      update: {},
-      create: {
-        branchId,
-        warehouseCode: 'WH-DEF-01',
-        name: 'Warehouse One',
-        warehouseTypeId: warehouseType.id,
-        warehouseStatusId: warehouseStatus.id,
-      },
+    const existingWh1 = await prisma.warehouse.findFirst({
+      where: { branchId, warehouseCode: 'WH-DEF-01', deletedAt: null },
     })
+    const wh1 = existingWh1
+      ? await prisma.warehouse.update({
+          where: { id: existingWh1.id },
+          data: { warehouseStatusId: warehouseStatus.id },
+        })
+      : await prisma.warehouse.create({
+          data: {
+            branchId,
+            warehouseCode: 'WH-DEF-01',
+            name: 'Warehouse One',
+            warehouseTypeId: warehouseType.id,
+            warehouseStatusId: warehouseStatus.id,
+          },
+        })
     wh1Id = wh1.id
 
-    const wh2 = await prisma.warehouse.upsert({
-      where: { branchId_warehouseCode: { branchId, warehouseCode: 'WH-DEF-02' } },
-      update: {},
-      create: {
-        branchId,
-        warehouseCode: 'WH-DEF-02',
-        name: 'Warehouse Two',
-        warehouseTypeId: warehouseType.id,
-        warehouseStatusId: warehouseStatus.id,
-      },
+    const existingWh2 = await prisma.warehouse.findFirst({
+      where: { branchId, warehouseCode: 'WH-DEF-02', deletedAt: null },
     })
+    const wh2 = existingWh2
+      ? await prisma.warehouse.update({
+          where: { id: existingWh2.id },
+          data: { warehouseStatusId: warehouseStatus.id },
+        })
+      : await prisma.warehouse.create({
+          data: {
+            branchId,
+            warehouseCode: 'WH-DEF-02',
+            name: 'Warehouse Two',
+            warehouseTypeId: warehouseType.id,
+            warehouseStatusId: warehouseStatus.id,
+          },
+        })
     wh2Id = wh2.id
 
-    const whNoSell = await prisma.warehouse.upsert({
-      where: { branchId_warehouseCode: { branchId, warehouseCode: 'WH-NOSELL-01' } },
-      update: {},
-      create: {
-        branchId,
-        warehouseCode: 'WH-NOSELL-01',
-        name: 'Warehouse Storage Only',
-        warehouseTypeId: warehouseType.id,
-        warehouseStatusId: warehouseStatus.id,
-      },
+    const existingWhNoSell = await prisma.warehouse.findFirst({
+      where: { branchId, warehouseCode: 'WH-NOSELL-01', deletedAt: null },
     })
+    const whNoSell = existingWhNoSell
+      ? await prisma.warehouse.update({
+          where: { id: existingWhNoSell.id },
+          data: { warehouseStatusId: warehouseStatus.id },
+        })
+      : await prisma.warehouse.create({
+          data: {
+            branchId,
+            warehouseCode: 'WH-NOSELL-01',
+            name: 'Warehouse Storage Only',
+            warehouseTypeId: warehouseType.id,
+            warehouseStatusId: warehouseStatus.id,
+          },
+        })
     whNoSellId = whNoSell.id
 
     // 3. Store

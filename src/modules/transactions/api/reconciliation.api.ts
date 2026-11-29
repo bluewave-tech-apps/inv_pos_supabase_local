@@ -6,6 +6,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { prisma } from '@/lib/db/prisma';
+import { ACTIVE_NON_DELETED_WAREHOUSE_WHERE } from '@/modules/warehouse/utils/warehouse-filters';
 import { getTenantContext } from '@/modules/products/api/tenant-context.server';
 import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server';
 import { reconciliationService } from '../services/reconciliation.service';
@@ -22,6 +23,7 @@ export const listReconciliationWarehousesServerFn = createServerFn({ method: 'GE
     const warehouses = await prisma.warehouse.findMany({
       where: {
         branch: { companyId: ctx.companyId, isActive: true },
+        ...ACTIVE_NON_DELETED_WAREHOUSE_WHERE,
       },
       select: {
         id: true,

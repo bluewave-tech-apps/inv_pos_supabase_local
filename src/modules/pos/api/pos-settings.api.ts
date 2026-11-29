@@ -5,6 +5,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { prisma } from '@/lib/db/prisma'
+import { ACTIVE_NON_DELETED_WAREHOUSE_WHERE } from '@/modules/warehouse/utils/warehouse-filters'
 import {
   BulkUpsertPosSettingsSchema,
   ConfigureTerminalPaymentMethodSchema,
@@ -35,7 +36,7 @@ export const getPosSettingsHierarchyOptionsServerFn = createServerFn({ method: '
         orderBy: { name: 'asc' },
       }),
       prisma.warehouse.findMany({
-        where: { branch: { companyId: ctx.companyId } },
+        where: { branch: { companyId: ctx.companyId }, ...ACTIVE_NON_DELETED_WAREHOUSE_WHERE },
         select: { id: true, warehouseCode: true, name: true, branchId: true },
         orderBy: { name: 'asc' },
       }),

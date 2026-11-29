@@ -183,7 +183,7 @@ describe('Fulfillment Allocation Precedence & Reservation Tests', () => {
 
       // Mock lock service to not block
       vi.spyOn(service['countLockService'], 'evaluateLock').mockResolvedValue({
-        isBlocked: false,
+        isLocked: false,
       } as any);
 
       // Mock stock reservation
@@ -231,7 +231,7 @@ describe('Fulfillment Allocation Precedence & Reservation Tests', () => {
       } as any);
 
       vi.spyOn(service['countLockService'], 'evaluateLock').mockResolvedValue({
-        isBlocked: true,
+        isLocked: true,
         lockMode: 'HARD_FREEZE',
       } as any);
 
