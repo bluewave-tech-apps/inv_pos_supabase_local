@@ -5,10 +5,14 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { prisma } from '@/lib/db/prisma';
 import { getTenantContext } from '@/modules/products/api/tenant-context.server';
 import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server';
 import { StockBalancesService } from '../services/stock-balances.service';
-import { StockBalanceFilterSchema } from '../schemas/stock-balance.schema';
+import {
+  StockBalanceDimensionsQuerySchema,
+  StockBalanceFilterSchema,
+} from '../schemas/stock-balance.schema';
 
 const stockBalancesService = new StockBalancesService();
 
@@ -79,4 +83,72 @@ export const exportStockBalancesCsvServerFn = createServerFn({ method: 'POST' })
       ctx.employeeId?.toString()
     );
   });
+
+/**
+ * Retrieve granular bin location, batch, serial, and reorder policy dimensions for a stock record
+ */
+export const getStockBalanceDimensionsServerFn = createServerFn({ method: 'GET' })
+  .validator((data: unknown) => StockBalanceDimensionsQuerySchema.parse(data))
+  .handler(async ({ data }) => {
+    await authorizeOperation({
+      requiredPermission: 'inventory.stock.view',
+      throwOnDenied: false,
+    });
+
+    const ctx = await getTenantContext();
+    return await stockBalancesService.getStockBalanceDimensions(
+      ctx.companyId.toString(),
+      data.inventoryItemId,
+      data.warehouseId,
+      ctx.employeeId?.toString()
+    );
+  });
+
+/**
+ * List active branches authorized for the current user's stock scope
+ */
+export const listBranchesForStockServerFn = createServerFn({ method: 'GET' }).handler(async () => {
+  await authorizeOperation({
+    requiredPermission: 'inventory.stock.view',
+    throwOnDenied: false,
+  });
+
+  const ctx = await getTenantContext();
+  const scope = await stockBalancesService.resolveEmployeeFacilityScope(
+    ctx.companyId,
+    ctx.employeeId
+  );
+
+  if (!scope.isAllFacilities && scope.allowedWarehouseIds.length === 0) {
+    return [];
+  }
+
+  const branches = await prisma.branch.findMany({
+    where: {
+      companyId: ctx.companyId,
+      isActive: true,
+      ...(!scope.isAllFacilities
+        ? {
+            warehouses: {
+              some: {
+                id: { in: scope.allowedWarehouseIds },
+              },
+            },
+          }
+        : {}),
+    },
+    select: {
+      id: true,
+      branchCode: true,
+      name: true,
+    },
+    orderBy: { name: 'asc' },
+  });
+
+  return branches.map((b) => ({
+    id: b.id.toString(),
+    branchCode: b.branchCode,
+    name: b.name,
+  }));
+});
 

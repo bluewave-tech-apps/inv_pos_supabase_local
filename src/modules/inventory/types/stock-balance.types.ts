@@ -11,6 +11,8 @@ export type StockStatus =
   | 'BLOCKED'
   | 'IN_TRANSIT';
 
+export type StockLevelFilter = 'ALL' | 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
+
 export type InventoryTransactionType =
   | 'OPENING_BALANCE'
   | 'PURCHASE_RECEIPT'
@@ -71,6 +73,10 @@ export interface StockBalanceDTO {
   warehouseId: string;
   warehouseName: string;
   warehouseCode: string;
+  branchId?: string;
+  branchName?: string;
+  warehouseStatusCode?: string;
+  categoryName?: string | null;
   locationId?: string | null;
   locationCode?: string | null;
   locationName?: string | null;
@@ -84,9 +90,42 @@ export interface StockBalanceDTO {
   reorderPoint?: string | null;
   minStock?: string | null;
   maxStock?: string | null;
+  isLowStock?: boolean;
+  isOutOfStock?: boolean;
   unitCost?: string | null;
   totalValuation?: string | null;
   updatedAt: string;
+}
+
+export interface StockBalanceDimensionsDTO {
+  locations: Array<{
+    locationId: string;
+    locationCode: string;
+    locationName: string | null;
+    quantityOnHand: string;
+    quantityReserved: string;
+    quantityAvailable: string;
+  }>;
+  batches: Array<{
+    batchId: string;
+    batchNumber: string;
+    expiryDate: string | null;
+    stockStatus: StockStatus;
+    quantityOnHand: string;
+  }>;
+  serials: Array<{
+    id: string;
+    serialNumber: string;
+    status: string;
+    locationCode: string | null;
+  }>;
+  reorderPolicy: {
+    minStock: string;
+    safetyStock: string;
+    reorderPoint: string;
+    maxStock: string;
+    planningMethod: string;
+  } | null;
 }
 
 export interface StockKPISummary {
@@ -117,15 +156,18 @@ export interface StockBalanceFilter {
   branchId?: string;
   warehouseId?: string;
   locationId?: string;
+  categoryId?: string;
   inventoryItemId?: string;
   batchId?: string;
   stockStatus?: StockStatus;
+  stockLevel?: StockLevelFilter;
+  includeInactiveWarehouses?: boolean;
   search?: string;
   lowStockOnly?: boolean;
   outOfStockOnly?: boolean;
   page?: number;
   pageSize?: number;
-  sortBy?: 'itemName' | 'inventoryCode' | 'warehouseName' | 'onHand' | 'available' | 'updatedAt';
+  sortBy?: 'itemName' | 'inventoryCode' | 'warehouseName' | 'onHand' | 'reserved' | 'available' | 'updatedAt';
   sortOrder?: 'asc' | 'desc';
 }
 

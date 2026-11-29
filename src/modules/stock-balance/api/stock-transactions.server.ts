@@ -6,9 +6,13 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { prisma } from '@/lib/db/prisma';
-import { ACTIVE_NON_DELETED_WAREHOUSE_WHERE } from '@/modules/warehouse/utils/warehouse-filters';
+import {
+  ACTIVE_NON_DELETED_WAREHOUSE_WHERE,
+  STRICTLY_ACTIVE_WAREHOUSE_WHERE,
+} from '@/modules/warehouse/utils/warehouse-filters';
 import { getTenantContext } from '@/modules/products/api/tenant-context.server';
 import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server';
+import { StockBalancesService } from '../services/stock-balances.service';
 import { StockPostingEngine } from '../services/stock-posting-engine.service';
 import {
   PostInventoryTransactionRequestSchema,
@@ -19,6 +23,7 @@ import {
 } from '../schemas/stock-posting.schema';
 
 const postingEngine = new StockPostingEngine();
+const stockBalancesService = new StockBalancesService();
 
 /**
  * US1 / T013: Post Opening Stock Balances Wizard Submission
@@ -143,20 +148,60 @@ export const reverseStockTransactionServerFn = createServerFn({ method: 'POST' }
   });
 
 /**
- * List warehouses for stock operations dropdowns
+ * List warehouses for stock operations dropdowns (RBAC-scoped, strictly ACTIVE by default)
  */
 export const listWarehousesForStockServerFn = createServerFn({ method: 'GET' })
-  .handler(async () => {
+  .validator((data: unknown) =>
+    z
+      .object({
+        includeInactive: z.boolean().optional(),
+        branchId: z.string().optional(),
+      })
+      .optional()
+      .parse(data)
+  )
+  .handler(async ({ data }) => {
     const ctx = await getTenantContext();
+    const scope = await stockBalancesService.resolveEmployeeFacilityScope(
+      ctx.companyId,
+      ctx.employeeId
+    );
+
+    if (!scope.isAllFacilities && scope.allowedWarehouseIds.length === 0) {
+      return [];
+    }
+
+    const statusWhere = data?.includeInactive
+      ? ACTIVE_NON_DELETED_WAREHOUSE_WHERE
+      : STRICTLY_ACTIVE_WAREHOUSE_WHERE;
+
     const warehouses = await prisma.warehouse.findMany({
-      where: { branch: { companyId: ctx.companyId }, ...ACTIVE_NON_DELETED_WAREHOUSE_WHERE },
-      select: { id: true, name: true, warehouseCode: true },
+      where: {
+        branch: {
+          companyId: ctx.companyId,
+          ...(data?.branchId ? { id: BigInt(data.branchId) } : {}),
+        },
+        ...statusWhere,
+        ...(!scope.isAllFacilities ? { id: { in: scope.allowedWarehouseIds } } : {}),
+      },
+      select: {
+        id: true,
+        name: true,
+        warehouseCode: true,
+        branchId: true,
+        branch: { select: { name: true } },
+        warehouseStatus: { select: { code: true } },
+      },
       orderBy: { name: 'asc' },
     });
+
     return warehouses.map((w) => ({
       id: w.id.toString(),
       name: w.name,
       warehouseCode: w.warehouseCode,
+      branchId: w.branchId.toString(),
+      branchName: w.branch.name,
+      statusCode: w.warehouseStatus.code,
     }));
   });
 

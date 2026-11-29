@@ -26,7 +26,9 @@ describe('Commercial Sales Order: Stock Balance Check, Optional Branch & Date Ru
   let customerId: string;
 
   beforeAll(async () => {
-    const company = await prisma.company.findFirstOrThrow({ where: { isActive: true } });
+    const company = await prisma.company.findFirstOrThrow({
+      where: { isActive: true, branches: { some: { isActive: true } } },
+    });
     companyId = company.id;
 
     const branchA = await prisma.branch.findFirstOrThrow({
@@ -123,7 +125,16 @@ describe('Commercial Sales Order: Stock Balance Check, Optional Branch & Date Ru
     actorEmpId = emp.id;
 
     const uom = await prisma.unitOfMeasure.findFirstOrThrow({ where: { isBaseUnit: true } });
-    const cat = await prisma.productCategory.findFirstOrThrow({ where: { companyId } });
+    const cat =
+      (await prisma.productCategory.findFirst({ where: { companyId } })) ??
+      (await prisma.productCategory.create({
+        data: {
+          companyId,
+          code: `CAT-CHK-${suffix}`,
+          name: `Test Category ${suffix}`,
+          isActive: true,
+        },
+      }));
 
     // Stockable item
     const prod = await prisma.product.create({

@@ -6,26 +6,38 @@
 import { z } from 'zod';
 import { StockStatusSchema } from './stock-posting.schema';
 
+export const StockLevelFilterSchema = z.enum(['ALL', 'IN_STOCK', 'LOW_STOCK', 'OUT_OF_STOCK']);
+
 export const StockBalanceFilterSchema = z.object({
   companyId: z.string().optional(),
   branchId: z.string().optional(),
   warehouseId: z.string().optional(),
   locationId: z.string().optional(),
+  categoryId: z.string().optional(),
   inventoryItemId: z.string().optional(),
   batchId: z.string().optional(),
   stockStatus: StockStatusSchema.optional(),
+  stockLevel: StockLevelFilterSchema.optional(),
+  includeInactiveWarehouses: z.boolean().default(false),
   search: z.string().optional(),
   lowStockOnly: z.boolean().default(false),
   outOfStockOnly: z.boolean().default(false),
   page: z.number().int().min(1).default(1),
   pageSize: z.number().int().min(1).max(200).default(50),
   sortBy: z
-    .enum(['itemName', 'inventoryCode', 'warehouseName', 'onHand', 'available', 'updatedAt'])
+    .enum(['itemName', 'inventoryCode', 'warehouseName', 'onHand', 'reserved', 'available', 'updatedAt'])
     .default('updatedAt'),
   sortOrder: z.enum(['asc', 'desc']).default('desc'),
 });
 
 export type StockBalanceFilterInput = z.infer<typeof StockBalanceFilterSchema>;
+
+export const StockBalanceDimensionsQuerySchema = z.object({
+  inventoryItemId: z.string().min(1, 'Inventory Item ID is required'),
+  warehouseId: z.string().min(1, 'Warehouse ID is required'),
+});
+
+export type StockBalanceDimensionsQueryInput = z.infer<typeof StockBalanceDimensionsQuerySchema>;
 
 /**
  * Dynamic store availability query schema

@@ -1185,7 +1185,6 @@
     "moduleName": "Stock Balance Engine",
     "title": "Stock Balance Management",
     "subtitle": "Perpetual multi-facility inventory balances, automated audit trails, and concurrency-safe posting.",
-    "filters": "Filters",
     "exportCsv": "Export CSV",
     "openingStock": "Opening Stock",
     "searchPlaceholder": "Search by SKU, item name, inventory code...",

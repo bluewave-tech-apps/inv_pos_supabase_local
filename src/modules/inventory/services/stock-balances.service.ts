@@ -5,12 +5,19 @@
 
 import Decimal from 'decimal.js';
 import { prisma } from '@/lib/db/prisma';
+import { resolveAuthorizedWarehouseScope } from '@/modules/rbac/services/operation-authorizer.server';
+import {
+  ACTIVE_NON_DELETED_WAREHOUSE_WHERE,
+  STRICTLY_ACTIVE_WAREHOUSE_WHERE,
+} from '@/modules/warehouse/utils/warehouse-filters';
 import type {
   StockBalanceFilter,
   StockBalanceDTO,
+  StockBalanceDimensionsDTO,
   StockKPISummary,
   PaginatedStockBalancesResponse,
   StockStatus,
+  StockLevelFilter,
 } from '../types/stock-balance.types';
 
 export interface EmployeeFacilityScope {
@@ -18,20 +25,115 @@ export interface EmployeeFacilityScope {
   allowedWarehouseIds: bigint[];
 }
 
+interface ReorderPolicyRecord {
+  inventoryItemId: bigint;
+  warehouseId: bigint | null;
+  minStock: Decimal.Value;
+  safetyStock: Decimal.Value;
+  reorderPoint: Decimal.Value;
+  maxStock: Decimal.Value;
+  planningMethod: string;
+}
+
+interface StockHealthEvaluation {
+  isOutOfStock: boolean;
+  isLowStock: boolean;
+  reorderPoint: string | null;
+  minStock: string | null;
+  maxStock: string | null;
+}
+
 export class StockBalancesService {
   /**
    * Resolve an employee's authorized facility scope (US10 / T066)
-   * Restricts warehouse access based on employee branch assignment unless granted global access
+   * Uses RBAC role assignments and overrides when configured; falls back to primaryBranch for legacy employees.
    */
   async resolveEmployeeFacilityScope(
     companyId: bigint,
     employeeId?: bigint | null
   ): Promise<EmployeeFacilityScope> {
     if (!employeeId) {
-      // Default system/super-admin has access to all facilities
       return { isAllFacilities: true, allowedWarehouseIds: [] };
     }
 
+    const [activeRoleCount, activeOverrideCount] = await Promise.all([
+      prisma.employeeRoleAssignment.count({
+        where: { employeeId, status: 'ACTIVE' },
+      }),
+      prisma.userPermissionOverride.count({
+        where: { employeeId, status: 'ACTIVE' },
+      }),
+    ]);
+
+    if (activeRoleCount > 0 || activeOverrideCount > 0) {
+      const rbacScope = await resolveAuthorizedWarehouseScope({
+        requiredPermission: 'inventory.stock.view',
+        employeeId: employeeId.toString(),
+        throwOnDenied: false,
+      });
+
+      if (rbacScope.isUnrestricted) {
+        if (
+          rbacScope.deniedBranchIds.length === 0 &&
+          rbacScope.deniedWarehouseIds.length === 0
+        ) {
+          return { isAllFacilities: true, allowedWarehouseIds: [] };
+        }
+
+        const unrestrictedWarehouses = await prisma.warehouse.findMany({
+          where: {
+            branch: { companyId },
+            ...(rbacScope.deniedBranchIds.length > 0
+              ? { branchId: { notIn: rbacScope.deniedBranchIds } }
+              : {}),
+            ...(rbacScope.deniedWarehouseIds.length > 0
+              ? { id: { notIn: rbacScope.deniedWarehouseIds } }
+              : {}),
+          },
+          select: { id: true },
+        });
+        return {
+          isAllFacilities: false,
+          allowedWarehouseIds: unrestrictedWarehouses.map((w) => w.id),
+        };
+      }
+
+      if (rbacScope.allowed) {
+        const orClauses: Record<string, unknown>[] = [];
+        if (rbacScope.allowedBranchIds.length > 0) {
+          orClauses.push({ branchId: { in: rbacScope.allowedBranchIds } });
+        }
+        if (rbacScope.allowedWarehouseIds.length > 0) {
+          orClauses.push({ id: { in: rbacScope.allowedWarehouseIds } });
+        }
+
+        if (orClauses.length === 0) {
+          return { isAllFacilities: false, allowedWarehouseIds: [] };
+        }
+
+        const scopedWarehouses = await prisma.warehouse.findMany({
+          where: {
+            branch: { companyId },
+            OR: orClauses,
+            ...(rbacScope.deniedBranchIds.length > 0
+              ? { branchId: { notIn: rbacScope.deniedBranchIds } }
+              : {}),
+            ...(rbacScope.deniedWarehouseIds.length > 0
+              ? { id: { notIn: rbacScope.deniedWarehouseIds } }
+              : {}),
+          },
+          select: { id: true },
+        });
+        return {
+          isAllFacilities: false,
+          allowedWarehouseIds: scopedWarehouses.map((w) => w.id),
+        };
+      }
+
+      return { isAllFacilities: false, allowedWarehouseIds: [] };
+    }
+
+    // Legacy fallback when an employee record has no RBAC assignments or overrides
     const employee = await prisma.employee.findUnique({
       where: { id: employeeId },
       include: {
@@ -49,12 +151,10 @@ export class StockBalancesService {
       return { isAllFacilities: true, allowedWarehouseIds: [] };
     }
 
-    // If employee is explicitly assigned to a branch, restrict to that branch's warehouses
     if (employee.primaryBranchId && employee.primaryBranch?.warehouses) {
-      const allowedWhIds = employee.primaryBranch.warehouses.map((w) => w.id);
       return {
         isAllFacilities: false,
-        allowedWarehouseIds: allowedWhIds,
+        allowedWarehouseIds: employee.primaryBranch.warehouses.map((w) => w.id),
       };
     }
 
@@ -62,165 +162,215 @@ export class StockBalancesService {
   }
 
   /**
-   * Query multi-dimensional stock balances with facility scoping, search, and pagination (US11 / T070)
+   * Query multi-dimensional stock balances with facility scoping, search, reorder evaluation, and pagination (US11 / T070)
    */
   async getStockBalances(
     filter: StockBalanceFilter,
     actorEmployeeId?: string
   ): Promise<PaginatedStockBalancesResponse> {
+    return this.queryStockBalancesInternal(filter, actorEmployeeId, 200);
+  }
+
+  private async queryStockBalancesInternal(
+    filter: StockBalanceFilter,
+    actorEmployeeId?: string,
+    maxPageSize = 200
+  ): Promise<PaginatedStockBalancesResponse> {
     const page = Math.max(filter.page || 1, 1);
-    const pageSize = Math.min(Math.max(filter.pageSize || 50, 1), 200);
+    const pageSize = Math.min(Math.max(filter.pageSize || 50, 1), maxPageSize);
     const skip = (page - 1) * pageSize;
 
     const companyIdBigInt = filter.companyId ? BigInt(filter.companyId) : undefined;
     const actorEmpIdBigInt = actorEmployeeId ? BigInt(actorEmployeeId) : null;
 
-    // 1. Resolve facility scoping
     let scope: EmployeeFacilityScope = { isAllFacilities: true, allowedWarehouseIds: [] };
     if (companyIdBigInt) {
       scope = await this.resolveEmployeeFacilityScope(companyIdBigInt, actorEmpIdBigInt);
     }
 
-    const where: any = {};
-    if (companyIdBigInt) where.companyId = companyIdBigInt;
+    const andConditions: Record<string, unknown>[] = [];
+    if (companyIdBigInt) {
+      andConditions.push({ companyId: companyIdBigInt });
+    }
 
-    // Apply facility scoping
     if (!scope.isAllFacilities) {
+      if (scope.allowedWarehouseIds.length === 0) {
+        return {
+          data: [],
+          pagination: { page, pageSize, totalRecords: 0, totalPages: 0 },
+          kpi: this.getZeroKPISummary(),
+        };
+      }
       if (filter.warehouseId) {
         const whIdBigInt = BigInt(filter.warehouseId);
         if (!scope.allowedWarehouseIds.includes(whIdBigInt)) {
-          // Employee has no access to this warehouse -> return empty set
           return {
             data: [],
             pagination: { page, pageSize, totalRecords: 0, totalPages: 0 },
             kpi: this.getZeroKPISummary(),
           };
         }
-        where.warehouseId = whIdBigInt;
+        andConditions.push({ warehouseId: whIdBigInt });
       } else {
-        where.warehouseId = { in: scope.allowedWarehouseIds };
+        andConditions.push({ warehouseId: { in: scope.allowedWarehouseIds } });
       }
     } else if (filter.warehouseId) {
-      where.warehouseId = BigInt(filter.warehouseId);
+      andConditions.push({ warehouseId: BigInt(filter.warehouseId) });
     }
+
+    andConditions.push({
+      warehouse: filter.includeInactiveWarehouses
+        ? ACTIVE_NON_DELETED_WAREHOUSE_WHERE
+        : STRICTLY_ACTIVE_WAREHOUSE_WHERE,
+    });
 
     if (filter.branchId) {
-      where.warehouse = { branchId: BigInt(filter.branchId) };
+      andConditions.push({ warehouse: { branchId: BigInt(filter.branchId) } });
     }
     if (filter.locationId) {
-      where.locationId = BigInt(filter.locationId);
+      andConditions.push({ locationId: BigInt(filter.locationId) });
+    }
+    if (filter.categoryId) {
+      andConditions.push({
+        inventoryItem: {
+          productVariant: {
+            product: {
+              categoryId: BigInt(filter.categoryId),
+            },
+          },
+        },
+      });
     }
     if (filter.inventoryItemId) {
-      where.inventoryItemId = BigInt(filter.inventoryItemId);
+      andConditions.push({ inventoryItemId: BigInt(filter.inventoryItemId) });
     }
     if (filter.batchId) {
-      where.batchId = BigInt(filter.batchId);
+      andConditions.push({ batchId: BigInt(filter.batchId) });
     }
     if (filter.stockStatus) {
-      where.stockStatus = filter.stockStatus;
+      andConditions.push({ stockStatus: filter.stockStatus });
     }
 
-    if (filter.outOfStockOnly) {
-      where.quantityOnHand = { lte: 0 };
+    const effectiveStockLevel: StockLevelFilter =
+      filter.stockLevel && filter.stockLevel !== 'ALL'
+        ? filter.stockLevel
+        : filter.outOfStockOnly
+          ? 'OUT_OF_STOCK'
+          : filter.lowStockOnly
+            ? 'LOW_STOCK'
+            : 'ALL';
+
+    if (effectiveStockLevel === 'OUT_OF_STOCK') {
+      andConditions.push({ quantityOnHand: { lte: 0 } });
+    } else if (effectiveStockLevel === 'IN_STOCK' || effectiveStockLevel === 'LOW_STOCK') {
+      andConditions.push({ quantityOnHand: { gt: 0 } });
     }
 
-    if (filter.search) {
+    if (filter.search?.trim()) {
       const q = filter.search.trim();
-      where.OR = [
-        {
-          inventoryItem: {
-            inventoryCode: { contains: q, mode: 'insensitive' },
-          },
-        },
-        {
-          inventoryItem: {
-            productVariant: {
-              sku: { contains: q, mode: 'insensitive' },
-            },
-          },
-        },
-        {
-          inventoryItem: {
-            productVariant: {
+      andConditions.push({
+        OR: [
+          { inventoryItem: { inventoryCode: { contains: q, mode: 'insensitive' } } },
+          { inventoryItem: { productVariant: { sku: { contains: q, mode: 'insensitive' } } } },
+          { inventoryItem: { productVariant: { variantName: { contains: q, mode: 'insensitive' } } } },
+          { inventoryItem: { productVariant: { product: { name: { contains: q, mode: 'insensitive' } } } } },
+          { warehouse: { name: { contains: q, mode: 'insensitive' } } },
+          { warehouse: { warehouseCode: { contains: q, mode: 'insensitive' } } },
+          { location: { locationCode: { contains: q, mode: 'insensitive' } } },
+          { batch: { batchNumber: { contains: q, mode: 'insensitive' } } },
+        ],
+      });
+    }
+
+    const where = andConditions.length > 0 ? { AND: andConditions } : {};
+    const sortBy = filter.sortBy ?? 'updatedAt';
+    const sortOrder = filter.sortOrder ?? 'desc';
+    const orderBy = this.buildOrderBy(sortBy, sortOrder);
+
+    const include = {
+      inventoryItem: {
+        include: {
+          stockUom: true,
+          productVariant: {
+            include: {
               product: {
-                name: { contains: q, mode: 'insensitive' },
+                include: {
+                  category: { select: { name: true } },
+                },
               },
             },
           },
         },
-        {
-          warehouse: {
-            name: { contains: q, mode: 'insensitive' },
-          },
+      },
+      warehouse: {
+        include: {
+          branch: { select: { id: true, name: true } },
+          warehouseStatus: { select: { code: true } },
         },
-      ];
+      },
+      location: true,
+      batch: true,
+    } as const;
+
+    if (effectiveStockLevel === 'LOW_STOCK' || sortBy === 'available') {
+      const allMatching = await prisma.stockBalance.findMany({
+        where,
+        include,
+        orderBy,
+      });
+
+      const policyMap = await this.loadReorderPolicyMap(
+        companyIdBigInt,
+        allMatching.map((b) => b.inventoryItemId)
+      );
+
+      let mapped = allMatching.map((b) => this.mapBalanceToDTO(b, policyMap));
+      if (effectiveStockLevel === 'LOW_STOCK') {
+        mapped = mapped.filter((row) => row.isLowStock);
+      }
+
+      if (sortBy === 'available') {
+        const dir = sortOrder === 'asc' ? 1 : -1;
+        mapped.sort(
+          (a, b) =>
+            new Decimal(a.quantityAvailable).comparedTo(new Decimal(b.quantityAvailable)) * dir
+        );
+      }
+
+      const totalRecords = mapped.length;
+      const pagedData = mapped.slice(skip, skip + pageSize);
+      const kpi = this.computeKPIFromDTOs(mapped);
+
+      return {
+        data: pagedData,
+        pagination: {
+          page,
+          pageSize,
+          totalRecords,
+          totalPages: Math.ceil(totalRecords / pageSize),
+        },
+        kpi,
+      };
     }
 
-    // 2. Fetch paginated records and count
-    const [balances, totalRecords] = await Promise.all([
+    const [balances, totalRecords, kpi] = await Promise.all([
       prisma.stockBalance.findMany({
         where,
-        include: {
-          inventoryItem: {
-            include: {
-              stockUom: true,
-              productVariant: {
-                include: { product: true },
-              },
-            },
-          },
-          warehouse: true,
-          location: true,
-          batch: true,
-        },
-        orderBy: { updatedAt: 'desc' },
+        include,
+        orderBy,
         skip,
         take: pageSize,
       }),
       prisma.stockBalance.count({ where }),
+      this.computeKPIForWhere(where, companyIdBigInt),
     ]);
 
-    // 3. Compute KPI summary for filtered domain
-    const kpi = await this.computeKPIForWhere(where);
+    const policyMap = await this.loadReorderPolicyMap(
+      companyIdBigInt,
+      balances.map((b) => b.inventoryItemId)
+    );
 
-    const data: StockBalanceDTO[] = balances.map((b) => {
-      const p = b.inventoryItem.productVariant.product;
-      const v = b.inventoryItem.productVariant;
-      const itemName = v.variantName !== 'Default Variant' ? `${p.name} - ${v.variantName}` : p.name;
-
-      const onHand = new Decimal(b.quantityOnHand.toString());
-      const reserved = new Decimal(b.quantityReserved.toString());
-      const available = Decimal.max(0, onHand.minus(reserved));
-
-      return {
-        id: b.id.toString(),
-        companyId: b.companyId.toString(),
-        inventoryItemId: b.inventoryItemId.toString(),
-        inventoryCode: b.inventoryItem.inventoryCode,
-        itemName,
-        sku: v.sku,
-        stockUomName: b.inventoryItem.stockUom.code,
-        warehouseId: b.warehouseId.toString(),
-        warehouseName: b.warehouse.name,
-        warehouseCode: b.warehouse.warehouseCode,
-        locationId: b.locationId ? b.locationId.toString() : null,
-        locationCode: b.location ? b.location.locationCode : null,
-        locationName: b.location ? b.location.name : null,
-        batchId: b.batchId ? b.batchId.toString() : null,
-        batchNumber: b.batch ? b.batch.batchNumber : null,
-        expiryDate: b.batch?.expiryDate ? b.batch.expiryDate.toISOString() : null,
-        stockStatus: b.stockStatus as StockStatus,
-        quantityOnHand: onHand.toFixed(4),
-        quantityReserved: reserved.toFixed(4),
-        quantityAvailable: available.toFixed(4),
-        reorderPoint: null,
-        minStock: null,
-        maxStock: null,
-        unitCost: null,
-        totalValuation: null,
-        updatedAt: b.updatedAt.toISOString(),
-      };
-    });
+    const data = balances.map((b) => this.mapBalanceToDTO(b, policyMap));
 
     return {
       data,
@@ -235,19 +385,184 @@ export class StockBalancesService {
   }
 
   /**
+   * Retrieve granular bin location, batch, serial, and reorder policy details for an item-warehouse pair
+   */
+  async getStockBalanceDimensions(
+    companyId: string,
+    inventoryItemId: string,
+    warehouseId: string,
+    actorEmployeeId?: string
+  ): Promise<StockBalanceDimensionsDTO> {
+    const companyIdBigInt = BigInt(companyId);
+    const itemIdBigInt = BigInt(inventoryItemId);
+    const warehouseIdBigInt = BigInt(warehouseId);
+    const actorEmpIdBigInt = actorEmployeeId ? BigInt(actorEmployeeId) : null;
+
+    const scope = await this.resolveEmployeeFacilityScope(companyIdBigInt, actorEmpIdBigInt);
+    if (!scope.isAllFacilities && !scope.allowedWarehouseIds.includes(warehouseIdBigInt)) {
+      return { locations: [], batches: [], serials: [], reorderPolicy: null };
+    }
+
+    const [rows, serialRows, policyMap] = await Promise.all([
+      prisma.stockBalance.findMany({
+        where: {
+          companyId: companyIdBigInt,
+          inventoryItemId: itemIdBigInt,
+          warehouseId: warehouseIdBigInt,
+        },
+        include: {
+          location: { select: { id: true, locationCode: true, name: true } },
+          batch: { select: { id: true, batchNumber: true, expiryDate: true } },
+        },
+        orderBy: { updatedAt: 'desc' },
+      }),
+      prisma.inventorySerialNumber.findMany({
+        where: {
+          companyId: companyIdBigInt,
+          inventoryItemId: itemIdBigInt,
+        },
+        include: {
+          transactionLines: {
+            take: 1,
+            orderBy: { createdAt: 'desc' },
+            include: {
+              transactionLine: {
+                select: {
+                  warehouseId: true,
+                  location: { select: { locationCode: true } },
+                },
+              },
+            },
+          },
+        },
+        orderBy: { registeredAt: 'desc' },
+        take: 100,
+      }),
+      this.loadReorderPolicyMap(companyIdBigInt, [itemIdBigInt]),
+    ]);
+
+    const locationBuckets = new Map<
+      string,
+      {
+        locationId: string;
+        locationCode: string;
+        locationName: string | null;
+        onHand: Decimal;
+        reserved: Decimal;
+      }
+    >();
+
+    const batchBuckets = new Map<
+      string,
+      {
+        batchId: string;
+        batchNumber: string;
+        expiryDate: string | null;
+        stockStatus: StockStatus;
+        onHand: Decimal;
+      }
+    >();
+
+    for (const row of rows) {
+      const onHand = new Decimal(row.quantityOnHand.toString());
+      const reserved = new Decimal(row.quantityReserved.toString());
+
+      if (row.location) {
+        const locKey = row.location.id.toString();
+        const existing = locationBuckets.get(locKey);
+        if (existing) {
+          existing.onHand = existing.onHand.plus(onHand);
+          existing.reserved = existing.reserved.plus(reserved);
+        } else {
+          locationBuckets.set(locKey, {
+            locationId: locKey,
+            locationCode: row.location.locationCode,
+            locationName: row.location.name,
+            onHand,
+            reserved,
+          });
+        }
+      }
+
+      if (row.batch) {
+        const batchKey = `${row.batch.id.toString()}:${row.stockStatus}`;
+        const existingBatch = batchBuckets.get(batchKey);
+        if (existingBatch) {
+          existingBatch.onHand = existingBatch.onHand.plus(onHand);
+        } else {
+          batchBuckets.set(batchKey, {
+            batchId: row.batch.id.toString(),
+            batchNumber: row.batch.batchNumber,
+            expiryDate: row.batch.expiryDate ? row.batch.expiryDate.toISOString() : null,
+            stockStatus: row.stockStatus as StockStatus,
+            onHand,
+          });
+        }
+      }
+    }
+
+    const locations = Array.from(locationBuckets.values()).map((loc) => ({
+      locationId: loc.locationId,
+      locationCode: loc.locationCode,
+      locationName: loc.locationName,
+      quantityOnHand: loc.onHand.toFixed(4),
+      quantityReserved: loc.reserved.toFixed(4),
+      quantityAvailable: Decimal.max(0, loc.onHand.minus(loc.reserved)).toFixed(4),
+    }));
+
+    const batches = Array.from(batchBuckets.values()).map((b) => ({
+      batchId: b.batchId,
+      batchNumber: b.batchNumber,
+      expiryDate: b.expiryDate,
+      stockStatus: b.stockStatus,
+      quantityOnHand: b.onHand.toFixed(4),
+    }));
+
+    const serials = serialRows
+      .filter((s) => {
+        const latestLine = s.transactionLines[0]?.transactionLine;
+        return !latestLine || latestLine.warehouseId === warehouseIdBigInt;
+      })
+      .map((s) => ({
+        id: s.id.toString(),
+        serialNumber: s.serialNumber,
+        status: s.status,
+        locationCode: s.transactionLines[0]?.transactionLine.location?.locationCode ?? null,
+      }));
+
+    const policy = this.resolvePolicy(policyMap, itemIdBigInt, warehouseIdBigInt);
+
+    return {
+      locations,
+      batches,
+      serials,
+      reorderPolicy: policy
+        ? {
+            minStock: new Decimal(policy.minStock.toString()).toFixed(4),
+            safetyStock: new Decimal(policy.safetyStock.toString()).toFixed(4),
+            reorderPoint: new Decimal(policy.reorderPoint.toString()).toFixed(4),
+            maxStock: new Decimal(policy.maxStock.toString()).toFixed(4),
+            planningMethod: policy.planningMethod,
+          }
+        : null,
+    };
+  }
+
+  /**
    * Generate RFC 4180 CSV export of stock balances (US11 / T070)
    */
   async exportStockBalancesCsv(
     filter: StockBalanceFilter,
     actorEmployeeId?: string
   ): Promise<string> {
-    const res = await this.getStockBalances(
+    const res = await this.queryStockBalancesInternal(
       {
         ...filter,
         page: 1,
-        pageSize: 2000,
+        pageSize: 10000,
       },
-      actorEmployeeId
+      actorEmployeeId,
+      10000
     );
 
     const headers = [
@@ -264,6 +579,9 @@ export class StockBalancesService {
       'Available',
       'UoM',
       'Last Updated',
+      'Branch',
+      'Reorder Point',
+      'Stock Health',
     ];
 
     const escapeCsv = (val: string | null | undefined) => {
@@ -272,21 +590,27 @@ export class StockBalancesService {
       return `"${clean}"`;
     };
 
-    const rows = res.data.map((b) => [
-      escapeCsv(b.inventoryCode),
-      escapeCsv(b.itemName),
-      escapeCsv(b.sku),
-      escapeCsv(b.warehouseCode),
-      escapeCsv(b.warehouseName),
-      escapeCsv(b.locationCode),
-      escapeCsv(b.batchNumber),
-      escapeCsv(b.stockStatus),
-      b.quantityOnHand,
-      b.quantityReserved,
-      b.quantityAvailable,
-      escapeCsv(b.stockUomName),
-      escapeCsv(b.updatedAt),
-    ]);
+    const rows = res.data.map((b) => {
+      const health = b.isOutOfStock ? 'OUT_OF_STOCK' : b.isLowStock ? 'LOW_STOCK' : 'IN_STOCK';
+      return [
+        escapeCsv(b.inventoryCode),
+        escapeCsv(b.itemName),
+        escapeCsv(b.sku),
+        escapeCsv(b.warehouseCode),
+        escapeCsv(b.warehouseName),
+        escapeCsv(b.locationCode),
+        escapeCsv(b.batchNumber),
+        escapeCsv(b.stockStatus),
+        b.quantityOnHand,
+        b.quantityReserved,
+        b.quantityAvailable,
+        escapeCsv(b.stockUomName),
+        escapeCsv(b.updatedAt),
+        escapeCsv(b.branchName),
+        escapeCsv(b.reorderPoint),
+        escapeCsv(health),
+      ];
+    });
 
     return [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
   }
@@ -304,40 +628,207 @@ export class StockBalancesService {
 
     const scope = await this.resolveEmployeeFacilityScope(companyIdBigInt, actorEmpIdBigInt);
 
-    const where: any = { companyId: companyIdBigInt };
+    const andConditions: Record<string, unknown>[] = [
+      { companyId: companyIdBigInt },
+      { warehouse: STRICTLY_ACTIVE_WAREHOUSE_WHERE },
+    ];
+
     if (!scope.isAllFacilities) {
+      if (scope.allowedWarehouseIds.length === 0) {
+        return this.getZeroKPISummary();
+      }
       if (warehouseId) {
         const whId = BigInt(warehouseId);
         if (!scope.allowedWarehouseIds.includes(whId)) {
           return this.getZeroKPISummary();
         }
-        where.warehouseId = whId;
+        andConditions.push({ warehouseId: whId });
       } else {
-        where.warehouseId = { in: scope.allowedWarehouseIds };
+        andConditions.push({ warehouseId: { in: scope.allowedWarehouseIds } });
       }
     } else if (warehouseId) {
-      where.warehouseId = BigInt(warehouseId);
+      andConditions.push({ warehouseId: BigInt(warehouseId) });
     }
 
-    return await this.computeKPIForWhere(where);
+    return await this.computeKPIForWhere({ AND: andConditions }, companyIdBigInt);
   }
 
-  private async computeKPIForWhere(where: any): Promise<StockKPISummary> {
+  private buildOrderBy(
+    sortBy: NonNullable<StockBalanceFilter['sortBy']>,
+    sortOrder: NonNullable<StockBalanceFilter['sortOrder']>
+  ): Record<string, unknown> {
+    switch (sortBy) {
+      case 'itemName':
+        return { inventoryItem: { productVariant: { product: { name: sortOrder } } } };
+      case 'inventoryCode':
+        return { inventoryItem: { inventoryCode: sortOrder } };
+      case 'warehouseName':
+        return { warehouse: { name: sortOrder } };
+      case 'onHand':
+        return { quantityOnHand: sortOrder };
+      case 'reserved':
+        return { quantityReserved: sortOrder };
+      case 'updatedAt':
+      case 'available':
+      default:
+        return { updatedAt: sortOrder };
+    }
+  }
+
+  private async loadReorderPolicyMap(
+    companyId: bigint | undefined,
+    inventoryItemIds: bigint[]
+  ): Promise<Map<string, ReorderPolicyRecord>> {
+    const map = new Map<string, ReorderPolicyRecord>();
+    if (inventoryItemIds.length === 0) return map;
+
+    const uniqueItemIds = Array.from(new Set(inventoryItemIds));
+    const policies = await prisma.inventoryReorderPolicy.findMany({
+      where: {
+        ...(companyId ? { companyId } : {}),
+        isActive: true,
+        inventoryItemId: { in: uniqueItemIds },
+      },
+      select: {
+        inventoryItemId: true,
+        warehouseId: true,
+        minStock: true,
+        safetyStock: true,
+        reorderPoint: true,
+        maxStock: true,
+        planningMethod: true,
+      },
+    });
+
+    for (const policy of policies) {
+      const key = `${policy.inventoryItemId.toString()}:${policy.warehouseId ? policy.warehouseId.toString() : 'DEFAULT'}`;
+      map.set(key, policy);
+    }
+
+    return map;
+  }
+
+  private resolvePolicy(
+    policyMap: Map<string, ReorderPolicyRecord>,
+    inventoryItemId: bigint,
+    warehouseId: bigint
+  ): ReorderPolicyRecord | null {
+    const itemKey = inventoryItemId.toString();
+    return (
+      policyMap.get(`${itemKey}:${warehouseId.toString()}`) ??
+      policyMap.get(`${itemKey}:DEFAULT`) ??
+      null
+    );
+  }
+
+  private evaluateStockHealth(
+    onHand: Decimal,
+    available: Decimal,
+    policy: ReorderPolicyRecord | null
+  ): StockHealthEvaluation {
+    const isOutOfStock = onHand.lessThanOrEqualTo(0);
+    if (!policy) {
+      return {
+        isOutOfStock,
+        isLowStock: false,
+        reorderPoint: null,
+        minStock: null,
+        maxStock: null,
+      };
+    }
+
+    const rp = new Decimal(policy.reorderPoint.toString());
+    const ms = new Decimal(policy.minStock.toString());
+    const maxS = new Decimal(policy.maxStock.toString());
+    const threshold = rp.greaterThan(0) ? rp : ms;
+    const isLowStock = !isOutOfStock && threshold.greaterThan(0) && available.lessThanOrEqualTo(threshold);
+
+    return {
+      isOutOfStock,
+      isLowStock,
+      reorderPoint: rp.toFixed(4),
+      minStock: ms.toFixed(4),
+      maxStock: maxS.toFixed(4),
+    };
+  }
+
+  private mapBalanceToDTO(
+    b: any,
+    policyMap: Map<string, ReorderPolicyRecord>
+  ): StockBalanceDTO {
+    const p = b.inventoryItem.productVariant.product;
+    const v = b.inventoryItem.productVariant;
+    const itemName = v.variantName !== 'Default Variant' ? `${p.name} - ${v.variantName}` : p.name;
+
+    const onHand = new Decimal(b.quantityOnHand.toString());
+    const reserved = new Decimal(b.quantityReserved.toString());
+    const available = Decimal.max(0, onHand.minus(reserved));
+
+    const policy = this.resolvePolicy(policyMap, b.inventoryItemId, b.warehouseId);
+    const health = this.evaluateStockHealth(onHand, available, policy);
+
+    return {
+      id: b.id.toString(),
+      companyId: b.companyId.toString(),
+      inventoryItemId: b.inventoryItemId.toString(),
+      inventoryCode: b.inventoryItem.inventoryCode,
+      itemName,
+      sku: v.sku,
+      stockUomName: b.inventoryItem.stockUom.code,
+      warehouseId: b.warehouseId.toString(),
+      warehouseName: b.warehouse.name,
+      warehouseCode: b.warehouse.warehouseCode,
+      branchId: b.warehouse.branch?.id ? b.warehouse.branch.id.toString() : undefined,
+      branchName: b.warehouse.branch?.name ?? undefined,
+      warehouseStatusCode: b.warehouse.warehouseStatus?.code ?? undefined,
+      categoryName: p.category?.name ?? null,
+      locationId: b.locationId ? b.locationId.toString() : null,
+      locationCode: b.location ? b.location.locationCode : null,
+      locationName: b.location ? b.location.name : null,
+      batchId: b.batchId ? b.batchId.toString() : null,
+      batchNumber: b.batch ? b.batch.batchNumber : null,
+      expiryDate: b.batch?.expiryDate ? b.batch.expiryDate.toISOString() : null,
+      stockStatus: b.stockStatus as StockStatus,
+      quantityOnHand: onHand.toFixed(4),
+      quantityReserved: reserved.toFixed(4),
+      quantityAvailable: available.toFixed(4),
+      reorderPoint: health.reorderPoint,
+      minStock: health.minStock,
+      maxStock: health.maxStock,
+      isLowStock: health.isLowStock,
+      isOutOfStock: health.isOutOfStock,
+      unitCost: null,
+      totalValuation: null,
+      updatedAt: b.updatedAt.toISOString(),
+    };
+  }
+
+  private async computeKPIForWhere(
+    where: Record<string, unknown>,
+    companyId?: bigint
+  ): Promise<StockKPISummary> {
     const allBalances = await prisma.stockBalance.findMany({
       where,
       select: {
         inventoryItemId: true,
+        warehouseId: true,
         stockStatus: true,
         quantityOnHand: true,
         quantityReserved: true,
       },
     });
 
+    const policyMap = await this.loadReorderPolicyMap(
+      companyId,
+      allBalances.map((b) => b.inventoryItemId)
+    );
+
     let sumOnHand = new Decimal(0);
     let sumReserved = new Decimal(0);
     let sumInTransit = new Decimal(0);
     let sumQuarantined = new Decimal(0);
     let sumDamaged = new Decimal(0);
+    let lowStockCount = 0;
     let outOfStockCount = 0;
 
     const uniqueItemIds = new Set<string>();
@@ -346,6 +837,7 @@ export class StockBalancesService {
       uniqueItemIds.add(b.inventoryItemId.toString());
       const onHand = new Decimal(b.quantityOnHand.toString());
       const reserved = new Decimal(b.quantityReserved.toString());
+      const rowAvailable = Decimal.max(0, onHand.minus(reserved));
 
       sumOnHand = sumOnHand.plus(onHand);
       sumReserved = sumReserved.plus(reserved);
@@ -358,8 +850,12 @@ export class StockBalancesService {
         sumDamaged = sumDamaged.plus(onHand);
       }
 
-      if (onHand.lessThanOrEqualTo(0)) {
+      const policy = this.resolvePolicy(policyMap, b.inventoryItemId, b.warehouseId);
+      const health = this.evaluateStockHealth(onHand, rowAvailable, policy);
+      if (health.isOutOfStock) {
         outOfStockCount++;
+      } else if (health.isLowStock) {
+        lowStockCount++;
       }
     }
 
@@ -370,7 +866,52 @@ export class StockBalancesService {
       totalQuantityOnHand: sumOnHand.toFixed(4),
       totalQuantityReserved: sumReserved.toFixed(4),
       totalQuantityAvailable: available.toFixed(4),
-      lowStockCount: 0,
+      lowStockCount,
+      outOfStockCount,
+      inTransitQuantity: sumInTransit.toFixed(4),
+      quarantinedQuantity: sumQuarantined.toFixed(4),
+      damagedQuantity: sumDamaged.toFixed(4),
+    };
+  }
+
+  private computeKPIFromDTOs(rows: StockBalanceDTO[]): StockKPISummary {
+    let sumOnHand = new Decimal(0);
+    let sumReserved = new Decimal(0);
+    let sumInTransit = new Decimal(0);
+    let sumQuarantined = new Decimal(0);
+    let sumDamaged = new Decimal(0);
+    let lowStockCount = 0;
+    let outOfStockCount = 0;
+    const uniqueItemIds = new Set<string>();
+
+    for (const r of rows) {
+      uniqueItemIds.add(r.inventoryItemId);
+      const onHand = new Decimal(r.quantityOnHand);
+      const reserved = new Decimal(r.quantityReserved);
+      sumOnHand = sumOnHand.plus(onHand);
+      sumReserved = sumReserved.plus(reserved);
+
+      if (r.stockStatus === 'IN_TRANSIT') {
+        sumInTransit = sumInTransit.plus(onHand);
+      } else if (r.stockStatus === 'QUARANTINED') {
+        sumQuarantined = sumQuarantined.plus(onHand);
+      } else if (r.stockStatus === 'DAMAGED') {
+        sumDamaged = sumDamaged.plus(onHand);
+      }
+
+      if (r.isOutOfStock) {
+        outOfStockCount++;
+      } else if (r.isLowStock) {
+        lowStockCount++;
+      }
+    }
+
+    return {
+      totalItemsTracked: uniqueItemIds.size,
+      totalQuantityOnHand: sumOnHand.toFixed(4),
+      totalQuantityReserved: sumReserved.toFixed(4),
+      totalQuantityAvailable: Decimal.max(0, sumOnHand.minus(sumReserved)).toFixed(4),
+      lowStockCount,
       outOfStockCount,
       inTransitQuantity: sumInTransit.toFixed(4),
       quarantinedQuantity: sumQuarantined.toFixed(4),

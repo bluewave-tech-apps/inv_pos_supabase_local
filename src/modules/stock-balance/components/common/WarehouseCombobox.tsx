@@ -27,6 +27,9 @@ export interface WarehouseOptionDTO {
   id: string
   name: string
   warehouseCode: string
+  branchId?: string
+  branchName?: string
+  statusCode?: string
 }
 
 export interface WarehouseComboboxProps {
@@ -61,16 +64,16 @@ export function WarehouseCombobox({
   const [open, setOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
 
-  // Self-contained query if warehouses are not passed as props or empty
+  // Self-contained query only when warehouses prop is not supplied
   const { data: fetchedWarehouses = [], isLoading } = useQuery<WarehouseOptionDTO[]>({
     queryKey: ['stock-warehouses-dropdown'],
     queryFn: () => listWarehousesForStockServerFn(),
     staleTime: 1000 * 60 * 5, // 5 minutes cache
-    enabled: !propWarehouses || propWarehouses.length === 0,
+    enabled: propWarehouses === undefined,
   })
 
   const effectiveWarehouses = useMemo(() => {
-    if (propWarehouses && propWarehouses.length > 0) {
+    if (propWarehouses !== undefined) {
       return propWarehouses
     }
     return fetchedWarehouses
@@ -253,17 +256,27 @@ export function WarehouseCombobox({
                       </div>
                     </div>
 
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        'h-4 px-1.5 text-[10px] font-mono shrink-0',
-                        isSelected
-                          ? 'border-primary/40 text-primary'
-                          : 'text-muted-foreground border-border'
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {wh.statusCode && wh.statusCode !== 'ACTIVE' && (
+                        <Badge
+                          variant="outline"
+                          className="h-4 px-1 text-[9px] font-mono border-amber-500/40 text-amber-600 dark:text-amber-400"
+                        >
+                          {wh.statusCode}
+                        </Badge>
                       )}
-                    >
-                      {wh.warehouseCode}
-                    </Badge>
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          'h-4 px-1.5 text-[10px] font-mono shrink-0',
+                          isSelected
+                            ? 'border-primary/40 text-primary'
+                            : 'text-muted-foreground border-border'
+                        )}
+                      >
+                        {wh.warehouseCode}
+                      </Badge>
+                    </div>
                   </button>
                 )
               })

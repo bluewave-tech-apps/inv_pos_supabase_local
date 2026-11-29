@@ -4,16 +4,15 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Layers,
   MapPin,
   Calendar,
   Hash,
   ArrowRightLeft,
-  X,
-  CheckCircle2,
-  Clock,
-  ShieldAlert,
+  Loader2,
+  Gauge,
 } from 'lucide-react';
 import {
   Dialog,
@@ -33,39 +32,21 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import type { StockBalanceDTO } from '../../types/stock-balance.types';
-
-interface LocationBreakdownItem {
-  locationId: string;
-  locationCode: string;
-  locationName?: string | null;
-  quantityOnHand: string;
-  quantityReserved: string;
-  quantityAvailable: string;
-}
-
-interface BatchBreakdownItem {
-  batchId: string;
-  batchNumber: string;
-  expiryDate?: string | null;
-  stockStatus: string;
-  quantityOnHand: string;
-}
-
-interface SerialItem {
-  id: string;
-  serialNumber: string;
-  status: string;
-  locationCode?: string | null;
-}
+import type {
+  StockBalanceDTO,
+  StockBalanceDimensionsDTO,
+} from '../../types/stock-balance.types';
+import { formatStockQuantity } from './StockBalanceTable';
 
 interface StockDetailModalProps {
   isOpen: boolean;
   onClose: () => void;
   balance: StockBalanceDTO | null;
-  locations?: LocationBreakdownItem[];
-  batches?: BatchBreakdownItem[];
-  serials?: SerialItem[];
+  locations?: StockBalanceDimensionsDTO['locations'];
+  batches?: StockBalanceDimensionsDTO['batches'];
+  serials?: StockBalanceDimensionsDTO['serials'];
+  reorderPolicy?: StockBalanceDimensionsDTO['reorderPolicy'];
+  isLoadingDimensions?: boolean;
   onRelocate?: (balance: StockBalanceDTO) => void;
 }
 
@@ -76,8 +57,11 @@ export function StockDetailModal({
   locations = [],
   batches = [],
   serials = [],
+  reorderPolicy = null,
+  isLoadingDimensions = false,
   onRelocate,
 }: StockDetailModalProps) {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'locations' | 'batches' | 'serials'>('locations');
 
   if (!balance) return null;
@@ -88,10 +72,13 @@ export function StockDetailModal({
         <DialogHeader>
           <div className="flex items-center gap-2">
             <Layers className="w-5 h-5 text-primary" />
-            <DialogTitle>Stock Dimensions & Traceability</DialogTitle>
+            <DialogTitle>{t('stockBalance.detail.title', 'Stock Dimensions & Traceability')}</DialogTitle>
           </div>
           <DialogDescription>
-            Multi-dimensional physical inventory tracking by bin location, lot batch, and serial number.
+            {t(
+              'stockBalance.detail.description',
+              'Multi-dimensional physical inventory tracking by bin location, lot batch, and serial number.'
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -104,34 +91,69 @@ export function StockDetailModal({
                 {balance.inventoryCode} • SKU: {balance.sku}
               </div>
             </div>
-            <div className="text-right">
+            <div className="text-left sm:text-right">
               <span className="text-sm font-semibold">{balance.warehouseName}</span>
               <span className="text-xs text-muted-foreground block font-mono">
-                Code: {balance.warehouseCode}
+                {balance.warehouseCode}
+                {balance.branchName ? ` • ${balance.branchName}` : ''}
               </span>
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-3 pt-1">
             <div className="bg-card border rounded p-2 text-center">
-              <span className="text-xs text-muted-foreground block">On Hand</span>
+              <span className="text-xs text-muted-foreground block">
+                {t('stockBalance.table.onHand', 'On Hand')}
+              </span>
               <span className="text-base font-bold font-mono">
-                {parseFloat(balance.quantityOnHand).toFixed(4)}
+                {formatStockQuantity(balance.quantityOnHand)}{' '}
+                <span className="text-xs font-normal text-muted-foreground">{balance.stockUomName}</span>
               </span>
             </div>
             <div className="bg-card border rounded p-2 text-center">
-              <span className="text-xs text-muted-foreground block">Reserved</span>
+              <span className="text-xs text-muted-foreground block">
+                {t('stockBalance.table.reserved', 'Reserved')}
+              </span>
               <span className="text-base font-bold font-mono text-amber-600">
-                {parseFloat(balance.quantityReserved).toFixed(4)}
+                {formatStockQuantity(balance.quantityReserved)}{' '}
+                <span className="text-xs font-normal text-muted-foreground">{balance.stockUomName}</span>
               </span>
             </div>
             <div className="bg-card border rounded p-2 text-center">
-              <span className="text-xs text-muted-foreground block">Sellable Available</span>
+              <span className="text-xs text-muted-foreground block">
+                {t('stockBalance.table.available', 'Sellable Available')}
+              </span>
               <span className="text-base font-bold font-mono text-emerald-600">
-                {parseFloat(balance.quantityAvailable).toFixed(4)}
+                {formatStockQuantity(balance.quantityAvailable)}{' '}
+                <span className="text-xs font-normal text-muted-foreground">{balance.stockUomName}</span>
               </span>
             </div>
           </div>
+
+          {reorderPolicy && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60 text-xs">
+              <span className="flex items-center gap-1.5 font-medium text-muted-foreground">
+                <Gauge className="w-3.5 h-3.5 text-primary" />
+                {t('stockBalance.detail.reorderPolicy', 'Reorder Policy')} ({reorderPolicy.planningMethod})
+              </span>
+              <div className="flex items-center gap-4 font-mono">
+                <span>
+                  {t('stockBalance.detail.minStock', 'Min Stock')}:{' '}
+                  <strong>{formatStockQuantity(reorderPolicy.minStock)}</strong>
+                </span>
+                <span>
+                  {t('stockBalance.detail.reorderPoint', 'Reorder Point')}:{' '}
+                  <strong className="text-amber-600 dark:text-amber-400">
+                    {formatStockQuantity(reorderPolicy.reorderPoint)}
+                  </strong>
+                </span>
+                <span>
+                  {t('stockBalance.detail.maxStock', 'Max Stock')}:{' '}
+                  <strong>{formatStockQuantity(reorderPolicy.maxStock)}</strong>
+                </span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Tab Controls */}
@@ -146,7 +168,8 @@ export function StockDetailModal({
             onClick={() => setActiveTab('locations')}
           >
             <MapPin className="w-4 h-4" />
-            Bin Locations ({locations.length || (balance.locationCode ? 1 : 0)})
+            {t('stockBalance.detail.binLocations', 'Bin Locations')} (
+            {locations.length || (balance.locationCode ? 1 : 0)})
           </button>
 
           <button
@@ -159,7 +182,8 @@ export function StockDetailModal({
             onClick={() => setActiveTab('batches')}
           >
             <Calendar className="w-4 h-4" />
-            Batches & Lots ({batches.length || (balance.batchNumber ? 1 : 0)})
+            {t('stockBalance.detail.batchesLots', 'Batches & Lots')} (
+            {batches.length || (balance.batchNumber ? 1 : 0)})
           </button>
 
           <button
@@ -172,178 +196,232 @@ export function StockDetailModal({
             onClick={() => setActiveTab('serials')}
           >
             <Hash className="w-4 h-4" />
-            Serial Numbers ({serials.length})
+            {t('stockBalance.detail.serialNumbers', 'Serial Numbers')} ({serials.length})
           </button>
         </div>
 
         {/* Tab Content */}
         <div className="flex-1 overflow-y-auto min-h-[220px]">
-          {activeTab === 'locations' && (
-            <div className="border rounded-md overflow-hidden bg-card">
-              <Table>
-                <TableHeader>
-                  <TableRow className="text-xs">
-                    <TableHead>Location / Bin</TableHead>
-                    <TableHead className="text-right">On Hand</TableHead>
-                    <TableHead className="text-right">Reserved</TableHead>
-                    <TableHead className="text-right">Available</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {locations.length > 0 ? (
-                    locations.map((loc) => (
-                      <TableRow key={loc.locationId} className="text-xs">
-                        <TableCell>
-                          <div className="font-semibold font-mono">{loc.locationCode}</div>
-                          {loc.locationName && (
-                            <div className="text-muted-foreground text-[11px]">{loc.locationName}</div>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right font-mono font-medium">
-                          {parseFloat(loc.quantityOnHand).toFixed(4)}
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-amber-600">
-                          {parseFloat(loc.quantityReserved).toFixed(4)}
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-emerald-600 font-bold">
-                          {parseFloat(loc.quantityAvailable).toFixed(4)}
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  ) : balance.locationCode ? (
-                    <TableRow className="text-xs">
-                      <TableCell className="font-semibold font-mono">{balance.locationCode}</TableCell>
-                      <TableCell className="text-right font-mono font-medium">
-                        {parseFloat(balance.quantityOnHand).toFixed(4)}
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-amber-600">
-                        {parseFloat(balance.quantityReserved).toFixed(4)}
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-emerald-600 font-bold">
-                        {parseFloat(balance.quantityAvailable).toFixed(4)}
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    <TableRow>
-                      <TableCell colSpan={4} className="text-center py-6 text-muted-foreground text-xs">
-                        Stock is held in general warehouse area (no specific bin assigned).
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
+          {isLoadingDimensions ? (
+            <div className="flex items-center justify-center h-48 gap-2 text-xs text-muted-foreground">
+              <Loader2 className="w-4 h-4 animate-spin text-primary" />
+              <span>
+                {t(
+                  'stockBalance.detail.loadingDimensions',
+                  'Loading bin locations, batches, and serial traceability...'
+                )}
+              </span>
             </div>
-          )}
-
-          {activeTab === 'batches' && (
-            <div className="border rounded-md overflow-hidden bg-card">
-              <Table>
-                <TableHeader>
-                  <TableRow className="text-xs">
-                    <TableHead>Batch / Lot #</TableHead>
-                    <TableHead>Expiry Date</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">On Hand</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {batches.length > 0 ? (
-                    batches.map((b) => (
-                      <TableRow key={b.batchId} className="text-xs">
-                        <TableCell className="font-mono font-medium">{b.batchNumber}</TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {b.expiryDate ? new Date(b.expiryDate).toLocaleDateString() : '—'}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className="text-xs">
-                            {b.stockStatus}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right font-mono font-bold">
-                          {parseFloat(b.quantityOnHand).toFixed(4)}
-                        </TableCell>
+          ) : (
+            <>
+              {activeTab === 'locations' && (
+                <div className="border rounded-md overflow-hidden bg-card">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="text-xs">
+                        <TableHead>{t('stockBalance.grid.binLabel', 'Bin Location')}</TableHead>
+                        <TableHead className="text-right">
+                          {t('stockBalance.table.onHand', 'On Hand')}
+                        </TableHead>
+                        <TableHead className="text-right">
+                          {t('stockBalance.table.reserved', 'Reserved')}
+                        </TableHead>
+                        <TableHead className="text-right">
+                          {t('stockBalance.table.available', 'Available')}
+                        </TableHead>
                       </TableRow>
-                    ))
-                  ) : balance.batchNumber ? (
-                    <TableRow className="text-xs">
-                      <TableCell className="font-mono font-medium">{balance.batchNumber}</TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {balance.expiryDate ? new Date(balance.expiryDate).toLocaleDateString() : '—'}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="text-xs">
-                          {balance.stockStatus}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right font-mono font-bold">
-                        {parseFloat(balance.quantityOnHand).toFixed(4)}
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    <TableRow>
-                      <TableCell colSpan={4} className="text-center py-6 text-muted-foreground text-xs">
-                        No batch or lot numbers tracked for this stock record.
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-
-          {activeTab === 'serials' && (
-            <div className="border rounded-md overflow-hidden bg-card">
-              <Table>
-                <TableHeader>
-                  <TableRow className="text-xs">
-                    <TableHead>Serial Number</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Bin Location</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {serials.length > 0 ? (
-                    serials.map((s) => (
-                      <TableRow key={s.id} className="text-xs">
-                        <TableCell className="font-mono font-medium">{s.serialNumber}</TableCell>
-                        <TableCell>
-                          <Badge
-                            className={
-                              s.status === 'IN_STOCK'
-                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                                : s.status === 'RESERVED'
-                                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                                  : 'bg-muted text-muted-foreground'
-                            }
+                    </TableHeader>
+                    <TableBody>
+                      {locations.length > 0 ? (
+                        locations.map((loc) => (
+                          <TableRow key={loc.locationId} className="text-xs">
+                            <TableCell>
+                              <div className="font-semibold font-mono">{loc.locationCode}</div>
+                              {loc.locationName && (
+                                <div className="text-muted-foreground text-[11px]">
+                                  {loc.locationName}
+                                </div>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right font-mono font-medium">
+                              {formatStockQuantity(loc.quantityOnHand)}
+                            </TableCell>
+                            <TableCell className="text-right font-mono text-amber-600">
+                              {formatStockQuantity(loc.quantityReserved)}
+                            </TableCell>
+                            <TableCell className="text-right font-mono text-emerald-600 font-bold">
+                              {formatStockQuantity(loc.quantityAvailable)}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      ) : balance.locationCode ? (
+                        <TableRow className="text-xs">
+                          <TableCell className="font-semibold font-mono">
+                            {balance.locationCode}
+                          </TableCell>
+                          <TableCell className="text-right font-mono font-medium">
+                            {formatStockQuantity(balance.quantityOnHand)}
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-amber-600">
+                            {formatStockQuantity(balance.quantityReserved)}
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-emerald-600 font-bold">
+                            {formatStockQuantity(balance.quantityAvailable)}
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        <TableRow>
+                          <TableCell
+                            colSpan={4}
+                            className="text-center py-6 text-muted-foreground text-xs"
                           >
-                            {s.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="font-mono text-muted-foreground">
-                          {s.locationCode || '—'}
-                        </TableCell>
+                            {t(
+                              'stockBalance.detail.noLocations',
+                              'Stock is held in general warehouse area (no specific bin assigned).'
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+
+              {activeTab === 'batches' && (
+                <div className="border rounded-md overflow-hidden bg-card">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="text-xs">
+                        <TableHead>{t('stockBalance.table.lotBatch', 'Batch / Lot #')}</TableHead>
+                        <TableHead>{t('stockBalance.table.expPrefix', 'Expiry Date')}</TableHead>
+                        <TableHead>{t('stockBalance.table.status', 'Status')}</TableHead>
+                        <TableHead className="text-right">
+                          {t('stockBalance.table.onHand', 'On Hand')}
+                        </TableHead>
                       </TableRow>
-                    ))
-                  ) : (
-                    <TableRow>
-                      <TableCell colSpan={3} className="text-center py-6 text-muted-foreground text-xs">
-                        No individual serial numbers tracked for this item.
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </div>
+                    </TableHeader>
+                    <TableBody>
+                      {batches.length > 0 ? (
+                        batches.map((b) => (
+                          <TableRow key={`${b.batchId}-${b.stockStatus}`} className="text-xs">
+                            <TableCell className="font-mono font-medium">{b.batchNumber}</TableCell>
+                            <TableCell className="text-muted-foreground">
+                              {b.expiryDate ? new Date(b.expiryDate).toLocaleDateString() : '—'}
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className="text-xs">
+                                {t(`stockBalance.statuses.${b.stockStatus}`, b.stockStatus)}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-right font-mono font-bold">
+                              {formatStockQuantity(b.quantityOnHand)}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      ) : balance.batchNumber ? (
+                        <TableRow className="text-xs">
+                          <TableCell className="font-mono font-medium">
+                            {balance.batchNumber}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">
+                            {balance.expiryDate
+                              ? new Date(balance.expiryDate).toLocaleDateString()
+                              : '—'}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="text-xs">
+                              {t(
+                                `stockBalance.statuses.${balance.stockStatus}`,
+                                balance.stockStatus
+                              )}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right font-mono font-bold">
+                            {formatStockQuantity(balance.quantityOnHand)}
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        <TableRow>
+                          <TableCell
+                            colSpan={4}
+                            className="text-center py-6 text-muted-foreground text-xs"
+                          >
+                            {t(
+                              'stockBalance.detail.noBatches',
+                              'No batch or lot numbers tracked for this stock record.'
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+
+              {activeTab === 'serials' && (
+                <div className="border rounded-md overflow-hidden bg-card">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="text-xs">
+                        <TableHead>{t('stockBalance.detail.serialNumbers', 'Serial Number')}</TableHead>
+                        <TableHead>{t('stockBalance.table.status', 'Status')}</TableHead>
+                        <TableHead>{t('stockBalance.grid.binLabel', 'Bin Location')}</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {serials.length > 0 ? (
+                        serials.map((s) => (
+                          <TableRow key={s.id} className="text-xs">
+                            <TableCell className="font-mono font-medium">
+                              {s.serialNumber}
+                            </TableCell>
+                            <TableCell>
+                              <Badge
+                                className={
+                                  s.status === 'IN_STOCK'
+                                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                                    : s.status === 'RESERVED'
+                                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                                      : 'bg-muted text-muted-foreground'
+                                }
+                              >
+                                {s.status}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="font-mono text-muted-foreground">
+                              {s.locationCode || '—'}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      ) : (
+                        <TableRow>
+                          <TableCell
+                            colSpan={3}
+                            className="text-center py-6 text-muted-foreground text-xs"
+                          >
+                            {t(
+                              'stockBalance.detail.noSerials',
+                              'No individual serial numbers tracked for this item.'
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </>
           )}
         </div>
 
         <DialogFooter className="pt-2 flex justify-between sm:justify-between items-center">
-          <Button variant="outline" onClick={onClose}>
-            Close
+          <Button type="button" variant="outline" onClick={onClose}>
+            {t('stockBalance.detail.close', 'Close')}
           </Button>
 
           {onRelocate && (
             <Button
+              type="button"
               variant="default"
               size="sm"
               onClick={() => {
@@ -352,7 +430,7 @@ export function StockDetailModal({
               }}
             >
               <ArrowRightLeft className="w-3.5 h-3.5 mr-1.5" />
-              Relocate Bin Location
+              {t('stockBalance.detail.relocate', 'Relocate Bin Location')}
             </Button>
           )}
         </DialogFooter>
@@ -360,4 +438,3 @@ export function StockDetailModal({
     </Dialog>
   );
 }
-

@@ -3,12 +3,11 @@
  * Feature: 007-stock-balance-engine (US11 / T075)
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   useReactTable,
   getCoreRowModel,
-  getSortedRowModel,
-  SortingState,
   ColumnDef,
   flexRender,
 } from '@tanstack/react-table';
@@ -24,58 +23,99 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Layers,
-  ChevronDown,
-  ChevronUp,
   ArrowUpDown,
-  History,
+  ArrowUp,
+  ArrowDown,
   Eye,
-  ArrowRightLeft,
+  AlertTriangle,
+  RotateCcw,
 } from 'lucide-react';
 import type { StockBalanceDTO } from '../../types/stock-balance.types';
+import type {
+  StockBalanceSortBy,
+  StockBalanceSortOrder,
+} from '../../stores/stock-balances-store';
+
+export function formatStockQuantity(val: string | number | null | undefined): string {
+  if (val === null || val === undefined || val === '') return '0';
+  const num = typeof val === 'string' ? parseFloat(val) : val;
+  if (Number.isNaN(num)) return '0';
+  return num.toLocaleString(undefined, {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 4,
+  });
+}
 
 interface StockBalanceTableProps {
   balances: StockBalanceDTO[];
   isLoading?: boolean;
+  sortBy?: StockBalanceSortBy;
+  sortOrder?: StockBalanceSortOrder;
+  onSortChange?: (sortBy: StockBalanceSortBy, sortOrder: StockBalanceSortOrder) => void;
+  hasActiveFilters?: boolean;
+  onResetFilters?: () => void;
   onInspectDetail?: (balance: StockBalanceDTO) => void;
-  onRelocate?: (balance: StockBalanceDTO) => void;
 }
 
 export function StockBalanceTable({
   balances,
   isLoading,
+  sortBy = 'updatedAt',
+  sortOrder = 'desc',
+  onSortChange,
+  hasActiveFilters = false,
+  onResetFilters,
   onInspectDetail,
-  onRelocate,
 }: StockBalanceTableProps) {
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const { t } = useTranslation();
+
+  const toggleSort = (col: StockBalanceSortBy) => {
+    if (!onSortChange) return;
+    if (sortBy === col) {
+      onSortChange(col, sortOrder === 'asc' ? 'desc' : 'asc');
+    } else {
+      onSortChange(col, col === 'itemName' || col === 'warehouseName' ? 'asc' : 'desc');
+    }
+  };
+
+  const renderSortIcon = (col: StockBalanceSortBy) => {
+    if (sortBy !== col) return <ArrowUpDown className="ml-1 h-3 w-3 opacity-50" />;
+    return sortOrder === 'asc' ? (
+      <ArrowUp className="ml-1 h-3 w-3 text-primary" />
+    ) : (
+      <ArrowDown className="ml-1 h-3 w-3 text-primary" />
+    );
+  };
 
   const getStatusBadge = (status: string) => {
+    const label = t(`stockBalance.statuses.${status}`, status);
     switch (status) {
       case 'AVAILABLE':
         return (
-          <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-            AVAILABLE
+          <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-0">
+            {label}
           </Badge>
         );
       case 'IN_TRANSIT':
         return (
-          <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
-            IN TRANSIT
+          <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 border-0">
+            {label}
           </Badge>
         );
       case 'QUARANTINED':
         return (
-          <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-            QUARANTINE
+          <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-0">
+            {label}
           </Badge>
         );
       case 'DAMAGED':
         return (
-          <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">
-            DAMAGED
+          <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border-0">
+            {label}
           </Badge>
         );
       default:
-        return <Badge variant="outline">{status}</Badge>;
+        return <Badge variant="outline">{label}</Badge>;
     }
   };
 
@@ -83,20 +123,28 @@ export function StockBalanceTable({
     () => [
       {
         accessorKey: 'itemName',
-        header: ({ column }) => (
+        header: () => (
           <Button
+            type="button"
             variant="ghost"
             size="sm"
             className="-ml-3 h-8 text-xs font-semibold"
-            onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
+            onClick={() => toggleSort('itemName')}
           >
-            Item & Code
-            <ArrowUpDown className="ml-1 h-3 w-3" />
+            {t('stockBalance.table.itemAndCode', 'Item & Code')}
+            {renderSortIcon('itemName')}
           </Button>
         ),
         cell: ({ row }) => (
-          <div className="flex flex-col">
-            <span className="font-medium text-sm">{row.original.itemName}</span>
+          <div className="flex flex-col min-w-[200px]">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="font-medium text-sm">{row.original.itemName}</span>
+              {row.original.categoryName && (
+                <Badge variant="outline" className="h-4 px-1.5 text-[10px] text-muted-foreground font-normal">
+                  {row.original.categoryName}
+                </Badge>
+              )}
+            </div>
             <span className="text-xs text-muted-foreground font-mono">
               {row.original.inventoryCode} • SKU: {row.original.sku}
             </span>
@@ -105,25 +153,76 @@ export function StockBalanceTable({
       },
       {
         accessorKey: 'warehouseName',
-        header: 'Warehouse / Location',
+        header: () => (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="-ml-3 h-8 text-xs font-semibold"
+            onClick={() => toggleSort('warehouseName')}
+          >
+            {t('stockBalance.table.warehouseLocation', 'Warehouse / Location')}
+            {renderSortIcon('warehouseName')}
+          </Button>
+        ),
         cell: ({ row }) => (
-          <div className="flex flex-col text-xs">
-            <span className="font-medium">{row.original.warehouseName}</span>
+          <div className="flex flex-col text-xs min-w-[170px]">
+            <div className="flex items-center gap-1.5">
+              <span className="font-medium">{row.original.warehouseName}</span>
+              {row.original.warehouseStatusCode && row.original.warehouseStatusCode !== 'ACTIVE' && (
+                <Badge
+                  variant="outline"
+                  className="h-4 px-1 text-[9px] font-mono border-amber-500/40 text-amber-600 dark:text-amber-400"
+                >
+                  {row.original.warehouseStatusCode}
+                </Badge>
+              )}
+            </div>
             <span className="text-muted-foreground font-mono text-[11px]">
               {row.original.warehouseCode}
-              {row.original.locationCode ? ` • Bin: ${row.original.locationCode}` : ''}
+              {row.original.branchName ? ` • ${row.original.branchName}` : ''}
+              {row.original.locationCode
+                ? ` • ${t('stockBalance.table.binPrefix', 'Bin:')} ${row.original.locationCode}`
+                : ''}
             </span>
           </div>
         ),
       },
       {
         accessorKey: 'stockStatus',
-        header: 'Status',
-        cell: ({ row }) => getStatusBadge(row.original.stockStatus),
+        header: () => <span>{t('stockBalance.table.status', 'Status')}</span>,
+        cell: ({ row }) => (
+          <div className="flex flex-col items-start gap-1">
+            {getStatusBadge(row.original.stockStatus)}
+            {row.original.isOutOfStock ? (
+              <Badge
+                variant="outline"
+                className="h-4 px-1.5 text-[10px] border-rose-500/40 text-rose-600 dark:text-rose-400 bg-rose-500/10"
+              >
+                {t('stockBalance.health.outOfStock', 'Out of Stock')}
+              </Badge>
+            ) : row.original.isLowStock ? (
+              <Badge
+                variant="outline"
+                className="h-4 px-1.5 text-[10px] border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10 gap-0.5"
+                title={
+                  row.original.reorderPoint
+                    ? t('stockBalance.health.reorderAt', 'ROP: {{qty}}', {
+                        qty: formatStockQuantity(row.original.reorderPoint),
+                      })
+                    : undefined
+                }
+              >
+                <AlertTriangle className="w-2.5 h-2.5" />
+                <span>{t('stockBalance.health.lowStock', 'Low Stock')}</span>
+              </Badge>
+            ) : null}
+          </div>
+        ),
       },
       {
         accessorKey: 'batchNumber',
-        header: 'Lot / Batch',
+        header: () => <span>{t('stockBalance.table.lotBatch', 'Lot / Batch')}</span>,
         cell: ({ row }) => (
           <div className="text-xs font-mono text-muted-foreground">
             {row.original.batchNumber ? (
@@ -131,7 +230,8 @@ export function StockBalanceTable({
                 {row.original.batchNumber}
                 {row.original.expiryDate && (
                   <span className="block text-[10px]">
-                    Exp: {new Date(row.original.expiryDate).toLocaleDateString()}
+                    {t('stockBalance.table.expPrefix', 'Exp:')}{' '}
+                    {new Date(row.original.expiryDate).toLocaleDateString()}
                   </span>
                 )}
               </span>
@@ -143,49 +243,139 @@ export function StockBalanceTable({
       },
       {
         accessorKey: 'quantityOnHand',
-        header: () => <div className="text-right">On Hand</div>,
+        header: () => (
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="-mr-3 h-8 text-xs font-semibold"
+              onClick={() => toggleSort('onHand')}
+            >
+              {t('stockBalance.table.onHand', 'On Hand')}
+              {renderSortIcon('onHand')}
+            </Button>
+          </div>
+        ),
         cell: ({ row }) => (
-          <div className="text-right font-mono font-medium text-sm">
-            {parseFloat(row.original.quantityOnHand).toFixed(4)}
+          <div className="text-right font-mono font-medium text-sm whitespace-nowrap">
+            <span>{formatStockQuantity(row.original.quantityOnHand)}</span>
+            <span className="ml-1 text-[10px] text-muted-foreground font-normal">
+              {row.original.stockUomName}
+            </span>
           </div>
         ),
       },
       {
         accessorKey: 'quantityReserved',
-        header: () => <div className="text-right">Reserved</div>,
+        header: () => (
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="-mr-3 h-8 text-xs font-semibold"
+              onClick={() => toggleSort('reserved')}
+            >
+              {t('stockBalance.table.reserved', 'Reserved')}
+              {renderSortIcon('reserved')}
+            </Button>
+          </div>
+        ),
         cell: ({ row }) => (
-          <div className="text-right font-mono text-xs text-amber-600 dark:text-amber-400">
-            {parseFloat(row.original.quantityReserved).toFixed(4)}
+          <div className="text-right font-mono text-xs text-amber-600 dark:text-amber-400 whitespace-nowrap">
+            {formatStockQuantity(row.original.quantityReserved)}
           </div>
         ),
       },
       {
         accessorKey: 'quantityAvailable',
-        header: () => <div className="text-right font-bold">Sellable Available</div>,
+        header: () => (
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="-mr-3 h-8 text-xs font-bold"
+              onClick={() => toggleSort('available')}
+            >
+              {t('stockBalance.table.available', 'Sellable Available')}
+              {renderSortIcon('available')}
+            </Button>
+          </div>
+        ),
         cell: ({ row }) => {
           const avail = parseFloat(row.original.quantityAvailable);
           return (
-            <div
-              className={`text-right font-mono font-bold text-sm ${
-                avail > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'
-              }`}
-            >
-              {avail.toFixed(4)}
+            <div className="flex flex-col items-end whitespace-nowrap">
+              <div
+                className={`font-mono font-bold text-sm ${
+                  row.original.isOutOfStock
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : row.original.isLowStock
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : avail > 0
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-muted-foreground'
+                }`}
+              >
+                {formatStockQuantity(avail)}
+                <span className="ml-1 text-[10px] text-muted-foreground font-normal">
+                  {row.original.stockUomName}
+                </span>
+              </div>
+              {row.original.reorderPoint && parseFloat(row.original.reorderPoint) > 0 && (
+                <span className="text-[10px] font-mono text-muted-foreground">
+                  {t('stockBalance.health.reorderAt', 'ROP: {{qty}}', {
+                    qty: formatStockQuantity(row.original.reorderPoint),
+                  })}
+                </span>
+              )}
             </div>
           );
         },
       },
       {
-        id: 'actions',
-        header: () => <div className="text-center w-[80px]">Details</div>,
-        cell: ({ row }) => (
-          <div className="flex items-center justify-center gap-1">
+        accessorKey: 'updatedAt',
+        header: () => (
+          <div className="flex justify-end">
             <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="-mr-3 h-8 text-xs font-semibold"
+              onClick={() => toggleSort('updatedAt')}
+            >
+              {t('stockBalance.table.updated', 'Updated')}
+              {renderSortIcon('updatedAt')}
+            </Button>
+          </div>
+        ),
+        cell: ({ row }) => (
+          <div className="text-right text-[11px] text-muted-foreground whitespace-nowrap">
+            {new Date(row.original.updatedAt).toLocaleDateString()}
+          </div>
+        ),
+      },
+      {
+        id: 'actions',
+        header: () => (
+          <div className="text-center w-[64px]">
+            {t('stockBalance.table.details', 'Details')}
+          </div>
+        ),
+        cell: ({ row }) => (
+          <div className="flex items-center justify-center">
+            <Button
+              type="button"
               variant="ghost"
               size="icon"
               className="h-7 w-7 text-primary hover:bg-primary/10"
-              title="Inspect Location & Batch Dimensions"
-              onClick={() => onInspectDetail?.(row.original)}
+              title={t('stockBalance.table.inspectTooltip', 'Inspect Location & Batch Dimensions')}
+              onClick={(e) => {
+                e.stopPropagation();
+                onInspectDetail?.(row.original);
+              }}
             >
               <Eye className="h-3.5 w-3.5" />
             </Button>
@@ -193,20 +383,17 @@ export function StockBalanceTable({
         ),
       },
     ],
-    [onInspectDetail]
+    [onInspectDetail, sortBy, sortOrder, t]
   );
 
   const table = useReactTable({
     data: balances,
     columns,
-    state: { sorting },
-    onSortingChange: setSorting,
     getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
   });
 
   return (
-    <div className="rounded-md border bg-card overflow-hidden">
+    <div className="rounded-md border bg-card overflow-x-auto">
       <Table>
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (
@@ -223,17 +410,43 @@ export function StockBalanceTable({
         </TableHeader>
         <TableBody>
           {isLoading ? (
-            <TableRow>
-              <TableCell colSpan={columns.length} className="h-32 text-center text-muted-foreground">
-                Loading stock balances...
-              </TableCell>
-            </TableRow>
+            Array.from({ length: 6 }).map((_, idx) => (
+              <TableRow key={`skeleton-${idx}`}>
+                {columns.map((_, colIdx) => (
+                  <TableCell key={`skeleton-cell-${idx}-${colIdx}`}>
+                    <div className="h-4 rounded bg-muted/50 animate-pulse w-full max-w-[140px]" />
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))
           ) : table.getRowModel().rows.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={columns.length} className="h-32 text-center text-muted-foreground">
-                <div className="flex flex-col items-center justify-center gap-1">
-                  <Layers className="w-6 h-6 text-muted-foreground/60" />
-                  <p>No stock balances found matching the filters.</p>
+              <TableCell colSpan={columns.length} className="h-40 text-center text-muted-foreground">
+                <div className="flex flex-col items-center justify-center gap-2 py-4">
+                  <Layers className="w-7 h-7 text-muted-foreground/50" />
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-medium text-foreground">
+                      {t('stockBalance.table.emptyTitle', 'No stock balances found matching your filters.')}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {t(
+                        'stockBalance.table.emptyHint',
+                        'Try clearing a filter or switching to include inactive warehouses.'
+                      )}
+                    </p>
+                  </div>
+                  {hasActiveFilters && onResetFilters && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={onResetFilters}
+                      className="mt-1 h-7 text-xs gap-1"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      {t('stockBalance.table.resetFilters', 'Reset Filters')}
+                    </Button>
+                  )}
                 </div>
               </TableCell>
             </TableRow>
@@ -257,4 +470,3 @@ export function StockBalanceTable({
     </div>
   );
 }
-
