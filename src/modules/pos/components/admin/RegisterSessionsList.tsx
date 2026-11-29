@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, CheckCircle2, Lock } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Lock, ReceiptText } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -28,6 +28,7 @@ import {
   reconcileRegisterSessionServerFn,
 } from '../../api/pos-registers.api'
 import type { PosCashMovementDto, PosRegisterSessionDto } from '../../types/pos.types'
+import { RegisterXZReportDialog } from '../reports/RegisterXZReportDialog'
 
 export type RegisterSessionRow = PosRegisterSessionDto & {
   movements?: PosCashMovementDto[]
@@ -55,6 +56,7 @@ export function RegisterSessionsList({
   const queryClient = useQueryClient()
   const [reconcileTarget, setReconcileTarget] = useState<RegisterSessionRow | null>(null)
   const [forceCloseTarget, setForceCloseTarget] = useState<RegisterSessionRow | null>(null)
+  const [xzSessionId, setXzSessionId] = useState<string | null>(null)
   const [adjustmentAmount, setAdjustmentAmount] = useState('')
   const [notes, setNotes] = useState('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -189,6 +191,14 @@ export function RegisterSessionsList({
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setXzSessionId(s.id)}
+                          >
+                            <ReceiptText className="mr-1 h-3.5 w-3.5" />
+                            {s.status === 'OPEN' ? 'X-Report' : 'Z-Report'}
+                          </Button>
                           {canReconcile &&
                             ['CLOSED', 'PENDING_VARIANCE_APPROVAL', 'FORCE_CLOSED'].includes(
                               s.status
@@ -321,6 +331,12 @@ export function RegisterSessionsList({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <RegisterXZReportDialog
+        registerSessionId={xzSessionId}
+        open={Boolean(xzSessionId)}
+        onOpenChange={(open) => !open && setXzSessionId(null)}
+      />
     </div>
   )
 }

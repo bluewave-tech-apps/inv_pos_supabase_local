@@ -5,6 +5,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { prisma } from '@/lib/db/prisma'
+import { posAuthorizationService } from '../services/pos-authorization.service'
 import { posReportsService } from '../services/pos-reports.service'
 import { requireAuthorizedPosContext } from '../utils/pos-request-guard.server'
 
@@ -206,11 +207,95 @@ export const queryPosAuditLogsServerFn = createServerFn({ method: 'GET' })
     })
   })
 
+export const getPosProductSalesReportServerFn = createServerFn({ method: 'GET' })
+  .validator((data: unknown) => ReportFilterInputSchema.parse(data ?? {}))
+  .handler(async ({ data }) => {
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.reports.view',
+      branchId: data?.branchId,
+      terminalId: data?.terminalId,
+      requireAssignedToTerminal: false,
+    })
+    return await posReportsService.getProductSalesReport({
+      companyId: ctx.companyId,
+      actorEmployeeId: ctx.employeeId,
+      authUserId: ctx.userId ?? undefined,
+      branchId: data?.branchId,
+      storeId: data?.storeId,
+      terminalId: data?.terminalId,
+      fromDate: data?.fromDate,
+      toDate: data?.toDate,
+      enforceRbac: true,
+    })
+  })
+
+export const getPosPaymentMixReportServerFn = createServerFn({ method: 'GET' })
+  .validator((data: unknown) => ReportFilterInputSchema.parse(data ?? {}))
+  .handler(async ({ data }) => {
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.reports.view',
+      branchId: data?.branchId,
+      terminalId: data?.terminalId,
+      requireAssignedToTerminal: false,
+    })
+    return await posReportsService.getPaymentMixReport({
+      companyId: ctx.companyId,
+      actorEmployeeId: ctx.employeeId,
+      authUserId: ctx.userId ?? undefined,
+      branchId: data?.branchId,
+      storeId: data?.storeId,
+      terminalId: data?.terminalId,
+      fromDate: data?.fromDate,
+      toDate: data?.toDate,
+      enforceRbac: true,
+    })
+  })
+
+export const getPosRegisterXZReportServerFn = createServerFn({ method: 'GET' })
+  .validator((data: unknown) =>
+    z.object({ registerSessionId: z.string().min(1) }).parse(data)
+  )
+  .handler(async ({ data }) => {
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.reports.register_variance.view',
+      legacyAliasPermission: 'pos.reports.view',
+      requireAssignedToTerminal: false,
+    })
+    let canViewBlindCount = true
+    if (ctx.employeeId) {
+      try {
+        await posAuthorizationService.assertAccess({
+          companyId: ctx.companyId,
+          employeeId: ctx.employeeId,
+          authUserId: ctx.userId ?? undefined,
+          requiredPermission: 'pos.register.blind_count_view',
+          requireAssignedToTerminal: false,
+        })
+      } catch {
+        canViewBlindCount = false
+      }
+    }
+    return await posReportsService.getRegisterXZReport({
+      companyId: ctx.companyId,
+      actorEmployeeId: ctx.employeeId,
+      authUserId: ctx.userId ?? undefined,
+      registerSessionId: data.registerSessionId,
+      canViewBlindCount,
+      enforceRbac: true,
+    })
+  })
+
 export const exportPosReportCsvServerFn = createServerFn({ method: 'GET' })
   .validator((data: unknown) =>
     z
       .object({
-        reportType: z.enum(['DAILY_SALES', 'CASH_VARIANCE', 'EMPLOYEE_PERFORMANCE']),
+        reportType: z.enum([
+          'DAILY_SALES',
+          'CASH_VARIANCE',
+          'EMPLOYEE_PERFORMANCE',
+          'PRODUCT_SALES',
+          'PAYMENT_MIX',
+        ]),
         branchId: z.string().optional(),
         storeId: z.string().optional(),
         terminalId: z.string().optional(),

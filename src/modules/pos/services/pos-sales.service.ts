@@ -45,7 +45,9 @@ import { posAuditService } from './pos-audit.service';
 import { getPosGiftCardAdapter } from '../adapters/pos-gift-card.adapter';
 import { salesChannelExecutionService } from '@/modules/sales-channels/services/sales-channel-execution.service';
 import { countLockService, StockCountLockActiveError } from '@/modules/stock-count/services/count-lock.service';
-import type { PosJsonObject, PosSuspendedCartDto } from '../types/pos.types';
+import type { PosJsonObject, PosSuspendedCartDto, PosCurrencyInfo } from '../types/pos.types';
+import { encodeZatcaTlvBase64 } from '../utils/tlv-qr';
+import { POS_SETTING_DEFAULTS } from './pos-settings.service';
 
 export interface POSCheckoutOptions {
   enforceRbac?: boolean;
@@ -91,19 +93,53 @@ export interface POSCheckoutResult {
   printPayload: {
     receiptNumber: string;
     companyName: string;
+    companyLegalName?: string | null;
+    companyTaxNumber?: string | null;
+    companyRegistrationNumber?: string | null;
+    companyPhone?: string | null;
+    companyEmail?: string | null;
+    companyWebsite?: string | null;
     branchName: string;
+    branchPhone?: string | null;
+    branchEmail?: string | null;
+    branchAddress?: string | null;
+    storeName?: string | null;
     cashierName: string;
     terminalCode: string;
+    customerName?: string | null;
+    customerCode?: string | null;
+    customerPhone?: string | null;
+    customerTaxNumber?: string | null;
     receiptHeader?: string | null;
     receiptFooter?: string | null;
     date: string;
+    currency?: PosCurrencyInfo;
+    paymentStatus?: string;
+    invoiceStatus?: string;
+    paidAmount?: string;
+    balanceDue?: string;
+    totalTendered?: string;
+    isReprint?: boolean;
+    reprintCount?: number;
+    receiptSettings?: {
+      defaultPaperSize: 'THERMAL_80MM' | 'THERMAL_58MM' | 'A4' | 'A5';
+      showCashierName: boolean;
+      showTaxBreakdown: boolean;
+      autoPrintAfterCheckout: boolean;
+      reprintRequiresManager: boolean;
+    };
     lines: Array<{
       name: string;
       sku: string;
+      uom?: string | null;
       qty: string;
       price: string;
+      originalUnitPrice?: string | null;
       discount: string;
+      promotionDiscount?: string;
+      manualDiscount?: string;
       tax: string;
+      taxRatePercent?: string;
       total: string;
       warehouseId?: string;
     }>;
@@ -118,6 +154,7 @@ export interface POSCheckoutResult {
     }>;
     changeDue: string;
     qrCodeData: string;
+    qrCodeTlv?: string | null;
   };
 }
 
@@ -1939,12 +1976,29 @@ export class PosSalesService {
           printPayload: {
             receiptNumber: createdInvoice.invoiceNumber,
             companyName: terminal.company.commercialName || terminal.company.legalName,
+            companyLegalName: terminal.company.legalName,
+            companyTaxNumber: terminal.company.taxNumber ?? null,
+            companyRegistrationNumber: terminal.company.registrationNumber ?? null,
+            companyPhone: terminal.company.phone ?? null,
+            companyEmail: terminal.company.email ?? null,
+            companyWebsite: terminal.company.website ?? null,
             branchName: terminal.branch.name,
+            branchPhone: terminal.branch.phone ?? null,
+            branchEmail: terminal.branch.email ?? null,
             cashierName,
             terminalCode: terminal.terminalCode,
+            customerName: attachedCustomerRecord?.name ?? null,
+            customerCode: attachedCustomerRecord?.customerCode ?? null,
+            customerPhone: attachedCustomerRecord?.phone ?? null,
+            customerTaxNumber: attachedCustomerRecord?.taxId ?? null,
             receiptHeader,
             receiptFooter,
             date: now.toISOString(),
+            paymentStatus,
+            invoiceStatus: 'POSTED',
+            paidAmount: formatDecimal4(netPaidAmount),
+            balanceDue: formatDecimal4(balanceDue),
+            totalTendered: formatDecimal4(totalTendered),
             lines: computedLines.map((l) => ({
               name: l.itemName,
               sku: l.itemSku,
@@ -1968,6 +2022,16 @@ export class PosSalesService {
             qrCodeData: `INV:${createdInvoice.invoiceNumber}|TOT:${formatDecimal4(
               grandTotalDec
             )}|DT:${now.toISOString()}`,
+            qrCodeTlv: terminal.company.taxNumber
+              ? encodeZatcaTlvBase64({
+                  sellerName:
+                    terminal.company.commercialName || terminal.company.legalName,
+                  taxNumber: terminal.company.taxNumber,
+                  timestampIso: now.toISOString(),
+                  totalWithVat: formatDecimal4(grandTotalDec),
+                  vatTotal: formatDecimal4(taxTotalDec),
+                })
+              : null,
           },
         };
       },
@@ -2411,13 +2475,27 @@ export class PosSalesService {
       where: { id: BigInt(invoiceId), companyId: BigInt(companyId) },
       include: {
         company: true,
-        branch: true,
+        currency: true,
+        branch: {
+          include: {
+            branchAddresses: {
+              include: {
+                address: {
+                  include: { country: true, region: true },
+                },
+              },
+              orderBy: { isPrimary: 'desc' },
+              take: 1,
+            },
+          },
+        },
         store: true,
         posTerminal: true,
         customer: true,
         cashierEmployee: true,
         lines: {
           include: {
+            unitOfMeasure: true,
             inventoryItem: {
               include: { productVariant: { include: { product: true } } },
             },
@@ -2438,7 +2516,19 @@ export class PosSalesService {
       orderBy: { printedAt: 'desc' },
     });
 
-    const checkoutView = this.buildCheckoutResultFromExisting(inv, false);
+    // Resolve hierarchical RECEIPT settings safely
+    const receiptSettings = await this.resolveReceiptSettingsForInvoice(
+      inv.companyId,
+      inv.branchId,
+      inv.storeId ?? '',
+      inv.posTerminalId ?? ''
+    );
+
+    const reprintCount = printLogs.filter((pl) => pl.printType === 'REPRINT').length;
+    const checkoutView = this.buildCheckoutResultFromExisting(inv, false, {
+      receiptSettings,
+      reprintCount,
+    });
     return {
       ...checkoutView,
       customerName: inv.customer?.name ?? 'Walk-in Customer',
@@ -2455,6 +2545,101 @@ export class PosSalesService {
         printedAt: pl.printedAt.toISOString(),
         printStatus: pl.printStatus,
       })),
+    };
+  }
+
+  private async resolveReceiptSettingsForInvoice(
+    companyId: bigint,
+    branchId: bigint,
+    storeId: string,
+    posTerminalId: string
+  ) {
+    const defaults = POS_SETTING_DEFAULTS.RECEIPT;
+    const txLike = prisma as unknown as Prisma.TransactionClient;
+    const [
+      headerVal,
+      footerVal,
+      paperSizeVal,
+      showCashierVal,
+      showTaxVal,
+      autoPrintVal,
+      reprintMgrVal,
+    ] = await Promise.all([
+      this.resolveHierarchySettingValue(txLike, {
+        companyId,
+        branchId,
+        storeId,
+        posTerminalId,
+        settingGroup: 'RECEIPT',
+        settingKey: 'receipt_header',
+      }),
+      this.resolveHierarchySettingValue(txLike, {
+        companyId,
+        branchId,
+        storeId,
+        posTerminalId,
+        settingGroup: 'RECEIPT',
+        settingKey: 'receipt_footer',
+      }),
+      this.resolveHierarchySettingValue(txLike, {
+        companyId,
+        branchId,
+        storeId,
+        posTerminalId,
+        settingGroup: 'RECEIPT',
+        settingKey: 'default_paper_size',
+      }),
+      this.resolveHierarchySettingValue(txLike, {
+        companyId,
+        branchId,
+        storeId,
+        posTerminalId,
+        settingGroup: 'RECEIPT',
+        settingKey: 'show_cashier_name',
+      }),
+      this.resolveHierarchySettingValue(txLike, {
+        companyId,
+        branchId,
+        storeId,
+        posTerminalId,
+        settingGroup: 'RECEIPT',
+        settingKey: 'show_tax_breakdown',
+      }),
+      this.resolveHierarchySettingValue(txLike, {
+        companyId,
+        branchId,
+        storeId,
+        posTerminalId,
+        settingGroup: 'RECEIPT',
+        settingKey: 'auto_print_after_checkout',
+      }),
+      this.resolveHierarchySettingValue(txLike, {
+        companyId,
+        branchId,
+        storeId,
+        posTerminalId,
+        settingGroup: 'RECEIPT',
+        settingKey: 'reprint_requires_manager',
+      }),
+    ]);
+
+    const paperSizeRaw = String(paperSizeVal ?? defaults.default_paper_size);
+    const defaultPaperSize: 'THERMAL_80MM' | 'THERMAL_58MM' | 'A4' | 'A5' =
+      paperSizeRaw === 'THERMAL_58MM' ||
+      paperSizeRaw === 'A4' ||
+      paperSizeRaw === 'A5' ||
+      paperSizeRaw === 'THERMAL_80MM'
+        ? paperSizeRaw
+        : 'THERMAL_80MM';
+
+    return {
+      receiptHeader: typeof headerVal === 'string' ? headerVal : (defaults.receipt_header as string),
+      receiptFooter: typeof footerVal === 'string' ? footerVal : (defaults.receipt_footer as string),
+      defaultPaperSize,
+      showCashierName: typeof showCashierVal === 'boolean' ? showCashierVal : Boolean(defaults.show_cashier_name),
+      showTaxBreakdown: typeof showTaxVal === 'boolean' ? showTaxVal : Boolean(defaults.show_tax_breakdown),
+      autoPrintAfterCheckout: typeof autoPrintVal === 'boolean' ? autoPrintVal : Boolean(defaults.auto_print_after_checkout),
+      reprintRequiresManager: typeof reprintMgrVal === 'boolean' ? reprintMgrVal : Boolean(defaults.reprint_requires_manager),
     };
   }
 
@@ -2557,6 +2742,7 @@ export class PosSalesService {
         posTerminal: { select: { terminalCode: true, name: true } },
         customer: { select: { name: true, customerCode: true } },
         cashierEmployee: { select: { firstName: true, lastName: true } },
+        currency: { select: { code: true, symbol: true, decimalPlaces: true } },
         _count: { select: { lines: true } },
       },
       orderBy: { createdAt: 'desc' },
@@ -2577,6 +2763,13 @@ export class PosSalesService {
       cashierName: r.cashierEmployee
         ? `${r.cashierEmployee.firstName} ${r.cashierEmployee.lastName}`.trim()
         : null,
+      currency: r.currency
+        ? {
+            code: r.currency.code,
+            symbol: r.currency.symbol,
+            decimalPlaces: r.currency.decimalPlaces,
+          }
+        : undefined,
       subtotal: r.subtotal.toFixed(4),
       discountAmount: r.discountAmount.toFixed(4),
       taxAmount: r.taxAmount.toFixed(4),
@@ -2998,17 +3191,91 @@ export class PosSalesService {
 
   private buildCheckoutResultFromExisting(
     invoice: any,
-    isIdempotentReplay: boolean
+    isIdempotentReplay: boolean,
+    extra?: {
+      receiptSettings?: {
+        receiptHeader?: string | null;
+        receiptFooter?: string | null;
+        defaultPaperSize: 'THERMAL_80MM' | 'THERMAL_58MM' | 'A4' | 'A5';
+        showCashierName: boolean;
+        showTaxBreakdown: boolean;
+        autoPrintAfterCheckout: boolean;
+        reprintRequiresManager: boolean;
+      };
+      reprintCount?: number;
+    }
   ): POSCheckoutResult {
     const cashierName = invoice.cashierEmployee
       ? `${invoice.cashierEmployee.firstName} ${invoice.cashierEmployee.lastName}`.trim()
       : 'Cashier';
 
-    const payments = (invoice.paymentAllocations || []).map((alloc: any) => ({
+    const activeAllocations = (invoice.paymentAllocations || []).filter(
+      (alloc: any) => alloc.paymentTransaction?.status !== 'REVERSED'
+    );
+
+    const payments = activeAllocations.map((alloc: any) => ({
       method: alloc.paymentTransaction?.paymentMethod || 'CASH',
-      amount: formatDecimal4(alloc.allocatedAmount?.toString() || '0'),
+      amount: formatDecimal4(
+        (alloc.paymentTransaction?.amount ?? alloc.allocatedAmount)?.toString() || '0'
+      ),
       reference: alloc.paymentTransaction?.paymentReference || null,
     }));
+
+    const grandTotalDec = toDecimal(invoice.grandTotal.toString());
+    const totalTenderedDec = activeAllocations.reduce(
+      (sum: Decimal, alloc: any) =>
+        sum.plus(
+          toDecimal(
+            (alloc.paymentTransaction?.amount ?? alloc.allocatedAmount)?.toString() || '0'
+          )
+        ),
+      new Decimal(0)
+    );
+    const computedChangeDue = Decimal.max(0, totalTenderedDec.minus(grandTotalDec));
+
+    const companyName =
+      invoice.company?.commercialName ||
+      invoice.company?.legalName ||
+      invoice.company?.name ||
+      '';
+    const isoDate = (invoice.postedAt || invoice.createdAt).toISOString();
+
+    const primaryAddr = invoice.branch?.branchAddresses?.[0]?.address;
+    const branchAddress = primaryAddr
+      ? [
+          primaryAddr.buildingNumber,
+          primaryAddr.street,
+          primaryAddr.district,
+          primaryAddr.cityName,
+          primaryAddr.region?.name,
+          primaryAddr.country?.name,
+        ]
+          .filter(Boolean)
+          .join(', ')
+      : null;
+
+    const currency: PosCurrencyInfo | undefined = invoice.currency
+      ? {
+          code: invoice.currency.code,
+          symbol: invoice.currency.symbol,
+          decimalPlaces: invoice.currency.decimalPlaces,
+        }
+      : undefined;
+
+    const resolvedHeader =
+      invoice.posTerminal?.receiptHeader ?? extra?.receiptSettings?.receiptHeader ?? null;
+    const resolvedFooter =
+      invoice.posTerminal?.receiptFooter ?? extra?.receiptSettings?.receiptFooter ?? null;
+
+    const qrCodeTlv = invoice.company?.taxNumber
+      ? encodeZatcaTlvBase64({
+          sellerName: companyName || 'POS Store',
+          taxNumber: invoice.company.taxNumber,
+          timestampIso: isoDate,
+          totalWithVat: formatDecimal4(grandTotalDec),
+          vatTotal: formatDecimal4(invoice.taxAmount.toString()),
+        })
+      : null;
 
     return {
       success: true,
@@ -3027,47 +3294,97 @@ export class PosSalesService {
       taxAmount: formatDecimal4(invoice.taxAmount.toString()),
       totalAmount: formatDecimal4(invoice.grandTotal.toString()),
       paidAmount: formatDecimal4(invoice.paidAmount.toString()),
-      changeDue: '0.0000',
+      changeDue: formatDecimal4(computedChangeDue),
       balanceDue: formatDecimal4(invoice.outstandingAmount.toString()),
-      postedAt: (invoice.postedAt || invoice.createdAt).toISOString(),
+      postedAt: isoDate,
       paymentIds: (invoice.paymentAllocations || []).map((a: any) =>
         a.paymentTransactionId.toString()
       ),
       printPayload: {
         receiptNumber: invoice.invoiceNumber,
-        companyName:
-          invoice.company?.commercialName ||
-          invoice.company?.legalName ||
-          invoice.company?.name ||
-          '',
+        companyName,
+        companyLegalName: invoice.company?.legalName ?? null,
+        companyTaxNumber: invoice.company?.taxNumber ?? null,
+        companyRegistrationNumber: invoice.company?.registrationNumber ?? null,
+        companyPhone: invoice.company?.phone ?? null,
+        companyEmail: invoice.company?.email ?? null,
+        companyWebsite: invoice.company?.website ?? null,
         branchName: invoice.branch?.name || '',
+        branchPhone: invoice.branch?.phone ?? null,
+        branchEmail: invoice.branch?.email ?? null,
+        branchAddress,
+        storeName: invoice.store?.name ?? null,
         cashierName,
         terminalCode: invoice.posTerminal?.terminalCode || '',
-        receiptHeader: invoice.posTerminal?.receiptHeader ?? null,
-        receiptFooter: invoice.posTerminal?.receiptFooter ?? null,
-        date: (invoice.postedAt || invoice.createdAt).toISOString(),
-        lines: (invoice.lines || []).map((l: any) => ({
-          name:
-            l.inventoryItem?.productVariant?.product?.name ||
-            l.inventoryItem?.inventoryCode ||
-            'Item',
-          sku: l.inventoryItem?.productVariant?.sku || l.inventoryItem?.inventoryCode || '',
-          qty: new Decimal(l.quantity.toString()).toFixed(4),
-          price: new Decimal(l.unitPrice.toString()).toFixed(4),
-          discount: formatDecimal4(l.discountAmount.toString()),
-          tax: formatDecimal4(l.taxAmount.toString()),
-          total: formatDecimal4(l.lineTotal.toString()),
-          warehouseId: l.warehouseId ? l.warehouseId.toString() : undefined,
-        })),
+        customerName: invoice.customer?.name ?? null,
+        customerCode: invoice.customer?.customerCode ?? null,
+        customerPhone: invoice.customer?.phone ?? null,
+        customerTaxNumber: invoice.customer?.taxId ?? null,
+        receiptHeader: resolvedHeader,
+        receiptFooter: resolvedFooter,
+        date: isoDate,
+        currency,
+        paymentStatus: invoice.paymentStatus,
+        invoiceStatus: invoice.status,
+        paidAmount: formatDecimal4(invoice.paidAmount.toString()),
+        balanceDue: formatDecimal4(invoice.outstandingAmount.toString()),
+        totalTendered: formatDecimal4(totalTenderedDec),
+        isReprint: (extra?.reprintCount ?? 0) > 0,
+        reprintCount: extra?.reprintCount ?? 0,
+        receiptSettings: extra?.receiptSettings
+          ? {
+              defaultPaperSize: extra.receiptSettings.defaultPaperSize,
+              showCashierName: extra.receiptSettings.showCashierName,
+              showTaxBreakdown: extra.receiptSettings.showTaxBreakdown,
+              autoPrintAfterCheckout: extra.receiptSettings.autoPrintAfterCheckout,
+              reprintRequiresManager: extra.receiptSettings.reprintRequiresManager,
+            }
+          : undefined,
+        lines: (invoice.lines || []).map((l: any) => {
+          const lineQty = toDecimal(l.quantity.toString());
+          const lineGross = lineQty.times(toDecimal(l.unitPrice.toString()));
+          const lineDisc = toDecimal(l.discountAmount.toString());
+          const lineTax = toDecimal(l.taxAmount.toString());
+          const taxableBase = lineGross.minus(lineDisc);
+          const inferredTaxPct =
+            taxableBase.gt(0) && lineTax.gt(0)
+              ? lineTax.div(taxableBase).times(100).toFixed(2)
+              : '0';
+          return {
+            name:
+              l.inventoryItem?.productVariant?.product?.name ||
+              l.inventoryItem?.inventoryCode ||
+              'Item',
+            sku: l.inventoryItem?.productVariant?.sku || l.inventoryItem?.inventoryCode || '',
+            uom: l.unitOfMeasure?.symbol || l.unitOfMeasure?.code || null,
+            qty: new Decimal(l.quantity.toString()).toFixed(4),
+            price: new Decimal(l.unitPrice.toString()).toFixed(4),
+            originalUnitPrice: l.originalUnitPrice
+              ? new Decimal(l.originalUnitPrice.toString()).toFixed(4)
+              : null,
+            discount: formatDecimal4(l.discountAmount.toString()),
+            promotionDiscount: l.promotionDiscountAmount
+              ? formatDecimal4(l.promotionDiscountAmount.toString())
+              : '0.0000',
+            manualDiscount: l.manualDiscountAmount
+              ? formatDecimal4(l.manualDiscountAmount.toString())
+              : '0.0000',
+            tax: formatDecimal4(l.taxAmount.toString()),
+            taxRatePercent: inferredTaxPct,
+            total: formatDecimal4(l.lineTotal.toString()),
+            warehouseId: l.warehouseId ? l.warehouseId.toString() : undefined,
+          };
+        }),
         subtotal: formatDecimal4(invoice.subtotal.toString()),
         tax: formatDecimal4(invoice.taxAmount.toString()),
         discount: formatDecimal4(invoice.discountAmount.toString()),
         total: formatDecimal4(invoice.grandTotal.toString()),
         payments,
-        changeDue: '0.0000',
+        changeDue: formatDecimal4(computedChangeDue),
         qrCodeData: `INV:${invoice.invoiceNumber}|TOT:${formatDecimal4(
           invoice.grandTotal.toString()
-        )}|DT:${(invoice.postedAt || invoice.createdAt).toISOString()}`,
+        )}|DT:${isoDate}`,
+        qrCodeTlv,
       },
     };
   }

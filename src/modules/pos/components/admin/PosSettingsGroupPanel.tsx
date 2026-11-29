@@ -20,6 +20,7 @@ import {
   getPosSettingsHierarchyOptionsServerFn,
   resolveEffectivePosSettingsServerFn,
 } from '../../api/pos-settings.api'
+import { PosReceiptDocument } from '../receipt/PosReceiptDocument'
 import type { PosSettingValue } from '../../services/pos-settings.service'
 import type { PosSettingGroup, PosSettingScope } from '../../types/pos.types'
 
@@ -605,44 +606,58 @@ export const PosSettingsGroupPanel: React.FC<PosSettingsGroupPanelProps> = ({
               <Receipt className="h-4 w-4 text-primary" />
               Live Receipt Layout Preview
             </CardTitle>
+            <CardDescription>
+              Reflects live draft paper format, header/footer text, cashier visibility, and tax breakdown.
+            </CardDescription>
           </CardHeader>
-          <CardContent className="flex justify-center">
-            <div className="w-80 rounded border bg-white p-4 font-mono text-xs text-slate-900 shadow-sm">
-              <div className="border-b pb-2 text-center font-bold">
-                {String(draftValues['RECEIPT.receipt_header'] ?? 'Store Receipt')}
-              </div>
-              <div className="space-y-1 py-2">
-                <div className="flex justify-between">
-                  <span>Paper:</span>
-                  <span>{String(draftValues['RECEIPT.default_paper_size'] ?? 'THERMAL_80MM')}</span>
-                </div>
-                {Boolean(draftValues['RECEIPT.show_cashier_name']) && (
-                  <div className="flex justify-between">
-                    <span>Cashier:</span>
-                    <span>Amira N.</span>
-                  </div>
-                )}
-                <div className="my-1 border-t border-dashed pt-1">
-                  <div className="flex justify-between">
-                    <span>2 × Sample Product</span>
-                    <span>$40.00</span>
-                  </div>
-                </div>
-                {Boolean(draftValues['RECEIPT.show_tax_breakdown']) && (
-                  <div className="flex justify-between text-[11px] text-slate-600">
-                    <span>Tax Included (14%):</span>
-                    <span>$4.91</span>
-                  </div>
-                )}
-                <div className="flex justify-between border-t border-dashed pt-1 font-bold">
-                  <span>TOTAL</span>
-                  <span>$40.00</span>
-                </div>
-              </div>
-              <div className="border-t pt-2 text-center text-[11px] text-slate-600">
-                {String(draftValues['RECEIPT.receipt_footer'] ?? '')}
-              </div>
-            </div>
+          <CardContent className="flex justify-center overflow-x-auto bg-slate-100/70 dark:bg-slate-900/40 p-6 rounded-b-lg">
+            <PosReceiptDocument
+              paperSize={
+                (String(draftValues['RECEIPT.default_paper_size'] ?? 'THERMAL_80MM') as
+                  | 'THERMAL_80MM'
+                  | 'THERMAL_58MM'
+                  | 'A4'
+                  | 'A5')
+              }
+              showCashierNameOverride={Boolean(draftValues['RECEIPT.show_cashier_name'] ?? true)}
+              showTaxBreakdownOverride={Boolean(draftValues['RECEIPT.show_tax_breakdown'] ?? true)}
+              receipt={{
+                receiptNumber: 'POS-TERM1-2026-000128',
+                companyName: 'APEX RETAIL GROUP',
+                companyTaxNumber: '300123456789003',
+                companyRegistrationNumber: 'CR-403012345',
+                branchName: 'Suez Branch',
+                branchPhone: '+20 100 000 0000',
+                cashierName: 'Amira N.',
+                terminalCode: 'POS_SUEZ_TERM_1',
+                receiptHeader: String(draftValues['RECEIPT.receipt_header'] ?? ''),
+                receiptFooter: String(draftValues['RECEIPT.receipt_footer'] ?? ''),
+                date: new Date().toISOString(),
+                currency: { code: 'EGP', symbol: 'EGP', decimalPlaces: 2 },
+                paymentStatus: 'PAID',
+                lines: [
+                  {
+                    name: 'Sample Espresso Roast 250g',
+                    sku: 'SKU-ESP-250',
+                    uom: 'PCS',
+                    qty: '2',
+                    price: '125.00',
+                    discount: '20.00',
+                    tax: '32.20',
+                    taxRatePercent: '14',
+                    total: '230.00',
+                  },
+                ],
+                subtotal: '250.00',
+                discount: '20.00',
+                tax: '32.20',
+                total: '262.20',
+                paidAmount: '300.00',
+                payments: [{ method: 'CASH', amount: '300.00' }],
+                changeDue: '37.80',
+                qrCodeData: 'INV:POS-TERM1-2026-000128|TOT:262.20|DT:2026-11-29T00:00:00Z',
+              }}
+            />
           </CardContent>
         </Card>
       )}

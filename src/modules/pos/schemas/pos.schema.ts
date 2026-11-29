@@ -111,11 +111,21 @@ export const ClosePOSSessionRequestSchema = z.object({
   closedByEmployeeId: z.string().optional(),
 });
 
+const BigIntIdSchema = z
+  .string()
+  .trim()
+  .regex(/^\d+$/, 'Must be a valid numeric ID');
+
 export const ReconcilePOSSessionRequestSchema = z.object({
-  companyId: z.string().optional(),
-  posSessionId: z.string().min(1, 'Session ID is required'),
-  managerEmployeeId: z.string().min(1, 'Manager Employee ID is required'),
-  notes: z.string().optional().nullable(),
+  companyId: BigIntIdSchema.optional(),
+  posSessionId: BigIntIdSchema,
+  managerEmployeeId: BigIntIdSchema,
+  notes: z.string().trim().max(500).optional().nullable(),
+});
+
+export const ReconcilePOSSessionInputSchema = z.object({
+  posSessionId: BigIntIdSchema,
+  notes: z.string().trim().max(500).optional().nullable(),
 });
 
 export const POSCashMovementRequestSchema = z.object({
@@ -292,6 +302,7 @@ export type POSCheckoutRequest = z.input<typeof POSCheckoutRequestSchema>;
 export type OpenPOSSessionRequest = z.infer<typeof OpenPOSSessionRequestSchema>;
 export type ClosePOSSessionRequest = z.infer<typeof ClosePOSSessionRequestSchema>;
 export type ReconcilePOSSessionRequest = z.infer<typeof ReconcilePOSSessionRequestSchema>;
+export type ReconcilePOSSessionInput = z.infer<typeof ReconcilePOSSessionInputSchema>;
 export type POSCashMovementRequest = z.infer<typeof POSCashMovementRequestSchema>;
 export type CreatePosTerminalInput = z.infer<typeof CreatePosTerminalSchema>;
 export type CreateCustomerInput = z.infer<typeof CreateCustomerSchema>;

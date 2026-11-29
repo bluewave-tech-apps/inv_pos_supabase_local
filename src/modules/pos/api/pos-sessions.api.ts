@@ -10,7 +10,7 @@ import {
   ClosePOSSessionRequestSchema,
   OpenPOSSessionRequestSchema,
   POSCashMovementRequestSchema,
-  ReconcilePOSSessionRequestSchema,
+  ReconcilePOSSessionInputSchema,
 } from '../schemas/pos.schema'
 import {
   ClosePosSessionV2Schema,
@@ -65,13 +65,17 @@ export const closePOSSessionServerFn = createServerFn({ method: 'POST' })
   })
 
 export const reconcilePOSSessionServerFn = createServerFn({ method: 'POST' })
-  .validator((data: unknown) => ReconcilePOSSessionRequestSchema.parse(data))
+  .validator((data: unknown) => ReconcilePOSSessionInputSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext()
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.session.reconcile',
+      posSessionId: data.posSessionId,
+    })
     return posSessionService.reconcileSession({
-      ...data,
-      companyId: data.companyId || ctx.companyId.toString(),
-      managerEmployeeId: data.managerEmployeeId || ctx.employeeId?.toString() || '1',
+      posSessionId: data.posSessionId,
+      companyId: ctx.companyId.toString(),
+      managerEmployeeId: ctx.employeeId.toString(),
+      notes: data.notes,
     })
   })
 

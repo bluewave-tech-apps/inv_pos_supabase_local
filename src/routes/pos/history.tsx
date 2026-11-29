@@ -24,6 +24,7 @@ import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { PosRouteErrorFallback } from '@/modules/pos/components/PosErrorBoundary'
 import { listPOSSalesHistoryServerFn } from '@/modules/pos/api/pos-checkout.api'
 import { usePOSCartStore } from '@/modules/pos/stores/pos-cart.store'
+import { formatPosMoney, type PosCurrencyInfo } from '@/modules/pos/utils/pos-format'
 
 export const Route = createFileRoute('/pos/history')({
   head: () => ({
@@ -46,6 +47,7 @@ interface SaleHistoryRow {
   terminalCode: string | null
   customerName: string
   cashierName: string | null
+  currency?: PosCurrencyInfo
   grandTotal: string
   paidAmount: string
   lineCount: number
@@ -113,8 +115,8 @@ function PosSalesHistoryPage() {
         accessorKey: 'grandTotal',
         header: () => <div className="text-right">Total</div>,
         cell: ({ row }) => (
-          <div className="text-right font-mono font-semibold text-xs">
-            ${Number(row.original.grandTotal).toFixed(2)}
+          <div className="text-right font-mono-numbers font-semibold text-xs">
+            {formatPosMoney(row.original.grandTotal, row.original.currency)}
           </div>
         ),
       },
@@ -153,8 +155,8 @@ function PosSalesHistoryPage() {
 
   return (
     <ScreenGuard screenKey="pos.ops.history">
-      <div className="mx-auto max-w-7xl space-y-6 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="mx-auto max-w-7xl space-y-6 p-6 print:max-w-none print:p-0">
+        <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="sm" asChild>
               <Link to="/pos">

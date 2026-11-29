@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, CheckCircle2, Lock } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Lock, ReceiptText } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -11,6 +11,7 @@ import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
 import { listRegisterSessionsServerFn } from '@/modules/pos/api/pos-registers.api'
 import { PosRouteErrorFallback } from '@/modules/pos/components/PosErrorBoundary'
 import { CloseRegisterForm } from '@/modules/pos/components/CloseRegisterForm'
+import { RegisterXZReportDialog } from '@/modules/pos/components/reports/RegisterXZReportDialog'
 import { usePosOperatorStore } from '@/modules/pos/stores/pos-operator.store'
 import type { PosRegisterSessionDto } from '@/modules/pos/types/pos.types'
 
@@ -32,6 +33,7 @@ function CloseCashRegisterPage() {
   const { activeRegisterSessionId, setSessionIds } = usePosOperatorStore()
   const [selectedId, setSelectedId] = useState<string>(activeRegisterSessionId ?? '')
   const [closedSummary, setClosedSummary] = useState<PosRegisterSessionDto | null>(null)
+  const [xzOpen, setXzOpen] = useState(false)
 
   const { data: openSessions = [], isLoading } = useQuery({
     queryKey: ['pos-register-sessions', 'OPEN'],
@@ -81,9 +83,21 @@ function CloseCashRegisterPage() {
                   Supervisor reconciliation approval queued due to non-zero variance
                 </Badge>
               )}
+              <div className="pt-2">
+                <Button size="sm" variant="outline" onClick={() => setXzOpen(true)}>
+                  <ReceiptText className="h-4 w-4 mr-1.5" />
+                  Print Z-Report (Shift Closure Slip)
+                </Button>
+              </div>
             </CardContent>
           </Card>
         )}
+
+        <RegisterXZReportDialog
+          registerSessionId={closedSummary?.id ?? null}
+          open={xzOpen}
+          onOpenChange={setXzOpen}
+        />
 
         {isLoading ? (
           <div className="rounded-lg border border-border p-10 text-center text-sm text-muted-foreground">

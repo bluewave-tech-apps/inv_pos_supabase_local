@@ -42,39 +42,49 @@ export function AppLayout() {
   }, []);
 
   return (
-    <div className="flex min-h-screen w-full bg-slate-50 text-slate-900 dark:bg-[#0b0e14] dark:text-slate-100 font-sans antialiased selection:bg-amber-400 selection:text-slate-950 transition-colors duration-200">
+    <div className="flex min-h-screen w-full bg-slate-50 text-slate-900 dark:bg-[#0b0e14] dark:text-slate-100 font-sans antialiased selection:bg-amber-400 selection:text-slate-950 transition-colors duration-200 print:block print:min-h-0 print:bg-white print:text-slate-950">
       {/* Collapsible Sidebar - Only displayed when user is authenticated */}
       {isAuthenticated && (
-        <AppSidebar
-          isCollapsed={isSidebarCollapsed}
-          isMobileOpen={isMobileSidebarOpen}
-          onToggleCollapse={toggleSidebarCollapse}
-          onCloseMobile={() => setMobileSidebarOpen(false)}
-        />
+        <div className="print:hidden">
+          <AppSidebar
+            isCollapsed={isSidebarCollapsed}
+            isMobileOpen={isMobileSidebarOpen}
+            onToggleCollapse={toggleSidebarCollapse}
+            onCloseMobile={() => setMobileSidebarOpen(false)}
+          />
+        </div>
       )}
 
       {/* Main Content Area */}
-      <div className="flex flex-1 flex-col min-w-0">
+      <div className="flex flex-1 flex-col min-w-0 print:block">
         {/* Top Navbar */}
-        <AppNavbar
-          isSidebarCollapsed={isSidebarCollapsed}
-          isMobileSidebarOpen={isMobileSidebarOpen}
-          onToggleSidebarCollapse={toggleSidebarCollapse}
-          onToggleMobileSidebar={toggleMobileSidebar}
-          onOpenCommandSearch={() => setCommandSearchOpen(true)}
-        />
+        <div className="print:hidden">
+          <AppNavbar
+            isSidebarCollapsed={isSidebarCollapsed}
+            isMobileSidebarOpen={isMobileSidebarOpen}
+            onToggleSidebarCollapse={toggleSidebarCollapse}
+            onToggleMobileSidebar={toggleMobileSidebar}
+            onOpenCommandSearch={() => setCommandSearchOpen(true)}
+          />
+        </div>
 
         {/* Global Command Palette Search Dialog */}
-        <CommandSearchDialog
-          open={isCommandSearchOpen}
-          onOpenChange={setCommandSearchOpen}
-        />
+        <div className="print:hidden">
+          <CommandSearchDialog
+            open={isCommandSearchOpen}
+            onOpenChange={setCommandSearchOpen}
+          />
+        </div>
 
         {/* Mandatory First-Login Password Change Guard */}
-        {isAuthenticated && <FirstLoginPasswordDialog />}
+        {isAuthenticated && (
+          <div className="print:hidden">
+            <FirstLoginPasswordDialog />
+          </div>
+        )}
 
         {/* Telemetry Status Strip */}
-        <div className="border-b border-slate-200 dark:border-[#1e2638] bg-white/90 dark:bg-[#0b0e14]/90 px-4 py-1 text-[11px] text-slate-500 dark:text-slate-400 transition-colors">
+        <div className="border-b border-slate-200 dark:border-[#1e2638] bg-white/90 dark:bg-[#0b0e14]/90 px-4 py-1 text-[11px] text-slate-500 dark:text-slate-400 transition-colors print:hidden">
           <div className="mx-auto flex w-full items-center justify-between">
             <div className="flex items-center gap-3 sm:gap-4 font-mono text-[10px] sm:text-[11px]">
               <PwaStatusBar />
@@ -90,7 +100,7 @@ export function AppLayout() {
         </div>
 
         {/* Main Routed Page Content with Framer Motion transitions */}
-        <main className="flex-1 overflow-x-hidden">
+        <main className="flex-1 overflow-x-hidden print:overflow-visible">
           <AnimatePresence mode="wait">
             <motion.div
               initial={{ opacity: 0, y: 4 }}
@@ -98,7 +108,7 @@ export function AppLayout() {
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.15, ease: "easeOut" }}
               className={cn(
-                "w-full transition-all duration-200",
+                "w-full transition-all duration-200 print:max-w-none print:p-0 print:m-0 print:transform-none",
                 contentWidth === "full"
                   ? "max-w-none w-full px-3 sm:px-6"
                   : "mx-auto max-w-7xl px-4 sm:px-6",
@@ -111,7 +121,7 @@ export function AppLayout() {
         </main>
 
         {/* Footer */}
-        <footer className="border-t border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#0f1420] py-3 text-center text-xs text-slate-500 dark:text-slate-400 transition-colors">
+        <footer className="border-t border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#0f1420] py-3 text-center text-xs text-slate-500 dark:text-slate-400 transition-colors print:hidden">
           <div className="mx-auto flex max-w-7xl flex-col sm:flex-row items-center justify-between gap-2 px-4 sm:px-6">
             <div>Bluewave Tech Apps &bull;</div>
             <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">

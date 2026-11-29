@@ -7,12 +7,14 @@ import React, { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import {
+  AlertCircle,
   Clock,
   Plus,
   Lock,
   CheckCircle2,
   ArrowUpDown,
   RefreshCw,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -36,61 +38,159 @@ import {
 import { OpenSessionDialog } from '@/modules/pos/components/OpenSessionDialog';
 import { CloseSessionDialog } from '@/modules/pos/components/CloseSessionDialog';
 import { CashMovementDialog } from '@/modules/pos/components/CashMovementDialog';
+import { ReconcileSessionDialog } from '@/modules/pos/components/ReconcileSessionDialog';
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate';
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
+
+interface PosSessionMovementItem {
+  id: string;
+  movementType: string;
+  amount: string;
+  reason: string;
+  createdAt: string;
+}
+
+interface PosSessionListItem {
+  id: string;
+  companyId: string;
+  terminalId: string;
+  terminalCode: string;
+  terminalName: string;
+  cashierEmployeeId: string;
+  cashierName: string;
+  status: 'OPEN' | 'CLOSED' | 'RECONCILED' | 'FORCE_CLOSED' | string;
+  openedAt: string;
+  closedAt: string | null;
+  openingFloat: string;
+  expectedCash: string;
+  actualCash: string | null;
+  cashVariance: string | null;
+  requiresManagerSignOff: boolean;
+  totalSales: string;
+  totalReturns: string;
+  closingNotes: string | null;
+  reconciledByEmployeeId: string | null;
+  reconciledByName: string | null;
+  reconciledAt: string | null;
+  movements: PosSessionMovementItem[];
+}
+
+interface OpenSessionPayload {
+  posTerminalId: string;
+  openingFloat: string;
+  notes?: string;
+}
+
+interface CloseSessionPayload {
+  posSessionId: string;
+  actualCash: string;
+  cashDenominations?: Record<string, number>;
+  closingNotes?: string;
+}
+
+interface CashMovementPayload {
+  posSessionId: string;
+  movementType: 'CASH_IN' | 'CASH_OUT';
+  amount: string;
+  reason: string;
+}
+
+interface ReconcileSessionPayload {
+  posSessionId: string;
+  notes?: string;
+}
+
+function extractErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof Error && err.message) {
+    return err.message;
+  }
+  if (typeof err === 'string' && err.trim()) {
+    return err;
+  }
+  return fallback;
+}
 
 export const Route = createFileRoute('/pos/sessions')({
   component: POSSessionsReconciliationPage,
 });
 
 function POSSessionsReconciliationPage() {
+  const { hasPermission } = useAuthorization();
+  const canReconcile = hasPermission('pos.session.reconcile');
+
   const [isOpenModal, setIsOpenModal] = useState(false);
-  const [closingSession, setClosingSession] = useState<any | null>(null);
+  const [closingSession, setClosingSession] = useState<PosSessionListItem | null>(null);
   const [movementSessionId, setMovementSessionId] = useState<string | null>(null);
+  const [reconcilingSession, setReconcilingSession] = useState<PosSessionListItem | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [reconcileError, setReconcileError] = useState<string | null>(null);
 
   const { data: terminals = [] } = useQuery({
     queryKey: ['pos-terminals-list'],
     queryFn: () => listPOSTerminalsServerFn({ data: { onlyActive: true } }),
   });
 
-  const { data: sessions = [], isLoading, refetch } = useQuery({
+  const { data: sessions = [], isLoading, refetch } = useQuery<PosSessionListItem[]>({
     queryKey: ['pos-sessions'],
     queryFn: () => listPOSSessionsServerFn({ data: { limit: 50 } }),
   });
 
   const openMutation = useMutation({
-    mutationFn: (payload: any) => openPOSSessionServerFn({ data: payload }),
+    mutationFn: (payload: OpenSessionPayload) => openPOSSessionServerFn({ data: payload }),
     onSuccess: () => {
+      setErrorMessage(null);
       setIsOpenModal(false);
       refetch();
+    },
+    onError: (err: unknown) => {
+      setErrorMessage(extractErrorMessage(err, 'Failed to open POS session.'));
     },
   });
 
   const closeMutation = useMutation({
-    mutationFn: (payload: any) => closePOSSessionServerFn({ data: payload }),
+    mutationFn: (payload: CloseSessionPayload) => closePOSSessionServerFn({ data: payload }),
     onSuccess: () => {
+      setErrorMessage(null);
       setClosingSession(null);
       refetch();
+    },
+    onError: (err: unknown) => {
+      setErrorMessage(extractErrorMessage(err, 'Failed to close POS session.'));
     },
   });
 
   const movementMutation = useMutation({
-    mutationFn: (payload: any) => recordPOSCashMovementServerFn({ data: payload }),
+    mutationFn: (payload: CashMovementPayload) =>
+      recordPOSCashMovementServerFn({ data: payload }),
     onSuccess: () => {
+      setErrorMessage(null);
       setMovementSessionId(null);
       refetch();
+    },
+    onError: (err: unknown) => {
+      setErrorMessage(extractErrorMessage(err, 'Failed to record drawer cash movement.'));
     },
   });
 
   const reconcileMutation = useMutation({
-    mutationFn: (sessionId: string) =>
+    mutationFn: (payload: ReconcileSessionPayload) =>
       reconcilePOSSessionServerFn({
         data: {
-          posSessionId: sessionId,
-          managerEmployeeId: '1',
-          notes: 'Manager reconciled shift',
+          posSessionId: payload.posSessionId,
+          notes: payload.notes,
         },
       }),
-    onSuccess: () => refetch(),
+    onSuccess: () => {
+      setReconcileError(null);
+      setErrorMessage(null);
+      setReconcilingSession(null);
+      refetch();
+    },
+    onError: (err: unknown) => {
+      const msg = extractErrorMessage(err, 'Failed to reconcile POS session.');
+      setReconcileError(msg);
+      setErrorMessage(msg);
+    },
   });
 
   return (
@@ -118,6 +218,28 @@ function POSSessionsReconciliationPage() {
           </Button>
         </div>
       </div>
+
+      {errorMessage && (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        >
+          <div className="flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{errorMessage}</span>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6 text-destructive hover:text-destructive"
+            onClick={() => setErrorMessage(null)}
+            aria-label="Dismiss error"
+          >
+            <X className="w-4 h-4" />
+          </Button>
+        </div>
+      )}
 
       <Card>
         <CardContent className="p-0">
@@ -149,7 +271,7 @@ function POSSessionsReconciliationPage() {
                   </TableCell>
                 </TableRow>
               ) : (
-                sessions.map((s: any) => (
+                sessions.map((s) => (
                   <TableRow key={s.id}>
                     <TableCell className="font-mono font-medium">#{s.id}</TableCell>
                     <TableCell>
@@ -161,9 +283,11 @@ function POSSessionsReconciliationPage() {
                         variant={
                           s.status === 'OPEN'
                             ? 'default'
-                            : s.status === 'RECONCILED'
-                              ? 'outline'
-                              : 'secondary'
+                            : s.status === 'FORCE_CLOSED'
+                              ? 'destructive'
+                              : s.status === 'RECONCILED'
+                                ? 'outline'
+                                : 'secondary'
                         }
                       >
                         {s.status}
@@ -210,15 +334,24 @@ function POSSessionsReconciliationPage() {
                           </Button>
                         </>
                       )}
-                      {s.status === 'CLOSED' && (
-                        <Button
-                          size="sm"
-                          onClick={() => reconcileMutation.mutate(s.id)}
-                          disabled={reconcileMutation.isPending}
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
-                          Manager Reconcile
-                        </Button>
+                      {canReconcile &&
+                        (s.status === 'CLOSED' || s.status === 'FORCE_CLOSED') && (
+                          <Button
+                            size="sm"
+                            onClick={() => {
+                              setReconcileError(null);
+                              setReconcilingSession(s);
+                            }}
+                            disabled={reconcileMutation.isPending}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
+                            Manager Reconcile
+                          </Button>
+                        )}
+                      {s.status === 'RECONCILED' && s.reconciledByName && (
+                        <span className="text-xs text-muted-foreground">
+                          Reconciled by {s.reconciledByName}
+                        </span>
                       )}
                     </TableCell>
                   </TableRow>
@@ -256,6 +389,20 @@ function POSSessionsReconciliationPage() {
         onClose={() => setMovementSessionId(null)}
         onConfirmMovement={async (payload) => {
           await movementMutation.mutateAsync(payload);
+        }}
+      />
+
+      <ReconcileSessionDialog
+        isOpen={Boolean(reconcilingSession)}
+        session={reconcilingSession}
+        isSubmitting={reconcileMutation.isPending}
+        errorMessage={reconcileError}
+        onClose={() => {
+          setReconcileError(null);
+          setReconcilingSession(null);
+        }}
+        onConfirmReconcile={async (payload) => {
+          await reconcileMutation.mutateAsync(payload);
         }}
       />
       </div>

@@ -34,7 +34,7 @@ function PosReceiptPage() {
 
   return (
     <ScreenGuard screenKey="pos.ops.receipt">
-      <div className="mx-auto max-w-6xl space-y-6 p-6">
+      <div className="mx-auto max-w-6xl space-y-6 p-6 print:max-w-none print:p-0 print:m-0 print:space-y-0">
         <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="sm" asChild>

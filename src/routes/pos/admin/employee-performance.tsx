@@ -23,8 +23,8 @@ export const Route = createFileRoute('/pos/admin/employee-performance')({
 function PosEmployeePerformancePage() {
   return (
     <ScreenGuard screenKey="pos.admin.employee_performance">
-      <div className="mx-auto max-w-7xl space-y-6 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="mx-auto max-w-7xl space-y-6 p-6 print:max-w-none print:p-0 print:space-y-0">
+        <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="sm" asChild>
               <Link to="/pos/admin">

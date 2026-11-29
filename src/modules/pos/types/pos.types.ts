@@ -564,6 +564,21 @@ export interface PosTerminalHealthSummary {
   offlineConflicts: number
 }
 
+export interface PosCurrencyInfo {
+  code: string
+  symbol?: string | null
+  decimalPlaces?: number
+}
+
+export interface PosReportHeaderContext {
+  companyName: string
+  companyLegalName?: string | null
+  companyTaxNumber?: string | null
+  branchName?: string | null
+  currency: PosCurrencyInfo
+  generatedAt: string
+}
+
 export interface PosDailySalesReportRow {
   date: string
   terminalId: string
@@ -575,9 +590,12 @@ export interface PosDailySalesReportRow {
   taxTotal: number
   netSales: number
   returnsTotal: number
+  netRevenue: number
+  averageTicket: number
   cashTotal: number
   cardTotal: number
   otherPaymentsTotal: number
+  paymentBreakdown?: Record<string, number>
 }
 
 export interface PosEmployeePerformanceRow {
@@ -590,8 +608,112 @@ export interface PosEmployeePerformanceRow {
   averageTicket: number
   discountsGranted: number
   returnsProcessed: number
+  returnsTotal: number
+  netSales: number
   voidsCount: number
   cashVarianceTotal: number
+}
+
+export interface PosProductSalesReportRow {
+  inventoryItemId: string
+  sku: string
+  productName: string
+  productNameAr?: string | null
+  categoryId: string
+  categoryName: string
+  categoryNameAr?: string | null
+  uom: string
+  qtySold: number
+  grossAmount: number
+  discountAmount: number
+  taxAmount: number
+  netAmount: number
+  estimatedCost: number
+  grossMargin: number
+  marginPercent: number
+  sharePercent: number
+}
+
+export interface PosProductCategoryRollup {
+  categoryId: string
+  categoryName: string
+  categoryNameAr?: string | null
+  qtySold: number
+  netAmount: number
+  sharePercent: number
+}
+
+export interface PosPaymentMixReportRow {
+  paymentMethod: string
+  transactionCount: number
+  totalAmount: number
+  averageTicket: number
+  sharePercent: number
+}
+
+export interface PosRegisterXZReportDto {
+  reportKind: 'X_REPORT' | 'Z_REPORT'
+  registerSessionId: string
+  registerCode: string
+  registerName: string
+  status: PosRegisterSessionStatus
+  branchName: string
+  branchPhone?: string | null
+  branchAddress?: string | null
+  storeName: string
+  terminalCode?: string | null
+  terminalName?: string | null
+  companyName: string
+  companyTaxNumber?: string | null
+  currency: PosCurrencyInfo
+  openedByName: string
+  closedByName?: string | null
+  reconciledByName?: string | null
+  forceClosedByName?: string | null
+  openedAt: string
+  closedAt?: string | null
+  reconciledAt?: string | null
+  generatedAt: string
+  blindCountMasked: boolean
+  salesSummary: {
+    invoiceCount: number
+    voidsCount: number
+    grossSales: number
+    discountTotal: number
+    taxTotal: number
+    totalBilled: number
+    returnsCount: number
+    returnsTotal: number
+    netRevenue: number
+    averageTicket: number
+  }
+  tenders: Array<{
+    paymentMethod: string
+    count: number
+    amount: number
+  }>
+  drawerReconciliation: {
+    openingBalance: number
+    cashSalesTotal: number
+    cashInTotal: number
+    cashOutTotal: number
+    cashRefundsTotal: number
+    adjustmentTotal: number
+    expectedCash: number | null
+    actualCash: number | null
+    cashVariance: number | null
+    varianceApproved: boolean | null
+    closingNotes?: string | null
+    forceCloseReason?: string | null
+  }
+  cashMovements: Array<{
+    id: string
+    movementType: string
+    amount: number
+    reason?: string | null
+    performedByName?: string | null
+    createdAt: string
+  }>
 }
 
 export type DecimalLike = Decimal | number | string

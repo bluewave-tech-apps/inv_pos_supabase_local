@@ -11,9 +11,15 @@ import Decimal from 'decimal.js'
 import { Prisma } from '@/generated/prisma/client'
 import { prisma } from '@/lib/db/prisma'
 import type {
+  PosCurrencyInfo,
   PosDailySalesReportRow,
   PosEmployeePerformanceRow,
   PosJsonObject,
+  PosPaymentMixReportRow,
+  PosProductCategoryRollup,
+  PosProductSalesReportRow,
+  PosRegisterXZReportDto,
+  PosReportHeaderContext,
   PosTerminalHealthSummary,
 } from '../types/pos.types'
 import { roundMoney, toDecimal } from '../utils/pos-math'
@@ -34,6 +40,8 @@ export interface PosReportQueryParams {
 }
 
 export interface PosDashboardKpisDto {
+  currency: PosCurrencyInfo
+  reportContext: PosReportHeaderContext
   health: PosTerminalHealthSummary
   salesSummary: {
     invoiceCount: number
@@ -43,6 +51,8 @@ export interface PosDashboardKpisDto {
     netSales: number
     returnsCount: number
     returnsTotal: number
+    netRevenue: number
+    averageTicket: number
     cashVarianceTotal: number
     pendingOfflineCount: number
   }
@@ -142,6 +152,48 @@ function parseDateBounds(fromDate?: string, toDate?: string): { gte?: Date; lte?
 }
 
 export class PosReportsService {
+  private async loadReportContext(
+    companyId: bigint,
+    requestedBranchId?: string
+  ): Promise<PosReportHeaderContext> {
+    const [company, branch] = await Promise.all([
+      prisma.company.findUnique({
+        where: { id: companyId },
+        select: {
+          commercialName: true,
+          legalName: true,
+          taxNumber: true,
+          defaultCurrency: {
+            select: { code: true, symbol: true, decimalPlaces: true },
+          },
+        },
+      }),
+      requestedBranchId
+        ? prisma.branch.findUnique({
+            where: { id: BigInt(requestedBranchId) },
+            select: { name: true },
+          })
+        : Promise.resolve(null),
+    ])
+
+    const currency: PosCurrencyInfo = company?.defaultCurrency
+      ? {
+          code: company.defaultCurrency.code,
+          symbol: company.defaultCurrency.symbol,
+          decimalPlaces: company.defaultCurrency.decimalPlaces,
+        }
+      : { code: 'USD', symbol: '$', decimalPlaces: 2 }
+
+    return {
+      companyName: company?.commercialName || company?.legalName || 'POS Store',
+      companyLegalName: company?.legalName ?? null,
+      companyTaxNumber: company?.taxNumber ?? null,
+      branchName: branch?.name ?? null,
+      currency,
+      generatedAt: new Date().toISOString(),
+    }
+  }
+
   /**
    * Resolves branch-level data visibility for the acting employee.
    * COMPANY-scoped roles or SUPER_ADMIN see all company branches (`allowedBranchIds: null`);
@@ -301,6 +353,7 @@ export class PosReportsService {
         : {}
 
     const dateBounds = parseDateBounds(params.fromDate, params.toDate)
+    const reportContext = await this.loadReportContext(companyId, params.branchId)
 
     const [
       terminals,
@@ -312,6 +365,7 @@ export class PosReportsService {
       invoices,
       returns,
       registerSessions,
+      varianceAgg,
     ] = await Promise.all([
       prisma.posTerminal.findMany({
         where: {
@@ -428,6 +482,17 @@ export class PosReportsService {
         orderBy: { openedAt: 'desc' },
         take: 10,
       }),
+      prisma.posRegisterSession.aggregate({
+        where: {
+          companyId,
+          ...branchWhere,
+          ...(params.storeId ? { storeId: params.storeId } : {}),
+          ...(params.terminalId ? { posTerminalId: params.terminalId } : {}),
+          ...(dateBounds ? { openedAt: dateBounds } : {}),
+          cashVariance: { not: null },
+        },
+        _sum: { cashVariance: true },
+      }),
     ])
 
     let activeTerminals = 0
@@ -466,14 +531,15 @@ export class PosReportsService {
       returnsTotalDec = returnsTotalDec.plus(toDecimal(ret.totalRefundAmount.toString()))
     }
 
-    let varianceTotalDec = new Decimal(0)
-    for (const rs of registerSessions) {
-      if (rs.cashVariance !== null) {
-        varianceTotalDec = varianceTotalDec.plus(toDecimal(rs.cashVariance.toString()))
-      }
-    }
+    const varianceTotalDec = varianceAgg._sum.cashVariance
+      ? toDecimal(varianceAgg._sum.cashVariance.toString())
+      : new Decimal(0)
+    const netRevenueDec = netSalesDec.minus(returnsTotalDec)
+    const averageTicketDec = invoices.length > 0 ? netSalesDec.div(invoices.length) : new Decimal(0)
 
     return {
+      currency: reportContext.currency,
+      reportContext,
       health: {
         totalTerminals: terminals.length,
         activeTerminals,
@@ -492,6 +558,8 @@ export class PosReportsService {
         netSales: Number(roundMoney(netSalesDec)),
         returnsCount: returns.length,
         returnsTotal: Number(roundMoney(returnsTotalDec)),
+        netRevenue: Number(roundMoney(netRevenueDec)),
+        averageTicket: Number(roundMoney(averageTicketDec)),
         cashVarianceTotal: Number(roundMoney(varianceTotalDec)),
         pendingOfflineCount,
       },
@@ -524,6 +592,8 @@ export class PosReportsService {
   }
 
   async getTerminalSalesReport(params: PosReportQueryParams): Promise<{
+    currency: PosCurrencyInfo
+    reportContext: PosReportHeaderContext
     rows: PosDailySalesReportRow[]
     totals: {
       invoiceCount: number
@@ -532,9 +602,12 @@ export class PosReportsService {
       taxTotal: number
       netSales: number
       returnsTotal: number
+      netRevenue: number
+      averageTicket: number
       cashTotal: number
       cardTotal: number
       otherPaymentsTotal: number
+      paymentBreakdown: Record<string, number>
     }
   }> {
     const companyId = BigInt(String(params.companyId))
@@ -554,6 +627,7 @@ export class PosReportsService {
         ? { branchId: { in: branchRes.effectiveBranchIds } }
         : {}
     const dateBounds = parseDateBounds(params.fromDate, params.toDate)
+    const reportContext = await this.loadReportContext(companyId, params.branchId)
 
     const [invoices, returns] = await Promise.all([
       prisma.salesInvoice.findMany({
@@ -561,10 +635,10 @@ export class PosReportsService {
           companyId,
           salesChannel: 'POS',
           status: 'POSTED',
-          posTerminalId: params.terminalId ? params.terminalId : { not: null },
+          ...(params.terminalId ? { posTerminalId: params.terminalId } : {}),
           ...branchWhere,
           ...(params.storeId ? { storeId: params.storeId } : {}),
-          ...(dateBounds ? { invoiceDate: dateBounds } : {}),
+          ...(dateBounds ? { postedAt: dateBounds } : {}),
         },
         include: {
           posTerminal: { select: { id: true, terminalCode: true, name: true } },
@@ -575,7 +649,7 @@ export class PosReportsService {
             },
           },
         },
-        orderBy: { invoiceDate: 'desc' },
+        orderBy: { postedAt: 'desc' },
       }),
       prisma.salesReturn.findMany({
         where: {
@@ -585,7 +659,7 @@ export class PosReportsService {
           ...(dateBounds ? { returnDate: dateBounds } : {}),
           originalSalesInvoice: {
             salesChannel: 'POS',
-            posTerminalId: params.terminalId ? params.terminalId : { not: null },
+            ...(params.terminalId ? { posTerminalId: params.terminalId } : {}),
             ...(params.storeId ? { storeId: params.storeId } : {}),
           },
         },
@@ -614,6 +688,7 @@ export class PosReportsService {
       cashTotal: Decimal
       cardTotal: Decimal
       otherPaymentsTotal: Decimal
+      paymentBreakdown: Map<string, Decimal>
     }
 
     const buckets = new Map<string, Bucket>()
@@ -640,6 +715,7 @@ export class PosReportsService {
           cashTotal: new Decimal(0),
           cardTotal: new Decimal(0),
           otherPaymentsTotal: new Decimal(0),
+          paymentBreakdown: new Map<string, Decimal>(),
         }
         buckets.set(key, b)
       }
@@ -647,13 +723,13 @@ export class PosReportsService {
     }
 
     for (const inv of invoices) {
-      if (!inv.posTerminalId) continue
-      const d = inv.invoiceDate.toISOString().slice(0, 10)
+      const termId = inv.posTerminalId ?? 'UNASSIGNED'
+      const d = (inv.postedAt ?? inv.invoiceDate).toISOString().slice(0, 10)
       const b = ensureBucket(
         d,
-        inv.posTerminalId,
-        inv.posTerminal?.terminalCode ?? inv.posTerminalId,
-        inv.posTerminal?.name ?? 'Terminal'
+        termId,
+        inv.posTerminal?.terminalCode ?? (inv.posTerminalId ? inv.posTerminalId : 'GENERAL'),
+        inv.posTerminal?.name ?? (inv.posTerminalId ? 'Terminal' : 'Unassigned Terminal')
       )
       b.invoiceCount += 1
       b.grossSales = b.grossSales.plus(toDecimal(inv.subtotal.toString()))
@@ -663,10 +739,12 @@ export class PosReportsService {
 
       for (const alloc of inv.paymentAllocations) {
         if (alloc.paymentTransaction.status === 'REVERSED') continue
+        const method = alloc.paymentTransaction.paymentMethod
         const amt = toDecimal(alloc.allocatedAmount.toString())
-        if (alloc.paymentTransaction.paymentMethod === 'CASH') {
+        b.paymentBreakdown.set(method, (b.paymentBreakdown.get(method) ?? new Decimal(0)).plus(amt))
+        if (method === 'CASH') {
           b.cashTotal = b.cashTotal.plus(amt)
-        } else if (alloc.paymentTransaction.paymentMethod === 'CARD') {
+        } else if (method === 'CARD') {
           b.cardTotal = b.cardTotal.plus(amt)
         } else {
           b.otherPaymentsTotal = b.otherPaymentsTotal.plus(amt)
@@ -675,37 +753,51 @@ export class PosReportsService {
     }
 
     for (const ret of returns) {
-      const termId = ret.originalSalesInvoice.posTerminalId
-      if (!termId) continue
+      const termId = ret.originalSalesInvoice.posTerminalId ?? 'UNASSIGNED'
       const d = ret.returnDate.toISOString().slice(0, 10)
       const b = ensureBucket(
         d,
         termId,
-        ret.originalSalesInvoice.posTerminal?.terminalCode ?? termId,
-        ret.originalSalesInvoice.posTerminal?.name ?? 'Terminal'
+        ret.originalSalesInvoice.posTerminal?.terminalCode ??
+          (ret.originalSalesInvoice.posTerminalId ? ret.originalSalesInvoice.posTerminalId : 'GENERAL'),
+        ret.originalSalesInvoice.posTerminal?.name ??
+          (ret.originalSalesInvoice.posTerminalId ? 'Terminal' : 'Unassigned Terminal')
       )
       b.returnsTotal = b.returnsTotal.plus(toDecimal(ret.totalRefundAmount.toString()))
     }
 
+    const totalBreakdown = new Map<string, Decimal>()
     const rows: PosDailySalesReportRow[] = Array.from(buckets.values())
-      .map((b) => ({
-        date: b.date,
-        terminalId: b.terminalId,
-        terminalCode: b.terminalCode,
-        terminalName: b.terminalName,
-        invoiceCount: b.invoiceCount,
-        grossSales: Number(roundMoney(b.grossSales)),
-        discountTotal: Number(roundMoney(b.discountTotal)),
-        taxTotal: Number(roundMoney(b.taxTotal)),
-        netSales: Number(roundMoney(b.netSales)),
-        returnsTotal: Number(roundMoney(b.returnsTotal)),
-        cashTotal: Number(roundMoney(b.cashTotal)),
-        cardTotal: Number(roundMoney(b.cardTotal)),
-        otherPaymentsTotal: Number(roundMoney(b.otherPaymentsTotal)),
-      }))
+      .map((b) => {
+        const netRevenueDec = b.netSales.minus(b.returnsTotal)
+        const avgTicketDec = b.invoiceCount > 0 ? b.netSales.div(b.invoiceCount) : new Decimal(0)
+        const breakdownObj: Record<string, number> = {}
+        for (const [m, amt] of b.paymentBreakdown.entries()) {
+          breakdownObj[m] = Number(roundMoney(amt))
+          totalBreakdown.set(m, (totalBreakdown.get(m) ?? new Decimal(0)).plus(amt))
+        }
+        return {
+          date: b.date,
+          terminalId: b.terminalId,
+          terminalCode: b.terminalCode,
+          terminalName: b.terminalName,
+          invoiceCount: b.invoiceCount,
+          grossSales: Number(roundMoney(b.grossSales)),
+          discountTotal: Number(roundMoney(b.discountTotal)),
+          taxTotal: Number(roundMoney(b.taxTotal)),
+          netSales: Number(roundMoney(b.netSales)),
+          returnsTotal: Number(roundMoney(b.returnsTotal)),
+          netRevenue: Number(roundMoney(netRevenueDec)),
+          averageTicket: Number(roundMoney(avgTicketDec)),
+          cashTotal: Number(roundMoney(b.cashTotal)),
+          cardTotal: Number(roundMoney(b.cardTotal)),
+          otherPaymentsTotal: Number(roundMoney(b.otherPaymentsTotal)),
+          paymentBreakdown: breakdownObj,
+        }
+      })
       .sort((a, b) => (a.date === b.date ? a.terminalCode.localeCompare(b.terminalCode) : b.date.localeCompare(a.date)))
 
-    const totals = rows.reduce(
+    const totalsBase = rows.reduce(
       (acc, r) => ({
         invoiceCount: acc.invoiceCount + r.invoiceCount,
         grossSales: Number(roundMoney(toDecimal(acc.grossSales).plus(r.grossSales))),
@@ -732,10 +824,30 @@ export class PosReportsService {
       }
     )
 
-    return { rows, totals }
+    const paymentBreakdownTotals: Record<string, number> = {}
+    for (const [m, amt] of totalBreakdown.entries()) {
+      paymentBreakdownTotals[m] = Number(roundMoney(amt))
+    }
+
+    return {
+      currency: reportContext.currency,
+      reportContext,
+      rows,
+      totals: {
+        ...totalsBase,
+        netRevenue: Number(roundMoney(toDecimal(totalsBase.netSales).minus(totalsBase.returnsTotal))),
+        averageTicket:
+          totalsBase.invoiceCount > 0
+            ? Number(roundMoney(toDecimal(totalsBase.netSales).div(totalsBase.invoiceCount)))
+            : 0,
+        paymentBreakdown: paymentBreakdownTotals,
+      },
+    }
   }
 
   async getCashVarianceReport(params: PosReportQueryParams): Promise<{
+    currency: PosCurrencyInfo
+    reportContext: PosReportHeaderContext
     rows: PosCashVarianceReportRow[]
     totals: {
       sessionsCount: number
@@ -763,6 +875,7 @@ export class PosReportsService {
         ? { branchId: { in: branchRes.effectiveBranchIds } }
         : {}
     const dateBounds = parseDateBounds(params.fromDate, params.toDate)
+    const reportContext = await this.loadReportContext(companyId, params.branchId)
 
     const sessions = await prisma.posRegisterSession.findMany({
       where: {
@@ -830,6 +943,8 @@ export class PosReportsService {
     })
 
     return {
+      currency: reportContext.currency,
+      reportContext,
       rows,
       totals: {
         sessionsCount: rows.length,
@@ -842,7 +957,21 @@ export class PosReportsService {
   }
 
   async getEmployeePerformanceReport(params: PosReportQueryParams): Promise<{
+    currency: PosCurrencyInfo
+    reportContext: PosReportHeaderContext
     rows: PosEmployeePerformanceRow[]
+    totals: {
+      shiftCount: number
+      salesCount: number
+      grossSales: number
+      discountsGranted: number
+      returnsProcessed: number
+      returnsTotal: number
+      netSales: number
+      voidsCount: number
+      cashVarianceTotal: number
+      averageTicket: number
+    }
   }> {
     const companyId = BigInt(String(params.companyId))
     const actorId = params.actorEmployeeId ? BigInt(String(params.actorEmployeeId)) : undefined
@@ -862,6 +991,7 @@ export class PosReportsService {
         ? { branchId: { in: branchRes.effectiveBranchIds } }
         : {}
     const dateBounds = parseDateBounds(params.fromDate, params.toDate)
+    const reportContext = await this.loadReportContext(companyId, params.branchId)
 
     const [shifts, invoices, returns, closedRegisters] = await Promise.all([
       prisma.posEmployeeShift.findMany({
@@ -883,7 +1013,7 @@ export class PosReportsService {
           ...branchWhere,
           ...(params.storeId ? { storeId: params.storeId } : {}),
           ...(params.terminalId ? { posTerminalId: params.terminalId } : {}),
-          ...(dateBounds ? { invoiceDate: dateBounds } : {}),
+          ...(dateBounds ? { postedAt: dateBounds } : {}),
         },
         include: {
           cashierEmployee: { select: { id: true, firstName: true, lastName: true, employeeNumber: true } },
@@ -895,7 +1025,11 @@ export class PosReportsService {
           status: 'POSTED',
           ...branchWhere,
           ...(dateBounds ? { returnDate: dateBounds } : {}),
-          originalSalesInvoice: { salesChannel: 'POS' },
+          originalSalesInvoice: {
+            salesChannel: 'POS',
+            ...(params.storeId ? { storeId: params.storeId } : {}),
+            ...(params.terminalId ? { posTerminalId: params.terminalId } : {}),
+          },
         },
         include: {
           createdByEmployee: { select: { id: true, firstName: true, lastName: true, employeeNumber: true } },
@@ -925,6 +1059,7 @@ export class PosReportsService {
       grossSales: Decimal
       discountsGranted: Decimal
       returnsProcessed: number
+      returnsTotal: Decimal
       voidsCount: number
       cashVarianceTotal: Decimal
     }
@@ -948,6 +1083,7 @@ export class PosReportsService {
           grossSales: new Decimal(0),
           discountsGranted: new Decimal(0),
           returnsProcessed: 0,
+          returnsTotal: new Decimal(0),
           voidsCount: 0,
           cashVarianceTotal: new Decimal(0),
         }
@@ -975,6 +1111,7 @@ export class PosReportsService {
     for (const ret of returns) {
       const row = ensureEmp(ret.createdByEmployee)
       row.returnsProcessed += 1
+      row.returnsTotal = row.returnsTotal.plus(toDecimal(ret.totalRefundAmount.toString()))
     }
 
     for (const rs of closedRegisters) {
@@ -984,25 +1121,638 @@ export class PosReportsService {
     }
 
     const rows: PosEmployeePerformanceRow[] = Array.from(map.values())
-      .map((r) => ({
-        employeeId: r.employeeId,
-        employeeName: r.employeeName,
-        employeeCode: r.employeeCode,
-        shiftCount: r.shiftCount,
-        salesCount: r.salesCount,
-        grossSales: Number(roundMoney(r.grossSales)),
-        averageTicket:
-          r.salesCount > 0
-            ? Number(roundMoney(r.grossSales.div(r.salesCount)))
-            : 0,
-        discountsGranted: Number(roundMoney(r.discountsGranted)),
-        returnsProcessed: r.returnsProcessed,
-        voidsCount: r.voidsCount,
-        cashVarianceTotal: Number(roundMoney(r.cashVarianceTotal)),
-      }))
+      .map((r) => {
+        const netSalesDec = r.grossSales.minus(r.returnsTotal)
+        return {
+          employeeId: r.employeeId,
+          employeeName: r.employeeName,
+          employeeCode: r.employeeCode,
+          shiftCount: r.shiftCount,
+          salesCount: r.salesCount,
+          grossSales: Number(roundMoney(r.grossSales)),
+          averageTicket:
+            r.salesCount > 0 ? Number(roundMoney(r.grossSales.div(r.salesCount))) : 0,
+          discountsGranted: Number(roundMoney(r.discountsGranted)),
+          returnsProcessed: r.returnsProcessed,
+          returnsTotal: Number(roundMoney(r.returnsTotal)),
+          netSales: Number(roundMoney(netSalesDec)),
+          voidsCount: r.voidsCount,
+          cashVarianceTotal: Number(roundMoney(r.cashVarianceTotal)),
+        }
+      })
       .sort((a, b) => b.grossSales - a.grossSales)
 
-    return { rows }
+    const totalsBase = rows.reduce(
+      (acc, r) => ({
+        shiftCount: acc.shiftCount + r.shiftCount,
+        salesCount: acc.salesCount + r.salesCount,
+        grossSales: Number(roundMoney(toDecimal(acc.grossSales).plus(r.grossSales))),
+        discountsGranted: Number(roundMoney(toDecimal(acc.discountsGranted).plus(r.discountsGranted))),
+        returnsProcessed: acc.returnsProcessed + r.returnsProcessed,
+        returnsTotal: Number(roundMoney(toDecimal(acc.returnsTotal).plus(r.returnsTotal ?? 0))),
+        netSales: Number(roundMoney(toDecimal(acc.netSales).plus(r.netSales ?? 0))),
+        voidsCount: acc.voidsCount + r.voidsCount,
+        cashVarianceTotal: Number(roundMoney(toDecimal(acc.cashVarianceTotal).plus(r.cashVarianceTotal))),
+      }),
+      {
+        shiftCount: 0,
+        salesCount: 0,
+        grossSales: 0,
+        discountsGranted: 0,
+        returnsProcessed: 0,
+        returnsTotal: 0,
+        netSales: 0,
+        voidsCount: 0,
+        cashVarianceTotal: 0,
+      }
+    )
+
+    return {
+      currency: reportContext.currency,
+      reportContext,
+      rows,
+      totals: {
+        ...totalsBase,
+        averageTicket:
+          totalsBase.salesCount > 0
+            ? Number(roundMoney(toDecimal(totalsBase.grossSales).div(totalsBase.salesCount)))
+            : 0,
+      },
+    }
+  }
+
+  async getProductSalesReport(params: PosReportQueryParams): Promise<{
+    currency: PosCurrencyInfo
+    reportContext: PosReportHeaderContext
+    rows: PosProductSalesReportRow[]
+    byCategory: PosProductCategoryRollup[]
+    totals: {
+      itemCount: number
+      qtySold: number
+      grossAmount: number
+      discountAmount: number
+      taxAmount: number
+      netAmount: number
+      estimatedCost: number
+      grossMargin: number
+      marginPercent: number
+    }
+  }> {
+    const companyId = BigInt(String(params.companyId))
+    const actorId = params.actorEmployeeId ? BigInt(String(params.actorEmployeeId)) : undefined
+
+    const branchRes = await this.resolveAuthorizedBranches({
+      companyId,
+      actorEmployeeId: actorId,
+      authUserId: params.authUserId,
+      requiredPermission: 'pos.reports.view',
+      requestedBranchId: params.branchId,
+      enforceRbac: params.enforceRbac,
+    })
+
+    const branchWhere =
+      branchRes.effectiveBranchIds !== null
+        ? { branchId: { in: branchRes.effectiveBranchIds } }
+        : {}
+    const dateBounds = parseDateBounds(params.fromDate, params.toDate)
+    const reportContext = await this.loadReportContext(companyId, params.branchId)
+
+    const lines = await prisma.salesInvoiceLine.findMany({
+      where: {
+        salesInvoice: {
+          companyId,
+          salesChannel: 'POS',
+          status: 'POSTED',
+          ...branchWhere,
+          ...(params.storeId ? { storeId: params.storeId } : {}),
+          ...(params.terminalId ? { posTerminalId: params.terminalId } : {}),
+          ...(dateBounds ? { postedAt: dateBounds } : {}),
+        },
+      },
+      include: {
+        unitOfMeasure: { select: { code: true, symbol: true } },
+        inventoryItem: {
+          select: {
+            id: true,
+            inventoryCode: true,
+            productVariant: {
+              select: {
+                sku: true,
+                product: {
+                  select: {
+                    id: true,
+                    name: true,
+                    nameAr: true,
+                    category: { select: { id: true, name: true, nameAr: true } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    })
+
+    type ProdBucket = {
+      inventoryItemId: string
+      sku: string
+      productName: string
+      productNameAr: string | null
+      categoryId: string
+      categoryName: string
+      categoryNameAr: string | null
+      uom: string
+      qtySold: Decimal
+      grossAmount: Decimal
+      discountAmount: Decimal
+      taxAmount: Decimal
+      netAmount: Decimal
+      estimatedCost: Decimal
+    }
+
+    const prodMap = new Map<string, ProdBucket>()
+    const catMap = new Map<
+      string,
+      { categoryId: string; categoryName: string; categoryNameAr: string | null; qtySold: Decimal; netAmount: Decimal }
+    >()
+
+    let totalNet = new Decimal(0)
+
+    for (const l of lines) {
+      const itemId = l.inventoryItemId.toString()
+      const prod = l.inventoryItem.productVariant?.product
+      const cat = prod?.category
+      const catId = cat?.id ? cat.id.toString() : 'UNCATEGORIZED'
+      const catName = cat?.name ?? 'Uncategorized'
+      const catNameAr = cat?.nameAr ?? null
+
+      const qtyDec = toDecimal(l.quantity.toString())
+      const grossDec = qtyDec.times(toDecimal(l.unitPrice.toString()))
+      const discDec = toDecimal(l.discountAmount.toString())
+      const taxDec = toDecimal(l.taxAmount.toString())
+      const netDec = toDecimal(l.lineTotal.toString())
+      const costDec = qtyDec.times(toDecimal(l.unitCostSnapshot.toString()))
+
+      totalNet = totalNet.plus(netDec)
+
+      let pb = prodMap.get(itemId)
+      if (!pb) {
+        pb = {
+          inventoryItemId: itemId,
+          sku: l.inventoryItem.productVariant?.sku || l.inventoryItem.inventoryCode,
+          productName: prod?.name || l.inventoryItem.inventoryCode,
+          productNameAr: prod?.nameAr ?? null,
+          categoryId: catId,
+          categoryName: catName,
+          categoryNameAr: catNameAr,
+          uom: l.unitOfMeasure?.symbol || l.unitOfMeasure?.code || 'EA',
+          qtySold: new Decimal(0),
+          grossAmount: new Decimal(0),
+          discountAmount: new Decimal(0),
+          taxAmount: new Decimal(0),
+          netAmount: new Decimal(0),
+          estimatedCost: new Decimal(0),
+        }
+        prodMap.set(itemId, pb)
+      }
+      pb.qtySold = pb.qtySold.plus(qtyDec)
+      pb.grossAmount = pb.grossAmount.plus(grossDec)
+      pb.discountAmount = pb.discountAmount.plus(discDec)
+      pb.taxAmount = pb.taxAmount.plus(taxDec)
+      pb.netAmount = pb.netAmount.plus(netDec)
+      pb.estimatedCost = pb.estimatedCost.plus(costDec)
+
+      let cb = catMap.get(catId)
+      if (!cb) {
+        cb = {
+          categoryId: catId,
+          categoryName: catName,
+          categoryNameAr: catNameAr,
+          qtySold: new Decimal(0),
+          netAmount: new Decimal(0),
+        }
+        catMap.set(catId, cb)
+      }
+      cb.qtySold = cb.qtySold.plus(qtyDec)
+      cb.netAmount = cb.netAmount.plus(netDec)
+    }
+
+    const rows: PosProductSalesReportRow[] = Array.from(prodMap.values())
+      .map((pb) => {
+        const marginDec = pb.netAmount.minus(pb.estimatedCost)
+        const marginPct = pb.netAmount.gt(0) ? marginDec.div(pb.netAmount).times(100) : new Decimal(0)
+        const sharePct = totalNet.gt(0) ? pb.netAmount.div(totalNet).times(100) : new Decimal(0)
+        return {
+          inventoryItemId: pb.inventoryItemId,
+          sku: pb.sku,
+          productName: pb.productName,
+          productNameAr: pb.productNameAr,
+          categoryId: pb.categoryId,
+          categoryName: pb.categoryName,
+          categoryNameAr: pb.categoryNameAr,
+          uom: pb.uom,
+          qtySold: Number(pb.qtySold.toFixed(4)),
+          grossAmount: Number(roundMoney(pb.grossAmount)),
+          discountAmount: Number(roundMoney(pb.discountAmount)),
+          taxAmount: Number(roundMoney(pb.taxAmount)),
+          netAmount: Number(roundMoney(pb.netAmount)),
+          estimatedCost: Number(roundMoney(pb.estimatedCost)),
+          grossMargin: Number(roundMoney(marginDec)),
+          marginPercent: Number(marginPct.toFixed(2)),
+          sharePercent: Number(sharePct.toFixed(2)),
+        }
+      })
+      .sort((a, b) => b.netAmount - a.netAmount)
+
+    const byCategory: PosProductCategoryRollup[] = Array.from(catMap.values())
+      .map((cb) => ({
+        categoryId: cb.categoryId,
+        categoryName: cb.categoryName,
+        categoryNameAr: cb.categoryNameAr,
+        qtySold: Number(cb.qtySold.toFixed(4)),
+        netAmount: Number(roundMoney(cb.netAmount)),
+        sharePercent: totalNet.gt(0) ? Number(cb.netAmount.div(totalNet).times(100).toFixed(2)) : 0,
+      }))
+      .sort((a, b) => b.netAmount - a.netAmount)
+
+    const totalsDec = rows.reduce(
+      (acc, r) => ({
+        qtySold: acc.qtySold.plus(r.qtySold),
+        grossAmount: acc.grossAmount.plus(r.grossAmount),
+        discountAmount: acc.discountAmount.plus(r.discountAmount),
+        taxAmount: acc.taxAmount.plus(r.taxAmount),
+        netAmount: acc.netAmount.plus(r.netAmount),
+        estimatedCost: acc.estimatedCost.plus(r.estimatedCost),
+      }),
+      {
+        qtySold: new Decimal(0),
+        grossAmount: new Decimal(0),
+        discountAmount: new Decimal(0),
+        taxAmount: new Decimal(0),
+        netAmount: new Decimal(0),
+        estimatedCost: new Decimal(0),
+      }
+    )
+    const totalMarginDec = totalsDec.netAmount.minus(totalsDec.estimatedCost)
+
+    return {
+      currency: reportContext.currency,
+      reportContext,
+      rows,
+      byCategory,
+      totals: {
+        itemCount: rows.length,
+        qtySold: Number(totalsDec.qtySold.toFixed(4)),
+        grossAmount: Number(roundMoney(totalsDec.grossAmount)),
+        discountAmount: Number(roundMoney(totalsDec.discountAmount)),
+        taxAmount: Number(roundMoney(totalsDec.taxAmount)),
+        netAmount: Number(roundMoney(totalsDec.netAmount)),
+        estimatedCost: Number(roundMoney(totalsDec.estimatedCost)),
+        grossMargin: Number(roundMoney(totalMarginDec)),
+        marginPercent: totalsDec.netAmount.gt(0)
+          ? Number(totalMarginDec.div(totalsDec.netAmount).times(100).toFixed(2))
+          : 0,
+      },
+    }
+  }
+
+  async getPaymentMixReport(params: PosReportQueryParams): Promise<{
+    currency: PosCurrencyInfo
+    reportContext: PosReportHeaderContext
+    rows: PosPaymentMixReportRow[]
+    totals: {
+      transactionCount: number
+      totalAmount: number
+      averageTicket: number
+    }
+  }> {
+    const companyId = BigInt(String(params.companyId))
+    const actorId = params.actorEmployeeId ? BigInt(String(params.actorEmployeeId)) : undefined
+
+    const branchRes = await this.resolveAuthorizedBranches({
+      companyId,
+      actorEmployeeId: actorId,
+      authUserId: params.authUserId,
+      requiredPermission: 'pos.reports.view',
+      requestedBranchId: params.branchId,
+      enforceRbac: params.enforceRbac,
+    })
+
+    const branchWhere =
+      branchRes.effectiveBranchIds !== null
+        ? { branchId: { in: branchRes.effectiveBranchIds } }
+        : {}
+    const dateBounds = parseDateBounds(params.fromDate, params.toDate)
+    const reportContext = await this.loadReportContext(companyId, params.branchId)
+
+    const allocations = await prisma.paymentAllocation.findMany({
+      where: {
+        paymentTransaction: {
+          status: { not: 'REVERSED' },
+        },
+        salesInvoice: {
+          companyId,
+          salesChannel: 'POS',
+          status: 'POSTED',
+          ...branchWhere,
+          ...(params.storeId ? { storeId: params.storeId } : {}),
+          ...(params.terminalId ? { posTerminalId: params.terminalId } : {}),
+          ...(dateBounds ? { postedAt: dateBounds } : {}),
+        },
+      },
+      select: {
+        allocatedAmount: true,
+        paymentTransaction: {
+          select: { paymentMethod: true },
+        },
+      },
+    })
+
+    const mixMap = new Map<string, { count: number; amount: Decimal }>()
+    let grandTotal = new Decimal(0)
+    let grandCount = 0
+
+    for (const alloc of allocations) {
+      const method = alloc.paymentTransaction.paymentMethod
+      const amt = toDecimal(alloc.allocatedAmount.toString())
+      grandTotal = grandTotal.plus(amt)
+      grandCount += 1
+      const entry = mixMap.get(method) ?? { count: 0, amount: new Decimal(0) }
+      entry.count += 1
+      entry.amount = entry.amount.plus(amt)
+      mixMap.set(method, entry)
+    }
+
+    const rows: PosPaymentMixReportRow[] = Array.from(mixMap.entries())
+      .map(([paymentMethod, info]) => ({
+        paymentMethod,
+        transactionCount: info.count,
+        totalAmount: Number(roundMoney(info.amount)),
+        averageTicket: info.count > 0 ? Number(roundMoney(info.amount.div(info.count))) : 0,
+        sharePercent: grandTotal.gt(0) ? Number(info.amount.div(grandTotal).times(100).toFixed(2)) : 0,
+      }))
+      .sort((a, b) => b.totalAmount - a.totalAmount)
+
+    return {
+      currency: reportContext.currency,
+      reportContext,
+      rows,
+      totals: {
+        transactionCount: grandCount,
+        totalAmount: Number(roundMoney(grandTotal)),
+        averageTicket: grandCount > 0 ? Number(roundMoney(grandTotal.div(grandCount))) : 0,
+      },
+    }
+  }
+
+  async getRegisterXZReport(params: {
+    companyId: string | bigint
+    actorEmployeeId?: string | bigint
+    authUserId?: string | null
+    registerSessionId: string
+    canViewBlindCount?: boolean
+    enforceRbac?: boolean
+  }): Promise<PosRegisterXZReportDto> {
+    const companyId = BigInt(String(params.companyId))
+    const actorId = params.actorEmployeeId ? BigInt(String(params.actorEmployeeId)) : undefined
+
+    const branchRes = await this.resolveAuthorizedBranches({
+      companyId,
+      actorEmployeeId: actorId,
+      authUserId: params.authUserId,
+      requiredPermission: 'pos.reports.register_variance.view',
+      legacyAliasPermission: 'pos.reports.view',
+      enforceRbac: params.enforceRbac,
+    })
+
+    const session = await prisma.posRegisterSession.findFirst({
+      where: {
+        id: BigInt(params.registerSessionId),
+        companyId,
+      },
+      include: {
+        company: {
+          include: {
+            defaultCurrency: { select: { code: true, symbol: true, decimalPlaces: true } },
+          },
+        },
+        branch: {
+          include: {
+            branchAddresses: {
+              include: { address: { include: { country: true, region: true } } },
+              orderBy: { isPrimary: 'desc' },
+              take: 1,
+            },
+          },
+        },
+        store: { select: { name: true } },
+        cashRegister: {
+          include: {
+            currency: { select: { code: true, symbol: true, decimalPlaces: true } },
+          },
+        },
+        posTerminal: { select: { id: true, terminalCode: true, name: true } },
+        openedByEmployee: { select: { firstName: true, lastName: true } },
+        closedByEmployee: { select: { firstName: true, lastName: true } },
+        reconciledByEmployee: { select: { firstName: true, lastName: true } },
+        forceClosedByEmployee: { select: { firstName: true, lastName: true } },
+        cashMovements: {
+          include: {
+            performedByEmployee: { select: { firstName: true, lastName: true } },
+          },
+          orderBy: { createdAt: 'asc' },
+        },
+      },
+    })
+
+    if (!session) {
+      throw new Error(`Register session #${params.registerSessionId} not found.`)
+    }
+
+    if (
+      branchRes.effectiveBranchIds !== null &&
+      !branchRes.effectiveBranchIds.some((b) => b === session.branchId)
+    ) {
+      throw new PosAuthorizationError(
+        `Cross-branch access denied for register session #${params.registerSessionId}.`,
+        'RBAC_DENIED'
+      )
+    }
+
+    const [invoices, blindSetting] = await Promise.all([
+      prisma.salesInvoice.findMany({
+        where: {
+          companyId,
+          registerSessionId: session.id,
+        },
+        include: {
+          paymentAllocations: {
+            select: {
+              allocatedAmount: true,
+              paymentTransaction: { select: { paymentMethod: true, status: true } },
+            },
+          },
+          returns: {
+            where: { status: 'POSTED' },
+            select: { id: true, totalRefundAmount: true },
+          },
+        },
+      }),
+      prisma.posSetting.findFirst({
+        where: {
+          companyId,
+          settingGroup: 'REGISTER',
+          settingKey: 'require_blind_cash_count',
+        },
+        orderBy: { updatedAt: 'desc' },
+      }),
+    ])
+
+    let invoiceCount = 0
+    let voidsCount = 0
+    let grossSalesDec = new Decimal(0)
+    let discountTotalDec = new Decimal(0)
+    let taxTotalDec = new Decimal(0)
+    let totalBilledDec = new Decimal(0)
+    let returnsCount = 0
+    let returnsTotalDec = new Decimal(0)
+    const tenderMap = new Map<string, { count: number; amount: Decimal }>()
+
+    for (const inv of invoices) {
+      if (inv.status === 'POSTED') {
+        invoiceCount += 1
+        grossSalesDec = grossSalesDec.plus(toDecimal(inv.subtotal.toString()))
+        discountTotalDec = discountTotalDec.plus(toDecimal(inv.discountAmount.toString()))
+        taxTotalDec = taxTotalDec.plus(toDecimal(inv.taxAmount.toString()))
+        totalBilledDec = totalBilledDec.plus(toDecimal(inv.grandTotal.toString()))
+
+        for (const alloc of inv.paymentAllocations) {
+          if (alloc.paymentTransaction.status === 'REVERSED') continue
+          const method = alloc.paymentTransaction.paymentMethod
+          const cur = tenderMap.get(method) ?? { count: 0, amount: new Decimal(0) }
+          cur.count += 1
+          cur.amount = cur.amount.plus(toDecimal(alloc.allocatedAmount.toString()))
+          tenderMap.set(method, cur)
+        }
+      } else if (inv.status === 'CANCELLED' || inv.status === 'REVERSED') {
+        voidsCount += 1
+      }
+
+      for (const ret of inv.returns) {
+        returnsCount += 1
+        returnsTotalDec = returnsTotalDec.plus(toDecimal(ret.totalRefundAmount.toString()))
+      }
+    }
+
+    const netRevenueDec = totalBilledDec.minus(returnsTotalDec)
+    const avgTicketDec = invoiceCount > 0 ? totalBilledDec.div(invoiceCount) : new Decimal(0)
+
+    const isBlindActive =
+      session.status === 'OPEN' &&
+      blindSetting?.settingValue === true &&
+      params.canViewBlindCount === false
+
+    const curObj = session.cashRegister.currency ?? session.company.defaultCurrency
+    const currency: PosCurrencyInfo = curObj
+      ? { code: curObj.code, symbol: curObj.symbol, decimalPlaces: curObj.decimalPlaces }
+      : { code: 'USD', symbol: '$', decimalPlaces: 2 }
+
+    const primaryAddr = session.branch.branchAddresses?.[0]?.address
+    const branchAddress = primaryAddr
+      ? [
+          primaryAddr.buildingNumber,
+          primaryAddr.street,
+          primaryAddr.district,
+          primaryAddr.cityName,
+          primaryAddr.region?.name,
+          primaryAddr.country?.name,
+        ]
+          .filter(Boolean)
+          .join(', ')
+      : null
+
+    return {
+      reportKind: session.status === 'OPEN' ? 'X_REPORT' : 'Z_REPORT',
+      registerSessionId: session.id.toString(),
+      registerCode: session.cashRegister.registerCode,
+      registerName: session.cashRegister.name,
+      status: session.status as PosRegisterXZReportDto['status'],
+      branchName: session.branch.name,
+      branchPhone: session.branch.phone ?? null,
+      branchAddress,
+      storeName: session.store.name,
+      terminalCode: session.posTerminal?.terminalCode ?? null,
+      terminalName: session.posTerminal?.name ?? null,
+      companyName: session.company.commercialName || session.company.legalName,
+      companyTaxNumber: session.company.taxNumber ?? null,
+      currency,
+      openedByName: `${session.openedByEmployee.firstName} ${session.openedByEmployee.lastName}`.trim(),
+      closedByName: session.closedByEmployee
+        ? `${session.closedByEmployee.firstName} ${session.closedByEmployee.lastName}`.trim()
+        : null,
+      reconciledByName: session.reconciledByEmployee
+        ? `${session.reconciledByEmployee.firstName} ${session.reconciledByEmployee.lastName}`.trim()
+        : null,
+      forceClosedByName: session.forceClosedByEmployee
+        ? `${session.forceClosedByEmployee.firstName} ${session.forceClosedByEmployee.lastName}`.trim()
+        : null,
+      openedAt: session.openedAt.toISOString(),
+      closedAt: session.closedAt?.toISOString() ?? null,
+      reconciledAt: session.reconciledAt?.toISOString() ?? null,
+      generatedAt: new Date().toISOString(),
+      blindCountMasked: isBlindActive,
+      salesSummary: {
+        invoiceCount,
+        voidsCount,
+        grossSales: Number(roundMoney(grossSalesDec)),
+        discountTotal: Number(roundMoney(discountTotalDec)),
+        taxTotal: Number(roundMoney(taxTotalDec)),
+        totalBilled: Number(roundMoney(totalBilledDec)),
+        returnsCount,
+        returnsTotal: Number(roundMoney(returnsTotalDec)),
+        netRevenue: Number(roundMoney(netRevenueDec)),
+        averageTicket: Number(roundMoney(avgTicketDec)),
+      },
+      tenders: Array.from(tenderMap.entries())
+        .map(([paymentMethod, info]) => ({
+          paymentMethod,
+          count: info.count,
+          amount: Number(roundMoney(info.amount)),
+        }))
+        .sort((a, b) => b.amount - a.amount),
+      drawerReconciliation: {
+        openingBalance: Number(roundMoney(toDecimal(session.openingBalance.toString()))),
+        cashSalesTotal: Number(roundMoney(toDecimal(session.cashSalesTotal.toString()))),
+        cashInTotal: Number(roundMoney(toDecimal(session.cashInTotal.toString()))),
+        cashOutTotal: Number(roundMoney(toDecimal(session.cashOutTotal.toString()))),
+        cashRefundsTotal: Number(roundMoney(toDecimal(session.cashRefundsTotal.toString()))),
+        adjustmentTotal: Number(roundMoney(toDecimal(session.adjustmentTotal.toString()))),
+        expectedCash: isBlindActive
+          ? null
+          : Number(roundMoney(toDecimal(session.expectedCash.toString()))),
+        actualCash:
+          session.actualCash !== null
+            ? Number(roundMoney(toDecimal(session.actualCash.toString())))
+            : null,
+        cashVariance:
+          session.cashVariance !== null
+            ? Number(roundMoney(toDecimal(session.cashVariance.toString())))
+            : null,
+        varianceApproved: session.varianceApproved ?? null,
+        closingNotes: session.closingNotes ?? null,
+        forceCloseReason: session.forceCloseReason ?? null,
+      },
+      cashMovements: session.cashMovements.map((m) => ({
+        id: m.id.toString(),
+        movementType: m.movementType,
+        amount: Number(roundMoney(toDecimal(m.amount.toString()))),
+        reason: m.reason ?? null,
+        performedByName: m.performedByEmployee
+          ? `${m.performedByEmployee.firstName} ${m.performedByEmployee.lastName}`.trim()
+          : null,
+        createdAt: m.createdAt.toISOString(),
+      })),
+    }
   }
 
   async queryAuditLogs(params: {
@@ -1075,7 +1825,12 @@ export class PosReportsService {
 
   async exportReportCsv(
     params: PosReportQueryParams & {
-      reportType: 'DAILY_SALES' | 'CASH_VARIANCE' | 'EMPLOYEE_PERFORMANCE'
+      reportType:
+        | 'DAILY_SALES'
+        | 'CASH_VARIANCE'
+        | 'EMPLOYEE_PERFORMANCE'
+        | 'PRODUCT_SALES'
+        | 'PAYMENT_MIX'
     }
   ): Promise<{ filename: string; mimeType: string; content: string }> {
     const companyId = BigInt(String(params.companyId))
@@ -1093,6 +1848,7 @@ export class PosReportsService {
     }
 
     const stamp = new Date().toISOString().slice(0, 10)
+    const withUtf8Bom = (lines: string[]) => `\uFEFF${lines.join('\n')}`
 
     if (params.reportType === 'DAILY_SALES') {
       const { rows } = await this.getTerminalSalesReport(params)
@@ -1106,6 +1862,7 @@ export class PosReportsService {
         'Tax',
         'Net Sales',
         'Returns',
+        'Net Revenue',
         'Cash',
         'Card',
         'Other Tenders',
@@ -1123,6 +1880,7 @@ export class PosReportsService {
             r.taxTotal.toFixed(2),
             r.netSales.toFixed(2),
             r.returnsTotal.toFixed(2),
+            r.netRevenue.toFixed(2),
             r.cashTotal.toFixed(2),
             r.cardTotal.toFixed(2),
             r.otherPaymentsTotal.toFixed(2),
@@ -1134,7 +1892,7 @@ export class PosReportsService {
       return {
         filename: `pos-terminal-sales-${stamp}.csv`,
         mimeType: 'text/csv;charset=utf-8',
-        content: lines.join('\n'),
+        content: withUtf8Bom(lines),
       }
     }
 
@@ -1182,7 +1940,83 @@ export class PosReportsService {
       return {
         filename: `pos-cash-variance-${stamp}.csv`,
         mimeType: 'text/csv;charset=utf-8',
-        content: lines.join('\n'),
+        content: withUtf8Bom(lines),
+      }
+    }
+
+    if (params.reportType === 'PRODUCT_SALES') {
+      const { rows } = await this.getProductSalesReport(params)
+      const headers = [
+        'SKU',
+        'Product Name',
+        'Category',
+        'UOM',
+        'Qty Sold',
+        'Gross Amount',
+        'Discount',
+        'Tax',
+        'Net Amount',
+        'Estimated Cost',
+        'Gross Margin',
+        'Margin %',
+        'Share %',
+      ]
+      const lines = [
+        headers.map(escapeCsvCell).join(','),
+        ...rows.map((r) =>
+          [
+            r.sku,
+            r.productName,
+            r.categoryName,
+            r.uom,
+            r.qtySold.toFixed(4),
+            r.grossAmount.toFixed(2),
+            r.discountAmount.toFixed(2),
+            r.taxAmount.toFixed(2),
+            r.netAmount.toFixed(2),
+            r.estimatedCost.toFixed(2),
+            r.grossMargin.toFixed(2),
+            r.marginPercent.toFixed(2),
+            r.sharePercent.toFixed(2),
+          ]
+            .map(escapeCsvCell)
+            .join(',')
+        ),
+      ]
+      return {
+        filename: `pos-product-sales-${stamp}.csv`,
+        mimeType: 'text/csv;charset=utf-8',
+        content: withUtf8Bom(lines),
+      }
+    }
+
+    if (params.reportType === 'PAYMENT_MIX') {
+      const { rows } = await this.getPaymentMixReport(params)
+      const headers = [
+        'Payment Method',
+        'Transactions',
+        'Total Collected',
+        'Average Ticket',
+        'Share %',
+      ]
+      const lines = [
+        headers.map(escapeCsvCell).join(','),
+        ...rows.map((r) =>
+          [
+            r.paymentMethod,
+            r.transactionCount,
+            r.totalAmount.toFixed(2),
+            r.averageTicket.toFixed(2),
+            r.sharePercent.toFixed(2),
+          ]
+            .map(escapeCsvCell)
+            .join(',')
+        ),
+      ]
+      return {
+        filename: `pos-payment-mix-${stamp}.csv`,
+        mimeType: 'text/csv;charset=utf-8',
+        content: withUtf8Bom(lines),
       }
     }
 
@@ -1197,6 +2031,8 @@ export class PosReportsService {
       'Avg Ticket',
       'Discounts Granted',
       'Returns Processed',
+      'Returns Total',
+      'Net Sales',
       'Voids Count',
       'Cash Variance Total',
     ]
@@ -1213,6 +2049,8 @@ export class PosReportsService {
           r.averageTicket.toFixed(2),
           r.discountsGranted.toFixed(2),
           r.returnsProcessed,
+          (r.returnsTotal ?? 0).toFixed(2),
+          (r.netSales ?? r.grossSales).toFixed(2),
           r.voidsCount,
           r.cashVarianceTotal.toFixed(2),
         ]
@@ -1223,7 +2061,7 @@ export class PosReportsService {
     return {
       filename: `pos-employee-performance-${stamp}.csv`,
       mimeType: 'text/csv;charset=utf-8',
-      content: lines.join('\n'),
+      content: withUtf8Bom(lines),
     }
   }
 }

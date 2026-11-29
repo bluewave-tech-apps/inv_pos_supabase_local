@@ -291,7 +291,7 @@ export class PosSessionService {
   }
 
   /**
-   * Store Manager Sign-Off & Reconciliation of a CLOSED session
+   * Store Manager Sign-Off & Reconciliation of a CLOSED or FORCE_CLOSED session
    */
   async reconcileSession(input: ReconcilePOSSessionRequest) {
     const validated = ReconcilePOSSessionRequestSchema.parse(input);
@@ -299,6 +299,12 @@ export class PosSessionService {
     const managerEmpId = BigInt(validated.managerEmployeeId);
 
     return await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`
+        SELECT id FROM public.pos_sessions
+        WHERE id = ${sessionId}
+        FOR UPDATE
+      `;
+
       const session = await tx.posSession.findUnique({
         where: { id: sessionId },
         include: {
@@ -307,13 +313,40 @@ export class PosSessionService {
         },
       });
 
-      if (!session) {
+      if (!session || (validated.companyId && session.companyId !== BigInt(validated.companyId))) {
         throw new Error(`POS Session #${validated.posSessionId} not found.`);
       }
 
-      if (session.status !== 'CLOSED') {
+      if (session.status !== 'CLOSED' && session.status !== 'FORCE_CLOSED') {
         throw new Error(
-          `POS Session #${session.id.toString()} must be CLOSED before reconciliation (current: ${session.status}).`
+          `POS Session #${session.id.toString()} must be CLOSED or FORCE_CLOSED before reconciliation (current: ${session.status}).`
+        );
+      }
+
+      const manager = await tx.employee.findUnique({
+        where: { id: managerEmpId },
+        select: {
+          id: true,
+          status: true,
+          primaryBranch: { select: { companyId: true } },
+        },
+      });
+
+      if (!manager) {
+        throw new Error(
+          `Reconciling manager employee #${managerEmpId.toString()} does not exist.`
+        );
+      }
+
+      if (manager.status !== 'ACTIVE') {
+        throw new Error(
+          `Reconciling manager employee #${managerEmpId.toString()} is not ACTIVE (current: ${manager.status}).`
+        );
+      }
+
+      if (manager.primaryBranch.companyId !== session.companyId) {
+        throw new Error(
+          `Reconciling manager employee #${managerEmpId.toString()} does not belong to this company.`
         );
       }
 
@@ -325,6 +358,15 @@ export class PosSessionService {
           documentType: 'POS Session Variance Sign-Off',
           documentNumber: session.id.toString(),
         });
+
+        if (session.endedByEmployeeId && session.endedByEmployeeId !== session.cashierEmployeeId) {
+          transactionAuditService.enforceSeparationOfDuties({
+            creatorEmployeeId: session.endedByEmployeeId,
+            approverEmployeeId: managerEmpId,
+            documentType: 'POS Session Variance Sign-Off',
+            documentNumber: session.id.toString(),
+          });
+        }
       }
 
       const reconciled = await tx.posSession.update({

@@ -8,6 +8,7 @@ import { prisma } from '@/lib/db/prisma';
 import { posTerminalService } from '@/modules/pos/services/pos-terminal.service';
 import { posSessionService } from '@/modules/pos/services/pos-session.service';
 import { posSalesService } from '@/modules/pos/services/pos-sales.service';
+import { ReconcilePOSSessionInputSchema } from '@/modules/pos/schemas/pos.schema';
 import { StockPostingEngine } from '@/modules/stock-balance/services/stock-posting-engine.service';
 
 describe('US3: POS Cash Drawer Sessions & Daily Reconciliation', () => {
@@ -34,7 +35,9 @@ describe('US3: POS Cash Drawer Sessions & Daily Reconciliation', () => {
 
     const branchType = await prisma.branchType.findFirstOrThrow();
     const warehouseType = await prisma.warehouseType.findFirstOrThrow();
-    const warehouseStatus = await prisma.warehouseStatus.findFirstOrThrow();
+    const warehouseStatus =
+      (await prisma.warehouseStatus.findFirst({ where: { code: 'ACTIVE' } })) ??
+      (await prisma.warehouseStatus.findFirstOrThrow({ where: { code: { not: 'DELETED' } } }));
 
     const branch = await prisma.branch.create({
       data: {
@@ -82,11 +85,31 @@ describe('US3: POS Cash Drawer Sessions & Daily Reconciliation', () => {
     });
 
     const employees = await prisma.employee.findMany({
-      where: { status: 'ACTIVE' },
+      where: {
+        status: 'ACTIVE',
+        primaryBranch: { companyId },
+      },
+      orderBy: { id: 'asc' },
       take: 2,
     });
-    cashierId = employees[0].id;
-    if (employees.length > 1) {
+
+    if (employees.length >= 1) {
+      cashierId = employees[0].id;
+    } else {
+      const cashier = await prisma.employee.create({
+        data: {
+          employeeNumber: `CSH-SES-${suffix}`,
+          firstName: 'Store',
+          lastName: 'Cashier',
+          email: `csh-${suffix}@store.local`,
+          primaryBranchId: branchId,
+          status: 'ACTIVE',
+        },
+      });
+      cashierId = cashier.id;
+    }
+
+    if (employees.length >= 2) {
       managerId = employees[1].id;
     } else {
       const mgr = await prisma.employee.create({
@@ -277,6 +300,101 @@ describe('US3: POS Cash Drawer Sessions & Daily Reconciliation', () => {
 
     expect(reconciled.status).toBe('RECONCILED');
     expect(reconciled.reconciledByEmployeeId).toBe(managerId.toString());
+  });
+
+  it('4. Rejects reconciliation with a clean domain error when managerEmployeeId does not exist', async () => {
+    const opened = await posSessionService.openSession(
+      {
+        posTerminalId: terminalId,
+        cashierEmployeeId: cashierId.toString(),
+        openingFloat: '50.0000',
+      },
+      cashierId.toString()
+    );
+    await posSessionService.closeSession(
+      {
+        posSessionId: opened.id,
+        actualCash: '50.0000',
+      },
+      cashierId.toString()
+    );
+
+    await expect(
+      posSessionService.reconcileSession({
+        posSessionId: opened.id,
+        managerEmployeeId: '999999999',
+        notes: 'Non-existent manager test',
+      })
+    ).rejects.toThrow(/does not exist/i);
+  });
+
+  it('5. Rejects reconciliation when the reconciling employee is not ACTIVE', async () => {
+    const inactiveMgr = await prisma.employee.create({
+      data: {
+        employeeNumber: `INACT-MGR-${suffix}`,
+        firstName: 'Inactive',
+        lastName: 'Manager',
+        email: `inact-mgr-${suffix}@store.local`,
+        primaryBranchId: branchId,
+        status: 'INACTIVE',
+      },
+    });
+
+    const closed = await prisma.posSession.findFirstOrThrow({
+      where: { terminalId, status: 'CLOSED' },
+      orderBy: { id: 'desc' },
+    });
+
+    await expect(
+      posSessionService.reconcileSession({
+        posSessionId: closed.id.toString(),
+        managerEmployeeId: inactiveMgr.id.toString(),
+      })
+    ).rejects.toThrow(/not ACTIVE/i);
+  });
+
+  it('6. Allows reconciling a FORCE_CLOSED session by an active manager in the same company', async () => {
+    const forceClosedSession = await prisma.posSession.create({
+      data: {
+        companyId,
+        terminalId,
+        cashierEmployeeId: cashierId,
+        status: 'FORCE_CLOSED',
+        openingFloat: '100.0000',
+        expectedCash: '100.0000',
+        actualCash: '100.0000',
+        cashVariance: '0.0000',
+        closedAt: new Date(),
+        forceClosedByEmployeeId: managerId,
+        forceCloseReason: 'Terminal crash test',
+      },
+    });
+
+    const reconciled = await posSessionService.reconcileSession({
+      companyId: companyId.toString(),
+      posSessionId: forceClosedSession.id.toString(),
+      managerEmployeeId: managerId.toString(),
+      notes: 'Force-closed session verified',
+    });
+
+    expect(reconciled.status).toBe('RECONCILED');
+    expect(reconciled.reconciledByEmployeeId).toBe(managerId.toString());
+  });
+
+  it('7. Validates ReconcilePOSSessionInputSchema without managerEmployeeId and rejects non-numeric IDs', () => {
+    const parsed = ReconcilePOSSessionInputSchema.parse({
+      posSessionId: '123',
+      notes: 'OK',
+    });
+    expect(parsed).toEqual({ posSessionId: '123', notes: 'OK' });
+    expect('managerEmployeeId' in parsed).toBe(false);
+
+    expect(() =>
+      ReconcilePOSSessionInputSchema.parse({
+        posSessionId: 'abc',
+        notes: 'Invalid ID',
+      })
+    ).toThrow();
   });
 });
 

@@ -22,8 +22,8 @@ export const Route = createFileRoute('/pos/admin/')({
 function PosAdminDashboardPage() {
   return (
     <ScreenGuard screenKey="pos.admin.dashboard">
-      <div className="mx-auto max-w-7xl space-y-6 p-6">
-        <div>
+      <div className="mx-auto max-w-7xl space-y-6 p-6 print:max-w-none print:p-0 print:space-y-0">
+        <div className="print:hidden">
           <h1 className="flex items-center gap-2 text-2xl font-bold">
             <LayoutDashboard className="h-6 w-6 text-primary" />
             POS Control Center
