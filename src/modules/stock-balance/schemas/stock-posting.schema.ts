@@ -25,6 +25,7 @@ export const InventoryTransactionTypeSchema = z.enum([
   'TRANSFER_RECEIPT',
   'INVENTORY_REVERSAL',
   'STOCK_RECONCILIATION',
+  'STATUS_TRANSFER',
 ]);
 
 export const InventoryTransactionStatusSchema = z.enum([
@@ -175,4 +176,45 @@ export const TransferReceiptFormSchema = z.object({
 });
 
 export type TransferReceiptFormInput = z.infer<typeof TransferReceiptFormSchema>;
+
+/**
+ * Manual Stock Adjustment Modal Schema (from Stock Ledger & Movements)
+ */
+export const ManualAdjustmentReasonCodeSchema = z.enum([
+  'DAMAGED_STOCK',
+  'CYCLE_COUNT_CORRECTION',
+  'SHRINKAGE_LOSS',
+  'EXPIRED_WRITE_OFF',
+  'FOUND_SURPLUS',
+  'QUALITY_QUARANTINE',
+  'OTHER',
+]);
+
+export type ManualAdjustmentReasonCode = z.infer<typeof ManualAdjustmentReasonCodeSchema>;
+
+export const ManualStockAdjustmentFormSchema = z.object({
+  warehouseId: z.string().min(1, 'Warehouse is required'),
+  inventoryItemId: z.string().min(1, 'Inventory item is required'),
+  locationId: z.string().nullable().optional(),
+  batchId: z.string().nullable().optional(),
+  stockStatus: StockStatusSchema.refine(
+    (s) => s !== 'IN_TRANSIT',
+    'Manual adjustments cannot target IN_TRANSIT stock status'
+  ).default('AVAILABLE'),
+  direction: TransactionDirectionSchema,
+  quantity: z
+    .string()
+    .regex(/^\d+(\.\d{1,4})?$/, 'Quantity must be positive with up to 4 decimal places')
+    .refine((v) => parseFloat(v) > 0, 'Quantity must be greater than 0'),
+  unitCost: z
+    .string()
+    .regex(/^\d+(\.\d{1,4})?$/, 'Unit cost must have up to 4 decimal places')
+    .nullable()
+    .optional(),
+  reasonCode: ManualAdjustmentReasonCodeSchema,
+  notes: z.string().min(5, 'Business justification is required (minimum 5 characters)').max(1000),
+  idempotencyKey: z.string().min(8).max(128).optional(),
+});
+
+export type ManualStockAdjustmentFormInput = z.infer<typeof ManualStockAdjustmentFormSchema>;
 

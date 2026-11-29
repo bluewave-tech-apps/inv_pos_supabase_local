@@ -4,7 +4,11 @@
  */
 
 import { z } from 'zod';
-import { StockStatusSchema } from './stock-posting.schema';
+import {
+  InventoryTransactionTypeSchema,
+  StockStatusSchema,
+  TransactionDirectionSchema,
+} from './stock-posting.schema';
 
 export const StockLevelFilterSchema = z.enum(['ALL', 'IN_STOCK', 'LOW_STOCK', 'OUT_OF_STOCK']);
 
@@ -71,8 +75,19 @@ export const StoreOrderAllocationRequestSchema = z.object({
 export type StoreOrderAllocationRequestInput = z.infer<typeof StoreOrderAllocationRequestSchema>;
 
 /**
- * Inventory Ledger filter schema (US5 / T037 / T038)
+ * Inventory Ledger filter schema (US5 / T037 / T038 + Movements Workbench)
  */
+export const MovementCategorySchema = z.enum([
+  'ALL',
+  'RECEIPTS',
+  'SALES_OUTBOUND',
+  'TRANSFERS',
+  'ADJUSTMENTS_COUNTS',
+  'REVERSALS',
+]);
+
+export const TransitViewFilterSchema = z.enum(['ALL', 'PHYSICAL_ONLY', 'TRANSIT_ONLY']);
+
 export const InventoryLedgerFilterSchema = z.object({
   companyId: z.string().optional(),
   warehouseId: z.string().optional(),
@@ -80,7 +95,10 @@ export const InventoryLedgerFilterSchema = z.object({
   inventoryItemId: z.string().optional(),
   batchId: z.string().optional(),
   stockStatus: StockStatusSchema.optional(),
-  direction: z.enum(['IN', 'OUT']).optional(),
+  direction: TransactionDirectionSchema.optional(),
+  category: MovementCategorySchema.optional(),
+  transactionType: InventoryTransactionTypeSchema.optional(),
+  transitView: TransitViewFilterSchema.optional(),
   transactionId: z.string().optional(),
   fromDate: z.string().optional(),
   toDate: z.string().optional(),
@@ -90,6 +108,10 @@ export const InventoryLedgerFilterSchema = z.object({
 });
 
 export type InventoryLedgerFilterInput = z.infer<typeof InventoryLedgerFilterSchema>;
+
+export const InventoryLedgerEntryDetailQuerySchema = z.object({
+  entryId: z.string().min(1, 'Ledger entry ID is required'),
+});
 
 /**
  * Historical point-in-time balance reconstruction query schema

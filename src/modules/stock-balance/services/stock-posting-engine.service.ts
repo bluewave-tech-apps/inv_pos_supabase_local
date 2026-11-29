@@ -80,10 +80,18 @@ export class StockPostingEngine implements IStockPostingEngine {
 
     // 4. ACID Transaction with Pessimistic Row Locking
     const executePosting = async (tx: Prisma.TransactionClient): Promise<PostInventoryTransactionResult> => {
-      // Block POS / Sales Issue and Purchase Receipt against Virtual Transit Warehouse
+      // Block ordinary POS / Sales Issue, Purchase Receipt, Opening Balance, and manual Stock Adjustment against Virtual Transit Warehouse
+      const isAuthorizedTransitExceptionAdjustment =
+        validated.transactionType === 'STOCK_ADJUSTMENT' &&
+        (validated.referenceType === 'INVENTORY_TRANSFER_EXCEPTION' ||
+          validated.referenceType === 'TRANSFER_EXCEPTION' ||
+          validated.referenceType === 'TRANSFER_RECONCILIATION');
+
       if (
         validated.transactionType === 'SALES_ISSUE' ||
-        validated.transactionType === 'PURCHASE_RECEIPT'
+        validated.transactionType === 'PURCHASE_RECEIPT' ||
+        validated.transactionType === 'OPENING_BALANCE' ||
+        (validated.transactionType === 'STOCK_ADJUSTMENT' && !isAuthorizedTransitExceptionAdjustment)
       ) {
         const involvedWhIds = Array.from(
           new Set([
@@ -538,7 +546,16 @@ export class StockPostingEngine implements IStockPostingEngine {
       throw new Error(`Only transactions in POSTED status can be reversed. Current status: ${originalTx.status}`);
     }
 
-    if (originalTx.reversedTransactionId) {
+    if (
+      originalTx.transactionType === 'TRANSFER_DISPATCH' ||
+      originalTx.transactionType === 'TRANSFER_RECEIPT'
+    ) {
+      throw new Error(
+        `TRANSFER_REVERSAL_FORBIDDEN: Posted ${originalTx.transactionType} documents (${originalTx.transactionNumber}) cannot be reversed directly. Use formal receiving or transfer exception reconciliation workflows.`
+      );
+    }
+
+    if (originalTx.transactionType === 'INVENTORY_REVERSAL' || originalTx.reversedTransactionId) {
       throw new Error(`Transaction ${originalTx.transactionNumber} is already a reversal transaction.`);
     }
 
@@ -602,6 +619,7 @@ export class StockPostingEngine implements IStockPostingEngine {
       TRANSFER_RECEIPT: 'TR',
       INVENTORY_REVERSAL: 'REV',
       STOCK_RECONCILIATION: 'REC',
+      STATUS_TRANSFER: 'ST',
     };
     const prefix = prefixes[type] || 'TX';
     const timestamp = Date.now().toString().slice(-8);
@@ -609,3 +627,5 @@ export class StockPostingEngine implements IStockPostingEngine {
     return `${prefix}-${timestamp}-${rand}`;
   }
 }
+
+export const stockPostingEngine = new StockPostingEngine();

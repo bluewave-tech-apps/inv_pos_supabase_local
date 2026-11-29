@@ -251,6 +251,15 @@ export const STANDARD_PERMISSIONS: CatalogPermission[] = [
     sensitivity: 'STANDARD',
   },
   {
+    key: 'inventory.stock.view_cost',
+    moduleKey: 'inventory',
+    resource: 'stock',
+    action: 'view_cost',
+    displayName: 'View Stock Valuation & Costs',
+    description: 'View unit costs and inventory valuation totals in balances and ledger movements',
+    sensitivity: 'ELEVATED',
+  },
+  {
     key: 'inventory.movements.view',
     moduleKey: 'inventory',
     resource: 'movements',
@@ -258,6 +267,15 @@ export const STANDARD_PERMISSIONS: CatalogPermission[] = [
     displayName: 'View Stock Ledger',
     description: 'View chronological audit log of inventory transactions',
     sensitivity: 'STANDARD',
+  },
+  {
+    key: 'inventory.movements.export',
+    moduleKey: 'inventory',
+    resource: 'movements',
+    action: 'export',
+    displayName: 'Export Stock Ledger Movements',
+    description: 'Export filtered perpetual inventory ledger entries to CSV',
+    sensitivity: 'ELEVATED',
   },
   {
     key: 'inventory.adjustments.view',

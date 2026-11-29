@@ -23,7 +23,41 @@ export type InventoryTransactionType =
   | 'TRANSFER_DISPATCH'
   | 'TRANSFER_RECEIPT'
   | 'INVENTORY_REVERSAL'
-  | 'STOCK_RECONCILIATION';
+  | 'STOCK_RECONCILIATION'
+  | 'STATUS_TRANSFER';
+
+export type MovementCategory =
+  | 'ALL'
+  | 'RECEIPTS'
+  | 'SALES_OUTBOUND'
+  | 'TRANSFERS'
+  | 'ADJUSTMENTS_COUNTS'
+  | 'REVERSALS';
+
+export type TransitViewFilter = 'ALL' | 'PHYSICAL_ONLY' | 'TRANSIT_ONLY';
+
+export interface MovementSourceDocumentDTO {
+  entityType:
+    | 'PURCHASE_RECEIPT'
+    | 'PURCHASE_RETURN'
+    | 'SALES_INVOICE'
+    | 'SALES_RETURN'
+    | 'SALES_FULFILLMENT'
+    | 'SHIPMENT'
+    | 'TRANSFER_DISPATCH'
+    | 'TRANSFER_RECEIPT'
+    | 'TRANSFER_EXCEPTION'
+    | 'STOCK_COUNT'
+    | 'STOCK_RECONCILIATION'
+    | 'INVENTORY_REVERSAL'
+    | 'MANUAL';
+  entityId?: string | null;
+  documentNumber: string;
+  subDocumentNumber?: string | null;
+  status?: string | null;
+  routePath?: string | null;
+  secondaryRoutePath?: string | null;
+}
 
 export type InventoryTransactionStatus =
   | 'DRAFT'
@@ -472,6 +506,9 @@ export interface InventoryLedgerFilter {
   batchId?: string;
   stockStatus?: StockStatus;
   direction?: TransactionDirection;
+  category?: MovementCategory;
+  transactionType?: InventoryTransactionType;
+  transitView?: TransitViewFilter;
   transactionId?: string;
   fromDate?: string;
   toDate?: string;
@@ -486,14 +523,19 @@ export interface InventoryLedgerEntryDTO {
   transactionId: string;
   transactionNumber: string;
   transactionType: string;
+  transactionStatus: InventoryTransactionStatus;
   transactionLineId: string;
   inventoryItemId: string;
   inventoryCode: string;
   itemName: string;
   sku: string;
+  stockUomCode?: string | null;
   warehouseId: string;
   warehouseName: string;
   warehouseCode: string;
+  isVirtualTransit: boolean;
+  destinationWarehouseId?: string | null;
+  destinationWarehouseName?: string | null;
   locationId?: string | null;
   locationCode?: string | null;
   batchId?: string | null;
@@ -506,8 +548,98 @@ export interface InventoryLedgerEntryDTO {
   quantityAfter: string;
   unitCost?: string | null;
   totalCost?: string | null;
+  referenceType?: string | null;
+  referenceId?: string | null;
+  notes?: string | null;
+  sourceDocument?: MovementSourceDocumentDTO | null;
+  isReversed?: boolean;
+  reversedTransactionId?: string | null;
+  canReverse?: boolean;
   transactionDate: string;
   createdAt: string;
+}
+
+export interface InventoryLedgerSummaryDTO {
+  totalMovements: number;
+  totalInboundQuantity: string;
+  totalOutboundQuantity: string;
+  netQuantityDelta: string;
+  transfersCount: number;
+  adjustmentsAndReversalsCount: number;
+  totalInboundValuation: string | null;
+  totalOutboundValuation: string | null;
+  activeInTransitUnits: string;
+  activeInTransitTransfersCount: number;
+  overdueInTransitCount: number;
+  inTransitSlaHours: number;
+}
+
+export interface InventoryLedgerEntryDetailDTO extends InventoryLedgerEntryDTO {
+  batchExpiryDate?: string | null;
+  locationName?: string | null;
+  lineNotes?: string | null;
+  serialNumbers: Array<{
+    id: string;
+    serialNumber: string;
+    status: string;
+  }>;
+  actors: {
+    createdBy?: string | null;
+    submittedBy?: string | null;
+    approvedBy?: string | null;
+    postedBy?: string | null;
+  };
+  postedAt?: string | null;
+  idempotencyKey?: string | null;
+  reversedTransaction?: {
+    id: string;
+    transactionNumber: string;
+    transactionType: string;
+  } | null;
+  reversedByTransaction?: {
+    id: string;
+    transactionNumber: string;
+    postedAt?: string | null;
+  } | null;
+  siblingEntries: Array<{
+    id: string;
+    warehouseId: string;
+    warehouseName: string;
+    warehouseCode: string;
+    isVirtualTransit: boolean;
+    direction: 'IN' | 'OUT';
+    stockStatus: string;
+    quantityIn: string;
+    quantityOut: string;
+    quantityBefore: string;
+    quantityAfter: string;
+    locationCode?: string | null;
+    batchNumber?: string | null;
+  }>;
+  transferContext?: {
+    transferId: string;
+    transferNumber: string;
+    transferStatus: string;
+    sourceWarehouseName: string;
+    destinationWarehouseName: string;
+    dispatchNumber?: string | null;
+    carrierName?: string | null;
+    driverName?: string | null;
+    vehicleNumber?: string | null;
+    trackingNumber?: string | null;
+    receiptNumber?: string | null;
+    exceptionId?: string | null;
+    exceptionNumber?: string | null;
+    exceptionCategory?: string | null;
+    exceptionStatus?: string | null;
+  } | null;
+  reversalBlockedReason?: string | null;
+}
+
+export interface LedgerCsvExportResponse {
+  filename: string;
+  csvContent: string;
+  rowCount: number;
 }
 
 export interface PaginatedLedgerResponse {

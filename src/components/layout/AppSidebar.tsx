@@ -407,7 +407,12 @@ export function AppSidebar({
           icon: Barcode,
           requiredPermission: "inventory.items.view",
         },
-        { to: "/inventory/movements", labelKey: "nav.movements", icon: Truck },
+        {
+          to: "/inventory/movements",
+          labelKey: "nav.movements",
+          icon: Truck,
+          requiredPermission: "inventory.movements.view",
+        },
         {
           to: "/inventory/count",
           labelKey: "nav.stockCount",

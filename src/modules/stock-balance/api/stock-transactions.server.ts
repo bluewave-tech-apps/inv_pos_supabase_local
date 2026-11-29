@@ -12,6 +12,7 @@ import {
 } from '@/modules/warehouse/utils/warehouse-filters';
 import { getTenantContext } from '@/modules/products/api/tenant-context.server';
 import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server';
+import { logSecurityEvent } from '@/modules/rbac/services/audit.server';
 import { StockBalancesService } from '../services/stock-balances.service';
 import { StockPostingEngine } from '../services/stock-posting-engine.service';
 import {
@@ -20,6 +21,7 @@ import {
   OpeningStockFormSchema,
   TransferDispatchFormSchema,
   TransferReceiptFormSchema,
+  ManualStockAdjustmentFormSchema,
 } from '../schemas/stock-posting.schema';
 
 const postingEngine = new StockPostingEngine();
@@ -133,18 +135,148 @@ export const postTransferReceiptServerFn = createServerFn({ method: 'POST' })
   });
 
 /**
- * US7 / T051: Reverse Posted Stock Transaction
+ * US7 / T051: Reverse Posted Stock Transaction (strict RBAC + warehouse ABAC + FR-029 transfer guard)
  */
 export const reverseStockTransactionServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => ReverseTransactionRequestSchema.parse(data))
   .handler(async ({ data }) => {
-    await authorizeOperation({
-      requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+    const ctx = await getTenantContext();
+
+    const targetTx = await prisma.inventoryTransaction.findFirst({
+      where: {
+        id: BigInt(data.transactionId),
+        companyId: ctx.companyId,
+      },
+      select: {
+        id: true,
+        warehouseId: true,
+        transactionNumber: true,
+        transactionType: true,
+      },
     });
 
+    if (!targetTx) {
+      throw new Error(`Transaction #${data.transactionId} not found.`);
+    }
+
+    await authorizeOperation({
+      requiredPermission: 'inventory.adjustments.approve',
+      warehouseId: targetTx.warehouseId.toString(),
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
+    });
+
+    const result = await postingEngine.reverseTransaction(data, ctx.employeeId?.toString());
+
+    await logSecurityEvent({
+      actorAuthId: ctx.userId,
+      actorEmployeeId: ctx.employeeId,
+      eventType: 'DOCUMENT_APPROVED',
+      targetEntityType: 'DOCUMENT',
+      targetEntityId: result.transactionId,
+      newValues: {
+        action: 'INVENTORY_TRANSACTION_REVERSED',
+        originalTransactionId: targetTx.id.toString(),
+        originalTransactionNumber: targetTx.transactionNumber,
+        reversalTransactionNumber: result.transactionNumber,
+      },
+      reason: data.reversalReason,
+    });
+
+    return result;
+  });
+
+/**
+ * Post Manual Stock Adjustment directly from Stock Ledger & Movements Workbench
+ */
+export const postManualStockAdjustmentServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => ManualStockAdjustmentFormSchema.parse(data))
+  .handler(async ({ data }) => {
     const ctx = await getTenantContext();
-    return await postingEngine.reverseTransaction(data, ctx.employeeId?.toString());
+    const empIdStr = ctx.employeeId?.toString();
+
+    const createAuth = await authorizeOperation({
+      requiredPermission: 'inventory.adjustments.create',
+      warehouseId: data.warehouseId,
+      employeeId: empIdStr,
+      throwOnDenied: false,
+    });
+    if (!createAuth.allowed) {
+      await authorizeOperation({
+        requiredPermission: 'inventory.adjustments.approve',
+        warehouseId: data.warehouseId,
+        employeeId: empIdStr,
+        throwOnDenied: true,
+      });
+    }
+
+    // Reject Virtual Transit Warehouse
+    const warehouseIdBigInt = BigInt(data.warehouseId);
+    const transitWh = await prisma.warehouse.findFirst({
+      where: {
+        id: warehouseIdBigInt,
+        OR: [
+          { warehouseCode: 'WH-TRANSIT-VIRTUAL' },
+          { transitWarehouseSettings: { some: {} } },
+        ],
+      },
+      select: { warehouseCode: true },
+    });
+    if (transitWh) {
+      throw new Error(
+        `FORBIDDEN: Manual stock adjustments cannot target the Virtual Transit Warehouse (${transitWh.warehouseCode}).`
+      );
+    }
+
+    const idempotencyKey =
+      data.idempotencyKey ||
+      `idemp-adj-${ctx.companyId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+    const result = await postingEngine.postTransaction(
+      {
+        companyId: ctx.companyId.toString(),
+        warehouseId: data.warehouseId,
+        transactionType: 'STOCK_ADJUSTMENT',
+        referenceType: data.reasonCode,
+        notes: `[${data.reasonCode}] ${data.notes.trim()}`,
+        idempotencyKey,
+        lines: [
+          {
+            inventoryItemId: data.inventoryItemId,
+            warehouseId: data.warehouseId,
+            locationId: data.locationId ?? null,
+            batchId: data.batchId ?? null,
+            stockStatus: data.stockStatus,
+            quantity: data.quantity,
+            direction: data.direction,
+            unitCost: data.unitCost ?? null,
+            notes: data.notes.trim(),
+          },
+        ],
+      },
+      empIdStr
+    );
+
+    await logSecurityEvent({
+      actorAuthId: ctx.userId,
+      actorEmployeeId: ctx.employeeId,
+      eventType: 'DOCUMENT_APPROVED',
+      targetEntityType: 'DOCUMENT',
+      targetEntityId: result.transactionId,
+      newValues: {
+        action: 'MANUAL_STOCK_ADJUSTMENT_POSTED',
+        transactionNumber: result.transactionNumber,
+        warehouseId: data.warehouseId,
+        inventoryItemId: data.inventoryItemId,
+        direction: data.direction,
+        quantity: data.quantity,
+        stockStatus: data.stockStatus,
+        reasonCode: data.reasonCode,
+      },
+      reason: data.notes.trim(),
+    });
+
+    return result;
   });
 
 /**
