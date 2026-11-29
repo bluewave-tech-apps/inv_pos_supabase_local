@@ -1,10 +1,11 @@
 /**
  * Production Node.js HTTP Server for TanStack Start + Workbox PWA
  *
- * Serves static client/PWA assets from `dist/client` with proper caching,
- * compression, ETag, and security headers, and bridges SSR/API/serverFn
- * requests to `dist/server/server.js`. Designed to run behind Coolify's
- * Traefik/Caddy reverse proxy (or standalone Caddy).
+ * Serves static client/PWA assets from `dist/client` via an in-memory startup index
+ * with pre-compressed `.br`/`.gz` zero-CPU delivery, caching, ETag, and pre-computed
+ * security headers, handles `/api/health` liveness directly, and bridges SSR/API/serverFn
+ * requests to `dist/server/server.js`. Designed to run behind Coolify's Traefik/Caddy
+ * reverse proxy (or standalone Caddy).
  */
 import http from 'node:http'
 import fs from 'node:fs'
@@ -17,6 +18,7 @@ import zlib from 'node:zlib'
 const HOST = process.env.HOST || '0.0.0.0'
 const PORT = Number(process.env.PORT) || 3000
 const SHUTDOWN_TIMEOUT_MS = Number(process.env.SHUTDOWN_TIMEOUT_MS) || 15000
+const REQUEST_TIMEOUT_MS = Number(process.env.REQUEST_TIMEOUT_MS) || 60000
 
 const rootDir = process.cwd()
 const distClientDir = path.resolve(rootDir, 'dist', 'client')
@@ -112,6 +114,76 @@ function buildDynamicCsp() {
   ].join('; ')
 }
 
+const STATIC_CSP = buildDynamicCsp()
+
+function buildStaticAssetIndex(baseDir) {
+  const index = new Map()
+  if (!fs.existsSync(baseDir)) {
+    return index
+  }
+
+  function walk(currentDir, urlPrefix) {
+    const entries = fs.readdirSync(currentDir, { withFileTypes: true })
+    for (const entry of entries) {
+      const fullPath = path.join(currentDir, entry.name)
+      if (entry.isDirectory()) {
+        walk(fullPath, `${urlPrefix}/${entry.name}`)
+        continue
+      }
+      if (!entry.isFile()) continue
+      if (entry.name.endsWith('.br') || entry.name.endsWith('.gz')) continue
+
+      const stat = fs.statSync(fullPath)
+      const ext = path.extname(entry.name).toLowerCase()
+      const baseTag = `${stat.size.toString(16)}-${Math.trunc(stat.mtimeMs).toString(16)}`
+      const pathname = `${urlPrefix}/${entry.name}`
+
+      const brPath = `${fullPath}.br`
+      let br = null
+      if (fs.existsSync(brPath)) {
+        const brStat = fs.statSync(brPath)
+        if (brStat.isFile()) {
+          br = {
+            filePath: brPath,
+            size: brStat.size,
+            etag: `W/"${baseTag}-br"`,
+          }
+        }
+      }
+
+      const gzPath = `${fullPath}.gz`
+      let gz = null
+      if (fs.existsSync(gzPath)) {
+        const gzStat = fs.statSync(gzPath)
+        if (gzStat.isFile()) {
+          gz = {
+            filePath: gzPath,
+            size: gzStat.size,
+            etag: `W/"${baseTag}-gz"`,
+          }
+        }
+      }
+
+      index.set(pathname, {
+        filePath: fullPath,
+        size: stat.size,
+        mtimeMs: stat.mtimeMs,
+        mtimeUtc: stat.mtime.toUTCString(),
+        ext,
+        contentType: MIME_TYPES[ext] || 'application/octet-stream',
+        etag: `W/"${baseTag}"`,
+        br,
+        gz,
+      })
+    }
+  }
+
+  walk(baseDir, '')
+  return index
+}
+
+const staticAssets = buildStaticAssetIndex(distClientDir)
+
 function getForwardedHeader(req, name) {
   const raw = req.headers[name]
   if (!raw) return ''
@@ -127,7 +199,7 @@ function setStaticSecurityAndCacheHeaders(res, pathname, isHttps) {
     'Permissions-Policy',
     'camera=(self), microphone=(), geolocation=(), browsing-topics=()',
   )
-  res.setHeader('Content-Security-Policy', buildDynamicCsp())
+  res.setHeader('Content-Security-Policy', STATIC_CSP)
 
   if (isHttps || process.env.NODE_ENV === 'production') {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
@@ -155,56 +227,69 @@ function resolveStaticAsset(pathname) {
   } catch {
     return null
   }
-  const relative = decoded.replace(/^\/+/, '')
-  if (!relative) return null
-  const candidate = path.resolve(distClientDir, relative)
-  if (!candidate.startsWith(distClientDir + path.sep)) {
-    return null
-  }
-  try {
-    const stat = fs.statSync(candidate)
-    if (!stat.isFile()) return null
-    return { filePath: candidate, stat }
-  } catch {
-    return null
-  }
+  return staticAssets.get(decoded) ?? null
+}
+
+function matchesIfNoneMatch(headerValue, etag) {
+  if (!headerValue) return false
+  if (headerValue.trim() === '*') return true
+  return headerValue
+    .split(',')
+    .some((candidate) => candidate.trim() === etag)
 }
 
 async function serveStaticFile(req, res, pathname, asset, isHttps) {
-  const { filePath, stat } = asset
-  const ext = path.extname(filePath).toLowerCase()
-  const contentType = MIME_TYPES[ext] || 'application/octet-stream'
-  const etag = `W/"${stat.size.toString(16)}-${Math.trunc(stat.mtimeMs).toString(16)}"`
+  const acceptEncoding = String(req.headers['accept-encoding'] || '')
+  const wantsBr = /\bbr\b/i.test(acceptEncoding)
+  const wantsGzip = /\bgzip\b/i.test(acceptEncoding)
+
+  let precompressed = null
+  let encoding = null
+  let dynamicCompression = false
+
+  if (wantsBr && asset.br) {
+    precompressed = asset.br
+    encoding = 'br'
+  } else if (wantsGzip && asset.gz) {
+    precompressed = asset.gz
+    encoding = 'gzip'
+  } else if (
+    asset.size >= 1024 &&
+    COMPRESSIBLE_EXTENSIONS.has(asset.ext) &&
+    req.method === 'GET'
+  ) {
+    if (wantsBr) {
+      encoding = 'br'
+      dynamicCompression = true
+    } else if (wantsGzip) {
+      encoding = 'gzip'
+      dynamicCompression = true
+    }
+  }
+
+  const activeFilePath = precompressed ? precompressed.filePath : asset.filePath
+  const activeSize = precompressed ? precompressed.size : asset.size
+  const activeEtag = precompressed ? precompressed.etag : asset.etag
 
   setStaticSecurityAndCacheHeaders(res, pathname, isHttps)
-  res.setHeader('Content-Type', contentType)
-  res.setHeader('ETag', etag)
-  res.setHeader('Last-Modified', stat.mtime.toUTCString())
+  res.setHeader('Content-Type', asset.contentType)
+  res.setHeader('ETag', activeEtag)
+  res.setHeader('Last-Modified', asset.mtimeUtc)
+  if (COMPRESSIBLE_EXTENSIONS.has(asset.ext)) {
+    res.setHeader('Vary', 'Accept-Encoding')
+  }
 
-  if (req.headers['if-none-match'] === etag) {
+  if (matchesIfNoneMatch(req.headers['if-none-match'], activeEtag)) {
     res.statusCode = 304
     res.end()
     return
   }
 
-  const acceptEncoding = String(req.headers['accept-encoding'] || '')
-  const canCompress =
-    stat.size >= 1024 && COMPRESSIBLE_EXTENSIONS.has(ext) && req.method === 'GET'
-
-  let encoding = null
-  if (canCompress) {
-    if (/\bbr\b/i.test(acceptEncoding)) {
-      encoding = 'br'
-    } else if (/\bgzip\b/i.test(acceptEncoding)) {
-      encoding = 'gzip'
-    }
-  }
-
   if (encoding) {
     res.setHeader('Content-Encoding', encoding)
-    res.setHeader('Vary', 'Accept-Encoding')
-  } else {
-    res.setHeader('Content-Length', stat.size)
+  }
+  if (!dynamicCompression) {
+    res.setHeader('Content-Length', activeSize)
   }
 
   res.statusCode = 200
@@ -213,11 +298,19 @@ async function serveStaticFile(req, res, pathname, asset, isHttps) {
     return
   }
 
-  const readStream = fs.createReadStream(filePath)
-  if (encoding === 'br') {
-    await pipeline(readStream, zlib.createBrotliCompress(), res)
-  } else if (encoding === 'gzip') {
-    await pipeline(readStream, zlib.createGzip(), res)
+  const readStream = fs.createReadStream(activeFilePath)
+  if (dynamicCompression && encoding === 'br') {
+    await pipeline(
+      readStream,
+      zlib.createBrotliCompress({
+        params: {
+          [zlib.constants.BROTLI_PARAM_QUALITY]: 4,
+        },
+      }),
+      res,
+    )
+  } else if (dynamicCompression && encoding === 'gzip') {
+    await pipeline(readStream, zlib.createGzip({ level: 6 }), res)
   } else {
     await pipeline(readStream, res)
   }
@@ -238,6 +331,43 @@ function toWebHeaders(nodeHeaders) {
   return headers
 }
 
+let isShuttingDown = false
+
+function handleHealthProbe(req, res) {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8')
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
+
+  if (isShuttingDown) {
+    res.statusCode = 503
+    if (req.method === 'HEAD') {
+      res.end()
+      return
+    }
+    res.end(
+      JSON.stringify({
+        status: 'shutting_down',
+        timestamp: new Date().toISOString(),
+        service: 'inv-pos-supabase-local',
+      }),
+    )
+    return
+  }
+
+  res.statusCode = 200
+  if (req.method === 'HEAD') {
+    res.end()
+    return
+  }
+  res.end(
+    JSON.stringify({
+      status: 'ok',
+      uptimeSeconds: Math.floor(process.uptime()),
+      timestamp: new Date().toISOString(),
+      service: 'inv-pos-supabase-local',
+    }),
+  )
+}
+
 async function handleRequest(req, res) {
   const proto = getForwardedHeader(req, 'x-forwarded-proto') || 'http'
   const host =
@@ -246,6 +376,11 @@ async function handleRequest(req, res) {
     `localhost:${PORT}`
   const isHttps = proto.toLowerCase() === 'https'
   const requestUrl = new URL(req.url || '/', `${proto}://${host}`)
+
+  if ((req.method === 'GET' || req.method === 'HEAD') && requestUrl.pathname === '/api/health') {
+    handleHealthProbe(req, res)
+    return
+  }
 
   if (req.method === 'GET' || req.method === 'HEAD') {
     const asset = resolveStaticAsset(requestUrl.pathname)
@@ -301,8 +436,6 @@ async function handleRequest(req, res) {
   await pipeline(Readable.fromWeb(webResponse.body), res)
 }
 
-let isShuttingDown = false
-
 const server = http.createServer((req, res) => {
   if (isShuttingDown) {
     res.setHeader('Connection', 'close')
@@ -326,10 +459,31 @@ const server = http.createServer((req, res) => {
 
 server.keepAliveTimeout = 65_000
 server.headersTimeout = 66_000
+server.requestTimeout = REQUEST_TIMEOUT_MS
 
 server.listen(PORT, HOST, () => {
-  console.log(`[prod-server] Listening on http://${HOST}:${PORT} (NODE_ENV=${process.env.NODE_ENV || 'production'})`)
+  console.log(
+    `[prod-server] Listening on http://${HOST}:${PORT} (NODE_ENV=${process.env.NODE_ENV || 'production'}, assets=${staticAssets.size})`,
+  )
 })
+
+async function closeDbPoolsIfActive() {
+  const g = globalThis
+  try {
+    if (g.prisma && typeof g.prisma.$disconnect === 'function') {
+      await g.prisma.$disconnect()
+    }
+  } catch (err) {
+    console.warn('[prod-server] Failed to disconnect Prisma during shutdown:', err)
+  }
+  try {
+    if (g.pgPool && typeof g.pgPool.end === 'function') {
+      await g.pgPool.end()
+    }
+  } catch (err) {
+    console.warn('[prod-server] Failed to end pgPool during shutdown:', err)
+  }
+}
 
 function gracefulShutdown(signal) {
   if (isShuttingDown) return
@@ -346,7 +500,8 @@ function gracefulShutdown(signal) {
     server.closeIdleConnections()
   }
 
-  server.close((err) => {
+  server.close(async (err) => {
+    await closeDbPoolsIfActive()
     clearTimeout(forceTimer)
     if (err) {
       console.error('[prod-server] Error closing HTTP server:', err)

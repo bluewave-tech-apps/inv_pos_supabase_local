@@ -1,9 +1,9 @@
 # Production Docker Compose Stack (Coolify / External Reverse Proxy)
 # - Connects to an external Supabase & PostgreSQL instance (Coolify Supabase service or Supabase Cloud).
 # - No bundled Caddy/Nginx or host 80/443 bindings, and no container_name, so Coolify's built-in
-#   Traefik/Caddy proxy handles TLS termination, routes public traffic to app:3000, and supports
+#   Traefik/Caddy proxy handles TLS termination, routes public traffic to app:4000, and supports
 #   zero-downtime rolling updates.
-# - Coolify setup: set Docker Compose Location to `/docker-compose.prod.yml` and route domain to port 3000.
+# - Coolify setup (Compose): set Docker Compose Location to `/docker-compose.prod.yml` and route domain to port 4000.
 # - Local / VPS CLI usage: docker compose --env-file .env.production -f docker-compose.prod.yml up --build -d
 
 services:
@@ -14,20 +14,25 @@ services:
       args:
         VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
         VITE_SUPABASE_KEY: ${VITE_SUPABASE_KEY:-}
+        NODE_MAX_OLD_SPACE_SIZE: ${NODE_MAX_OLD_SPACE_SIZE:-3072}
     restart: unless-stopped
     stop_grace_period: 20s
+    cap_drop:
+      - ALL
     security_opt:
       - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
     expose:
-      - "3000"
-    env_file:
-      - path: .env.production
-        required: false
+      - "4000"
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
-      PORT: ${PORT:-3000}
+      PORT: ${PORT:-4000}
       SHUTDOWN_TIMEOUT_MS: ${SHUTDOWN_TIMEOUT_MS:-15000}
+      REQUEST_TIMEOUT_MS: ${REQUEST_TIMEOUT_MS:-60000}
+      NODE_OPTIONS: "--max-old-space-size=${NODE_MAX_OLD_SPACE_SIZE:-768}"
       APP_URL: ${APP_URL:-}
       DATABASE_URL: ${DATABASE_URL:-}
       DIRECT_URL: ${DIRECT_URL:-}
@@ -48,17 +53,25 @@ services:
       FLEETBASE_HOST: ${FLEETBASE_HOST:-}
       FLEETBASE_KEY: ${FLEETBASE_KEY:-}
       FLEETBASE_WEBHOOK_SECRET: ${FLEETBASE_WEBHOOK_SECRET:-}
+    deploy:
+      resources:
+        limits:
+          memory: ${APP_MEMORY_LIMIT:-1G}
+          cpus: "${APP_CPU_LIMIT:-2.0}"
+        reservations:
+          memory: ${APP_MEMORY_RESERVATION:-256M}
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:$${PORT:-3000}/api/health >/dev/null 2>&1 || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS --max-time 3 http://127.0.0.1:$${PORT:-4000}/api/health >/dev/null || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 3
-      start_period: 30s
+      start_period: 20s
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
+        compress: "true"
 
 # Optional: Uncomment if self-hosted Supabase runs on the same Coolify server
 # and you want container-to-container connectivity over Coolify's shared network.

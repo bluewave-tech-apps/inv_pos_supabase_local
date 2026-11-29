@@ -28,7 +28,7 @@ async function main() {
       bundle: true,
       platform: 'node',
       format: 'esm',
-      target: ['node22'],
+      target: ['node24'],
       sourcemap: false,
       external: [
         'pg',
