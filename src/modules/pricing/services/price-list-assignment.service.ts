@@ -19,6 +19,13 @@ import type {
   CheckAssignmentConflictResult,
 } from '../schemas/assignment.schema'
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function isValidUuid(value: string | null | undefined): value is string {
+  return typeof value === 'string' && UUID_REGEX.test(value.trim())
+}
+
 export interface ListAssignmentsFilter {
   companyId: string | bigint
   priceListId?: string | bigint
@@ -55,9 +62,27 @@ export class PriceListAssignmentService {
       }
 
       // 2. Validate COMPANY scope has null target, others have non-null target
-      const resolvedSalesChannelId =
-        input.salesChannelId ??
-        (input.scopeType === 'SALES_CHANNEL' ? (input.targetId ?? null) : null)
+      let resolvedSalesChannelId: string | null = isValidUuid(input.salesChannelId)
+        ? input.salesChannelId.trim()
+        : null
+      if (!resolvedSalesChannelId && input.scopeType === 'SALES_CHANNEL' && input.targetId) {
+        const trimmedTarget = input.targetId.trim()
+        if (isValidUuid(trimmedTarget)) {
+          resolvedSalesChannelId = trimmedTarget
+        } else {
+          const matchedChannel = await tx.salesChannel?.findFirst?.({
+            where: {
+              companyId: companyIdBigInt,
+              code: trimmedTarget,
+              status: 'ACTIVE',
+            },
+            select: { id: true },
+          })
+          if (matchedChannel?.id && isValidUuid(matchedChannel.id)) {
+            resolvedSalesChannelId = matchedChannel.id
+          }
+        }
+      }
       const resolvedTargetId =
         input.targetId ??
         (input.scopeType === 'SALES_CHANNEL' ? resolvedSalesChannelId : null)
@@ -351,12 +376,30 @@ export class PriceListAssignmentService {
       scopeConditions.push({ scopeType: 'BRANCH', targetId: context.branchId })
     }
 
-    // 7. Sales Channel (supports both legacy targetId and dedicated salesChannelId column)
-    if (context.salesChannelId) {
-      scopeConditions.push(
-        { scopeType: 'SALES_CHANNEL', targetId: context.salesChannelId },
-        { salesChannelId: context.salesChannelId }
-      )
+    // 7. Sales Channel (supports both legacy targetId and dedicated @db.Uuid salesChannelId column)
+    if (context.salesChannelId && context.salesChannelId.trim()) {
+      const rawChannel = context.salesChannelId.trim()
+      scopeConditions.push({ scopeType: 'SALES_CHANNEL', targetId: rawChannel })
+
+      if (isValidUuid(rawChannel)) {
+        scopeConditions.push({ salesChannelId: rawChannel })
+      } else {
+        // Resolve channel code (e.g. "POS") to its SalesChannel UUID before querying @db.Uuid column
+        const matchedChannel = await prisma.salesChannel?.findFirst?.({
+          where: {
+            companyId: companyIdBigInt,
+            code: rawChannel,
+            status: 'ACTIVE',
+          },
+          select: { id: true },
+        })
+        if (matchedChannel?.id && isValidUuid(matchedChannel.id)) {
+          scopeConditions.push(
+            { scopeType: 'SALES_CHANNEL', targetId: matchedChannel.id },
+            { salesChannelId: matchedChannel.id }
+          )
+        }
+      }
     }
 
     const records = await p.priceListAssignment.findMany({

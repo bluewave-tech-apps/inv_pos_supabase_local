@@ -9,7 +9,6 @@ import {
   Trash2,
   UserCheck,
   UserPlus,
-  Percent,
   CreditCard,
   Tag,
   PauseCircle,
@@ -18,10 +17,12 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { NumberStepperInput } from '@/components/ui/number-stepper-input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
+import { cn } from '@/lib/utils';
 import { PermissionGate } from '@/modules/rbac/components/PermissionGate';
 import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
 import { usePOSCartStore, type POSCartItem } from '../stores/pos-cart.store';
@@ -51,6 +52,8 @@ interface POSCartProps {
   requireReasonOnDiscount?: boolean;
   stockCheckMode?: 'STRICT' | 'WARN';
   roundingIncrement?: number;
+  isDrawer?: boolean;
+  className?: string;
 }
 
 export function POSCart({
@@ -66,6 +69,8 @@ export function POSCart({
   requireReasonOnDiscount = true,
   stockCheckMode = 'STRICT',
   roundingIncrement = 0,
+  isDrawer = false,
+  className,
 }: POSCartProps) {
   const {
     items,
@@ -230,13 +235,22 @@ export function POSCart({
       : grandTotalNum;
 
   return (
-    <Card className="h-full flex flex-col">
+    <Card
+      className={cn(
+        'flex flex-col',
+        isDrawer
+          ? 'h-full border-0 rounded-none shadow-none'
+          : 'lg:max-h-[calc(100vh-7.5rem)]',
+        className,
+      )}
+    >
       <CustomerChangeConfirmationModal />
       <CustomerSelectorDrawer open={customerDrawerOpen} onOpenChange={setCustomerDrawerOpen} />
       <PosPriceOverrideDialog
         item={overrideItem}
         open={overrideDialogOpen}
         onOpenChange={setOverrideDialogOpen}
+        currencySymbol={currencySymbol}
       />
       <PosHeldOrdersModal
         open={heldModalOpen}
@@ -245,7 +259,7 @@ export function POSCart({
         currencySymbol={currencySymbol}
       />
 
-      <CardHeader className="pb-3 border-b space-y-2.5">
+      <CardHeader className="pb-3 border-b space-y-2.5 shrink-0">
         {/* Order Top Panel: Cart Title + Hold / Held Orders + Clear */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-base flex items-center gap-2">
@@ -374,7 +388,12 @@ export function POSCart({
         </div>
       </CardHeader>
 
-      <CardContent className="flex-1 overflow-y-auto p-3 space-y-2 max-h-[420px]">
+      <CardContent
+        className={cn(
+          'flex-1 overflow-y-auto p-3 space-y-2',
+          isDrawer ? 'min-h-0' : 'min-h-[180px]',
+        )}
+      >
         {items.length === 0 ? (
           <div className="py-12 text-center text-muted-foreground text-sm">
             Scan a barcode/QR code or click a product variant to add items to the cart.
@@ -387,6 +406,7 @@ export function POSCart({
             const qtyNum = Number(item.quantity);
             const availNum = Number(item.availableStock);
             const isOverStock = qtyNum > availNum;
+            const lineGross = Math.max(0, qtyNum * Number(item.unitPrice || 0));
 
             return (
               <div
@@ -499,38 +519,44 @@ export function POSCart({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <div>
-                    <label className="text-[10px] text-muted-foreground block">Qty</label>
-                    <Input
-                      type="number"
-                      min="0.0001"
-                      max={stockCheckMode === 'STRICT' ? Math.max(1, availNum) : undefined}
-                      step="1"
-                      value={Number(item.quantity)}
-                      onChange={(e) => {
-                        const nextVal = Number(e.target.value);
-                        if (stockCheckMode === 'STRICT' && nextVal > availNum && availNum > 0) {
-                          updateItemQuantity(item.inventoryItemId, String(availNum));
-                        } else {
-                          updateItemQuantity(item.inventoryItemId, e.target.value);
-                        }
-                      }}
-                      className="h-7 text-xs"
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2 pt-1.5 border-t border-border/50">
+                  <div className="space-y-1">
+                    <Label
+                      htmlFor={`cart-qty-${item.inventoryItemId}`}
+                      className="text-[10px] font-medium text-muted-foreground block"
+                    >
+                      Qty ({item.unitSymbol})
+                    </Label>
+                    <NumberStepperInput
+                      id={`cart-qty-${item.inventoryItemId}`}
+                      size="sm"
+                      min={1}
+                      max={stockCheckMode === 'STRICT' && availNum > 0 ? availNum : undefined}
+                      step={1}
+                      value={item.quantity}
+                      ariaLabel={`Quantity for ${item.name}`}
+                      onChange={(val) => updateItemQuantity(item.inventoryItemId, val)}
                     />
                   </div>
-                  <div>
-                    <label className="text-[10px] text-muted-foreground flex items-center gap-1">
-                      <Percent className="w-2.5 h-2.5" /> Discount ({currencySymbol})
-                    </label>
-                    <Input
-                      type="number"
-                      min="0"
-                      step="0.5"
+                  <div className="space-y-1">
+                    <Label
+                      htmlFor={`cart-disc-${item.inventoryItemId}`}
+                      className="text-[10px] font-medium text-muted-foreground flex items-center gap-1"
+                    >
+                      <Tag className="w-2.5 h-2.5" />
+                      <span>Discount ({currencySymbol.trim()})</span>
+                    </Label>
+                    <NumberStepperInput
+                      id={`cart-disc-${item.inventoryItemId}`}
+                      size="sm"
+                      min={0}
+                      max={lineGross}
+                      step={0.5}
+                      precision={2}
                       disabled={!canApplyLineDiscount}
-                      value={Number(item.discountAmount)}
-                      onChange={(e) => updateItemDiscount(item.inventoryItemId, e.target.value)}
-                      className="h-7 text-xs"
+                      value={item.discountAmount}
+                      ariaLabel={`Discount for ${item.name}`}
+                      onChange={(val) => updateItemDiscount(item.inventoryItemId, val)}
                     />
                   </div>
                 </div>
@@ -541,11 +567,12 @@ export function POSCart({
       </CardContent>
 
       {/* Totals & Checkout CTA */}
-      <div className="p-4 border-t bg-muted/20 space-y-3">
+      <div className="p-3 sm:p-4 border-t bg-muted/20 space-y-3 shrink-0">
         <PosPromotionPanel
           allowDiscounts={allowDiscounts}
           maxCashierDiscountPercent={maxCashierDiscountPercent}
           requireReasonOnDiscount={requireReasonOnDiscount}
+          currencySymbol={currencySymbol}
         />
 
         <div className="space-y-1 text-xs">

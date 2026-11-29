@@ -1,14 +1,13 @@
 import React from 'react';
-import { Trash2, Minus, Plus, Percent, DollarSign, Warehouse } from 'lucide-react';
+import { Trash2, Percent, DollarSign, Warehouse } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { NumberStepperInput } from '@/components/ui/number-stepper-input';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from '@/components/ui/select';
 import { usePOSCartStore, type POSCartItem } from '../stores/pos-cart.store';
 
@@ -34,7 +33,11 @@ export function CartLineEditor({
   onRequestOverride,
 }: CartLineEditorProps) {
   const { updateItemQuantity, updateItemWarehouse, removeItem } = usePOSCartStore();
-  const qtyNum = Number(item.quantity);
+  const activeWarehouseId = item.warehouseId || defaultWarehouseId;
+  const activeWarehouse = warehouses.find((w) => w.warehouseId === activeWarehouseId);
+  const warehouseLabel = activeWarehouse
+    ? `${activeWarehouse.warehouseCode ? `${activeWarehouse.warehouseCode} - ` : ''}${activeWarehouse.warehouseName}`
+    : 'Select warehouse';
 
   return (
     <div className="rounded-lg border bg-card p-3 space-y-2.5">
@@ -63,51 +66,28 @@ export function CartLineEditor({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t">
-        <div className="flex items-center gap-1">
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="h-7 w-7"
-            onClick={() =>
-              qtyNum > 1
-                ? updateItemQuantity(item.inventoryItemId, (qtyNum - 1).toFixed(4))
-                : removeItem(item.inventoryItemId)
-            }
-          >
-            <Minus className="h-3 w-3" />
-          </Button>
-          <Input
-            type="number"
-            min="0.0001"
-            step="1"
-            value={Number(item.quantity)}
-            onChange={(e) => {
-              const val = Number(e.target.value);
-              if (val > 0) updateItemQuantity(item.inventoryItemId, val.toFixed(4));
-            }}
-            className="h-7 w-16 text-center text-xs tabular-nums"
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t">
+        <div className="w-32">
+          <NumberStepperInput
+            size="sm"
+            min={1}
+            step={1}
+            value={item.quantity}
+            ariaLabel={`Quantity for ${item.name}`}
+            onChange={(val) => updateItemQuantity(item.inventoryItemId, val)}
           />
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="h-7 w-7"
-            onClick={() => updateItemQuantity(item.inventoryItemId, (qtyNum + 1).toFixed(4))}
-          >
-            <Plus className="h-3 w-3" />
-          </Button>
         </div>
 
         {warehouses.length > 0 && (
           <Select
-            value={item.warehouseId || defaultWarehouseId}
+            value={activeWarehouseId}
             onValueChange={(val) => updateItemWarehouse(item.inventoryItemId, val)}
           >
-            <SelectTrigger className="h-7 w-[150px] text-xs">
-              <Warehouse className="h-3 w-3 mr-1 shrink-0" />
-              <SelectValue />
+            <SelectTrigger className="h-8 w-full sm:w-[170px] text-xs">
+              <span className="flex items-center gap-1 truncate">
+                <Warehouse className="h-3 w-3 shrink-0" />
+                <span className="truncate">{warehouseLabel}</span>
+              </span>
             </SelectTrigger>
             <SelectContent>
               {warehouses.map((w) => (

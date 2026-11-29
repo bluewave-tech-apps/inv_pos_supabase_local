@@ -268,15 +268,15 @@ export function POSProductGrid({
       />
 
       {/* Search & Barcode/QR Reader Bar */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[240px]">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
+        <div className="relative flex-1 min-w-0 sm:min-w-[240px]">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={searchInput}
             onChange={handleSearch}
             onKeyDown={handleBarcodeEnter}
             placeholder="Scan barcode / QR or search by SKU, code, variant, or product name..."
-            className="pl-9 pr-20"
+            className="pl-9 pr-20 h-9"
           />
           <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
             {isScanningEnter && <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />}
@@ -300,33 +300,35 @@ export function POSProductGrid({
           </div>
         </div>
 
-        <PermissionGate anyOf={['pos.product.lookup', 'pos.sale.create']}>
+        <div className="flex items-center gap-2">
+          <PermissionGate anyOf={['pos.product.lookup', 'pos.sale.create']}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setPreviewItem(products[0] ?? null);
+                setScannerMode('read');
+                setScannerOpen(true);
+              }}
+              className="h-9 text-xs gap-1.5 flex-1 sm:flex-none"
+            >
+              <QrCode className="w-3.5 h-3.5 text-primary" />
+              <span>Scan / Show QR</span>
+            </Button>
+          </PermissionGate>
+
           <Button
             type="button"
-            variant="outline"
+            variant={effectiveInStockOnly ? 'default' : 'outline'}
             size="sm"
-            onClick={() => {
-              setPreviewItem(products[0] ?? null);
-              setScannerMode('read');
-              setScannerOpen(true);
-            }}
-            className="h-9 text-xs gap-1.5"
+            onClick={toggleInStockOnly}
+            className="h-9 text-xs gap-1.5 flex-1 sm:flex-none"
           >
-            <QrCode className="w-3.5 h-3.5 text-primary" />
-            Scan / Show QR
+            <Filter className="w-3.5 h-3.5" />
+            <span>{effectiveInStockOnly ? 'In-Stock Only' : 'All Variants'}</span>
           </Button>
-        </PermissionGate>
-
-        <Button
-          type="button"
-          variant={effectiveInStockOnly ? 'default' : 'outline'}
-          size="sm"
-          onClick={toggleInStockOnly}
-          className="h-9 text-xs gap-1.5"
-        >
-          <Filter className="w-3.5 h-3.5" />
-          {effectiveInStockOnly ? 'In-Stock Only' : 'All Variants'}
-        </Button>
+        </div>
       </div>
 
       {scanNotice && (
@@ -360,7 +362,7 @@ export function POSProductGrid({
       )}
 
       {isLoading ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
           {Array.from({ length: 8 }).map((_, idx) => (
             <Card key={idx} className="animate-pulse h-40 bg-muted/30" />
           ))}
@@ -375,7 +377,7 @@ export function POSProductGrid({
           </p>
         </Card>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
           {displayedProducts.map((product) => {
             const avail = Number(product.quantityAvailable);
             const onHand = Number(product.quantityOnHand);

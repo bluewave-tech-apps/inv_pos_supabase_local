@@ -7,7 +7,6 @@ import React, { useEffect, useState } from 'react';
 import Decimal from 'decimal.js';
 import {
   Banknote,
-  CreditCard,
   Wallet,
   Plus,
   Trash2,
@@ -16,8 +15,23 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { NumberStepperInput } from '@/components/ui/number-stepper-input';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from '@/components/ui/select';
 
 export interface SplitPaymentLine {
   paymentMethod:
@@ -57,6 +71,17 @@ const DEFAULT_METHODS: Array<SplitPaymentLine['paymentMethod']> = [
   'GIFT_CARD',
 ];
 
+function safeDecimal(raw: string | undefined | null): Decimal {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return new Decimal(0);
+  try {
+    const dec = new Decimal(trimmed);
+    return dec.isFinite() ? dec : new Decimal(0);
+  } catch {
+    return new Decimal(0);
+  }
+}
+
 export function POSPaymentModal({
   isOpen,
   grandTotal,
@@ -91,11 +116,9 @@ export function POSPaymentModal({
     }
   }, [isOpen, grandTotal]);
 
-  if (!isOpen) return null;
-
-  const totalDue = new Decimal(grandTotal || '0');
+  const totalDue = safeDecimal(grandTotal);
   const totalTendered = payments.reduce(
-    (acc, p) => acc.plus(new Decimal(p.amount || '0')),
+    (acc, p) => acc.plus(safeDecimal(p.amount)),
     new Decimal(0)
   );
   const remainingDue = Decimal.max(0, totalDue.minus(totalTendered));
@@ -103,7 +126,7 @@ export function POSPaymentModal({
 
   const nonCashTendered = payments
     .filter((p) => p.paymentMethod !== 'CASH')
-    .reduce((acc, p) => acc.plus(new Decimal(p.amount || '0')), new Decimal(0));
+    .reduce((acc, p) => acc.plus(safeDecimal(p.amount)), new Decimal(0));
 
   const overTenderNonCashViolation =
     allowOverTenderCashOnly && nonCashTendered.greaterThan(totalDue);
@@ -116,6 +139,8 @@ export function POSPaymentModal({
     (p) => p.paymentMethod === 'GIFT_CARD' && !p.paymentReference?.trim()
   );
 
+  const hasInvalidAmount = payments.some((p) => safeDecimal(p.amount).lessThanOrEqualTo(0));
+
   const canAddMoreSplits =
     allowSplitPayments && payments.length < Math.max(1, maxPaymentMethodsPerSale);
 
@@ -125,7 +150,7 @@ export function POSPaymentModal({
       ...prev,
       {
         paymentMethod: method,
-        amount: remainingDue.greaterThan(0) ? remainingDue.toFixed(4) : '0.0000',
+        amount: remainingDue.greaterThan(0) ? remainingDue.toFixed(2) : '0.00',
       },
     ]);
   };
@@ -140,89 +165,126 @@ export function POSPaymentModal({
     setPayments((prev) => prev.filter((_, i) => i !== idx));
   };
 
+  const getMethodLabel = (method: SplitPaymentLine['paymentMethod']) => {
+    switch (method) {
+      case 'CASH':
+        return 'Cash';
+      case 'CARD':
+        return 'Card (POS Terminal)';
+      case 'MOBILE_WALLET':
+        return 'Mobile Wallet';
+      case 'BANK_TRANSFER':
+        return 'Bank Transfer';
+      case 'GIFT_CARD':
+        return 'Gift Card';
+      case 'STORE_CREDIT':
+        return `Store Credit (${currencySymbol}${Number(availableStoreCredit).toFixed(2)})`;
+      default:
+        return 'Other';
+    }
+  };
+
   const isConfirmDisabled =
     isSubmitting ||
+    hasInvalidAmount ||
     remainingDue.greaterThan(0) ||
     overTenderNonCashViolation ||
     missingCardReferenceViolation ||
     missingGiftCardRefViolation;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-      <Card className="w-full max-w-lg shadow-xl">
-        <CardHeader className="border-b">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Banknote className="w-5 h-5 text-primary" />
-              Multi-Tender Payment Settlement
-            </CardTitle>
-            <Badge variant="outline" className="text-sm font-bold">
+    <Dialog open={isOpen} onOpenChange={(nextOpen) => !nextOpen && !isSubmitting && onClose()}>
+      <DialogContent className="w-[95vw] sm:max-w-xl max-h-[90vh] overflow-y-auto p-4 sm:p-6">
+        <DialogHeader className="border-b pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
+            <DialogTitle className="text-base sm:text-lg flex items-center gap-2">
+              <Banknote className="w-5 h-5 text-primary shrink-0" />
+              <span>Multi-Tender Payment Settlement</span>
+            </DialogTitle>
+            <Badge variant="outline" className="text-xs sm:text-sm font-bold tabular-nums">
               Due: {currencySymbol}
               {totalDue.toFixed(2)}
             </Badge>
           </div>
-        </CardHeader>
+          <DialogDescription>
+            Split tender across cash, card, wallet, or store credit and confirm settlement.
+          </DialogDescription>
+        </DialogHeader>
 
-        <CardContent className="p-4 space-y-4">
+        <div className="space-y-4">
           <div className="space-y-3">
             {payments.map((line, idx) => (
               <div
                 key={idx}
-                className="p-3 rounded-lg border bg-muted/20 grid grid-cols-12 gap-2 items-end"
+                className="p-3 rounded-lg border bg-muted/20 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end"
               >
-                <div className="col-span-5">
-                  <label className="text-xs text-muted-foreground block mb-1">
+                <div className="sm:col-span-5 space-y-1">
+                  <Label className="text-xs text-muted-foreground block">
                     Tender Method
-                  </label>
-                  <select
+                  </Label>
+                  <Select
                     value={line.paymentMethod}
-                    onChange={(e) =>
+                    onValueChange={(val) =>
                       updatePaymentLine(idx, {
-                        paymentMethod: e.target.value as SplitPaymentLine['paymentMethod'],
+                        paymentMethod: val as SplitPaymentLine['paymentMethod'],
                       })
                     }
-                    className="w-full h-9 rounded-md border bg-background px-2 text-xs"
                   >
-                    {allowedSet.has('CASH') && <option value="CASH">Cash</option>}
-                    {allowedSet.has('CARD') && <option value="CARD">Card (POS Terminal)</option>}
-                    {allowedSet.has('MOBILE_WALLET') && (
-                      <option value="MOBILE_WALLET">Mobile Wallet</option>
-                    )}
-                    {allowedSet.has('BANK_TRANSFER') && (
-                      <option value="BANK_TRANSFER">Bank Transfer</option>
-                    )}
-                    {allowedSet.has('GIFT_CARD') && <option value="GIFT_CARD">Gift Card</option>}
-                    {hasCustomer && allowedSet.has('STORE_CREDIT') && (
-                      <option value="STORE_CREDIT">
-                        Store Credit ({currencySymbol}
-                        {Number(availableStoreCredit).toFixed(2)})
-                      </option>
-                    )}
-                  </select>
+                    <SelectTrigger className="h-9 text-xs">
+                      <span className="truncate">{getMethodLabel(line.paymentMethod)}</span>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {allowedSet.has('CASH') && <SelectItem value="CASH">Cash</SelectItem>}
+                      {allowedSet.has('CARD') && (
+                        <SelectItem value="CARD">Card (POS Terminal)</SelectItem>
+                      )}
+                      {allowedSet.has('MOBILE_WALLET') && (
+                        <SelectItem value="MOBILE_WALLET">Mobile Wallet</SelectItem>
+                      )}
+                      {allowedSet.has('BANK_TRANSFER') && (
+                        <SelectItem value="BANK_TRANSFER">Bank Transfer</SelectItem>
+                      )}
+                      {allowedSet.has('GIFT_CARD') && (
+                        <SelectItem value="GIFT_CARD">Gift Card</SelectItem>
+                      )}
+                      {hasCustomer && allowedSet.has('STORE_CREDIT') && (
+                        <SelectItem value="STORE_CREDIT">
+                          Store Credit ({currencySymbol}
+                          {Number(availableStoreCredit).toFixed(2)})
+                        </SelectItem>
+                      )}
+                    </SelectContent>
+                  </Select>
                 </div>
 
-                <div className="col-span-4">
-                  <label className="text-xs text-muted-foreground block mb-1">
-                    Amount ({currencySymbol})
-                  </label>
-                  <Input
-                    type="number"
-                    min="0.01"
-                    step="0.01"
+                <div className="sm:col-span-4 space-y-1">
+                  <Label className="text-xs text-muted-foreground block">
+                    Amount ({currencySymbol.trim()})
+                  </Label>
+                  <NumberStepperInput
+                    min={0}
+                    step={1}
+                    precision={2}
                     value={line.amount}
-                    onChange={(e) => updatePaymentLine(idx, { amount: e.target.value })}
-                    className="h-9 text-xs font-mono"
+                    ariaLabel={`Tender amount ${idx + 1}`}
+                    onChange={(val) => updatePaymentLine(idx, { amount: val })}
                   />
                 </div>
 
-                <div className="col-span-2">
-                  <label className="text-xs text-muted-foreground block mb-1">
+                <div
+                  className={
+                    payments.length > 1
+                      ? 'sm:col-span-2 space-y-1'
+                      : 'sm:col-span-3 space-y-1'
+                  }
+                >
+                  <Label className="text-xs text-muted-foreground block">
                     {line.paymentMethod === 'CARD' && requireReferenceForCard
                       ? 'Auth # *'
                       : line.paymentMethod === 'GIFT_CARD'
                         ? 'Card # *'
                         : 'Ref'}
-                  </label>
+                  </Label>
                   <Input
                     placeholder="Auth #"
                     value={line.paymentReference || ''}
@@ -233,18 +295,20 @@ export function POSPaymentModal({
                   />
                 </div>
 
-                <div className="col-span-1 flex justify-end">
-                  {payments.length > 1 && (
+                {payments.length > 1 && (
+                  <div className="sm:col-span-1 flex justify-end">
                     <Button
+                      type="button"
                       variant="ghost"
-                      size="sm"
+                      size="icon"
                       onClick={() => removePaymentLine(idx)}
-                      className="h-9 w-9 p-0 text-destructive"
+                      aria-label={`Remove tender ${idx + 1}`}
+                      className="h-9 w-9 text-destructive"
                     >
                       <Trash2 className="w-4 h-4" />
                     </Button>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -275,7 +339,7 @@ export function POSPaymentModal({
                   Add Wallet Split
                 </Button>
               )}
-              <span className="text-[11px] text-muted-foreground ml-auto">
+              <span className="text-[11px] text-muted-foreground sm:ml-auto">
                 {payments.length} / {maxPaymentMethodsPerSale} tenders
               </span>
             </div>
@@ -300,7 +364,7 @@ export function POSPaymentModal({
           <div className="p-3 rounded-lg bg-muted/50 space-y-1.5 text-sm">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Total Tendered:</span>
-              <span className="font-semibold">
+              <span className="font-semibold tabular-nums">
                 {currencySymbol}
                 {totalTendered.toFixed(2)}
               </span>
@@ -308,7 +372,7 @@ export function POSPaymentModal({
             {remainingDue.greaterThan(0) && (
               <div className="flex justify-between text-destructive font-medium">
                 <span>Remaining Balance:</span>
-                <span>
+                <span className="tabular-nums">
                   {currencySymbol}
                   {remainingDue.toFixed(2)}
                 </span>
@@ -317,28 +381,36 @@ export function POSPaymentModal({
             {changeDue.greaterThan(0) && (
               <div className="flex justify-between text-emerald-600 font-bold">
                 <span>Change Due to Customer:</span>
-                <span>
+                <span className="tabular-nums">
                   {currencySymbol}
                   {changeDue.toFixed(2)}
                 </span>
               </div>
             )}
           </div>
+        </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t">
-            <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
-              Cancel
-            </Button>
-            <Button
-              disabled={isConfirmDisabled}
-              onClick={() => onConfirmCheckout(payments)}
-            >
-              <CheckCircle2 className="w-4 h-4 mr-2" />
-              {isSubmitting ? 'Posting Sale...' : 'Confirm & Post Receipt'}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+        <DialogFooter className="flex-col-reverse sm:flex-row gap-2 pt-3 border-t">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="w-full sm:w-auto"
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            disabled={isConfirmDisabled}
+            onClick={() => onConfirmCheckout(payments)}
+            className="w-full sm:w-auto"
+          >
+            <CheckCircle2 className="w-4 h-4 mr-2" />
+            {isSubmitting ? 'Posting Sale...' : 'Confirm & Post Receipt'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

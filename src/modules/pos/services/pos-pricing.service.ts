@@ -56,6 +56,13 @@ export interface CustomerChangePriceDiff {
   linesDiff: CustomerChangePriceDiffLine[]
 }
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function isValidUuid(value: string | null | undefined): value is string {
+  return typeof value === 'string' && UUID_REGEX.test(value.trim())
+}
+
 export class PosPricingService {
   /**
    * Resolve effective sales channel UUID or code for pricing resolution
@@ -65,7 +72,21 @@ export class PosPricingService {
     posTerminalId?: string | null,
     explicitChannelId?: string | null
   ): Promise<string | undefined> {
-    if (explicitChannelId) return explicitChannelId
+    const trimmedExplicit = explicitChannelId?.trim()
+    if (trimmedExplicit) {
+      if (isValidUuid(trimmedExplicit)) return trimmedExplicit
+      try {
+        const companyIdBigInt = BigInt(companyId)
+        const ch = await prisma.salesChannel.findFirst({
+          where: { companyId: companyIdBigInt, code: trimmedExplicit, status: 'ACTIVE' },
+          select: { id: true },
+        })
+        if (ch?.id) return ch.id
+      } catch {
+        // Ignore lookup failure and fall back safely to explicit code
+      }
+      return trimmedExplicit
+    }
     try {
       const companyIdBigInt = BigInt(companyId)
       if (posTerminalId) {
@@ -89,7 +110,7 @@ export class PosPricingService {
       })
       return defaultPos?.id ?? 'POS'
     } catch {
-      return explicitChannelId ?? 'POS'
+      return trimmedExplicit || 'POS'
     }
   }
 

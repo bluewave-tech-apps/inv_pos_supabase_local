@@ -776,6 +776,7 @@ export class PosSalesService {
               quantity: itemInput.quantity,
               customerId: validated.customerId ?? null,
               posTerminalId: terminal.id,
+              salesChannelId: effectiveSalesChannelId,
               storeId: terminal.storeId,
               branchId: branchId.toString(),
             });

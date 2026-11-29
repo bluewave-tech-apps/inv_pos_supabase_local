@@ -17,12 +17,12 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { NumberStepperInput } from '@/components/ui/number-stepper-input'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from '@/components/ui/select'
 import { usePOSCartStore, type POSCartItem } from '../stores/pos-cart.store'
 import { ShieldAlert, Tag } from 'lucide-react'
@@ -31,6 +31,7 @@ interface PosPriceOverrideDialogProps {
   item: POSCartItem | null
   open: boolean
   onOpenChange: (open: boolean) => void
+  currencySymbol?: string
 }
 
 const REASON_CODES = [
@@ -46,6 +47,7 @@ export const PosPriceOverrideDialog: React.FC<PosPriceOverrideDialogProps> = ({
   item,
   open,
   onOpenChange,
+  currencySymbol = '$',
 }) => {
   const updateItemPriceOverride = usePOSCartStore((s) => s.updateItemPriceOverride)
 
@@ -93,9 +95,12 @@ export const PosPriceOverrideDialog: React.FC<PosPriceOverrideDialogProps> = ({
     onOpenChange(false)
   }
 
+  const selectedReasonLabel =
+    REASON_CODES.find((rc) => rc.value === reasonCode)?.label ?? 'Select reason'
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="w-[95vw] sm:max-w-md">
         <DialogHeader>
           <div className="flex items-center gap-2">
             <Tag className="h-5 w-5 text-primary" />
@@ -109,39 +114,39 @@ export const PosPriceOverrideDialog: React.FC<PosPriceOverrideDialogProps> = ({
         <div className="space-y-4 py-2">
           {error && (
             <div className="text-xs text-destructive bg-destructive/10 p-2 rounded flex items-center gap-1.5">
-              <ShieldAlert className="h-4 w-4" /> {error}
+              <ShieldAlert className="h-4 w-4 shrink-0" /> {error}
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <Label className="text-xs text-muted-foreground">Original Unit Price</Label>
-              <div className="text-sm font-semibold mt-1">
-                ${Number(item.basePrice || item.unitPrice).toFixed(2)}
+              <div className="text-sm font-semibold mt-1.5 font-mono tabular-nums">
+                {currencySymbol}
+                {Number(item.basePrice || item.unitPrice).toFixed(2)}
               </div>
             </div>
-            <div>
-              <Label htmlFor="override-price" className="text-xs">
-                New Unit Price ($)
+            <div className="space-y-1.5">
+              <Label htmlFor="override-price" className="text-xs text-foreground">
+                New Unit Price ({currencySymbol.trim()})
               </Label>
-              <Input
+              <NumberStepperInput
                 id="override-price"
-                type="number"
-                step="0.01"
-                min="0"
+                min={0}
+                step={0.5}
+                precision={2}
                 value={newPrice}
-                onChange={(e) => setNewPrice(e.target.value)}
-                className="mt-1"
-                autoFocus
+                onChange={setNewPrice}
+                ariaLabel="New unit price"
               />
             </div>
           </div>
 
-          <div>
-            <Label className="text-xs">Reason Code</Label>
+          <div className="space-y-1.5">
+            <Label className="text-xs text-foreground">Reason Code</Label>
             <Select value={reasonCode} onValueChange={setReasonCode}>
-              <SelectTrigger className="mt-1">
-                <SelectValue placeholder="Select reason" />
+              <SelectTrigger>
+                <span className="truncate">{selectedReasonLabel}</span>
               </SelectTrigger>
               <SelectContent>
                 {REASON_CODES.map((rc) => (
@@ -153,8 +158,8 @@ export const PosPriceOverrideDialog: React.FC<PosPriceOverrideDialogProps> = ({
             </Select>
           </div>
 
-          <div>
-            <Label htmlFor="override-note" className="text-xs">
+          <div className="space-y-1.5">
+            <Label htmlFor="override-note" className="text-xs text-foreground">
               Notes / Justification
             </Label>
             <Input
@@ -162,12 +167,11 @@ export const PosPriceOverrideDialog: React.FC<PosPriceOverrideDialogProps> = ({
               placeholder="e.g. Approved per store manager"
               value={reasonNotes}
               onChange={(e) => setReasonNotes(e.target.value)}
-              className="mt-1"
             />
           </div>
 
-          <div>
-            <Label htmlFor="supervisor-id" className="text-xs">
+          <div className="space-y-1.5">
+            <Label htmlFor="supervisor-id" className="text-xs text-foreground">
               Supervisor Employee ID / PIN (Optional)
             </Label>
             <Input
@@ -175,7 +179,6 @@ export const PosPriceOverrideDialog: React.FC<PosPriceOverrideDialogProps> = ({
               placeholder="ID or badge"
               value={supervisorCode}
               onChange={(e) => setSupervisorCode(e.target.value)}
-              className="mt-1"
             />
           </div>
         </div>

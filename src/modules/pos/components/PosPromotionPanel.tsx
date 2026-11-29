@@ -12,11 +12,13 @@ export interface PosPromotionPanelProps {
   allowDiscounts?: boolean
   maxCashierDiscountPercent?: number
   requireReasonOnDiscount?: boolean
+  currencySymbol?: string
 }
 
 export function PosPromotionPanel({
   allowDiscounts = true,
   maxCashierDiscountPercent,
+  currencySymbol = '$',
 }: PosPromotionPanelProps) {
   const {
     items,
@@ -162,6 +164,7 @@ export function PosPromotionPanel({
         giftLines={giftLines}
         rejectedPromotions={rejectedPromotions}
         fallbackUsed={promotionFallbackUsed}
+        currencySymbol={currencySymbol}
       />
 
       <PosManualDiscountDialog
@@ -169,6 +172,7 @@ export function PosPromotionPanel({
         onClose={() => setManualOpen(false)}
         cartSubtotal={totals.subtotal}
         appliedPromotionsCount={appliedPromotions.length}
+        currencySymbol={currencySymbol}
         onAuthorizeSuccess={({ discountAmount, reason, approvedByEmployeeId }) => {
           if (items[0]) {
             updateItemDiscount(items[0].inventoryItemId, discountAmount)

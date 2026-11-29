@@ -16,12 +16,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { NumberStepperInput } from '@/components/ui/number-stepper-input';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from '@/components/ui/select';
 import { calculateSplitPaymentSummary } from '../utils/pos-math';
 import { checkPOSGiftCardBalanceServerFn } from '../api/pos-checkout.api';
@@ -116,7 +116,7 @@ export function SplitPaymentWorkbench({
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-3 rounded-lg border bg-muted/30 p-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-lg border bg-muted/30 p-3">
         <div>
           <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Invoice Total</p>
           <p className="text-lg font-bold tabular-nums">${summary.grandTotal.toFixed(2)}</p>
@@ -167,11 +167,11 @@ export function SplitPaymentWorkbench({
       )}
 
       <div className="space-y-2.5">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Split Payment Tenders
           </Label>
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             {(['CASH', 'CARD', 'GIFT_CARD', 'MOBILE_WALLET'] as PaymentMethod[]).map((m) => (
               <Button
                 key={m}
@@ -190,14 +190,17 @@ export function SplitPaymentWorkbench({
 
         {rows.map((row, idx) => (
           <div key={idx} className="rounded-md border p-3 space-y-2 bg-card">
-            <div className="grid grid-cols-12 gap-2 items-center">
-              <div className="col-span-5">
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+              <div className="sm:col-span-4">
                 <Select
                   value={row.paymentMethod}
                   onValueChange={(val) => updateRow(idx, { paymentMethod: val as PaymentMethod })}
                 >
                   <SelectTrigger className="h-9">
-                    <SelectValue />
+                    <span className="flex items-center gap-2 truncate">
+                      {TENDER_LABELS[row.paymentMethod].icon}
+                      <span className="truncate">{TENDER_LABELS[row.paymentMethod].label}</span>
+                    </span>
                   </SelectTrigger>
                   <SelectContent>
                     {(Object.keys(TENDER_LABELS) as PaymentMethod[]).map((m) => (
@@ -211,18 +214,18 @@ export function SplitPaymentWorkbench({
                   </SelectContent>
                 </Select>
               </div>
-              <div className="col-span-3">
-                <Input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
+              <div className="sm:col-span-4">
+                <NumberStepperInput
+                  min={0}
+                  step={1}
+                  precision={2}
                   value={row.amount}
-                  onChange={(e) => updateRow(idx, { amount: e.target.value })}
-                  className="h-9 text-right font-mono tabular-nums"
+                  ariaLabel={`Split tender amount ${idx + 1}`}
+                  onChange={(val) => updateRow(idx, { amount: val })}
                   placeholder="0.00"
                 />
               </div>
-              <div className="col-span-3">
+              <div className="sm:col-span-3">
                 <Input
                   value={row.paymentReference || ''}
                   onChange={(e) => updateRow(idx, { paymentReference: e.target.value })}
@@ -234,7 +237,7 @@ export function SplitPaymentWorkbench({
                   }
                 />
               </div>
-              <div className="col-span-1 flex justify-end">
+              <div className="sm:col-span-1 flex justify-end">
                 <Button
                   type="button"
                   variant="ghost"

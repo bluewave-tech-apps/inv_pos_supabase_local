@@ -24,6 +24,7 @@ export interface DiscountBreakdownCardProps {
     reason: string
   }>
   fallbackUsed?: boolean
+  currencySymbol?: string
 }
 
 export function DiscountBreakdownCard({
@@ -31,6 +32,7 @@ export function DiscountBreakdownCard({
   giftLines,
   rejectedPromotions = [],
   fallbackUsed = false,
+  currencySymbol = '$',
 }: DiscountBreakdownCardProps) {
   if (!fallbackUsed && appliedPromotions.length === 0 && giftLines.length === 0) {
     return null
@@ -66,7 +68,7 @@ export function DiscountBreakdownCard({
                 )}
               </div>
               <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">
-                -${Number(p.discountAmount).toFixed(2)}
+                -{currencySymbol}{Number(p.discountAmount).toFixed(2)}
               </span>
             </div>
           ))}

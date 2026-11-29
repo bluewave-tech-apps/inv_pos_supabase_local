@@ -19,10 +19,12 @@ import {
   Settings2,
   Lock,
   Printer,
+  ShoppingCart,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
+import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import {
   Dialog,
   DialogContent,
@@ -35,6 +37,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import {
   listPOSTerminalsServerFn,
   lookupPOSProductsServerFn,
@@ -75,6 +83,7 @@ function POSTerminalCashierPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [inStockOnly, setInStockOnly] = useState(false);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
   const [isRefundModalOpen, setIsRefundModalOpen] = useState(false);
   const [isIdleLocked, setIsIdleLocked] = useState(false);
   const [lastReceipt, setLastReceipt] = useState<any | null>(null);
@@ -119,6 +128,17 @@ function POSTerminalCashierPage() {
   const activeTerminal = useMemo(
     () => terminals.find((t) => t.id === selectedTerminalId) ?? terminals[0] ?? null,
     [terminals, selectedTerminalId]
+  );
+
+  const terminalOptions = useMemo<ComboboxOption[]>(
+    () =>
+      terminals.map((t) => ({
+        value: t.id,
+        label: `${t.code} — ${t.name}`,
+        subLabel: t.defaultWarehouseName || undefined,
+        keywords: [t.code, t.name, t.defaultWarehouseName || ''],
+      })),
+    [terminals]
   );
 
   // Load effective hierarchical POS settings for active terminal (TERMINAL -> STORE -> BRANCH -> COMPANY -> DEFAULT)
@@ -332,6 +352,11 @@ function POSTerminalCashierPage() {
 
   const totals = getTotals();
 
+  const totalItemUnits = useMemo(
+    () => items.reduce((sum, i) => sum + Number(i.quantity || 0), 0),
+    [items]
+  );
+
   const roleCheckItems = [
     { label: 'POS Sale Checkout', perm: 'pos.sale.create' },
     { label: 'Product / Barcode Lookup', perm: 'pos.product.lookup' },
@@ -347,7 +372,7 @@ function POSTerminalCashierPage() {
 
   return (
     <ScreenGuard screenKey="pos.terminal">
-      <div className="p-4 md:p-6 space-y-4 max-w-[1600px] mx-auto">
+      <div className="p-3 sm:p-4 md:p-6 pb-24 lg:pb-6 space-y-4 max-w-[1600px] mx-auto">
         {/* Inactivity Auto-Lock Overlay */}
         <Dialog open={isIdleLocked} onOpenChange={setIsIdleLocked}>
           <DialogContent className="sm:max-w-md text-center">
@@ -398,11 +423,11 @@ function POSTerminalCashierPage() {
         </Dialog>
 
         {/* Terminal Top Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              <Monitor className="w-6 h-6 text-primary" />
-              POS Terminal Cashier
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b pb-4">
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight flex items-center gap-2">
+              <Monitor className="w-5 h-5 sm:w-6 sm:h-6 text-primary shrink-0" />
+              <span className="truncate">POS Terminal Cashier</span>
             </h1>
             <p className="text-xs text-muted-foreground">
               Live warehouse stock verification, QR/barcode camera &amp; device scanning, split-tender
@@ -410,29 +435,30 @@ function POSTerminalCashierPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <PermissionGate anyOf={['pos.terminal.view', 'pos.sale.create']}>
-              <select
-                value={selectedTerminalId || ''}
-                onChange={(e) => {
-                  const t = terminals.find((term) => term.id === e.target.value);
-                  if (t) {
-                    setTerminalSession({
-                      terminalId: t.id,
-                      sessionId: t.activeSessionId,
-                      warehouseId: t.defaultWarehouseId,
-                    });
+              <div className="w-full sm:w-[260px]">
+                <Combobox
+                  options={terminalOptions}
+                  value={selectedTerminalId || ''}
+                  onChange={(val) => {
+                    const t = terminals.find((term) => term.id === val);
+                    if (t) {
+                      setTerminalSession({
+                        terminalId: t.id,
+                        sessionId: t.activeSessionId,
+                        warehouseId: t.defaultWarehouseId,
+                      });
+                    }
+                  }}
+                  placeholder={
+                    terminals.length === 0 ? 'No Active POS Terminals' : 'Select POS Terminal...'
                   }
-                }}
-                className="h-9 rounded-md border bg-background px-3 text-xs font-medium"
-              >
-                {terminals.length === 0 && <option value="">No Active POS Terminals</option>}
-                {terminals.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.code} — {t.name} ({t.defaultWarehouseName})
-                  </option>
-                ))}
-              </select>
+                  searchPlaceholder="Search terminal or warehouse..."
+                  emptyText="No matching active terminals."
+                  triggerClassName="h-9 text-xs font-medium"
+                />
+              </div>
             </PermissionGate>
 
             <Badge
@@ -624,9 +650,9 @@ function POSTerminalCashierPage() {
           </Card>
         )}
 
-        {/* Main Split View: Product Grid (Left 8 cols) + Active Cart (Right 4 cols) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-8">
+        {/* Main Split View: Product Grid (Left) + Sticky Active Cart (Right on lg+) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 xl:gap-6 items-start">
+          <div className="lg:col-span-7 xl:col-span-8 min-w-0">
             <POSProductGrid
               products={products}
               isLoading={isProductsLoading}
@@ -643,7 +669,7 @@ function POSTerminalCashierPage() {
               onInStockOnlyChange={setInStockOnly}
             />
           </div>
-          <div className="lg:col-span-4">
+          <div className="hidden lg:block lg:col-span-5 xl:col-span-4 lg:sticky lg:top-4 min-w-0">
             <POSCart
               customers={customers}
               onProceedToPayment={() => setIsPaymentModalOpen(true)}
@@ -660,6 +686,66 @@ function POSTerminalCashierPage() {
             />
           </div>
         </div>
+
+        {/* Mobile / Tablet Sticky Bottom Cart Summary Bar (< lg) */}
+        <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85 px-3 py-2.5 shadow-lg">
+          <div className="flex items-center justify-between gap-3 max-w-[1600px] mx-auto">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <Badge variant="secondary" className="text-xs font-semibold tabular-nums">
+                  {items.length} {items.length === 1 ? 'line' : 'lines'} ·{' '}
+                  {Number.isInteger(totalItemUnits) ? totalItemUnits : totalItemUnits.toFixed(2)} qty
+                </Badge>
+              </div>
+              <div className="text-sm font-bold text-primary tabular-nums truncate pt-0.5">
+                {currencySymbol}
+                {Number(totals.grandTotal).toFixed(2)}
+              </div>
+            </div>
+            <Button
+              type="button"
+              size="lg"
+              onClick={() => setIsMobileCartOpen(true)}
+              className="shrink-0 gap-2"
+            >
+              <ShoppingCart className="w-4 h-4" />
+              <span>View Cart &amp; Pay</span>
+            </Button>
+          </div>
+        </div>
+
+        {/* Mobile / Tablet Slide-Over Cart Sheet (< lg) */}
+        <Sheet open={isMobileCartOpen} onOpenChange={setIsMobileCartOpen}>
+          <SheetContent
+            side="right"
+            className="w-full sm:max-w-md p-0 flex flex-col overflow-hidden"
+          >
+            <SheetTitle className="sr-only">Active Register Cart</SheetTitle>
+            <SheetDescription className="sr-only">
+              Review cart items, adjust quantities and discounts, apply promotions, and proceed to payment.
+            </SheetDescription>
+            <div className="flex-1 min-h-0 flex flex-col pt-8">
+              <POSCart
+                isDrawer
+                customers={customers}
+                onProceedToPayment={() => {
+                  setIsMobileCartOpen(false);
+                  setIsPaymentModalOpen(true);
+                }}
+                heldOrdersCount={suspendedCarts.length}
+                currencySymbol={currencySymbol}
+                requireCustomerOnSale={requireCustomerOnSale}
+                allowSuspendedCarts={allowSuspendedCarts}
+                allowPriceOverride={allowPriceOverride}
+                allowDiscounts={activeTerminal?.allowDiscounts !== false}
+                maxCashierDiscountPercent={maxCashierDiscountPercent}
+                requireReasonOnDiscount={requireReasonOnDiscount}
+                stockCheckMode={stockCheckMode}
+                roundingIncrement={roundingIncrement}
+              />
+            </div>
+          </SheetContent>
+        </Sheet>
 
         <POSPaymentModal
           isOpen={isPaymentModalOpen}
