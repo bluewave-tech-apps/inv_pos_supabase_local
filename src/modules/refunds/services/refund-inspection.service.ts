@@ -14,6 +14,7 @@ import {
   assertWorkflowTransition,
   recordRefundStatusHistory,
 } from './refund-status.service'
+import { syncLinkedSalesReturnInTx } from './refund-sales-return-sync.service'
 import { RefundConflictError, RefundNotFoundError, refundService } from './refund.service'
 
 export class RefundInspectionService {
@@ -165,6 +166,12 @@ export class RefundInspectionService {
           warehouseId: warehouseId.toString(),
           targetWorkflowStatus,
         },
+      })
+
+      await syncLinkedSalesReturnInTx(tx, {
+        refundId: id,
+        actorEmployeeId: actor.employeeId,
+        reason: `Items received at warehouse ${warehouseId.toString()}`,
       })
 
       await tx.eventOutbox.create({
@@ -332,6 +339,12 @@ export class RefundInspectionService {
         changedBy: actor.employeeId,
         changeReason: 'Return quality inspection completed',
         metadata: { warehouseId: warehouseId.toString() },
+      })
+
+      await syncLinkedSalesReturnInTx(tx, {
+        refundId: id,
+        actorEmployeeId: actor.employeeId,
+        reason: 'Return quality inspection completed',
       })
 
       await tx.eventOutbox.create({

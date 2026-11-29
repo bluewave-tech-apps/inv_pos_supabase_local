@@ -194,6 +194,24 @@ export class PosApprovalService {
       `POS ${existing.operationType} approval`
     );
 
+    if (
+      validated.decision === 'APPROVED' &&
+      existing.operationType === 'REFUND_OVERRIDE' &&
+      existing.referenceEntityType === 'SALES_RETURN' &&
+      /^\d+$/.test(existing.referenceEntityId)
+    ) {
+      const linkedRefund = await prisma.refundRequest.findFirst({
+        where: { salesReturnId: BigInt(existing.referenceEntityId) },
+        select: { refundNumber: true },
+      });
+      if (linkedRefund) {
+        throw new PosAuthorizationError(
+          `POS return approval is managed in the Refunds module (${linkedRefund.refundNumber}). Approve it from the Refunds module.`,
+          'APPROVAL_REQUIRED'
+        );
+      }
+    }
+
     if (params.enforceRbac !== false) {
       await posAuthorizationService.assertAccess({
         companyId,

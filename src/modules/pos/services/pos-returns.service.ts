@@ -26,7 +26,11 @@ import { posPinService } from './pos-pin.service';
 import { PosPricingService } from './pos-pricing.service';
 import { CreatePosReturnRequestSchema } from '../schemas/pos.schema';
 import { formatDecimal4, toDecimal } from '../utils/pos-math';
-import type { PosReturnWarehousePolicy } from '../types/pos.types';
+import type {
+  PosRecentReturnDTO,
+  PosReturnDetailDTO,
+  PosReturnWarehousePolicy,
+} from '../types/pos.types';
 
 export interface ExecutePosReturnOptions {
   enforceRbac?: boolean;
@@ -883,6 +887,17 @@ export class PosReturnsService {
       approverId,
     );
 
+    const linkedRefund = await prisma.refundRequest.findFirst({
+      where: { salesReturnId: existingReturn.id },
+      select: { id: true, refundNumber: true },
+    });
+    if (linkedRefund) {
+      throw new PosAuthorizationError(
+        `Return ${existingReturn.returnNumber} is managed by the Refunds module (${linkedRefund.refundNumber}). Approve and process it from the Refunds module.`,
+        'APPROVAL_REQUIRED'
+      );
+    }
+
     const terminalId = params.posTerminalId ?? existingReturn.originalSalesInvoice.posTerminalId ?? undefined;
     if (params.enforceRbac !== false) {
       await posAuthorizationService.assertAccess({
@@ -1086,7 +1101,7 @@ export class PosReturnsService {
     });
   }
 
-  async getReturnDetail(companyId: string, returnId: string) {
+  async getReturnDetail(companyId: string, returnId: string): Promise<PosReturnDetailDTO> {
     const row = await prisma.salesReturn.findFirst({
       where: { id: BigInt(returnId), companyId: BigInt(companyId) },
       include: {
@@ -1113,14 +1128,32 @@ export class PosReturnsService {
         branch: true,
         salesInvoice: true,
         reason: true,
+        createdByEmployee: { select: { id: true, firstName: true, lastName: true } },
+        approvedByEmployee: { select: { id: true, firstName: true, lastName: true } },
         items: { include: { product: true, variant: true } },
-        approvals: { orderBy: { approvalLevel: 'asc' } },
+        approvals: {
+          include: {
+            requestedByEmployee: { select: { id: true, firstName: true, lastName: true } },
+            assignedApproverEmployee: { select: { id: true, firstName: true, lastName: true } },
+            approvedByEmployee: { select: { id: true, firstName: true, lastName: true } },
+          },
+          orderBy: { approvalLevel: 'asc' },
+        },
+        inspections: { orderBy: { inspectedAt: 'desc' } },
+        dispositions: { orderBy: { processedAt: 'desc' } },
         payments: { include: { attempts: true } },
-        statusHistory: { orderBy: { createdAt: 'asc' } },
+        statusHistory: {
+          include: {
+            changedByEmp: { select: { id: true, firstName: true, lastName: true } },
+          },
+          orderBy: { createdAt: 'desc' },
+        },
       },
     });
     return {
       ...salesReturnService.mapSalesReturnDTO(row, false),
+      createdByEmployeeId: row.createdByEmployeeId.toString(),
+      rejectionReason: row.rejectionReason ?? null,
       refundRequest: linkedRefund ? mapRefundToDto(linkedRefund) : null,
       exchange: row.exchange
         ? {
@@ -1351,14 +1384,87 @@ export class PosReturnsService {
     return fullRefund ? mapRefundToDto(fullRefund) : null;
   }
 
-  async listPosReturns(companyId: string, filter?: { branchId?: string; status?: string; search?: string; limit?: number }) {
-    return await salesReturnService.listSalesReturns({
-      companyId,
-      branchId: filter?.branchId,
-      status: filter?.status,
-      search: filter?.search,
-      limit: filter?.limit ?? 50,
+  async listPosReturns(
+    companyId: string,
+    filter?: { branchId?: string; status?: string; search?: string; limit?: number }
+  ): Promise<PosRecentReturnDTO[]> {
+    const trimmedSearch = filter?.search?.trim();
+    const rows = await prisma.salesReturn.findMany({
+      where: {
+        companyId: BigInt(companyId),
+        ...(filter?.branchId ? { branchId: BigInt(filter.branchId) } : {}),
+        ...(filter?.status ? { status: filter.status as Prisma.EnumSalesReturnStatusFilter } : {}),
+        ...(trimmedSearch
+          ? {
+              OR: [
+                { returnNumber: { contains: trimmedSearch, mode: 'insensitive' } },
+                {
+                  originalSalesInvoice: {
+                    invoiceNumber: { contains: trimmedSearch, mode: 'insensitive' },
+                  },
+                },
+                {
+                  customer: {
+                    name: { contains: trimmedSearch, mode: 'insensitive' },
+                  },
+                },
+                {
+                  refundRequest: {
+                    refundNumber: { contains: trimmedSearch, mode: 'insensitive' },
+                  },
+                },
+              ],
+            }
+          : {}),
+      },
+      include: {
+        originalSalesInvoice: { select: { id: true, invoiceNumber: true } },
+        customer: { select: { id: true, name: true } },
+        refundRequest: {
+          select: {
+            id: true,
+            refundNumber: true,
+            status: true,
+            paymentStatus: true,
+            inventoryStatus: true,
+            totalAmount: true,
+            approvedAmount: true,
+            refundedAmount: true,
+            updatedAt: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: filter?.limit ?? 50,
     });
+
+    return rows.map((r) => ({
+      id: r.id.toString(),
+      returnNumber: r.returnNumber,
+      originalSalesInvoiceId: r.originalSalesInvoiceId.toString(),
+      originalInvoiceNumber: r.originalSalesInvoice?.invoiceNumber ?? '',
+      customerId: r.customerId ? r.customerId.toString() : null,
+      customerName: r.customer?.name ?? 'Walk-In Customer',
+      returnDate: r.returnDate.toISOString(),
+      status: r.status,
+      totalRefundAmount: formatDecimal4(r.totalRefundAmount.toString()),
+      isRefunded: r.isRefunded,
+      createdByEmployeeId: r.createdByEmployeeId.toString(),
+      rejectionReason: r.rejectionReason ?? null,
+      refund: r.refundRequest
+        ? {
+            id: r.refundRequest.id.toString(),
+            refundNumber: r.refundRequest.refundNumber,
+            status: r.refundRequest.status,
+            paymentStatus: r.refundRequest.paymentStatus,
+            inventoryStatus: r.refundRequest.inventoryStatus,
+            totalAmount: formatDecimal4(r.refundRequest.totalAmount.toString()),
+            approvedAmount: formatDecimal4(r.refundRequest.approvedAmount.toString()),
+            refundedAmount: formatDecimal4(r.refundRequest.refundedAmount.toString()),
+            updatedAt: r.refundRequest.updatedAt.toISOString(),
+          }
+        : null,
+    }));
   }
 }
 

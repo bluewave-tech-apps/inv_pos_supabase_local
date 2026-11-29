@@ -25,6 +25,7 @@ import {
   type RefundActorContext,
 } from './refund-authorization.service'
 import { recordRefundStatusHistory } from './refund-status.service'
+import { syncLinkedSalesReturnInTx } from './refund-sales-return-sync.service'
 import { RefundConflictError, RefundNotFoundError, refundService } from './refund.service'
 
 export interface ExecutePaymentAttemptOptions {
@@ -537,6 +538,12 @@ export class RefundPaymentService {
         newStatus: nextWorkflowStatus,
         changedBy: actorEmpId,
         changeReason: `Payment ${payNumber} settled (${claimed.paymentMethod} ${claimed.amount.toString()})`,
+      })
+
+      await syncLinkedSalesReturnInTx(tx, {
+        refundId: claimed.refundId,
+        actorEmployeeId: actorEmpId,
+        reason: `Payment ${payNumber} settled`,
       })
 
       await tx.eventOutbox.create({

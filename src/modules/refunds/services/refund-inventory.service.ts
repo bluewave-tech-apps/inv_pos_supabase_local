@@ -20,6 +20,7 @@ import type { RecordDispositionsInput } from '../schemas/refund.schema'
 import type { RefundRequestDTO } from '../types/refund.types'
 import { refundAuthorizationService, type RefundActorContext } from './refund-authorization.service'
 import { recordRefundStatusHistory } from './refund-status.service'
+import { syncLinkedSalesReturnInTx } from './refund-sales-return-sync.service'
 import { RefundConflictError, RefundNotFoundError, refundService } from './refund.service'
 
 function mapDispositionToLedgerParams(disp: RefundDispositionType): {
@@ -298,6 +299,12 @@ export class RefundInventoryService {
         metadata: {
           inventoryStatus: nextInventoryStatus,
         },
+      })
+
+      await syncLinkedSalesReturnInTx(tx, {
+        refundId: id,
+        actorEmployeeId: actor.employeeId,
+        reason: `Recorded ${input.dispositions.length} inventory disposition(s)`,
       })
 
       await tx.eventOutbox.create({

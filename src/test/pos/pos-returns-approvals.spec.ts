@@ -157,7 +157,9 @@ describe('US5: POS Returns, Exchanges, Warehouse Disposition & Approvals', () =>
 
     const branchType = await prisma.branchType.findFirstOrThrow();
     const warehouseType = await prisma.warehouseType.findFirstOrThrow();
-    const warehouseStatus = await prisma.warehouseStatus.findFirstOrThrow();
+    const warehouseStatus = await prisma.warehouseStatus.findFirstOrThrow({
+      where: { code: 'ACTIVE' },
+    });
     const currency = await prisma.currency.findFirstOrThrow();
     currencyId = currency.id;
     const uom = await prisma.unitOfMeasure.findFirstOrThrow({ where: { isBaseUnit: true } });
@@ -1109,6 +1111,7 @@ describe('US5: POS Returns, Exchanges, Warehouse Disposition & Approvals', () =>
         branchId: branchId.toString(),
         warehouseId: whDefaultId.toString(),
         customerId,
+        invoiceDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
         exchangeRate: '1.000000',
         idempotencyKey: `PRV-OLD-INV-${suffix}`,
         items: [
@@ -1122,10 +1125,6 @@ describe('US5: POS Returns, Exchanges, Warehouse Disposition & Approvals', () =>
       },
       cashierId.toString()
     );
-    await prisma.salesInvoice.update({
-      where: { id: BigInt(oldInv.id) },
-      data: { invoiceDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) },
-    });
 
     // 5a. Without approval or supervisor PIN -> blocked with APPROVAL_REQUIRED
     await expect(
@@ -1257,39 +1256,39 @@ describe('US5: POS Returns, Exchanges, Warehouse Disposition & Approvals', () =>
       })
     ).rejects.toThrow(/self-approve/i);
 
-    // Manager approves the queue item & posts the return
-    const decided = await posApprovalService.decideApproval({
-      companyId,
-      approverEmployeeId: managerId,
-      enforceRbac: true,
-      data: {
-        approvalId: staged.approvalId!,
-        decision: 'APPROVED',
-        decisionNotes: 'Manager verified receipt',
-        approverPin: managerPin,
-      },
-    });
-    expect(decided.status).toBe('APPROVED');
+    // Manager CANNOT approve linked POS returns via POS queue or approveAndPostReturn; must use Refunds module
+    await expect(
+      posApprovalService.decideApproval({
+        companyId,
+        approverEmployeeId: managerId,
+        enforceRbac: true,
+        data: {
+          approvalId: staged.approvalId!,
+          decision: 'APPROVED',
+          decisionNotes: 'Manager attempting POS direct approve',
+          approverPin: managerPin,
+        },
+      })
+    ).rejects.toThrow(/Refunds module/i);
 
-    const postedAsync = await posReturnsService.approveAndPostReturn({
-      companyId,
-      salesReturnId: staged.id,
-      approverEmployeeId: managerId,
-      enforceRbac: true,
-      refundMethod: 'CARD',
-      posTerminalId: terminalDefaultPolicyId,
-      posSessionId: posSessionDefaultId,
-      registerSessionId: regSessionId,
-      approverPin: managerPin,
-      decisionNotes: 'Posted from manager queue',
-    });
-    expect(postedAsync.status).toBe('POSTED');
+    await expect(
+      posReturnsService.approveAndPostReturn({
+        companyId,
+        salesReturnId: staged.id,
+        approverEmployeeId: managerId,
+        enforceRbac: true,
+        refundMethod: 'CARD',
+        posTerminalId: terminalDefaultPolicyId,
+        posSessionId: posSessionDefaultId,
+        registerSessionId: regSessionId,
+        approverPin: managerPin,
+        decisionNotes: 'Attempted POS direct post',
+      })
+    ).rejects.toThrow(/Refunds module/i);
 
     const auditRes = await posAuditService.queryLogs(companyId, { limit: 100 });
     const approvalAuditLogs = auditRes.logs.filter((log) =>
-      ['POS_RETURN_CREATED', 'POS_RETURN_APPROVED', 'POS_APPROVAL_GRANTED', 'POS_APPROVAL_APPROVED'].includes(
-        log.eventType
-      )
+      ['POS_RETURN_CREATED', 'POS_APPROVAL_GRANTED'].includes(log.eventType)
     );
     expect(approvalAuditLogs.length).toBeGreaterThanOrEqual(4);
   });

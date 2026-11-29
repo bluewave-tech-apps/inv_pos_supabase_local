@@ -58,6 +58,10 @@
     "LOCKED": "مقفلة بتفويض المشرف"
   },
   "receipt": {
+    "finalReceiptTitle": "الإيصال النهائي",
+    "finalReceiptSubtitle": "مُعد وفق إعدادات نقطة البيع المختارة وجاهز للطباعة الحرارية أو حفظ PDF.",
+    "openFullPage": "فتح صفحة الإيصال وسجل التدقيق",
+    "newSale": "بيع جديد / إغلاق",
     "formatAndPrint": "تنسيق الورق وخيارات الطباعة",
     "paperFormat": "حجم الورق",
     "bilingualMode": "ثنائي اللغة (عربي + إنجليزي)",

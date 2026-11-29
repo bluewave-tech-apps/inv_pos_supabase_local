@@ -1,4 +1,10 @@
 import type { Decimal } from 'decimal.js'
+import type {
+  RefundInventoryStatus,
+  RefundPaymentStatus,
+  RefundRequestDTO,
+  RefundStatus,
+} from '@/modules/refunds/types/refund.types'
 
 export type PosJsonValue =
   | string
@@ -713,6 +719,88 @@ export interface PosRegisterXZReportDto {
     reason?: string | null
     performedByName?: string | null
     createdAt: string
+  }>
+}
+
+export interface PosRecentReturnRefundSummaryDTO {
+  id: string
+  refundNumber: string
+  status: RefundStatus
+  paymentStatus: RefundPaymentStatus
+  inventoryStatus: RefundInventoryStatus
+  totalAmount: string
+  approvedAmount: string
+  refundedAmount: string
+  updatedAt: string
+}
+
+export interface PosRecentReturnDTO {
+  id: string
+  returnNumber: string
+  originalSalesInvoiceId: string
+  originalInvoiceNumber: string
+  customerId: string | null
+  customerName: string
+  returnDate: string
+  status: 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'POSTED' | 'REJECTED'
+  totalRefundAmount: string
+  isRefunded: boolean
+  createdByEmployeeId: string
+  rejectionReason: string | null
+  refund: PosRecentReturnRefundSummaryDTO | null
+}
+
+export interface PosReturnDetailLineDTO {
+  id: string
+  salesInvoiceLineId: string
+  inventoryItemId: string
+  itemName: string
+  itemSku: string
+  quantity: string
+  condition: string
+  disposition: string
+  targetStockStatus: string
+  destinationWarehouseId: string
+  destinationWarehouseName: string
+  originalUnitPrice: string
+  refundTaxAmount: string
+  refundLineTotal: string
+  reasonNotes: string | null
+}
+
+export interface PosReturnDetailDTO {
+  id: string
+  isIdempotentReplay: boolean
+  companyId: string
+  branchId: string
+  originalSalesInvoiceId: string
+  originalInvoiceNumber: string
+  customerId: string | null
+  customerName: string
+  returnNumber: string
+  salesChannelId: string | null
+  returnDate: string
+  status: 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'POSTED' | 'REJECTED'
+  totalRefundAmount: string
+  isRefunded: boolean
+  inventoryTransactionId: string | null
+  createdByEmployeeId: string
+  rejectionReason: string | null
+  lines: PosReturnDetailLineDTO[]
+  refundRequest: RefundRequestDTO | null
+  exchange: {
+    id: string
+    replacementInvoiceId: string
+    replacementInvoiceNumber: string
+    returnCreditAmount: string
+    replacementTotalAmount: string
+    netDifference: string
+  } | null
+  refundTransactions: Array<{
+    id: string
+    paymentMethod: string | null
+    amount: string
+    paymentReference: string | null
   }>
 }
 

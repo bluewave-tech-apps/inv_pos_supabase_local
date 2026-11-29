@@ -63,6 +63,9 @@ import {
   type SplitPaymentLine,
 } from '@/modules/pos/components/POSPaymentModal';
 import { PosReturnExchangeWorkbench } from '@/modules/pos/components/PosReturnExchangeWorkbench';
+import { PosCheckoutReceiptModal } from '@/modules/pos/components/receipt/PosCheckoutReceiptModal';
+import { formatPosMoney } from '@/modules/pos/utils/pos-format';
+import type { POSCheckoutResult } from '@/modules/pos/services/pos-sales.service';
 import { PermissionGate, ScreenGuard } from '@/modules/rbac/components/PermissionGate';
 import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
 
@@ -87,7 +90,10 @@ function POSTerminalCashierPage() {
   const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
   const [isRefundModalOpen, setIsRefundModalOpen] = useState(false);
   const [isIdleLocked, setIsIdleLocked] = useState(false);
-  const [lastReceipt, setLastReceipt] = useState<any | null>(null);
+  const [lastReceipt, setLastReceipt] = useState<POSCheckoutResult | null>(null);
+  const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
+  const [pendingAutoPrint, setPendingAutoPrint] = useState(false);
+  const [printRequestNonce, setPrintRequestNonce] = useState(0);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
   const { roles, hasPermission } = useAuthorization();
@@ -346,12 +352,13 @@ function POSTerminalCashierPage() {
       setLastReceipt(res);
       setCheckoutError(null);
       setIsPaymentModalOpen(false);
+      setIsReceiptModalOpen(true);
+      const shouldAutoPrint =
+        res.printPayload?.receiptSettings?.autoPrintAfterCheckout ?? autoPrintAfterCheckout;
+      setPendingAutoPrint(Boolean(shouldAutoPrint));
       clearCart();
       refetchProducts();
       queryClient.invalidateQueries({ queryKey: ['pos-suspended-carts'] });
-      if (autoPrintAfterCheckout && typeof window !== 'undefined') {
-        setTimeout(() => window.print(), 250);
-      }
     },
     onError: (err: any) => {
       setCheckoutError(err?.message || 'Checkout failed.');
@@ -628,37 +635,60 @@ function POSTerminalCashierPage() {
         )}
 
         {lastReceipt && (
-          <Card className="border-emerald-300 bg-emerald-500/5">
+          <Card className="border-emerald-300 bg-emerald-500/5 print:hidden">
             <CardContent className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                 <span>
                   Posted Invoice <strong>{lastReceipt.invoiceNumber}</strong> — Total:{' '}
-                  <strong>
-                    {currencySymbol}
-                    {Number(lastReceipt.totalAmount).toFixed(2)}
+                  <strong className="font-mono-numbers">
+                    {formatPosMoney(
+                      lastReceipt.totalAmount,
+                      lastReceipt.printPayload?.currency ?? { code: currencyCode, symbol: currencySymbol.trim() }
+                    )}
                   </strong>{' '}
                   | Change Due:{' '}
-                  <strong>
-                    {currencySymbol}
-                    {Number(lastReceipt.changeDue).toFixed(2)}
+                  <strong className="font-mono-numbers">
+                    {formatPosMoney(
+                      lastReceipt.changeDue,
+                      lastReceipt.printPayload?.currency ?? { code: currencyCode, symbol: currencySymbol.trim() }
+                    )}
                   </strong>
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={() => setIsReceiptModalOpen(true)}
+                >
+                  <Receipt className="w-3.5 h-3.5 mr-1" />
+                  View Receipt
+                </Button>
                 <PermissionGate anyOf={['pos.receipt.print', 'pos.sale.create']}>
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => window.print()}
+                    onClick={() => setPrintRequestNonce((n) => n + 1)}
                   >
                     <Printer className="w-3.5 h-3.5 mr-1" />
                     Print Receipt
                   </Button>
                 </PermissionGate>
-                <Button variant="outline" size="sm" onClick={() => setLastReceipt(null)}>
-                  <Receipt className="w-3.5 h-3.5 mr-1" />
-                  Dismiss Receipt
+                <Button variant="outline" size="sm" asChild>
+                  <Link to="/pos/receipt/$invoiceId" params={{ invoiceId: lastReceipt.invoiceId }}>
+                    Full Receipt
+                  </Link>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setLastReceipt(null);
+                    setIsReceiptModalOpen(false);
+                  }}
+                >
+                  Dismiss
                 </Button>
               </div>
             </CardContent>
@@ -830,6 +860,15 @@ function POSTerminalCashierPage() {
           allowOverTenderCashOnly={allowOverTenderCashOnly}
           requireReferenceForCard={requireReferenceForCard}
           enabledPaymentMethods={enabledPaymentMethods}
+        />
+
+        <PosCheckoutReceiptModal
+          receipt={lastReceipt}
+          open={isReceiptModalOpen}
+          onOpenChange={setIsReceiptModalOpen}
+          autoPrint={pendingAutoPrint}
+          onAutoPrintConsumed={() => setPendingAutoPrint(false)}
+          printRequestNonce={printRequestNonce}
         />
       </div>
     </ScreenGuard>

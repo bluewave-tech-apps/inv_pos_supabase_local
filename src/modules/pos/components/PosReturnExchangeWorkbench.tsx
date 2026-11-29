@@ -4,13 +4,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   ArrowLeftRight,
+  BellRing,
   CalendarClock,
   CheckCheck,
   CheckCircle2,
+  Eye,
   History,
   KeyRound,
   PackagePlus,
   Printer,
+  RefreshCw,
   RotateCcw,
   Search,
   ShieldAlert,
@@ -19,6 +22,11 @@ import {
   X,
 } from 'lucide-react';
 import { RefundReceiptTemplate } from '@/modules/refunds/components/blocks/RefundReceiptTemplate';
+import {
+  RefundInventoryStatusBadge,
+  RefundPaymentStatusBadge,
+  RefundWorkflowStatusBadge,
+} from '@/modules/refunds/components/ui/RefundStatusBadges';
 import type { RefundRequestDTO } from '@/modules/refunds/types/refund.types';
 import { PermissionGate } from '@/modules/rbac/components/PermissionGate';
 import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
@@ -56,11 +64,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { lookupPOSProductsServerFn } from '../api/pos-checkout.api';
 import {
-  approvePosReturnServerFn,
   executePosReturnServerFn,
   listPosReturnsServerFn,
   lookupInvoiceForReturnServerFn,
 } from '../api/pos-returns.api';
+import type { PosRecentReturnDTO } from '../types/pos.types';
+import { PosReturnDetailsPanel } from './PosReturnDetailsPanel';
 import {
   calculateReturnCreditSummary,
   DEFAULT_DISPOSITION_BY_CONDITION,
@@ -129,8 +138,10 @@ export function PosReturnExchangeWorkbench({
   const queryClient = useQueryClient();
   const { hasAnyPermission } = useAuthorization();
   const canCashRefund = hasAnyPermission(['pos.refund.cash', 'refunds.payment.process_cash']);
+  const canNotify = hasAnyPermission(['pos.return.create', 'refunds.request.create_pos']);
 
   const [activeTab, setActiveTab] = useState<'return' | 'history'>('return');
+  const [selectedReturnId, setSelectedReturnId] = useState<string | null>(null);
   const [invoiceQuery, setInvoiceQuery] = useState('');
   const [lineStates, setLineStates] = useState<Record<string, LineSelectionState>>({});
   const [refundMethod, setRefundMethod] = useState<RefundMethod>(() =>
@@ -198,9 +209,15 @@ export function PosReturnExchangeWorkbench({
     },
   });
 
-  const { data: recentReturns = [] } = useQuery({
+  const {
+    data: recentReturns = [],
+    isFetching: isFetchingRecentReturns,
+    refetch: refetchRecentReturns,
+  } = useQuery<PosRecentReturnDTO[]>({
     queryKey: ['pos-recent-returns'],
     queryFn: () => listPosReturnsServerFn({ data: { limit: 25 } }),
+    refetchInterval: activeTab === 'history' ? 30_000 : false,
+    refetchOnWindowFocus: true,
   });
 
   const invoice = lookupMutation.data ?? null;
@@ -487,26 +504,24 @@ export function PosReturnExchangeWorkbench({
     },
   });
 
-  const approveReturnMutation = useMutation({
-    mutationFn: (salesReturnId: string) =>
-      approvePosReturnServerFn({
-        data: {
-          salesReturnId,
-          refundMethod,
-          posTerminalId: terminalId,
-          posSessionId,
-          registerSessionId: registerSessionId ?? undefined,
-        },
-      }),
-    onSuccess: (posted) => {
-      setStatusError(null);
-      setStatusSuccess(`Approved & posted return ${posted.returnNumber}.`);
-      queryClient.invalidateQueries({ queryKey: ['pos-recent-returns'] });
-    },
-    onError: (err) => {
-      setStatusError(err instanceof Error ? err.message : 'Failed to approve return.');
-    },
-  });
+  const isReturnNotifiable = (ret: PosRecentReturnDTO): boolean => {
+    if (ret.refund) {
+      return !['COMPLETED', 'CLOSED', 'REJECTED', 'CANCELLED'].includes(ret.refund.status);
+    }
+    return !['POSTED', 'REJECTED'].includes(ret.status);
+  };
+
+  // TODO(notify): implement approver notification workflow (e.g. notifications module / eventOutbox)
+  const handleNotifyApprover = (ret: {
+    id: string;
+    returnNumber: string;
+    refundNumber?: string | null;
+  }) => {
+    setStatusError(null);
+    setStatusSuccess(
+      `Notification for ${ret.refundNumber ?? ret.returnNumber} will be implemented soon.`
+    );
+  };
 
   const netExchangeDifference = Number(
     (exchangeSummary.exchangeTotal - creditSummary.estimatedReturnCredit).toFixed(2)
@@ -609,7 +624,16 @@ export function PosReturnExchangeWorkbench({
       )}
 
       {/* Main Navigation Tabs */}
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'return' | 'history')}>
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => {
+          const nextTab = v as 'return' | 'history';
+          setActiveTab(nextTab);
+          if (nextTab === 'return') {
+            setSelectedReturnId(null);
+          }
+        }}
+      >
         <TabsList className="grid w-full max-w-md grid-cols-2">
           <TabsTrigger value="return" className="gap-2 text-xs">
             <RotateCcw className="h-3.5 w-3.5" />
@@ -1448,78 +1472,138 @@ export function PosReturnExchangeWorkbench({
         </TabsContent>
 
         <TabsContent value="history" className="mt-4">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold">
-                Recent POS Returns ({recentReturns.length})
-              </CardTitle>
-              <CardDescription>
-                Posted returns and pending returns awaiting manager approval.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {recentReturns.length === 0 ? (
-                <div className="py-8 text-center text-xs text-muted-foreground">
-                  No recent POS returns recorded yet.
+          {selectedReturnId ? (
+            <PosReturnDetailsPanel
+              returnId={selectedReturnId}
+              currencySymbol={currencySymbol}
+              canNotify={canNotify}
+              onBack={() => setSelectedReturnId(null)}
+              onNotify={handleNotifyApprover}
+            />
+          ) : (
+            <Card>
+              <CardHeader className="flex flex-row items-start justify-between gap-3 pb-3">
+                <div>
+                  <CardTitle className="text-sm font-semibold">
+                    Recent POS Returns ({recentReturns.length})
+                  </CardTitle>
+                  <CardDescription>
+                    Synced live with the Refunds module. Approvals, inspections, and payouts are
+                    managed in the Refunds module.
+                  </CardDescription>
                 </div>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Return #</TableHead>
-                      <TableHead>Invoice #</TableHead>
-                      <TableHead>Customer</TableHead>
-                      <TableHead>Amount</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Action</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {recentReturns.map((ret) => (
-                      <TableRow key={ret.id}>
-                        <TableCell className="font-mono text-xs">{ret.returnNumber}</TableCell>
-                        <TableCell className="font-mono text-xs">
-                          {ret.originalInvoiceNumber}
-                        </TableCell>
-                        <TableCell className="text-xs">{ret.customerName}</TableCell>
-                        <TableCell className="font-mono text-xs tabular-nums">
-                          {currencySymbol}
-                          {ret.totalRefundAmount}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={ret.status === 'POSTED' ? 'default' : 'secondary'}>
-                            {ret.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {ret.status !== 'POSTED' && (
-                            <PermissionGate
-                              anyOf={[
-                                'pos.return.approve',
-                                'pos.return.override',
-                                'refunds.approval.approve',
-                              ]}
-                            >
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 text-xs shrink-0"
+                  disabled={isFetchingRecentReturns}
+                  onClick={() => void refetchRecentReturns()}
+                >
+                  <RefreshCw
+                    className={`me-1.5 h-3.5 w-3.5 ${isFetchingRecentReturns ? 'animate-spin' : ''}`}
+                  />
+                  Refresh
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {recentReturns.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-muted-foreground">
+                    No recent POS returns recorded yet.
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Return #</TableHead>
+                        <TableHead>Refund #</TableHead>
+                        <TableHead>Invoice #</TableHead>
+                        <TableHead>Customer</TableHead>
+                        <TableHead>Amount</TableHead>
+                        <TableHead>Refund Status</TableHead>
+                        <TableHead>Payment</TableHead>
+                        <TableHead>Inventory</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {recentReturns.map((ret) => (
+                        <TableRow key={ret.id}>
+                          <TableCell className="font-mono text-xs">{ret.returnNumber}</TableCell>
+                          <TableCell className="font-mono text-xs text-muted-foreground">
+                            {ret.refund?.refundNumber ?? '—'}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs">
+                            {ret.originalInvoiceNumber}
+                          </TableCell>
+                          <TableCell className="text-xs">{ret.customerName}</TableCell>
+                          <TableCell className="font-mono text-xs tabular-nums">
+                            {currencySymbol}
+                            {Number(ret.refund?.totalAmount ?? ret.totalRefundAmount).toFixed(2)}
+                          </TableCell>
+                          <TableCell>
+                            {ret.refund ? (
+                              <RefundWorkflowStatusBadge status={ret.refund.status} />
+                            ) : (
+                              <Badge variant={ret.status === 'POSTED' ? 'default' : 'secondary'}>
+                                {ret.status}
+                              </Badge>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            {ret.refund ? (
+                              <RefundPaymentStatusBadge status={ret.refund.paymentStatus} />
+                            ) : (
+                              <span className="text-xs text-muted-foreground">—</span>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            {ret.refund ? (
+                              <RefundInventoryStatusBadge status={ret.refund.inventoryStatus} />
+                            ) : (
+                              <span className="text-xs text-muted-foreground">—</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-1.5">
                               <Button
                                 type="button"
                                 size="sm"
                                 variant="outline"
                                 className="h-7 text-xs"
-                                disabled={approveReturnMutation.isPending}
-                                onClick={() => approveReturnMutation.mutate(ret.id)}
+                                onClick={() => setSelectedReturnId(ret.id)}
                               >
-                                Approve &amp; Post
+                                <Eye className="me-1 h-3.5 w-3.5" />
+                                View Details
                               </Button>
-                            </PermissionGate>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
+                              {canNotify && isReturnNotifiable(ret) && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-7 text-xs"
+                                  onClick={() =>
+                                    handleNotifyApprover({
+                                      id: ret.id,
+                                      returnNumber: ret.returnNumber,
+                                      refundNumber: ret.refund?.refundNumber ?? null,
+                                    })
+                                  }
+                                >
+                                  <BellRing className="me-1 h-3.5 w-3.5" />
+                                  Notify
+                                </Button>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          )}
         </TabsContent>
       </Tabs>
     </div>

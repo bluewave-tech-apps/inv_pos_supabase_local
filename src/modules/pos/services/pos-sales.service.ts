@@ -112,6 +112,9 @@ export interface POSCheckoutResult {
     customerTaxNumber?: string | null;
     receiptHeader?: string | null;
     receiptFooter?: string | null;
+    logoUrl?: string | null;
+    returnPolicyText?: string | null;
+    showQrCode?: boolean;
     date: string;
     currency?: PosCurrencyInfo;
     paymentStatus?: string;
@@ -331,7 +334,21 @@ export class PosSalesService {
           where: { id: validated.posTerminalId },
           include: {
             company: true,
-            branch: true,
+            branch: {
+              include: {
+                branchAddresses: {
+                  include: {
+                    address: {
+                      include: { country: true, region: true },
+                    },
+                  },
+                  orderBy: { isPrimary: 'desc' },
+                  take: 1,
+                },
+              },
+            },
+            store: true,
+            receiptTemplate: true,
             assignedWarehouse: true,
           },
         });
@@ -460,8 +477,14 @@ export class PosSalesService {
           }
         }
 
-        // Resolve default currency
+        // Resolve default currency & load currency metadata for receipt formatting
         let currencyId = validated.currencyId || terminal.company.defaultCurrencyId || undefined;
+        let resolvedCurrencyInfo: PosCurrencyInfo = {
+          code: 'USD',
+          symbol: '$',
+          decimalPlaces: 2,
+        };
+        const currencyRepo = (tx as unknown as { currency?: typeof prisma.currency }).currency;
         if (!currencyId) {
           const fallbackCurrency = await tx.currency.findFirst({
             where: { isActive: true },
@@ -471,6 +494,23 @@ export class PosSalesService {
             throw new Error('No active currency configured in the system.');
           }
           currencyId = fallbackCurrency.id;
+          resolvedCurrencyInfo = {
+            code: fallbackCurrency.code,
+            symbol: fallbackCurrency.symbol,
+            decimalPlaces: fallbackCurrency.decimalPlaces,
+          };
+        } else if (currencyRepo && typeof currencyRepo.findUnique === 'function') {
+          const curRow = await currencyRepo.findUnique({
+            where: { id: currencyId },
+            select: { code: true, symbol: true, decimalPlaces: true },
+          });
+          if (curRow) {
+            resolvedCurrencyInfo = {
+              code: curRow.code,
+              symbol: curRow.symbol,
+              decimalPlaces: curRow.decimalPlaces,
+            };
+          }
         }
 
         // Validate terminal payment capability toggles & PosTerminalPaymentMethod configuration
@@ -557,8 +597,7 @@ export class PosSalesService {
           requireCustomerVal,
           allowSplitPaymentsVal,
           maxPaymentMethodsVal,
-          receiptHeaderVal,
-          receiptFooterVal,
+          resolvedReceiptConfig,
         ] = await Promise.all([
           this.resolveHierarchySettingValue(tx, {
             companyId,
@@ -592,21 +631,14 @@ export class PosSalesService {
             settingGroup: 'PAYMENT',
             settingKey: 'max_payment_methods_per_sale',
           }),
-          this.resolveHierarchySettingValue(tx, {
+          this.resolveReceiptConfig(tx, {
             companyId,
             branchId,
             storeId: terminal.storeId,
             posTerminalId: terminal.id,
-            settingGroup: 'RECEIPT',
-            settingKey: 'receipt_header',
-          }),
-          this.resolveHierarchySettingValue(tx, {
-            companyId,
-            branchId,
-            storeId: terminal.storeId,
-            posTerminalId: terminal.id,
-            settingGroup: 'RECEIPT',
-            settingKey: 'receipt_footer',
+            terminalReceiptHeader: terminal.receiptHeader,
+            terminalReceiptFooter: terminal.receiptFooter,
+            receiptTemplate: (terminal as any).receiptTemplate ?? null,
           }),
         ]);
         const requirePriceList = requirePriceListVal === true;
@@ -1541,16 +1573,16 @@ export class PosSalesService {
           const reservation = await stockReservationsService.createReservation(
             {
               companyId: companyId.toString(),
-              warehouseId: primaryWarehouseId.toString(),
               referenceType: 'FULFILLMENT',
               referenceId: createdInvoice.id.toString(),
+              expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
               notes: `POS ${validated.deliveryDetails!.deliveryMethod} reservation for invoice #${seqResult.documentNumber}`,
               lines: computedLines.map((l) => ({
                 inventoryItemId: l.inventoryItemId.toString(),
                 warehouseId: l.fulfilledWarehouseId.toString(),
                 locationId: l.locationId,
                 batchId: l.batchId,
-                quantity: l.quantity.toFixed(4),
+                quantityRequested: l.quantity.toFixed(4),
               })),
             },
             cashierEmpId.toString()
@@ -1558,7 +1590,7 @@ export class PosSalesService {
 
           stockPostResult = {
             transactionId: null,
-            reservationId: reservation.reservationId,
+            reservationId: reservation.id,
           };
         } else {
           const anyNegativeOverride = loadedItems.some((i) => i.requiresNegativeOverride);
@@ -1928,14 +1960,19 @@ export class PosSalesService {
           ? `${session.cashierEmployee.firstName} ${session.cashierEmployee.lastName}`.trim()
           : 'Cashier';
 
-        const receiptHeader =
-          typeof receiptHeaderVal === 'string'
-            ? receiptHeaderVal
-            : terminal.receiptHeader ?? null;
-        const receiptFooter =
-          typeof receiptFooterVal === 'string'
-            ? receiptFooterVal
-            : terminal.receiptFooter ?? null;
+        const primaryBranchAddr = (terminal.branch as any)?.branchAddresses?.[0]?.address;
+        const checkoutBranchAddress = primaryBranchAddr
+          ? [
+              primaryBranchAddr.buildingNumber,
+              primaryBranchAddr.street,
+              primaryBranchAddr.district,
+              primaryBranchAddr.cityName,
+              primaryBranchAddr.region?.name,
+              primaryBranchAddr.country?.name,
+            ]
+              .filter(Boolean)
+              .join(', ')
+          : null;
 
         return {
           success: true,
@@ -1985,30 +2022,57 @@ export class PosSalesService {
             branchName: terminal.branch.name,
             branchPhone: terminal.branch.phone ?? null,
             branchEmail: terminal.branch.email ?? null,
+            branchAddress: checkoutBranchAddress,
+            storeName: (terminal as any).store?.name ?? null,
             cashierName,
             terminalCode: terminal.terminalCode,
             customerName: attachedCustomerRecord?.name ?? null,
             customerCode: attachedCustomerRecord?.customerCode ?? null,
             customerPhone: attachedCustomerRecord?.phone ?? null,
             customerTaxNumber: attachedCustomerRecord?.taxId ?? null,
-            receiptHeader,
-            receiptFooter,
+            receiptHeader: resolvedReceiptConfig.receiptHeader,
+            receiptFooter: resolvedReceiptConfig.receiptFooter,
+            logoUrl: resolvedReceiptConfig.logoUrl,
+            returnPolicyText: resolvedReceiptConfig.returnPolicyText,
+            showQrCode: resolvedReceiptConfig.showQrCode,
             date: now.toISOString(),
+            currency: resolvedCurrencyInfo,
             paymentStatus,
             invoiceStatus: 'POSTED',
             paidAmount: formatDecimal4(netPaidAmount),
             balanceDue: formatDecimal4(balanceDue),
             totalTendered: formatDecimal4(totalTendered),
-            lines: computedLines.map((l) => ({
-              name: l.itemName,
-              sku: l.itemSku,
-              qty: l.quantity.toFixed(4),
-              price: l.unitPrice.toFixed(4),
-              discount: formatDecimal4(l.discountAmount),
-              tax: formatDecimal4(l.taxAmount),
-              total: formatDecimal4(l.lineTotal),
-              warehouseId: l.fulfilledWarehouseId.toString(),
-            })),
+            isReprint: false,
+            reprintCount: 0,
+            receiptSettings: {
+              defaultPaperSize: resolvedReceiptConfig.defaultPaperSize,
+              showCashierName: resolvedReceiptConfig.showCashierName,
+              showTaxBreakdown: resolvedReceiptConfig.showTaxBreakdown,
+              autoPrintAfterCheckout: resolvedReceiptConfig.autoPrintAfterCheckout,
+              reprintRequiresManager: resolvedReceiptConfig.reprintRequiresManager,
+            },
+            lines: computedLines.map((l) => {
+              const lineGross = l.quantity.times(l.unitPrice);
+              const taxableBase = lineGross.minus(l.discountAmount);
+              const inferredTaxPct =
+                taxableBase.gt(0) && l.taxAmount.gt(0)
+                  ? l.taxAmount.div(taxableBase).times(100).toFixed(2)
+                  : '0';
+              return {
+                name: l.itemName,
+                sku: l.itemSku,
+                qty: l.quantity.toFixed(4),
+                price: l.unitPrice.toFixed(4),
+                originalUnitPrice: l.originalUnitPrice ? l.originalUnitPrice.toFixed(4) : null,
+                discount: formatDecimal4(l.discountAmount),
+                promotionDiscount: formatDecimal4(l.promotionDiscountAmount),
+                manualDiscount: formatDecimal4(l.manualDiscountAmount),
+                tax: formatDecimal4(l.taxAmount),
+                taxRatePercent: inferredTaxPct,
+                total: formatDecimal4(l.lineTotal),
+                warehouseId: l.fulfilledWarehouseId.toString(),
+              };
+            }),
             subtotal: formatDecimal4(subtotalDec),
             tax: formatDecimal4(taxTotalDec),
             discount: formatDecimal4(discountTotalDec),
@@ -2511,7 +2575,11 @@ export class PosSalesService {
           },
         },
         store: true,
-        posTerminal: true,
+        posTerminal: {
+          include: {
+            receiptTemplate: true,
+          },
+        },
         customer: true,
         cashierEmployee: true,
         lines: {
@@ -2537,17 +2605,23 @@ export class PosSalesService {
       orderBy: { printedAt: 'desc' },
     });
 
-    // Resolve hierarchical RECEIPT settings safely
-    const receiptSettings = await this.resolveReceiptSettingsForInvoice(
-      inv.companyId,
-      inv.branchId,
-      inv.storeId ?? '',
-      inv.posTerminalId ?? ''
+    // Resolve hierarchical RECEIPT settings + terminal + template safely
+    const receiptConfig = await this.resolveReceiptConfig(
+      prisma as unknown as Prisma.TransactionClient,
+      {
+        companyId: inv.companyId,
+        branchId: inv.branchId,
+        storeId: inv.storeId ?? '',
+        posTerminalId: inv.posTerminalId ?? '',
+        terminalReceiptHeader: inv.posTerminal?.receiptHeader ?? null,
+        terminalReceiptFooter: inv.posTerminal?.receiptFooter ?? null,
+        receiptTemplate: (inv.posTerminal as any)?.receiptTemplate ?? null,
+      }
     );
 
     const reprintCount = printLogs.filter((pl) => pl.printType === 'REPRINT').length;
     const checkoutView = this.buildCheckoutResultFromExisting(inv, false, {
-      receiptSettings,
+      receiptConfig,
       reprintCount,
     });
     return {
@@ -2569,14 +2643,33 @@ export class PosSalesService {
     };
   }
 
-  private async resolveReceiptSettingsForInvoice(
-    companyId: bigint,
-    branchId: bigint,
-    storeId: string,
-    posTerminalId: string
+  /**
+   * Resolves effective POS receipt configuration with strict precedence:
+   *  - Header/Footer: non-empty explicit PosSetting (TERMINAL -> STORE -> BRANCH -> COMPANY)
+   *    -> non-empty Terminal field -> non-empty InvoiceTemplate -> System Default
+   *  - Paper Size: explicit PosSetting -> mapped InvoiceTemplate.layoutFormat -> System Default
+   */
+  public async resolveReceiptConfig(
+    tx: Prisma.TransactionClient,
+    params: {
+      companyId: bigint;
+      branchId: bigint;
+      storeId: string;
+      posTerminalId: string;
+      terminalReceiptHeader?: string | null;
+      terminalReceiptFooter?: string | null;
+      receiptTemplate?: {
+        layoutFormat?: string | null;
+        logoUrl?: string | null;
+        headerText?: string | null;
+        footerText?: string | null;
+        returnPolicyText?: string | null;
+        showTaxBreakdown?: boolean;
+        showQrCode?: boolean;
+      } | null;
+    }
   ) {
     const defaults = POS_SETTING_DEFAULTS.RECEIPT;
-    const txLike = prisma as unknown as Prisma.TransactionClient;
     const [
       headerVal,
       footerVal,
@@ -2586,81 +2679,117 @@ export class PosSalesService {
       autoPrintVal,
       reprintMgrVal,
     ] = await Promise.all([
-      this.resolveHierarchySettingValue(txLike, {
-        companyId,
-        branchId,
-        storeId,
-        posTerminalId,
+      this.resolveHierarchySettingValue(tx, {
+        companyId: params.companyId,
+        branchId: params.branchId,
+        storeId: params.storeId,
+        posTerminalId: params.posTerminalId,
         settingGroup: 'RECEIPT',
         settingKey: 'receipt_header',
       }),
-      this.resolveHierarchySettingValue(txLike, {
-        companyId,
-        branchId,
-        storeId,
-        posTerminalId,
+      this.resolveHierarchySettingValue(tx, {
+        companyId: params.companyId,
+        branchId: params.branchId,
+        storeId: params.storeId,
+        posTerminalId: params.posTerminalId,
         settingGroup: 'RECEIPT',
         settingKey: 'receipt_footer',
       }),
-      this.resolveHierarchySettingValue(txLike, {
-        companyId,
-        branchId,
-        storeId,
-        posTerminalId,
+      this.resolveHierarchySettingValue(tx, {
+        companyId: params.companyId,
+        branchId: params.branchId,
+        storeId: params.storeId,
+        posTerminalId: params.posTerminalId,
         settingGroup: 'RECEIPT',
         settingKey: 'default_paper_size',
       }),
-      this.resolveHierarchySettingValue(txLike, {
-        companyId,
-        branchId,
-        storeId,
-        posTerminalId,
+      this.resolveHierarchySettingValue(tx, {
+        companyId: params.companyId,
+        branchId: params.branchId,
+        storeId: params.storeId,
+        posTerminalId: params.posTerminalId,
         settingGroup: 'RECEIPT',
         settingKey: 'show_cashier_name',
       }),
-      this.resolveHierarchySettingValue(txLike, {
-        companyId,
-        branchId,
-        storeId,
-        posTerminalId,
+      this.resolveHierarchySettingValue(tx, {
+        companyId: params.companyId,
+        branchId: params.branchId,
+        storeId: params.storeId,
+        posTerminalId: params.posTerminalId,
         settingGroup: 'RECEIPT',
         settingKey: 'show_tax_breakdown',
       }),
-      this.resolveHierarchySettingValue(txLike, {
-        companyId,
-        branchId,
-        storeId,
-        posTerminalId,
+      this.resolveHierarchySettingValue(tx, {
+        companyId: params.companyId,
+        branchId: params.branchId,
+        storeId: params.storeId,
+        posTerminalId: params.posTerminalId,
         settingGroup: 'RECEIPT',
         settingKey: 'auto_print_after_checkout',
       }),
-      this.resolveHierarchySettingValue(txLike, {
-        companyId,
-        branchId,
-        storeId,
-        posTerminalId,
+      this.resolveHierarchySettingValue(tx, {
+        companyId: params.companyId,
+        branchId: params.branchId,
+        storeId: params.storeId,
+        posTerminalId: params.posTerminalId,
         settingGroup: 'RECEIPT',
         settingKey: 'reprint_requires_manager',
       }),
     ]);
 
-    const paperSizeRaw = String(paperSizeVal ?? defaults.default_paper_size);
-    const defaultPaperSize: 'THERMAL_80MM' | 'THERMAL_58MM' | 'A4' | 'A5' =
-      paperSizeRaw === 'THERMAL_58MM' ||
-      paperSizeRaw === 'A4' ||
-      paperSizeRaw === 'A5' ||
-      paperSizeRaw === 'THERMAL_80MM'
-        ? paperSizeRaw
-        : 'THERMAL_80MM';
+    const nonEmpty = (val: unknown): string | null =>
+      typeof val === 'string' && val.trim().length > 0 ? val : null;
+
+    const receiptHeader =
+      nonEmpty(headerVal) ??
+      nonEmpty(params.terminalReceiptHeader) ??
+      nonEmpty(params.receiptTemplate?.headerText) ??
+      (defaults.receipt_header as string);
+
+    const receiptFooter =
+      nonEmpty(footerVal) ??
+      nonEmpty(params.terminalReceiptFooter) ??
+      nonEmpty(params.receiptTemplate?.footerText) ??
+      (defaults.receipt_footer as string);
+
+    const mapPaperSize = (
+      raw: unknown
+    ): 'THERMAL_80MM' | 'THERMAL_58MM' | 'A4' | 'A5' | null => {
+      const s = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
+      if (s === 'THERMAL_80MM' || s === 'THERMAL_58MM' || s === 'A4' || s === 'A5') {
+        return s;
+      }
+      return null;
+    };
+
+    const defaultPaperSize =
+      mapPaperSize(paperSizeVal) ??
+      mapPaperSize(params.receiptTemplate?.layoutFormat) ??
+      (defaults.default_paper_size as 'THERMAL_80MM' | 'THERMAL_58MM' | 'A4' | 'A5');
 
     return {
-      receiptHeader: typeof headerVal === 'string' ? headerVal : (defaults.receipt_header as string),
-      receiptFooter: typeof footerVal === 'string' ? footerVal : (defaults.receipt_footer as string),
+      receiptHeader,
+      receiptFooter,
+      logoUrl: nonEmpty(params.receiptTemplate?.logoUrl),
+      returnPolicyText: nonEmpty(params.receiptTemplate?.returnPolicyText),
+      showQrCode: params.receiptTemplate?.showQrCode ?? true,
       defaultPaperSize,
-      showCashierName: typeof showCashierVal === 'boolean' ? showCashierVal : Boolean(defaults.show_cashier_name),
-      showTaxBreakdown: typeof showTaxVal === 'boolean' ? showTaxVal : Boolean(defaults.show_tax_breakdown),
-      autoPrintAfterCheckout: typeof autoPrintVal === 'boolean' ? autoPrintVal : Boolean(defaults.auto_print_after_checkout),
-      reprintRequiresManager: typeof reprintMgrVal === 'boolean' ? reprintMgrVal : Boolean(defaults.reprint_requires_manager),
+      showCashierName:
+        typeof showCashierVal === 'boolean'
+          ? showCashierVal
+          : Boolean(defaults.show_cashier_name),
+      showTaxBreakdown:
+        typeof showTaxVal === 'boolean'
+          ? showTaxVal
+          : (params.receiptTemplate?.showTaxBreakdown ?? Boolean(defaults.show_tax_breakdown)),
+      autoPrintAfterCheckout:
+        typeof autoPrintVal === 'boolean'
+          ? autoPrintVal
+          : Boolean(defaults.auto_print_after_checkout),
+      reprintRequiresManager:
+        typeof reprintMgrVal === 'boolean'
+          ? reprintMgrVal
+          : Boolean(defaults.reprint_requires_manager),
     };
   }
 
@@ -3214,9 +3343,12 @@ export class PosSalesService {
     invoice: any,
     isIdempotentReplay: boolean,
     extra?: {
-      receiptSettings?: {
+      receiptConfig?: {
         receiptHeader?: string | null;
         receiptFooter?: string | null;
+        logoUrl?: string | null;
+        returnPolicyText?: string | null;
+        showQrCode?: boolean;
         defaultPaperSize: 'THERMAL_80MM' | 'THERMAL_58MM' | 'A4' | 'A5';
         showCashierName: boolean;
         showTaxBreakdown: boolean;
@@ -3284,9 +3416,9 @@ export class PosSalesService {
       : undefined;
 
     const resolvedHeader =
-      invoice.posTerminal?.receiptHeader ?? extra?.receiptSettings?.receiptHeader ?? null;
+      extra?.receiptConfig?.receiptHeader ?? invoice.posTerminal?.receiptHeader ?? null;
     const resolvedFooter =
-      invoice.posTerminal?.receiptFooter ?? extra?.receiptSettings?.receiptFooter ?? null;
+      extra?.receiptConfig?.receiptFooter ?? invoice.posTerminal?.receiptFooter ?? null;
 
     const qrCodeTlv = invoice.company?.taxNumber
       ? encodeZatcaTlvBase64({
@@ -3343,6 +3475,9 @@ export class PosSalesService {
         customerTaxNumber: invoice.customer?.taxId ?? null,
         receiptHeader: resolvedHeader,
         receiptFooter: resolvedFooter,
+        logoUrl: extra?.receiptConfig?.logoUrl ?? null,
+        returnPolicyText: extra?.receiptConfig?.returnPolicyText ?? null,
+        showQrCode: extra?.receiptConfig?.showQrCode ?? true,
         date: isoDate,
         currency,
         paymentStatus: invoice.paymentStatus,
@@ -3352,13 +3487,13 @@ export class PosSalesService {
         totalTendered: formatDecimal4(totalTenderedDec),
         isReprint: (extra?.reprintCount ?? 0) > 0,
         reprintCount: extra?.reprintCount ?? 0,
-        receiptSettings: extra?.receiptSettings
+        receiptSettings: extra?.receiptConfig
           ? {
-              defaultPaperSize: extra.receiptSettings.defaultPaperSize,
-              showCashierName: extra.receiptSettings.showCashierName,
-              showTaxBreakdown: extra.receiptSettings.showTaxBreakdown,
-              autoPrintAfterCheckout: extra.receiptSettings.autoPrintAfterCheckout,
-              reprintRequiresManager: extra.receiptSettings.reprintRequiresManager,
+              defaultPaperSize: extra.receiptConfig.defaultPaperSize,
+              showCashierName: extra.receiptConfig.showCashierName,
+              showTaxBreakdown: extra.receiptConfig.showTaxBreakdown,
+              autoPrintAfterCheckout: extra.receiptConfig.autoPrintAfterCheckout,
+              reprintRequiresManager: extra.receiptConfig.reprintRequiresManager,
             }
           : undefined,
         lines: (invoice.lines || []).map((l: any) => {

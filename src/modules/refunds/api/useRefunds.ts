@@ -133,6 +133,8 @@ export function useCancelRefund(refundId: string) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: refundQueryKeys.detail(refundId) })
       void qc.invalidateQueries({ queryKey: refundQueryKeys.all })
+      void qc.invalidateQueries({ queryKey: ['pos-recent-returns'] })
+      void qc.invalidateQueries({ queryKey: ['pos-return-detail'] })
     },
   })
 }
@@ -145,6 +147,8 @@ export function useApproveRefund(refundId: string) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: refundQueryKeys.detail(refundId) })
       void qc.invalidateQueries({ queryKey: refundQueryKeys.all })
+      void qc.invalidateQueries({ queryKey: ['pos-recent-returns'] })
+      void qc.invalidateQueries({ queryKey: ['pos-return-detail'] })
     },
   })
 }
@@ -157,6 +161,8 @@ export function useRejectRefund(refundId: string) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: refundQueryKeys.detail(refundId) })
       void qc.invalidateQueries({ queryKey: refundQueryKeys.all })
+      void qc.invalidateQueries({ queryKey: ['pos-recent-returns'] })
+      void qc.invalidateQueries({ queryKey: ['pos-return-detail'] })
     },
   })
 }
@@ -219,6 +225,8 @@ export function useReceiveRefundItems(refundId: string) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: refundQueryKeys.detail(refundId) })
       void qc.invalidateQueries({ queryKey: refundQueryKeys.all })
+      void qc.invalidateQueries({ queryKey: ['pos-recent-returns'] })
+      void qc.invalidateQueries({ queryKey: ['pos-return-detail'] })
     },
   })
 }
@@ -231,6 +239,8 @@ export function useInspectRefundItems(refundId: string) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: refundQueryKeys.detail(refundId) })
       void qc.invalidateQueries({ queryKey: refundQueryKeys.all })
+      void qc.invalidateQueries({ queryKey: ['pos-recent-returns'] })
+      void qc.invalidateQueries({ queryKey: ['pos-return-detail'] })
     },
   })
 }
@@ -243,6 +253,8 @@ export function useRecordRefundDispositions(refundId: string) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: refundQueryKeys.detail(refundId) })
       void qc.invalidateQueries({ queryKey: refundQueryKeys.all })
+      void qc.invalidateQueries({ queryKey: ['pos-recent-returns'] })
+      void qc.invalidateQueries({ queryKey: ['pos-return-detail'] })
     },
   })
 }
@@ -255,6 +267,8 @@ export function useProcessRefundPayment(refundId: string) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: refundQueryKeys.detail(refundId) })
       void qc.invalidateQueries({ queryKey: refundQueryKeys.all })
+      void qc.invalidateQueries({ queryKey: ['pos-recent-returns'] })
+      void qc.invalidateQueries({ queryKey: ['pos-return-detail'] })
     },
   })
 }
@@ -267,6 +281,8 @@ export function useRetryRefundPayment(refundId: string) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: refundQueryKeys.detail(refundId) })
       void qc.invalidateQueries({ queryKey: refundQueryKeys.all })
+      void qc.invalidateQueries({ queryKey: ['pos-recent-returns'] })
+      void qc.invalidateQueries({ queryKey: ['pos-return-detail'] })
     },
   })
 }
@@ -291,6 +307,8 @@ export function useExecuteExchangeRefund(refundId: string) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: refundQueryKeys.detail(refundId) })
       void qc.invalidateQueries({ queryKey: refundQueryKeys.all })
+      void qc.invalidateQueries({ queryKey: ['pos-recent-returns'] })
+      void qc.invalidateQueries({ queryKey: ['pos-return-detail'] })
     },
   })
 }
@@ -303,6 +321,8 @@ export function useReverseCompletedRefund(refundId: string) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: refundQueryKeys.detail(refundId) })
       void qc.invalidateQueries({ queryKey: refundQueryKeys.all })
+      void qc.invalidateQueries({ queryKey: ['pos-recent-returns'] })
+      void qc.invalidateQueries({ queryKey: ['pos-return-detail'] })
     },
   })
 }

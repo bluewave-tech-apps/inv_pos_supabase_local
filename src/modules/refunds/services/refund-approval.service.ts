@@ -14,6 +14,7 @@ import {
   type RefundActorContext,
 } from './refund-authorization.service'
 import { assertWorkflowTransition, recordRefundStatusHistory } from './refund-status.service'
+import { isLinkedToSalesReturn, syncLinkedSalesReturnInTx } from './refund-sales-return-sync.service'
 import { RefundConflictError, RefundNotFoundError, refundService } from './refund.service'
 
 export class RefundApprovalService {
@@ -193,6 +194,12 @@ export class RefundApprovalService {
             },
           },
         })
+
+        await syncLinkedSalesReturnInTx(tx, {
+          refundId: id,
+          actorEmployeeId: actor.employeeId,
+          reason: input.comments ?? 'Approved in Refunds module',
+        })
       } else {
         // Multi-level: stays PENDING_APPROVAL until next approver acts
         await recordRefundStatusHistory(tx, {
@@ -312,8 +319,8 @@ export class RefundApprovalService {
         },
       })
 
-      // Release reserved returned_quantity on sales_invoice_lines
-      if (request.salesInvoiceId && !request.isWithoutInvoice) {
+      // Release reserved returned_quantity on sales_invoice_lines (linked SalesReturn refunds manage this in syncLinkedSalesReturnInTx)
+      if (request.salesInvoiceId && !request.isWithoutInvoice && !isLinkedToSalesReturn(request)) {
         await tx.$queryRaw`
           SELECT id FROM public.sales_invoice_lines
           WHERE sales_invoice_id = ${request.salesInvoiceId}
@@ -339,6 +346,12 @@ export class RefundApprovalService {
           status: 'REJECTED',
           paymentStatus: 'CANCELLED',
         },
+      })
+
+      await syncLinkedSalesReturnInTx(tx, {
+        refundId: id,
+        actorEmployeeId: actor.employeeId,
+        reason: rejectionReason,
       })
 
       await recordRefundStatusHistory(tx, {

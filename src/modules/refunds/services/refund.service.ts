@@ -43,6 +43,10 @@ import {
   assertWorkflowTransition,
   recordRefundStatusHistory,
 } from "./refund-status.service";
+import {
+  isLinkedToSalesReturn,
+  syncLinkedSalesReturnInTx,
+} from "./refund-sales-return-sync.service";
 import { mapRefundToDto } from "../utils/refund-mapper";
 
 export class RefundNotFoundError extends Error {
@@ -1149,8 +1153,12 @@ export class RefundService {
 
       assertWorkflowTransition(existing.status, "CANCELLED");
 
-      // Release reserved returned_quantity on sales_invoice_lines
-      if (existing.salesInvoiceId && !existing.isWithoutInvoice) {
+      // Release reserved returned_quantity on sales_invoice_lines (linked SalesReturn refunds manage this in syncLinkedSalesReturnInTx)
+      if (
+        existing.salesInvoiceId &&
+        !existing.isWithoutInvoice &&
+        !isLinkedToSalesReturn(existing)
+      ) {
         await tx.$queryRaw`
           SELECT id FROM public.sales_invoice_lines
           WHERE sales_invoice_id = ${existing.salesInvoiceId}
@@ -1177,6 +1185,12 @@ export class RefundService {
           paymentStatus: "CANCELLED",
           cancelledAt: new Date(),
         },
+      });
+
+      await syncLinkedSalesReturnInTx(tx, {
+        refundId: id,
+        actorEmployeeId: actor.employeeId,
+        reason,
       });
 
       await recordRefundStatusHistory(tx, {
@@ -1541,6 +1555,12 @@ export class RefundService {
         },
       });
 
+      await syncLinkedSalesReturnInTx(tx, {
+        refundId: id,
+        actorEmployeeId: actor.employeeId,
+        reason: "Exchange executed in Refunds module",
+      });
+
       await recordRefundStatusHistory(tx, {
         refundId: id,
         previousStatus: request.status,
@@ -1753,8 +1773,12 @@ export class RefundService {
         });
       }
 
-      // Restore returnedQuantity on original sales_invoice_lines
-      if (request.salesInvoiceId && !request.isWithoutInvoice) {
+      // Restore returnedQuantity on original sales_invoice_lines (linked SalesReturn refunds manage this in syncLinkedSalesReturnInTx)
+      if (
+        request.salesInvoiceId &&
+        !request.isWithoutInvoice &&
+        !isLinkedToSalesReturn(request)
+      ) {
         await tx.$queryRaw`
           SELECT id FROM public.sales_invoice_lines
           WHERE sales_invoice_id = ${request.salesInvoiceId}
@@ -1781,6 +1805,12 @@ export class RefundService {
           paymentStatus: "CANCELLED",
           cancelledAt: new Date(),
         },
+      });
+
+      await syncLinkedSalesReturnInTx(tx, {
+        refundId: id,
+        actorEmployeeId: actor.employeeId,
+        reason: input.reason,
       });
 
       await recordRefundStatusHistory(tx, {

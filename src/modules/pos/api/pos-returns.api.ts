@@ -112,6 +112,7 @@ export const getPosReturnDetailServerFn = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const ctx = await requireAuthorizedPosContext({
       requiredPermission: 'pos.return.create',
+      legacyAliasPermission: 'pos.sale.history.view',
       requireAssignedToTerminal: false,
     });
     return await posReturnsService.getReturnDetail(ctx.companyId.toString(), data.returnId);

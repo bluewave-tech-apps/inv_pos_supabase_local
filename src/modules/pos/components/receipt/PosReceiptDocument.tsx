@@ -53,6 +53,9 @@ export interface PosReceiptPayloadDto {
   customerTaxNumber?: string | null
   receiptHeader?: string | null
   receiptFooter?: string | null
+  logoUrl?: string | null
+  returnPolicyText?: string | null
+  showQrCode?: boolean
   date: string
   currency?: PosCurrencyInfo
   paymentStatus?: string
@@ -103,6 +106,7 @@ export interface PosReceiptDocumentProps {
   deliveryInfo?: PosReceiptDeliverySnapshot
   showCashierNameOverride?: boolean
   showTaxBreakdownOverride?: boolean
+  onQrReady?: () => void
 }
 
 function paymentMethodLabel(method: string, isAr: boolean, bilingual: boolean): string {
@@ -130,6 +134,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
   deliveryInfo,
   showCashierNameOverride,
   showTaxBreakdownOverride,
+  onQrReady,
 }) => {
   const { language, isRtl } = useLanguage()
   const isAr = language === 'ar' || isRtl
@@ -177,20 +182,33 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
     receipt.tax,
   ])
 
+  const showQr = receipt.showQrCode !== false
+
   useEffect(() => {
     let active = true
+    if (!showQr) {
+      setQrDataUrl('')
+      onQrReady?.()
+      return
+    }
     const width = paperSize === 'THERMAL_58MM' ? 116 : paperSize === 'THERMAL_80MM' ? 140 : 132
     generateQrDataUrl(qrResolved.payload, width)
       .then((url) => {
-        if (active) setQrDataUrl(url)
+        if (active) {
+          setQrDataUrl(url)
+          onQrReady?.()
+        }
       })
       .catch(() => {
-        if (active) setQrDataUrl('')
+        if (active) {
+          setQrDataUrl('')
+          onQrReady?.()
+        }
       })
     return () => {
       active = false
     }
-  }, [qrResolved.payload, paperSize])
+  }, [qrResolved.payload, paperSize, showQr])
 
   const isThermal = paperSize === 'THERMAL_80MM' || paperSize === 'THERMAL_58MM'
   const is58mm = paperSize === 'THERMAL_58MM'
@@ -228,6 +246,15 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
 
         {/* Store & Tax Identity Header */}
         <header className="text-center pb-2.5 border-b border-dashed border-slate-400 space-y-0.5">
+          {receipt.logoUrl && (
+            <div className="pb-1 flex justify-center">
+              <img
+                src={receipt.logoUrl}
+                alt={receipt.companyName}
+                className="max-h-12 max-w-[140px] object-contain"
+              />
+            </div>
+          )}
           <h2
             dir="auto"
             className={`font-extrabold tracking-tight text-slate-950 ${
@@ -465,25 +492,27 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
         </section>
 
         {/* Real Scannable QR Code */}
-        <section className="py-3 text-center space-y-1.5 print-break-inside-avoid">
-          <div className="inline-flex flex-col items-center rounded border border-slate-300 bg-white p-2">
-            {qrDataUrl ? (
-              <img
-                src={qrDataUrl}
-                alt={`QR ${receipt.receiptNumber}`}
-                className={is58mm ? 'h-24 w-24' : 'h-28 w-28'}
-              />
-            ) : (
-              <div className="h-24 w-24 flex items-center justify-center text-[10px] text-slate-400">
-                QR
-              </div>
-            )}
-          </div>
-          <p className="font-mono-numbers text-[9.5px] text-slate-600 tracking-tight">
-            {receipt.receiptNumber}
-            {qrResolved.format === 'ZATCA_TLV' ? ' · E-Receipt TLV' : ''}
-          </p>
-        </section>
+        {showQr && (
+          <section className="py-3 text-center space-y-1.5 print-break-inside-avoid">
+            <div className="inline-flex flex-col items-center rounded border border-slate-300 bg-white p-2">
+              {qrDataUrl ? (
+                <img
+                  src={qrDataUrl}
+                  alt={`QR ${receipt.receiptNumber}`}
+                  className={is58mm ? 'h-24 w-24' : 'h-28 w-28'}
+                />
+              ) : (
+                <div className="h-24 w-24 flex items-center justify-center text-[10px] text-slate-400">
+                  QR
+                </div>
+              )}
+            </div>
+            <p className="font-mono-numbers text-[9.5px] text-slate-600 tracking-tight">
+              {receipt.receiptNumber}
+              {qrResolved.format === 'ZATCA_TLV' ? ' · E-Receipt TLV' : ''}
+            </p>
+          </section>
+        )}
 
         {/* Footer Policy */}
         <footer className="pt-2 border-t border-dashed border-slate-400 text-center space-y-1">
@@ -496,6 +525,12 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
               {lbl('Thank you for shopping with us!', 'شكراً لتسوقكم معنا!')}
             </p>
           )}
+          {receipt.returnPolicyText &&
+            receipt.returnPolicyText.trim() !== (receipt.receiptFooter ?? '').trim() && (
+              <p dir="auto" className="text-[9.5px] text-slate-600 leading-snug pt-0.5">
+                {receipt.returnPolicyText}
+              </p>
+            )}
           {receipt.companyWebsite && (
             <p className="font-mono-numbers text-[9.5px] text-slate-500">
               {receipt.companyWebsite}
@@ -529,6 +564,15 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
       {/* Top Executive Header Band */}
       <header className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-slate-900 pb-5">
         <div className="space-y-1">
+          {receipt.logoUrl && (
+            <div className="pb-1.5">
+              <img
+                src={receipt.logoUrl}
+                alt={receipt.companyName}
+                className="max-h-14 max-w-[180px] object-contain"
+              />
+            </div>
+          )}
           <h1 dir="auto" className={`${isA5 ? 'text-xl' : 'text-2xl'} font-extrabold tracking-tight text-slate-950`}>
             {receipt.companyName || receipt.companyLegalName || 'POS STORE'}
           </h1>
@@ -702,15 +746,17 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
       {/* Bottom Summary & QR Verification Grid */}
       <section className="grid grid-cols-1 sm:grid-cols-12 gap-6 pt-2 border-t border-slate-300 print-break-inside-avoid">
         <div className="sm:col-span-7 flex gap-4 items-start">
-          <div className="shrink-0 rounded border border-slate-300 bg-white p-2 text-center">
-            {qrDataUrl ? (
-              <img src={qrDataUrl} alt={`QR ${receipt.receiptNumber}`} className="h-28 w-28" />
-            ) : (
-              <div className="h-28 w-28 flex items-center justify-center text-xs text-slate-400">
-                QR
-              </div>
-            )}
-          </div>
+          {showQr && (
+            <div className="shrink-0 rounded border border-slate-300 bg-white p-2 text-center">
+              {qrDataUrl ? (
+                <img src={qrDataUrl} alt={`QR ${receipt.receiptNumber}`} className="h-28 w-28" />
+              ) : (
+                <div className="h-28 w-28 flex items-center justify-center text-xs text-slate-400">
+                  QR
+                </div>
+              )}
+            </div>
+          )}
           <div className="space-y-2 text-xs flex-1">
             <div className="font-bold uppercase tracking-wider text-slate-700 text-[11px]">
               {lbl('Payment Tenders', 'تفاصيل الدفع')}
@@ -731,6 +777,12 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
                 {receipt.receiptFooter}
               </p>
             )}
+            {receipt.returnPolicyText &&
+              receipt.returnPolicyText.trim() !== (receipt.receiptFooter ?? '').trim() && (
+                <p dir="auto" className="text-[10.5px] text-slate-500 leading-relaxed">
+                  {receipt.returnPolicyText}
+                </p>
+              )}
           </div>
         </div>
 

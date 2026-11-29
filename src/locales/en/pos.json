@@ -58,6 +58,10 @@
     "LOCKED": "Locked by Supervisor"
   },
   "receipt": {
+    "finalReceiptTitle": "Final Receipt",
+    "finalReceiptSubtitle": "Configured with your selected terminal receipt settings. Ready for thermal or PDF printing.",
+    "openFullPage": "Open Full Receipt & Audit Log",
+    "newSale": "New Sale / Close",
     "formatAndPrint": "Format & Print Options",
     "paperFormat": "Paper Format",
     "bilingualMode": "Bilingual (AR + EN)",
