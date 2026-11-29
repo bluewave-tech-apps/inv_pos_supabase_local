@@ -12,9 +12,10 @@
     "createRefund": "طلب استرداد جديد",
     "saveDraft": "حفظ كمسودة",
     "submit": "إرسال الطلب",
+    "submitRequest": "إنشاء وإرسال الطلب",
     "approve": "اعتماد الاسترداد",
     "reject": "رفض الاسترداد",
-    "cancel": "إلغاء الطلب",
+    "cancel": "إلغاء",
     "receiveItems": "استلام الأصناف المرتجعة",
     "inspectItems": "إتمام الفحص",
     "recordDispositions": "ترحيل تصريفات المخزون",
@@ -29,7 +30,12 @@
     "addDispositionSplit": "تقسيم التصريف",
     "addPaymentSplit": "إضافة وسيلة دفع",
     "executeExchange": "تنفيذ الاستبدال",
-    "reverseRefund": "عكس تعويضي"
+    "reverseRefund": "عكس تعويضي",
+    "configureReasons": "إعداد الأسباب",
+    "addLine": "إضافة صنف",
+    "remove": "حذف",
+    "returnFullInvoice": "إرجاع الفاتورة بالكامل",
+    "clearQuantities": "مسح"
   },
   "types": {
     "FULL_REFUND": "استرداد كلي",
@@ -128,17 +134,29 @@
     "refundedAmount": "المبلغ المسترد",
     "soldQty": "الكمية المباعة",
     "alreadyRefundedQty": "المسترد سابقاً",
-    "refundableQty": "المتاح للاسترداد",
+    "refundableQty": "المتاح",
     "returnQty": "كمية الإرجاع",
     "unitPrice": "سعر الوحدة التاريخي",
     "lineTotal": "إجمالي استرداد الصنف",
-    "notes": "ملاحظات",
+    "lineSubtotal": "الإجمالي التقديري",
+    "manualUnitPrice": "سعر الوحدة",
+    "condition": "الحالة",
+    "product": "المنتج",
+    "notes": "ملاحظات الموظف",
     "withoutInvoice": "استرداد بدون فاتورة أصلية (استثناء)",
+    "withoutInvoiceException": "استثناء بدون فاتورة",
     "policyOverride": "تطبيق تجاوز السياسة",
+    "applyOverride": "تطبيق تجاوز السياسة المخول",
     "policyOverrideReason": "مبرر تجاوز السياسة",
     "externalReference": "المرجع الخارجي / رمز التفويض",
     "createdBy": "أنشئ بواسطة",
-    "createdAt": "تاريخ الإنشاء"
+    "createdAt": "تاريخ الإنشاء",
+    "recentInvoices": "اختيار سريع لفاتورة مؤهلة حديثة",
+    "directLookup": "أو أدخل رقم الفاتورة / امسح الباركود",
+    "invoiceDate": "تاريخ الفاتورة",
+    "grandTotal": "إجمالي الفاتورة",
+    "alreadyRefunded": "المسترد مسبقاً",
+    "salesOrderId": "رقم طلب البيع (اختياري)"
   },
   "dashboard": {
     "totalRefundsToday": "مرتجعات اليوم",
@@ -206,5 +224,120 @@
     "empty": "لا توجد إشعارات بعد",
     "markAllRead": "تحديد الكل كمقروء",
     "unreadCount": "{{count}} غير مقروء"
+  },
+  "common": {
+    "loading": "جاري التحميل...",
+    "updating": "جاري التحديث...",
+    "required": "مطلوب",
+    "notRequired": "غير مطلوب"
+  },
+  "pages": {
+    "createTitle": "إنشاء طلب استرداد",
+    "createSubtitle": "ابحث عن الفاتورة المؤهلة لحساب قيم الاسترداد التاريخية والخصومات النسبية وقواعد السياسة.",
+    "approvalSubtitle": "الاعتماد متعدد المستويات وفصل الصلاحيات"
+  },
+  "badges": {
+    "withoutInvoiceMode": "استثناء: بدون فاتورة",
+    "invoiceBackedMode": "استرداد مرتبط بفاتورة"
+  },
+  "steps": {
+    "lookupInvoice": "1. البحث عن الفاتورة الأصلية",
+    "manualLines": "2. إدخال أصناف الاستثناء",
+    "selectLines": "2. تحديد كميات الإرجاع",
+    "details": "3. التصنيف والسبب وتحديد المعتمد"
+  },
+  "labels": {
+    "level": "المستوى",
+    "lineNumber": "الصنف #{{num}}"
+  },
+  "reasonFlags": {
+    "approvalShort": "اعتماد",
+    "returnShort": "إرجاع",
+    "inspectShort": "فحص",
+    "requiresApproval": "يتطلب اعتماداً دائماً",
+    "autoEligible": "مؤهل للاعتماد التلقائي",
+    "requiresReturn": "يتطلب إرجاعاً فعلياً",
+    "noReturnRequired": "بدون إرجاع فعلي",
+    "requiresInspection": "يتطلب فحصاً مخزنياً",
+    "noInspection": "بدون فحص"
+  },
+  "approvalAssignment": {
+    "title": "تحديد المعتمد المخول",
+    "singleLevelBadge": "مستوى اعتماد واحد",
+    "multiLevelBadge": "{{count}} مستويات اعتماد",
+    "whyTitle": "سبب طلب الاعتماد",
+    "loading": "جاري البحث عن الموظفين المخولين للاعتماد...",
+    "loadError": "تعذر تحميل قائمة المعتمدين. حاول مرة أخرى.",
+    "unlimited": "غير محدود",
+    "limitUpTo": "حتى",
+    "assignedOtherLevel": "محدد في مستوى آخر",
+    "level1Label": "معتمد المستوى الأول",
+    "levelNLabel": "معتمد المستوى {{level}} (صلاحية عليا)",
+    "highValuePermHint": "يتطلب صلاحية refunds.approval.approve_high_value",
+    "noEligibleHighValue": "لا يوجد موظف نشط آخر في هذا الفرع يملك صلاحية اعتماد المبالغ العالية.",
+    "noEligibleLevel1": "لا يوجد موظف نشط آخر في هذا الفرع يملك صلاحيات وحدود الاعتماد المطلوبة.",
+    "selectPlaceholder": "اختر الموظف المخول...",
+    "searchPlaceholder": "ابحث بالاسم أو الرقم الوظيفي أو الدور أو البريد...",
+    "noMatch": "لا يوجد معتمدون مطابقون للبحث.",
+    "assignedElsewhereTitle": "الطلب معين لمعتمد آخر",
+    "assignedElsewhereBody": "مستوى الاعتماد {{level}} معين للموظف {{name}}. لا يمكن البت فيه إلا من المعتمد المعين أو مدير النظام.",
+    "assignedTo": "معين إلى",
+    "decidedBy": "تم البت بواسطة",
+    "submitDialogTitle": "تحديد المعتمدين قبل الإرسال",
+    "submitDialogDesc": "يتطلب هذا الطلب اعتماد المشرف قبل التنفيذ. اختر معتمداً مخولاً لكل مستوى مطلوب."
+  },
+  "policyPreview": {
+    "title": "التقييم الفوري للسياسة والقواعد",
+    "approvalGate": "بوابة الاعتماد",
+    "approvalNeeded": "مطلوب ({{levels}} مستوى)",
+    "autoApproved": "اعتماد تلقائي",
+    "returnWindow": "مدة الإرجاع",
+    "physicalReturn": "الإرجاع الفعلي",
+    "inspection": "الفحص المخزني",
+    "autoApproveLimit": "حد الاعتماد التلقائي",
+    "allGatesClear": "جميع شروط السياسة مستوفاة"
+  },
+  "hints": {
+    "withoutReturnIndicator": "لن يتم تنفيذ إرجاع مخزني أو فحص مستودعي.",
+    "exchangeIndicator": "أرسل واعتمد الطلب لاختيار أصناف الاستبدال وإصدار فاتورة بديلة."
+  },
+  "warnings": {
+    "withoutInvoiceTitle": "وضع الاسترداد بدون فاتورة مفعّل",
+    "withoutInvoiceNotice": "الاسترداد بدون فاتورة يتطلب صلاحية `refunds.exception.without_invoice` واعتماداً إلزامياً من المشرف.",
+    "windowExceeded": "تم تجاوز مدة الإرجاع ({{days}} / {{max}} يوم)",
+    "overrideRequired": "فعّل تجاوز السياسة أدناه وأدخل مبرر المشرف للمتابعة.",
+    "reasonReturnConflictTitle": "السبب يتطلب إرجاعاً فعلياً",
+    "reasonReturnConflictBody": "سبب الاسترداد المحدد يتطلب إرجاع الصنف فعلياً. غيّر نوع الاسترداد أو فعّل تجاوز السياسة مع مبرر."
+  },
+  "errors": {
+    "loadReasonsFailed": "فشل تحميل أسباب الاسترداد من الخادم.",
+    "noActiveReasons": "لا توجد أسباب استرداد مفعّلة حالياً.",
+    "overrideReasonRequired": "مبرر تجاوز السياسة مطلوب.",
+    "reasonRequiredOnSubmit": "يرجى اختيار سبب استرداد صالح قبل الإرسال.",
+    "reasonRequiresReturnConflict": "السبب المحدد يتطلب إرجاعاً فعلياً. يرجى تغيير نوع الاسترداد أو تفعيل تجاوز السياسة.",
+    "approverRequiredPerLevel": "يرجى تعيين معتمد مخول لكل مستويات الاعتماد المطلوبة.",
+    "manualExceptionRequired": "الفرع وصنف واحد صالح على الأقل بكمية أكبر من صفر مطلوبان.",
+    "selectAtLeastOneItem": "حدد كمية واحدة على الأقل للاسترداد.",
+    "selfApprovalBlocked": "فصل الصلاحيات: لا يمكنك اعتماد طلب الاسترداد الذي أنشأته بنفسك.",
+    "rejectionReasonRequired": "ملاحظات / سبب الرفض مطلوب."
+  },
+  "loading": {
+    "reasons": "جاري تحميل أسباب الاسترداد..."
+  },
+  "placeholders": {
+    "selectReason": "اختر سبب الاسترداد...",
+    "searchReason": "ابحث بالاسم أو الرمز...",
+    "noMatchingReason": "لا توجد أسباب استرداد مطابقة.",
+    "pickRecentInvoice": "اختر من الفواتير الأخيرة المؤهلة...",
+    "searchRecentInvoice": "ابحث برقم الفاتورة أو اسم العميل...",
+    "noEligibleInvoices": "لا توجد فواتير مؤهلة.",
+    "invoiceSearch": "أدخل رقم الفاتورة أو المعرف (مثال POS-...)",
+    "selectBranch": "اختر الفرع...",
+    "searchBranch": "ابحث عن الفرع...",
+    "salesOrderId": "رقم طلب البيع المرتبط (اختياري)",
+    "selectProduct": "ابحث عن المنتج بالاسم أو SKU...",
+    "searchProduct": "اكتب اسم المنتج أو SKU...",
+    "notes": "أضف ملاحظات اختيارية لمراجعة المشرف وسجل التدقيق...",
+    "overrideReason": "مبرر إلزامي لتجاوز سياسة المتجر..."
   }
 }

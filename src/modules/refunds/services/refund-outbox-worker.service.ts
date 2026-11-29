@@ -135,9 +135,15 @@ export class RefundOutboxWorkerService {
         const notif = buildNotificationSpec(row.event_type, payload)
 
         if (notif && payload.companyId) {
+          const recipientEmployeeId =
+            row.event_type === 'refund.approval_required' && payload.assignedApproverId
+              ? BigInt(String(payload.assignedApproverId))
+              : null
+
           await notificationService.createNotification({
             companyId: BigInt(String(payload.companyId)),
             branchId: payload.branchId ? BigInt(String(payload.branchId)) : null,
+            recipientEmployeeId,
             targetPermissionKey: notif.permission,
             eventType: row.event_type,
             entityType: row.aggregate_type,

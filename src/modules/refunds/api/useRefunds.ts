@@ -7,12 +7,15 @@ import {
   getEligibleInvoiceFn,
   getRefundDashboardSummaryFn,
   getRefundFn,
+  getRefundFormOptionsFn,
   getRefundHistoryFn,
   getRefundReportFn,
   inspectRefundItemsFn,
+  listEligibleRefundApproversFn,
   listRefundPoliciesFn,
   listRefundReasonsFn,
   listRefundsFn,
+  previewRefundEvaluationFn,
   processRefundPaymentFn,
   receiveRefundItemsFn,
   reconcileRefundPaymentFn,
@@ -20,6 +23,7 @@ import {
   rejectRefundFn,
   retryRefundPaymentFn,
   reverseCompletedRefundFn,
+  searchEligibleInvoicesFn,
   submitRefundFn,
   updateDraftRefundFn,
   upsertRefundPolicyFn,
@@ -28,9 +32,11 @@ import {
 import type {
   CancelRefundInput,
   CreateRefundRequestInput,
+  EligibleApproversQueryInput,
   ExecuteExchangeInput,
   InspectRefundItemsInput,
   ListRefundsQuery,
+  PreviewRefundEvaluationInput,
   ProcessRefundPaymentInput,
   ReceiveRefundItemsInput,
   ReconcileRefundPaymentInput,
@@ -39,6 +45,7 @@ import type {
   RefundRejectInput,
   RefundReportQueryInput,
   RetryRefundPaymentInput,
+  SubmitRefundInput,
   UpdateDraftRefundInput,
   UpsertRefundPolicyInput,
   UpsertRefundReasonInput,
@@ -110,7 +117,7 @@ export function useUpdateDraftRefund(refundId: string) {
 export function useSubmitRefund(refundId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: () => submitRefundFn({ data: { refundId } }),
+    mutationFn: (payload?: SubmitRefundInput) => submitRefundFn({ data: { refundId, payload } }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: refundQueryKeys.detail(refundId) })
       void qc.invalidateQueries({ queryKey: refundQueryKeys.all })
@@ -158,6 +165,49 @@ export function useRefundReasons() {
   return useQuery({
     queryKey: ['refunds', 'reasons'] as const,
     queryFn: () => listRefundReasonsFn(),
+  })
+}
+
+export function useSearchEligibleInvoices(search: string, enabled = true) {
+  return useQuery({
+    queryKey: ['refunds', 'eligible-invoices-search', search] as const,
+    queryFn: () => searchEligibleInvoicesFn({ data: { search, limit: 20 } }),
+    enabled,
+    staleTime: 1000 * 30,
+  })
+}
+
+export function useRefundFormOptions(productSearch = '', enabled = true) {
+  return useQuery({
+    queryKey: ['refunds', 'form-options', productSearch] as const,
+    queryFn: () => getRefundFormOptionsFn({ data: { productSearch } }),
+    enabled,
+    staleTime: 1000 * 60,
+  })
+}
+
+export function usePreviewRefundEvaluation(
+  payload: PreviewRefundEvaluationInput | null,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['refunds', 'preview-evaluation', payload] as const,
+    queryFn: () => previewRefundEvaluationFn({ data: payload! }),
+    enabled: Boolean(enabled && payload && payload.branchId),
+    placeholderData: (prev) => prev,
+    retry: false,
+  })
+}
+
+export function useEligibleRefundApprovers(
+  params: EligibleApproversQueryInput | null,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['refunds', 'eligible-approvers', params] as const,
+    queryFn: () => listEligibleRefundApproversFn({ data: params! }),
+    enabled: Boolean(enabled && params && params.branchId),
+    staleTime: 1000 * 30,
   })
 }
 

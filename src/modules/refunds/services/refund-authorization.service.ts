@@ -3,8 +3,15 @@
  * for Refund Management operations.
  */
 
+import Decimal from 'decimal.js'
+import type { RefundType } from '@/generated/prisma/client'
 import { prisma } from '@/lib/db/prisma'
 import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server'
+import { evaluateEffectivePermission } from '@/modules/rbac/schemas/override.schema'
+import type {
+  AssignedRefundApproverInput,
+  EligibleRefundApproverDTO,
+} from '../types/refund.types'
 
 export class RefundForbiddenError extends Error {
   readonly code = 'REFUND_FORBIDDEN'
@@ -306,6 +313,281 @@ export class RefundAuthorizationService {
         `Access denied for branch ${targetBranchId.toString()}`,
       )
     }
+  }
+
+  /**
+   * Returns true if the given employee currently holds an active super_admin role or wildcard permission.
+   */
+  async isSuperAdmin(employeeId: bigint): Promise<boolean> {
+    const now = new Date()
+    const assignments = await prisma.employeeRoleAssignment.findMany({
+      where: {
+        employeeId,
+        status: 'ACTIVE',
+        OR: [{ effectiveTo: null }, { effectiveTo: { gte: now } }],
+      },
+      include: {
+        role: {
+          include: {
+            rolePermissions: { include: { permission: { select: { key: true } } } },
+          },
+        },
+      },
+    })
+
+    return assignments.some(
+      (a) =>
+        a.role.key === 'super_admin' ||
+        a.role.rolePermissions.some(
+          (rp) => rp.permission.key === '*' || rp.permission.key === 'system.super_admin',
+        ),
+    )
+  }
+
+  /**
+   * Lists active company employees eligible to approve a refund in the given branch/context,
+   * strictly enforcing RBAC permissions, branch scope, monetary limit, and Segregation of Duties.
+   */
+  async listEligibleApprovers(
+    actor: RefundActorContext,
+    query: {
+      branchId: bigint
+      totalAmount: string | number
+      refundType: RefundType
+      isWithoutInvoice: boolean
+      hasPolicyOverride: boolean
+      approvalLevelsRequired: number
+    },
+  ): Promise<EligibleRefundApproverDTO[]> {
+    const now = new Date()
+    const branchIdStr = query.branchId.toString()
+    const requestedTotal = new Decimal(query.totalAmount || '0')
+
+    const requiredBasePermissions = ['refunds.approval.approve']
+    if (query.hasPolicyOverride) {
+      requiredBasePermissions.push('refunds.approval.override_policy')
+    }
+    if (query.isWithoutInvoice) {
+      requiredBasePermissions.push('refunds.approval.approve_without_receipt')
+    }
+    if (query.refundType === 'REFUND_WITHOUT_RETURN') {
+      requiredBasePermissions.push('refunds.approval.approve_without_return')
+    }
+
+    const employees = await prisma.employee.findMany({
+      where: {
+        status: 'ACTIVE',
+        id: { not: actor.employeeId },
+        primaryBranch: { companyId: actor.companyId },
+      },
+      select: {
+        id: true,
+        employeeNumber: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        jobTitle: true,
+        roleAssignments: {
+          where: {
+            status: 'ACTIVE',
+            OR: [{ effectiveTo: null }, { effectiveTo: { gte: now } }],
+          },
+          include: {
+            role: {
+              include: {
+                rolePermissions: { include: { permission: { select: { key: true } } } },
+              },
+            },
+            scopes: { select: { branchId: true, warehouseId: true } },
+          },
+        },
+        permissionOverrides: {
+          where: {
+            status: 'ACTIVE',
+            OR: [{ effectiveTo: null }, { effectiveTo: { gte: now } }],
+          },
+          include: { permission: { select: { key: true } } },
+        },
+      },
+    })
+
+    const eligible: EligibleRefundApproverDTO[] = []
+    const totalLevels = Math.max(1, query.approvalLevelsRequired)
+
+    for (const emp of employees) {
+      const matchingRolePermissions: string[] = []
+      const roleKeys: string[] = []
+      const roleNames: string[] = []
+
+      for (const a of emp.roleAssignments) {
+        let scopeMatches = false
+        if (a.scopeType === 'COMPANY') {
+          scopeMatches = true
+        } else if (a.scopeType === 'BRANCH') {
+          if (a.scopes.some((s) => s.branchId !== null && s.branchId.toString() === branchIdStr)) {
+            scopeMatches = true
+          }
+        }
+
+        if (scopeMatches) {
+          roleKeys.push(a.role.key)
+          roleNames.push(a.role.name)
+          for (const rp of a.role.rolePermissions) {
+            matchingRolePermissions.push(rp.permission.key)
+          }
+        }
+      }
+
+      const overrideEntities = emp.permissionOverrides.map((o) => ({
+        permissionKey: o.permission.key,
+        effect: o.effect as 'GRANT' | 'DENY',
+        status: o.status as 'ACTIVE' | 'REVOKED',
+        scopeType: o.scopeType as any,
+        branchId: o.branchId ? o.branchId.toString() : null,
+        warehouseId: o.warehouseId ? o.warehouseId.toString() : null,
+        effectiveFrom: o.effectiveFrom,
+        effectiveTo: o.effectiveTo,
+      }))
+
+      const isSuperAdmin =
+        roleKeys.includes('super_admin') ||
+        matchingRolePermissions.includes('*') ||
+        matchingRolePermissions.includes('system.super_admin')
+
+      const hasPerm = (perm: string) =>
+        evaluateEffectivePermission({
+          targetPermission: perm,
+          roleGrantedPermissions: matchingRolePermissions,
+          overrides: overrideEntities,
+          isSuperAdmin,
+          context: { branchId: branchIdStr },
+        }).allowed
+
+      const passesBasePermissions = requiredBasePermissions.every(hasPerm)
+      if (!passesBasePermissions) continue
+
+      const isUnlimited =
+        isSuperAdmin ||
+        roleKeys.some((k) => ['system_owner', 'company_admin'].includes(k)) ||
+        hasPerm('refunds.exception.override_limit')
+
+      const maxRefundAmountLimit = isUnlimited
+        ? null
+        : roleKeys.includes('refund_officer')
+          ? 50000
+          : roleKeys.some((k) => ['branch_manager', 'store_manager', 'pos_manager'].includes(k))
+            ? 15000
+            : roleKeys.includes('senior_cashier')
+              ? 2500
+              : 500
+
+      if (maxRefundAmountLimit !== null && requestedTotal.gt(new Decimal(maxRefundAmountLimit))) {
+        continue
+      }
+
+      const canHighValue = isSuperAdmin || hasPerm('refunds.approval.approve_high_value')
+      const eligibleForLevels = [1]
+      if (totalLevels >= 2 && canHighValue) {
+        for (let lvl = 2; lvl <= totalLevels; lvl++) {
+          eligibleForLevels.push(lvl)
+        }
+      }
+
+      eligible.push({
+        employeeId: emp.id.toString(),
+        employeeNumber: emp.employeeNumber,
+        fullName: `${emp.firstName} ${emp.lastName}`.trim(),
+        email: emp.email,
+        jobTitle: emp.jobTitle ?? null,
+        roleKeys: Array.from(new Set(roleKeys)),
+        roleNames: Array.from(new Set(roleNames)),
+        maxRefundAmountLimit,
+        eligibleForLevels,
+      })
+    }
+
+    return eligible.sort((a, b) => {
+      const limitA = a.maxRefundAmountLimit === null ? Number.MAX_SAFE_INTEGER : a.maxRefundAmountLimit
+      const limitB = b.maxRefundAmountLimit === null ? Number.MAX_SAFE_INTEGER : b.maxRefundAmountLimit
+      if (limitB !== limitA) return limitB - limitA
+      return a.fullName.localeCompare(b.fullName)
+    })
+  }
+
+  /**
+   * Validates explicitly assigned approvers against RBAC eligibility, Segregation of Duties,
+   * level requirements, and distinctness across levels.
+   */
+  async validateAssignedApprovers(
+    actor: RefundActorContext,
+    query: {
+      branchId: bigint
+      totalAmount: string | number
+      refundType: RefundType
+      isWithoutInvoice: boolean
+      hasPolicyOverride: boolean
+      approvalLevelsRequired: number
+    },
+    assignedApprovers: AssignedRefundApproverInput[] | undefined,
+    requireAllLevels: boolean,
+  ): Promise<Map<number, bigint>> {
+    const requiredLevels = Math.max(1, query.approvalLevelsRequired)
+    const map = new Map<number, bigint>()
+
+    if (!assignedApprovers || assignedApprovers.length === 0) {
+      if (requireAllLevels) {
+        throw new RefundForbiddenError(
+          `Selecting an authorized approver is required for all ${requiredLevels} approval level(s).`,
+          'refunds.approval.approve',
+        )
+      }
+      return map
+    }
+
+    const eligibleList = await this.listEligibleApprovers(actor, query)
+    const eligibleById = new Map(eligibleList.map((e) => [e.employeeId, e]))
+    const seenEmployees = new Set<string>()
+
+    for (const entry of assignedApprovers) {
+      if (entry.approverEmployeeId === actor.employeeId.toString()) {
+        throw new RefundSelfApprovalError()
+      }
+      if (seenEmployees.has(entry.approverEmployeeId)) {
+        throw new RefundForbiddenError(
+          'Each approval level must be assigned to a distinct authorized approver.',
+          'refunds.approval.approve_high_value',
+        )
+      }
+      seenEmployees.add(entry.approverEmployeeId)
+
+      const eligible = eligibleById.get(entry.approverEmployeeId)
+      if (!eligible) {
+        throw new RefundForbiddenError(
+          `Employee ${entry.approverEmployeeId} does not hold the required approval permissions or monetary limit for this branch.`,
+          'refunds.approval.approve',
+        )
+      }
+      if (!eligible.eligibleForLevels.includes(entry.approvalLevel)) {
+        throw new RefundForbiddenError(
+          `${eligible.fullName} is not authorized for approval level ${entry.approvalLevel} (missing high-value approval permission).`,
+          'refunds.approval.approve_high_value',
+        )
+      }
+      map.set(entry.approvalLevel, BigInt(entry.approverEmployeeId))
+    }
+
+    if (requireAllLevels) {
+      for (let lvl = 1; lvl <= requiredLevels; lvl++) {
+        if (!map.has(lvl)) {
+          throw new RefundForbiddenError(
+            `An eligible approver must be selected for approval level ${lvl}.`,
+            lvl >= 2 ? 'refunds.approval.approve_high_value' : 'refunds.approval.approve',
+          )
+        }
+      }
+    }
+
+    return map
   }
 }
 

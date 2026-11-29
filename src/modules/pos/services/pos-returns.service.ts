@@ -12,6 +12,7 @@ import { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/lib/db/prisma';
 import { DocumentSequenceService } from '@/modules/documents/services/document-sequence.service';
 import { salesReturnService } from '@/modules/returns/services/sales-return.service';
+import { returnInspectionService } from '@/modules/returns/services/return-inspection.service';
 import { productExchangeService } from '@/modules/returns/services/product-exchange.service';
 import { refundPolicyService } from '@/modules/refunds/services/refund-policy.service';
 import { refundAuthorizationService } from '@/modules/refunds/services/refund-authorization.service';
@@ -240,8 +241,14 @@ export class PosReturnsService {
     }> = [];
 
     let estimatedRefundTotal = new Decimal(0);
+    const requestedByLine = new Map<string, Decimal>();
 
     for (const lineInput of validated.lines) {
+      returnInspectionService.validateConditionDisposition(
+        lineInput.condition,
+        lineInput.disposition
+      );
+
       const invLine = invoice.lines.find(
         (l) => l.id.toString() === lineInput.salesInvoiceLineId
       );
@@ -252,7 +259,23 @@ export class PosReturnsService {
       }
 
       const soldQty = toDecimal(invLine.quantity.toString());
+      const alreadyReturned = toDecimal(invLine.returnedQuantity.toString());
+      const returnableQty = Decimal.max(0, soldQty.minus(alreadyReturned));
       const reqQty = toDecimal(lineInput.quantityReturned);
+
+      if (!reqQty.isFinite() || reqQty.lessThanOrEqualTo(0)) {
+        throw new Error('Return quantity must be greater than zero and cannot be negative.');
+      }
+
+      const cumulativeQty = (requestedByLine.get(lineInput.salesInvoiceLineId) ?? new Decimal(0)).plus(reqQty);
+      requestedByLine.set(lineInput.salesInvoiceLineId, cumulativeQty);
+
+      if (cumulativeQty.greaterThan(returnableQty)) {
+        throw new Error(
+          `Return quantity (${cumulativeQty.toFixed(4)}) exceeds remaining returnable quantity (${returnableQty.toFixed(4)}) for invoice line #${lineInput.salesInvoiceLineId}.`
+        );
+      }
+
       const lineRatio = soldQty.greaterThan(0) ? reqQty.div(soldQty) : new Decimal(0);
       estimatedRefundTotal = estimatedRefundTotal.plus(
         toDecimal(invLine.lineTotal.toString()).mul(lineRatio)

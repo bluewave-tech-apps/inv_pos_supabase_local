@@ -1,13 +1,16 @@
 import React, { useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle2, ShieldAlert, XCircle } from 'lucide-react'
+import { CheckCircle2, ShieldAlert, UserCheck, XCircle } from 'lucide-react'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useAuth } from '@/modules/auth/hooks/useAuth'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
 import {
   useApproveRefund,
   useRefundDetail,
@@ -17,9 +20,11 @@ import { RefundCalculationSummary } from '../blocks/RefundCalculationSummary'
 import { RefundWorkflowStatusBadge } from '../ui/RefundStatusBadges'
 
 export function RefundApprovalPage({ refundId }: { refundId: string }) {
-  const { t } = useTranslation('refunds')
+  const { t, i18n } = useTranslation('refunds')
+  const isAr = i18n.language === 'ar'
   const navigate = useNavigate()
   const { employeeProfile } = useAuth()
+  const { effectivePermissions } = useAuthorization()
   const { data: refund, isLoading } = useRefundDetail(refundId)
   const approveMutation = useApproveRefund(refundId)
   const rejectMutation = useRejectRefund(refundId)
@@ -35,12 +40,28 @@ export function RefundApprovalPage({ refundId }: { refundId: string }) {
   }, [refund, approvedAmount])
 
   if (isLoading || !refund) {
-    return <div className="py-10 text-center text-sm text-slate-500">{t('common.loading', 'Loading...')}</div>
+    return (
+      <div className="py-10 text-center text-sm text-slate-500">
+        {t('common.loading', 'Loading...')}
+      </div>
+    )
   }
 
-  const isSelfCreator =
-    employeeProfile?.id !== undefined &&
-    refund.createdBy === employeeProfile.id.toString()
+  const currentEmpId = employeeProfile?.id?.toString()
+  const isSelfCreator = Boolean(currentEmpId && refund.createdBy === currentEmpId)
+  const isSuperAdmin =
+    effectivePermissions.includes('*') || effectivePermissions.includes('system.super_admin')
+
+  const pendingLevel = (refund.approvals ?? []).find((a) => a.decision === 'PENDING') ?? null
+  const isAssignedToAnother = Boolean(
+    pendingLevel?.assignedApproverId &&
+      currentEmpId &&
+      pendingLevel.assignedApproverId !== currentEmpId &&
+      !isSuperAdmin,
+  )
+
+  const actionsBlocked =
+    isSelfCreator || isAssignedToAnother || approveMutation.isPending || rejectMutation.isPending
 
   const handleApprove = async () => {
     setErrorMsg(null)
@@ -70,27 +91,49 @@ export function RefundApprovalPage({ refundId }: { refundId: string }) {
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="max-w-3xl mx-auto space-y-6" dir={isAr ? 'rtl' : 'ltr'}>
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold font-mono">{refund.refundNumber}</h1>
           <p className="text-sm text-slate-500">
-            {t('pages.approvalSubtitle', 'Supervisor multi-level authorization and Segregation of Duties check')}
+            {t(
+              'pages.approvalSubtitle',
+              'Supervisor multi-level authorization and Segregation of Duties check',
+            )}
           </p>
         </div>
         <RefundWorkflowStatusBadge status={refund.status} />
       </div>
 
       {isSelfCreator && (
-        <div className="rounded-lg border border-rose-300 bg-rose-50 dark:bg-rose-950/40 p-3 text-sm text-rose-800 dark:text-rose-200 flex items-center gap-2">
-          <ShieldAlert className="h-4 w-4 shrink-0" />
-          <span>
+        <Alert variant="destructive">
+          <ShieldAlert className="h-4 w-4" />
+          <AlertDescription>
             {t(
               'errors.selfApprovalBlocked',
               'Segregation of Duties: You created this refund request and cannot approve it yourself.',
             )}
-          </span>
-        </div>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {isAssignedToAnother && pendingLevel && (
+        <Alert variant="warning">
+          <UserCheck className="h-4 w-4" />
+          <AlertTitle>
+            {t('approvalAssignment.assignedElsewhereTitle', 'Assigned to Another Approver')}
+          </AlertTitle>
+          <AlertDescription>
+            {t(
+              'approvalAssignment.assignedElsewhereBody',
+              'Approval level {{level}} is assigned to {{name}}. Only the assigned approver or a Super Admin can decide this request.',
+              {
+                level: pendingLevel.approvalLevel,
+                name: pendingLevel.assignedApproverName ?? pendingLevel.assignedApproverId,
+              },
+            )}
+          </AlertDescription>
+        </Alert>
       )}
 
       <RefundCalculationSummary
@@ -101,9 +144,60 @@ export function RefundApprovalPage({ refundId }: { refundId: string }) {
         totalAmount={refund.totalAmount}
       />
 
+      {refund.approvals && refund.approvals.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              {t('sections.approvals', 'Approval Levels')}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-xs">
+            {refund.approvals.map((ap) => (
+              <div
+                key={ap.id}
+                className="flex flex-wrap items-center justify-between gap-2 border rounded-md p-2.5"
+              >
+                <div className="space-y-0.5">
+                  <div className="font-semibold">
+                    {t('labels.level', 'Level')} {ap.approvalLevel}
+                  </div>
+                  {ap.assignedApproverName && (
+                    <div className="text-muted-foreground">
+                      {t('approvalAssignment.assignedTo', 'Assigned to')}:{' '}
+                      <span className="font-medium text-foreground">
+                        {ap.assignedApproverName}
+                      </span>
+                    </div>
+                  )}
+                  {ap.approvedByName && (
+                    <div className="text-muted-foreground">
+                      {t('approvalAssignment.decidedBy', 'Decided by')}:{' '}
+                      <span className="font-medium text-foreground">{ap.approvedByName}</span>
+                    </div>
+                  )}
+                </div>
+                <Badge
+                  variant={
+                    ap.decision === 'APPROVED'
+                      ? 'success'
+                      : ap.decision === 'REJECTED'
+                        ? 'destructive'
+                        : 'warning'
+                  }
+                >
+                  {ap.decision}
+                </Badge>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">{t('sections.decision', 'Approval Decision')}</CardTitle>
+          <CardTitle className="text-base">
+            {t('sections.decision', 'Approval Decision')}
+          </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-1.5">
@@ -127,24 +221,20 @@ export function RefundApprovalPage({ refundId }: { refundId: string }) {
           </div>
 
           {errorMsg && (
-            <div className="rounded bg-rose-50 dark:bg-rose-950/40 p-2.5 text-xs text-rose-600 dark:text-rose-300">
-              {errorMsg}
-            </div>
+            <Alert variant="destructive">
+              <AlertDescription>{errorMsg}</AlertDescription>
+            </Alert>
           )}
 
           <div className="flex flex-wrap gap-3">
-            <Button
-              onClick={handleApprove}
-              disabled={isSelfCreator || approveMutation.isPending || rejectMutation.isPending}
-              className="flex-1"
-            >
+            <Button onClick={handleApprove} disabled={actionsBlocked} className="flex-1">
               <CheckCircle2 className="h-4 w-4 me-2" />
               {t('actions.approve', 'Approve Refund')}
             </Button>
             <Button
               variant="destructive"
               onClick={handleReject}
-              disabled={isSelfCreator || approveMutation.isPending || rejectMutation.isPending}
+              disabled={actionsBlocked}
               className="flex-1"
             >
               <XCircle className="h-4 w-4 me-2" />

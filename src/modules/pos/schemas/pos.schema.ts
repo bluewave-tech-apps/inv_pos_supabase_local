@@ -3,8 +3,22 @@
  * Feature: 010-transactions-management
  */
 
+import Decimal from 'decimal.js';
 import { z } from 'zod';
 import { POSDeliveryDetailsSchema } from './pos-delivery.schema';
+
+const PositiveDecimalQtySchema = z
+  .string()
+  .trim()
+  .refine((v) => {
+    if (!/^\d+(\.\d{1,4})?$/.test(v)) return false;
+    try {
+      const d = new Decimal(v);
+      return d.isFinite() && d.greaterThan(0);
+    } catch {
+      return false;
+    }
+  }, 'Quantity must be a positive number with up to 4 decimal places (no negative values)');
 
 export const PaymentMethodSchema = z.enum([
   'CASH',
@@ -182,7 +196,7 @@ export const CreatePosReturnRequestSchema = z.object({
     .array(
       z.object({
         salesInvoiceLineId: z.string().min(1),
-        quantityReturned: z.string().refine((v) => Number(v) > 0, 'Return quantity must be positive'),
+        quantityReturned: PositiveDecimalQtySchema,
         condition: z.enum([
           'GOOD',
           'DAMAGED',
@@ -204,7 +218,20 @@ export const CreatePosReturnRequestSchema = z.object({
         reasonNotes: z.string().max(300).optional().nullable(),
       })
     )
-    .min(1),
+    .min(1)
+    .superRefine((lines, ctx) => {
+      const seen = new Set<string>();
+      lines.forEach((line, idx) => {
+        if (seen.has(line.salesInvoiceLineId)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [idx, 'salesInvoiceLineId'],
+            message: `Duplicate salesInvoiceLineId (${line.salesInvoiceLineId}) in return request`,
+          });
+        }
+        seen.add(line.salesInvoiceLineId);
+      });
+    }),
   refundMethod: PaymentMethodSchema,
   giftCardNumber: z.string().min(4).max(64).optional().nullable(),
   idempotencyKey: z.string().min(4).max(128),
@@ -224,7 +251,7 @@ export const CreatePosReturnRequestSchema = z.object({
         inventoryItemId: z.string().min(1),
         warehouseId: z.string().optional().nullable(),
         unitOfMeasureId: z.string().min(1),
-        quantity: z.string().refine((v) => Number(v) > 0, 'Quantity must be positive'),
+        quantity: PositiveDecimalQtySchema,
         unitPrice: z.string().optional().nullable(),
       })
     )

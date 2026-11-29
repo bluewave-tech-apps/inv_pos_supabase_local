@@ -1,11 +1,18 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { jsonError, jsonOk } from '@/modules/refunds/utils/api-response'
+import { submitRefundSchema } from '@/modules/refunds/schemas/refund.schema'
+import { jsonError, jsonOk, parseJsonBody } from '@/modules/refunds/utils/api-response'
 
 export const Route = createFileRoute('/api/refunds/$refundId/submit')({
   server: {
     handlers: {
-      POST: async ({ params }) => {
+      POST: async ({ request, params }) => {
         try {
+          const rawBody = await parseJsonBody(request)
+          const payload =
+            rawBody && Object.keys(rawBody).length > 0
+              ? submitRefundSchema.parse(rawBody)
+              : undefined
+
           const { requireAuthorizedRefundContext } = await import(
             '@/modules/refunds/utils/refund-request-guard.server'
           )
@@ -18,6 +25,7 @@ export const Route = createFileRoute('/api/refunds/$refundId/submit')({
           const refund = await refundService.submitRefundRequest(
             ctx.actor,
             params.refundId,
+            payload,
           )
           return jsonOk({ refund })
         } catch (err) {

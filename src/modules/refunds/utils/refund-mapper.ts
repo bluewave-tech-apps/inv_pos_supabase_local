@@ -114,7 +114,17 @@ export function mapRefundToDto(record: any): RefundRequestDTO {
       approvalLevel: ap.approvalLevel,
       policyRuleId: ap.policyRuleId ?? null,
       requestedBy: ap.requestedBy.toString(),
+      requestedByName: ap.requestedByEmployee
+        ? `${ap.requestedByEmployee.firstName} ${ap.requestedByEmployee.lastName}`.trim()
+        : null,
+      assignedApproverId: ap.assignedApproverId ? ap.assignedApproverId.toString() : null,
+      assignedApproverName: ap.assignedApproverEmployee
+        ? `${ap.assignedApproverEmployee.firstName} ${ap.assignedApproverEmployee.lastName}`.trim()
+        : null,
       approvedBy: ap.approvedBy ? ap.approvedBy.toString() : null,
+      approvedByName: ap.approvedByEmployee
+        ? `${ap.approvedByEmployee.firstName} ${ap.approvedByEmployee.lastName}`.trim()
+        : null,
       decision: ap.decision,
       comments: ap.comments ?? null,
       decidedAt: ap.decidedAt ? new Date(ap.decidedAt).toISOString() : null,

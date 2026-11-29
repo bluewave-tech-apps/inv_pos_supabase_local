@@ -19,6 +19,10 @@ export interface NumberStepperInputProps {
   ariaLabel?: string
   id?: string
   placeholder?: string
+  liveChange?: boolean
+  clampOnBlur?: boolean
+  maxDecimals?: number
+  invalid?: boolean
 }
 
 function parseSafeDecimal(raw: number | string | undefined | null): Decimal | null {
@@ -71,20 +75,31 @@ export function NumberStepperInput({
   ariaLabel,
   id,
   placeholder,
+  liveChange = false,
+  clampOnBlur = true,
+  maxDecimals,
+  invalid = false,
 }: NumberStepperInputProps) {
+  const formatUnfocused = React.useCallback(
+    (rawVal: number | string) => {
+      if (!clampOnBlur) {
+        return rawVal === undefined || rawVal === null ? '' : String(rawVal)
+      }
+      const parsed = parseSafeDecimal(rawVal)
+      return parsed ? formatCommittedDecimal(parsed, precision) : ''
+    },
+    [clampOnBlur, precision],
+  )
+
   const [isFocused, setIsFocused] = React.useState(false)
-  const [draft, setDraft] = React.useState(() => {
-    const parsed = parseSafeDecimal(value)
-    return parsed ? formatCommittedDecimal(parsed, precision) : ''
-  })
+  const [draft, setDraft] = React.useState(() => formatUnfocused(value))
 
   // Keep local draft synced when external value changes while unfocused
   React.useEffect(() => {
     if (!isFocused) {
-      const parsed = parseSafeDecimal(value)
-      setDraft(parsed ? formatCommittedDecimal(parsed, precision) : '')
+      setDraft(formatUnfocused(value))
     }
-  }, [value, precision, isFocused])
+  }, [value, isFocused, formatUnfocused])
 
   const externalNumeric = parseSafeDecimal(value)
   const currentNumeric = isFocused
@@ -111,14 +126,26 @@ export function NumberStepperInput({
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value
     const allowNegative = min !== undefined && min < 0
-    const pattern = allowNegative ? /^-?\d*\.?\d*$/ : /^\d*\.?\d*$/
+    const decPart = maxDecimals !== undefined ? `(\\.\\d{0,${maxDecimals}})?` : '(\\.\\d*)?'
+    const pattern = allowNegative
+      ? new RegExp(`^-?\\d*${decPart}$`)
+      : new RegExp(`^\\d*${decPart}$`)
     if (raw === '' || pattern.test(raw)) {
       setDraft(raw)
+      if (liveChange) {
+        onChange(raw)
+      }
     }
   }
 
   const handleBlur = () => {
     setIsFocused(false)
+    if (!clampOnBlur) {
+      if (liveChange) {
+        onChange(draft)
+      }
+      return
+    }
     const parsed = parseSafeDecimal(draft)
     if (!parsed) {
       const fallback = new Decimal(min ?? 0)
@@ -129,15 +156,23 @@ export function NumberStepperInput({
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    const allowNegative = min !== undefined && min < 0
+    if (!allowNegative && (e.key === '-' || e.key === '+' || e.key === 'e' || e.key === 'E')) {
+      e.preventDefault()
+      return
+    }
     if (e.key === 'Enter') {
       e.preventDefault()
-      const parsed = parseSafeDecimal(draft) ?? new Decimal(min ?? 0)
-      commitDecimal(parsed)
+      if (clampOnBlur) {
+        const parsed = parseSafeDecimal(draft) ?? new Decimal(min ?? 0)
+        commitDecimal(parsed)
+      } else {
+        onChange(draft)
+      }
       e.currentTarget.blur()
     } else if (e.key === 'Escape') {
       e.preventDefault()
-      const parsed = parseSafeDecimal(value)
-      setDraft(parsed ? formatCommittedDecimal(parsed, precision) : '')
+      setDraft(formatUnfocused(value))
       setIsFocused(false)
       e.currentTarget.blur()
     } else if (e.key === 'ArrowUp') {
@@ -171,16 +206,13 @@ export function NumberStepperInput({
         type="text"
         inputMode="decimal"
         disabled={disabled}
-        value={isFocused ? draft : (() => {
-          const parsed = parseSafeDecimal(value)
-          return parsed ? formatCommittedDecimal(parsed, precision) : ''
-        })()}
+        aria-invalid={invalid || undefined}
+        value={isFocused ? draft : formatUnfocused(value)}
         placeholder={placeholder}
         aria-label={ariaLabel}
         onFocus={(e) => {
           setIsFocused(true)
-          const parsed = parseSafeDecimal(value)
-          setDraft(parsed ? formatCommittedDecimal(parsed, precision) : '')
+          setDraft(formatUnfocused(value))
           e.currentTarget.select()
         }}
         onChange={handleInputChange}
@@ -189,6 +221,8 @@ export function NumberStepperInput({
         className={cn(
           controlHeight,
           'min-w-0 flex-1 text-center font-mono tabular-nums px-1.5 text-xs',
+          invalid &&
+            'border-destructive text-destructive focus-visible:ring-destructive dark:border-red-500 dark:text-red-400 dark:focus-visible:ring-red-500',
           inputClassName,
         )}
       />

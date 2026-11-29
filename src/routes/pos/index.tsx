@@ -397,8 +397,8 @@ function POSTerminalCashierPage() {
 
         {/* Returns & Refunds Modal (Permission + Terminal Capability Gated) */}
         <Dialog open={isRefundModalOpen} onOpenChange={setIsRefundModalOpen}>
-          <DialogContent className="sm:max-w-[960px] max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
+          <DialogContent className="w-[95vw] max-w-6xl sm:max-w-6xl max-h-[92vh] flex flex-col gap-0 p-0 overflow-hidden">
+            <DialogHeader className="shrink-0 border-b border-slate-200 dark:border-[#222d42] px-6 py-4 pr-12">
               <DialogTitle className="flex items-center gap-2">
                 <RotateCcw className="w-5 h-5 text-primary" />
                 POS Returns, Refunds &amp; Exchanges
@@ -408,17 +408,20 @@ function POSTerminalCashierPage() {
                 exchange on Terminal {activeTerminal?.code || selectedTerminalId || ''}.
               </DialogDescription>
             </DialogHeader>
-            <PosReturnExchangeWorkbench
-              terminalId={selectedTerminalId || activeTerminal?.id || ''}
-              posSessionId={selectedSessionId || activeTerminal?.activeSessionId || ''}
-              registerSessionId={selectedRegisterSessionId}
-              defaultWarehouseId={
-                selectedWarehouseId || activeTerminal?.defaultWarehouseId || ''
-              }
-              returnWindowDays={returnWindowDays}
-              maxCashierRefundAmount={maxCashierRefundAmount}
-              maxRefundWithoutApproval={maxRefundWithoutApproval}
-            />
+            <div className="flex-1 overflow-y-auto px-6 py-5">
+              <PosReturnExchangeWorkbench
+                terminalId={selectedTerminalId || activeTerminal?.id || ''}
+                posSessionId={selectedSessionId || activeTerminal?.activeSessionId || ''}
+                registerSessionId={selectedRegisterSessionId}
+                defaultWarehouseId={
+                  selectedWarehouseId || activeTerminal?.defaultWarehouseId || ''
+                }
+                returnWindowDays={returnWindowDays}
+                maxCashierRefundAmount={maxCashierRefundAmount}
+                maxRefundWithoutApproval={maxRefundWithoutApproval}
+                currencySymbol={currencySymbol}
+              />
+            </div>
           </DialogContent>
         </Dialog>
 

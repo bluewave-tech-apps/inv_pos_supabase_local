@@ -92,6 +92,18 @@ export class RefundApprovalService {
       const currentLevelRow = pendingApprovals[0] ?? null
 
       if (currentLevelRow) {
+        if (
+          currentLevelRow.assignedApproverId !== null &&
+          currentLevelRow.assignedApproverId !== actor.employeeId
+        ) {
+          const isAdminFallback = await refundAuthorizationService.isSuperAdmin(actor.employeeId)
+          if (!isAdminFallback) {
+            throw new RefundForbiddenError(
+              'This approval level is assigned to another designated approver.',
+              'refunds.approval.approve',
+            )
+          }
+        }
         if (currentLevelRow.approvalLevel >= 2) {
           await refundAuthorizationService.assertPermission(
             actor,
@@ -192,6 +204,8 @@ export class RefundApprovalService {
           metadata: { approvalLevel: currentLevelRow?.approvalLevel ?? 1 },
         })
 
+        const nextLevelRow = pendingApprovals[1] ?? null
+
         await tx.eventOutbox.create({
           data: {
             eventType: 'refund.approval_required',
@@ -210,8 +224,11 @@ export class RefundApprovalService {
               totalAmount: request.totalAmount.toString(),
               currencyId: request.currencyId,
               actorEmployeeId: actor.employeeId.toString(),
-              approvalLevel: (currentLevelRow?.approvalLevel ?? 1) + 1,
+              approvalLevel: nextLevelRow?.approvalLevel ?? (currentLevelRow?.approvalLevel ?? 1) + 1,
               requestedBy: request.createdBy.toString(),
+              ...(nextLevelRow?.assignedApproverId
+                ? { assignedApproverId: nextLevelRow.assignedApproverId.toString() }
+                : {}),
             },
           },
         })
@@ -267,6 +284,21 @@ export class RefundApprovalService {
 
       refundAuthorizationService.assertNotSelfApproval(request.createdBy, actor.employeeId)
       assertWorkflowTransition(request.status, 'REJECTED')
+
+      const currentPendingApproval = request.approvals.find((a) => a.decision === 'PENDING') ?? null
+      if (
+        currentPendingApproval?.assignedApproverId !== null &&
+        currentPendingApproval?.assignedApproverId !== undefined &&
+        currentPendingApproval.assignedApproverId !== actor.employeeId
+      ) {
+        const isAdminFallback = await refundAuthorizationService.isSuperAdmin(actor.employeeId)
+        if (!isAdminFallback) {
+          throw new RefundForbiddenError(
+            'This approval level is assigned to another designated approver.',
+            'refunds.approval.reject',
+          )
+        }
+      }
 
       const rejectionReason = input.reason ?? input.comments ?? 'Rejected by approver'
 

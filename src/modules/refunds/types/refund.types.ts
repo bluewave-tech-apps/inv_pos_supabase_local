@@ -248,12 +248,91 @@ export interface RefundApprovalDTO {
   policyRuleId: string | null;
   requestedBy: string;
   requestedByName?: string | null;
+  assignedApproverId: string | null;
+  assignedApproverName?: string | null;
   approvedBy: string | null;
   approvedByName?: string | null;
   decision: RefundApprovalDecision;
   comments: string | null;
   decidedAt: string | null;
   createdAt: string;
+}
+
+export interface AssignedRefundApproverInput {
+  approvalLevel: number;
+  approverEmployeeId: string;
+}
+
+export interface EligibleRefundApproverDTO {
+  employeeId: string;
+  employeeNumber: string;
+  fullName: string;
+  email: string;
+  jobTitle: string | null;
+  roleKeys: string[];
+  roleNames: string[];
+  maxRefundAmountLimit: number | null;
+  eligibleForLevels: number[];
+}
+
+export interface RefundPreviewViolationDTO {
+  code: string;
+  message: string;
+  canOverride: boolean;
+}
+
+export interface RefundPreviewEvaluationDTO {
+  calculation: {
+    subtotal: string;
+    discountAmount: string;
+    promotionClawbackAmount: string;
+    taxAmount: string;
+    totalAmount: string;
+  };
+  policy: {
+    policyRuleId: string | null;
+    requiresApproval: boolean;
+    approvalLevelsRequired: number;
+    requiresPhysicalReturn: boolean;
+    requiresInspection: boolean;
+    withinReturnWindow: boolean;
+    daysSinceInvoice: number | null;
+    maxReturnDays: number;
+    maxAmountWithoutApproval: string;
+    reasonsRequiringApproval: string[];
+    violations: RefundPreviewViolationDTO[];
+  };
+  reason: RefundReasonDTO | null;
+}
+
+export interface EligibleInvoiceSummaryDTO {
+  id: string;
+  invoiceNumber: string;
+  invoiceDate: string;
+  customerName: string | null;
+  branchId: string;
+  branchName: string | null;
+  grandTotal: string;
+  currencyCode: string;
+  remainingItemCount: number;
+}
+
+export interface RefundFormOptionsDTO {
+  branches: Array<{
+    id: string;
+    code: string;
+    name: string;
+  }>;
+  inventoryItems: Array<{
+    inventoryItemId: string;
+    productId: string;
+    variantId: string | null;
+    productName: string;
+    sku: string;
+    defaultUnitId: string;
+    defaultUnitName: string;
+    defaultPrice: string;
+  }>;
 }
 
 export interface RefundInspectionDTO {

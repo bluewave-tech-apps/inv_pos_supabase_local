@@ -128,6 +128,11 @@ export const CreateRefundAttachmentInputSchema = z.object({
   fileSizeBytes: z.number().int().positive(),
 });
 
+export const AssignedApproverInputSchema = z.object({
+  approvalLevel: z.number().int().min(1).max(5),
+  approverEmployeeId: z.string().min(1),
+});
+
 export const CreateRefundRequestSchema = z
   .object({
     salesInvoiceId: z.string().optional().nullable(),
@@ -154,6 +159,7 @@ export const CreateRefundRequestSchema = z
     idempotencyKey: z.string().min(8).max(128),
     items: z.array(CreateRefundItemInputSchema).min(1),
     attachments: z.array(CreateRefundAttachmentInputSchema).optional(),
+    assignedApprovers: z.array(AssignedApproverInputSchema).optional(),
   })
   .superRefine((data, ctx) => {
     if (
@@ -184,7 +190,98 @@ export const CreateRefundRequestSchema = z
         message: 'policyOverrideReason is required when policyOverrideApplied is true',
       });
     }
+    if (data.submitImmediately && !data.reasonId?.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['reasonId'],
+        message: 'Refund reason is required before submitting a refund request',
+      });
+    }
+    if (data.assignedApprovers && data.assignedApprovers.length > 0) {
+      const seenLevels = new Set<number>();
+      const seenEmployees = new Set<string>();
+      for (const entry of data.assignedApprovers) {
+        if (seenLevels.has(entry.approvalLevel)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['assignedApprovers'],
+            message: `Duplicate approval level ${entry.approvalLevel} assignment`,
+          });
+        }
+        seenLevels.add(entry.approvalLevel);
+
+        if (seenEmployees.has(entry.approverEmployeeId)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['assignedApprovers'],
+            message: 'Each approval level must be assigned to a distinct approver',
+          });
+        }
+        seenEmployees.add(entry.approverEmployeeId);
+      }
+    }
   });
+
+export const SubmitRefundInputSchema = z
+  .object({
+    assignedApprovers: z.array(AssignedApproverInputSchema).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.assignedApprovers && data.assignedApprovers.length > 0) {
+      const seenLevels = new Set<number>();
+      const seenEmployees = new Set<string>();
+      for (const entry of data.assignedApprovers) {
+        if (seenLevels.has(entry.approvalLevel)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['assignedApprovers'],
+            message: `Duplicate approval level ${entry.approvalLevel} assignment`,
+          });
+        }
+        seenLevels.add(entry.approvalLevel);
+
+        if (seenEmployees.has(entry.approverEmployeeId)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['assignedApprovers'],
+            message: 'Each approval level must be assigned to a distinct approver',
+          });
+        }
+        seenEmployees.add(entry.approverEmployeeId);
+      }
+    }
+  });
+
+export const PreviewRefundEvaluationSchema = z.object({
+  salesInvoiceId: z.string().optional().nullable(),
+  branchId: z.string().min(1),
+  salesChannelId: z.string().uuid().optional().nullable(),
+  refundType: RefundTypeSchema,
+  reasonId: z.string().optional().nullable(),
+  isWithoutInvoice: z.boolean().default(false),
+  hasPolicyOverride: z.boolean().default(false),
+  overrideReason: z.string().max(1000).optional().nullable(),
+  items: z.array(
+    z.object({
+      salesItemId: z.string().optional().nullable(),
+      productId: z.string().min(1),
+      variantId: z.string().optional().nullable(),
+      inventoryItemId: z.string().min(1),
+      unitId: z.string().min(1),
+      quantity: PositiveDecimalString,
+      manualUnitPrice: NonNegativeDecimalString.optional(),
+    }),
+  ),
+});
+
+export const EligibleApproversQuerySchema = z.object({
+  branchId: z.string().min(1),
+  totalAmount: NonNegativeDecimalString,
+  refundType: RefundTypeSchema,
+  isWithoutInvoice: z.boolean().default(false),
+  hasPolicyOverride: z.boolean().default(false),
+  approvalLevelsRequired: z.number().int().min(1).max(5).default(1),
+});
 
 export const UpdateDraftRefundSchema = z.object({
   reasonId: z.string().optional().nullable(),
@@ -420,6 +517,9 @@ export const RefundReportQuerySchema = z.object({
 });
 
 export type CreateRefundRequestInput = z.input<typeof CreateRefundRequestSchema>;
+export type SubmitRefundInput = z.input<typeof SubmitRefundInputSchema>;
+export type PreviewRefundEvaluationInput = z.input<typeof PreviewRefundEvaluationSchema>;
+export type EligibleApproversQueryInput = z.input<typeof EligibleApproversQuerySchema>;
 export type UpdateDraftRefundInput = z.input<typeof UpdateDraftRefundSchema>;
 export type CancelRefundInput = z.input<typeof CancelRefundRequestSchema>;
 export type ListRefundsQueryInput = z.input<typeof ListRefundsQuerySchema>;
@@ -442,6 +542,9 @@ export type RefundReportQueryInput = z.input<typeof RefundReportQuerySchema>;
 
 // Lowercase aliases for server-function imports
 export const createRefundRequestSchema = CreateRefundRequestSchema;
+export const submitRefundSchema = SubmitRefundInputSchema;
+export const previewRefundEvaluationSchema = PreviewRefundEvaluationSchema;
+export const eligibleApproversQuerySchema = EligibleApproversQuerySchema;
 export const updateDraftRefundSchema = UpdateDraftRefundSchema;
 export const cancelRefundSchema = CancelRefundRequestSchema;
 export const listRefundsQuerySchema = ListRefundsQuerySchema;

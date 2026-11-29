@@ -1,5 +1,10 @@
 import { create } from 'zustand'
-import type { RefundSource, RefundType, ReturnProductCondition } from '../types/refund.types'
+import type {
+  AssignedRefundApproverInput,
+  RefundSource,
+  RefundType,
+  ReturnProductCondition,
+} from '../types/refund.types'
 
 export interface DraftRefundLineItem {
   salesItemId?: string | null
@@ -29,6 +34,7 @@ interface RefundDraftState {
   isWithoutInvoice: boolean
   hasPolicyOverride: boolean
   overrideReason: string
+  assignedApprovers: AssignedRefundApproverInput[]
   lines: DraftRefundLineItem[]
   setInvoiceLookupQuery: (q: string) => void
   setBranchId: (branchId: string) => void
@@ -41,6 +47,10 @@ interface RefundDraftState {
   setSalesInvoice: (invoiceId: string | null, branchId: string, lines: DraftRefundLineItem[]) => void
   updateLineQuantity: (key: string, quantity: string) => void
   updateLineCondition: (key: string, condition: ReturnProductCondition) => void
+  selectAllLines: () => void
+  clearLineQuantities: () => void
+  setAssignedApprover: (approvalLevel: number, approverEmployeeId: string) => void
+  clearAssignedApprovers: () => void
   reset: () => void
 }
 
@@ -55,18 +65,19 @@ export const useRefundDraftStore = create<RefundDraftState>((set) => ({
   isWithoutInvoice: false,
   hasPolicyOverride: false,
   overrideReason: '',
+  assignedApprovers: [],
   lines: [],
   setInvoiceLookupQuery: (invoiceLookupQuery) => set({ invoiceLookupQuery }),
-  setBranchId: (branchId) => set({ branchId }),
+  setBranchId: (branchId) => set({ branchId, assignedApprovers: [] }),
   setRefundType: (refundType) => set({ refundType }),
   setRefundSource: (refundSource) => set({ refundSource }),
   setReasonId: (reasonId) => set({ reasonId }),
   setNotes: (notes) => set({ notes }),
-  setIsWithoutInvoice: (isWithoutInvoice) => set({ isWithoutInvoice }),
+  setIsWithoutInvoice: (isWithoutInvoice) => set({ isWithoutInvoice, assignedApprovers: [] }),
   setPolicyOverride: (hasPolicyOverride, overrideReason) =>
     set({ hasPolicyOverride, overrideReason }),
   setSalesInvoice: (salesInvoiceId, branchId, lines) =>
-    set({ salesInvoiceId, branchId, lines, isWithoutInvoice: false }),
+    set({ salesInvoiceId, branchId, lines, isWithoutInvoice: false, assignedApprovers: [] }),
   updateLineQuantity: (key, quantity) =>
     set((state) => ({
       lines: state.lines.map((l) =>
@@ -79,6 +90,33 @@ export const useRefundDraftStore = create<RefundDraftState>((set) => ({
         (l.salesItemId ?? l.inventoryItemId) === key ? { ...l, condition } : l,
       ),
     })),
+  selectAllLines: () =>
+    set((state) => ({
+      lines: state.lines.map((l) => ({
+        ...l,
+        quantity: Number(l.maxQuantity) > 0 ? l.maxQuantity : '0',
+      })),
+    })),
+  clearLineQuantities: () =>
+    set((state) => ({
+      lines: state.lines.map((l) => ({ ...l, quantity: '0' })),
+    })),
+  setAssignedApprover: (approvalLevel, approverEmployeeId) =>
+    set((state) => {
+      const filtered = state.assignedApprovers.filter(
+        (a) => a.approvalLevel !== approvalLevel,
+      )
+      if (!approverEmployeeId) {
+        return { assignedApprovers: filtered }
+      }
+      return {
+        assignedApprovers: [
+          ...filtered,
+          { approvalLevel, approverEmployeeId },
+        ].sort((a, b) => a.approvalLevel - b.approvalLevel),
+      }
+    }),
+  clearAssignedApprovers: () => set({ assignedApprovers: [] }),
   reset: () =>
     set({
       invoiceLookupQuery: '',
@@ -88,6 +126,7 @@ export const useRefundDraftStore = create<RefundDraftState>((set) => ({
       isWithoutInvoice: false,
       hasPolicyOverride: false,
       overrideReason: '',
+      assignedApprovers: [],
       lines: [],
     }),
 }))

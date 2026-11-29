@@ -1,32 +1,49 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import Decimal from 'decimal.js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Search,
-  RotateCcw,
+  AlertTriangle,
   ArrowLeftRight,
+  CalendarClock,
+  CheckCheck,
   CheckCircle2,
-  ShieldAlert,
+  History,
   KeyRound,
   PackagePlus,
   Printer,
+  RotateCcw,
+  Search,
+  ShieldAlert,
+  Trash2,
+  User,
+  X,
 } from 'lucide-react';
 import { RefundReceiptTemplate } from '@/modules/refunds/components/blocks/RefundReceiptTemplate';
 import type { RefundRequestDTO } from '@/modules/refunds/types/refund.types';
 import { PermissionGate } from '@/modules/rbac/components/PermissionGate';
 import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Switch } from '@/components/ui/switch';
+import { NumberStepperInput } from '@/components/ui/number-stepper-input';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+import { Switch } from '@/components/ui/switch';
 import {
   Table,
   TableBody,
@@ -35,6 +52,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { cn } from '@/lib/utils';
 import { lookupPOSProductsServerFn } from '../api/pos-checkout.api';
 import {
   approvePosReturnServerFn,
@@ -42,31 +61,21 @@ import {
   listPosReturnsServerFn,
   lookupInvoiceForReturnServerFn,
 } from '../api/pos-returns.api';
-
-type ReturnCondition =
-  | 'GOOD'
-  | 'DAMAGED'
-  | 'DEFECTIVE'
-  | 'QUARANTINE'
-  | 'EXPIRED'
-  | 'MISSING_PARTS';
-
-type ReturnDisposition =
-  | 'RESTOCK_SELLABLE'
-  | 'RESTOCK_DAMAGED'
-  | 'MOVE_TO_QUARANTINE'
-  | 'RETURN_TO_SUPPLIER'
-  | 'WRITE_OFF_PENDING'
-  | 'SCRAP_AFTER_APPROVAL';
-
-type RefundMethod =
-  | 'CASH'
-  | 'CARD'
-  | 'BANK_TRANSFER'
-  | 'MOBILE_WALLET'
-  | 'STORE_CREDIT'
-  | 'GIFT_CARD'
-  | 'OTHER';
+import {
+  calculateReturnCreditSummary,
+  DEFAULT_DISPOSITION_BY_CONDITION,
+  evaluateReturnPolicyWarnings,
+  formatCleanQuantity,
+  getAllowedDispositionsForCondition,
+  REFUND_METHOD_META,
+  RETURN_CONDITION_META,
+  RETURN_DISPOSITION_META,
+  validateExchangeQuantity,
+  validateReturnQuantity,
+  type RefundMethod,
+  type ReturnCondition,
+  type ReturnDisposition,
+} from '../utils/pos-return-validation';
 
 interface LineSelectionState {
   selected: boolean;
@@ -74,6 +83,17 @@ interface LineSelectionState {
   condition: ReturnCondition;
   disposition: ReturnDisposition;
   reasonNotes: string;
+}
+
+interface ExchangeCartItem {
+  inventoryItemId: string;
+  name: string;
+  sku: string;
+  unitOfMeasureId: string;
+  unitSymbol: string;
+  quantity: string;
+  unitPrice: string;
+  maxAvailable: string;
 }
 
 export interface PosReturnExchangeWorkbenchProps {
@@ -84,16 +104,17 @@ export interface PosReturnExchangeWorkbenchProps {
   returnWindowDays?: number;
   maxCashierRefundAmount?: number;
   maxRefundWithoutApproval?: number;
+  currencySymbol?: string;
 }
 
-const DEFAULT_DISPOSITION_BY_CONDITION: Record<ReturnCondition, ReturnDisposition> = {
-  GOOD: 'RESTOCK_SELLABLE',
-  DAMAGED: 'RESTOCK_DAMAGED',
-  DEFECTIVE: 'MOVE_TO_QUARANTINE',
-  QUARANTINE: 'MOVE_TO_QUARANTINE',
-  EXPIRED: 'WRITE_OFF_PENDING',
-  MISSING_PARTS: 'RESTOCK_DAMAGED',
-};
+const ALL_CONDITIONS: ReturnCondition[] = [
+  'GOOD',
+  'DAMAGED',
+  'DEFECTIVE',
+  'QUARANTINE',
+  'EXPIRED',
+  'MISSING_PARTS',
+];
 
 export function PosReturnExchangeWorkbench({
   terminalId,
@@ -103,28 +124,25 @@ export function PosReturnExchangeWorkbench({
   returnWindowDays = 30,
   maxCashierRefundAmount = 1000,
   maxRefundWithoutApproval = 500,
+  currencySymbol = '$',
 }: PosReturnExchangeWorkbenchProps) {
   const queryClient = useQueryClient();
   const { hasAnyPermission } = useAuthorization();
   const canCashRefund = hasAnyPermission(['pos.refund.cash', 'refunds.payment.process_cash']);
+
+  const [activeTab, setActiveTab] = useState<'return' | 'history'>('return');
   const [invoiceQuery, setInvoiceQuery] = useState('');
   const [lineStates, setLineStates] = useState<Record<string, LineSelectionState>>({});
-  const [refundMethod, setRefundMethod] = useState<RefundMethod>('CASH');
+  const [refundMethod, setRefundMethod] = useState<RefundMethod>(() =>
+    canCashRefund ? 'CASH' : 'CARD'
+  );
   const [giftCardNumber, setGiftCardNumber] = useState('');
   const [returnReason, setReturnReason] = useState('Customer POS return');
 
   // Exchange mode state
   const [isExchangeMode, setIsExchangeMode] = useState(false);
   const [exSearch, setExSearch] = useState('');
-  const [exchangeCart, setExchangeCart] = useState<
-    Array<{
-      inventoryItemId: string;
-      name: string;
-      unitOfMeasureId: string;
-      quantity: string;
-      unitPrice: string;
-    }>
-  >([]);
+  const [exchangeCart, setExchangeCart] = useState<ExchangeCartItem[]>([]);
 
   // Inline Supervisor PIN Override
   const [usePinOverride, setUsePinOverride] = useState(false);
@@ -138,21 +156,42 @@ export function PosReturnExchangeWorkbench({
   const [receiptVariant, setReceiptVariant] = useState<'thermal' | 'a4'>('thermal');
   const [receiptLocale, setReceiptLocale] = useState<'en' | 'ar'>('en');
 
+  // Keep default refund method valid if permissions resolve asynchronously
+  useEffect(() => {
+    if (!canCashRefund && refundMethod === 'CASH') {
+      setRefundMethod('CARD');
+    }
+  }, [canCashRefund, refundMethod]);
+
   const lookupMutation = useMutation({
     mutationFn: (q: string) => lookupInvoiceForReturnServerFn({ data: { query: q } }),
     onSuccess: (inv) => {
       setStatusError(null);
       const next: Record<string, LineSelectionState> = {};
       for (const l of inv.lines) {
+        const remaining = Number(l.remainingQuantity);
+        const defaultQty =
+          remaining > 0
+            ? formatCleanQuantity(Decimal.min(1, new Decimal(l.remainingQuantity)))
+            : '0';
         next[l.salesInvoiceLineId] = {
-          selected: Number(l.remainingQuantity) > 0,
-          quantityReturned: Number(l.remainingQuantity) > 0 ? '1' : '0',
+          selected: remaining > 0,
+          quantityReturned: defaultQty,
           condition: 'GOOD',
           disposition: 'RESTOCK_SELLABLE',
           reasonNotes: '',
         };
       }
       setLineStates(next);
+
+      // Guard Walk-In customer restrictions proactively
+      if (!inv.customerId) {
+        setIsExchangeMode(false);
+        setExchangeCart([]);
+        if (refundMethod === 'STORE_CREDIT') {
+          setRefundMethod(canCashRefund ? 'CASH' : 'CARD');
+        }
+      }
     },
     onError: (err) => {
       setStatusError(err instanceof Error ? err.message : 'Invoice lookup failed.');
@@ -164,40 +203,186 @@ export function PosReturnExchangeWorkbench({
     queryFn: () => listPosReturnsServerFn({ data: { limit: 25 } }),
   });
 
-  const { data: exProducts = [] } = useQuery({
-    queryKey: ['pos-exchange-products', defaultWarehouseId, exSearch],
-    enabled: Boolean(isExchangeMode && defaultWarehouseId && exSearch.trim().length > 0),
+  const invoice = lookupMutation.data ?? null;
+
+  const { data: exProducts = [], isFetching: isSearchingExchange } = useQuery({
+    queryKey: [
+      'pos-exchange-products',
+      defaultWarehouseId,
+      terminalId,
+      invoice?.customerId ?? null,
+      exSearch,
+    ],
+    enabled: Boolean(
+      isExchangeMode && invoice?.customerId && defaultWarehouseId && exSearch.trim().length > 0
+    ),
     queryFn: () =>
       lookupPOSProductsServerFn({
-        data: { warehouseId: defaultWarehouseId, search: exSearch.trim(), limit: 10 },
+        data: {
+          warehouseId: defaultWarehouseId,
+          posTerminalId: terminalId || undefined,
+          customerId: invoice?.customerId ?? null,
+          search: exSearch.trim(),
+          limit: 10,
+        },
       }),
   });
 
-  const invoice = lookupMutation.data ?? null;
-
-  const estimatedReturnCredit = useMemo(() => {
-    if (!invoice) return 0;
-    let total = 0;
-    for (const l of invoice.lines) {
-      const st = lineStates[l.salesInvoiceLineId];
-      if (!st?.selected) continue;
-      const req = Number(st.quantityReturned || 0);
-      const sold = Number(l.soldQuantity || 0);
-      if (sold > 0 && req > 0) {
-        total += (Number(l.lineTotal) * req) / sold;
-      }
+  // Safe return credit & per-line quantity validation summary (invalid inputs never inflate preview)
+  const creditSummary = useMemo(() => {
+    if (!invoice) {
+      return {
+        estimatedReturnCredit: 0,
+        lineCredits: {} as Record<string, number>,
+        lineErrors: {} as Record<string, string | null>,
+        selectedCount: 0,
+        hasInvalidLines: false,
+      };
     }
-    return total;
+    return calculateReturnCreditSummary(invoice.lines, lineStates);
   }, [invoice, lineStates]);
 
-  const exchangeTotal = useMemo(
-    () =>
-      exchangeCart.reduce(
-        (sum, it) => sum + Number(it.quantity || 0) * Number(it.unitPrice || 0),
-        0
-      ),
-    [exchangeCart]
-  );
+  // Exchange validation & total
+  const exchangeSummary = useMemo(() => {
+    let total = new Decimal(0);
+    const errors: Record<string, string | null> = {};
+    let hasInvalid = false;
+
+    for (const item of exchangeCart) {
+      const validation = validateExchangeQuantity(item.quantity, item.maxAvailable);
+      if (!validation.valid || !validation.decimalValue) {
+        hasInvalid = true;
+        errors[item.inventoryItemId] = validation.error;
+      } else {
+        errors[item.inventoryItemId] = null;
+        total = total.plus(validation.decimalValue.mul(new Decimal(item.unitPrice || 0)));
+      }
+    }
+
+    return {
+      exchangeTotal: Number(total.toFixed(2)),
+      itemErrors: errors,
+      hasInvalidExchangeLines: hasInvalid,
+    };
+  }, [exchangeCart]);
+
+  const policyWarnings = useMemo(() => {
+    if (!invoice) return null;
+    return evaluateReturnPolicyWarnings({
+      invoiceDate: invoice.invoiceDate,
+      returnWindowDays,
+      estimatedReturnCredit: creditSummary.estimatedReturnCredit,
+      maxRefundWithoutApproval,
+      maxCashierRefundAmount,
+      hasCustomer: Boolean(invoice.customerId),
+    });
+  }, [
+    invoice,
+    returnWindowDays,
+    creditSummary.estimatedReturnCredit,
+    maxRefundWithoutApproval,
+    maxCashierRefundAmount,
+  ]);
+
+  const returnableLinesCount = useMemo(() => {
+    if (!invoice) return 0;
+    return invoice.lines.filter((l) => Number(l.remainingQuantity) > 0).length;
+  }, [invoice]);
+
+  const allReturnableSelected =
+    returnableLinesCount > 0 && creditSummary.selectedCount === returnableLinesCount;
+
+  const toggleSelectAllReturnable = () => {
+    if (!invoice) return;
+    const targetSelected = !allReturnableSelected;
+    setLineStates((prev) => {
+      const next = { ...prev };
+      for (const l of invoice.lines) {
+        const remaining = Number(l.remainingQuantity);
+        const cur = next[l.salesInvoiceLineId] ?? {
+          selected: false,
+          quantityReturned: '0',
+          condition: 'GOOD' as ReturnCondition,
+          disposition: 'RESTOCK_SELLABLE' as ReturnDisposition,
+          reasonNotes: '',
+        };
+        if (remaining <= 0) {
+          next[l.salesInvoiceLineId] = { ...cur, selected: false };
+          continue;
+        }
+        const currentQtyValid = validateReturnQuantity(cur.quantityReturned, l.remainingQuantity).valid;
+        next[l.salesInvoiceLineId] = {
+          ...cur,
+          selected: targetSelected,
+          quantityReturned:
+            targetSelected && !currentQtyValid
+              ? formatCleanQuantity(Decimal.min(1, new Decimal(l.remainingQuantity)))
+              : cur.quantityReturned,
+        };
+      }
+      return next;
+    });
+  };
+
+  const handleReturnFullInvoice = () => {
+    if (!invoice) return;
+    setLineStates((prev) => {
+      const next = { ...prev };
+      for (const l of invoice.lines) {
+        const remaining = Number(l.remainingQuantity);
+        const cur = next[l.salesInvoiceLineId] ?? {
+          selected: false,
+          quantityReturned: '0',
+          condition: 'GOOD' as ReturnCondition,
+          disposition: 'RESTOCK_SELLABLE' as ReturnDisposition,
+          reasonNotes: '',
+        };
+        next[l.salesInvoiceLineId] = {
+          ...cur,
+          selected: remaining > 0,
+          quantityReturned: remaining > 0 ? formatCleanQuantity(l.remainingQuantity) : '0',
+        };
+      }
+      return next;
+    });
+  };
+
+  const handleAddExchangeProduct = (p: (typeof exProducts)[number]) => {
+    const maxAvail = p.quantityAvailable ?? '0';
+    if (Number(maxAvail) <= 0) return;
+
+    setExchangeCart((prev) => {
+      const existingIdx = prev.findIndex((it) => it.inventoryItemId === p.inventoryItemId);
+      if (existingIdx >= 0) {
+        return prev.map((it, idx) => {
+          if (idx !== existingIdx) return it;
+          const nextDec = Decimal.min(
+            new Decimal(it.quantity || '0').plus(1),
+            new Decimal(maxAvail)
+          );
+          return {
+            ...it,
+            maxAvailable: maxAvail,
+            quantity: formatCleanQuantity(nextDec),
+          };
+        });
+      }
+
+      return [
+        ...prev,
+        {
+          inventoryItemId: p.inventoryItemId,
+          name: p.name,
+          sku: p.sku,
+          unitOfMeasureId: p.unitOfMeasureId,
+          unitSymbol: p.unitSymbol || 'pc',
+          quantity: '1',
+          unitPrice: p.unitPrice,
+          maxAvailable: maxAvail,
+        },
+      ];
+    });
+  };
 
   const submitReturnMutation = useMutation({
     mutationFn: (submitOnlyForApproval: boolean) => {
@@ -205,22 +390,49 @@ export function PosReturnExchangeWorkbench({
       if (!terminalId || !posSessionId) {
         throw new Error('Active POS terminal and OPEN operating session required.');
       }
-      const chosenLines = invoice.lines
-        .filter((l) => lineStates[l.salesInvoiceLineId]?.selected)
-        .map((l) => {
-          const st = lineStates[l.salesInvoiceLineId];
-          return {
-            salesInvoiceLineId: l.salesInvoiceLineId,
-            quantityReturned: st.quantityReturned,
-            condition: st.condition,
-            disposition: st.disposition,
-            destinationWarehouseId: defaultWarehouseId || l.warehouseId,
-            reasonNotes: st.reasonNotes || returnReason,
-          };
-        });
 
-      if (chosenLines.length === 0) {
+      const selectedLines = invoice.lines.filter(
+        (l) => lineStates[l.salesInvoiceLineId]?.selected
+      );
+      if (selectedLines.length === 0) {
         throw new Error('Select at least one invoice line to return.');
+      }
+
+      const chosenLines = selectedLines.map((l) => {
+        const st = lineStates[l.salesInvoiceLineId];
+        const validation = validateReturnQuantity(st.quantityReturned, l.remainingQuantity);
+        if (!validation.valid || !validation.decimalValue) {
+          throw new Error(
+            `${l.itemName}: ${validation.error ?? 'Invalid return quantity.'}`
+          );
+        }
+        return {
+          salesInvoiceLineId: l.salesInvoiceLineId,
+          quantityReturned: formatCleanQuantity(validation.decimalValue),
+          condition: st.condition,
+          disposition: st.disposition,
+          destinationWarehouseId: defaultWarehouseId || l.warehouseId,
+          reasonNotes: st.reasonNotes.trim() || returnReason.trim() || 'Customer POS return',
+        };
+      });
+
+      if (isExchangeMode) {
+        if (!invoice.customerId) {
+          throw new Error('POS Product Exchange requires a customer linked to the original invoice.');
+        }
+        if (exchangeCart.length === 0) {
+          throw new Error('Add at least one replacement item or disable Product Exchange.');
+        }
+        for (const ex of exchangeCart) {
+          const exVal = validateExchangeQuantity(ex.quantity, ex.maxAvailable);
+          if (!exVal.valid) {
+            throw new Error(`${ex.name}: ${exVal.error ?? 'Invalid exchange quantity.'}`);
+          }
+        }
+      }
+
+      if (refundMethod === 'GIFT_CARD' && !giftCardNumber.trim()) {
+        throw new Error('Gift card number is required for Gift Card refunds.');
       }
 
       return executePosReturnServerFn({
@@ -244,7 +456,7 @@ export function PosReturnExchangeWorkbench({
                   inventoryItemId: ex.inventoryItemId,
                   warehouseId: defaultWarehouseId,
                   unitOfMeasureId: ex.unitOfMeasureId,
-                  quantity: ex.quantity,
+                  quantity: formatCleanQuantity(ex.quantity),
                   unitPrice: ex.unitPrice,
                 }))
               : undefined,
@@ -254,15 +466,18 @@ export function PosReturnExchangeWorkbench({
     },
     onSuccess: (res) => {
       setStatusError(null);
-      const unifiedRefund = (res as { refundRequest?: RefundRequestDTO | null }).refundRequest ?? null;
+      const unifiedRefund =
+        (res as { refundRequest?: RefundRequestDTO | null }).refundRequest ?? null;
       if (unifiedRefund) {
         setLastRefundReceipt(unifiedRefund);
       }
       setStatusSuccess(
         res.status === 'SUBMITTED'
           ? `Return ${res.returnNumber}${unifiedRefund ? ` (${unifiedRefund.refundNumber})` : ''} submitted for approval (#${res.approvalId}).`
-          : `Return ${res.returnNumber}${unifiedRefund ? ` (${unifiedRefund.refundNumber})` : ''} posted ($${res.totalRefundAmount}).`
+          : `Return ${res.returnNumber}${unifiedRefund ? ` (${unifiedRefund.refundNumber})` : ''} posted (${currencySymbol}${res.totalRefundAmount}).`
       );
+      setExchangeCart([]);
+      setIsExchangeMode(false);
       queryClient.invalidateQueries({ queryKey: ['pos-recent-returns'] });
       if (invoice) lookupMutation.mutate(invoice.invoiceNumber);
     },
@@ -293,56 +508,96 @@ export function PosReturnExchangeWorkbench({
     },
   });
 
+  const netExchangeDifference = Number(
+    (exchangeSummary.exchangeTotal - creditSummary.estimatedReturnCredit).toFixed(2)
+  );
+
+  const isGiftCardMissing = refundMethod === 'GIFT_CARD' && giftCardNumber.trim().length < 4;
+
+  const canSubmit =
+    Boolean(invoice) &&
+    creditSummary.selectedCount > 0 &&
+    !creditSummary.hasInvalidLines &&
+    (!isExchangeMode ||
+      (Boolean(invoice?.customerId) &&
+        exchangeCart.length > 0 &&
+        !exchangeSummary.hasInvalidExchangeLines)) &&
+    !isGiftCardMissing &&
+    !submitReturnMutation.isPending;
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-        <Badge variant="outline" className="text-[10px]">
-          Return Window: {returnWindowDays} days
-        </Badge>
-        <Badge variant="outline" className="text-[10px]">
-          Max Cashier Refund: ${maxCashierRefundAmount}
-        </Badge>
-        <Badge variant="outline" className="text-[10px]">
-          Unapproved Cap: ${maxRefundWithoutApproval}
-        </Badge>
-      </div>
-      {statusError && (
-        <div className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-          <ShieldAlert className="h-4 w-4 shrink-0" />
-          <span>{statusError}</span>
+    <div className="space-y-5">
+      {/* Top Policy & Session Caps Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-[#222d42] bg-slate-50/70 dark:bg-[#161d2c]/60 px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline" className="text-[11px] font-medium">
+            Return Window: {returnWindowDays} days
+          </Badge>
+          <Badge variant="outline" className="text-[11px] font-medium">
+            Max Cashier Refund: {currencySymbol}
+            {maxCashierRefundAmount}
+          </Badge>
+          <Badge variant="outline" className="text-[11px] font-medium">
+            Unapproved Cap: {currencySymbol}
+            {maxRefundWithoutApproval}
+          </Badge>
         </div>
+        {!terminalId || !posSessionId ? (
+          <Badge variant="destructive" className="text-[11px]">
+            Open Terminal &amp; Session Required
+          </Badge>
+        ) : (
+          <Badge variant="secondary" className="text-[11px]">
+            Session Active
+          </Badge>
+        )}
+      </div>
+
+      {/* Feedback Alerts */}
+      {statusError && (
+        <Alert variant="destructive">
+          <ShieldAlert />
+          <AlertTitle>Return Action Blocked</AlertTitle>
+          <AlertDescription>{statusError}</AlertDescription>
+        </Alert>
       )}
+
       {statusSuccess && (
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span>{statusSuccess}</span>
-            </div>
-            {lastRefundReceipt && (
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="h-7 text-xs"
-                  onClick={() => setReceiptVariant((v) => (v === 'thermal' ? 'a4' : 'thermal'))}
-                >
-                  <Printer className="me-1 h-3 w-3" />
-                  {receiptVariant === 'thermal' ? '80mm' : 'A4'}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="h-7 text-xs"
-                  onClick={() => setReceiptLocale((l) => (l === 'en' ? 'ar' : 'en'))}
-                >
-                  {receiptLocale === 'en' ? 'العربية' : 'EN'}
-                </Button>
+          <Alert variant="success">
+            <CheckCircle2 />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <AlertTitle>Return Processed</AlertTitle>
+                <AlertDescription>{statusSuccess}</AlertDescription>
               </div>
-            )}
-          </div>
+              {lastRefundReceipt && (
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-xs"
+                    onClick={() =>
+                      setReceiptVariant((v) => (v === 'thermal' ? 'a4' : 'thermal'))
+                    }
+                  >
+                    <Printer className="me-1 h-3 w-3" />
+                    {receiptVariant === 'thermal' ? '80mm' : 'A4'}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-xs"
+                    onClick={() => setReceiptLocale((l) => (l === 'en' ? 'ar' : 'en'))}
+                  >
+                    {receiptLocale === 'en' ? 'العربية' : 'EN'}
+                  </Button>
+                </div>
+              )}
+            </div>
+          </Alert>
           {lastRefundReceipt && (
             <RefundReceiptTemplate
               refund={lastRefundReceipt}
@@ -353,61 +608,150 @@ export function PosReturnExchangeWorkbench({
         </div>
       )}
 
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">1. Find Original POS Invoice</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-wrap items-center gap-3">
-          <Input
-            placeholder="Enter Invoice Number or ID (e.g. INV-2026...)"
-            className="max-w-md"
-            value={invoiceQuery}
-            onChange={(e) => setInvoiceQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && invoiceQuery.trim()) {
-                lookupMutation.mutate(invoiceQuery.trim());
-              }
-            }}
-          />
-          <Button
-            disabled={!invoiceQuery.trim() || lookupMutation.isPending}
-            onClick={() => lookupMutation.mutate(invoiceQuery.trim())}
-          >
-            <Search className="mr-1.5 h-4 w-4" />
-            {lookupMutation.isPending ? 'Searching...' : 'Find Invoice'}
-          </Button>
-          {invoice && (
-            <div className="ml-auto flex flex-wrap items-center gap-2 text-xs">
-              <Badge variant="outline">{invoice.invoiceNumber}</Badge>
-              <span>Customer: {invoice.customerName}</span>
-              <span className="font-mono font-semibold">Total: ${invoice.grandTotal}</span>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      {/* Main Navigation Tabs */}
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'return' | 'history')}>
+        <TabsList className="grid w-full max-w-md grid-cols-2">
+          <TabsTrigger value="return" className="gap-2 text-xs">
+            <RotateCcw className="h-3.5 w-3.5" />
+            Return &amp; Exchange
+          </TabsTrigger>
+          <TabsTrigger value="history" className="gap-2 text-xs">
+            <History className="h-3.5 w-3.5" />
+            Recent Returns
+            <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
+              {recentReturns.length}
+            </Badge>
+          </TabsTrigger>
+        </TabsList>
 
-      {invoice && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="space-y-4 lg:col-span-8">
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">
-                  2. Inspect Return Quantities & Disposition
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Sel</TableHead>
-                      <TableHead>Item</TableHead>
-                      <TableHead>Returnable</TableHead>
-                      <TableHead>Return Qty</TableHead>
-                      <TableHead>Condition</TableHead>
-                      <TableHead>Disposition</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+        <TabsContent value="return" className="mt-4 space-y-5">
+          {/* Step 1: Invoice Lookup */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold">
+                1. Find Original POS Invoice
+              </CardTitle>
+              <CardDescription>
+                Search by invoice number or numeric ID to load returnable line items.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="relative flex-1 max-w-lg">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    placeholder="Enter Invoice Number or ID (e.g. POS-10C14D-2026-000001)"
+                    className="h-9 pl-8 pr-8 text-xs"
+                    value={invoiceQuery}
+                    onChange={(e) => setInvoiceQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && invoiceQuery.trim()) {
+                        lookupMutation.mutate(invoiceQuery.trim());
+                      }
+                    }}
+                  />
+                  {invoiceQuery && (
+                    <button
+                      type="button"
+                      aria-label="Clear invoice search"
+                      onClick={() => setInvoiceQuery('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+                <Button
+                  type="button"
+                  className="h-9"
+                  disabled={!invoiceQuery.trim() || lookupMutation.isPending}
+                  onClick={() => lookupMutation.mutate(invoiceQuery.trim())}
+                >
+                  <Search className="mr-1.5 h-3.5 w-3.5" />
+                  {lookupMutation.isPending ? 'Searching...' : 'Find Invoice'}
+                </Button>
+              </div>
+
+              {invoice && policyWarnings && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 dark:border-[#222d42] bg-slate-50/80 dark:bg-[#0b0e14]/70 px-3.5 py-2.5 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline" className="font-mono">
+                      {invoice.invoiceNumber}
+                    </Badge>
+                    <span className="inline-flex items-center gap-1 font-medium">
+                      <User className="h-3.5 w-3.5 text-muted-foreground" />
+                      {invoice.customerName}
+                    </span>
+                    {policyWarnings.isWalkInCustomer && (
+                      <Badge variant="secondary" className="text-[10px]">
+                        Walk-In
+                      </Badge>
+                    )}
+                    <span className="inline-flex items-center gap-1 text-muted-foreground">
+                      <CalendarClock className="h-3.5 w-3.5" />
+                      {new Date(invoice.invoiceDate).toLocaleDateString()}
+                    </span>
+                    <Badge
+                      variant={policyWarnings.isWindowExpired ? 'destructive' : 'secondary'}
+                      className="text-[10px]"
+                    >
+                      {policyWarnings.isWindowExpired
+                        ? `Window Expired (${policyWarnings.invoiceAgeDays}d)`
+                        : `Within Window (${policyWarnings.invoiceAgeDays}d)`}
+                    </Badge>
+                  </div>
+                  <div className="font-mono font-semibold tabular-nums">
+                    Original Total: {currencySymbol}
+                    {Number(invoice.grandTotal).toFixed(2)}
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {invoice && policyWarnings && (
+            <div className="grid grid-cols-1 gap-5 xl:grid-cols-12 items-start">
+              {/* Left 8 Cols: Return Lines + Optional Exchange */}
+              <div className="space-y-5 xl:col-span-8">
+                <Card>
+                  <CardHeader className="pb-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <CardTitle className="text-sm font-semibold">
+                          2. Inspect Return Quantities &amp; Disposition
+                        </CardTitle>
+                        <CardDescription>
+                          {creditSummary.selectedCount} of {invoice.lines.length} item(s) selected
+                          for return
+                        </CardDescription>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-7 text-xs"
+                          disabled={returnableLinesCount === 0}
+                          onClick={toggleSelectAllReturnable}
+                        >
+                          {allReturnableSelected ? 'Clear Selection' : 'Select All'}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          className="h-7 text-xs"
+                          disabled={returnableLinesCount === 0}
+                          onClick={handleReturnFullInvoice}
+                        >
+                          <CheckCheck className="mr-1 h-3.5 w-3.5" />
+                          Return Full Invoice
+                        </Button>
+                      </div>
+                    </div>
+                  </CardHeader>
+
+                  <CardContent className="space-y-3">
                     {invoice.lines.map((line) => {
                       const st = lineStates[line.salesInvoiceLineId] ?? {
                         selected: false,
@@ -417,393 +761,767 @@ export function PosReturnExchangeWorkbench({
                         reasonNotes: '',
                       };
                       const remaining = Number(line.remainingQuantity);
+                      const sold = Number(line.soldQuantity);
+                      const alreadyReturned = Number(line.returnedQuantity);
+                      const lineError = creditSummary.lineErrors[line.salesInvoiceLineId] ?? null;
+                      const lineCredit = creditSummary.lineCredits[line.salesInvoiceLineId] ?? 0;
+                      const allowedDispositions = getAllowedDispositionsForCondition(st.condition);
+
                       return (
-                        <TableRow key={line.salesInvoiceLineId}>
-                          <TableCell>
-                            <input
-                              type="checkbox"
-                              checked={st.selected}
-                              disabled={remaining <= 0}
-                              onChange={(e) =>
-                                setLineStates((prev) => ({
-                                  ...prev,
-                                  [line.salesInvoiceLineId]: {
-                                    ...st,
-                                    selected: e.target.checked,
-                                  },
-                                }))
-                              }
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <p className="text-xs font-medium">{line.itemName}</p>
-                            <p className="text-[11px] text-muted-foreground font-mono">
-                              {line.sku} · ${line.unitPrice}
-                            </p>
-                          </TableCell>
-                          <TableCell className="font-mono text-xs">
-                            {remaining.toFixed(2)} / {Number(line.soldQuantity).toFixed(2)}
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              type="number"
-                              min="0.01"
-                              max={remaining}
-                              step="1"
-                              className="h-8 w-20 text-xs"
-                              value={st.quantityReturned}
-                              disabled={!st.selected}
-                              onChange={(e) =>
-                                setLineStates((prev) => ({
-                                  ...prev,
-                                  [line.salesInvoiceLineId]: {
-                                    ...st,
-                                    quantityReturned: e.target.value,
-                                  },
-                                }))
-                              }
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Select
-                              value={st.condition}
-                              onValueChange={(val) => {
-                                const cond = val as ReturnCondition;
-                                setLineStates((prev) => ({
-                                  ...prev,
-                                  [line.salesInvoiceLineId]: {
-                                    ...st,
-                                    condition: cond,
-                                    disposition: DEFAULT_DISPOSITION_BY_CONDITION[cond],
-                                  },
-                                }));
-                              }}
-                            >
-                              <SelectTrigger disabled={!st.selected} className="h-8 w-32 text-xs">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="GOOD">GOOD</SelectItem>
-                                <SelectItem value="DAMAGED">DAMAGED</SelectItem>
-                                <SelectItem value="DEFECTIVE">DEFECTIVE</SelectItem>
-                                <SelectItem value="QUARANTINE">QUARANTINE</SelectItem>
-                                <SelectItem value="EXPIRED">EXPIRED</SelectItem>
-                                <SelectItem value="MISSING_PARTS">MISSING_PARTS</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </TableCell>
-                          <TableCell>
-                            <Select
-                              value={st.disposition}
-                              onValueChange={(val) =>
-                                setLineStates((prev) => ({
-                                  ...prev,
-                                  [line.salesInvoiceLineId]: {
-                                    ...st,
-                                    disposition: val as ReturnDisposition,
-                                  },
-                                }))
-                              }
-                            >
-                              <SelectTrigger disabled={!st.selected} className="h-8 w-40 text-xs">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="RESTOCK_SELLABLE">RESTOCK_SELLABLE</SelectItem>
-                                <SelectItem value="RESTOCK_DAMAGED">RESTOCK_DAMAGED</SelectItem>
-                                <SelectItem value="MOVE_TO_QUARANTINE">MOVE_TO_QUARANTINE</SelectItem>
-                                <SelectItem value="WRITE_OFF_PENDING">WRITE_OFF_PENDING</SelectItem>
-                                <SelectItem value="RETURN_TO_SUPPLIER">RETURN_TO_SUPPLIER</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </TableCell>
-                        </TableRow>
+                        <div
+                          key={line.salesInvoiceLineId}
+                          className={cn(
+                            'rounded-lg border p-3.5 transition-colors space-y-3',
+                            st.selected
+                              ? lineError
+                                ? 'border-destructive/60 bg-destructive/5 dark:border-red-500/50 dark:bg-red-950/15'
+                                : 'border-slate-300 dark:border-[#2a3854] bg-white dark:bg-[#0f1420]'
+                              : 'border-slate-200/70 dark:border-[#222d42]/60 bg-slate-50/40 dark:bg-[#0b0e14]/40 opacity-75'
+                          )}
+                        >
+                          {/* Card Header: Checkbox, Item Info, Returnable Pill & Line Credit */}
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="flex items-start gap-3 min-w-0">
+                              <Checkbox
+                                id={`ret-line-${line.salesInvoiceLineId}`}
+                                className="mt-0.5"
+                                checked={st.selected}
+                                disabled={remaining <= 0}
+                                aria-label={`Select ${line.itemName} for return`}
+                                onCheckedChange={(checked) => {
+                                  const nextValid = validateReturnQuantity(
+                                    st.quantityReturned,
+                                    line.remainingQuantity
+                                  ).valid;
+                                  setLineStates((prev) => ({
+                                    ...prev,
+                                    [line.salesInvoiceLineId]: {
+                                      ...st,
+                                      selected: checked,
+                                      quantityReturned:
+                                        checked && !nextValid && remaining > 0
+                                          ? formatCleanQuantity(
+                                              Decimal.min(1, new Decimal(line.remainingQuantity))
+                                            )
+                                          : st.quantityReturned,
+                                    },
+                                  }));
+                                }}
+                              />
+                              <div className="min-w-0 space-y-0.5">
+                                <Label
+                                  htmlFor={`ret-line-${line.salesInvoiceLineId}`}
+                                  className="block text-sm font-medium leading-snug cursor-pointer"
+                                >
+                                  {line.itemName}
+                                </Label>
+                                <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-muted-foreground">
+                                  <span>SKU: {line.sku}</span>
+                                  <span>·</span>
+                                  <span>
+                                    Unit: {currencySymbol}
+                                    {Number(line.unitPrice).toFixed(2)}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                              {remaining <= 0 ? (
+                                <Badge variant="secondary" className="text-[11px]">
+                                  Fully Returned
+                                </Badge>
+                              ) : (
+                                <Badge
+                                  variant="outline"
+                                  className="font-mono text-[11px] tabular-nums whitespace-nowrap"
+                                >
+                                  Returnable: {formatCleanQuantity(remaining)} /{' '}
+                                  {formatCleanQuantity(sold)}
+                                </Badge>
+                              )}
+                              {alreadyReturned > 0 && remaining > 0 && (
+                                <Badge variant="secondary" className="font-mono text-[10px]">
+                                  Prior Returned: {formatCleanQuantity(alreadyReturned)}
+                                </Badge>
+                              )}
+                              {st.selected &&
+                                (lineError ? (
+                                  <Badge variant="destructive" className="text-[11px]">
+                                    Invalid Qty
+                                  </Badge>
+                                ) : (
+                                  <Badge
+                                    variant="secondary"
+                                    className="font-mono text-[11px] tabular-nums"
+                                  >
+                                    Credit: {currencySymbol}
+                                    {lineCredit.toFixed(2)}
+                                  </Badge>
+                                ))}
+                            </div>
+                          </div>
+
+                          {/* Card Controls Grid: Qty Stepper + Max, Condition, Disposition */}
+                          <div className="grid grid-cols-1 gap-3 border-t border-slate-200/80 dark:border-[#222d42] pt-3 sm:grid-cols-12">
+                            <div className="space-y-1 sm:col-span-4">
+                              <div className="flex items-center justify-between">
+                                <Label className="text-[11px] font-medium text-muted-foreground">
+                                  Return Qty
+                                </Label>
+                                {remaining > 0 && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={!st.selected}
+                                    className="h-5 px-1.5 text-[10px] font-semibold text-primary"
+                                    onClick={() =>
+                                      setLineStates((prev) => ({
+                                        ...prev,
+                                        [line.salesInvoiceLineId]: {
+                                          ...st,
+                                          quantityReturned: formatCleanQuantity(
+                                            line.remainingQuantity
+                                          ),
+                                        },
+                                      }))
+                                    }
+                                  >
+                                    Max ({formatCleanQuantity(remaining)})
+                                  </Button>
+                                )}
+                              </div>
+                              <NumberStepperInput
+                                size="sm"
+                                min={0}
+                                max={remaining}
+                                step={1}
+                                maxDecimals={4}
+                                liveChange
+                                clampOnBlur={false}
+                                invalid={st.selected && Boolean(lineError)}
+                                value={st.quantityReturned}
+                                disabled={!st.selected || remaining <= 0}
+                                ariaLabel={`Return quantity for ${line.itemName}`}
+                                onChange={(val) =>
+                                  setLineStates((prev) => ({
+                                    ...prev,
+                                    [line.salesInvoiceLineId]: {
+                                      ...st,
+                                      quantityReturned: val,
+                                    },
+                                  }))
+                                }
+                              />
+                              {st.selected && lineError && (
+                                <p className="text-[11px] font-medium text-destructive dark:text-red-400">
+                                  {lineError}
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="space-y-1 sm:col-span-4">
+                              <Label className="text-[11px] font-medium text-muted-foreground">
+                                Item Condition
+                              </Label>
+                              <Select
+                                value={st.condition}
+                                onValueChange={(val) => {
+                                  const cond = val as ReturnCondition;
+                                  const nextAllowed = getAllowedDispositionsForCondition(cond);
+                                  const nextDisp = nextAllowed.includes(st.disposition)
+                                    ? st.disposition
+                                    : DEFAULT_DISPOSITION_BY_CONDITION[cond];
+                                  setLineStates((prev) => ({
+                                    ...prev,
+                                    [line.salesInvoiceLineId]: {
+                                      ...st,
+                                      condition: cond,
+                                      disposition: nextDisp,
+                                    },
+                                  }));
+                                }}
+                              >
+                                <SelectTrigger
+                                  disabled={!st.selected || remaining <= 0}
+                                  className="h-8 text-xs"
+                                >
+                                  <span className="truncate">
+                                    {RETURN_CONDITION_META[st.condition].label}
+                                  </span>
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {ALL_CONDITIONS.map((cond) => (
+                                    <SelectItem key={cond} value={cond}>
+                                      {RETURN_CONDITION_META[cond].label}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+
+                            <div className="space-y-1 sm:col-span-4">
+                              <Label className="text-[11px] font-medium text-muted-foreground">
+                                Warehouse Disposition
+                              </Label>
+                              <Select
+                                value={st.disposition}
+                                onValueChange={(val) =>
+                                  setLineStates((prev) => ({
+                                    ...prev,
+                                    [line.salesInvoiceLineId]: {
+                                      ...st,
+                                      disposition: val as ReturnDisposition,
+                                    },
+                                  }))
+                                }
+                              >
+                                <SelectTrigger
+                                  disabled={!st.selected || remaining <= 0}
+                                  className="h-8 text-xs"
+                                >
+                                  <span className="truncate">
+                                    {RETURN_DISPOSITION_META[st.disposition].label}
+                                  </span>
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {allowedDispositions.map((disp) => (
+                                    <SelectItem key={disp} value={disp}>
+                                      {RETURN_DISPOSITION_META[disp].label}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          </div>
+
+                          {/* Optional Line-Level Inspection Note */}
+                          {st.selected && remaining > 0 && (
+                            <div>
+                              <Input
+                                className="h-7 text-[11px]"
+                                maxLength={300}
+                                placeholder="Optional inspection or damage note for this item..."
+                                value={st.reasonNotes}
+                                onChange={(e) =>
+                                  setLineStates((prev) => ({
+                                    ...prev,
+                                    [line.salesInvoiceLineId]: {
+                                      ...st,
+                                      reasonNotes: e.target.value,
+                                    },
+                                  }))
+                                }
+                              />
+                            </div>
+                          )}
+                        </div>
                       );
                     })}
+                  </CardContent>
+                </Card>
+
+                {/* Product Exchange Section */}
+                <PermissionGate anyOf={['pos.exchange.create', 'refunds.exchange.process']}>
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+                      <div className="space-y-0.5">
+                        <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                          <ArrowLeftRight className="h-4 w-4 text-primary" />
+                          Product Exchange (Optional)
+                        </CardTitle>
+                        <CardDescription>
+                          Swap returned items for replacement inventory in a single transaction.
+                        </CardDescription>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Label htmlFor="toggle-exchange" className="text-xs">
+                          Enable Exchange
+                        </Label>
+                        <Switch
+                          id="toggle-exchange"
+                          checked={isExchangeMode}
+                          disabled={policyWarnings.isWalkInCustomer}
+                          onCheckedChange={(checked) => {
+                            if (policyWarnings.isWalkInCustomer) return;
+                            setIsExchangeMode(checked);
+                          }}
+                        />
+                      </div>
+                    </CardHeader>
+
+                    {policyWarnings.isWalkInCustomer && (
+                      <CardContent>
+                        <Alert variant="warning">
+                          <AlertTriangle />
+                          <AlertDescription>
+                            Product exchanges require a customer linked to the original invoice
+                            (unavailable for Walk-In invoices).
+                          </AlertDescription>
+                        </Alert>
+                      </CardContent>
+                    )}
+
+                    {isExchangeMode && !policyWarnings.isWalkInCustomer && (
+                      <CardContent className="space-y-3">
+                        <div className="relative">
+                          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                          <Input
+                            placeholder="Search replacement product by SKU, barcode, or name..."
+                            className="pl-8"
+                            value={exSearch}
+                            onChange={(e) => setExSearch(e.target.value)}
+                          />
+                        </div>
+
+                        {exSearch.trim() && !isSearchingExchange && exProducts.length === 0 && (
+                          <p className="text-xs text-muted-foreground">
+                            No matching products found in warehouse.
+                          </p>
+                        )}
+
+                        {exProducts.length > 0 && (
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            {exProducts.map((p) => {
+                              const avail = Number(p.quantityAvailable ?? 0);
+                              const outOfStock = avail <= 0;
+                              return (
+                                <Button
+                                  key={p.inventoryItemId}
+                                  type="button"
+                                  variant="outline"
+                                  disabled={outOfStock}
+                                  className="h-auto justify-between gap-2 px-3 py-2 text-left text-xs"
+                                  onClick={() => handleAddExchangeProduct(p)}
+                                >
+                                  <div className="min-w-0">
+                                    <p className="truncate font-medium">{p.name}</p>
+                                    <p className="truncate text-[10px] font-mono text-muted-foreground">
+                                      {p.sku} ·{' '}
+                                      {outOfStock
+                                        ? 'Out of stock'
+                                        : `In stock: ${formatCleanQuantity(avail)}`}
+                                    </p>
+                                  </div>
+                                  <span className="flex items-center gap-1 font-mono shrink-0">
+                                    <PackagePlus className="h-3.5 w-3.5 text-primary" />
+                                    {currencySymbol}
+                                    {Number(p.unitPrice).toFixed(2)}
+                                  </span>
+                                </Button>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {exchangeCart.length > 0 && (
+                          <div className="space-y-2 rounded-lg border border-slate-200 dark:border-[#222d42] p-3">
+                            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                              Replacement Items ({exchangeCart.length})
+                            </div>
+                            {exchangeCart.map((ex) => {
+                              const exErr = exchangeSummary.itemErrors[ex.inventoryItemId] ?? null;
+                              const maxAvailNum = Number(ex.maxAvailable);
+                              const lineSubtotal =
+                                !exErr && ex.quantity
+                                  ? Number(
+                                      new Decimal(ex.quantity)
+                                        .mul(new Decimal(ex.unitPrice || 0))
+                                        .toFixed(2)
+                                    )
+                                  : 0;
+                              return (
+                                <div
+                                  key={ex.inventoryItemId}
+                                  className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200/80 dark:border-[#222d42]/80 bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5 text-xs"
+                                >
+                                  <div className="min-w-0 flex-1">
+                                    <p className="truncate font-medium">{ex.name}</p>
+                                    <p className="text-[11px] font-mono text-muted-foreground">
+                                      {ex.sku} · {currencySymbol}
+                                      {Number(ex.unitPrice).toFixed(2)} / {ex.unitSymbol} · Stock:{' '}
+                                      {formatCleanQuantity(ex.maxAvailable)}
+                                    </p>
+                                    {exErr && (
+                                      <p className="mt-0.5 text-[11px] font-medium text-destructive">
+                                        {exErr}
+                                      </p>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    <div className="w-28">
+                                      <NumberStepperInput
+                                        size="sm"
+                                        min={1}
+                                        max={maxAvailNum > 0 ? maxAvailNum : undefined}
+                                        step={1}
+                                        maxDecimals={4}
+                                        liveChange
+                                        clampOnBlur={false}
+                                        invalid={Boolean(exErr)}
+                                        value={ex.quantity}
+                                        ariaLabel={`Exchange quantity for ${ex.name}`}
+                                        onChange={(val) =>
+                                          setExchangeCart((prev) =>
+                                            prev.map((item) =>
+                                              item.inventoryItemId === ex.inventoryItemId
+                                                ? { ...item, quantity: val }
+                                                : item
+                                            )
+                                          )
+                                        }
+                                      />
+                                    </div>
+                                    <span className="w-20 text-right font-mono font-semibold tabular-nums">
+                                      {currencySymbol}
+                                      {lineSubtotal.toFixed(2)}
+                                    </span>
+                                    <Button
+                                      type="button"
+                                      size="icon"
+                                      variant="ghost"
+                                      aria-label={`Remove ${ex.name}`}
+                                      className="h-7 w-7 text-destructive hover:text-destructive"
+                                      onClick={() =>
+                                        setExchangeCart((prev) =>
+                                          prev.filter(
+                                            (item) => item.inventoryItemId !== ex.inventoryItemId
+                                          )
+                                        )
+                                      }
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </CardContent>
+                    )}
+                  </Card>
+                </PermissionGate>
+              </div>
+
+              {/* Right 4 Cols: Sticky Settlement & Authorization */}
+              <div className="space-y-4 xl:col-span-4 xl:sticky xl:top-0">
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-sm font-semibold">
+                      3. Settlement &amp; Authorization
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {/* Proactive Validation & Policy Warnings */}
+                    {(creditSummary.hasInvalidLines || exchangeSummary.hasInvalidExchangeLines) && (
+                      <Alert variant="destructive">
+                        <ShieldAlert />
+                        <AlertDescription>
+                          Fix the highlighted quantity error(s) before submitting. Quantities must
+                          be positive and cannot exceed available returnable stock.
+                        </AlertDescription>
+                      </Alert>
+                    )}
+
+                    {policyWarnings.isWindowExpired && (
+                      <Alert variant="warning">
+                        <AlertTriangle />
+                        <AlertDescription>
+                          Return window ({returnWindowDays} days) expired (
+                          {policyWarnings.invoiceAgeDays} days old). Supervisor PIN override or
+                          Manager Approval is required.
+                        </AlertDescription>
+                      </Alert>
+                    )}
+
+                    {(policyWarnings.exceedsCashierMax || policyWarnings.exceedsUnapprovedCap) && (
+                      <Alert variant="warning">
+                        <AlertTriangle />
+                        <AlertDescription>
+                          Refund exceeds{' '}
+                          {policyWarnings.exceedsCashierMax
+                            ? `max cashier refund (${currencySymbol}${maxCashierRefundAmount})`
+                            : `unapproved cap (${currencySymbol}${maxRefundWithoutApproval})`}
+                          . Use Supervisor PIN Override or submit for Manager Approval.
+                        </AlertDescription>
+                      </Alert>
+                    )}
+
+                    {/* Settlement Summary Box */}
+                    <div className="space-y-2 rounded-lg border border-slate-200 dark:border-[#222d42] bg-slate-50/70 dark:bg-[#0b0e14]/70 p-3.5 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Estimated Return Credit</span>
+                        <span className="font-mono font-semibold tabular-nums">
+                          {currencySymbol}
+                          {creditSummary.estimatedReturnCredit.toFixed(2)}
+                        </span>
+                      </div>
+                      {isExchangeMode && (
+                        <>
+                          <div className="flex items-center justify-between">
+                            <span className="text-muted-foreground">Replacement Total</span>
+                            <span className="font-mono font-semibold tabular-nums">
+                              {currencySymbol}
+                              {exchangeSummary.exchangeTotal.toFixed(2)}
+                            </span>
+                          </div>
+                          <Separator />
+                          <div className="flex items-center justify-between pt-0.5 font-semibold">
+                            {netExchangeDifference < 0 ? (
+                              <>
+                                <span className="text-emerald-600 dark:text-emerald-400">
+                                  Refund to Customer
+                                </span>
+                                <span className="font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                                  {currencySymbol}
+                                  {Math.abs(netExchangeDifference).toFixed(2)}
+                                </span>
+                              </>
+                            ) : netExchangeDifference > 0 ? (
+                              <>
+                                <span className="text-amber-600 dark:text-amber-400">
+                                  Customer Pays Difference
+                                </span>
+                                <span className="font-mono tabular-nums text-amber-600 dark:text-amber-400">
+                                  {currencySymbol}
+                                  {netExchangeDifference.toFixed(2)}
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <span>Even Exchange</span>
+                                <span className="font-mono tabular-nums">{currencySymbol}0.00</span>
+                              </>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
+
+                    {/* Refund / Settlement Method */}
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">
+                        {isExchangeMode ? 'Settlement Method' : 'Refund Method'}
+                      </Label>
+                      <Select
+                        value={refundMethod}
+                        onValueChange={(v) => setRefundMethod(v as RefundMethod)}
+                      >
+                        <SelectTrigger className="h-9 text-xs">
+                          <span className="truncate">{REFUND_METHOD_META[refundMethod].label}</span>
+                        </SelectTrigger>
+                        <SelectContent>
+                          {canCashRefund && (
+                            <SelectItem value="CASH">{REFUND_METHOD_META.CASH.label}</SelectItem>
+                          )}
+                          {!policyWarnings.isWalkInCustomer && (
+                            <SelectItem value="STORE_CREDIT">
+                              {REFUND_METHOD_META.STORE_CREDIT.label}
+                            </SelectItem>
+                          )}
+                          <SelectItem value="CARD">{REFUND_METHOD_META.CARD.label}</SelectItem>
+                          <SelectItem value="BANK_TRANSFER">
+                            {REFUND_METHOD_META.BANK_TRANSFER.label}
+                          </SelectItem>
+                          <SelectItem value="MOBILE_WALLET">
+                            {REFUND_METHOD_META.MOBILE_WALLET.label}
+                          </SelectItem>
+                          <SelectItem value="GIFT_CARD">
+                            {REFUND_METHOD_META.GIFT_CARD.label}
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                      {policyWarnings.isWalkInCustomer && (
+                        <p className="text-[11px] text-muted-foreground">
+                          Store Credit is only available for invoices with a linked customer.
+                        </p>
+                      )}
+                    </div>
+
+                    {refundMethod === 'GIFT_CARD' && (
+                      <div className="space-y-1.5">
+                        <Label className="text-xs">Gift Card Number</Label>
+                        <Input
+                          className={cn(
+                            'h-9 text-xs',
+                            isGiftCardMissing && 'border-destructive focus-visible:ring-destructive'
+                          )}
+                          placeholder="GC-..."
+                          value={giftCardNumber}
+                          onChange={(e) => setGiftCardNumber(e.target.value)}
+                        />
+                        {isGiftCardMissing && (
+                          <p className="text-[11px] text-destructive">
+                            Enter a valid gift card number (min 4 characters).
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Return Reason</Label>
+                      <Input
+                        className="h-9 text-xs"
+                        value={returnReason}
+                        onChange={(e) => setReturnReason(e.target.value)}
+                      />
+                    </div>
+
+                    {/* Supervisor PIN Override */}
+                    <div
+                      className={cn(
+                        'space-y-2 rounded-lg border p-3 transition-colors',
+                        policyWarnings.requiresApproval && !usePinOverride
+                          ? 'border-amber-500/50 bg-amber-500/5'
+                          : 'border-slate-200 dark:border-[#222d42]'
+                      )}
+                    >
+                      <div className="flex items-center justify-between">
+                        <Label
+                          htmlFor="toggle-pin-ovr"
+                          className="flex items-center gap-1.5 text-xs font-medium cursor-pointer"
+                        >
+                          <KeyRound className="h-3.5 w-3.5 text-amber-500" />
+                          Supervisor PIN Override
+                        </Label>
+                        <Switch
+                          id="toggle-pin-ovr"
+                          checked={usePinOverride}
+                          onCheckedChange={setUsePinOverride}
+                        />
+                      </div>
+                      {usePinOverride && (
+                        <div className="grid grid-cols-2 gap-2 pt-1">
+                          <Input
+                            placeholder="Supervisor Emp ID"
+                            className="h-8 text-xs"
+                            value={supervisorEmpId}
+                            onChange={(e) => setSupervisorEmpId(e.target.value)}
+                          />
+                          <Input
+                            type="password"
+                            inputMode="numeric"
+                            placeholder="PIN"
+                            className="h-8 text-xs"
+                            value={supervisorPin}
+                            onChange={(e) => setSupervisorPin(e.target.value)}
+                          />
+                          <Input
+                            placeholder="Override reason..."
+                            className="col-span-2 h-8 text-xs"
+                            value={overrideReason}
+                            onChange={(e) => setOverrideReason(e.target.value)}
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col gap-2 pt-1">
+                      <Button
+                        type="button"
+                        disabled={!canSubmit}
+                        onClick={() => submitReturnMutation.mutate(false)}
+                      >
+                        <RotateCcw className="mr-1.5 h-4 w-4" />
+                        {submitReturnMutation.isPending
+                          ? 'Processing...'
+                          : isExchangeMode
+                            ? 'Complete Exchange'
+                            : 'Process & Post Return'}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={!canSubmit}
+                        onClick={() => submitReturnMutation.mutate(true)}
+                      >
+                        Submit for Manager Approval
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="history" className="mt-4">
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold">
+                Recent POS Returns ({recentReturns.length})
+              </CardTitle>
+              <CardDescription>
+                Posted returns and pending returns awaiting manager approval.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {recentReturns.length === 0 ? (
+                <div className="py-8 text-center text-xs text-muted-foreground">
+                  No recent POS returns recorded yet.
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Return #</TableHead>
+                      <TableHead>Invoice #</TableHead>
+                      <TableHead>Customer</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {recentReturns.map((ret) => (
+                      <TableRow key={ret.id}>
+                        <TableCell className="font-mono text-xs">{ret.returnNumber}</TableCell>
+                        <TableCell className="font-mono text-xs">
+                          {ret.originalInvoiceNumber}
+                        </TableCell>
+                        <TableCell className="text-xs">{ret.customerName}</TableCell>
+                        <TableCell className="font-mono text-xs tabular-nums">
+                          {currencySymbol}
+                          {ret.totalRefundAmount}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={ret.status === 'POSTED' ? 'default' : 'secondary'}>
+                            {ret.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {ret.status !== 'POSTED' && (
+                            <PermissionGate
+                              anyOf={[
+                                'pos.return.approve',
+                                'pos.return.override',
+                                'refunds.approval.approve',
+                              ]}
+                            >
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-xs"
+                                disabled={approveReturnMutation.isPending}
+                                onClick={() => approveReturnMutation.mutate(ret.id)}
+                              >
+                                Approve &amp; Post
+                              </Button>
+                            </PermissionGate>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
                   </TableBody>
                 </Table>
-              </CardContent>
-            </Card>
-
-            <PermissionGate anyOf={['pos.exchange.create', 'refunds.exchange.process']}>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-3">
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <ArrowLeftRight className="h-4 w-4 text-primary" />
-                  Product Exchange (Optional)
-                </CardTitle>
-                <div className="flex items-center gap-2">
-                  <Label htmlFor="toggle-exchange" className="text-xs">
-                    Enable Exchange
-                  </Label>
-                  <Switch
-                    id="toggle-exchange"
-                    checked={isExchangeMode}
-                    onCheckedChange={setIsExchangeMode}
-                  />
-                </div>
-              </CardHeader>
-              {isExchangeMode && (
-                <CardContent className="space-y-3">
-                  <Input
-                    placeholder="Search replacement product by SKU or name..."
-                    value={exSearch}
-                    onChange={(e) => setExSearch(e.target.value)}
-                  />
-                  {exProducts.length > 0 && (
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {exProducts.map((p) => (
-                        <Button
-                          key={p.inventoryItemId}
-                          type="button"
-                          variant="outline"
-                          className="h-auto justify-between py-2 text-left text-xs"
-                          onClick={() =>
-                            setExchangeCart((prev) => [
-                              ...prev,
-                              {
-                                inventoryItemId: p.inventoryItemId,
-                                name: p.name,
-                                unitOfMeasureId: p.unitOfMeasureId,
-                                quantity: '1',
-                                unitPrice: p.unitPrice,
-                              },
-                            ])
-                          }
-                        >
-                          <span className="truncate font-medium">{p.name}</span>
-                          <span className="ml-2 flex items-center gap-1 font-mono">
-                            <PackagePlus className="h-3.5 w-3.5" /> ${p.unitPrice}
-                          </span>
-                        </Button>
-                      ))}
-                    </div>
-                  )}
-                  {exchangeCart.length > 0 && (
-                    <div className="space-y-1.5 rounded-md border p-3">
-                      {exchangeCart.map((ex, idx) => (
-                        <div
-                          key={`${ex.inventoryItemId}-${idx}`}
-                          className="flex items-center justify-between text-xs"
-                        >
-                          <span>{ex.name}</span>
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono">
-                              {ex.quantity} × ${ex.unitPrice}
-                            </span>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-6 px-2 text-destructive"
-                              onClick={() =>
-                                setExchangeCart((prev) => prev.filter((_, i) => i !== idx))
-                              }
-                            >
-                              Remove
-                            </Button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </CardContent>
               )}
-            </Card>
-            </PermissionGate>
-          </div>
-
-          <div className="space-y-4 lg:col-span-4">
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">3. Settlement & Authorization</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-1 rounded-md bg-muted/50 p-3 text-xs">
-                  <div className="flex justify-between">
-                    <span>Estimated Return Credit</span>
-                    <span className="font-mono font-semibold">
-                      ${estimatedReturnCredit.toFixed(2)}
-                    </span>
-                  </div>
-                  {isExchangeMode && (
-                    <>
-                      <div className="flex justify-between">
-                        <span>Replacement Total</span>
-                        <span className="font-mono font-semibold">
-                          ${exchangeTotal.toFixed(2)}
-                        </span>
-                      </div>
-                      <div className="flex justify-between border-t pt-1 font-semibold">
-                        <span>Net Difference</span>
-                        <span className="font-mono">
-                          {(exchangeTotal - estimatedReturnCredit).toFixed(2)}
-                        </span>
-                      </div>
-                    </>
-                  )}
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="text-xs">Refund Method</Label>
-                  <Select
-                    value={refundMethod}
-                    onValueChange={(v) => setRefundMethod(v as RefundMethod)}
-                  >
-                    <SelectTrigger className="h-9 text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {canCashRefund && (
-                        <SelectItem value="CASH">CASH (Register Drawer)</SelectItem>
-                      )}
-                      <SelectItem value="STORE_CREDIT">STORE_CREDIT</SelectItem>
-                      <SelectItem value="CARD">CARD</SelectItem>
-                      <SelectItem value="BANK_TRANSFER">BANK_TRANSFER</SelectItem>
-                      <SelectItem value="MOBILE_WALLET">MOBILE_WALLET</SelectItem>
-                      <SelectItem value="GIFT_CARD">GIFT_CARD</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {refundMethod === 'GIFT_CARD' && (
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Gift Card Number</Label>
-                    <Input
-                      className="h-9 text-xs"
-                      placeholder="GC-..."
-                      value={giftCardNumber}
-                      onChange={(e) => setGiftCardNumber(e.target.value)}
-                    />
-                  </div>
-                )}
-
-                <div className="space-y-1.5">
-                  <Label className="text-xs">Return Reason</Label>
-                  <Input
-                    className="h-9 text-xs"
-                    value={returnReason}
-                    onChange={(e) => setReturnReason(e.target.value)}
-                  />
-                </div>
-
-                <div className="space-y-2 rounded-md border p-3">
-                  <div className="flex items-center justify-between">
-                    <Label
-                      htmlFor="toggle-pin-ovr"
-                      className="flex items-center gap-1.5 text-xs font-medium"
-                    >
-                      <KeyRound className="h-3.5 w-3.5 text-amber-600" />
-                      Supervisor PIN Override
-                    </Label>
-                    <Switch
-                      id="toggle-pin-ovr"
-                      checked={usePinOverride}
-                      onCheckedChange={setUsePinOverride}
-                    />
-                  </div>
-                  {usePinOverride && (
-                    <div className="grid grid-cols-2 gap-2 pt-1">
-                      <Input
-                        placeholder="Supervisor Emp ID"
-                        className="h-8 text-xs"
-                        value={supervisorEmpId}
-                        onChange={(e) => setSupervisorEmpId(e.target.value)}
-                      />
-                      <Input
-                        type="password"
-                        inputMode="numeric"
-                        placeholder="PIN"
-                        className="h-8 text-xs"
-                        value={supervisorPin}
-                        onChange={(e) => setSupervisorPin(e.target.value)}
-                      />
-                      <Input
-                        placeholder="Override reason..."
-                        className="col-span-2 h-8 text-xs"
-                        value={overrideReason}
-                        onChange={(e) => setOverrideReason(e.target.value)}
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex flex-col gap-2">
-                  <Button
-                    disabled={submitReturnMutation.isPending}
-                    onClick={() => submitReturnMutation.mutate(false)}
-                  >
-                    <RotateCcw className="mr-1.5 h-4 w-4" />
-                    {isExchangeMode ? 'Complete Exchange' : 'Process & Post Return'}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    disabled={submitReturnMutation.isPending}
-                    onClick={() => submitReturnMutation.mutate(true)}
-                  >
-                    Submit for Manager Approval
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-      )}
-
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">Recent POS Returns ({recentReturns.length})</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Return #</TableHead>
-                <TableHead>Invoice #</TableHead>
-                <TableHead>Customer</TableHead>
-                <TableHead>Amount</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Action</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {recentReturns.map((ret) => (
-                <TableRow key={ret.id}>
-                  <TableCell className="font-mono text-xs">{ret.returnNumber}</TableCell>
-                  <TableCell className="font-mono text-xs">{ret.originalInvoiceNumber}</TableCell>
-                  <TableCell className="text-xs">{ret.customerName}</TableCell>
-                  <TableCell className="font-mono text-xs">${ret.totalRefundAmount}</TableCell>
-                  <TableCell>
-                    <Badge variant={ret.status === 'POSTED' ? 'default' : 'secondary'}>
-                      {ret.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    {ret.status !== 'POSTED' && (
-                      <PermissionGate
-                        anyOf={[
-                          'pos.return.approve',
-                          'pos.return.override',
-                          'refunds.approval.approve',
-                        ]}
-                      >
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 text-xs"
-                          disabled={approveReturnMutation.isPending}
-                          onClick={() => approveReturnMutation.mutate(ret.id)}
-                        >
-                          Approve & Post
-                        </Button>
-                      </PermissionGate>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

@@ -53,16 +53,24 @@ export interface EvaluatedRefundPolicy {
   allowedPaymentMethods: string[]
   promotionClawbackMode: string
   appliedOverride: boolean
+  reasonsRequiringApproval: string[]
+}
+
+export interface PolicyPreviewViolation {
+  code: string
+  message: string
+  canOverride: boolean
+}
+
+export interface EvaluatedRefundPolicyPreview extends EvaluatedRefundPolicy {
+  violations: PolicyPreviewViolation[]
 }
 
 export class RefundPolicyService {
-  /**
-   * Matches the highest-precedence active rule for the given context and evaluates policy gates.
-   */
-  async evaluatePolicy(
+  private async resolvePolicyEvaluation(
     input: PolicyEvaluationInput,
     tx?: Prisma.TransactionClient,
-  ): Promise<EvaluatedRefundPolicy> {
+  ): Promise<EvaluatedRefundPolicyPreview> {
     const db = tx ?? prisma
     const now = new Date()
 
@@ -120,6 +128,7 @@ export class RefundPolicyService {
       : ['CASH', 'CARD', 'STORE_CREDIT']
 
     const requestedTotal = new Decimal(input.requestedTotalAmount)
+    const violations: PolicyPreviewViolation[] = []
 
     // 1. Return window check
     let daysSinceInvoice: number | null = null
@@ -134,74 +143,63 @@ export class RefundPolicyService {
 
     if (!withinReturnWindow) {
       if (!input.hasPolicyOverride) {
-        throw new RefundPolicyViolationError(
-          'RETURN_WINDOW_EXCEEDED',
-          `Return window of ${maxReturnDays} days exceeded (${daysSinceInvoice} days since sale). Override required.`,
-        )
-      }
-      if (!input.overrideReason?.trim()) {
-        throw new RefundPolicyViolationError(
-          'OVERRIDE_REASON_REQUIRED',
-          'A policy override justification is required when bypassing the return window.',
-        )
-      }
-      if (input.actor) {
-        await refundAuthorizationService.assertPermission(
-          input.actor,
-          'refunds.exception.override_return_period',
-          { branchId: input.branchId },
-        )
+        violations.push({
+          code: 'RETURN_WINDOW_EXCEEDED',
+          message: `Return window of ${maxReturnDays} days exceeded (${daysSinceInvoice} days since sale). Override required.`,
+          canOverride: true,
+        })
+      } else if (!input.overrideReason?.trim()) {
+        violations.push({
+          code: 'OVERRIDE_REASON_REQUIRED',
+          message: 'A policy override justification is required when bypassing the return window.',
+          canOverride: false,
+        })
       }
     }
 
-    // 2. Exception type checks (without invoice / without return)
-    if (input.isWithoutInvoice) {
-      if (!allowWithoutInvoice && !input.hasPolicyOverride) {
-        throw new RefundPolicyViolationError(
-          'WITHOUT_INVOICE_NOT_ALLOWED',
-          'Refund without original invoice requires policy override or authorized policy rule.',
-        )
-      }
-      if (input.actor) {
-        await refundAuthorizationService.assertPermission(
-          input.actor,
-          'refunds.exception.without_invoice',
-          { branchId: input.branchId },
-        )
-      }
+    // 2. Exception type checks (without invoice / without return / reason conflict)
+    if (input.isWithoutInvoice && !allowWithoutInvoice && !input.hasPolicyOverride) {
+      violations.push({
+        code: 'WITHOUT_INVOICE_NOT_ALLOWED',
+        message: 'Refund without original invoice requires policy override or authorized policy rule.',
+        canOverride: true,
+      })
     }
 
     const effectiveWithoutReturn =
       Boolean(input.isWithoutReturn) || input.refundType === 'REFUND_WITHOUT_RETURN'
     if (effectiveWithoutReturn) {
-      if (!allowWithoutReturn && !input.hasPolicyOverride) {
-        throw new RefundPolicyViolationError(
-          'WITHOUT_RETURN_NOT_ALLOWED',
-          'Refund without physical return requires policy authorization.',
-        )
-      }
-      if (input.actor) {
-        await refundAuthorizationService.assertPermission(
-          input.actor,
-          'refunds.exception.without_return',
-          { branchId: input.branchId },
-        )
+      if (input.reasonRequiresPhysicalReturn === true && !input.hasPolicyOverride) {
+        violations.push({
+          code: 'REASON_REQUIRES_PHYSICAL_RETURN',
+          message:
+            'Selected refund reason requires physical return. Enable Policy Override or select a different refund type.',
+          canOverride: true,
+        })
+      } else if (!allowWithoutReturn && !input.hasPolicyOverride) {
+        violations.push({
+          code: 'WITHOUT_RETURN_NOT_ALLOWED',
+          message: 'Refund without physical return requires policy authorization.',
+          canOverride: true,
+        })
       }
     }
 
-    // 3. Determine approval requirement & levels
+    // 3. Determine approval requirement & reasons
     const exceedsAutoThreshold = requestedTotal.gt(maxAmountWithoutApproval)
     const highValueThreshold = maxAmountWithoutApproval.gt(0)
       ? maxAmountWithoutApproval.mul(5)
       : new Decimal(10000)
 
-    const requiresApproval =
-      exceedsAutoThreshold ||
-      Boolean(input.reasonRequiresApproval) ||
-      Boolean(input.isWithoutInvoice) ||
-      effectiveWithoutReturn ||
-      !withinReturnWindow ||
-      Boolean(input.hasPolicyOverride)
+    const reasonsRequiringApproval: string[] = []
+    if (input.reasonRequiresApproval) reasonsRequiringApproval.push('REASON_REQUIRES_APPROVAL')
+    if (exceedsAutoThreshold) reasonsRequiringApproval.push('AMOUNT_EXCEEDS_AUTO_LIMIT')
+    if (input.isWithoutInvoice) reasonsRequiringApproval.push('WITHOUT_INVOICE_EXCEPTION')
+    if (effectiveWithoutReturn) reasonsRequiringApproval.push('WITHOUT_RETURN_EXCEPTION')
+    if (!withinReturnWindow) reasonsRequiringApproval.push('RETURN_WINDOW_EXCEEDED')
+    if (input.hasPolicyOverride) reasonsRequiringApproval.push('POLICY_OVERRIDE_APPLIED')
+
+    const requiresApproval = reasonsRequiringApproval.length > 0
 
     let approvalLevelsRequired = 0
     if (requiresApproval) {
@@ -234,7 +232,63 @@ export class RefundPolicyService {
       allowedPaymentMethods,
       promotionClawbackMode,
       appliedOverride: Boolean(input.hasPolicyOverride),
+      reasonsRequiringApproval,
+      violations,
     }
+  }
+
+  /**
+   * Non-throwing policy evaluation for live UI preview before submission.
+   */
+  async evaluatePolicyPreview(
+    input: PolicyEvaluationInput,
+    tx?: Prisma.TransactionClient,
+  ): Promise<EvaluatedRefundPolicyPreview> {
+    return this.resolvePolicyEvaluation(input, tx)
+  }
+
+  /**
+   * Matches the highest-precedence active rule for the given context and evaluates policy gates.
+   */
+  async evaluatePolicy(
+    input: PolicyEvaluationInput,
+    tx?: Prisma.TransactionClient,
+  ): Promise<EvaluatedRefundPolicy> {
+    const preview = await this.resolvePolicyEvaluation(input, tx)
+
+    if (preview.violations.length > 0) {
+      const first = preview.violations[0]
+      throw new RefundPolicyViolationError(first.code, first.message)
+    }
+
+    if (!preview.withinReturnWindow && input.actor) {
+      await refundAuthorizationService.assertPermission(
+        input.actor,
+        'refunds.exception.override_return_period',
+        { branchId: input.branchId },
+      )
+    }
+
+    if (input.isWithoutInvoice && input.actor) {
+      await refundAuthorizationService.assertPermission(
+        input.actor,
+        'refunds.exception.without_invoice',
+        { branchId: input.branchId },
+      )
+    }
+
+    const effectiveWithoutReturn =
+      Boolean(input.isWithoutReturn) || input.refundType === 'REFUND_WITHOUT_RETURN'
+    if (effectiveWithoutReturn && input.actor) {
+      await refundAuthorizationService.assertPermission(
+        input.actor,
+        'refunds.exception.without_return',
+        { branchId: input.branchId },
+      )
+    }
+
+    const { violations: _violations, ...evaluated } = preview
+    return evaluated
   }
 
   async listReasons(companyId: bigint, activeOnly = true) {

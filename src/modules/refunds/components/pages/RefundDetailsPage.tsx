@@ -10,6 +10,14 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import {
   Table,
@@ -23,16 +31,19 @@ import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
 import {
   useCancelRefund,
   useExecuteExchangeRefund,
+  usePreviewRefundEvaluation,
   useRefundDetail,
   useReverseCompletedRefund,
   useSubmitRefund,
 } from '../../api/useRefunds'
+import type { AssignedRefundApproverInput } from '../../types/refund.types'
 import {
   RefundInventoryStatusBadge,
   RefundPaymentStatusBadge,
   RefundTypeBadge,
   RefundWorkflowStatusBadge,
 } from '../ui/RefundStatusBadges'
+import { RefundApproverSelector } from '../blocks/RefundApproverSelector'
 import { RefundCalculationSummary } from '../blocks/RefundCalculationSummary'
 
 export function RefundDetailsPage({ refundId }: { refundId: string }) {
@@ -43,6 +54,33 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
   const cancelMutation = useCancelRefund(refundId)
   const [cancelReason, setCancelReason] = useState('')
   const [actionError, setActionError] = useState<string | null>(null)
+  const [submitDialogOpen, setSubmitDialogOpen] = useState(false)
+  const [draftApprovers, setDraftApprovers] = useState<AssignedRefundApproverInput[]>([])
+  const [draftApproverError, setDraftApproverError] = useState<string | null>(null)
+
+  const draftPreview = usePreviewRefundEvaluation(
+    refund && refund.status === 'DRAFT'
+      ? {
+          salesInvoiceId: refund.salesInvoiceId,
+          branchId: refund.branchId,
+          refundType: refund.refundType,
+          reasonId: refund.reasonId,
+          isWithoutInvoice: refund.isWithoutInvoice,
+          hasPolicyOverride: refund.policyOverrideApplied,
+          overrideReason: refund.policyOverrideReason,
+          items: refund.items.map((it) => ({
+            salesItemId: it.salesItemId,
+            productId: it.productId,
+            variantId: it.variantId,
+            inventoryItemId: it.inventoryItemId,
+            unitId: it.unitId,
+            quantity: it.quantity,
+            manualUnitPrice: it.unitPrice,
+          })),
+        }
+      : null,
+    Boolean(refund && refund.status === 'DRAFT'),
+  )
 
   if (isLoading) {
     return <div className="py-10 text-center text-sm text-slate-500">{t('common.loading', 'Loading...')}</div>
@@ -90,11 +128,17 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
         <div className="flex flex-wrap gap-2">
           {refund.status === 'DRAFT' && (
             <Button
-              onClick={() =>
+              onClick={() => {
+                setActionError(null)
+                if (draftPreview.data?.policy.requiresApproval) {
+                  setDraftApproverError(null)
+                  setSubmitDialogOpen(true)
+                  return
+                }
                 submitMutation.mutate(undefined, {
                   onError: (e) => setActionError(e instanceof Error ? e.message : 'Submit failed'),
                 })
-              }
+              }}
               disabled={submitMutation.isPending}
             >
               <Send className="h-4 w-4 me-2" />
@@ -332,10 +376,23 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
               <CardContent className="space-y-2 text-xs">
                 {refund.approvals.map((ap) => (
                   <div key={ap.id} className="flex items-center justify-between border rounded p-2">
-                    <div>
+                    <div className="space-y-0.5">
                       <span className="font-semibold">
                         {t('labels.level', 'Level')} {ap.approvalLevel}
                       </span>
+                      {ap.assignedApproverName && (
+                        <p className="text-slate-500 dark:text-slate-400">
+                          {t('approvalAssignment.assignedTo', 'Assigned to')}:{' '}
+                          <span className="font-medium text-foreground">
+                            {ap.assignedApproverName}
+                          </span>
+                        </p>
+                      )}
+                      {ap.approvedByName && (
+                        <p className="text-slate-500 dark:text-slate-400">
+                          {t('approvalAssignment.decidedBy', 'Decided by')}: {ap.approvedByName}
+                        </p>
+                      )}
                       {ap.comments && <p className="text-slate-500">{ap.comments}</p>}
                     </div>
                     <span className="font-mono font-semibold">{ap.decision}</span>
@@ -383,6 +440,77 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
             )}
         </div>
       </div>
+
+      {refund.status === 'DRAFT' && draftPreview.data?.policy.requiresApproval && (
+        <Dialog open={submitDialogOpen} onOpenChange={setSubmitDialogOpen}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>
+                {t('approvalAssignment.submitDialogTitle', 'Select Approver(s) to Submit')}
+              </DialogTitle>
+              <DialogDescription>
+                {t(
+                  'approvalAssignment.submitDialogDesc',
+                  'This draft requires supervisor approval before processing. Assign an eligible approver for each required level.',
+                )}
+              </DialogDescription>
+            </DialogHeader>
+            <RefundApproverSelector
+              branchId={refund.branchId}
+              totalAmount={refund.totalAmount}
+              refundType={refund.refundType}
+              isWithoutInvoice={refund.isWithoutInvoice}
+              hasPolicyOverride={refund.policyOverrideApplied}
+              approvalLevelsRequired={draftPreview.data.policy.approvalLevelsRequired}
+              reasonsRequiringApproval={draftPreview.data.policy.reasonsRequiringApproval}
+              assignedApprovers={draftApprovers}
+              onSelectApprover={(lvl, empId) => {
+                setDraftApproverError(null)
+                setDraftApprovers((prev) =>
+                  [...prev.filter((a) => a.approvalLevel !== lvl), ...(empId ? [{ approvalLevel: lvl, approverEmployeeId: empId }] : [])].sort(
+                    (a, b) => a.approvalLevel - b.approvalLevel,
+                  ),
+                )
+              }}
+              error={draftApproverError ?? undefined}
+            />
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setSubmitDialogOpen(false)}>
+                {t('actions.cancel', 'Cancel')}
+              </Button>
+              <Button
+                disabled={submitMutation.isPending}
+                onClick={() => {
+                  const needed = Math.max(1, draftPreview.data?.policy.approvalLevelsRequired ?? 1)
+                  const map = new Map(draftApprovers.map((a) => [a.approvalLevel, a.approverEmployeeId]))
+                  for (let lvl = 1; lvl <= needed; lvl++) {
+                    if (!map.get(lvl)) {
+                      setDraftApproverError(
+                        t(
+                          'errors.approverRequiredPerLevel',
+                          'Please assign an authorized approver for all required approval levels.',
+                        ),
+                      )
+                      return
+                    }
+                  }
+                  submitMutation.mutate(
+                    { assignedApprovers: draftApprovers },
+                    {
+                      onSuccess: () => setSubmitDialogOpen(false),
+                      onError: (e) =>
+                        setDraftApproverError(e instanceof Error ? e.message : 'Submit failed'),
+                    },
+                  )
+                }}
+              >
+                <Send className="h-4 w-4 me-2" />
+                {t('actions.submit', 'Submit for Review')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   )
 }

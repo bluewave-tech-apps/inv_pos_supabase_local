@@ -10,11 +10,12 @@
   },
   "actions": {
     "createRefund": "New Refund",
-    "saveDraft": "Save Draft",
+    "saveDraft": "Save as Draft",
     "submit": "Submit Request",
+    "submitRequest": "Create & Submit Request",
     "approve": "Approve Refund",
     "reject": "Reject Refund",
-    "cancel": "Cancel Request",
+    "cancel": "Cancel",
     "receiveItems": "Receive Returned Items",
     "inspectItems": "Complete Inspection",
     "recordDispositions": "Post Inventory Dispositions",
@@ -29,7 +30,12 @@
     "addDispositionSplit": "Split Disposition",
     "addPaymentSplit": "Add Payment Method",
     "executeExchange": "Process Exchange",
-    "reverseRefund": "Compensating Reversal"
+    "reverseRefund": "Compensating Reversal",
+    "configureReasons": "Configure Reasons",
+    "addLine": "Add Item",
+    "remove": "Remove",
+    "returnFullInvoice": "Return Full Invoice",
+    "clearQuantities": "Clear"
   },
   "types": {
     "FULL_REFUND": "Full Refund",
@@ -128,17 +134,29 @@
     "refundedAmount": "Refunded Amount",
     "soldQty": "Sold Qty",
     "alreadyRefundedQty": "Previously Refunded",
-    "refundableQty": "Remaining Refundable",
+    "refundableQty": "Remaining",
     "returnQty": "Return Qty",
     "unitPrice": "Historical Unit Price",
     "lineTotal": "Line Refund Total",
-    "notes": "Notes",
+    "lineSubtotal": "Est. Subtotal",
+    "manualUnitPrice": "Unit Price",
+    "condition": "Condition",
+    "product": "Product",
+    "notes": "Operator Notes",
     "withoutInvoice": "Refund Without Original Invoice (Exception)",
+    "withoutInvoiceException": "Without-Invoice Exception",
     "policyOverride": "Apply Policy Override",
+    "applyOverride": "Apply Authorized Policy Override",
     "policyOverrideReason": "Policy Override Justification",
     "externalReference": "External Reference / Auth Code",
     "createdBy": "Created By",
-    "createdAt": "Created At"
+    "createdAt": "Created At",
+    "recentInvoices": "Quick Select Recent Eligible Invoice",
+    "directLookup": "Or Enter Invoice # / Scan Barcode",
+    "invoiceDate": "Invoice Date",
+    "grandTotal": "Original Total",
+    "alreadyRefunded": "Already Refunded",
+    "salesOrderId": "Sales Order ID (optional)"
   },
   "dashboard": {
     "totalRefundsToday": "Refunds Today",
@@ -206,5 +224,120 @@
     "empty": "No notifications yet",
     "markAllRead": "Mark all as read",
     "unreadCount": "{{count}} unread"
+  },
+  "common": {
+    "loading": "Loading...",
+    "updating": "Updating...",
+    "required": "Required",
+    "notRequired": "Not Required"
+  },
+  "pages": {
+    "createTitle": "Create Refund Request",
+    "createSubtitle": "Lookup an eligible invoice to calculate historical line refunds, pro-rated discounts, and policy gates.",
+    "approvalSubtitle": "Supervisor multi-level authorization and Segregation of Duties check"
+  },
+  "badges": {
+    "withoutInvoiceMode": "Exception: Without Invoice",
+    "invoiceBackedMode": "Invoice-Backed Refund"
+  },
+  "steps": {
+    "lookupInvoice": "1. Find Original Invoice",
+    "manualLines": "2. Exception Item Entries",
+    "selectLines": "2. Select Return Quantities",
+    "details": "3. Classification, Reason & Approval Routing"
+  },
+  "labels": {
+    "level": "Level",
+    "lineNumber": "Item #{{num}}"
+  },
+  "reasonFlags": {
+    "approvalShort": "Approval",
+    "returnShort": "Return",
+    "inspectShort": "Inspect",
+    "requiresApproval": "Always Requires Approval",
+    "autoEligible": "Eligible for Auto-Approval",
+    "requiresReturn": "Requires Physical Return",
+    "noReturnRequired": "No Physical Return",
+    "requiresInspection": "Requires Inspection",
+    "noInspection": "No Inspection"
+  },
+  "approvalAssignment": {
+    "title": "Assign Authorized Approver(s)",
+    "singleLevelBadge": "1 Approval Level",
+    "multiLevelBadge": "{{count}} Approval Levels",
+    "whyTitle": "Why approval is required",
+    "loading": "Finding eligible employees with required approval permissions...",
+    "loadError": "Could not load eligible approvers. Please try again.",
+    "unlimited": "Unlimited",
+    "limitUpTo": "Up to",
+    "assignedOtherLevel": "Selected in another level",
+    "level1Label": "Level 1 Approver",
+    "levelNLabel": "Level {{level}} Senior Approver",
+    "highValuePermHint": "Requires refunds.approval.approve_high_value",
+    "noEligibleHighValue": "No other active employee in this branch has high-value approval permission and sufficient refund limit.",
+    "noEligibleLevel1": "No other active employee in this branch has the required approval permissions and monetary limit.",
+    "selectPlaceholder": "Select authorized employee...",
+    "searchPlaceholder": "Search employee by name, #, role or email...",
+    "noMatch": "No eligible approvers match your search.",
+    "assignedElsewhereTitle": "Assigned to Another Approver",
+    "assignedElsewhereBody": "Approval level {{level}} is assigned to {{name}}. Only the assigned approver or a Super Admin can decide this request.",
+    "assignedTo": "Assigned to",
+    "decidedBy": "Decided by",
+    "submitDialogTitle": "Select Approver(s) to Submit",
+    "submitDialogDesc": "This draft requires supervisor approval before processing. Assign an eligible approver for each required level."
+  },
+  "policyPreview": {
+    "title": "Live Policy & Gate Evaluation",
+    "approvalGate": "Approval Gate",
+    "approvalNeeded": "Required ({{levels}} lvl)",
+    "autoApproved": "Auto-Approved",
+    "returnWindow": "Return Window",
+    "physicalReturn": "Physical Return",
+    "inspection": "Warehouse Inspection",
+    "autoApproveLimit": "Auto-Approve Limit",
+    "allGatesClear": "All policy rules satisfied"
+  },
+  "hints": {
+    "withoutReturnIndicator": "No physical stock return or warehouse inspection will be performed.",
+    "exchangeIndicator": "Submit & approve to select replacement items and generate a linked replacement invoice."
+  },
+  "warnings": {
+    "withoutInvoiceTitle": "Without-Invoice Exception Active",
+    "withoutInvoiceNotice": "Without-invoice refunds require `refunds.exception.without_invoice` permission and mandatory supervisor approval.",
+    "windowExceeded": "Return Window Exceeded ({{days}} / {{max}} days)",
+    "overrideRequired": "Enable Policy Override below and enter a supervisor justification to proceed.",
+    "reasonReturnConflictTitle": "Reason Requires Physical Return",
+    "reasonReturnConflictBody": "The selected refund reason requires returning items physically. Switch Refund Type away from \"Refund Without Physical Return\" or enable Policy Override with a supervisor justification."
+  },
+  "errors": {
+    "loadReasonsFailed": "Failed to load refund reasons from server.",
+    "noActiveReasons": "No active refund reasons are configured yet.",
+    "overrideReasonRequired": "Policy override justification is required.",
+    "reasonRequiredOnSubmit": "Please select a valid Refund Reason before submitting.",
+    "reasonRequiresReturnConflict": "The selected Refund Reason requires physical return. Change Refund Type or apply an authorized Policy Override.",
+    "approverRequiredPerLevel": "Please assign an authorized approver for all required approval levels.",
+    "manualExceptionRequired": "Branch and at least one valid product line with quantity > 0 are required.",
+    "selectAtLeastOneItem": "Select at least one item quantity to refund.",
+    "selfApprovalBlocked": "Segregation of Duties: You created this refund request and cannot approve it yourself.",
+    "rejectionReasonRequired": "Rejection comments are required."
+  },
+  "loading": {
+    "reasons": "Loading refund reasons..."
+  },
+  "placeholders": {
+    "selectReason": "Select a refund reason...",
+    "searchReason": "Search by reason name or code...",
+    "noMatchingReason": "No matching refund reasons found.",
+    "pickRecentInvoice": "Browse recent invoices with refundable items...",
+    "searchRecentInvoice": "Search by invoice # or customer name...",
+    "noEligibleInvoices": "No eligible invoices found.",
+    "invoiceSearch": "Enter invoice ID or number (e.g. POS-...)",
+    "selectBranch": "Select branch...",
+    "searchBranch": "Search branch...",
+    "salesOrderId": "Linked Sales Order ID (optional)",
+    "selectProduct": "Search product by name or SKU...",
+    "searchProduct": "Type product name or SKU...",
+    "notes": "Add optional context for supervisor review or audit trail...",
+    "overrideReason": "Mandatory justification for overriding store policy..."
   }
 }

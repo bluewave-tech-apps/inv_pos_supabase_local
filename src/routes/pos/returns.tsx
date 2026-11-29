@@ -8,7 +8,17 @@ import { ScreenGuard } from '@/modules/rbac/components/PermissionGate';
 import { PosRouteErrorFallback } from '@/modules/pos/components/PosErrorBoundary';
 import { PosReturnExchangeWorkbench } from '@/modules/pos/components/PosReturnExchangeWorkbench';
 import { listPOSTerminalsServerFn } from '@/modules/pos/api/pos-checkout.api';
+import { resolveEffectivePosSettingsServerFn } from '@/modules/pos/api/pos-settings.api';
 import { usePOSCartStore } from '@/modules/pos/stores/pos-cart.store';
+
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  USD: '$',
+  EGP: 'EGP ',
+  EUR: '€',
+  GBP: '£',
+  SAR: 'SAR ',
+  AED: 'AED ',
+};
 
 export const Route = createFileRoute('/pos/returns')({
   head: () => ({
@@ -43,6 +53,31 @@ function PosReturnsPage() {
   const sessionId = selectedSessionId || activeTerminal?.activeSessionId || '';
   const warehouseId = selectedWarehouseId || activeTerminal?.defaultWarehouseId || '';
 
+  const { data: resolvedSettings } = useQuery({
+    queryKey: [
+      'pos-effective-settings-returns',
+      terminalId,
+      activeTerminal?.branchId,
+      activeTerminal?.storeId,
+    ],
+    queryFn: () =>
+      resolveEffectivePosSettingsServerFn({
+        data: {
+          posTerminalId: terminalId || undefined,
+          branchId: activeTerminal?.branchId || undefined,
+          storeId: activeTerminal?.storeId || undefined,
+        },
+      }),
+  });
+
+  const generalSettings = resolvedSettings?.values?.GENERAL ?? {};
+  const inventorySettings = resolvedSettings?.values?.INVENTORY ?? {};
+  const currencyCode = String(generalSettings.default_currency_code ?? 'USD').toUpperCase();
+  const currencySymbol = CURRENCY_SYMBOLS[currencyCode] ?? '$';
+  const maxCashierRefundAmount = Number(generalSettings.max_cashier_refund_amount ?? 1000);
+  const maxRefundWithoutApproval = Number(generalSettings.max_refund_without_approval ?? 500);
+  const returnWindowDays = Number(inventorySettings.return_window_days ?? 30);
+
   return (
     <ScreenGuard screenKey="pos.ops.returns">
       <div className="mx-auto max-w-7xl space-y-6 p-6">
@@ -74,6 +109,10 @@ function PosReturnsPage() {
           posSessionId={sessionId}
           registerSessionId={selectedRegisterSessionId}
           defaultWarehouseId={warehouseId}
+          returnWindowDays={returnWindowDays}
+          maxCashierRefundAmount={maxCashierRefundAmount}
+          maxRefundWithoutApproval={maxRefundWithoutApproval}
+          currencySymbol={currencySymbol}
         />
       </div>
     </ScreenGuard>
