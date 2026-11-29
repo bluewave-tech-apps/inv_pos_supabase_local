@@ -6,7 +6,7 @@
   "packageManager": "pnpm@10.26.1",
   "scripts": {
     "predev": "prisma generate",
-    "dev": "vite dev --port 3055",
+    "dev": "node --env-file=.env ./node_modules/vite/bin/vite.js dev --port 3055",
     "build": "vite build && pnpm run build:sw && pnpm run build:scripts",
     "build:sw": "node scripts/build-sw.mjs",
     "build:sw:dev": "node scripts/build-sw.mjs --dev",
