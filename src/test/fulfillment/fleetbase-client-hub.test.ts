@@ -12,6 +12,11 @@ import {
   FleetbaseAccountInfoSchema,
   FleetbaseApproveAndDispatchSchema,
 } from '@/modules/fulfillment/schemas/fleetbase-integration.schema';
+import {
+  DEFAULT_FLEETBASE_CONSOLE_URL,
+  getFleetbaseConsoleUrl,
+  buildFleetbaseTrackingUrl,
+} from '@/modules/fulfillment/utils/fleetbase-urls';
 
 describe('Fleetbase Client & Hub Integration Tests', () => {
   let clientService: FleetbaseClientService;
@@ -158,6 +163,48 @@ describe('Fleetbase Client & Hub Integration Tests', () => {
       } catch (err: any) {
         console.warn('Docker Fleetbase places test warning:', err.message);
       }
+    });
+  });
+
+  describe('Fleetbase Console & Tracking URL Builders', () => {
+    it('falls back to the default localhost console URL when unset or blank', () => {
+      expect(getFleetbaseConsoleUrl(undefined)).toBe(DEFAULT_FLEETBASE_CONSOLE_URL);
+      expect(getFleetbaseConsoleUrl(null)).toBe('http://localhost:4200');
+      expect(getFleetbaseConsoleUrl('')).toBe('http://localhost:4200');
+      expect(getFleetbaseConsoleUrl('   ')).toBe('http://localhost:4200');
+    });
+
+    it('normalizes trailing slashes from custom console URLs', () => {
+      expect(getFleetbaseConsoleUrl('https://console.fleetbase.io/')).toBe(
+        'https://console.fleetbase.io'
+      );
+      expect(getFleetbaseConsoleUrl('http://localhost:4200///')).toBe(
+        'http://localhost:4200'
+      );
+    });
+
+    it('builds the Fleetbase tracking URL for a tracking code', () => {
+      expect(buildFleetbaseTrackingUrl('BLU4714061554SG')).toBe(
+        'http://localhost:4200/~/track/BLU4714061554SG'
+      );
+    });
+
+    it('builds the tracking URL with a custom console base URL', () => {
+      expect(
+        buildFleetbaseTrackingUrl('BLU4714061554SG', 'https://console.fleetbase.io/')
+      ).toBe('https://console.fleetbase.io/~/track/BLU4714061554SG');
+    });
+
+    it('returns null when tracking code is null, undefined, or whitespace', () => {
+      expect(buildFleetbaseTrackingUrl(null)).toBeNull();
+      expect(buildFleetbaseTrackingUrl(undefined)).toBeNull();
+      expect(buildFleetbaseTrackingUrl('   ')).toBeNull();
+    });
+
+    it('URL-encodes special characters in tracking codes', () => {
+      expect(buildFleetbaseTrackingUrl('BLU 4714/06')).toBe(
+        'http://localhost:4200/~/track/BLU%204714%2F06'
+      );
     });
   });
 });

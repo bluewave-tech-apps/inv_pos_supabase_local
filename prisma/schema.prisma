@@ -261,6 +261,7 @@ model Company {
   refundPayments              RefundPayment[]
   refundAttachments           RefundAttachment[]
   appNotifications            AppNotification[]
+  dashboardExportJobs         DashboardExportJob[]
   customerTags                CustomerTag[]
   customerContacts            CustomerContact[]
   customerGroupHistory        CustomerGroupHistory[]
@@ -1137,6 +1138,8 @@ model Employee {
   reportedFulfillmentExceptions    FulfillmentException[]           @relation("ExceptionReporter")
   resolvedFulfillmentExceptions    FulfillmentException[]           @relation("ExceptionResolver")
   deletedWarehouses                Warehouse[]                      @relation("WarehouseDeletedBy")
+  notificationReceipts             AppNotificationReceipt[]         @relation("NotificationReceiptEmployee")
+  dashboardExportJobs              DashboardExportJob[]             @relation("DashboardExportRequester")
 
   @@index([status, primaryBranchId])
   @@map("employees")
@@ -7722,17 +7725,63 @@ model AppNotification {
   bodyEn              String    @map("body_en") @db.Text
   bodyAr              String    @map("body_ar") @db.Text
   actionUrl           String?   @map("action_url") @db.VarChar(255)
+  severity            String    @default("INFO") @db.VarChar(20)
   isRead              Boolean   @default(false) @map("is_read")
   readAt              DateTime? @map("read_at") @db.Timestamptz(6)
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  company   Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  branch    Branch?   @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  recipient Employee? @relation("AppNotificationRecipient", fields: [recipientEmployeeId], references: [id], onDelete: Cascade)
+  company   Company                  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  branch    Branch?                  @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  recipient Employee?                @relation("AppNotificationRecipient", fields: [recipientEmployeeId], references: [id], onDelete: Cascade)
+  receipts  AppNotificationReceipt[]
 
   @@index([recipientEmployeeId, isRead, createdAt(sort: Desc)])
   @@index([companyId, branchId, createdAt(sort: Desc)])
   @@map("app_notifications")
+}
+
+model AppNotificationReceipt {
+  notificationId String    @map("notification_id") @db.Uuid
+  employeeId     BigInt    @map("employee_id")
+  isRead         Boolean   @default(false) @map("is_read")
+  readAt         DateTime? @map("read_at") @db.Timestamptz(6)
+  acknowledgedAt DateTime? @map("acknowledged_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  notification AppNotification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  employee     Employee        @relation("NotificationReceiptEmployee", fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@id([notificationId, employeeId])
+  @@index([employeeId, isRead, acknowledgedAt])
+  @@map("app_notification_receipts")
+}
+
+model DashboardExportJob {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  companyId             BigInt    @map("company_id")
+  requestedByEmployeeId BigInt    @map("requested_by_employee_id")
+  dataset               String    @db.VarChar(80)
+  format                String    @db.VarChar(16)
+  filtersJson           Json      @default("{}") @map("filters_json")
+  allowedColumns        String[]  @default([]) @map("allowed_columns")
+  status                String    @default("PENDING") @db.VarChar(24)
+  rowCount              Int?      @map("row_count")
+  contentText           String?   @map("content_text")
+  contentBase64         String?   @map("content_base64")
+  fileName              String?   @map("file_name") @db.VarChar(255)
+  mimeType              String?   @map("mime_type") @db.VarChar(120)
+  errorMessage          String?   @map("error_message")
+  expiresAt             DateTime? @map("expires_at") @db.Timestamptz(6)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  completedAt           DateTime? @map("completed_at") @db.Timestamptz(6)
+
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  requestedBy Employee @relation("DashboardExportRequester", fields: [requestedByEmployeeId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, requestedByEmployeeId, createdAt(sort: Desc)])
+  @@index([status, createdAt])
+  @@map("dashboard_export_jobs")
 }
 
 

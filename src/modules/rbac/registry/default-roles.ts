@@ -16,7 +16,133 @@ export interface DefaultRoleDefinition {
   defaultPermissionKeys: string[]
 }
 
-export const DEFAULT_ROLES: DefaultRoleDefinition[] = [
+export const DEFAULT_ROLES: DefaultRoleDefinition[] = (() => {
+  const allDashboardKeys = STANDARD_PERMISSIONS.filter((p) => p.moduleKey === 'dashboard').map(
+    (p) => p.key,
+  )
+  const branchAndStoreDashboardKeys = [
+    'dashboard.view', 'dashboard.overview.view', 'dashboard.kpis.view', 'dashboard.attention.view',
+    'dashboard.activity.view', 'dashboard.filters.use', 'dashboard.export',
+    'dashboard.products.view', 'dashboard.products.status.view', 'dashboard.products.approval.view',
+    'dashboard.products.catalog_health.view', 'dashboard.products.movement.view',
+    'dashboard.inventory.view', 'dashboard.inventory.balances.view', 'dashboard.inventory.low_stock.view',
+    'dashboard.inventory.out_of_stock.view', 'dashboard.inventory.incoming.view', 'dashboard.inventory.reserved.view',
+    'dashboard.inventory.damaged.view', 'dashboard.inventory.movements.view', 'dashboard.inventory.locations.view',
+    'dashboard.inventory.integrity.view',
+    'dashboard.purchasing.view', 'dashboard.purchasing.orders.view', 'dashboard.purchasing.approvals.view',
+    'dashboard.purchasing.overdue.view', 'dashboard.purchasing.supplier_performance.view',
+    'dashboard.receiving.view', 'dashboard.receiving.pending.view', 'dashboard.receiving.history.view',
+    'dashboard.receiving.discrepancies.view', 'dashboard.receiving.inspection.view',
+    'dashboard.pos.view', 'dashboard.pos.terminals.view', 'dashboard.pos.sessions.view',
+    'dashboard.pos.sales.view', 'dashboard.pos.payments.view', 'dashboard.pos.refunds.view',
+    'dashboard.pos.cash_variance.view',
+    'dashboard.shifts.view', 'dashboard.shifts.active.view', 'dashboard.shifts.schedule.view',
+    'dashboard.shifts.attendance.view', 'dashboard.shifts.exceptions.view', 'dashboard.shifts.reconciliation.view',
+    'dashboard.stock_count.view', 'dashboard.stock_count.active.view', 'dashboard.stock_count.progress.view',
+    'dashboard.stock_count.variances.view', 'dashboard.stock_count.recounts.view', 'dashboard.stock_count.approvals.view',
+    'dashboard.transfers.view', 'dashboard.transfers.pending.view', 'dashboard.transfers.in_transit.view',
+    'dashboard.transfers.receiving.view', 'dashboard.transfers.exceptions.view',
+    'dashboard.notifications.view', 'dashboard.notifications.read', 'dashboard.notifications.acknowledge',
+    'dashboard.analytics.view', 'dashboard.analytics.inventory.view', 'dashboard.analytics.sales.view',
+    'dashboard.analytics.stock_accuracy.view',
+  ]
+  const inventoryNoValuationKeys = [
+    'dashboard.view', 'dashboard.overview.view', 'dashboard.kpis.view', 'dashboard.attention.view',
+    'dashboard.filters.use',
+    'dashboard.products.view', 'dashboard.products.status.view', 'dashboard.products.catalog_health.view',
+    'dashboard.products.movement.view',
+    'dashboard.inventory.view', 'dashboard.inventory.balances.view', 'dashboard.inventory.low_stock.view',
+    'dashboard.inventory.out_of_stock.view', 'dashboard.inventory.incoming.view',
+    'dashboard.inventory.reserved.view', 'dashboard.inventory.damaged.view', 'dashboard.inventory.movements.view',
+    'dashboard.inventory.locations.view', 'dashboard.inventory.integrity.view',
+    'dashboard.receiving.view', 'dashboard.receiving.pending.view', 'dashboard.receiving.history.view',
+    'dashboard.receiving.discrepancies.view', 'dashboard.receiving.inspection.view',
+    'dashboard.stock_count.view', 'dashboard.stock_count.active.view', 'dashboard.stock_count.progress.view',
+    'dashboard.stock_count.variances.view', 'dashboard.stock_count.recounts.view', 'dashboard.stock_count.approvals.view',
+    'dashboard.transfers.view', 'dashboard.transfers.pending.view', 'dashboard.transfers.in_transit.view',
+    'dashboard.transfers.receiving.view', 'dashboard.transfers.exceptions.view',
+    'dashboard.notifications.view', 'dashboard.notifications.read', 'dashboard.notifications.acknowledge',
+    'dashboard.analytics.view', 'dashboard.analytics.inventory.view', 'dashboard.analytics.stock_accuracy.view',
+  ]
+  const posAndShiftKeys = [
+    'dashboard.view', 'dashboard.overview.view', 'dashboard.kpis.view', 'dashboard.attention.view',
+    'dashboard.filters.use',
+    'dashboard.pos.view', 'dashboard.pos.terminals.view', 'dashboard.pos.sessions.view',
+    'dashboard.pos.sales.view', 'dashboard.pos.payments.view', 'dashboard.pos.refunds.view',
+    'dashboard.pos.cash_variance.view',
+    'dashboard.shifts.view', 'dashboard.shifts.active.view', 'dashboard.shifts.schedule.view',
+    'dashboard.shifts.attendance.view', 'dashboard.shifts.exceptions.view', 'dashboard.shifts.reconciliation.view',
+    'dashboard.notifications.view', 'dashboard.notifications.read',
+  ]
+
+  const dashboardGrantMap: Record<string, string[]> = {
+    system_owner: allDashboardKeys,
+    company_admin: allDashboardKeys,
+    accountant: allDashboardKeys.filter((k) => k !== 'dashboard.customize'),
+    auditor: allDashboardKeys.filter((k) => k !== 'dashboard.customize'),
+    compliance_auditor: allDashboardKeys.filter(
+      (k) => k !== 'dashboard.export' && k !== 'dashboard.customize',
+    ),
+    branch_manager: branchAndStoreDashboardKeys,
+    store_manager: branchAndStoreDashboardKeys,
+    inventory_manager: [
+      ...inventoryNoValuationKeys,
+      'dashboard.inventory.valuation.view',
+      'dashboard.export',
+    ],
+    warehouse_manager: inventoryNoValuationKeys,
+    stock_controller: inventoryNoValuationKeys,
+    warehouse_supervisor: [
+      'dashboard.view', 'dashboard.overview.view', 'dashboard.attention.view', 'dashboard.filters.use',
+      'dashboard.inventory.view', 'dashboard.inventory.balances.view', 'dashboard.inventory.low_stock.view',
+      'dashboard.inventory.out_of_stock.view', 'dashboard.inventory.incoming.view', 'dashboard.inventory.reserved.view',
+      'dashboard.inventory.damaged.view', 'dashboard.inventory.movements.view', 'dashboard.inventory.locations.view',
+      'dashboard.inventory.integrity.view',
+      'dashboard.receiving.view', 'dashboard.receiving.pending.view', 'dashboard.receiving.history.view',
+      'dashboard.receiving.discrepancies.view', 'dashboard.receiving.inspection.view',
+      'dashboard.stock_count.view', 'dashboard.stock_count.active.view', 'dashboard.stock_count.progress.view',
+      'dashboard.stock_count.variances.view', 'dashboard.stock_count.recounts.view',
+      'dashboard.transfers.view', 'dashboard.transfers.pending.view', 'dashboard.transfers.in_transit.view',
+      'dashboard.transfers.receiving.view', 'dashboard.transfers.exceptions.view',
+      'dashboard.notifications.view', 'dashboard.notifications.read',
+    ],
+    procurement_specialist: [
+      'dashboard.view', 'dashboard.overview.view', 'dashboard.filters.use',
+      'dashboard.products.view', 'dashboard.products.status.view', 'dashboard.products.catalog_health.view',
+      'dashboard.purchasing.view', 'dashboard.purchasing.orders.view', 'dashboard.purchasing.approvals.view',
+      'dashboard.purchasing.overdue.view', 'dashboard.purchasing.supplier_performance.view',
+      'dashboard.receiving.view', 'dashboard.receiving.pending.view', 'dashboard.receiving.history.view',
+      'dashboard.receiving.discrepancies.view', 'dashboard.receiving.inspection.view',
+      'dashboard.notifications.view', 'dashboard.notifications.read',
+      'dashboard.analytics.view', 'dashboard.analytics.purchasing.view', 'dashboard.analytics.suppliers.view',
+    ],
+    pos_manager: [
+      ...posAndShiftKeys,
+      'dashboard.export',
+      'dashboard.notifications.acknowledge',
+      'dashboard.analytics.view',
+      'dashboard.analytics.sales.view',
+    ],
+    pos_supervisor: posAndShiftKeys,
+    sales_manager: [
+      'dashboard.view', 'dashboard.overview.view', 'dashboard.kpis.view', 'dashboard.filters.use', 'dashboard.export',
+      'dashboard.products.view', 'dashboard.products.status.view', 'dashboard.products.movement.view',
+      'dashboard.pos.view', 'dashboard.pos.terminals.view', 'dashboard.pos.sessions.view',
+      'dashboard.pos.sales.view', 'dashboard.pos.payments.view', 'dashboard.pos.refunds.view',
+      'dashboard.notifications.view', 'dashboard.notifications.read',
+      'dashboard.analytics.view', 'dashboard.analytics.sales.view',
+    ],
+    product_manager: [
+      'dashboard.view', 'dashboard.overview.view', 'dashboard.filters.use',
+      'dashboard.products.view', 'dashboard.products.status.view', 'dashboard.products.approval.view',
+      'dashboard.products.catalog_health.view', 'dashboard.products.movement.view',
+      'dashboard.inventory.view', 'dashboard.inventory.balances.view',
+      'dashboard.inventory.low_stock.view', 'dashboard.inventory.out_of_stock.view',
+      'dashboard.notifications.view', 'dashboard.notifications.read',
+    ],
+  }
+
+  const baseRoles: DefaultRoleDefinition[] = [
   // =========================================================================
   // 5 SYSTEM ROLES
   // =========================================================================
@@ -1378,5 +1504,15 @@ export const DEFAULT_ROLES: DefaultRoleDefinition[] = [
     isSystemProtected: false,
     defaultPermissionKeys: [],
   },
-]
+  ]
+
+  return baseRoles.map((role) => {
+    const extra = dashboardGrantMap[role.key]
+    if (!extra || extra.length === 0) return role
+    return {
+      ...role,
+      defaultPermissionKeys: Array.from(new Set([...role.defaultPermissionKeys, ...extra])),
+    }
+  })
+})()
 
