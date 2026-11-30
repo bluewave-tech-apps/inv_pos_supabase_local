@@ -6,6 +6,7 @@
  */
 
 import type { PermissionSensitivity } from '../types/rbac.types'
+import { NEW_DASHBOARD_PERMISSION_DEFINITIONS } from '@/modules/dashboard/permissions/dashboard-permissions'
 
 export interface CatalogPermission {
   key: string
@@ -28,6 +29,15 @@ export const STANDARD_PERMISSIONS: CatalogPermission[] = [
     description: 'View executive KPIs, revenue numbers, and operational widgets',
     sensitivity: 'STANDARD',
   },
+  ...NEW_DASHBOARD_PERMISSION_DEFINITIONS.map((p) => ({
+    key: p.key,
+    moduleKey: 'dashboard',
+    resource: p.resource,
+    action: p.action,
+    displayName: p.displayName,
+    description: p.description,
+    sensitivity: p.sensitivity,
+  })),
 
   // --- PRODUCTS ---
   {

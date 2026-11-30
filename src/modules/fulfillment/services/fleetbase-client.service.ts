@@ -236,7 +236,15 @@ export class FleetbaseClientService {
         const pickup = payload.pickup || {};
         const dropoff = payload.dropoff || {};
         const driver = attrs.driver_assigned || {};
-        const tracking = attrs.tracking_number || {};
+        const rawTracking = attrs.tracking_number;
+        const trackingNumber =
+          typeof rawTracking === 'string'
+            ? rawTracking
+            : rawTracking?.tracking_number || null;
+        const trackingStatus =
+          typeof rawTracking === 'object' && rawTracking !== null
+            ? rawTracking.status || null
+            : null;
 
         return {
           id: ord.id || attrs.id,
@@ -247,8 +255,8 @@ export class FleetbaseClientService {
               : attrs.order_config?.name || null,
           type: attrs.type || 'transport',
           status: attrs.status || 'created',
-          tracking_number: tracking.tracking_number || null,
-          tracking_status: tracking.status || null,
+          tracking_number: trackingNumber,
+          tracking_status: trackingStatus,
           pickup_name: pickup.name || pickup.address || 'Origin Hub',
           dropoff_name: dropoff.name || dropoff.address || 'Destination',
           driver_name: driver.name || null,

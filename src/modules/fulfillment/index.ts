@@ -6,6 +6,7 @@
 
 export * from './types/fulfillment.types';
 export * from './utils/fulfillment-math';
+export * from './utils/fleetbase-urls';
 export * from './services/fulfillment-audit.service';
 export * from './services/fleetbase-client.service';
 export * from './services/fleetbase-adapter.service';

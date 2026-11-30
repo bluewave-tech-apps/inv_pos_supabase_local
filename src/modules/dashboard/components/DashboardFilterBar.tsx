@@ -1,0 +1,209 @@
+import { Download, RotateCcw, Search, SlidersHorizontal, Lock } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import AirtableBadge from '@/components/design-system/AirtableBadge'
+import { useLanguage } from '@/lib/i18n/useLanguage'
+import { useDashboardFilterStore } from '../stores/dashboard-filter.store'
+import type { DashboardAuthorizationMetadata } from '../types/dashboard.types'
+
+const WIDGET_CUSTOMIZATION_ITEMS = [
+  { key: 'overview.kpis', en: 'Overview KPI Strip', ar: 'شريط مؤشرات النظرة العامة' },
+  { key: 'overview.attention', en: 'Attention Alerts', ar: 'تنبيهات المتابعة' },
+  { key: 'overview.activity', en: 'Recent Activity Feed', ar: 'سجل النشاط الأخير' },
+]
+
+export function DashboardFilterBar({
+  authMeta,
+}: {
+  authMeta: DashboardAuthorizationMetadata
+}) {
+  const { isRtl } = useLanguage()
+  const {
+    branchId,
+    warehouseId,
+    dateFrom,
+    dateTo,
+    search,
+    hiddenWidgets,
+    setBranchId,
+    setWarehouseId,
+    setDateFrom,
+    setDateTo,
+    setSearch,
+    toggleWidget,
+    setExportDialogOpen,
+    resetFilters,
+  } = useDashboardFilterStore()
+
+  const canFilter = authMeta.permissions['dashboard.filters.use']
+  const canCustomize = authMeta.permissions['dashboard.customize']
+  const canExport = authMeta.permissions['dashboard.export']
+
+  const visibleWarehouses = branchId
+    ? authMeta.scope.allowed_warehouses.filter((w) => w.branch_id === branchId)
+    : authMeta.scope.allowed_warehouses
+
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-[#222d42] bg-[#0f141f]/90 p-3.5 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+      {canFilter ? (
+        <div className="grid flex-1 grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+          <Select
+            value={branchId || '__all__'}
+            onValueChange={(v) => setBranchId(v === '__all__' ? '' : v)}
+          >
+            <SelectTrigger className="h-9 text-xs">
+              <SelectValue placeholder={isRtl ? 'كل الفروع' : 'All Branches'} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">
+                {isRtl ? 'كل الفروع المصرح بها' : 'All Authorized Branches'}
+              </SelectItem>
+              {authMeta.scope.allowed_branches.map((b) => (
+                <SelectItem key={b.id} value={b.id}>
+                  {b.code} — {b.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={warehouseId || '__all__'}
+            onValueChange={(v) => setWarehouseId(v === '__all__' ? '' : v)}
+          >
+            <SelectTrigger className="h-9 text-xs">
+              <SelectValue placeholder={isRtl ? 'كل المخازن' : 'All Warehouses'} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">
+                {isRtl ? 'كل المخازن المصرح بها' : 'All Authorized Warehouses'}
+              </SelectItem>
+              {visibleWarehouses.map((w) => (
+                <SelectItem key={w.id} value={w.id}>
+                  {w.code} — {w.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Input
+            type="date"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+            aria-label={isRtl ? 'من تاريخ' : 'Date From'}
+            className="h-9 text-xs"
+          />
+
+          <Input
+            type="date"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+            aria-label={isRtl ? 'إلى تاريخ' : 'Date To'}
+            className="h-9 text-xs"
+          />
+
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={isRtl ? 'بحث سريع...' : 'Quick search...'}
+              className="h-9 pl-8 text-xs"
+            />
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <Lock className="h-3.5 w-3.5 text-amber-400" />
+          <span>{isRtl ? 'النطاق المخصص لك:' : 'Assigned Scope:'}</span>
+          {authMeta.scope.is_unrestricted ? (
+            <AirtableBadge variant="blue">
+              {isRtl ? 'نطاق الشركة بالكامل' : 'Company-Wide'}
+            </AirtableBadge>
+          ) : (
+            authMeta.scope.allowed_branches.map((b) => (
+              <AirtableBadge key={b.id} variant="slate">
+                {b.name}
+              </AirtableBadge>
+            ))
+          )}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        {canFilter && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={resetFilters}
+            className="h-9 gap-1.5 text-xs"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            {isRtl ? 'إعادة ضبط' : 'Reset'}
+          </Button>
+        )}
+
+        {canCustomize && (
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 gap-1.5 text-xs"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                {isRtl ? 'تخصيص العرض' : 'Customize'}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-64 space-y-2.5 p-3">
+              <div className="text-xs font-semibold text-foreground">
+                {isRtl ? 'إظهار / إخفاء الأقسام' : 'Visible Overview Widgets'}
+              </div>
+              {WIDGET_CUSTOMIZATION_ITEMS.map((item) => {
+                const visible = !hiddenWidgets[item.key]
+                return (
+                  <label
+                    key={item.key}
+                    className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    <Checkbox
+                      checked={visible}
+                      onCheckedChange={() => toggleWidget(item.key)}
+                    />
+                    <span>{isRtl ? item.ar : item.en}</span>
+                  </label>
+                )
+              })}
+            </PopoverContent>
+          </Popover>
+        )}
+
+        {canExport && (
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setExportDialogOpen(true)}
+            className="h-9 gap-1.5 bg-amber-500 text-xs font-semibold text-slate-950 hover:bg-amber-400"
+          >
+            <Download className="h-3.5 w-3.5" />
+            {isRtl ? 'تصدير البيانات' : 'Export'}
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+}

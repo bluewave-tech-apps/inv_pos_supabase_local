@@ -5,20 +5,30 @@
  * @module routes/fulfillment/fleetbase
  */
 
-import React, { useState } from 'react';
-import { createFileRoute, Link } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
+import React, { useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import {
   getFleetbaseAccountInfoFn,
   getFleetbaseOrderConfigsFn,
   getFleetbasePlacesFn,
   getFleetbaseOrdersFn,
-} from '@/modules/fulfillment/api/fleetbase-integration.server';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+} from "@/modules/fulfillment/api/fleetbase-integration.server";
+import {
+  getFleetbaseConsoleUrl,
+  buildFleetbaseTrackingUrl,
+} from "@/modules/fulfillment/utils/fleetbase-urls";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Table,
   TableBody,
@@ -26,7 +36,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 import {
   Truck,
   Building2,
@@ -44,16 +54,19 @@ import {
   RefreshCw,
   Navigation,
   Key,
-} from 'lucide-react';
-import { toast } from 'sonner';
+} from "lucide-react";
+import { toast } from "sonner";
 
-export const Route = createFileRoute('/fulfillment/fleetbase')({
+export const Route = createFileRoute("/fulfillment/fleetbase")({
   component: FleetbaseHubPage,
 });
 
 function FleetbaseHubPage() {
-  const [placeSearch, setPlaceSearch] = useState('');
-  const [activeTab, setActiveTab] = useState('order-configs');
+  const [placeSearch, setPlaceSearch] = useState("");
+  const [activeTab, setActiveTab] = useState("order-configs");
+  const fleetbaseConsoleUrl = getFleetbaseConsoleUrl(
+    import.meta.env.VITE_FLEETBASE_CONSOLE_URL
+  );
 
   // 1. Fetch connected Account Info & User Profile
   const {
@@ -62,7 +75,7 @@ function FleetbaseHubPage() {
     refetch: refetchAccount,
     isRefetching: isRefetchingAccount,
   } = useQuery({
-    queryKey: ['fleetbase-account-info'],
+    queryKey: ["fleetbase-account-info"],
     queryFn: () => getFleetbaseAccountInfoFn(),
   });
 
@@ -73,7 +86,7 @@ function FleetbaseHubPage() {
     refetch: refetchConfigs,
     isRefetching: isRefetchingConfigs,
   } = useQuery({
-    queryKey: ['fleetbase-order-configs'],
+    queryKey: ["fleetbase-order-configs"],
     queryFn: () => getFleetbaseOrderConfigsFn(),
   });
 
@@ -84,7 +97,7 @@ function FleetbaseHubPage() {
     refetch: refetchPlaces,
     isRefetching: isRefetchingPlaces,
   } = useQuery({
-    queryKey: ['fleetbase-places'],
+    queryKey: ["fleetbase-places"],
     queryFn: () => getFleetbasePlacesFn(),
   });
 
@@ -95,28 +108,29 @@ function FleetbaseHubPage() {
     refetch: refetchOrders,
     isRefetching: isRefetchingOrders,
   } = useQuery({
-    queryKey: ['fleetbase-orders'],
+    queryKey: ["fleetbase-orders"],
     queryFn: () => getFleetbaseOrdersFn(),
     refetchInterval: 20000,
   });
 
   const handleRefreshAll = async () => {
-    toast.info('Refreshing Fleetbase data...');
+    toast.info("Refreshing Fleetbase data...");
     await Promise.all([
       refetchAccount(),
       refetchConfigs(),
       refetchPlaces(),
       refetchOrders(),
     ]);
-    toast.success('Fleetbase connection data refreshed');
+    toast.success("Fleetbase connection data refreshed");
   };
 
   const filteredPlaces = places.filter(
     (p) =>
       !placeSearch ||
       (p.name && p.name.toLowerCase().includes(placeSearch.toLowerCase())) ||
-      (p.address && p.address.toLowerCase().includes(placeSearch.toLowerCase())) ||
-      (p.city && p.city.toLowerCase().includes(placeSearch.toLowerCase()))
+      (p.address &&
+        p.address.toLowerCase().includes(placeSearch.toLowerCase())) ||
+      (p.city && p.city.toLowerCase().includes(placeSearch.toLowerCase())),
   );
 
   return (
@@ -137,7 +151,8 @@ function FleetbaseHubPage() {
               </Badge>
             </div>
             <p className="text-sm text-muted-foreground">
-              Bridge between fulfillment operations, local driver dispatch, and Fleetbase API
+              Bridge between fulfillment operations, local driver dispatch, and
+              Fleetbase API
             </p>
           </div>
         </div>
@@ -157,22 +172,26 @@ function FleetbaseHubPage() {
           >
             <RefreshCw
               className={`w-3.5 h-3.5 ${
-                isRefetchingAccount ? 'animate-spin' : ''
+                isRefetchingAccount ? "animate-spin" : ""
               }`}
             />
-            Sync Fleetbase
+            Sync Deliery OPS
           </Button>
 
-          <a
-            href="http://localhost:4200"
-            target="_blank"
-            rel="noopener noreferrer"
+          <Button
+            asChild
+            size="sm"
+            className="text-xs gap-1.5 h-9 bg-slate-900 hover:bg-slate-800 text-white"
           >
-            <Button size="sm" className="text-xs gap-1.5 h-9 bg-slate-900 hover:bg-slate-800 text-white">
+            <a
+              href={`${fleetbaseConsoleUrl}/customer-portal/auth/login`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               <ExternalLink className="w-3.5 h-3.5" />
-              Open Fleetbase Console
-            </Button>
-          </a>
+              Open Delivery Tracking
+            </a>
+          </Button>
         </div>
       </div>
 
@@ -187,10 +206,16 @@ function FleetbaseHubPage() {
               </CardTitle>
             </div>
             <div className="flex items-center gap-2">
-              <Badge variant="outline" className="font-mono text-[10px] bg-white">
-                Host: {accountInfo?.host || 'http://localhost:8000'}
+              <Badge
+                variant="outline"
+                className="font-mono text-[10px] bg-white"
+              >
+                Host: {accountInfo?.host || "http://localhost:8000"}
               </Badge>
-              <Badge variant="outline" className="font-mono text-[10px] bg-white flex items-center gap-1">
+              <Badge
+                variant="outline"
+                className="font-mono text-[10px] bg-white flex items-center gap-1"
+              >
                 <Key className="w-3 h-3 text-amber-500" /> Key: flb_live_...qkMJ
               </Badge>
             </div>
@@ -213,7 +238,7 @@ function FleetbaseHubPage() {
                     Organization
                   </p>
                   <p className="text-sm font-bold text-foreground">
-                    {accountInfo?.name || 'Bluewave Shipping'}
+                    {accountInfo?.name || "Bluewave Shipping"}
                   </p>
                   <p className="text-[11px] text-muted-foreground font-mono">
                     ID: {accountInfo?.id}
@@ -231,11 +256,11 @@ function FleetbaseHubPage() {
                     Account Owner
                   </p>
                   <p className="text-sm font-bold text-foreground">
-                    {accountInfo?.owner?.name || 'Ahmed Medo'}
+                    {accountInfo?.owner?.name || "Ahmed Medo"}
                   </p>
                   <p className="text-[11px] text-muted-foreground flex items-center gap-1">
                     <Mail className="w-3 h-3" />
-                    {accountInfo?.owner?.email || 'ahmedmedodev@gmail.com'}
+                    {accountInfo?.owner?.email || "ahmedmedodev@gmail.com"}
                   </p>
                 </div>
               </div>
@@ -250,10 +275,11 @@ function FleetbaseHubPage() {
                     Contact & Region
                   </p>
                   <p className="text-sm font-bold text-foreground">
-                    {accountInfo?.owner?.phone || '+201032724048'}
+                    {accountInfo?.owner?.phone || "+201032724048"}
                   </p>
                   <p className="text-[11px] text-muted-foreground flex items-center gap-1">
-                    <Globe className="w-3 h-3" /> Country: Egypt ({accountInfo?.owner?.country || 'EG'})
+                    <Globe className="w-3 h-3" /> Country: Egypt (
+                    {accountInfo?.owner?.country || "EG"})
                   </p>
                 </div>
               </div>
@@ -268,10 +294,10 @@ function FleetbaseHubPage() {
                     Fleet Timezone
                   </p>
                   <p className="text-sm font-bold text-foreground">
-                    {accountInfo?.timezone || 'Africa/Cairo'}
+                    {accountInfo?.timezone || "Africa/Cairo"}
                   </p>
                   <p className="text-[11px] text-emerald-600 font-medium">
-                    Status: {accountInfo?.owner?.status || 'Active'}
+                    Status: {accountInfo?.owner?.status || "Active"}
                   </p>
                 </div>
               </div>
@@ -281,7 +307,11 @@ function FleetbaseHubPage() {
       </Card>
 
       {/* Tabs: Order Types, Internal Places, Synced Orders */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+      <Tabs
+        value={activeTab}
+        onValueChange={setActiveTab}
+        className="space-y-4"
+      >
         <TabsList className="bg-muted/60 p-1">
           <TabsTrigger value="order-configs" className="gap-2 text-xs">
             <Workflow className="w-3.5 h-3.5" />
@@ -308,7 +338,9 @@ function FleetbaseHubPage() {
                 </Badge>
               </CardTitle>
               <CardDescription className="text-xs">
-                Workflow templates configured in Fleetbase. When dispatching a fulfillment shipment, the operator selects one of these workflows.
+                Workflow templates configured in Fleetbase. When dispatching a
+                fulfillment shipment, the operator selects one of these
+                workflows.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -345,12 +377,12 @@ function FleetbaseHubPage() {
                           variant="outline"
                           className="bg-blue-50 text-blue-700 text-[10px]"
                         >
-                          v{cfg.version || '0.0.1'}
+                          v{cfg.version || "0.0.1"}
                         </Badge>
                       </div>
 
                       <p className="text-xs text-muted-foreground line-clamp-2">
-                        {cfg.description || 'No description provided.'}
+                        {cfg.description || "No description provided."}
                       </p>
 
                       {/* Workflow Flow Steps */}
@@ -364,8 +396,8 @@ function FleetbaseHubPage() {
                               key={step.code}
                               className={`px-2 py-0.5 rounded text-[10px] font-medium border ${
                                 step.complete
-                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                  : 'bg-muted/50 text-foreground border-border'
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                  : "bg-muted/50 text-foreground border-border"
                               }`}
                             >
                               {idx + 1}. {step.status}
@@ -408,7 +440,8 @@ function FleetbaseHubPage() {
                     </Badge>
                   </CardTitle>
                   <CardDescription className="text-xs">
-                    Registered places in Fleetbase used as origin hubs and destination dropoff points
+                    Registered places in Fleetbase used as origin hubs and
+                    destination dropoff points
                   </CardDescription>
                 </div>
                 <div className="relative w-72">
@@ -436,12 +469,24 @@ function FleetbaseHubPage() {
                   <Table>
                     <TableHeader className="bg-muted/40">
                       <TableRow>
-                        <TableHead className="text-xs font-semibold">Place / Hub Name</TableHead>
-                        <TableHead className="text-xs font-semibold">Address String</TableHead>
-                        <TableHead className="text-xs font-semibold">City & Province</TableHead>
-                        <TableHead className="text-xs font-semibold">Country</TableHead>
-                        <TableHead className="text-xs font-semibold">Coordinates (Lng, Lat)</TableHead>
-                        <TableHead className="text-xs font-semibold">Phone</TableHead>
+                        <TableHead className="text-xs font-semibold">
+                          Place / Hub Name
+                        </TableHead>
+                        <TableHead className="text-xs font-semibold">
+                          Address String
+                        </TableHead>
+                        <TableHead className="text-xs font-semibold">
+                          City & Province
+                        </TableHead>
+                        <TableHead className="text-xs font-semibold">
+                          Country
+                        </TableHead>
+                        <TableHead className="text-xs font-semibold">
+                          Coordinates (Lng, Lat)
+                        </TableHead>
+                        <TableHead className="text-xs font-semibold">
+                          Phone
+                        </TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -454,7 +499,7 @@ function FleetbaseHubPage() {
                               </div>
                               <div>
                                 <span className="font-bold text-foreground">
-                                  {place.name || 'Unnamed Place'}
+                                  {place.name || "Unnamed Place"}
                                 </span>
                                 <span className="block font-mono text-[10px] text-muted-foreground">
                                   {place.id}
@@ -463,11 +508,11 @@ function FleetbaseHubPage() {
                             </div>
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground max-w-xs truncate">
-                            {place.address || place.street1 || 'N/A'}
+                            {place.address || place.street1 || "N/A"}
                           </TableCell>
                           <TableCell className="text-xs">
                             <span className="font-medium text-foreground">
-                              {place.city || 'Suez'}
+                              {place.city || "Suez"}
                             </span>
                             {place.province && (
                               <span className="text-muted-foreground text-[11px] block">
@@ -477,13 +522,13 @@ function FleetbaseHubPage() {
                           </TableCell>
                           <TableCell className="text-xs font-mono">
                             <Badge variant="outline" className="text-[10px]">
-                              {place.country || 'EG'}
+                              {place.country || "EG"}
                             </Badge>
                           </TableCell>
                           <TableCell className="text-xs font-mono text-muted-foreground">
                             {place.location?.coordinates ? (
                               <span>
-                                {place.location.coordinates[0].toFixed(4)},{' '}
+                                {place.location.coordinates[0].toFixed(4)},{" "}
                                 {place.location.coordinates[1].toFixed(4)}
                               </span>
                             ) : (
@@ -494,7 +539,9 @@ function FleetbaseHubPage() {
                             {place.phone ? (
                               <span className="font-mono">{place.phone}</span>
                             ) : (
-                              <span className="text-muted-foreground italic">—</span>
+                              <span className="text-muted-foreground italic">
+                                —
+                              </span>
                             )}
                           </TableCell>
                         </TableRow>
@@ -518,7 +565,8 @@ function FleetbaseHubPage() {
                 </Badge>
               </CardTitle>
               <CardDescription className="text-xs">
-                Real-time orders in Fleetbase with their current dispatch status, assigned driver, and tracking codes
+                Real-time orders in Fleetbase with their current dispatch
+                status, assigned driver, and tracking codes
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -535,14 +583,30 @@ function FleetbaseHubPage() {
                   <Table>
                     <TableHeader className="bg-muted/40">
                       <TableRow>
-                        <TableHead className="text-xs font-semibold">Fleetbase Order ID</TableHead>
-                        <TableHead className="text-xs font-semibold">Workflow Type</TableHead>
-                        <TableHead className="text-xs font-semibold">Pickup Hub</TableHead>
-                        <TableHead className="text-xs font-semibold">Destination</TableHead>
-                        <TableHead className="text-xs font-semibold">Status</TableHead>
-                        <TableHead className="text-xs font-semibold">Assigned Driver</TableHead>
-                        <TableHead className="text-xs font-semibold">Tracking Code</TableHead>
-                        <TableHead className="text-right text-xs font-semibold">Action</TableHead>
+                        <TableHead className="text-xs font-semibold">
+                          Fleetbase Order ID
+                        </TableHead>
+                        <TableHead className="text-xs font-semibold">
+                          Workflow Type
+                        </TableHead>
+                        <TableHead className="text-xs font-semibold">
+                          Pickup Hub
+                        </TableHead>
+                        <TableHead className="text-xs font-semibold">
+                          Destination
+                        </TableHead>
+                        <TableHead className="text-xs font-semibold">
+                          Status
+                        </TableHead>
+                        <TableHead className="text-xs font-semibold">
+                          Assigned Driver
+                        </TableHead>
+                        <TableHead className="text-xs font-semibold">
+                          Tracking Code
+                        </TableHead>
+                        <TableHead className="text-right text-xs font-semibold">
+                          Action
+                        </TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -574,11 +638,12 @@ function FleetbaseHubPage() {
                           <TableCell className="text-xs">
                             <Badge
                               className={`text-[10px] ${
-                                ord.status === 'completed'
-                                  ? 'bg-emerald-600 text-white'
-                                  : ord.status === 'dispatched' || ord.status === 'enroute'
-                                  ? 'bg-blue-600 text-white animate-pulse'
-                                  : 'bg-slate-700 text-white'
+                                ord.status === "completed"
+                                  ? "bg-emerald-600 text-white"
+                                  : ord.status === "dispatched" ||
+                                      ord.status === "enroute"
+                                    ? "bg-blue-600 text-white animate-pulse"
+                                    : "bg-slate-700 text-white"
                               }`}
                             >
                               {ord.status?.toUpperCase()}
@@ -597,21 +662,51 @@ function FleetbaseHubPage() {
                                 )}
                               </div>
                             ) : (
-                              <span className="text-muted-foreground italic">Unassigned</span>
+                              <span className="text-muted-foreground italic">
+                                Unassigned
+                              </span>
                             )}
                           </TableCell>
                           <TableCell className="text-xs font-mono">
-                            {ord.tracking_number ? (
-                              <span className="font-semibold text-blue-700">
-                                {ord.tracking_number}
-                              </span>
-                            ) : (
-                              <span className="text-muted-foreground italic">—</span>
-                            )}
+                            {(() => {
+                              const trackingUrl = buildFleetbaseTrackingUrl(
+                                ord.tracking_number,
+                                fleetbaseConsoleUrl
+                              );
+                              if (!trackingUrl || !ord.tracking_number) {
+                                return (
+                                  <span className="text-muted-foreground italic">
+                                    —
+                                  </span>
+                                );
+                              }
+                              return (
+                                <Button
+                                  asChild
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-7 px-2 font-mono text-xs font-semibold text-blue-700 hover:text-blue-800 hover:bg-blue-50 gap-1.5"
+                                >
+                                  <a
+                                    href={trackingUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title={`Open Fleetbase tracking page for ${ord.tracking_number}`}
+                                  >
+                                    <span>{ord.tracking_number}</span>
+                                    <ExternalLink className="w-3 h-3 shrink-0" />
+                                  </a>
+                                </Button>
+                              );
+                            })()}
                           </TableCell>
                           <TableCell className="text-right">
                             <Link to="/fulfillment/tracking">
-                              <Button size="sm" variant="ghost" className="h-7 text-xs gap-1">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 text-xs gap-1"
+                              >
                                 <Navigation className="w-3.5 h-3.5" />
                                 Track
                               </Button>

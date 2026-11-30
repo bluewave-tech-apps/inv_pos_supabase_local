@@ -1,267 +1,328 @@
-import { requireAuth } from '@/modules/rbac/utils/route-guards'
-import { createFileRoute, Link } from '@tanstack/react-router'
-import { MetricCard } from '@/components/design-system/MetricCard'
-import AirtableBadge from '@/components/design-system/AirtableBadge'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { useEffect, useMemo } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { motion } from "framer-motion";
 import {
+  Activity,
+  ArrowLeftRight,
+  Bell,
   Boxes,
-  Store,
-  CalendarDays,
-  ShieldCheck,
-  Settings,
-  TrendingUp,
-  Layers,
-  ArrowRight,
+  ClipboardCheck,
+  Loader2,
+  Package,
   Radio,
-  Clock,
-  Sparkles,
-  Database,
-} from 'lucide-react'
-import { motion } from 'framer-motion'
+  ShoppingCart,
+  Store,
+  TrendingUp,
+  Truck,
+  Users,
+} from "lucide-react";
+import AirtableBadge from "@/components/design-system/AirtableBadge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useLanguage } from "@/lib/i18n/useLanguage";
+import { DashboardDeniedCard } from "@/modules/dashboard/components/DashboardEmptyOrDenied";
+import { DashboardExportDialog } from "@/modules/dashboard/components/DashboardExportDialog";
+import { DashboardFilterBar } from "@/modules/dashboard/components/DashboardFilterBar";
+import { AnalyticsTab } from "@/modules/dashboard/components/tabs/AnalyticsTab";
+import { InventoryTab } from "@/modules/dashboard/components/tabs/InventoryTab";
+import { NotificationsTab } from "@/modules/dashboard/components/tabs/NotificationsTab";
+import { OverviewTab } from "@/modules/dashboard/components/tabs/OverviewTab";
+import { PosTab } from "@/modules/dashboard/components/tabs/PosTab";
+import { ProductsTab } from "@/modules/dashboard/components/tabs/ProductsTab";
+import { PurchasingTab } from "@/modules/dashboard/components/tabs/PurchasingTab";
+import { ReceivingTab } from "@/modules/dashboard/components/tabs/ReceivingTab";
+import { ShiftsTab } from "@/modules/dashboard/components/tabs/ShiftsTab";
+import { StockCountTab } from "@/modules/dashboard/components/tabs/StockCountTab";
+import { TransfersTab } from "@/modules/dashboard/components/tabs/TransfersTab";
+import {
+  useDashboardPermissions,
+  useDashboardQuery,
+} from "@/modules/dashboard/hooks/useDashboardApi";
+import {
+  useDashboardRealtime,
+  type DashboardTabKey,
+} from "@/modules/dashboard/realtime/useDashboardRealtime";
+import { useDashboardFilterStore } from "@/modules/dashboard/stores/dashboard-filter.store";
+import type { DashboardPermissionKey } from "@/modules/dashboard/types/dashboard.types";
+import { requireAuth } from "@/modules/rbac/utils/route-guards";
 
-export const Route = createFileRoute('/')({
+export const Route = createFileRoute("/")({
+  beforeLoad: () => requireAuth("/"),
   component: DashboardPage,
-})
+});
 
-const modulesList = [
-  {
-    title: 'Inventory Management',
-    desc: 'Real-time multi-location stock tracking, SKU catalog, movements log, and supplier directory.',
-    icon: <Boxes className="h-5 w-5 text-amber-400" />,
-    href: '/inventory',
-    badge: '324 SKUs',
-    badgeVariant: 'purple' as const,
-  },
-  {
-    title: 'Restaurant & POS',
-    desc: 'Touch-optimized cashier terminal, floor plan table occupancy, and kitchen display tickets.',
-    icon: <Store className="h-5 w-5 text-sky-400" />,
-    href: '/restaurant/pos',
-    badge: 'Realtime POS',
-    badgeVariant: 'teal' as const,
-  },
-  {
-    title: 'Events & FullCalendar',
-    desc: 'Multi-view scheduling for employee shifts, dining reservations, meetings, and equipment service.',
-    icon: <CalendarDays className="h-5 w-5 text-emerald-400" />,
-    href: '/events',
-    badge: 'FullCalendar v6',
-    badgeVariant: 'emerald' as const,
-  },
-  {
-    title: 'Role-Based Access Control',
-    desc: 'Enterprise RBAC/ABAC governance, dynamic roles matrix, operational scoping, and permission overrides.',
-    icon: <ShieldCheck className="h-5 w-5 text-amber-400" />,
-    href: '/settings/security',
-    badge: 'Security Suite',
-    badgeVariant: 'amber' as const,
-  },
-  {
-    title: 'Admin Telemetry',
-    desc: 'Database connection pool metrics, background event outbox dispatcher, and system audit logs.',
-    icon: <Settings className="h-5 w-5 text-slate-300" />,
-    href: '/admin',
-    badge: 'ClickHouse Grid',
-    badgeVariant: 'amber' as const,
-  },
-]
+interface DashboardTabDefinition {
+  key: DashboardTabKey;
+  permission: DashboardPermissionKey;
+  en: string;
+  ar: string;
+  icon: typeof Activity;
+}
 
-const recentDomainEvents = [
+const DASHBOARD_TABS: DashboardTabDefinition[] = [
   {
-    id: 'evt-891',
-    event: 'order.placed',
-    aggregate: 'Order #ORD-849102',
-    payload: '$21.75 charged &bull; Table #04',
-    time: '2m ago',
-    variant: 'teal' as const,
+    key: "overview",
+    permission: "dashboard.overview.view",
+    en: "Overview",
+    ar: "نظرة عامة",
+    icon: Activity,
   },
   {
-    id: 'evt-890',
-    event: 'inventory.stock_deducted',
-    aggregate: 'SKU: BEV-ESP-001',
-    payload: 'Qty -2 &bull; Remaining: 245 units',
-    time: '2m ago',
-    variant: 'amber' as const,
+    key: "products",
+    permission: "dashboard.products.view",
+    en: "Products",
+    ar: "المنتجات",
+    icon: Package,
   },
   {
-    id: 'evt-889',
-    event: 'calendar.event_scheduled',
-    aggregate: 'Shift: Morning Cashier',
-    payload: 'Assigned to Operator 02 &bull; 07:30 AM',
-    time: '14m ago',
-    variant: 'blue' as const,
+    key: "inventory",
+    permission: "dashboard.inventory.view",
+    en: "Inventory",
+    ar: "المخزون",
+    icon: Boxes,
   },
   {
-    id: 'evt-888',
-    event: 'restaurant.table_status_changed',
-    aggregate: 'Table #02',
-    payload: 'Status transitioned: AVAILABLE &rarr; OCCUPIED',
-    time: '26m ago',
-    variant: 'rose' as const,
+    key: "purchasing",
+    permission: "dashboard.purchasing.view",
+    en: "Purchasing",
+    ar: "المشتريات",
+    icon: ShoppingCart,
   },
-]
+  {
+    key: "receiving",
+    permission: "dashboard.receiving.view",
+    en: "Receiving",
+    ar: "الاستلام",
+    icon: Truck,
+  },
+  {
+    key: "pos",
+    permission: "dashboard.pos.view",
+    en: "POS",
+    ar: "نقاط البيع",
+    icon: Store,
+  },
+  {
+    key: "shifts",
+    permission: "dashboard.shifts.view",
+    en: "Shifts",
+    ar: "الورديات",
+    icon: Users,
+  },
+  {
+    key: "stock-count",
+    permission: "dashboard.stock_count.view",
+    en: "Stock Count",
+    ar: "الجرد",
+    icon: ClipboardCheck,
+  },
+  {
+    key: "transfers",
+    permission: "dashboard.transfers.view",
+    en: "Transfers",
+    ar: "التحويلات",
+    icon: ArrowLeftRight,
+  },
+  {
+    key: "notifications",
+    permission: "dashboard.notifications.view",
+    en: "Notifications",
+    ar: "الإشعارات",
+    icon: Bell,
+  },
+  {
+    key: "analytics",
+    permission: "dashboard.analytics.view",
+    en: "Analytics",
+    ar: "التحليلات",
+    icon: TrendingUp,
+  },
+];
 
 function DashboardPage() {
+  const { isRtl } = useLanguage();
+  const { activeTab, setActiveTab } = useDashboardFilterStore();
+  const permissionsQ = useDashboardPermissions();
+  const authMeta = permissionsQ.data;
+
+  // Mount tab-scoped, 500ms-debounced Supabase Realtime invalidation subscription
+  useDashboardRealtime(activeTab, authMeta);
+
+  const canViewDashboard = Boolean(authMeta?.permissions["dashboard.view"]);
+  const canViewNotifications = Boolean(
+    authMeta?.permissions["dashboard.notifications.view"],
+  );
+
+  const notifBadgeQ = useDashboardQuery<{ unread_count?: number }>(
+    ["dashboard", "notifications", "summary"],
+    "/api/dashboard/notifications/summary",
+    undefined,
+    canViewDashboard && canViewNotifications,
+  );
+  const unreadCount = Number(notifBadgeQ.data?.data?.unread_count ?? 0);
+
+  const allowedTabs = useMemo(() => {
+    if (!authMeta) return [];
+    return DASHBOARD_TABS.filter((tab) =>
+      Boolean(authMeta.permissions[tab.permission]),
+    );
+  }, [authMeta]);
+
+  useEffect(() => {
+    if (
+      allowedTabs.length > 0 &&
+      !allowedTabs.some((t) => t.key === activeTab)
+    ) {
+      setActiveTab(allowedTabs[0].key);
+    }
+  }, [allowedTabs, activeTab, setActiveTab]);
+
+  if (permissionsQ.isLoading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center gap-2 text-sm text-muted-foreground">
+        <Loader2 className="h-5 w-5 animate-spin text-amber-400" />
+        <span>
+          {isRtl
+            ? "جارٍ التحقق من صلاحيات لوحة العمليات..."
+            : "Loading Company Operations Dashboard..."}
+        </span>
+      </div>
+    );
+  }
+
+  if (permissionsQ.isError || !authMeta) {
+    return (
+      <div className="mx-auto max-w-2xl py-12">
+        <DashboardDeniedCard
+          titleEn="Unable to Initialize Dashboard"
+          titleAr="تعذر تهيئة لوحة العمليات"
+        />
+      </div>
+    );
+  }
+
+  if (!canViewDashboard) {
+    return (
+      <div className="mx-auto max-w-2xl py-12">
+        <DashboardDeniedCard permission="dashboard.view" />
+      </div>
+    );
+  }
+
+  const resolvedTab = allowedTabs.some((t) => t.key === activeTab)
+    ? activeTab
+    : (allowedTabs[0]?.key ?? "overview");
+
   return (
-    <div className="space-y-6">
-      {/* Top Banner / Hero */}
-      <div className="rounded-lg border border-[#222d42] bg-gradient-to-r from-[#111622] via-[#141b2a] to-[#111622] p-5 shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="font-mono text-xs text-amber-400 uppercase tracking-widest">
-                Local Supabase &bull; Port 8001
-              </span>
-              <span className="text-slate-600">|</span>
-              <span className="font-mono text-xs text-slate-400">
-                PostgreSQL Pooler &bull; Port 6543
-              </span>
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight text-white">
-              Inventory &amp; Point of Sale Platform
+    <div className="mx-auto max-w-[1600px] space-y-6 p-4 md:p-6">
+      {/* Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-xl font-bold tracking-tight text-foreground md:text-2xl">
+              {isRtl
+                ? "لوحة عمليات الشركة المباشرة"
+                : "Company Operations Dashboard"}
             </h1>
-            <p className="text-xs text-slate-400 max-w-2xl">
-              Engineered with TanStack Start, Prisma 7 pg adapter, in-process Event-Driven Architecture (EDA) with Transactional Outbox, and ClickHouse &amp; Airtable hybrid design tokens.
-            </p>
+            <AirtableBadge variant="emerald" dot>
+              <span className="inline-flex items-center gap-1">
+                <Radio className="h-3 w-3" />
+                {isRtl ? "بيانات حية" : "Live Telemetry"}
+              </span>
+            </AirtableBadge>
           </div>
-
-          <div className="flex items-center gap-2">
-            <Link
-              to="/purchasing/dashboard"
-              className="rounded-md bg-amber-400 px-4 py-2 text-xs font-bold text-slate-950 transition-transform hover:bg-amber-300 active:scale-95 shadow-sm"
-            >
-              Purchasing Hub
-            </Link>
-          </div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {isRtl
+              ? "مراقبة فورية ومؤمنة بالصلاحيات للمخزون والمشتريات ونقاط البيع والورديات والجرد والتحويلات والتحليلات."
+              : "Real-time, role- and scope-authorized operational workspace across Inventory, Purchasing, POS, Shifts, Stock Counts, Transfers, Notifications, and Analytics."}
+          </p>
         </div>
       </div>
 
-      {/* ClickHouse-style Telemetry Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <MetricCard
-          label="Today's Revenue"
-          value="$3,420.50"
-          unit="USD"
-          trend={{ value: 12.5, isPositive: true, period: 'yesterday' }}
-          icon={<TrendingUp className="h-4 w-4 text-emerald-400" />}
-        />
-        <MetricCard
-          label="Active Dining Tables"
-          value="4 / 12"
-          unit="occupied"
-          icon={<Store className="h-4 w-4 text-sky-400" />}
-        />
-        <MetricCard
-          label="Pending Outbox Events"
-          value="0"
-          unit="events"
-          icon={<Radio className="h-4 w-4 text-amber-400" />}
-        />
-        <MetricCard
-          label="Low Stock Alerts"
-          value="2"
-          unit="SKUs"
-          trend={{ value: 1, isPositive: false, period: 'reorder needed' }}
-          icon={<Boxes className="h-4 w-4 text-rose-400" />}
-        />
-      </div>
+      {/* Scope-Aware Filter, Layout Customization & Audited Export Bar */}
+      <DashboardFilterBar authMeta={authMeta} />
 
-      {/* Module Navigation Grid */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold tracking-wider uppercase text-slate-700 dark:text-slate-300">
-            Platform Modules
-          </h2>
-          <span className="text-xs text-slate-500 font-mono">
-            Clean Architecture &bull; Ready for Expansion
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {modulesList.map((mod, idx) => (
-            <motion.div
-              key={mod.title}
-              whileHover={{ y: -2 }}
-              transition={{ duration: 0.15 }}
-            >
-              <Link to={mod.href} className="block h-full">
-                <Card className="h-full transition-colors hover:border-amber-400/50 hover:bg-slate-50/80 dark:hover:bg-[#151c2b]">
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 dark:border-[#222d42] bg-slate-100 dark:bg-[#0b0e14]">
-                        {mod.icon}
-                      </div>
-                      <CardTitle className="text-sm font-bold text-slate-900 dark:text-white">
-                        {mod.title}
-                      </CardTitle>
-                    </div>
-                    <AirtableBadge variant={mod.badgeVariant} dot={false}>
-                      {mod.badge}
-                    </AirtableBadge>
-                  </CardHeader>
-                  <CardContent className="space-y-3 pt-2">
-                    <CardDescription className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                      {mod.desc}
-                    </CardDescription>
-                    <div className="flex items-center gap-1 text-xs font-semibold text-amber-600 dark:text-amber-400 group">
-                      <span>Open Module</span>
-                      <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1" />
-                    </div>
-                  </CardContent>
-                </Card>
-              </Link>
-            </motion.div>
-          ))}
-        </div>
-      </div>
-
-      {/* Event-Driven Architecture (EDA) Live Stream Section */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-slate-200 dark:border-[#222d42]">
-          <div className="flex items-center gap-2">
-            <Layers className="h-4 w-4 text-purple-500 dark:text-purple-400" />
-            <div>
-              <CardTitle className="text-sm font-bold text-slate-900 dark:text-white">
-                Event-Driven Architecture (EDA) &bull; Transactional Outbox Stream
-              </CardTitle>
-              <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
-                Prisma Transactional Outbox atomically commits events, broadcasting via in-process bus and Supabase Realtime.
-              </CardDescription>
-            </div>
+      {/* 11 Permission-Gated Operational Tabs */}
+      {allowedTabs.length === 0 ? (
+        <DashboardDeniedCard
+          titleEn="No Operational Tabs Assigned"
+          titleAr="لا توجد أقسام مفعلة لحسابك"
+        />
+      ) : (
+        <Tabs
+          value={resolvedTab}
+          onValueChange={(val) => setActiveTab(val as DashboardTabKey)}
+          className="space-y-4"
+        >
+          <div className="overflow-x-auto pb-1">
+            <TabsList className="inline-flex h-auto w-max min-w-full justify-start gap-1 border border-[#222d42] bg-[#0f141f] p-1">
+              {allowedTabs.map((tab) => {
+                const Icon = tab.icon;
+                return (
+                  <TabsTrigger
+                    key={tab.key}
+                    value={tab.key}
+                    className="gap-1.5 px-3 py-1.5 text-xs data-[state=active]:bg-amber-500/15 data-[state=active]:text-amber-300"
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>{isRtl ? tab.ar : tab.en}</span>
+                    {tab.key === "notifications" && unreadCount > 0 && (
+                      <span className="ml-1 rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                        {unreadCount}
+                      </span>
+                    )}
+                  </TabsTrigger>
+                );
+              })}
+            </TabsList>
           </div>
-          <AirtableBadge variant="emerald" dot={true}>
-            Realtime Subscribed
-          </AirtableBadge>
-        </CardHeader>
-        <CardContent className="pt-3">
-          <div className="space-y-2">
-            {recentDomainEvents.map((evt) => (
-              <div
-                key={evt.id}
-                className="flex items-center justify-between rounded border border-slate-200 dark:border-[#222d42]/60 bg-slate-50/70 dark:bg-[#0b0e14] p-2.5 text-xs"
-              >
-                <div className="flex items-center gap-3">
-                  <AirtableBadge variant={evt.variant} dot={true}>
-                    {evt.event}
-                  </AirtableBadge>
-                  <span className="font-mono font-semibold text-slate-900 dark:text-white">
-                    {evt.aggregate}
-                  </span>
-                  <span
-                    className="text-slate-600 dark:text-slate-400"
-                    dangerouslySetInnerHTML={{ __html: evt.payload }}
-                  />
-                </div>
-                <div className="flex items-center gap-1 font-mono text-[11px] text-slate-500">
-                  <Clock className="h-3 w-3" />
-                  {evt.time}
-                </div>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+
+          <motion.div
+            key={resolvedTab}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18 }}
+          >
+            <TabsContent value="overview" className="mt-0">
+              <OverviewTab authMeta={authMeta} />
+            </TabsContent>
+            <TabsContent value="products" className="mt-0">
+              <ProductsTab authMeta={authMeta} />
+            </TabsContent>
+            <TabsContent value="inventory" className="mt-0">
+              <InventoryTab authMeta={authMeta} />
+            </TabsContent>
+            <TabsContent value="purchasing" className="mt-0">
+              <PurchasingTab authMeta={authMeta} />
+            </TabsContent>
+            <TabsContent value="receiving" className="mt-0">
+              <ReceivingTab authMeta={authMeta} />
+            </TabsContent>
+            <TabsContent value="pos" className="mt-0">
+              <PosTab authMeta={authMeta} />
+            </TabsContent>
+            <TabsContent value="shifts" className="mt-0">
+              <ShiftsTab authMeta={authMeta} />
+            </TabsContent>
+            <TabsContent value="stock-count" className="mt-0">
+              <StockCountTab authMeta={authMeta} />
+            </TabsContent>
+            <TabsContent value="transfers" className="mt-0">
+              <TransfersTab authMeta={authMeta} />
+            </TabsContent>
+            <TabsContent value="notifications" className="mt-0">
+              <NotificationsTab authMeta={authMeta} />
+            </TabsContent>
+            <TabsContent value="analytics" className="mt-0">
+              <AnalyticsTab authMeta={authMeta} />
+            </TabsContent>
+          </motion.div>
+        </Tabs>
+      )}
+
+      {/* Audited Export Dialog */}
+      {authMeta.permissions["dashboard.export"] && (
+        <DashboardExportDialog authMeta={authMeta} />
+      )}
     </div>
-  )
+  );
 }

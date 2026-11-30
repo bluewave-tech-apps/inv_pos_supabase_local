@@ -55,7 +55,19 @@ export interface RecordSecurityEventInput {
   actorAuthId?: string | null
   actorEmployeeId?: bigint | string | null
   eventType: SecurityEventType | string
-  targetEntityType: 'ROLE' | 'ASSIGNMENT' | 'OVERRIDE' | 'EMPLOYEE' | 'POLICY' | 'DOCUMENT' | 'AUTH' | 'BRANCH' | 'WAREHOUSE'
+  targetEntityType:
+    | 'ROLE'
+    | 'ASSIGNMENT'
+    | 'OVERRIDE'
+    | 'EMPLOYEE'
+    | 'POLICY'
+    | 'DOCUMENT'
+    | 'AUTH'
+    | 'BRANCH'
+    | 'WAREHOUSE'
+    | 'NOTIFICATION'
+    | 'DASHBOARD_EXPORT'
+    | 'DASHBOARD'
   targetEntityId: string
   targetEmployeeId?: bigint | string | null
   oldValues?: Record<string, any> | null
