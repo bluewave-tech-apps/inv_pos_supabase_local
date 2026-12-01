@@ -12,6 +12,7 @@ import {
   XCircle,
   Truck,
   Receipt,
+  Package,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -132,6 +133,21 @@ export function SalesOrderDetailView({
             <Button variant="destructive" onClick={onCancel} disabled={isBusy}>
               <XCircle className="w-4 h-4 mr-2" />
               Cancel Order
+            </Button>
+          )}
+
+        {(order.status === 'CONFIRMED' ||
+          order.status === 'PROCESSING' ||
+          order.status === 'PARTIALLY_FULFILLED') &&
+          order.fulfillmentStatus !== 'FULFILLED' && (
+            <Button variant="outline" asChild>
+              <Link
+                to="/fulfillment/awaiting-fulfillment"
+                search={{ search: order.orderNumber }}
+              >
+                <Package className="w-4 h-4 mr-2" />
+                Process in Warehouse Fulfillment
+              </Link>
             </Button>
           )}
       </div>

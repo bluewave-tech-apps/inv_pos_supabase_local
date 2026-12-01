@@ -30,8 +30,11 @@ import {
   type VerifyPackingRequest,
 } from '../schemas/sales.schema';
 import { salesChannelExecutionService } from '@/modules/sales-channels/services/sales-channel-execution.service';
+import { StockPostingEngine } from '@/modules/stock-balance/services/stock-posting-engine.service';
 import { salesAuthService } from './sales-auth.service';
 import { salesAuditService } from './sales-audit.service';
+
+const stockEngine = new StockPostingEngine();
 
 export class SalesFulfillmentService {
   /**
@@ -46,7 +49,7 @@ export class SalesFulfillmentService {
 
     return await prisma.$transaction(
       async (tx) => {
-        // Idempotency check if invoice was already created for this fulfillment key
+        // Idempotency check if invoice or inventory transaction was already created for this fulfillment key
         const existingInvoice = await tx.salesInvoice.findUnique({
           where: { idempotencyKey: validated.idempotencyKey },
         });
@@ -59,6 +62,19 @@ export class SalesFulfillmentService {
             isIdempotentReplay: true,
             order: orderDto,
             invoice: invDto,
+          };
+        }
+
+        const existingStockTx = await tx.inventoryTransaction.findUnique({
+          where: { idempotencyKey: validated.idempotencyKey },
+        });
+        if (existingStockTx) {
+          const orderDto = await salesOrderService.getSalesOrderById(validated.salesOrderId);
+          return {
+            isIdempotentReplay: true,
+            order: orderDto,
+            invoice: null,
+            inventoryTransactionId: existingStockTx.id.toString(),
           };
         }
 
@@ -77,12 +93,22 @@ export class SalesFulfillmentService {
           throw new Error(`Sales Order #${validated.salesOrderId} not found.`);
         }
 
-        if (order.status !== 'CONFIRMED' && order.status !== 'PARTIALLY_FULFILLED') {
+        if (order.status !== 'CONFIRMED' && order.status !== 'PROCESSING' && order.status !== 'PARTIALLY_FULFILLED') {
           throw new Error(
             `Sales Order ${order.orderNumber} cannot be fulfilled in ${order.status} status. Confirm the order first.`
           );
         }
 
+        let hasUninvoicedQuantity = false;
+        const stockIssueLines: Array<{
+          inventoryItemId: string;
+          warehouseId: string;
+          locationId?: string | null;
+          batchId?: string | null;
+          stockStatus: 'AVAILABLE';
+          quantity: string;
+          direction: 'OUT';
+        }> = [];
         const invoiceLineInputs: Array<{
           inventoryItemId: string;
           warehouseId: string;
@@ -182,6 +208,21 @@ export class SalesFulfillmentService {
             taxRatePercent: orderLine.taxRate.toString(),
           });
 
+          const invoicedQty = toDecimal((orderLine.invoicedQuantity ?? 0).toString());
+          if (orderedQty.minus(invoicedQty).greaterThan(0)) {
+            hasUninvoicedQuantity = true;
+          }
+
+          stockIssueLines.push({
+            inventoryItemId: orderLine.inventoryItemId.toString(),
+            warehouseId: fulfillWhId.toString(),
+            locationId: fItem.locationId ?? null,
+            batchId: fItem.batchId ?? null,
+            stockStatus: 'AVAILABLE',
+            quantity: formatDecimal4(fulfillQty),
+            direction: 'OUT',
+          });
+
           invoiceLineInputs.push({
             inventoryItemId: orderLine.inventoryItemId.toString(),
             warehouseId: fulfillWhId.toString(),
@@ -193,6 +234,46 @@ export class SalesFulfillmentService {
             locationId: fItem.locationId ?? null,
             batchId: fItem.batchId ?? null,
           });
+        }
+
+        // Keep SALES_ORDER StockReservation lines & status aligned with dispatched quantities
+        const linkedReservation = await tx.stockReservation.findFirst({
+          where: {
+            companyId: order.companyId,
+            referenceType: 'SALES_ORDER',
+            referenceId: order.orderNumber,
+            status: { in: ['ACTIVE', 'PARTIALLY_FULFILLED'] },
+          },
+          include: { lines: true },
+        });
+        if (linkedReservation) {
+          for (const fItem of validated.fulfillments) {
+            const orderLine = order.lines.find((l) => l.id.toString() === fItem.salesOrderLineId);
+            if (!orderLine) continue;
+            let remToMark = toDecimal(fItem.fulfillQuantity);
+            for (const rLine of linkedReservation.lines) {
+              if (remToMark.lte(0)) break;
+              if (
+                rLine.inventoryItemId !== orderLine.inventoryItemId ||
+                rLine.warehouseId !== BigInt(fItem.warehouseId)
+              ) {
+                continue;
+              }
+              const resQty = toDecimal(rLine.quantityReserved.toString());
+              const fulQty = toDecimal(rLine.quantityFulfilled.toString());
+              const relQty = toDecimal(rLine.quantityReleased.toString());
+              const remRes = Decimal.max(0, resQty.minus(fulQty).minus(relQty));
+              if (remRes.lte(0)) continue;
+              const inc = Decimal.min(remToMark, remRes);
+              remToMark = remToMark.minus(inc);
+              await tx.stockReservationLine.update({
+                where: { id: rLine.id },
+                data: {
+                  quantityFulfilled: new Prisma.Decimal(fulQty.plus(inc).toFixed(4)),
+                },
+              });
+            }
+          }
         }
 
         // Recalculate overall SalesOrder status
@@ -216,44 +297,71 @@ export class SalesFulfillmentService {
         }
 
         const nextOrderStatus = allFullyFulfilled ? 'FULFILLED' : 'PARTIALLY_FULFILLED';
+        const nextFulfillmentStatus = allFullyFulfilled ? 'FULFILLED' : 'PARTIALLY_FULFILLED';
 
-        const updatedOrder = await tx.salesOrder.update({
+        await tx.salesOrder.update({
           where: { id: order.id },
-          data: { status: nextOrderStatus },
-          include: {
-            customer: true,
-            branch: true,
-            salesInvoices: true,
-            lines: {
-              include: {
-                inventoryItem: {
-                  include: { productVariant: { include: { product: true } } },
-                },
-                warehouse: true,
-              },
-            },
+          data: {
+            status: nextOrderStatus,
+            fulfillmentStatus: nextFulfillmentStatus,
           },
         });
 
-        // Create and post Sales Invoice for the fulfilled lines (also deducts physical stock via TransactionPostingEngine)
-        const primaryWarehouseId = invoiceLineInputs[0].warehouseId;
-        const createdInvoice = await salesInvoiceService.createAndPostSalesInvoice(
-          {
-            companyId: order.companyId.toString(),
-            customerId: order.customerId.toString(),
-            branchId: order.branchId.toString(),
-            warehouseId: primaryWarehouseId,
-            currencyId: order.currencyId,
-            exchangeRate: order.exchangeRate.toString(),
-            salesOrderId: order.id.toString(),
-            salesChannelId: order.salesChannelId ?? null,
-            items: invoiceLineInputs,
-            notes: `Fulfillment of Sales Order ${order.orderNumber}`,
-            idempotencyKey: validated.idempotencyKey,
+        await tx.stockReservation.updateMany({
+          where: {
+            companyId: order.companyId,
+            referenceType: 'SALES_ORDER',
+            referenceId: order.orderNumber,
+            status: { in: ['ACTIVE', 'PARTIALLY_FULFILLED'] },
           },
-          actorEmployeeId || order.createdByEmployeeId.toString(),
-          tx
-        );
+          data: {
+            status: allFullyFulfilled ? 'FULFILLED' : 'PARTIALLY_FULFILLED',
+          },
+        });
+
+        const primaryWarehouseId = invoiceLineInputs[0].warehouseId;
+        const effectiveActorId = actorEmployeeId || order.createdByEmployeeId.toString();
+        let createdInvoice = null;
+        let inventoryTransactionId: string | null = null;
+
+        // Only generate & post a new invoice when requested AND lines still have uninvoiced quantity.
+        // Otherwise, post SALES_ISSUE directly without creating a duplicate invoice.
+        if (validated.generateInvoice && hasUninvoicedQuantity) {
+          createdInvoice = await salesInvoiceService.createAndPostSalesInvoice(
+            {
+              companyId: order.companyId.toString(),
+              customerId: order.customerId.toString(),
+              branchId: order.branchId.toString(),
+              warehouseId: primaryWarehouseId,
+              currencyId: order.currencyId,
+              exchangeRate: order.exchangeRate.toString(),
+              salesOrderId: order.id.toString(),
+              salesChannelId: order.salesChannelId ?? null,
+              items: invoiceLineInputs,
+              notes: `Fulfillment of Sales Order ${order.orderNumber}`,
+              idempotencyKey: validated.idempotencyKey,
+            },
+            effectiveActorId,
+            tx
+          );
+          inventoryTransactionId = createdInvoice.inventoryTransactionId ?? null;
+        } else {
+          const postRes = await stockEngine.postTransaction(
+            {
+              companyId: order.companyId.toString(),
+              warehouseId: primaryWarehouseId,
+              transactionType: 'SALES_ISSUE',
+              referenceType: 'SALES_ORDER',
+              referenceId: order.orderNumber,
+              idempotencyKey: validated.idempotencyKey,
+              notes: `Goods Issue for Sales Order ${order.orderNumber}`,
+              lines: stockIssueLines,
+            },
+            effectiveActorId,
+            tx
+          );
+          inventoryTransactionId = postRes.transactionId;
+        }
 
         if (order.salesChannelId) {
           await salesChannelExecutionService.emitReadyForShipmentEventIfEligible(tx, {
@@ -285,6 +393,7 @@ export class SalesFulfillmentService {
           isIdempotentReplay: false,
           order: salesOrderService.mapSalesOrderDTO(finalOrder),
           invoice: createdInvoice,
+          inventoryTransactionId,
         };
       },
       {

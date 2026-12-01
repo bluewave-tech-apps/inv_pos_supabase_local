@@ -175,6 +175,14 @@ export class FulfillmentAllocationService {
         },
       });
 
+      // Transition confirmed Sales Order into PROCESSING when fulfillment is created
+      if (salesOrder.status === "CONFIRMED" && typeof tx.salesOrder?.update === "function") {
+        await tx.salesOrder.update({
+          where: { id: salesOrder.id },
+          data: { status: "PROCESSING" },
+        });
+      }
+
       // Audit Log
       await fulfillmentAuditService.logFulfillmentStatusChange(
         {
@@ -212,7 +220,7 @@ export class FulfillmentAllocationService {
       },
       include: {
         lines: true,
-        salesOrder: { select: { branchId: true } },
+        salesOrder: { select: { branchId: true, orderNumber: true } },
       },
     });
 
@@ -282,34 +290,98 @@ export class FulfillmentAllocationService {
       }
     }
 
-    // 5. Concurrency-Safe Stock Reservation through StockReservationsService
-    const reservationExpiresAt = new Date();
-    reservationExpiresAt.setHours(reservationExpiresAt.getHours() + 48); // 48-hour default reservation window
+    // 5. Reuse existing active SALES_ORDER stock reservation if it already covers the target warehouse,
+    // otherwise reserve atomically through StockReservationsService.
+    let reservationResult: {
+      id: string;
+      lines: Array<{
+        inventoryItemId: string;
+        warehouseId?: string;
+        quantityReserved: string | number;
+      }>;
+    } | null = null;
 
-    const reservationLines = fulfillment.lines.map((l) => ({
-      inventoryItemId: l.inventoryItemId.toString(),
-      warehouseId: targetWhId.toString(),
-      quantityRequested: new Decimal(l.requestedQuantity).toFixed(4),
-    }));
-
-    let reservationResult;
-    try {
-      reservationResult = await stockReservationsService.createReservation(
-        {
-          companyId: validated.companyId,
-          referenceType: "FULFILLMENT",
-          referenceId: fulfillment.fulfillmentNumber,
-          expiresAt: reservationExpiresAt.toISOString(),
-          notes: `Stock reserved for Fulfillment #${fulfillment.fulfillmentNumber}`,
-          allowPartialAllocation: true,
-          lines: reservationLines,
+    if (
+      fulfillment.salesOrder?.orderNumber &&
+      typeof prisma.stockReservation?.findFirst === "function"
+    ) {
+      const existingOrderRes = await prisma.stockReservation.findFirst({
+        where: {
+          companyId: companyIdBigInt,
+          referenceType: "SALES_ORDER",
+          referenceId: fulfillment.salesOrder.orderNumber,
+          status: { in: ["ACTIVE", "PARTIALLY_FULFILLED"] },
         },
-        actorEmployeeId?.toString(),
-      );
-    } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Stock reservation failed";
-      throw new Error(`Allocation stock reservation failed: ${message}`);
+        include: { lines: true },
+      });
+
+      if (existingOrderRes) {
+        const coveredAtTargetWh = fulfillment.lines.every((fLine) => {
+          const matchingLines = existingOrderRes.lines.filter(
+            (rl) =>
+              rl.inventoryItemId === fLine.inventoryItemId &&
+              rl.warehouseId === targetWhId,
+          );
+          const remainingRes = matchingLines.reduce((acc, rl) => {
+            const rem = Decimal.max(
+              0,
+              new Decimal(rl.quantityReserved.toString())
+                .minus(rl.quantityFulfilled.toString())
+                .minus(rl.quantityReleased.toString()),
+            );
+            return acc.plus(rem);
+          }, new Decimal(0));
+          return remainingRes.gt(0);
+        });
+
+        if (coveredAtTargetWh) {
+          reservationResult = {
+            id: existingOrderRes.id.toString(),
+            lines: existingOrderRes.lines
+              .filter((rl) => rl.warehouseId === targetWhId)
+              .map((rl) => ({
+                inventoryItemId: rl.inventoryItemId.toString(),
+                warehouseId: rl.warehouseId.toString(),
+                quantityReserved: Decimal.max(
+                  0,
+                  new Decimal(rl.quantityReserved.toString())
+                    .minus(rl.quantityFulfilled.toString())
+                    .minus(rl.quantityReleased.toString()),
+                ).toFixed(4),
+              })),
+          };
+        }
+      }
+    }
+
+    if (!reservationResult) {
+      const reservationExpiresAt = new Date();
+      reservationExpiresAt.setHours(reservationExpiresAt.getHours() + 48); // 48-hour default reservation window
+
+      const reservationLines = fulfillment.lines.map((l) => ({
+        inventoryItemId: l.inventoryItemId.toString(),
+        warehouseId: targetWhId.toString(),
+        quantityRequested: new Decimal(l.requestedQuantity).toFixed(4),
+      }));
+
+      try {
+        reservationResult = await stockReservationsService.createReservation(
+          {
+            companyId: validated.companyId,
+            referenceType: "FULFILLMENT",
+            referenceId: fulfillment.fulfillmentNumber,
+            expiresAt: reservationExpiresAt.toISOString(),
+            notes: `Stock reserved for Fulfillment #${fulfillment.fulfillmentNumber}`,
+            allowPartialAllocation: true,
+            lines: reservationLines,
+          },
+          actorEmployeeId?.toString(),
+        );
+      } catch (err: unknown) {
+        const message =
+          err instanceof Error ? err.message : "Stock reservation failed";
+        throw new Error(`Allocation stock reservation failed: ${message}`);
+      }
     }
 
     // 6. Update Fulfillment and Lines in DB

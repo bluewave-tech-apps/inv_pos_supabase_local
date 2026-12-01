@@ -1637,6 +1637,7 @@ export class SalesOrderService {
         salesType: true,
         approvals: { orderBy: { requestedAt: 'desc' } },
         fulfillments: { include: { warehouse: true, lines: true }, orderBy: { createdAt: 'desc' } },
+        orderFulfillments: { include: { warehouse: true, lines: true }, orderBy: { createdAt: 'desc' } },
         salesInvoices: true,
         lines: {
           include: {
@@ -1760,6 +1761,15 @@ export class SalesOrderService {
         warehouseId: f.warehouseId.toString(),
         warehouseName: f.warehouse?.name || '',
         status: f.status,
+        createdAt: f.createdAt.toISOString(),
+      })),
+      orderFulfillments: (order.orderFulfillments || []).map((f: any) => ({
+        id: f.id.toString(),
+        fulfillmentNumber: f.fulfillmentNumber,
+        warehouseId: f.warehouseId.toString(),
+        warehouseName: f.warehouse?.name || '',
+        status: f.status,
+        priority: f.priority,
         createdAt: f.createdAt.toISOString(),
       })),
       invoices: (order.salesInvoices || []).map((inv: any) => ({

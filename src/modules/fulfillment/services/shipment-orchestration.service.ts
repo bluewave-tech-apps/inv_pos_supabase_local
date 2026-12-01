@@ -258,7 +258,14 @@ export class ShipmentOrchestrationService {
         companyId: companyIdBig,
       },
       include: {
-        fulfillment: true,
+        fulfillment: {
+          include: {
+            salesOrder: {
+              include: { lines: true },
+            },
+            lines: true,
+          },
+        },
         items: true,
         packages: true,
       },
@@ -332,6 +339,166 @@ export class ShipmentOrchestrationService {
         where: { shipmentId: shipmentIdBig },
         data: { isLocked: true },
       });
+
+      // Sync fulfillment line issued quantities, stock reservations, stock_balances.quantity_reserved, and parent SalesOrder
+      const fulfillmentLines = shipment.fulfillment?.lines ?? [];
+      const order = shipment.fulfillment?.salesOrder;
+
+      for (const sItem of shipment.items) {
+        const issuedQty = new Decimal(sItem.shippedQuantity.toString());
+        if (issuedQty.lte(0)) continue;
+
+        const fLine = fulfillmentLines.find((fl: any) => fl.id === sItem.fulfillmentLineId);
+        if (fLine && typeof tx.fulfillmentLineItem?.update === 'function') {
+          await tx.fulfillmentLineItem.update({
+            where: { id: fLine.id },
+            data: {
+              issuedQuantity: new Decimal(fLine.issuedQuantity?.toString() ?? '0')
+                .plus(issuedQty)
+                .toFixed(4) as any,
+            },
+          });
+        }
+
+        // Release reserved balance on stock_balances for this item & warehouse
+        if (typeof tx.$queryRaw === 'function' && typeof tx.$executeRaw === 'function') {
+          const lockedBalances: Array<{ id: bigint; quantity_reserved: Prisma.Decimal }> =
+            await tx.$queryRaw`
+              SELECT id, quantity_reserved
+              FROM public.stock_balances
+              WHERE company_id = ${companyIdBig}
+                AND inventory_item_id = ${sItem.inventoryItemId}
+                AND warehouse_id = ${shipment.fulfillment.warehouseId}
+                AND stock_status = 'AVAILABLE'::"StockStatus"
+              ORDER BY quantity_reserved DESC, id ASC
+              FOR UPDATE
+            `;
+          let remRelease = issuedQty;
+          for (const bRow of lockedBalances) {
+            if (remRelease.lte(0)) break;
+            const curRes = new Decimal(bRow.quantity_reserved.toString());
+            if (curRes.lte(0)) continue;
+            const deductRes = Decimal.min(remRelease, curRes);
+            remRelease = remRelease.minus(deductRes);
+            const nextRes = Decimal.max(0, curRes.minus(deductRes));
+            await tx.$executeRaw`
+              UPDATE public.stock_balances
+              SET quantity_reserved = ${nextRes.toFixed(4)}::numeric,
+                  version = version + 1,
+                  updated_at = now()
+              WHERE id = ${bRow.id}
+            `;
+          }
+        }
+
+        // Update linked StockReservationLine (if attached to FulfillmentLineItem or matching SALES_ORDER reservation)
+        if (
+          fLine?.stockReservationId &&
+          typeof tx.stockReservation?.findUnique === 'function' &&
+          typeof tx.stockReservationLine?.update === 'function'
+        ) {
+          const resRec = await tx.stockReservation.findUnique({
+            where: { id: fLine.stockReservationId },
+            include: { lines: true },
+          });
+          if (resRec) {
+            let remMark = issuedQty;
+            for (const rLine of resRec.lines) {
+              if (remMark.lte(0)) break;
+              if (
+                rLine.inventoryItemId !== sItem.inventoryItemId ||
+                rLine.warehouseId !== shipment.fulfillment.warehouseId
+              ) {
+                continue;
+              }
+              const rQty = new Decimal(rLine.quantityReserved.toString());
+              const fQty = new Decimal(rLine.quantityFulfilled.toString());
+              const relQty = new Decimal(rLine.quantityReleased.toString());
+              const remRes = Decimal.max(0, rQty.minus(fQty).minus(relQty));
+              if (remRes.lte(0)) continue;
+              const inc = Decimal.min(remMark, remRes);
+              remMark = remMark.minus(inc);
+              await tx.stockReservationLine.update({
+                where: { id: rLine.id },
+                data: {
+                  quantityFulfilled: fQty.plus(inc).toFixed(4) as any,
+                },
+              });
+            }
+            const refreshedRes = await tx.stockReservation.findUnique({
+              where: { id: resRec.id },
+              include: { lines: true },
+            });
+            if (refreshedRes) {
+              const allResFulfilled = refreshedRes.lines.every((l) =>
+                new Decimal(l.quantityFulfilled.toString())
+                  .plus(l.quantityReleased.toString())
+                  .gte(l.quantityReserved.toString())
+              );
+              await tx.stockReservation.update({
+                where: { id: resRec.id },
+                data: { status: allResFulfilled ? 'FULFILLED' : 'PARTIALLY_FULFILLED' },
+              });
+            }
+          }
+        }
+
+        // Update parent SalesOrderLine fulfilledQuantity & reservedQuantity
+        if (order && fLine?.salesOrderLineId && typeof tx.salesOrderLine?.update === 'function') {
+          const soLine = order.lines.find((l: any) => l.id === fLine.salesOrderLineId);
+          if (soLine) {
+            const nextFulfilled = new Decimal(soLine.fulfilledQuantity.toString()).plus(issuedQty);
+            const curReserved = new Decimal(soLine.reservedQuantity.toString());
+            const nextReserved = Decimal.max(0, curReserved.minus(issuedQty));
+            await tx.salesOrderLine.update({
+              where: { id: soLine.id },
+              data: {
+                fulfilledQuantity: nextFulfilled.toFixed(4) as any,
+                reservedQuantity: nextReserved.toFixed(4) as any,
+              },
+            });
+          }
+        }
+      }
+
+      // Recompute parent SalesOrder fulfillmentStatus & status
+      if (order && typeof tx.salesOrderLine?.findMany === 'function' && typeof tx.salesOrder?.update === 'function') {
+        const refreshedOrderLines = await tx.salesOrderLine.findMany({
+          where: { salesOrderId: order.id },
+        });
+        const allOrderFulfilled =
+          refreshedOrderLines.length > 0 &&
+          refreshedOrderLines.every((l) =>
+            new Decimal(l.fulfilledQuantity.toString()).gte(l.orderedQuantity.toString())
+          );
+        const anyOrderFulfilled = refreshedOrderLines.some((l) =>
+          new Decimal(l.fulfilledQuantity.toString()).gt(0)
+        );
+
+        await tx.salesOrder.update({
+          where: { id: order.id },
+          data: {
+            status: allOrderFulfilled
+              ? 'FULFILLED'
+              : anyOrderFulfilled
+                ? 'PARTIALLY_FULFILLED'
+                : order.status,
+            fulfillmentStatus: allOrderFulfilled
+              ? 'FULFILLED'
+              : anyOrderFulfilled
+                ? 'PARTIALLY_FULFILLED'
+                : 'UNFULFILLED',
+          },
+        });
+      }
+
+      // Update Fulfillment status to READY_FOR_DISPATCH / READY_FOR_PICKUP
+      if (typeof tx.fulfillment?.update === 'function') {
+        await tx.fulfillment.update({
+          where: { id: shipment.fulfillmentId },
+          data: { status: targetStatus },
+        });
+      }
 
       await fulfillmentAuditService.logShipmentStatusChange(
         {

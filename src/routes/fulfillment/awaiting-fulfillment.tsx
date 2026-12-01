@@ -5,10 +5,13 @@
  */
 
 import React, { useState } from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
+import { toast } from 'sonner';
 import {
   listAwaitingFulfillmentFn,
+  listCandidateWarehousesFn,
   createFulfillmentFn,
   allocateFulfillmentFn,
 } from '@/modules/fulfillment/api/fulfillment-allocation.server';
@@ -21,21 +24,33 @@ import {
   type WarehouseCandidate,
 } from '@/modules/fulfillment/components/allocation/WarehouseAllocationModal';
 
+const AwaitingFulfillmentSearchSchema = z.object({
+  search: z.string().optional(),
+});
+
 export const Route = createFileRoute('/fulfillment/awaiting-fulfillment')({
+  validateSearch: (search) => AwaitingFulfillmentSearchSchema.parse(search),
   component: AwaitingFulfillmentPage,
 });
 
 function AwaitingFulfillmentPage() {
+  const { search } = Route.useSearch();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [selectedOrder, setSelectedOrder] = useState<AwaitingOrder | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  // In a multi-tenant app, companyId is typically resolved from user auth context
+  // Server functions resolve companyId from authenticated tenant context
   const companyId = '1';
 
   const { data: orders = [], isLoading } = useQuery({
     queryKey: ['awaiting-fulfillment', companyId],
     queryFn: () => listAwaitingFulfillmentFn({ data: { companyId } }),
+  });
+
+  const { data: warehouses = [] } = useQuery<WarehouseCandidate[]>({
+    queryKey: ['fulfillment-candidate-warehouses'],
+    queryFn: () => listCandidateWarehousesFn(),
   });
 
   const allocateMutation = useMutation({
@@ -51,6 +66,19 @@ function AwaitingFulfillmentPage() {
       const order = orders.find((o) => o.id === orderId);
       if (!order) throw new Error('Order not found');
 
+      const linesToAllocate = order.lines
+        .map((l) => ({
+          salesOrderLineId: l.id,
+          inventoryItemId: l.inventoryItemId,
+          requestedQuantity: Math.max(0, l.orderedQuantity - l.fulfilledQuantity),
+          unitOfMeasureId: l.unitOfMeasureId || '1',
+        }))
+        .filter((l) => l.requestedQuantity > 0);
+
+      if (linesToAllocate.length === 0) {
+        throw new Error('All lines on this order are already fulfilled.');
+      }
+
       // 1. Create fulfillment
       const createdFulfillment = await createFulfillmentFn({
         data: {
@@ -59,17 +87,12 @@ function AwaitingFulfillmentPage() {
             salesOrderId: orderId,
             warehouseId,
             priority,
-            lines: order.lines.map((l) => ({
-              salesOrderLineId: l.id,
-              inventoryItemId: l.inventoryItemId,
-              requestedQuantity: l.orderedQuantity,
-              unitOfMeasureId: '1',
-            })),
+            lines: linesToAllocate,
           },
         },
       });
 
-      // 2. Allocate & Reserve stock
+      // 2. Allocate & Reserve stock (reuses existing SALES_ORDER reservation when applicable)
       return await allocateFulfillmentFn({
         data: {
           data: {
@@ -81,10 +104,15 @@ function AwaitingFulfillmentPage() {
         },
       });
     },
-    onSuccess: () => {
+    onSuccess: (res) => {
       setIsModalOpen(false);
       setSelectedOrder(null);
+      toast.success(`Fulfillment ${res.fulfillmentNumber} allocated (${res.status})`);
       queryClient.invalidateQueries({ queryKey: ['awaiting-fulfillment'] });
+      queryClient.invalidateQueries({ queryKey: ['sales-order-detail'] });
+    },
+    onError: (err: any) => {
+      toast.error(err?.message || 'Failed to allocate fulfillment');
     },
   });
 
@@ -93,30 +121,16 @@ function AwaitingFulfillmentPage() {
     setIsModalOpen(true);
   };
 
-  // Mock available warehouses for the modal
-  const warehouses: WarehouseCandidate[] = [
-    {
-      id: '1',
-      name: 'Main Distribution Center',
-      branchName: 'Headquarters',
-      isCentral: true,
-      canFullyFulfill: true,
-    },
-    {
-      id: '2',
-      name: 'Downtown Annex Warehouse',
-      branchName: 'Downtown Branch',
-      isCentral: false,
-      canFullyFulfill: false,
-    },
-  ];
-
   return (
     <div className="container mx-auto p-6 space-y-6">
       <OrdersAwaitingFulfillmentTable
         orders={orders as any}
         isLoading={isLoading}
+        initialSearch={search ?? ''}
         onSelectOrderForFulfillment={handleOpenAllocation}
+        onViewOrderDetails={(orderId) =>
+          navigate({ to: '/sales/orders/$orderId', params: { orderId } })
+        }
       />
 
       <WarehouseAllocationModal

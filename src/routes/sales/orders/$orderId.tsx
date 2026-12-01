@@ -45,21 +45,24 @@ function SalesOrderDetailPage() {
   });
 
   const fulfillLineMutation = useMutation({
-    mutationFn: (line: any) =>
-      fulfillSalesOrderServerFn({
+    mutationFn: (line: any) => {
+      const hasUninvoicedQty =
+        Number(line.invoicedQuantity ?? 0) < Number(line.orderedQuantity ?? 0);
+      return fulfillSalesOrderServerFn({
         data: {
           salesOrderId: orderId,
-          generateInvoice: true,
+          generateInvoice: hasUninvoicedQty,
           idempotencyKey: `FULFILL-${orderId}-${line.id}-${Date.now()}`,
           fulfillments: [
             {
               salesOrderLineId: line.id,
               warehouseId: line.warehouseId,
-              quantityToDispatch: line.remainingQuantity,
+              fulfillQuantity: String(line.remainingQuantity),
             },
           ],
         },
-      }),
+      });
+    },
     onSuccess: () => refetch(),
   });
 

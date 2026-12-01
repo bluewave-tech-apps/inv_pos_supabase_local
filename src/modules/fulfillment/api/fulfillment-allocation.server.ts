@@ -125,7 +125,8 @@ export const listAwaitingFulfillmentFn = createServerFn({ method: 'GET' })
       where: {
         companyId: companyIdBigInt,
         branchId: payload.branchId ? BigInt(payload.branchId) : undefined,
-        status: { in: ['CONFIRMED'] },
+        status: { in: ['CONFIRMED', 'PROCESSING', 'PARTIALLY_FULFILLED'] },
+        fulfillmentStatus: { not: 'FULFILLED' },
         orderNumber: payload.search
           ? { contains: payload.search, mode: 'insensitive' }
           : undefined,
@@ -134,7 +135,7 @@ export const listAwaitingFulfillmentFn = createServerFn({ method: 'GET' })
         customer: { select: { id: true, name: true, phone: true } },
         lines: {
           include: {
-            inventoryItem: { select: { id: true, inventoryCode: true } },
+            inventoryItem: { select: { id: true, inventoryCode: true, stockUomId: true } },
             warehouse: { select: { id: true, name: true } },
           },
         },
@@ -160,6 +161,7 @@ export const listAwaitingFulfillmentFn = createServerFn({ method: 'GET' })
         id: l.id.toString(),
         inventoryItemId: l.inventoryItemId.toString(),
         inventoryCode: l.inventoryItem.inventoryCode,
+        unitOfMeasureId: (l.unitOfMeasureId ?? l.inventoryItem.stockUomId).toString(),
         orderedQuantity: Number(l.orderedQuantity),
         fulfilledQuantity: Number(l.fulfilledQuantity),
         warehouseId: l.warehouseId.toString(),
@@ -303,3 +305,30 @@ export const getFulfillmentByIdFn = createServerFn({ method: 'GET' })
       })),
     };
   });
+
+export const listCandidateWarehousesFn = createServerFn({ method: 'GET' }).handler(
+  async () => {
+    const ctx = await requireAuthenticatedContext();
+    const { ACTIVE_NON_DELETED_WAREHOUSE_WHERE } = await import(
+      '@/modules/warehouse/utils/warehouse-filters'
+    );
+    const warehouses = await prisma.warehouse.findMany({
+      where: {
+        branch: { companyId: ctx.companyId },
+        ...ACTIVE_NON_DELETED_WAREHOUSE_WHERE,
+      },
+      include: {
+        branch: { select: { name: true } },
+      },
+      orderBy: [{ isCentral: 'desc' }, { name: 'asc' }],
+    });
+
+    return warehouses.map((w) => ({
+      id: w.id.toString(),
+      name: w.name,
+      branchName: w.branch?.name ?? '',
+      isCentral: w.isCentral,
+      canFullyFulfill: true,
+    }));
+  }
+);

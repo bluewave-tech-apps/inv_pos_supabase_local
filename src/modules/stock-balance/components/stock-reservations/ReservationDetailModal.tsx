@@ -213,8 +213,12 @@ export function ReservationDetailModal({
       : 0;
   const remainingPct = Math.max(0, 100 - fulfilledPct - releasedPct);
 
+  const activeReferenceType = detail?.referenceType ?? reservation.referenceType;
+  const isWorkflowManaged =
+    activeReferenceType === "SALES_ORDER" || activeReferenceType === "FULFILLMENT";
   const canModify =
     activeStatus === "ACTIVE" || activeStatus === "PARTIALLY_FULFILLED";
+  const canDirectFulfill = canModify && !isWorkflowManaged;
   const isOverdue =
     canModify && new Date(activeExpiresAt).getTime() < Date.now();
 
@@ -730,7 +734,7 @@ export function ReservationDetailModal({
           {/* Sticky Footer */}
           <DialogFooter className="px-4 sm:px-6 py-3.5 border-t border-border bg-muted/20 flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 shrink-0">
             <div className="flex flex-wrap items-center gap-2">
-              {canModify && onFulfill && (
+              {canDirectFulfill && onFulfill && (
                 <Button
                   type="button"
                   size="sm"
@@ -740,6 +744,11 @@ export function ReservationDetailModal({
                   <Send className="w-3.5 h-3.5 mr-1.5" />
                   Fulfill Reservation
                 </Button>
+              )}
+              {canModify && isWorkflowManaged && (
+                <span className="text-xs text-muted-foreground">
+                  Managed by Warehouse Fulfillment — dispatch via Fulfillment / Sales Order workflow.
+                </span>
               )}
               {canModify && onRelease && (
                 <Button

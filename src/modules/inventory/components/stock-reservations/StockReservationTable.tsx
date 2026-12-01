@@ -104,7 +104,11 @@ export function StockReservationTable({
             </TableRow>
           ) : (
             reservations.map((res) => {
-              const canFulfill = res.status === 'ACTIVE' || res.status === 'PARTIALLY_FULFILLED';
+              const isWorkflowManaged =
+                res.referenceType === 'SALES_ORDER' || res.referenceType === 'FULFILLMENT';
+              const canFulfill =
+                !isWorkflowManaged &&
+                (res.status === 'ACTIVE' || res.status === 'PARTIALLY_FULFILLED');
               const canRelease = res.status === 'ACTIVE' || res.status === 'PARTIALLY_FULFILLED';
 
               return (

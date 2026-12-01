@@ -23,6 +23,7 @@ export interface AwaitingOrderLine {
   id: string;
   inventoryItemId: string;
   inventoryCode: string;
+  unitOfMeasureId?: string;
   orderedQuantity: number;
   fulfilledQuantity: number;
   warehouseId: string;
@@ -34,7 +35,7 @@ export interface AwaitingOrder {
   orderNumber: string;
   orderDate: string;
   customerName: string;
-  customerPhone?: string;
+  customerPhone?: string | null;
   grandTotal: number;
   linesCount: number;
   fulfillmentsCount: number;
@@ -44,6 +45,7 @@ export interface AwaitingOrder {
 interface OrdersAwaitingFulfillmentTableProps {
   orders: AwaitingOrder[];
   isLoading?: boolean;
+  initialSearch?: string;
   onSelectOrderForFulfillment: (order: AwaitingOrder) => void;
   onViewOrderDetails?: (orderId: string) => void;
 }
@@ -51,10 +53,11 @@ interface OrdersAwaitingFulfillmentTableProps {
 export const OrdersAwaitingFulfillmentTable: React.FC<OrdersAwaitingFulfillmentTableProps> = ({
   orders,
   isLoading = false,
+  initialSearch = '',
   onSelectOrderForFulfillment,
   onViewOrderDetails,
 }) => {
-  const [searchTerm, setSearchTerm] = useState('');
+  const [searchTerm, setSearchTerm] = useState(initialSearch);
 
   const filteredOrders = orders.filter(
     (order) =>
