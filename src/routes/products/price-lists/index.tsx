@@ -4,19 +4,23 @@
  * Feature: 012-price-list-engine
  */
 
-import React, { useEffect, useState } from 'react'
+import React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Layers, Sliders, Settings } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useToast } from '@/hooks/use-toast'
 import { PriceListDashboard } from '@/modules/pricing/components/PriceListDashboard'
 import { ScreenGuard, PermissionGate } from '@/modules/rbac/components/PermissionGate'
 import {
+  getPricingBootstrapServerFn,
   listPriceListsServerFn,
   createPriceListServerFn,
   archivePriceListServerFn,
   activatePriceListServerFn,
+  deactivatePriceListServerFn,
 } from '@/modules/pricing/api/price-lists.api'
-import type { PriceListDTO, PriceListType } from '@/modules/pricing/types/pricing.types'
+import type { PriceListType } from '@/modules/pricing/types/pricing.types'
 
 export const Route = createFileRoute('/products/price-lists/')({
   component: PriceListsRouteComponent,
@@ -31,54 +35,107 @@ function PriceListsRouteComponent() {
 }
 
 function PriceListsPageContent() {
-  const [companyId] = useState('1') // Active company
-  const [priceLists, setPriceLists] = useState<PriceListDTO[]>([])
-  const [isLoading, setIsLoading] = useState(true)
+  const queryClient = useQueryClient()
+  const { toast } = useToast()
 
-  const loadPriceLists = async () => {
-    setIsLoading(true)
-    try {
-      const res = await listPriceListsServerFn({
-        data: { companyId },
+  const bootstrapQuery = useQuery({
+    queryKey: ['pricing', 'bootstrap'],
+    queryFn: () => getPricingBootstrapServerFn(),
+  })
+
+  const companyId = bootstrapQuery.data?.companyId ?? ''
+
+  const priceListsQuery = useQuery({
+    queryKey: ['pricing', 'price-lists', companyId],
+    queryFn: () =>
+      listPriceListsServerFn({
+        data: { companyId, pageSize: 100 },
+      }),
+    enabled: Boolean(companyId),
+  })
+
+  const invalidateAll = () => {
+    queryClient.invalidateQueries({ queryKey: ['pricing'] })
+    queryClient.invalidateQueries({ queryKey: ['sales-channels'] })
+  }
+
+  const createMutation = useMutation({
+    mutationFn: (data: {
+      code: string
+      name: string
+      description?: string
+      type: PriceListType
+      currencyId: string
+      allowManualOverride: boolean
+    }) =>
+      createPriceListServerFn({
+        data: {
+          companyId,
+          ...data,
+        },
+      }),
+    onSuccess: (created) => {
+      invalidateAll()
+      toast({
+        title: 'Price list created',
+        description: `${created.name} (${created.code}) created with Draft Version 1.`,
       })
-      setPriceLists(res.items)
-    } catch (err) {
-      console.error('Failed to load price lists:', err)
-    } finally {
-      setIsLoading(false)
-    }
-  }
+    },
+  })
 
-  useEffect(() => {
-    loadPriceLists()
-  }, [])
+  const activateMutation = useMutation({
+    mutationFn: (id: string) => activatePriceListServerFn({ data: { id } }),
+    onSuccess: (updated) => {
+      invalidateAll()
+      toast({
+        title: 'Price list enabled',
+        description: `${updated.name} (${updated.code}) is now ACTIVE.`,
+      })
+    },
+    onError: (err) => {
+      toast({
+        title: 'Failed to enable price list',
+        description: err instanceof Error ? err.message : 'Operation failed',
+        variant: 'destructive',
+      })
+    },
+  })
 
-  const handleCreate = async (data: {
-    code: string
-    name: string
-    description?: string
-    type: PriceListType
-    currencyId: string
-    allowManualOverride: boolean
-  }) => {
-    await createPriceListServerFn({
-      data: {
-        companyId,
-        ...data,
-      },
-    })
-    await loadPriceLists()
-  }
+  const deactivateMutation = useMutation({
+    mutationFn: (id: string) => deactivatePriceListServerFn({ data: { id } }),
+    onSuccess: (updated) => {
+      invalidateAll()
+      toast({
+        title: 'Price list disabled',
+        description: `${updated.name} (${updated.code}) is now INACTIVE.`,
+      })
+    },
+    onError: (err) => {
+      toast({
+        title: 'Cannot disable price list',
+        description: err instanceof Error ? err.message : 'Operation failed',
+        variant: 'destructive',
+      })
+    },
+  })
 
-  const handleArchive = async (id: string) => {
-    await archivePriceListServerFn({ data: { id } })
-    await loadPriceLists()
-  }
-
-  const handleActivate = async (id: string) => {
-    await activatePriceListServerFn({ data: { id } })
-    await loadPriceLists()
-  }
+  const archiveMutation = useMutation({
+    mutationFn: (id: string) => archivePriceListServerFn({ data: { id } }),
+    onSuccess: (updated) => {
+      invalidateAll()
+      toast({
+        title: 'Price list archived',
+        description: `${updated.name} (${updated.code}) has been archived.`,
+      })
+    },
+    onError: (err) => {
+      toast({
+        title: 'Cannot archive price list',
+        description: err instanceof Error ? err.message : 'Operation failed',
+        variant: 'destructive',
+      })
+    },
+  })
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-4">
@@ -110,12 +167,23 @@ function PriceListsPageContent() {
       </div>
 
       <PriceListDashboard
-        priceLists={priceLists}
-        isLoading={isLoading}
+        priceLists={priceListsQuery.data?.items ?? []}
+        currencies={bootstrapQuery.data?.currencies ?? []}
+        baseCurrencyId={bootstrapQuery.data?.baseCurrencyId ?? '1'}
+        isLoading={bootstrapQuery.isLoading || priceListsQuery.isLoading}
         companyId={companyId}
-        onCreatePriceList={handleCreate}
-        onArchivePriceList={handleArchive}
-        onActivatePriceList={handleActivate}
+        onCreatePriceList={async (data) => {
+          await createMutation.mutateAsync(data)
+        }}
+        onArchivePriceList={async (id) => {
+          await archiveMutation.mutateAsync(id)
+        }}
+        onActivatePriceList={async (id) => {
+          await activateMutation.mutateAsync(id)
+        }}
+        onDeactivatePriceList={async (id) => {
+          await deactivateMutation.mutateAsync(id)
+        }}
       />
     </div>
   )

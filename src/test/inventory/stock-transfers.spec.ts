@@ -249,5 +249,172 @@ describe('US6: Inter-Warehouse Transfers with Virtual In-Transit Control', () =>
     });
     expect(Number(balanceA.quantityOnHand)).toBe(70.0);
   });
+
+  it('T044: should reject over-receipt once dispatch in-transit balance is exhausted', async () => {
+    await expect(
+      postingEngine.postTransferReceipt({
+        companyId: companyId.toString(),
+        dispatchTransactionId: dispatchTxId,
+        destinationWarehouseId: warehouseBId.toString(),
+        idempotencyKey: `idemp-trf-over-${suffix}`,
+        lines: [
+          {
+            inventoryItemId: inventoryItemId.toString(),
+            quantityReceivedIntact: '1.0000',
+          },
+        ],
+      })
+    ).rejects.toThrow(/Over-receipt blocked/);
+  });
+
+  it('T045: should reject destination warehouse mismatch and missing damage/shortage notes', async () => {
+    const secondDispatch = await postingEngine.postTransferDispatch({
+      companyId: companyId.toString(),
+      originWarehouseId: warehouseAId.toString(),
+      destinationWarehouseId: warehouseBId.toString(),
+      referenceType: 'TRANSFER_ORDER',
+      referenceId: `TO-2-${suffix}`,
+      notes: 'Second dispatch of 20 units',
+      idempotencyKey: `idemp-trf-disp-2-${suffix}`,
+      lines: [
+        {
+          inventoryItemId: inventoryItemId.toString(),
+          quantity: '20.0000',
+        },
+      ],
+    });
+
+    // Destination mismatch
+    await expect(
+      postingEngine.postTransferReceipt({
+        companyId: companyId.toString(),
+        dispatchTransactionId: secondDispatch.transactionNumber,
+        destinationWarehouseId: warehouseAId.toString(),
+        idempotencyKey: `idemp-trf-wh-mismatch-${suffix}`,
+        lines: [
+          {
+            inventoryItemId: inventoryItemId.toString(),
+            quantityReceivedIntact: '5.0000',
+          },
+        ],
+      })
+    ).rejects.toThrow(/Destination warehouse mismatch/);
+
+    // Missing damage notes
+    await expect(
+      postingEngine.postTransferReceipt({
+        companyId: companyId.toString(),
+        dispatchTransactionId: secondDispatch.transactionNumber,
+        destinationWarehouseId: warehouseBId.toString(),
+        idempotencyKey: `idemp-trf-dmg-notes-${suffix}`,
+        lines: [
+          {
+            inventoryItemId: inventoryItemId.toString(),
+            quantityReceivedIntact: '5.0000',
+            quantityDamaged: '2.0000',
+            damageNotes: '',
+          },
+        ],
+      })
+    ).rejects.toThrow(/Damage notes/);
+
+    // Missing shortage notes
+    await expect(
+      postingEngine.postTransferReceipt({
+        companyId: companyId.toString(),
+        dispatchTransactionId: secondDispatch.transactionNumber,
+        destinationWarehouseId: warehouseBId.toString(),
+        idempotencyKey: `idemp-trf-short-notes-${suffix}`,
+        lines: [
+          {
+            inventoryItemId: inventoryItemId.toString(),
+            quantityReceivedIntact: '5.0000',
+            quantityShortage: '2.0000',
+            shortageNotes: '  ',
+          },
+        ],
+      })
+    ).rejects.toThrow(/Shortage notes/);
+
+    // Partial receipt #1: 12 intact via transactionNumber lookup
+    const partial1 = await postingEngine.postTransferReceipt({
+      companyId: companyId.toString(),
+      dispatchTransactionId: secondDispatch.transactionNumber,
+      destinationWarehouseId: warehouseBId.toString(),
+      idempotencyKey: `idemp-trf-part1-${suffix}`,
+      lines: [
+        {
+          inventoryItemId: inventoryItemId.toString(),
+          quantityReceivedIntact: '12.0000',
+        },
+      ],
+    });
+    expect(partial1.success).toBe(true);
+
+    // Over-receipt check on remaining 8 units
+    await expect(
+      postingEngine.postTransferReceipt({
+        companyId: companyId.toString(),
+        dispatchTransactionId: secondDispatch.transactionId,
+        destinationWarehouseId: warehouseBId.toString(),
+        idempotencyKey: `idemp-trf-part-over-${suffix}`,
+        lines: [
+          {
+            inventoryItemId: inventoryItemId.toString(),
+            quantityReceivedIntact: '9.0000',
+          },
+        ],
+      })
+    ).rejects.toThrow(/only 8\.0000 remain in transit/);
+
+    // Partial receipt #2: 5 intact + 3 shortage write-off
+    const partial2 = await postingEngine.postTransferReceipt({
+      companyId: companyId.toString(),
+      dispatchTransactionId: secondDispatch.transactionId,
+      destinationWarehouseId: warehouseBId.toString(),
+      idempotencyKey: `idemp-trf-part2-${suffix}`,
+      lines: [
+        {
+          inventoryItemId: inventoryItemId.toString(),
+          quantityReceivedIntact: '5.0000',
+          quantityShortage: '3.0000',
+          shortageNotes: 'Carrier lost 3 units in transit',
+        },
+      ],
+    });
+    expect(partial2.success).toBe(true);
+
+    // IN_TRANSIT must now be back to 0
+    const balanceTransit = await prisma.stockBalance.findFirstOrThrow({
+      where: {
+        companyId,
+        warehouseId: warehouseBId,
+        inventoryItemId,
+        stockStatus: 'IN_TRANSIT',
+      },
+    });
+    expect(Number(balanceTransit.quantityOnHand)).toBe(0.0);
+
+    // Warehouse B AVAILABLE should be 48 + 12 + 5 = 65 (shortage of 3 was written off, not added to available)
+    const balanceBAvail = await prisma.stockBalance.findFirstOrThrow({
+      where: {
+        companyId,
+        warehouseId: warehouseBId,
+        inventoryItemId,
+        stockStatus: 'AVAILABLE',
+      },
+    });
+    expect(Number(balanceBAvail.quantityOnHand)).toBe(65.0);
+
+    // Audit log must record the shortage write-off
+    const auditLog = await prisma.securityAuditLog.findFirst({
+      where: {
+        eventType: 'TRANSFER_RECEIPT_SHORTAGE_WRITEOFF',
+        targetEntityId: partial2.transactionId,
+      },
+    });
+    expect(auditLog).not.toBeNull();
+    expect(auditLog?.reason).toContain('Carrier lost 3 units in transit');
+  });
 });
 

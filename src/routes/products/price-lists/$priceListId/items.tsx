@@ -9,6 +9,13 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowLeft, Layers, BadgePercent } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { PriceItemsTable } from '@/modules/pricing/components/PriceItemsTable'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { getPriceListByIdServerFn } from '@/modules/pricing/api/price-lists.api'
@@ -197,18 +204,23 @@ function PriceListItemsContent() {
               <span className="text-xs text-muted-foreground flex items-center gap-1">
                 <Layers className="h-3.5 w-3.5" /> Version:
               </span>
-              <select
-                aria-label="Select price list version"
-                value={selectedVersion?.id ?? ''}
-                onChange={(e) => handleSelectVersion(e.target.value)}
-                className="h-9 rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-xs focus:outline-hidden font-medium"
-              >
-                {versions.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    Version {v.versionNumber} ({v.status})
-                  </option>
-                ))}
-              </select>
+              <div className="w-56">
+                <Select
+                  value={selectedVersion?.id ?? ''}
+                  onValueChange={handleSelectVersion}
+                >
+                  <SelectTrigger aria-label="Select price list version" className="h-9 text-xs font-medium">
+                    <SelectValue placeholder="Select version..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {versions.map((v) => (
+                      <SelectItem key={v.id} value={v.id}>
+                        Version {v.versionNumber} ({v.status})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </div>
         </CardHeader>

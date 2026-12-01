@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useToast } from '@/hooks/use-toast'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import {
@@ -27,6 +28,7 @@ export const Route = createFileRoute('/sales-channels/create')({
 function CreateSalesChannelRoute() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const { toast } = useToast()
   const { setWizardStep } = useSalesChannelsStore()
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
@@ -40,6 +42,10 @@ function CreateSalesChannelRoute() {
       createSalesChannelServerFn({ data: values as never }),
     onSuccess: (created) => {
       setWizardStep(0)
+      toast({
+        title: 'Sales channel created',
+        description: `${created.name} (${created.code}) has been registered.`,
+      })
       queryClient.invalidateQueries({ queryKey: ['sales-channels'] })
       navigate({
         to: '/sales-channels/$channelId',
@@ -47,9 +53,14 @@ function CreateSalesChannelRoute() {
       })
     },
     onError: (err) => {
-      setErrorMessage(
+      const msg =
         err instanceof Error ? err.message : 'Failed to create sales channel'
-      )
+      setErrorMessage(msg)
+      toast({
+        title: 'Channel creation failed',
+        description: msg,
+        variant: 'destructive',
+      })
     },
   })
 
@@ -60,6 +71,7 @@ function CreateSalesChannelRoute() {
           mode="create"
           channelTypes={lookupsQuery.data?.channelTypes ?? []}
           currencies={lookupsQuery.data?.currencies ?? []}
+          activePriceLists={lookupsQuery.data?.activePriceLists ?? []}
           isSubmitting={createMutation.isPending}
           errorMessage={errorMessage}
           onSubmit={async (values) => {

@@ -2159,6 +2159,15 @@ export const STANDARD_PERMISSIONS: CatalogPermission[] = [
     sensitivity: 'STANDARD',
   },
   {
+    key: 'products.price_list.deactivate',
+    moduleKey: 'price_lists',
+    resource: 'price_list',
+    action: 'deactivate',
+    displayName: 'Disable Master Price List',
+    description: 'Disable an active master price list to exclude it from channel assignments and price resolution',
+    sensitivity: 'SENSITIVE',
+  },
+  {
     key: 'products.price_list.version.view',
     moduleKey: 'price_lists',
     resource: 'version',

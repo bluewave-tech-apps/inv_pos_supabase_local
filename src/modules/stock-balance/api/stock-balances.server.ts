@@ -105,6 +105,37 @@ export const getStockBalanceDimensionsServerFn = createServerFn({ method: 'GET' 
   });
 
 /**
+ * Retrieve real-time available stock for an item + warehouse (+ optional bin)
+ */
+export const getStockAvailabilityServerFn = createServerFn({ method: 'GET' })
+  .validator((data: unknown) =>
+    z
+      .object({
+        inventoryItemId: z.string().min(1),
+        warehouseId: z.string().min(1),
+        locationId: z.string().optional(),
+        mode: z.enum(['RESERVATION', 'DISPATCH']).optional(),
+      })
+      .parse(data)
+  )
+  .handler(async ({ data }) => {
+    await authorizeOperation({
+      requiredPermission: 'inventory.stock.view',
+      throwOnDenied: false,
+    });
+
+    const ctx = await getTenantContext();
+    return await stockBalancesService.getStockAvailability({
+      companyId: ctx.companyId.toString(),
+      inventoryItemId: data.inventoryItemId,
+      warehouseId: data.warehouseId,
+      locationId: data.locationId,
+      mode: data.mode,
+      actorEmployeeId: ctx.employeeId?.toString(),
+    });
+  });
+
+/**
  * List active branches authorized for the current user's stock scope
  */
 export const listBranchesForStockServerFn = createServerFn({ method: 'GET' }).handler(async () => {

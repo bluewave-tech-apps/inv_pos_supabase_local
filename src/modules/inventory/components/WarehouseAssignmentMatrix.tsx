@@ -3,7 +3,8 @@
  * Feature: 006-inventory-items-tracking
  */
 
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
+import { toast } from 'sonner'
 import {
   Table,
   TableBody,
@@ -12,7 +13,28 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Combobox, type ComboboxOption } from '@/components/ui/combobox'
+import { Label } from '@/components/ui/label'
 import AirtableBadge from '@/components/design-system/AirtableBadge'
 import {
   useInventoryWarehouseSettingsQuery,
@@ -22,7 +44,7 @@ import {
   useRemoveWarehouseAssignmentMutation,
 } from '../queries/useInventoryWarehouses'
 import { useInventoryOnboardingLookupsQuery } from '../queries/useInventoryItems'
-import { Star, Plus, Trash2, Warehouse, AlertCircle } from 'lucide-react'
+import { Star, Plus, Trash2, Warehouse, AlertCircle, Loader2, AlertTriangle } from 'lucide-react'
 
 interface WarehouseAssignmentMatrixProps {
   inventoryItemId: string
@@ -45,9 +67,25 @@ export function WarehouseAssignmentMatrix({
   const [selectedWarehouseId, setSelectedWarehouseId] = useState('')
   const [makeDefault, setMakeDefault] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [removeTarget, setRemoveTarget] = useState<{ id: string; name: string } | null>(null)
 
   const assignedIds = new Set(assignments.map((a) => a.warehouseId))
-  const availableWarehouses = (lookups?.warehouses ?? []).filter((w) => !assignedIds.has(w.id))
+  const availableWarehouses = useMemo(
+    () => (lookups?.warehouses ?? []).filter((w) => !assignedIds.has(w.id)),
+    [lookups?.warehouses, assignments],
+  )
+
+  const warehouseOptions: ComboboxOption[] = useMemo(
+    () =>
+      availableWarehouses.map((w) => ({
+        value: w.id,
+        label: w.name,
+        subLabel: `${w.branchName}${w.isCentral ? ' • Central Hub' : ''}`,
+        badge: w.warehouseCode,
+        keywords: [w.warehouseCode, w.name, w.branchName],
+      })),
+    [availableWarehouses],
+  )
 
   const handleAssignWarehouse = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -63,6 +101,7 @@ export function WarehouseAssignmentMatrix({
         isTransferAllowed: true,
         isPurchasingAllowed: true,
       })
+      toast.success('Warehouse facility assigned.')
       setSelectedWarehouseId('')
       setMakeDefault(false)
     } catch (err) {
@@ -78,7 +117,7 @@ export function WarehouseAssignmentMatrix({
       | 'isTransferAllowed'
       | 'isPurchasingAllowed'
       | 'isActive',
-    currentValue: boolean
+    currentValue: boolean,
   ) => {
     if (isReadOnly) return
     setErrorMsg(null)
@@ -100,174 +139,237 @@ export function WarehouseAssignmentMatrix({
         inventoryItemId,
         warehouseId,
       })
+      toast.success('Default warehouse updated.')
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to set default warehouse')
+    }
+  }
+
+  const handleConfirmRemove = async () => {
+    if (!removeTarget) return
+    try {
+      await removeMutation.mutateAsync({ assignmentId: removeTarget.id })
+      toast.success(`Removed warehouse assignment "${removeTarget.name}".`)
+      setRemoveTarget(null)
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to remove warehouse assignment')
     }
   }
 
   return (
     <div className="space-y-4">
       {errorMsg && (
-        <div className="flex items-center gap-2 rounded-md border border-rose-500/40 bg-rose-500/10 p-2.5 text-xs text-rose-300">
-          <AlertCircle className="h-4 w-4 text-rose-400 shrink-0" />
-          <span>{errorMsg}</span>
-        </div>
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>{errorMsg}</AlertDescription>
+        </Alert>
       )}
 
       {!isReadOnly && (
-        <form
-          onSubmit={handleAssignWarehouse}
-          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#222d42] bg-[#111622] p-3"
-        >
-          <div className="flex flex-wrap items-center gap-3">
-            <Warehouse className="h-4 w-4 text-amber-400" />
-            <select
-              value={selectedWarehouseId}
-              onChange={(e) => setSelectedWarehouseId(e.target.value)}
-              className="h-8 rounded border border-[#222d42] bg-[#0b0e14] px-3 text-xs text-white min-w-[260px]"
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm flex items-center gap-2">
+              <Warehouse className="h-4 w-4 text-primary" />
+              Assign Authorized Warehouse Facility
+            </CardTitle>
+            <CardDescription>
+              Enable operational receiving, issuing, transfers, and purchasing per facility.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form
+              onSubmit={handleAssignWarehouse}
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
-              <option value="">Select authorized warehouse facility...</option>
-              {availableWarehouses.map((w) => (
-                <option key={w.id} value={w.id}>
-                  [{w.warehouseCode}] {w.name} — {w.branchName}
-                  {w.isCentral ? ' (Central Hub)' : ''}
-                </option>
-              ))}
-            </select>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1 min-w-0">
+                <div className="w-full sm:max-w-sm">
+                  <Combobox
+                    options={warehouseOptions}
+                    value={selectedWarehouseId}
+                    onChange={setSelectedWarehouseId}
+                    placeholder="Select authorized warehouse facility..."
+                    searchPlaceholder="Search warehouse code, name, or branch..."
+                    emptyText="All active warehouses are already assigned."
+                    triggerClassName="h-9 text-xs"
+                  />
+                </div>
 
-            <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={makeDefault}
-                onChange={(e) => setMakeDefault(e.target.checked)}
-                className="rounded border-slate-600"
-              />
-              Set as Default Warehouse
-            </label>
-          </div>
+                <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer select-none">
+                  <Checkbox
+                    checked={makeDefault}
+                    onCheckedChange={(checked) => setMakeDefault(Boolean(checked))}
+                  />
+                  <span>Set as Default Warehouse</span>
+                </label>
+              </div>
 
-          <Button
-            type="submit"
-            size="sm"
-            disabled={!selectedWarehouseId || assignMutation.isPending}
-            className="h-8 text-xs bg-amber-400 text-slate-950 hover:bg-amber-300 font-semibold"
-          >
-            <Plus className="h-3.5 w-3.5 mr-1" />
-            {assignMutation.isPending ? 'Assigning...' : 'Assign Warehouse'}
-          </Button>
-        </form>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={!selectedWarehouseId || assignMutation.isPending}
+                className="h-9 text-xs font-semibold w-full sm:w-auto"
+              >
+                {assignMutation.isPending ? (
+                  <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                ) : (
+                  <Plus className="h-3.5 w-3.5 mr-1.5" />
+                )}
+                {assignMutation.isPending ? 'Assigning...' : 'Assign Warehouse'}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
       )}
 
-      <div className="rounded-md border border-[#222d42] bg-[#0f1420] overflow-hidden">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Warehouse Facility</TableHead>
-              <TableHead>Operating Branch</TableHead>
-              <TableHead className="text-center">Default</TableHead>
-              <TableHead className="text-center">Receiving</TableHead>
-              <TableHead className="text-center">Issuing</TableHead>
-              <TableHead className="text-center">Transfers</TableHead>
-              <TableHead className="text-center">Purchasing</TableHead>
-              <TableHead className="text-center">Status</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
+      <Card>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
               <TableRow>
-                <TableCell colSpan={9} className="text-center py-8 text-xs text-slate-400">
-                  Loading warehouse assignments...
-                </TableCell>
+                <TableHead>Warehouse Facility</TableHead>
+                <TableHead>Operating Branch</TableHead>
+                <TableHead className="text-center">Default</TableHead>
+                <TableHead className="text-center">Receiving</TableHead>
+                <TableHead className="text-center">Issuing</TableHead>
+                <TableHead className="text-center">Transfers</TableHead>
+                <TableHead className="text-center">Purchasing</TableHead>
+                <TableHead className="text-center">Status</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
-            ) : assignments.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={9} className="text-center py-8 text-xs text-slate-500">
-                  No warehouses assigned yet. Assign an authorized warehouse above to enable operational routing.
-                </TableCell>
-              </TableRow>
-            ) : (
-              assignments.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell>
-                    <div className="flex flex-col">
-                      <span className="font-semibold text-white text-xs">
-                        {row.warehouseName}
-                      </span>
-                      <span className="font-mono text-[10px] text-amber-400">
-                        {row.warehouseCode} {row.isCentral ? '• CENTRAL' : ''}
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-xs text-slate-300">{row.branchName}</TableCell>
-                  <TableCell className="text-center">
-                    <button
-                      type="button"
-                      disabled={isReadOnly || row.isDefault || !row.isActive}
-                      onClick={() => handlePromoteDefault(row.warehouseId)}
-                      className="inline-flex items-center justify-center p-1 rounded hover:bg-amber-400/10 disabled:opacity-90"
-                      title={
-                        row.isDefault
-                          ? 'Active Default Warehouse'
-                          : 'Click to promote as default warehouse'
-                      }
-                    >
-                      <Star
-                        className={
-                          row.isDefault
-                            ? 'h-4 w-4 text-amber-400 fill-amber-400'
-                            : 'h-4 w-4 text-slate-600 hover:text-amber-300'
-                        }
-                      />
-                    </button>
-                  </TableCell>
-                  {(
-                    [
-                      ['isReceivingAllowed', row.isReceivingAllowed],
-                      ['isIssuingAllowed', row.isIssuingAllowed],
-                      ['isTransferAllowed', row.isTransferAllowed],
-                      ['isPurchasingAllowed', row.isPurchasingAllowed],
-                    ] as const
-                  ).map(([field, enabled]) => (
-                    <TableCell key={field} className="text-center">
-                      <button
-                        type="button"
-                        disabled={isReadOnly}
-                        onClick={() => toggleCapability(row.id, field, enabled)}
-                        className={`rounded px-2 py-0.5 font-mono text-[10px] font-semibold border transition-colors ${
-                          enabled
-                            ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                            : 'bg-slate-800/60 text-slate-500 border-slate-700'
-                        }`}
-                      >
-                        {enabled ? 'ALLOWED' : 'BLOCKED'}
-                      </button>
-                    </TableCell>
-                  ))}
-                  <TableCell className="text-center">
-                    <AirtableBadge variant={row.isActive ? 'emerald' : 'slate'} dot={true}>
-                      {row.isActive ? 'ACTIVE' : 'INACTIVE'}
-                    </AirtableBadge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {!isReadOnly && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => removeMutation.mutate({ assignmentId: row.id })}
-                        className="h-7 px-2 text-rose-400 hover:text-rose-300 hover:bg-rose-500/10"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={9} className="text-center py-8 text-xs text-muted-foreground">
+                    Loading warehouse assignments...
                   </TableCell>
                 </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
+              ) : assignments.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={9} className="text-center py-8 text-xs text-muted-foreground">
+                    No warehouses assigned yet. Assign an authorized warehouse above to enable operational routing.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                assignments.map((row) => (
+                  <TableRow key={row.id}>
+                    <TableCell>
+                      <div className="flex flex-col">
+                        <span className="font-semibold text-foreground text-xs">
+                          {row.warehouseName}
+                        </span>
+                        <span className="font-mono text-[10px] text-primary">
+                          {row.warehouseCode} {row.isCentral ? '• CENTRAL' : ''}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{row.branchName}</TableCell>
+                    <TableCell className="text-center">
+                      <button
+                        type="button"
+                        disabled={isReadOnly || row.isDefault || !row.isActive}
+                        onClick={() => handlePromoteDefault(row.warehouseId)}
+                        className="inline-flex items-center justify-center p-1 rounded hover:bg-primary/10 disabled:opacity-90 cursor-pointer"
+                        title={
+                          row.isDefault
+                            ? 'Active Default Warehouse'
+                            : 'Click to promote as default warehouse'
+                        }
+                      >
+                        <Star
+                          className={
+                            row.isDefault
+                              ? 'h-4 w-4 text-amber-500 fill-amber-400'
+                              : 'h-4 w-4 text-muted-foreground/50 hover:text-amber-400'
+                          }
+                        />
+                      </button>
+                    </TableCell>
+                    {(
+                      [
+                        ['isReceivingAllowed', row.isReceivingAllowed],
+                        ['isIssuingAllowed', row.isIssuingAllowed],
+                        ['isTransferAllowed', row.isTransferAllowed],
+                        ['isPurchasingAllowed', row.isPurchasingAllowed],
+                      ] as const
+                    ).map(([field, enabled]) => (
+                      <TableCell key={field} className="text-center">
+                        <button
+                          type="button"
+                          disabled={isReadOnly}
+                          onClick={() => toggleCapability(row.id, field, enabled)}
+                          className={`rounded px-2 py-0.5 font-mono text-[10px] font-semibold border transition-colors cursor-pointer ${
+                            enabled
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
+                              : 'bg-muted text-muted-foreground border-border'
+                          }`}
+                        >
+                          {enabled ? 'ALLOWED' : 'BLOCKED'}
+                        </button>
+                      </TableCell>
+                    ))}
+                    <TableCell className="text-center">
+                      <AirtableBadge variant={row.isActive ? 'emerald' : 'slate'} dot={true}>
+                        {row.isActive ? 'ACTIVE' : 'INACTIVE'}
+                      </AirtableBadge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {!isReadOnly && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            setRemoveTarget({ id: row.id, name: row.warehouseName })
+                          }
+                          className="h-7 px-2 text-destructive hover:bg-destructive/10"
+                          title="Remove warehouse assignment"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <AlertDialog
+        open={Boolean(removeTarget)}
+        onOpenChange={(open) => !open && !removeMutation.isPending && setRemoveTarget(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="w-4 h-4" />
+              Remove Warehouse Assignment?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This will remove{' '}
+              <strong className="text-foreground">{removeTarget?.name}</strong> from this
+              inventory item&apos;s authorized facilities.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={removeMutation.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault()
+                void handleConfirmRemove()
+              }}
+              disabled={removeMutation.isPending}
+              className="bg-rose-600 text-white hover:bg-rose-500"
+            >
+              {removeMutation.isPending && (
+                <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+              )}
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
-

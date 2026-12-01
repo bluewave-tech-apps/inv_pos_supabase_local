@@ -325,10 +325,13 @@ export interface TransferReceiptLineInput {
   inventoryItemId: string;
   quantityReceivedIntact: string;
   quantityDamaged?: string;
+  quantityShortage?: string;
   destinationLocationId?: string | null;
+  damagedLocationId?: string | null;
   batchId?: string | null;
   serialNumbers?: string[];
   damageNotes?: string | null;
+  shortageNotes?: string | null;
 }
 
 export interface TransferReceiptRequest {
@@ -338,6 +341,80 @@ export interface TransferReceiptRequest {
   idempotencyKey: string;
   notes?: string | null;
   lines: TransferReceiptLineInput[];
+}
+
+export type TransferDispatchReceiptStatus =
+  | 'PENDING'
+  | 'PARTIALLY_RECEIVED'
+  | 'FULLY_RECEIVED';
+
+export interface TransferDispatchReceiptLineSummaryDTO {
+  inventoryItemId: string;
+  inventoryCode: string;
+  itemName: string;
+  sku: string | null;
+  uomCode: string | null;
+  batchId: string | null;
+  batchNumber: string | null;
+  originLocationCode: string | null;
+  quantityDispatched: string;
+  quantityReceivedIntact: string;
+  quantityReceivedDamaged: string;
+  quantityShortage: string;
+  quantityRemainingInTransit: string;
+}
+
+export interface TransferReceiptHistoryLineDTO {
+  inventoryItemId: string;
+  inventoryCode: string;
+  itemName: string;
+  batchNumber: string | null;
+  locationCode: string | null;
+  quantityIntact: string;
+  quantityDamaged: string;
+  quantityShortage: string;
+  notes: string | null;
+}
+
+export interface TransferReceiptHistoryEntryDTO {
+  id: string;
+  transactionNumber: string;
+  status: InventoryTransactionStatus;
+  transactionDate: string;
+  postedAt: string | null;
+  postedByEmployeeName: string | null;
+  notes: string | null;
+  totalIntact: string;
+  totalDamaged: string;
+  totalShortage: string;
+  lines: TransferReceiptHistoryLineDTO[];
+}
+
+export interface TransferDispatchOrderDetailDTO {
+  id: string;
+  transactionNumber: string;
+  status: InventoryTransactionStatus;
+  transactionDate: string;
+  postedAt: string | null;
+  referenceId: string | null;
+  notes: string | null;
+  originWarehouse: {
+    id: string;
+    name: string;
+    warehouseCode: string;
+  };
+  destinationWarehouse: {
+    id: string;
+    name: string;
+    warehouseCode: string;
+  };
+  receiptStatus: TransferDispatchReceiptStatus;
+  totalDispatchedQty: string;
+  totalClearedQty: string;
+  totalRemainingInTransitQty: string;
+  receiptsCount: number;
+  lines: TransferDispatchReceiptLineSummaryDTO[];
+  receipts: TransferReceiptHistoryEntryDTO[];
 }
 
 export interface RelocateStockRequest {

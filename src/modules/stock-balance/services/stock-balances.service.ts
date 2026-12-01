@@ -552,6 +552,151 @@ export class StockBalancesService {
   }
 
   /**
+   * Check real-time available stock for an inventory item inside a specific warehouse (and optional bin location).
+   * Supports both reservation mode (warehouse-wide AVAILABLE allocation) and dispatch mode (exact location or unbinned).
+   */
+  async getStockAvailability(params: {
+    companyId: string;
+    inventoryItemId: string;
+    warehouseId: string;
+    locationId?: string;
+    mode?: 'RESERVATION' | 'DISPATCH';
+    actorEmployeeId?: string;
+  }): Promise<{
+    inventoryItemId: string;
+    warehouseId: string;
+    locationId: string | null;
+    uomCode: string;
+    isTransitWarehouse: boolean;
+    quantityOnHand: string;
+    quantityReserved: string;
+    quantityAvailable: string;
+    binnedAvailable: string;
+    nonAvailableBreakdown: string[];
+  }> {
+    const companyIdBigInt = BigInt(params.companyId);
+    const itemIdBigInt = BigInt(params.inventoryItemId);
+    const warehouseIdBigInt = BigInt(params.warehouseId);
+    const locationIdBigInt = params.locationId ? BigInt(params.locationId) : null;
+    const mode = params.mode ?? 'RESERVATION';
+    const actorEmpIdBigInt = params.actorEmployeeId ? BigInt(params.actorEmployeeId) : null;
+
+    const scope = await this.resolveEmployeeFacilityScope(companyIdBigInt, actorEmpIdBigInt);
+    if (!scope.isAllFacilities && !scope.allowedWarehouseIds.includes(warehouseIdBigInt)) {
+      return {
+        inventoryItemId: params.inventoryItemId,
+        warehouseId: params.warehouseId,
+        locationId: params.locationId ?? null,
+        uomCode: '',
+        isTransitWarehouse: false,
+        quantityOnHand: '0.0000',
+        quantityReserved: '0.0000',
+        quantityAvailable: '0.0000',
+        binnedAvailable: '0.0000',
+        nonAvailableBreakdown: ['Warehouse outside authorized facility scope'],
+      };
+    }
+
+    const [warehouseInfo, itemInfo, rows] = await Promise.all([
+      prisma.warehouse.findUnique({
+        where: { id: warehouseIdBigInt },
+        select: {
+          warehouseCode: true,
+          transitWarehouseSettings: { select: { id: true }, take: 1 },
+        },
+      }),
+      prisma.inventoryItem.findUnique({
+        where: { id: itemIdBigInt },
+        select: { stockUom: { select: { code: true } } },
+      }),
+      prisma.stockBalance.findMany({
+        where: {
+          companyId: companyIdBigInt,
+          inventoryItemId: itemIdBigInt,
+          warehouseId: warehouseIdBigInt,
+        },
+        select: {
+          locationId: true,
+          batchId: true,
+          stockStatus: true,
+          quantityOnHand: true,
+          quantityReserved: true,
+        },
+      }),
+    ]);
+
+    const isTransitWarehouse = Boolean(
+      warehouseInfo &&
+        (warehouseInfo.warehouseCode === 'WH-TRANSIT-VIRTUAL' ||
+          warehouseInfo.transitWarehouseSettings.length > 0)
+    );
+
+    let onHand = new Decimal(0);
+    let reserved = new Decimal(0);
+    let available = new Decimal(0);
+    let binnedAvailable = new Decimal(0);
+    let quarantined = new Decimal(0);
+    let damaged = new Decimal(0);
+    let blocked = new Decimal(0);
+    let expired = new Decimal(0);
+    let inTransit = new Decimal(0);
+
+    for (const r of rows) {
+      const rOnHand = new Decimal(r.quantityOnHand.toString());
+      const rReserved = new Decimal(r.quantityReserved.toString());
+      const rAvail = Decimal.max(0, rOnHand.minus(rReserved));
+
+      if (r.stockStatus === 'AVAILABLE') {
+        const matchesLocation =
+          mode === 'DISPATCH'
+            ? locationIdBigInt !== null
+              ? r.locationId === locationIdBigInt && r.batchId === null
+              : r.locationId === null && r.batchId === null
+            : locationIdBigInt !== null
+              ? r.locationId === locationIdBigInt
+              : true;
+
+        if (matchesLocation) {
+          onHand = onHand.plus(rOnHand);
+          reserved = reserved.plus(rReserved);
+          available = available.plus(rAvail);
+        } else if (mode === 'DISPATCH' && locationIdBigInt === null && r.locationId !== null) {
+          binnedAvailable = binnedAvailable.plus(rAvail);
+        }
+      } else {
+        if (locationIdBigInt === null || r.locationId === locationIdBigInt) {
+          if (r.stockStatus === 'QUARANTINED') quarantined = quarantined.plus(rOnHand);
+          else if (r.stockStatus === 'DAMAGED') damaged = damaged.plus(rOnHand);
+          else if (r.stockStatus === 'BLOCKED') blocked = blocked.plus(rOnHand);
+          else if (r.stockStatus === 'EXPIRED') expired = expired.plus(rOnHand);
+          else if (r.stockStatus === 'IN_TRANSIT') inTransit = inTransit.plus(rOnHand);
+        }
+      }
+    }
+
+    const nonAvailableBreakdown: string[] = [];
+    if (reserved.greaterThan(0)) nonAvailableBreakdown.push(`${reserved.toFixed(2)} reserved`);
+    if (quarantined.greaterThan(0)) nonAvailableBreakdown.push(`${quarantined.toFixed(2)} quarantined`);
+    if (damaged.greaterThan(0)) nonAvailableBreakdown.push(`${damaged.toFixed(2)} damaged`);
+    if (blocked.greaterThan(0)) nonAvailableBreakdown.push(`${blocked.toFixed(2)} blocked`);
+    if (expired.greaterThan(0)) nonAvailableBreakdown.push(`${expired.toFixed(2)} expired`);
+    if (inTransit.greaterThan(0)) nonAvailableBreakdown.push(`${inTransit.toFixed(2)} in transit`);
+
+    return {
+      inventoryItemId: params.inventoryItemId,
+      warehouseId: params.warehouseId,
+      locationId: params.locationId ?? null,
+      uomCode: itemInfo?.stockUom?.code ?? '',
+      isTransitWarehouse,
+      quantityOnHand: onHand.toFixed(4),
+      quantityReserved: reserved.toFixed(4),
+      quantityAvailable: available.toFixed(4),
+      binnedAvailable: binnedAvailable.toFixed(4),
+      nonAvailableBreakdown,
+    };
+  }
+
+  /**
    * Generate RFC 4180 CSV export of stock balances (US11 / T070)
    */
   async exportStockBalancesCsv(

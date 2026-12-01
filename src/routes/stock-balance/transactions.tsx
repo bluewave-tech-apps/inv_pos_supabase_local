@@ -211,17 +211,39 @@ function InventoryTransactionsPage() {
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <Badge
-                        className={
-                          tx.status === 'POSTED'
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                            : tx.status === 'REVERSED'
-                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                              : 'bg-muted text-muted-foreground'
-                        }
-                      >
-                        {tx.status}
-                      </Badge>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge
+                          className={
+                            tx.status === 'POSTED'
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                              : tx.status === 'REVERSED'
+                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                                : 'bg-muted text-muted-foreground'
+                          }
+                        >
+                          {tx.status}
+                        </Badge>
+                        {tx.transactionType === 'TRANSFER_DISPATCH' &&
+                          tx.status === 'POSTED' &&
+                          tx.receiptStatus && (
+                            <Badge
+                              variant={
+                                tx.receiptStatus === 'FULLY_RECEIVED'
+                                  ? 'success'
+                                  : tx.receiptStatus === 'PARTIALLY_RECEIVED'
+                                    ? 'warning'
+                                    : 'info'
+                              }
+                              className="text-[10px] font-mono"
+                            >
+                              {tx.receiptStatus === 'FULLY_RECEIVED'
+                                ? 'Received'
+                                : tx.receiptStatus === 'PARTIALLY_RECEIVED'
+                                  ? `Partial (${parseFloat(tx.totalRemainingInTransitQty || '0').toLocaleString(undefined, { maximumFractionDigits: 4 })} left)`
+                                  : 'Pending Receipt'}
+                            </Badge>
+                          )}
+                      </div>
                     </TableCell>
                     <TableCell>
                       <div className="text-xs">
@@ -230,6 +252,11 @@ function InventoryTransactionsPage() {
                         {tx.destinationWarehouseName && (
                           <span className="text-muted-foreground block text-[11px]">
                             → {tx.destinationWarehouseName}
+                          </span>
+                        )}
+                        {tx.transactionType === 'TRANSFER_RECEIPT' && tx.referenceId && (
+                          <span className="text-muted-foreground block text-[11px] font-mono">
+                            Dispatch: {tx.referenceId}
                           </span>
                         )}
                       </div>
@@ -247,8 +274,16 @@ function InventoryTransactionsPage() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-7 w-7 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950"
-                            title="Confirm Transfer Receipt"
+                            className={
+                              tx.receiptStatus === 'FULLY_RECEIVED'
+                                ? 'h-7 w-7 text-muted-foreground hover:bg-muted'
+                                : 'h-7 w-7 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950'
+                            }
+                            title={
+                              tx.receiptStatus === 'FULLY_RECEIVED'
+                                ? 'View Transfer Receipt History (Fully Received)'
+                                : 'Confirm Transfer Receipt'
+                            }
                             onClick={() => handleOpenReceiptForTx(tx)}
                           >
                             <PackageCheck className="h-3.5 w-3.5" />

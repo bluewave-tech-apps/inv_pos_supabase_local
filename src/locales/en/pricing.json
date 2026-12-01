@@ -58,7 +58,17 @@
   "status": {
     "DRAFT": "Draft",
     "ACTIVE": "Active",
+    "INACTIVE": "Disabled",
+    "ARCHIVED": "Archived",
     "EXPIRED": "Expired",
     "SUSPENDED": "Suspended"
+  },
+  "lifecycle": {
+    "enable": "Enable",
+    "disable": "Disable",
+    "archive": "Archive",
+    "confirmDisableTitle": "Disable Price List",
+    "confirmEnableTitle": "Enable Price List",
+    "companyDefaultBlocked": "Company default price list cannot be disabled until reassigned in Pricing Settings."
   }
 }

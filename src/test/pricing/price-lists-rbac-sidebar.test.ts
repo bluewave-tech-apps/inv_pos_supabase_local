@@ -27,6 +27,9 @@ describe('Price Lists Sidebar, Permissions Catalog & Super Admin Coverage', () =
     )
 
     const catalogKeys = new Set(STANDARD_PERMISSIONS.map((p) => p.key))
+    expect(catalogKeys.has('products.price_list.activate')).toBe(true)
+    expect(catalogKeys.has('products.price_list.deactivate')).toBe(true)
+    expect(catalogKeys.has('products.price_list.archive')).toBe(true)
     for (const screen of priceScreens) {
       expect(catalogKeys.has(screen.requiredPermissionKey)).toBe(true)
     }

@@ -74,6 +74,7 @@ export const CreateSalesChannelContractSchema = z.object({
   status: SalesChannelStatusSchema.default('DRAFT'),
   isInternal: z.boolean().optional(),
   defaultCurrencyId: z.number().int().positive(),
+  defaultPriceListId: z.string().trim().min(1).optional().nullable(),
 })
 
 export const UpdateSalesChannelContractSchema = z.object({

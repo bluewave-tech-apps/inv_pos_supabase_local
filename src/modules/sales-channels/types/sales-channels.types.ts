@@ -216,6 +216,18 @@ export interface BulkListingResultDto {
   results: BulkListingResultItemDto[]
 }
 
+export interface CompanyActivePriceListDto {
+  id: string
+  code: string
+  name: string
+  type: string
+  status: string
+  currencyId: number | null
+  currencyCode: string | null
+  hasPublishedVersion: boolean
+  publishedVersionNumber: number | null
+}
+
 export interface SalesChannelPriceListAssignmentDto {
   id: string
   companyId: string
@@ -223,6 +235,9 @@ export interface SalesChannelPriceListAssignmentDto {
   priceListId: string
   priceListCode: string
   priceListName: string
+  priceListStatus: string
+  hasPublishedVersion: boolean
+  publishedVersionNumber: number | null
   currencyId: number | null
   currencyCode: string | null
   priority: number

@@ -774,6 +774,10 @@ export const DEFAULT_ROLES: DefaultRoleDefinition[] = (() => {
       'sales_channels.reports.view',
       'sales_channels.reports.export',
       'sales_channels.audit_logs.view',
+      'products.price_list.view',
+      'products.price_list.activate',
+      'products.price_list.deactivate',
+      'products.price_list.archive',
     ],
   },
   {
@@ -1198,6 +1202,10 @@ export const DEFAULT_ROLES: DefaultRoleDefinition[] = (() => {
       'sales_channels.reports.view',
       'sales_channels.reports.export',
       'sales_channels.audit_logs.view',
+      'products.price_list.view',
+      'products.price_list.activate',
+      'products.price_list.deactivate',
+      'products.price_list.archive',
     ],
   },
   {
@@ -1246,6 +1254,10 @@ export const DEFAULT_ROLES: DefaultRoleDefinition[] = (() => {
       'sales_channels.reports.view',
       'sales_channels.reports.export',
       'sales_channels.audit_logs.view',
+      'products.price_list.view',
+      'products.price_list.activate',
+      'products.price_list.deactivate',
+      'products.price_list.archive',
     ],
   },
   {
@@ -1277,6 +1289,9 @@ export const DEFAULT_ROLES: DefaultRoleDefinition[] = (() => {
       'sales_channels.pricing.assign',
       'sales_channels.pricing.remove',
       'sales_channels.reports.view',
+      'products.price_list.view',
+      'products.price_list.activate',
+      'products.price_list.deactivate',
     ],
   },
   {

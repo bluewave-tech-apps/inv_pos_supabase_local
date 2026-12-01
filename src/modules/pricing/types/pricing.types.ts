@@ -91,6 +91,24 @@ export interface PriceListDTO {
   versionsCount?: number
   activeVersionId?: string | null
   activeVersionNumber?: number | null
+  currencyId?: string | null
+  currencyCode?: string | null
+  activeAssignmentsCount?: number
+}
+
+export interface PriceListDisableImpactDTO {
+  priceListId: string
+  code: string
+  name: string
+  status: PriceListStatus
+  isCompanyDefault: boolean
+  activeChannelAssignmentsCount: number
+  activeOtherAssignmentsCount: number
+  posTerminalDefaultsCount: number
+  customerGroupDefaultsCount: number
+  totalActiveReferences: number
+  canDisable: boolean
+  blockReason: string | null
 }
 
 export interface PriceListVersionDTO {
@@ -197,6 +215,7 @@ export interface PriceListAssignmentDTO {
   priceListId: string
   priceListCode?: string
   priceListName?: string
+  priceListStatus?: PriceListStatus
   scopeType: ScopeType
   targetId?: string | null
   targetName?: string | null

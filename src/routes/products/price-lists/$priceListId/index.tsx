@@ -6,13 +6,16 @@
 
 import React, { useEffect, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { useQueryClient } from '@tanstack/react-query'
 import {
+  Archive,
   ArrowLeft,
   BadgePercent,
   Layers,
   FileSpreadsheet,
   History,
-  ShieldAlert,
+  Power,
+  PowerOff,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -22,9 +25,19 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { useToast } from '@/hooks/use-toast'
+import {
+  PriceListToggleStatusModal,
+  type PriceListLifecycleAction,
+} from '@/modules/pricing/components/PriceListToggleStatusModal'
 import { VersionManagerDrawer } from '@/modules/pricing/components/VersionManagerDrawer'
 import { ScreenGuard, PermissionGate } from '@/modules/rbac/components/PermissionGate'
-import { getPriceListByIdServerFn } from '@/modules/pricing/api/price-lists.api'
+import {
+  activatePriceListServerFn,
+  archivePriceListServerFn,
+  deactivatePriceListServerFn,
+  getPriceListByIdServerFn,
+} from '@/modules/pricing/api/price-lists.api'
 import {
   listVersionsByPriceListServerFn,
   createDraftVersionServerFn,
@@ -56,12 +69,17 @@ function PriceListDetailsRouteComponent() {
 
 function PriceListDetailsContent() {
   const { priceListId } = Route.useParams()
+  const queryClient = useQueryClient()
+  const { toast } = useToast()
   const [priceList, setPriceList] = useState<PriceListDTO | null>(null)
   const [versions, setVersions] = useState<PriceListVersionDTO[]>([])
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null)
   const [history, setHistory] = useState<PriceListVersionHistoryDTO[]>([])
   const [activeTab, setActiveTab] = useState<'VERSIONS' | 'HISTORY'>('VERSIONS')
   const [isLoading, setIsLoading] = useState(true)
+  const [lifecycleAction, setLifecycleAction] = useState<PriceListLifecycleAction | null>(null)
+  const [isLifecyclePending, setIsLifecyclePending] = useState(false)
+  const [lifecycleError, setLifecycleError] = useState<string | null>(null)
 
   const loadData = async () => {
     setIsLoading(true)
@@ -147,6 +165,47 @@ function PriceListDetailsContent() {
     await loadData()
   }
 
+  const handleConfirmLifecycleAction = async () => {
+    if (!priceList || !lifecycleAction) return
+    setLifecycleError(null)
+    setIsLifecyclePending(true)
+    try {
+      if (lifecycleAction === 'enable') {
+        await activatePriceListServerFn({ data: { id: priceList.id } })
+        toast({
+          title: 'Price list enabled',
+          description: `${priceList.name} (${priceList.code}) is now ACTIVE.`,
+        })
+      } else if (lifecycleAction === 'disable') {
+        await deactivatePriceListServerFn({ data: { id: priceList.id } })
+        toast({
+          title: 'Price list disabled',
+          description: `${priceList.name} (${priceList.code}) is now INACTIVE.`,
+        })
+      } else {
+        await archivePriceListServerFn({ data: { id: priceList.id } })
+        toast({
+          title: 'Price list archived',
+          description: `${priceList.name} (${priceList.code}) has been archived.`,
+        })
+      }
+      queryClient.invalidateQueries({ queryKey: ['pricing'] })
+      queryClient.invalidateQueries({ queryKey: ['sales-channels'] })
+      setLifecycleAction(null)
+      await loadData()
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Operation failed'
+      setLifecycleError(msg)
+      toast({
+        title: 'Status update failed',
+        description: msg,
+        variant: 'destructive',
+      })
+    } finally {
+      setIsLifecyclePending(false)
+    }
+  }
+
   if (isLoading || !priceList) {
     return (
       <div className="p-8 text-center text-muted-foreground">
@@ -182,8 +241,24 @@ function PriceListDetailsContent() {
                 <Badge variant="secondary" className="text-xs">
                   {priceList.type}
                 </Badge>
-                {priceList.status === 'ACTIVE' && (
+                {priceList.status === 'ACTIVE' ? (
                   <Badge className="bg-emerald-600 text-white text-xs">Active</Badge>
+                ) : priceList.status === 'ARCHIVED' ? (
+                  <Badge variant="secondary" className="text-xs">
+                    Archived
+                  </Badge>
+                ) : (
+                  <Badge
+                    variant="outline"
+                    className="text-xs border-amber-400/70 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300"
+                  >
+                    Disabled (Inactive)
+                  </Badge>
+                )}
+                {priceList.currencyCode && (
+                  <Badge variant="outline" className="font-mono text-xs">
+                    {priceList.currencyCode}
+                  </Badge>
                 )}
               </div>
               {priceList.description && (
@@ -191,19 +266,68 @@ function PriceListDetailsContent() {
               )}
             </div>
 
-            <PermissionGate permission="products.price_list.items.view">
-              <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {priceList.status === 'ACTIVE' ? (
+                <PermissionGate permission="products.price_list.deactivate">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-1.5 text-amber-700 dark:text-amber-300 border-amber-300/70 dark:border-amber-800 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+                    onClick={() => {
+                      setLifecycleError(null)
+                      setLifecycleAction('disable')
+                    }}
+                  >
+                    <PowerOff className="h-4 w-4" />
+                    Disable
+                  </Button>
+                </PermissionGate>
+              ) : (
+                <PermissionGate permission="products.price_list.activate">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-1.5 text-emerald-700 dark:text-emerald-300 border-emerald-300/70 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                    onClick={() => {
+                      setLifecycleError(null)
+                      setLifecycleAction('enable')
+                    }}
+                  >
+                    <Power className="h-4 w-4" />
+                    Enable
+                  </Button>
+                </PermissionGate>
+              )}
+
+              {priceList.status !== 'ARCHIVED' && (
+                <PermissionGate permission="products.price_list.archive">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-1.5 text-rose-600 dark:text-rose-400"
+                    onClick={() => {
+                      setLifecycleError(null)
+                      setLifecycleAction('archive')
+                    }}
+                  >
+                    <Archive className="h-4 w-4" />
+                    Archive
+                  </Button>
+                </PermissionGate>
+              )}
+
+              <PermissionGate permission="products.price_list.items.view">
                 <Link
                   to="/products/price-lists/$priceListId/items"
                   params={{ priceListId: priceList.id }}
                 >
                   <Button className="gap-1.5">
                     <FileSpreadsheet className="h-4 w-4" />
-                    Manage Items & Tiers
+                    Manage Items &amp; Tiers
                   </Button>
                 </Link>
-              </div>
-            </PermissionGate>
+              </PermissionGate>
+            </div>
           </div>
         </CardHeader>
         <CardContent className="px-6 pb-4">
@@ -291,6 +415,16 @@ function PriceListDetailsContent() {
           </CardContent>
         </Card>
       )}
+
+      <PriceListToggleStatusModal
+        open={Boolean(lifecycleAction)}
+        priceList={priceList}
+        action={lifecycleAction}
+        isPending={isLifecyclePending}
+        errorMessage={lifecycleError}
+        onClose={() => setLifecycleAction(null)}
+        onConfirm={handleConfirmLifecycleAction}
+      />
     </div>
   )
 }

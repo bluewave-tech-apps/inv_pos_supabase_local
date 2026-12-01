@@ -1,21 +1,41 @@
-import React from 'react'
+import React, { useEffect, useMemo } from 'react'
+import { Link } from '@tanstack/react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { motion } from 'framer-motion'
-import { ArrowLeft, ArrowRight, Check, Store } from 'lucide-react'
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  BadgePercent,
+  Check,
+  CheckCircle2,
+  Info,
+  Store,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
 import {
   CreateSalesChannelContractSchema,
   UpdateSalesChannelContractSchema,
 } from '../../schemas/sales-channels-core.schema'
 import { useSalesChannelsStore } from '../../stores/sales-channels.store'
 import type {
+  CompanyActivePriceListDto,
   SalesChannelDetailDto,
   SalesChannelTypeDto,
 } from '../../types/sales-channels.types'
@@ -34,24 +54,32 @@ interface SalesChannelFormWizardProps {
   initialChannel?: SalesChannelDetailDto | null
   channelTypes: SalesChannelTypeDto[]
   currencies: CurrencyOption[]
+  activePriceLists?: CompanyActivePriceListDto[]
   isSubmitting: boolean
   errorMessage?: string | null
   onSubmit: (values: Record<string, unknown>) => Promise<void>
   onCancel: () => void
 }
 
+const SKIP_PRICE_LIST_VALUE = '__NONE__'
+
 export function SalesChannelFormWizard({
   mode,
   initialChannel,
   channelTypes,
   currencies,
+  activePriceLists = [],
   isSubmitting,
   errorMessage,
   onSubmit,
   onCancel,
 }: SalesChannelFormWizardProps) {
   const { t } = useTranslation('sales-channels')
+  const { hasPermission } = useAuthorization()
   const { wizardStep, setWizardStep } = useSalesChannelsStore()
+
+  const canAssignPriceList = hasPermission('sales_channels.pricing.assign')
+  const canViewPriceLists = hasPermission('products.price_list.view')
 
   const baseCurrencyId =
     currencies.find((c) => c.isBase)?.id ?? currencies[0]?.id ?? 1
@@ -81,44 +109,139 @@ export function SalesChannelFormWizard({
             status: 'DRAFT' as 'DRAFT' | 'ACTIVE',
             isInternal: channelTypes[0]?.defaultIsInternal ?? false,
             defaultCurrencyId: baseCurrencyId,
+            defaultPriceListId: null as string | null,
           },
   })
 
+  useEffect(() => {
+    setWizardStep(0)
+    return () => setWizardStep(0)
+  }, [setWizardStep])
+
   const values = form.watch()
-  const steps = ['Identity', 'Classification & Currency', 'Review & Save']
+  const steps =
+    mode === 'create'
+      ? [
+          t('wizard.stepIdentity', { defaultValue: 'Identity' }),
+          t('wizard.stepClassification', { defaultValue: 'Classification & Currency' }),
+          t('wizard.stepPricing', { defaultValue: 'Default Pricing' }),
+          t('wizard.stepReview', { defaultValue: 'Review & Save' }),
+        ]
+      : [
+          t('wizard.stepIdentity', { defaultValue: 'Identity' }),
+          t('wizard.stepClassification', { defaultValue: 'Classification & Currency' }),
+          t('wizard.stepReview', { defaultValue: 'Review & Save' }),
+        ]
+
+  const currentStep = Math.min(wizardStep, steps.length - 1)
+  const reviewStepIndex = steps.length - 1
+
+  const selectedCurrency = useMemo(
+    () => currencies.find((c) => c.id === Number(values.defaultCurrencyId)) ?? null,
+    [currencies, values.defaultCurrencyId]
+  )
+
+  const selectedPriceList = useMemo(
+    () =>
+      values.defaultPriceListId
+        ? activePriceLists.find((pl) => pl.id === String(values.defaultPriceListId)) ?? null
+        : null,
+    [activePriceLists, values.defaultPriceListId]
+  )
+
+  const matchingActivePriceListsCount = useMemo(
+    () =>
+      activePriceLists.filter(
+        (pl) => pl.currencyId !== null && pl.currencyId === Number(values.defaultCurrencyId)
+      ).length,
+    [activePriceLists, values.defaultCurrencyId]
+  )
 
   const handleChannelTypeSelect = (code: string) => {
-    form.setValue('channelTypeCode', code)
+    form.setValue('channelTypeCode', code, { shouldValidate: true })
     const ct = channelTypes.find((c) => c.code === code)
     if (ct) {
       form.setValue('isInternal', ct.defaultIsInternal)
     }
   }
 
+  const handleCurrencyChange = (currencyIdStr: string) => {
+    const nextCurrencyId = Number(currencyIdStr)
+    form.setValue('defaultCurrencyId', nextCurrencyId, { shouldValidate: true })
+
+    if (mode === 'create' && values.defaultPriceListId) {
+      const currentPl = activePriceLists.find(
+        (pl) => pl.id === String(values.defaultPriceListId)
+      )
+      if (currentPl && currentPl.currencyId !== nextCurrencyId) {
+        form.setValue('defaultPriceListId', null)
+      }
+    }
+  }
+
+  const handleNextStep = async () => {
+    if (currentStep === 0) {
+      const fields =
+        mode === 'create'
+          ? (['code', 'name', 'nameAr', 'description'] as const)
+          : (['name', 'nameAr', 'description'] as const)
+      const valid = await form.trigger(fields as never)
+      if (!valid) return
+    } else if (currentStep === 1) {
+      const fields =
+        mode === 'create'
+          ? (['channelTypeCode', 'defaultCurrencyId', 'status'] as const)
+          : (['defaultCurrencyId'] as const)
+      const valid = await form.trigger(fields as never)
+      if (!valid) return
+    }
+    setWizardStep(Math.min(currentStep + 1, steps.length - 1))
+  }
+
   return (
-    <Card className="max-w-3xl mx-auto">
-      <CardHeader className="border-b border-slate-200 dark:border-[#1e2638]">
-        <div className="flex items-center justify-between">
+    <Card className="max-w-3xl mx-auto shadow-sm">
+      <CardHeader className="border-b border-slate-200 dark:border-[#1e2638] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <CardTitle className="text-lg flex items-center gap-2">
             <Store className="h-5 w-5 text-amber-500" />
             {mode === 'create'
               ? t('wizard.createTitle', { defaultValue: 'Register Sales Channel' })
               : t('wizard.editTitle', { defaultValue: 'Edit Sales Channel' })}
           </CardTitle>
-          <div className="flex items-center gap-1.5 text-xs">
-            {steps.map((label, idx) => (
-              <span
+          <span className="text-xs text-muted-foreground">
+            Step {currentStep + 1} of {steps.length}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          {steps.map((label, idx) => {
+            const isCurrent = idx === currentStep
+            const isCompleted = idx < currentStep
+            return (
+              <button
                 key={label}
-                className={`px-2 py-0.5 rounded-full border ${
-                  idx === wizardStep
-                    ? 'border-amber-500 bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 font-medium'
-                    : 'border-slate-200 dark:border-[#222d42] text-muted-foreground'
+                type="button"
+                disabled={idx > currentStep}
+                onClick={() => idx <= currentStep && setWizardStep(idx)}
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-left transition-colors ${
+                  isCurrent
+                    ? 'border-amber-500 bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 font-medium'
+                    : isCompleted
+                      ? 'border-emerald-300/70 bg-emerald-50/60 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/30 dark:text-emerald-300 cursor-pointer hover:bg-emerald-100/60'
+                      : 'border-slate-200 dark:border-[#222d42] text-muted-foreground opacity-70 cursor-not-allowed'
                 }`}
               >
-                {idx + 1}. {label}
-              </span>
-            ))}
-          </div>
+                <span className="shrink-0">
+                  {isCompleted ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  ) : (
+                    <span className="font-mono">{idx + 1}.</span>
+                  )}
+                </span>
+                <span className="truncate">{label}</span>
+              </button>
+            )
+          })}
         </div>
       </CardHeader>
 
@@ -130,12 +253,13 @@ export function SalesChannelFormWizard({
           className="space-y-6"
         >
           {errorMessage && (
-            <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-              {errorMessage}
+            <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive flex items-start gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{errorMessage}</span>
             </div>
           )}
 
-          {wizardStep === 0 && (
+          {currentStep === 0 && (
             <motion.div
               initial={{ opacity: 0, x: -6 }}
               animate={{ opacity: 1, x: 0 }}
@@ -147,6 +271,7 @@ export function SalesChannelFormWizard({
                   <Input
                     id="channel-code"
                     placeholder="ECOM_EG_MAIN"
+                    className="font-mono"
                     {...form.register('code', {
                       setValueAs: (v: string) => (v ? v.toUpperCase().trim() : v),
                     })}
@@ -197,7 +322,7 @@ export function SalesChannelFormWizard({
             </motion.div>
           )}
 
-          {wizardStep === 1 && (
+          {currentStep === 1 && (
             <motion.div
               initial={{ opacity: 0, x: -6 }}
               animate={{ opacity: 1, x: 0 }}
@@ -206,44 +331,50 @@ export function SalesChannelFormWizard({
               {mode === 'create' && (
                 <div className="space-y-1.5">
                   <Label htmlFor="channel-type">Channel Type</Label>
-                  <select
-                    id="channel-type"
+                  <Select
                     value={String(values.channelTypeCode ?? '')}
-                    onChange={(e) => handleChannelTypeSelect(e.target.value)}
-                    className="h-9 w-full rounded-md border border-slate-300 dark:border-[#222d42] bg-white dark:bg-[#0b0e14] px-3 text-sm"
+                    onValueChange={handleChannelTypeSelect}
                   >
-                    {channelTypes.map((ct) => (
-                      <option key={ct.id} value={ct.code}>
-                        {ct.name} ({ct.code}){ct.isSystem ? '' : ' • Custom'}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger id="channel-type">
+                      <SelectValue placeholder="Select channel type..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {channelTypes.map((ct) => (
+                        <SelectItem key={ct.id} value={ct.code}>
+                          {ct.name} ({ct.code}){ct.isSystem ? '' : ' • Custom'}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               )}
 
               <div className="space-y-1.5">
                 <Label htmlFor="channel-currency">Default Settlement Currency</Label>
-                <select
-                  id="channel-currency"
+                <Select
                   value={String(values.defaultCurrencyId ?? baseCurrencyId)}
-                  onChange={(e) =>
-                    form.setValue('defaultCurrencyId', Number(e.target.value))
-                  }
-                  className="h-9 w-full rounded-md border border-slate-300 dark:border-[#222d42] bg-white dark:bg-[#0b0e14] px-3 text-sm"
+                  onValueChange={handleCurrencyChange}
                 >
-                  {currencies.map((cur) => (
-                    <option key={cur.id} value={cur.id}>
-                      {cur.code} — {cur.name}{cur.symbol ? ` (${cur.symbol})` : ''}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="channel-currency">
+                    <SelectValue placeholder="Select settlement currency..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {currencies.map((cur) => (
+                      <SelectItem key={cur.id} value={String(cur.id)}>
+                        {cur.code} — {cur.name}
+                        {cur.symbol ? ` (${cur.symbol})` : ''}
+                        {cur.isBase ? ' • Base' : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-[#1e2638] p-3">
                 <div>
                   <div className="text-sm font-medium">Internal Enterprise Channel</div>
                   <div className="text-xs text-muted-foreground">
-                    Enable for POS/B2B/Direct Sales channels; disable for public storefronts & marketplaces.
+                    Enable for POS/B2B/Direct Sales channels; disable for public storefronts &amp; marketplaces.
                   </div>
                 </div>
                 <Switch
@@ -255,29 +386,188 @@ export function SalesChannelFormWizard({
               {mode === 'create' && (
                 <div className="space-y-1.5">
                   <Label htmlFor="initial-status">Initial Lifecycle Status</Label>
-                  <select
-                    id="initial-status"
+                  <Select
                     value={String(values.status ?? 'DRAFT')}
-                    onChange={(e) =>
-                      form.setValue('status', e.target.value as 'DRAFT' | 'ACTIVE')
+                    onValueChange={(val) =>
+                      form.setValue('status', val as 'DRAFT' | 'ACTIVE')
                     }
-                    className="h-9 w-full rounded-md border border-slate-300 dark:border-[#222d42] bg-white dark:bg-[#0b0e14] px-3 text-sm"
                   >
-                    <option value="DRAFT">DRAFT (Configure before activation)</option>
-                    <option value="ACTIVE">
-                      ACTIVE (Immediate or pending ApprovalPolicy review)
-                    </option>
-                  </select>
+                    <SelectTrigger id="initial-status">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="DRAFT">
+                        DRAFT (Configure listings &amp; pricing before activation)
+                      </SelectItem>
+                      <SelectItem value="ACTIVE">
+                        ACTIVE (Immediate or pending ApprovalPolicy review)
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               )}
             </motion.div>
           )}
 
-          {wizardStep === 2 && (
+          {mode === 'create' && currentStep === 2 && (
             <motion.div
               initial={{ opacity: 0, x: -6 }}
               animate={{ opacity: 1, x: 0 }}
-              className="rounded-lg border border-slate-200 dark:border-[#1e2638] p-4 space-y-2 text-sm"
+              className="space-y-4"
+            >
+              <div className="rounded-lg border border-slate-200 dark:border-[#1e2638] bg-muted/30 p-3.5 text-xs flex items-start gap-2.5">
+                <BadgePercent className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <div className="font-medium text-foreground">
+                    {t('wizard.defaultPriceListTitle', {
+                      defaultValue: 'Default Channel Price List (Optional)',
+                    })}
+                  </div>
+                  <p className="text-muted-foreground leading-relaxed">
+                    {t('wizard.activeOnlyHint', {
+                      defaultValue:
+                        'Only ACTIVE, non-archived master price lists are shown here. Lists must match the selected settlement currency',
+                    })}{' '}
+                    ({selectedCurrency?.code ?? '—'}).{' '}
+                    {t('wizard.configureLaterHint', {
+                      defaultValue:
+                        'You can skip this step or attach additional priority-ordered price lists later in the channel Pricing tab.',
+                    })}
+                  </p>
+                </div>
+              </div>
+
+              {!canAssignPriceList ? (
+                <div className="rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 p-3 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
+                  <Info className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>
+                    You do not have <code className="font-mono">sales_channels.pricing.assign</code>{' '}
+                    permission. Continue to Review &amp; Save and ask a Pricing Manager to assign a price list after creation.
+                  </span>
+                </div>
+              ) : activePriceLists.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-slate-300 dark:border-[#222d42] p-5 text-center space-y-2 text-xs">
+                  <p className="text-muted-foreground">
+                    {t('wizard.noActivePriceLists', {
+                      defaultValue:
+                        'No active master price lists are currently available for assignment.',
+                    })}
+                  </p>
+                  {canViewPriceLists && (
+                    <Link
+                      to="/products/price-lists"
+                      className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 hover:underline font-medium"
+                    >
+                      Open Price Lists Governance →
+                    </Link>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="channel-default-price-list">
+                        Select Active Price List
+                      </Label>
+                      <span className="text-[11px] text-muted-foreground">
+                        {matchingActivePriceListsCount} currency-compatible of{' '}
+                        {activePriceLists.length} active
+                      </span>
+                    </div>
+
+                    <Select
+                      value={
+                        values.defaultPriceListId
+                          ? String(values.defaultPriceListId)
+                          : SKIP_PRICE_LIST_VALUE
+                      }
+                      onValueChange={(val) =>
+                        form.setValue(
+                          'defaultPriceListId',
+                          val === SKIP_PRICE_LIST_VALUE ? null : val
+                        )
+                      }
+                    >
+                      <SelectTrigger id="channel-default-price-list">
+                        <SelectValue placeholder="Choose an active price list or skip..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={SKIP_PRICE_LIST_VALUE}>
+                          Skip for now — configure later in Pricing tab
+                        </SelectItem>
+                        {activePriceLists.map((pl) => {
+                          const currencyMatches =
+                            pl.currencyId !== null &&
+                            pl.currencyId === Number(values.defaultCurrencyId)
+                          return (
+                            <SelectItem
+                              key={pl.id}
+                              value={pl.id}
+                              disabled={!currencyMatches}
+                            >
+                              {pl.code} — {pl.name} ({pl.currencyCode ?? 'N/A'})
+                              {!currencyMatches ? ' • Currency Mismatch' : ''}
+                              {currencyMatches && !pl.hasPublishedVersion
+                                ? ' • Draft Only'
+                                : ''}
+                            </SelectItem>
+                          )
+                        })}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {selectedPriceList && (
+                    <div className="rounded-lg border border-slate-200 dark:border-[#1e2638] p-3.5 space-y-2 text-xs bg-card">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="font-semibold text-foreground flex items-center gap-2">
+                          <span>{selectedPriceList.name}</span>
+                          <Badge variant="outline" className="font-mono text-[10px]">
+                            {selectedPriceList.code}
+                          </Badge>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Badge variant="secondary" className="text-[10px]">
+                            {selectedPriceList.type}
+                          </Badge>
+                          <Badge className="bg-emerald-600 text-white text-[10px]">
+                            ACTIVE
+                          </Badge>
+                          {selectedPriceList.hasPublishedVersion ? (
+                            <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-700 dark:text-emerald-300">
+                              Published v{selectedPriceList.publishedVersionNumber}
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="text-[10px] border-amber-500/50 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300">
+                              Draft Only
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+
+                      {!selectedPriceList.hasPublishedVersion && (
+                        <div className="rounded-md border border-amber-300/70 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/40 px-2.5 py-2 text-[11px] text-amber-800 dark:text-amber-200 flex items-start gap-2">
+                          <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                          <span>
+                            {t('wizard.draftPriceListWarning', {
+                              defaultValue:
+                                'No published version exists yet on this price list. It will be attached as default (Priority 100), and you should publish a version before taking live orders.',
+                            })}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </motion.div>
+          )}
+
+          {currentStep === reviewStepIndex && (
+            <motion.div
+              initial={{ opacity: 0, x: -6 }}
+              animate={{ opacity: 1, x: 0 }}
+              className="rounded-lg border border-slate-200 dark:border-[#1e2638] p-4 space-y-2.5 text-sm"
             >
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Code:</span>
@@ -289,6 +579,12 @@ export function SalesChannelFormWizard({
                 <span className="text-muted-foreground">Name:</span>
                 <span>{String(values.name ?? '')}</span>
               </div>
+              {values.nameAr && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Name (AR):</span>
+                  <span dir="rtl">{String(values.nameAr)}</span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Channel Type:</span>
                 <span>
@@ -299,16 +595,37 @@ export function SalesChannelFormWizard({
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Default Currency:</span>
-                <span>
-                  {currencies.find(
-                    (c) => c.id === Number(values.defaultCurrencyId)
-                  )?.code ?? String(values.defaultCurrencyId)}
+                <span className="font-mono">
+                  {selectedCurrency?.code ?? String(values.defaultCurrencyId)}
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Ownership:</span>
                 <span>{values.isInternal ? 'Internal' : 'External'}</span>
               </div>
+              {mode === 'create' && (
+                <>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Initial Status:</span>
+                    <Badge variant="outline">{String(values.status ?? 'DRAFT')}</Badge>
+                  </div>
+                  <div className="flex justify-between items-center pt-1 border-t border-slate-200 dark:border-[#1e2638]">
+                    <span className="text-muted-foreground">Default Price List:</span>
+                    {selectedPriceList ? (
+                      <span className="font-medium text-xs flex items-center gap-1.5">
+                        <span className="font-mono text-amber-600 dark:text-amber-400">
+                          {selectedPriceList.code}
+                        </span>
+                        <span>— {selectedPriceList.name}</span>
+                      </span>
+                    ) : (
+                      <span className="text-xs text-muted-foreground italic">
+                        None (configure later in Pricing tab)
+                      </span>
+                    )}
+                  </div>
+                </>
+              )}
             </motion.div>
           )}
 
@@ -317,18 +634,15 @@ export function SalesChannelFormWizard({
               type="button"
               variant="outline"
               onClick={() =>
-                wizardStep > 0 ? setWizardStep(wizardStep - 1) : onCancel()
+                currentStep > 0 ? setWizardStep(currentStep - 1) : onCancel()
               }
             >
               <ArrowLeft className="h-4 w-4 mr-1.5" />
-              {wizardStep > 0 ? 'Previous' : 'Cancel'}
+              {currentStep > 0 ? 'Previous' : 'Cancel'}
             </Button>
 
-            {wizardStep < steps.length - 1 ? (
-              <Button
-                type="button"
-                onClick={() => setWizardStep(wizardStep + 1)}
-              >
+            {currentStep < steps.length - 1 ? (
+              <Button type="button" onClick={handleNextStep}>
                 Next
                 <ArrowRight className="h-4 w-4 ml-1.5" />
               </Button>

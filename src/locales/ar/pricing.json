@@ -58,7 +58,17 @@
   "status": {
     "DRAFT": "مسودة",
     "ACTIVE": "نشط",
+    "INACTIVE": "معطل",
+    "ARCHIVED": "مؤرشف",
     "EXPIRED": "منتهي الصلاحية",
     "SUSPENDED": "معلق"
+  },
+  "lifecycle": {
+    "enable": "تفعيل",
+    "disable": "تعطيل",
+    "archive": "أرشفة",
+    "confirmDisableTitle": "تعطيل قائمة الأسعار",
+    "confirmEnableTitle": "تفعيل قائمة الأسعار",
+    "companyDefaultBlocked": "لا يمكن تعطيل قائمة الأسعار الافتراضية للشركة قبل تغييرها من إعدادات التسعير."
   }
 }

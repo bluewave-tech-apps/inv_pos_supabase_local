@@ -166,6 +166,19 @@
     "historicalDeleteBlocked": "Channel is linked to orders, invoices, payments, returns, POS terminals, or logs and cannot be deleted.",
     "inactiveProductPublishBlocked": "Only ACTIVE catalog products and variants can be published to a sales channel."
   },
+  "wizard": {
+    "createTitle": "Register Sales Channel",
+    "editTitle": "Edit Sales Channel",
+    "stepIdentity": "Identity",
+    "stepClassification": "Classification & Currency",
+    "stepPricing": "Default Pricing",
+    "stepReview": "Review & Save",
+    "defaultPriceListTitle": "Default Channel Price List (Optional)",
+    "activeOnlyHint": "Only ACTIVE, non-archived master price lists are shown here. Lists must match the selected settlement currency",
+    "configureLaterHint": "You can skip this step or attach additional priority-ordered price lists later in the channel Pricing tab.",
+    "noActivePriceLists": "No active master price lists are currently available for assignment.",
+    "draftPriceListWarning": "No published version exists yet on this price list. It will be attached as default (Priority 100), and you should publish a version before taking live orders."
+  },
   "emptyStates": {
     "noChannels": "No sales channels configured yet. Create your first channel to start orchestrating omnichannel sales.",
     "noListings": "No products or variants are listed on this channel yet.",

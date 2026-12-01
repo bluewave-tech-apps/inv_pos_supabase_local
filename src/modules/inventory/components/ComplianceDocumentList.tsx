@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react'
+import { toast } from 'sonner'
 import {
   FileText,
   Plus,
@@ -12,12 +13,32 @@ import {
   AlertTriangle,
   FileCheck,
   ShieldAlert,
+  Loader2,
 } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { DatePicker } from '@/components/ui/date-picker'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   Card,
   CardContent,
@@ -25,6 +46,14 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import {
   useItemDocumentsQuery,
   useAttachDocumentMutation,
@@ -62,9 +91,13 @@ export function ComplianceDocumentList({
   const [fileName, setFileName] = useState('')
   const [filePath, setFilePath] = useState('')
   const [fileSizeBytes, setFileSizeBytes] = useState<string>('')
-  const [mimeType, setMimeType] = useState('application/pdf')
+  const [mimeType] = useState('application/pdf')
   const [expirationDate, setExpirationDate] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
+
+  // Delete AlertDialog state (replaces prompt())
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null)
+  const [deleteReason, setDeleteReason] = useState('')
 
   const handleAttach = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -88,6 +121,7 @@ export function ComplianceDocumentList({
         expirationDate: expirationDate || null,
       })
 
+      toast.success(`Attached compliance document "${title.trim()}".`)
       setShowAttachForm(false)
       setTitle('')
       setFileName('')
@@ -104,32 +138,33 @@ export function ComplianceDocumentList({
       const res = await downloadMutation.mutateAsync({ documentId })
       window.open(res.downloadUrl, '_blank')
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to generate download URL')
+      toast.error(err instanceof Error ? err.message : 'Failed to generate download URL')
     }
   }
 
-  const handleDelete = async (documentId: string, docTitle: string) => {
-    const reason = prompt(`Reason for removing document '${docTitle}':`)
-    if (reason === null) return
-
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return
     try {
       await deleteMutation.mutateAsync({
-        documentId,
-        changeReason: reason || undefined,
+        documentId: deleteTarget.id,
+        changeReason: deleteReason.trim() || undefined,
       })
+      toast.success(`Removed document "${deleteTarget.title}".`)
+      setDeleteTarget(null)
+      setDeleteReason('')
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to delete document')
+      toast.error(err instanceof Error ? err.message : 'Failed to delete document')
     }
   }
 
   const getCategoryBadge = (cat: DocumentCategory) => {
     switch (cat) {
       case 'MSDS':
-        return <Badge className="bg-amber-600 text-white">MSDS / Hazmat</Badge>
+        return <Badge variant="warning">MSDS / Hazmat</Badge>
       case 'COMPLIANCE_CERTIFICATE':
-        return <Badge className="bg-emerald-600 text-white">Certificate</Badge>
+        return <Badge variant="success">Certificate</Badge>
       case 'QUALITY_REPORT':
-        return <Badge className="bg-blue-600 text-white">Quality / QA</Badge>
+        return <Badge variant="info">Quality / QA</Badge>
       case 'USER_MANUAL':
         return <Badge className="bg-purple-600 text-white">User Manual</Badge>
       default:
@@ -139,79 +174,95 @@ export function ComplianceDocumentList({
 
   return (
     <div className="space-y-6">
-      {/* Attach Document Dialog/Card */}
+      {/* Attach Document Card */}
       {canManageDocuments && (
         <Card>
           <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <CardTitle className="text-base flex items-center gap-2">
                   <FileCheck className="h-4 w-4 text-primary" />
                   Compliance &amp; Regulatory Document Attachments
                 </CardTitle>
                 <CardDescription>
-                  Attach MSDS sheets, ISO certificates, and lab quality test reports to this inventory item.
+                  Attach MSDS sheets, ISO certificates, and lab quality test reports to this
+                  inventory item.
                 </CardDescription>
               </div>
               <Button
                 size="sm"
                 variant={showAttachForm ? 'outline' : 'default'}
                 onClick={() => setShowAttachForm(!showAttachForm)}
+                className="w-full sm:w-auto"
               >
-                {showAttachForm ? 'Cancel' : <><Plus className="h-4 w-4 mr-1" /> Attach Document</>}
+                {showAttachForm ? (
+                  'Cancel'
+                ) : (
+                  <>
+                    <Plus className="h-4 w-4 mr-1" /> Attach Document
+                  </>
+                )}
               </Button>
             </div>
           </CardHeader>
           {showAttachForm && (
             <CardContent>
-              <form onSubmit={handleAttach} className="space-y-4 border-t pt-4">
+              <form onSubmit={handleAttach} className="space-y-4 border-t border-border pt-4">
                 {formError && (
-                  <div className="rounded-md bg-destructive/10 border border-destructive/30 px-3 py-2 text-sm text-destructive flex items-center gap-2">
-                    <AlertTriangle className="h-4 w-4 shrink-0" />
-                    <span>{formError}</span>
-                  </div>
+                  <Alert variant="destructive">
+                    <AlertTriangle className="h-4 w-4" />
+                    <AlertDescription>{formError}</AlertDescription>
+                  </Alert>
                 )}
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="space-y-1.5">
-                    <Label>Document Category *</Label>
-                    <select
-                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+                    <Label className="text-xs font-medium">Document Category *</Label>
+                    <Select
                       value={category}
-                      onChange={(e) => setCategory(e.target.value as DocumentCategory)}
+                      onValueChange={(val) => setCategory(val as DocumentCategory)}
                     >
-                      <option value="MSDS">MSDS (Material Safety Data Sheet)</option>
-                      <option value="COMPLIANCE_CERTIFICATE">Compliance Certificate</option>
-                      <option value="QUALITY_REPORT">Quality / COA Report</option>
-                      <option value="USER_MANUAL">User Manual / Technical Spec</option>
-                      <option value="OTHER">Other Compliance Document</option>
-                    </select>
+                      <SelectTrigger className="h-9 text-xs">
+                        <SelectValue placeholder="Select category" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="MSDS">MSDS (Material Safety Data Sheet)</SelectItem>
+                        <SelectItem value="COMPLIANCE_CERTIFICATE">
+                          Compliance Certificate
+                        </SelectItem>
+                        <SelectItem value="QUALITY_REPORT">Quality / COA Report</SelectItem>
+                        <SelectItem value="USER_MANUAL">User Manual / Technical Spec</SelectItem>
+                        <SelectItem value="OTHER">Other Compliance Document</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
 
                   <div className="space-y-1.5 md:col-span-2">
-                    <Label>Document Title *</Label>
+                    <Label className="text-xs font-medium">Document Title *</Label>
                     <Input
                       required
                       placeholder="e.g. 2026 OSHA Hazmat Safety Datasheet"
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
+                      className="h-9 text-xs"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="space-y-1.5">
-                    <Label>Original File Name *</Label>
+                    <Label className="text-xs font-medium">Original File Name *</Label>
                     <Input
                       required
                       placeholder="e.g. msds-rev4.pdf"
                       value={fileName}
                       onChange={(e) => setFileName(e.target.value)}
+                      className="h-9 text-xs"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label>File Size (Bytes) *</Label>
+                    <Label className="text-xs font-medium">File Size (Bytes) *</Label>
                     <Input
                       required
                       type="number"
@@ -219,11 +270,12 @@ export function ComplianceDocumentList({
                       placeholder="e.g. 250000"
                       value={fileSizeBytes}
                       onChange={(e) => setFileSizeBytes(e.target.value)}
+                      className="h-9 text-xs font-mono"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label>Expiration Date (Optional)</Label>
+                    <Label className="text-xs font-medium">Expiration Date (Optional)</Label>
                     <DatePicker
                       value={expirationDate}
                       onChange={setExpirationDate}
@@ -234,16 +286,24 @@ export function ComplianceDocumentList({
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label>Storage Key / Path (Optional)</Label>
+                  <Label className="text-xs font-medium">Storage Key / Path (Optional)</Label>
                   <Input
                     placeholder="Leave empty for auto-generated UUID path in 'inventory-documents' bucket"
                     value={filePath}
                     onChange={(e) => setFilePath(e.target.value)}
+                    className="h-9 text-xs"
                   />
                 </div>
 
                 <div className="flex justify-end">
-                  <Button type="submit" disabled={attachMutation.isPending}>
+                  <Button
+                    type="submit"
+                    disabled={attachMutation.isPending}
+                    className="w-full sm:w-auto"
+                  >
+                    {attachMutation.isPending && (
+                      <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                    )}
                     {attachMutation.isPending ? 'Saving...' : 'Attach Compliance Document'}
                   </Button>
                 </div>
@@ -261,92 +321,141 @@ export function ComplianceDocumentList({
             Attached Compliance Documents
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-0">
           {isLoading ? (
-            <div className="py-6 text-sm text-muted-foreground">Loading documents...</div>
+            <div className="p-6 text-xs text-muted-foreground">Loading documents...</div>
           ) : documents.length === 0 ? (
-            <div className="py-8 text-center text-sm text-muted-foreground border rounded-md">
+            <div className="p-8 text-center text-xs text-muted-foreground">
               No compliance documents attached to this inventory item.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b text-left text-muted-foreground">
-                    <th className="py-2 pr-4">Category</th>
-                    <th className="py-2 pr-4">Document Title</th>
-                    <th className="py-2 pr-4">File Name / Size</th>
-                    <th className="py-2 pr-4">Expiration</th>
-                    <th className="py-2 pr-4">Uploaded By</th>
-                    <th className="py-2 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {documents.map((doc) => (
-                    <tr key={doc.id}>
-                      <td className="py-2.5 pr-4">{getCategoryBadge(doc.documentCategory)}</td>
-                      <td className="py-2.5 pr-4">
-                        <div className="font-medium text-foreground">{doc.title}</div>
-                        <div className="text-xs font-mono text-muted-foreground truncate max-w-xs">
-                          {doc.filePath}
-                        </div>
-                      </td>
-                      <td className="py-2.5 pr-4">
-                        <div>{doc.fileName}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {formatBytes(doc.fileSizeBytes)} &bull; {doc.mimeType}
-                        </div>
-                      </td>
-                      <td className="py-2.5 pr-4">
-                        {doc.expirationDate ? (
-                          <div className="flex items-center gap-1.5">
-                            {doc.isExpired ? (
-                              <Badge variant="destructive" className="flex items-center gap-1">
-                                <ShieldAlert className="h-3 w-3" /> Expired ({doc.expirationDate})
-                              </Badge>
-                            ) : (
-                              <span className="text-xs text-muted-foreground">
-                                Expires {doc.expirationDate}
-                              </span>
-                            )}
-                          </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Category</TableHead>
+                  <TableHead>Document Title</TableHead>
+                  <TableHead>File Name / Size</TableHead>
+                  <TableHead>Expiration</TableHead>
+                  <TableHead>Uploaded By</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {documents.map((doc) => (
+                  <TableRow key={doc.id}>
+                    <TableCell>{getCategoryBadge(doc.documentCategory)}</TableCell>
+                    <TableCell>
+                      <div className="font-medium text-foreground text-xs">{doc.title}</div>
+                      <div className="text-[11px] font-mono text-muted-foreground truncate max-w-xs">
+                        {doc.filePath}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-xs">
+                      <div>{doc.fileName}</div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {formatBytes(doc.fileSizeBytes)} &bull; {doc.mimeType}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {doc.expirationDate ? (
+                        doc.isExpired ? (
+                          <Badge variant="destructive" className="inline-flex items-center gap-1">
+                            <ShieldAlert className="h-3 w-3" /> Expired ({doc.expirationDate})
+                          </Badge>
                         ) : (
-                          <span className="text-xs text-muted-foreground">Permanent / No Expiry</span>
-                        )}
-                      </td>
-                      <td className="py-2.5 pr-4 text-xs text-muted-foreground">
-                        {doc.uploadedByEmployeeName ?? 'System'}
-                      </td>
-                      <td className="py-2.5 text-right space-x-1">
+                          <span className="text-xs text-muted-foreground">
+                            Expires {doc.expirationDate}
+                          </span>
+                        )
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Permanent / No Expiry</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      {doc.uploadedByEmployeeName ?? 'System'}
+                    </TableCell>
+                    <TableCell className="text-right space-x-1 whitespace-nowrap">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleDownload(doc.id)}
+                        disabled={downloadMutation.isPending}
+                      >
+                        <Download className="h-3.5 w-3.5 mr-1" />
+                        Download
+                      </Button>
+                      {canManageDocuments && (
                         <Button
-                          variant="outline"
+                          variant="ghost"
                           size="sm"
-                          onClick={() => handleDownload(doc.id)}
-                          disabled={downloadMutation.isPending}
+                          onClick={() => {
+                            setDeleteReason('')
+                            setDeleteTarget({ id: doc.id, title: doc.title })
+                          }}
+                          disabled={deleteMutation.isPending}
+                          className="text-destructive hover:bg-destructive/10"
                         >
-                          <Download className="h-3.5 w-3.5 mr-1" />
-                          Download
+                          <Trash2 className="h-3.5 w-3.5" />
                         </Button>
-                        {canManageDocuments && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleDelete(doc.id, doc.title)}
-                            disabled={deleteMutation.isPending}
-                          >
-                            <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           )}
         </CardContent>
       </Card>
+
+      <AlertDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => !open && !deleteMutation.isPending && setDeleteTarget(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="w-4 h-4" />
+              Remove Compliance Document?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This removes{' '}
+              <strong className="text-foreground">&ldquo;{deleteTarget?.title}&rdquo;</strong> from
+              this inventory item&apos;s compliance attachments.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <div className="space-y-1.5 py-1">
+            <Label htmlFor="doc-delete-reason" className="text-xs font-medium">
+              Removal Reason (Optional)
+            </Label>
+            <Textarea
+              id="doc-delete-reason"
+              rows={2}
+              placeholder="e.g. Superseded by revised 2026 datasheet"
+              value={deleteReason}
+              onChange={(e) => setDeleteReason(e.target.value)}
+              disabled={deleteMutation.isPending}
+            />
+          </div>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteMutation.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault()
+                void handleConfirmDelete()
+              }}
+              disabled={deleteMutation.isPending}
+              className="bg-rose-600 text-white hover:bg-rose-500"
+            >
+              {deleteMutation.isPending && (
+                <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+              )}
+              Remove Document
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
-
