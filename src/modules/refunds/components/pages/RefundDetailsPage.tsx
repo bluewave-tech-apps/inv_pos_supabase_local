@@ -50,13 +50,21 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
   const { t } = useTranslation('refunds')
   const { hasPermission: can } = useAuthorization()
   const { data: refund, isLoading, error } = useRefundDetail(refundId)
+  const activeRefundId = refund?.id ?? refundId
   const submitMutation = useSubmitRefund(refundId)
   const cancelMutation = useCancelRefund(refundId)
+  const reverseMutation = useReverseCompletedRefund(activeRefundId)
+  const exchangeMutation = useExecuteExchangeRefund(activeRefundId)
   const [cancelReason, setCancelReason] = useState('')
   const [actionError, setActionError] = useState<string | null>(null)
   const [submitDialogOpen, setSubmitDialogOpen] = useState(false)
   const [draftApprovers, setDraftApprovers] = useState<AssignedRefundApproverInput[]>([])
   const [draftApproverError, setDraftApproverError] = useState<string | null>(null)
+  const [exWarehouseId, setExWarehouseId] = useState('1')
+  const [exInventoryItemId, setExInventoryItemId] = useState('')
+  const [exUnitId, setExUnitId] = useState('1')
+  const [exQty, setExQty] = useState('1')
+  const [exUnitPrice, setExUnitPrice] = useState('')
 
   const draftPreview = usePreviewRefundEvaluation(
     refund && refund.status === 'DRAFT'
@@ -98,13 +106,6 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
   const canPay = can('refunds.payment.process') || can('refunds.process_payment')
   const canCancel = can('refunds.request.cancel') || can('refunds.cancel')
   const canReverseCompleted = can('refunds.exception.reverse_completed')
-  const reverseMutation = useReverseCompletedRefund(refund.id)
-  const exchangeMutation = useExecuteExchangeRefund(refund.id)
-  const [exWarehouseId, setExWarehouseId] = useState('1')
-  const [exInventoryItemId, setExInventoryItemId] = useState('')
-  const [exUnitId, setExUnitId] = useState('1')
-  const [exQty, setExQty] = useState('1')
-  const [exUnitPrice, setExUnitPrice] = useState('')
 
   return (
     <div className="space-y-6">

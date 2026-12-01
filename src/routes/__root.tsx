@@ -3,12 +3,14 @@ import {
   createRootRouteWithContext,
   HeadContent,
   Scripts,
+  type ErrorComponentProps,
 } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { QueryClient } from '@tanstack/react-query'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { NotFoundPage } from '@/components/common/NotFoundPage'
+import { RouteErrorPage } from '@/components/common/RouteErrorPage'
 import { PwaRuntimeProvider } from '@/components/pwa/PwaRuntimeProvider'
 import {
   createIdbQueryPersister,
@@ -72,8 +74,23 @@ export const Route = createRootRouteWithContext<{
     ],
   }),
   component: RootComponent,
+  errorComponent: RootErrorComponent,
   notFoundComponent: NotFoundPage,
 })
+
+function RootErrorComponent(props: ErrorComponentProps) {
+  return (
+    <html lang="en">
+      <head>
+        <HeadContent />
+      </head>
+      <body className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#0b0e14] dark:text-slate-100 font-sans antialiased">
+        <RouteErrorPage {...props} />
+        <Scripts />
+      </body>
+    </html>
+  )
+}
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext()

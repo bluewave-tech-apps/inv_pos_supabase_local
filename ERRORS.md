@@ -142,3 +142,30 @@
 - **Status**: Fixed
 
 ---
+
+## [2026-12-01 22:45] - `RefundDetailsPage` Rules of Hooks Crash & Realtime WebSocket HTTP `431` via Kong `Cookie` Forwarding
+
+- **Type**: Runtime & Infrastructure
+- **Severity**: Critical
+- **File**: `src/modules/refunds/components/pages/RefundDetailsPage.tsx:85`, `inventory/volumes/api/kong.yml:231`, `src/modules/rbac/services/realtime-invalidation.ts:24`, `src/router.tsx:38`, `src/routes/__root.tsx:78`
+- **Agent**: @software-engineer
+- **Root Cause**:
+  1. **Rules of Hooks violation**: `RefundDetailsPage.tsx` invoked `useReverseCompletedRefund`, `useExecuteExchangeRefund`, and five `useState` hooks *after* the `if (isLoading)` and `if (error || !refund)` early returns. When `useRefundDetail` transitioned from loading (57 hooks) to loaded (58+ hooks), React threw `Error: Rendered more hooks than during the previous render`.
+  2. **Realtime WebSocket HTTP `431`**: Browser requests to `ws://localhost:8001/realtime/v1/websocket?apikey=...` failed with `HTTP 431 Request Header Fields Too Large` in Kong/Realtime because Chrome attaches all shared `localhost` cookies (exceeding Phoenix/Bandit's ~6 KB header threshold) to `ws://localhost:8001`, and Kong forwarded the `Cookie` header verbatim to `realtime-dev.supabase-realtime:4000` even though Supabase Realtime authenticates via `apikey`/`x-api-key` and WebSocket tokens. Additionally, `useSecurityRealtimeListener` subscribed before `profile?.employeeId` resolved.
+  3. **Missing Route Error Fallback**: Neither `src/router.tsx` nor `src/routes/__root.tsx` configured `defaultErrorComponent` / `errorComponent`.
+- **Error Message**:
+  ```text
+  WebSocket connection to 'ws://localhost:8001/realtime/v1/websocket?apikey=...' failed
+  [Realtime] Security channel notice: CHANNEL_ERROR channel error: transport failure
+  Error: Rendered more hooks than during the previous render. at useReverseCompletedRefund (useRefunds.ts:318:10) at RefundDetailsPage (RefundDetailsPage.tsx:101:27)
+  Warning: The following error wasn't caught by any route! At the very least, consider setting an 'errorComponent' in your RootRoute!
+  ```
+- **Fix Applied**:
+  1. Hoisted `useReverseCompletedRefund`, `useExecuteExchangeRefund`, and all five exchange `useState` calls above the early returns in [RefundDetailsPage.tsx](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/modules/refunds/components/pages/RefundDetailsPage.tsx), deriving `const activeRefundId = refund?.id ?? refundId`.
+  2. Stripped the `Cookie` header via `request-transformer` (`remove.headers: [Cookie]`) on `realtime-v1-ws` and `realtime-v1-rest` in [kong.yml](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/inventory/volumes/api/kong.yml) and restarted `supabase-inventory-kong`.
+  3. Guarded `useSecurityRealtimeListener()` in [realtime-invalidation.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/modules/rbac/services/realtime-invalidation.ts) until `currentEmployeeId` is resolved.
+  4. Added bilingual [RouteErrorPage.tsx](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/components/common/RouteErrorPage.tsx), registered `defaultErrorComponent` in [router.tsx](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/router.tsx), and added a non-exported `RootErrorComponent` to [__root.tsx](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/routes/__root.tsx).
+- **Prevention**: Never place React hooks after conditional returns; strip unused browser `Cookie` headers on WebSocket/Realtime Kong routes; configure `defaultErrorComponent` and root `errorComponent` in TanStack Router.
+- **Status**: Fixed
+
+---

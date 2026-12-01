@@ -3,6 +3,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { isBrowserOffline } from '@/lib/pwa/connectivity'
 import { routeTree } from './routeTree.gen'
 import { NotFoundPage } from './components/common/NotFoundPage'
+import { RouteErrorPage } from './components/common/RouteErrorPage'
 
 export function getRouter() {
   const queryClient = new QueryClient({
@@ -35,6 +36,7 @@ export function getRouter() {
     defaultPreload: 'intent',
     scrollRestoration: true,
     defaultNotFoundComponent: NotFoundPage,
+    defaultErrorComponent: RouteErrorPage,
   })
 
   return router

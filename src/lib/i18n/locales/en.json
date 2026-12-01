@@ -234,6 +234,9 @@
     "notFound": "Page Not Found",
     "notFoundTitle": "404 - Page Not Found",
     "notFoundDescription": "The requested route or resource could not be found or has been relocated within the workspace.",
+    "unexpectedTitle": "Something Went Wrong",
+    "unexpectedDescription": "An unexpected error occurred while rendering this page. You can try again or return to the dashboard.",
+    "retry": "Try Again",
     "returnHome": "Back to Dashboard",
     "goBack": "Go Back",
     "openSearch": "Search Pages (Ctrl+K)"

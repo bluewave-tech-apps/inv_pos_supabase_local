@@ -21,7 +21,7 @@ export function useSecurityRealtimeListener() {
   const currentEmployeeId = profile?.employeeId
 
   useEffect(() => {
-    if (!supabase) return
+    if (!supabase || !currentEmployeeId) return
 
     const channel = supabase
       .channel(REALTIME_SECURITY_CHANNEL)
