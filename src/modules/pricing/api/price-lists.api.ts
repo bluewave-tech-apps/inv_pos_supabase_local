@@ -79,26 +79,27 @@ export const listPriceListsServerFn = createServerFn({ method: 'GET' })
   )
   .handler(async ({ data }) => {
     const { requirePricingPermission } = await import('../utils/pricing-auth.server')
-    const { getTenantContext } = await import('@/modules/products/api/tenant-context.server')
-    await requirePricingPermission([
+    const auth = await requirePricingPermission([
       'products.price_list.view',
       'products.price_list.assignment.view',
       'products.pricing.preview',
       'products.pricing.resolve',
     ])
-    const companyId = data.companyId || (await getTenantContext()).companyId.toString()
-    return await PriceListService.listPriceLists({ ...data, companyId })
+    return await PriceListService.listPriceLists({ ...data, companyId: auth.companyId })
   })
 
 export const getPriceListByIdServerFn = createServerFn({ method: 'GET' })
   .validator(z.object({ id: z.string().min(1) }))
   .handler(async ({ data }) => {
-    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
-    await requirePricingPermission([
+    const { requirePricingPermission, assertPriceListOwnedByCompany } = await import(
+      '../utils/pricing-auth.server'
+    )
+    const auth = await requirePricingPermission([
       'products.price_list.view',
       'products.price_list.items.view',
       'products.price_list.version.view',
     ])
+    await assertPriceListOwnedByCompany(data.id, auth.companyId)
     return await PriceListService.getPriceListById(data.id)
   })
 
@@ -112,7 +113,10 @@ export const createPriceListServerFn = createServerFn({ method: 'POST' })
     const { requirePricingPermission } = await import('../utils/pricing-auth.server')
     const auth = await requirePricingPermission('products.price_list.create')
     const { actorEmployeeId: _ignored, ...input } = data
-    return await PriceListService.createPriceList(input, auth.employeeId)
+    return await PriceListService.createPriceList(
+      { ...input, companyId: auth.companyId },
+      auth.employeeId
+    )
   })
 
 export const updatePriceListServerFn = createServerFn({ method: 'POST' })
@@ -124,8 +128,11 @@ export const updatePriceListServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data }) => {
-    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    const { requirePricingPermission, assertPriceListOwnedByCompany } = await import(
+      '../utils/pricing-auth.server'
+    )
     const auth = await requirePricingPermission('products.price_list.update')
+    await assertPriceListOwnedByCompany(data.id, auth.companyId)
     return await PriceListService.updatePriceList(data.id, data.data, auth.employeeId)
   })
 
@@ -137,20 +144,26 @@ export const archivePriceListServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data }) => {
-    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    const { requirePricingPermission, assertPriceListOwnedByCompany } = await import(
+      '../utils/pricing-auth.server'
+    )
     const auth = await requirePricingPermission('products.price_list.archive')
+    await assertPriceListOwnedByCompany(data.id, auth.companyId)
     return await PriceListService.archivePriceList(data.id, auth.employeeId)
   })
 
 export const getPriceListDisableImpactServerFn = createServerFn({ method: 'GET' })
   .validator(z.object({ id: z.string().min(1) }))
   .handler(async ({ data }) => {
-    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
-    await requirePricingPermission([
+    const { requirePricingPermission, assertPriceListOwnedByCompany } = await import(
+      '../utils/pricing-auth.server'
+    )
+    const auth = await requirePricingPermission([
       'products.price_list.deactivate',
       'products.price_list.archive',
       'products.price_list.view',
     ])
+    await assertPriceListOwnedByCompany(data.id, auth.companyId)
     return await PriceListService.getDisableImpact(data.id)
   })
 
@@ -162,8 +175,11 @@ export const deactivatePriceListServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data }) => {
-    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    const { requirePricingPermission, assertPriceListOwnedByCompany } = await import(
+      '../utils/pricing-auth.server'
+    )
     const auth = await requirePricingPermission('products.price_list.deactivate')
+    await assertPriceListOwnedByCompany(data.id, auth.companyId)
     return await PriceListService.deactivatePriceList(data.id, auth.employeeId)
   })
 
@@ -175,7 +191,10 @@ export const activatePriceListServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data }) => {
-    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    const { requirePricingPermission, assertPriceListOwnedByCompany } = await import(
+      '../utils/pricing-auth.server'
+    )
     const auth = await requirePricingPermission('products.price_list.activate')
+    await assertPriceListOwnedByCompany(data.id, auth.companyId)
     return await PriceListService.activatePriceList(data.id, auth.employeeId)
   })

@@ -27,6 +27,8 @@ export interface PromotionWizardState {
   allocationType: PromotionDiscountAllocationType
   discountCapAmount: string
   channels: PromotionChannelType[]
+  includedSalesChannelIds: string[]
+  excludedSalesChannelIds: string[]
   conditionGroup: ConditionGroupInput
   rewards: RewardInput[]
   setField: <K extends keyof PromotionWizardState>(
@@ -34,6 +36,8 @@ export interface PromotionWizardState {
     value: PromotionWizardState[K]
   ) => void
   toggleChannel: (channel: PromotionChannelType) => void
+  toggleIncludedSalesChannel: (salesChannelId: string) => void
+  toggleExcludedSalesChannel: (salesChannelId: string) => void
   reset: () => void
 }
 
@@ -56,6 +60,8 @@ const initialState = {
   allocationType: 'PROPORTIONAL_INVOICE' as PromotionDiscountAllocationType,
   discountCapAmount: '',
   channels: ['POS', 'ONLINE_STORE'] as PromotionChannelType[],
+  includedSalesChannelIds: [] as string[],
+  excludedSalesChannelIds: [] as string[],
   conditionGroup: {
     logicalOperator: 'AND' as const,
     sortOrder: 0,
@@ -82,6 +88,30 @@ export const usePromotionWizardStore = create<PromotionWizardState>((set) => ({
         channels: exists
           ? state.channels.filter((c) => c !== channel)
           : [...state.channels, channel],
+      }
+    }),
+  toggleIncludedSalesChannel: (salesChannelId) =>
+    set((state) => {
+      const exists = state.includedSalesChannelIds.includes(salesChannelId)
+      return {
+        includedSalesChannelIds: exists
+          ? state.includedSalesChannelIds.filter((id) => id !== salesChannelId)
+          : [...state.includedSalesChannelIds, salesChannelId],
+        excludedSalesChannelIds: state.excludedSalesChannelIds.filter(
+          (id) => id !== salesChannelId
+        ),
+      }
+    }),
+  toggleExcludedSalesChannel: (salesChannelId) =>
+    set((state) => {
+      const exists = state.excludedSalesChannelIds.includes(salesChannelId)
+      return {
+        excludedSalesChannelIds: exists
+          ? state.excludedSalesChannelIds.filter((id) => id !== salesChannelId)
+          : [...state.excludedSalesChannelIds, salesChannelId],
+        includedSalesChannelIds: state.includedSalesChannelIds.filter(
+          (id) => id !== salesChannelId
+        ),
       }
     }),
   reset: () => set({ ...initialState }),

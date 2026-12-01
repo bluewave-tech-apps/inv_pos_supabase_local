@@ -69,7 +69,11 @@ function generateDefaultPassword(): string {
   const numbers = '23456789'
   const symbols = '!@#$%&*+'
 
-  const getRandom = (chars: string) => chars[Math.floor(Math.random() * chars.length)]
+  const getRandom = (chars: string) => {
+    const buf = new Uint32Array(1)
+    globalThis.crypto.getRandomValues(buf)
+    return chars[buf[0] % chars.length]
+  }
 
   const chars = [
     getRandom(upper),
@@ -86,7 +90,9 @@ function generateDefaultPassword(): string {
     chars.push(getRandom(all))
   }
   for (let i = chars.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
+    const buf = new Uint32Array(1)
+    globalThis.crypto.getRandomValues(buf)
+    const j = buf[0] % (i + 1)
     ;[chars[i], chars[j]] = [chars[j], chars[i]]
   }
   return chars.join('')
@@ -284,14 +290,14 @@ export function EmployeeInviteWizard({
     if (!createdResult) return
     const cleanPhone = createdResult.phone.replace(/[^0-9]/g, '')
     const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(shareMessage)}`
-    window.open(url, '_blank')
+    window.open(url, '_blank', 'noopener,noreferrer')
   }
 
   const handleShareEmail = () => {
     if (!createdResult) return
     const subject = `Welcome to the Team — Your Account Credentials`
     const url = `mailto:${createdResult.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(shareMessage)}`
-    window.open(url, '_blank')
+    window.open(url, '_blank', 'noopener,noreferrer')
   }
 
   return (

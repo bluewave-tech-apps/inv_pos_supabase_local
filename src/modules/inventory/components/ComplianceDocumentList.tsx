@@ -136,7 +136,7 @@ export function ComplianceDocumentList({
   const handleDownload = async (documentId: string) => {
     try {
       const res = await downloadMutation.mutateAsync({ documentId })
-      window.open(res.downloadUrl, '_blank')
+      window.open(res.downloadUrl, '_blank', 'noopener,noreferrer')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to generate download URL')
     }

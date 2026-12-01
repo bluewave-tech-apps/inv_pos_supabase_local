@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
   Menu,
@@ -44,6 +45,7 @@ import { NotificationBell } from "@/modules/notifications/components/Notificatio
 import { PwaInstallButton } from "@/components/pwa/PwaInstallButton";
 import { LogoutPendingSyncDialog } from "@/components/pwa/LogoutPendingSyncDialog";
 import { getPendingOfflineCounts } from "@/lib/pwa/sync-orchestrator";
+import { purgeAllClientSessionState } from "@/lib/pwa/session-purge";
 
 interface AppNavbarProps {
   isSidebarCollapsed?: boolean;
@@ -85,6 +87,7 @@ export function AppNavbar({
     setContentWidth,
   } = uiStore;
   const { language, changeLanguage, isRtl } = useLanguage();
+  const queryClient = useQueryClient();
   const { user, employeeProfile, logout, isAuthenticated } = useAuth();
   const { roles: activeRoles } = useAuthorization();
 
@@ -94,6 +97,11 @@ export function AppNavbar({
 
   const performLogout = async () => {
     await logout();
+    await purgeAllClientSessionState(queryClient);
+    if (typeof window !== "undefined") {
+      window.location.replace("/auth/login");
+      return;
+    }
     navigate({ to: "/auth/login" });
   };
 

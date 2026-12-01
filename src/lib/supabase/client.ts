@@ -3,7 +3,6 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { readBrowserRuntimeConfig } from '@/lib/runtime-config'
 
 const DEV_FALLBACK_URL = 'http://localhost:8001'
-const DEV_FALLBACK_KEY = 'sb_publishable_9wvcGx0aYDRzN7cHKDBVFx_TNYxDAXp'
 
 function resolveBrowserSupabaseConfig(): { url: string; key: string } {
   const runtime = readBrowserRuntimeConfig()
@@ -31,7 +30,7 @@ function resolveBrowserSupabaseConfig(): { url: string; key: string } {
     runtime?.supabaseKey ||
     (metaEnv?.VITE_SUPABASE_KEY as string | undefined) ||
     procEnv?.VITE_SUPABASE_KEY ||
-    (isDevOrTest ? DEV_FALLBACK_KEY : '')
+    ''
 
   return { url, key }
 }

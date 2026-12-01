@@ -14,6 +14,7 @@ import { prisma } from '@/lib/db/prisma'
 import type { PromotionChannelType } from '@/modules/promotions/types/promotions.types'
 import { computeCentralAvailable } from '../utils/inventory-policy-math'
 import { salesChannelPaymentService } from './sales-channel-payment.service'
+import { salesChannelResolutionService } from './sales-channel-resolution.service'
 
 export class SalesChannelExecutionError extends Error {
   constructor(
@@ -181,6 +182,8 @@ export class SalesChannelExecutionService {
       companyId: string | bigint
       salesChannelId?: string | null
       channelId?: string | null
+      actorEmployeeId?: string | bigint | null
+      posTerminalId?: string | null
       customer?: { id: bigint | string; isActive: boolean } | null
       customerId?: string | bigint | null
       orderTotal?: Decimal | string | number
@@ -222,6 +225,15 @@ export class SalesChannelExecutionService {
 
     if (!ctx) {
       throw new SalesChannelExecutionError('Sales channel not found.', 'CHANNEL_NOT_FOUND')
+    }
+
+    if (params.actorEmployeeId) {
+      await salesChannelResolutionService.assertUserChannelAccess(db, {
+        companyId: companyIdBig,
+        employeeId: params.actorEmployeeId,
+        salesChannelId: ctx.id,
+        posTerminalId: params.posTerminalId ?? null,
+      })
     }
 
     let customerObj = params.customer ?? null

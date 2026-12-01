@@ -22,16 +22,17 @@ const stockBalancesService = new StockBalancesService();
 export const getStockBalancesServerFn = createServerFn({ method: 'GET' })
   .validator((data: unknown) => StockBalanceFilterSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     return await stockBalancesService.getStockBalances(
       {
         ...data,
-        companyId: data.companyId || ctx.companyId.toString(),
+        companyId: ctx.companyId.toString(),
       },
       ctx.employeeId?.toString()
     );
@@ -50,12 +51,13 @@ export const getStockKPISummaryServerFn = createServerFn({ method: 'GET' })
       .parse(data)
   )
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     return await stockBalancesService.getStockKPISummary(
       ctx.companyId.toString(),
       data?.warehouseId,
@@ -69,16 +71,17 @@ export const getStockKPISummaryServerFn = createServerFn({ method: 'GET' })
 export const exportStockBalancesCsvServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => StockBalanceFilterSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     return await stockBalancesService.exportStockBalancesCsv(
       {
         ...data,
-        companyId: data.companyId || ctx.companyId.toString(),
+        companyId: ctx.companyId.toString(),
       },
       ctx.employeeId?.toString()
     );
@@ -90,12 +93,13 @@ export const exportStockBalancesCsvServerFn = createServerFn({ method: 'POST' })
 export const getStockBalanceDimensionsServerFn = createServerFn({ method: 'GET' })
   .validator((data: unknown) => StockBalanceDimensionsQuerySchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     return await stockBalancesService.getStockBalanceDimensions(
       ctx.companyId.toString(),
       data.inventoryItemId,
@@ -119,12 +123,13 @@ export const getStockAvailabilityServerFn = createServerFn({ method: 'GET' })
       .parse(data)
   )
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     return await stockBalancesService.getStockAvailability({
       companyId: ctx.companyId.toString(),
       inventoryItemId: data.inventoryItemId,
@@ -139,12 +144,12 @@ export const getStockAvailabilityServerFn = createServerFn({ method: 'GET' })
  * List active branches authorized for the current user's stock scope
  */
 export const listBranchesForStockServerFn = createServerFn({ method: 'GET' }).handler(async () => {
+  const ctx = await getTenantContext();
   await authorizeOperation({
     requiredPermission: 'inventory.stock.view',
-    throwOnDenied: false,
+    employeeId: ctx.employeeId?.toString(),
+    throwOnDenied: true,
   });
-
-  const ctx = await getTenantContext();
   const scope = await stockBalancesService.resolveEmployeeFacilityScope(
     ctx.companyId,
     ctx.employeeId

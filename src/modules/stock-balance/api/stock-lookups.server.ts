@@ -35,12 +35,13 @@ export const searchInventoryItemsLookupServerFn = createServerFn({
       .parse(data),
   )
   .handler(async ({ data }): Promise<InventoryItemLookupDTO[]> => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: "inventory.stock.view",
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     return searchInventoryItemsLookup(ctx.companyId, data);
   });
 
@@ -50,12 +51,13 @@ export const searchInventoryItemsLookupServerFn = createServerFn({
 export const listCategoriesForStockServerFn = createServerFn({
   method: "GET",
 }).handler(async (): Promise<StockCategoryLookupDTO[]> => {
+  const ctx = await getTenantContext();
   await authorizeOperation({
     requiredPermission: "inventory.stock.view",
-    throwOnDenied: false,
+    employeeId: ctx.employeeId?.toString(),
+    throwOnDenied: true,
   });
 
-  const ctx = await getTenantContext();
   return listCategoriesForStock(ctx.companyId);
 });
 
@@ -72,11 +74,12 @@ export const listWarehouseLocationsServerFn = createServerFn({ method: "GET" })
       .parse(data),
   )
   .handler(async ({ data }): Promise<WarehouseLocationLookupDTO[]> => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: "inventory.stock.view",
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     return listWarehouseLocations(ctx.companyId, data?.warehouseId);
   });

@@ -6,6 +6,7 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import {
   CreateFulfillmentRequestSchema,
   AllocateFulfillmentRequestSchema,
@@ -22,12 +23,13 @@ export const createFulfillmentFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { fulfillmentAllocationService } = await import(
       '../services/fulfillment-allocation.service'
     );
     return await fulfillmentAllocationService.createFulfillmentFromOrder(
-      payload.data,
-      payload.actorEmployeeId
+      { ...payload.data, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
     );
   });
 
@@ -39,12 +41,13 @@ export const allocateFulfillmentFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { fulfillmentAllocationService } = await import(
       '../services/fulfillment-allocation.service'
     );
     return await fulfillmentAllocationService.allocateFulfillment(
-      payload.data,
-      payload.actorEmployeeId
+      { ...payload.data, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
     );
   });
 
@@ -56,12 +59,13 @@ export const approveCrossBranchFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { fulfillmentAllocationService } = await import(
       '../services/fulfillment-allocation.service'
     );
     return await fulfillmentAllocationService.approveCrossBranchFulfillment(
-      payload.data,
-      payload.actorEmployeeId
+      { ...payload.data, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
     );
   });
 
@@ -73,12 +77,13 @@ export const cancelFulfillmentFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { fulfillmentAllocationService } = await import(
       '../services/fulfillment-allocation.service'
     );
     return await fulfillmentAllocationService.cancelFulfillment(
-      payload.data,
-      payload.actorEmployeeId
+      { ...payload.data, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
     );
   });
 
@@ -86,25 +91,26 @@ export const splitAllocationFn = createServerFn({ method: 'POST' })
   .validator(
     z.object({
       fulfillmentId: z.string(),
-      companyId: z.string(),
+      companyId: z.string().optional(),
       actorEmployeeId: z.string().optional(),
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { fulfillmentAllocationService } = await import(
       '../services/fulfillment-allocation.service'
     );
     return await fulfillmentAllocationService.splitAllocationAcrossWarehouses(
       payload.fulfillmentId,
-      payload.companyId,
-      payload.actorEmployeeId
+      ctx.companyId.toString(),
+      ctx.employeeId.toString()
     );
   });
 
 export const listAwaitingFulfillmentFn = createServerFn({ method: 'GET' })
   .validator(
     z.object({
-      companyId: z.string(),
+      companyId: z.string().optional(),
       branchId: z.string().optional(),
       search: z.string().optional(),
       limit: z.number().optional().default(50),
@@ -112,7 +118,8 @@ export const listAwaitingFulfillmentFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const companyIdBigInt = BigInt(payload.companyId);
+    const ctx = await requireAuthenticatedContext();
+    const companyIdBigInt = ctx.companyId;
 
     const orders = await prisma.salesOrder.findMany({
       where: {
@@ -164,7 +171,7 @@ export const listAwaitingFulfillmentFn = createServerFn({ method: 'GET' })
 export const listFulfillmentsFn = createServerFn({ method: 'GET' })
   .validator(
     z.object({
-      companyId: z.string(),
+      companyId: z.string().optional(),
       warehouseId: z.string().optional(),
       status: z.string().optional(),
       priority: z.string().optional(),
@@ -174,7 +181,8 @@ export const listFulfillmentsFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const companyIdBigInt = BigInt(payload.companyId);
+    const ctx = await requireAuthenticatedContext();
+    const companyIdBigInt = ctx.companyId;
 
     const fulfillments = await prisma.fulfillment.findMany({
       where: {
@@ -216,12 +224,13 @@ export const listFulfillmentsFn = createServerFn({ method: 'GET' })
   });
 
 export const getFulfillmentByIdFn = createServerFn({ method: 'GET' })
-  .validator(z.object({ id: z.string(), companyId: z.string() }))
+  .validator(z.object({ id: z.string(), companyId: z.string().optional() }))
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const fulfillment = await prisma.fulfillment.findFirst({
       where: {
         id: BigInt(payload.id),
-        companyId: BigInt(payload.companyId),
+        companyId: ctx.companyId,
       },
       include: {
         warehouse: { select: { id: true, name: true } },

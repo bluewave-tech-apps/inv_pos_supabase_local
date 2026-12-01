@@ -35,6 +35,7 @@ import {
   CustomerWalkinBadge,
 } from './CustomerStatusBadge';
 import { NotesDocsTab } from './NotesDocsTab';
+import { CustomerPricingTab } from './CustomerPricingTab';
 import { StatusChangeDialog } from './StatusChangeDialog';
 import { TimelineTab } from './TimelineTab';
 
@@ -184,6 +185,7 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
           <TabsTrigger value="addresses">{t('tabs.addresses', 'Addresses')}</TabsTrigger>
           <TabsTrigger value="contacts">{t('tabs.contacts', 'Contacts')}</TabsTrigger>
           <TabsTrigger value="credit">{t('tabs.credit', 'Credit & AR')}</TabsTrigger>
+          <TabsTrigger value="pricing">{t('tabs.pricing', 'Pricing')}</TabsTrigger>
           <TabsTrigger value="notes">{t('tabs.notesDocs', 'Notes & Documents')}</TabsTrigger>
           <TabsTrigger value="timeline">{t('tabs.timeline', 'Activity Timeline')}</TabsTrigger>
         </TabsList>
@@ -285,6 +287,14 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
         <TabsContent value="credit" className="pt-4">
           <PermissionGate permission="customers.credit.view">
             <CreditProfileTab customerId={customer.id} isWalkin={customer.isWalkin} />
+          </PermissionGate>
+        </TabsContent>
+
+        <TabsContent value="pricing" className="pt-4">
+          <PermissionGate
+            anyOf={['sales.pricing.customer_specific.view', 'sales.pricing.view']}
+          >
+            <CustomerPricingTab customerId={customer.id} />
           </PermissionGate>
         </TabsContent>
 

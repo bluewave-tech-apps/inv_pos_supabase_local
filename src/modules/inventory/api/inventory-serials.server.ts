@@ -29,22 +29,24 @@ export const getSerialNumbersServerFn = createServerFn({ method: 'GET' })
 export const registerSerialNumbersServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => RegisterSerialNumbersSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext()
     await authorizeOperation({
       requiredPermission: 'inventory.serials.manage',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     })
-    const ctx = await getTenantContext()
     return registerSerialNumbers(ctx.companyId, data, ctx.employeeId)
   })
 
 export const transitionSerialStatusServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => TransitionSerialStatusSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext()
     await authorizeOperation({
       requiredPermission: 'inventory.serials.manage',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     })
-    const ctx = await getTenantContext()
     return transitionSerialStatus(ctx.companyId, data, ctx.employeeId)
   })
 

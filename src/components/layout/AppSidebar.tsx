@@ -569,6 +569,12 @@ export function AppSidebar({
           icon: ShieldAlert,
           requiredPermission: "sales.credit.view",
         },
+        {
+          to: "/sales/settings",
+          labelKey: "nav.salesSettings",
+          icon: Settings,
+          requiredPermission: "sales.settings.view",
+        },
       ],
     },
     {

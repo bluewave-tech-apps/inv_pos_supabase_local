@@ -44,33 +44,36 @@ export const getInventoryItemByIdServerFn = createServerFn({ method: 'GET' })
 export const createInventoryItemServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CreateInventoryItemSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext()
     await authorizeOperation({
       requiredPermission: 'inventory.items.create',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     })
-    const ctx = await getTenantContext()
     return createInventoryItem(ctx.companyId, data, ctx.employeeId)
   })
 
 export const updateInventoryItemServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => UpdateInventoryItemSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext()
     await authorizeOperation({
       requiredPermission: 'inventory.items.update',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     })
-    const ctx = await getTenantContext()
     return updateInventoryItem(ctx.companyId, data, ctx.employeeId)
   })
 
 export const archiveInventoryItemServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => ArchiveInventoryItemSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext()
     await authorizeOperation({
       requiredPermission: 'inventory.items.archive',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     })
-    const ctx = await getTenantContext()
     return archiveInventoryItem(ctx.companyId, BigInt(data.id), data.changeReason, ctx.employeeId)
   })
 
@@ -129,11 +132,12 @@ export const getInventoryOnboardingLookupsServerFn = createServerFn({ method: 'G
 export const quickOnboardInventoryItemServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => QuickOnboardInventoryItemSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext()
     await authorizeOperation({
       requiredPermission: 'inventory.items.create',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     })
-    const ctx = await getTenantContext()
     return quickOnboardInventoryItem(ctx.companyId, data, ctx.employeeId)
   })
 

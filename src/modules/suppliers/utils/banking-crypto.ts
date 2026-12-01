@@ -16,9 +16,14 @@ const TAG_LENGTH = 16; // Standard GCM Auth Tag length (128 bits)
  */
 function getEncryptionKey(): Buffer {
   const secret =
-    process.env.BANKING_ENCRYPTION_KEY ||
-    process.env.ENCRYPTION_KEY ||
-    'inv-pos-default-dev-encryption-key-32b!';
+    process.env.BANKING_ENCRYPTION_KEY?.trim() ||
+    process.env.ENCRYPTION_KEY?.trim();
+
+  if (!secret) {
+    throw new Error(
+      'BANKING_ENCRYPTION_KEY_MISSING: Set BANKING_ENCRYPTION_KEY or ENCRYPTION_KEY in environment configuration.'
+    );
+  }
 
   // Ensure exact 32 bytes using SHA-256
   return crypto.createHash('sha256').update(secret).digest();

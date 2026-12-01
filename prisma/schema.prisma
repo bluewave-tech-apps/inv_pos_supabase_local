@@ -139,9 +139,10 @@ model Company {
   commercialName     String?  @map("commercial_name") @db.VarChar(200)
   taxNumber          String?  @map("tax_number") @db.VarChar(100)
   registrationNumber String?  @map("registration_number") @db.VarChar(100)
-  countryId          Int      @map("country_id") @db.SmallInt
-  defaultCurrencyId  Int      @map("default_currency_id") @db.SmallInt
-  email              String?  @db.VarChar(150)
+  countryId             Int      @map("country_id") @db.SmallInt
+  defaultCurrencyId     Int      @map("default_currency_id") @db.SmallInt
+  defaultSalesChannelId String?  @map("default_sales_channel_id") @db.Uuid
+  email                 String?  @db.VarChar(150)
   phone              String?  @db.VarChar(30)
   website            String?  @db.VarChar(200)
   isActive           Boolean  @default(true) @map("is_active")
@@ -290,8 +291,19 @@ model Company {
   externalDeliveryEvents         ExternalDeliveryEvent[]
   fulfillmentConfigurations      FulfillmentConfiguration[]
 
+  // Feature 022: Sales Settings, Advanced Pricing Rules & Sales Channels
+  defaultSalesChannel            SalesChannel?               @relation("CompanyDefaultSalesChannel", fields: [defaultSalesChannelId], references: [id], onDelete: SetNull)
+  roleSalesChannels              RoleSalesChannel[]
+  employeeSalesChannels          EmployeeSalesChannel[]
+  priceOverridePolicies          PriceOverridePolicy[]
+  customerPricingRules           CustomerPricingRule[]
+  customerPricingRuleVersions    CustomerPricingRuleVersion[]
+  minimumSellingPrices           MinimumSellingPrice[]
+  priceChangeAuditLogs           PriceChangeAuditLog[]
+
   @@index([countryId])
   @@index([defaultCurrencyId])
+  @@index([defaultSalesChannelId])
   @@map("companies")
 }
 
@@ -711,6 +723,10 @@ model UnitOfMeasure {
   packageItems              PackageItem[]
   shipmentItems             ShipmentItem[]
 
+  // Feature 022
+  customerPricingRules      CustomerPricingRule[]
+  minimumSellingPrices      MinimumSellingPrice[]
+
   @@index([categoryId, isActive])
   @@map("units_of_measure")
 }
@@ -749,6 +765,8 @@ model Currency {
   customerCreditProfiles   CustomerCreditProfile[]
   refundRequests           RefundRequest[]
   refundPayments           RefundPayment[]
+  customerPricingRules     CustomerPricingRule[]
+  minimumSellingPrices     MinimumSellingPrice[]
 
   @@map("currencies")
 }
@@ -912,9 +930,10 @@ model Employee {
   email             String    @unique @db.VarChar(150)
   phone             String?   @db.VarChar(30)
   jobTitle          String?   @map("job_title") @db.VarChar(100)
-  departmentId      BigInt?   @map("department_id")
-  primaryBranchId   BigInt    @map("primary_branch_id")
-  status            String    @default("DRAFT") @db.VarChar(30)
+  departmentId          BigInt?   @map("department_id")
+  primaryBranchId       BigInt    @map("primary_branch_id")
+  defaultSalesChannelId String?   @map("default_sales_channel_id") @db.Uuid
+  status                String    @default("DRAFT") @db.VarChar(30)
   isPasswordChanged Boolean   @default(false) @map("is_password_changed")
   invitedAt         DateTime? @map("invited_at") @db.Timestamptz(6)
   joinedAt          DateTime? @map("joined_at") @db.Timestamptz(6)
@@ -1141,7 +1160,25 @@ model Employee {
   notificationReceipts             AppNotificationReceipt[]         @relation("NotificationReceiptEmployee")
   dashboardExportJobs              DashboardExportJob[]             @relation("DashboardExportRequester")
 
+  // Feature 022: Sales Settings, Advanced Pricing Rules & Sales Channels
+  defaultSalesChannel              SalesChannel?                    @relation("EmployeeDefaultSalesChannel", fields: [defaultSalesChannelId], references: [id], onDelete: SetNull)
+  employeeSalesChannels            EmployeeSalesChannel[]           @relation("EmployeeAllowedSalesChannels")
+  createdEmployeeSalesChannels     EmployeeSalesChannel[]           @relation("EmployeeSalesChannelCreatedBy")
+  createdRoleSalesChannels         RoleSalesChannel[]               @relation("RoleSalesChannelCreatedBy")
+  priceOverridePolicies            PriceOverridePolicy[]            @relation("PriceOverridePolicyEmployee")
+  createdPriceOverridePolicies     PriceOverridePolicy[]            @relation("PriceOverridePolicyCreatedBy")
+  updatedPriceOverridePolicies     PriceOverridePolicy[]            @relation("PriceOverridePolicyUpdatedBy")
+  createdCustomerPricingRules      CustomerPricingRule[]            @relation("CustomerPricingRuleCreatedBy")
+  updatedCustomerPricingRules      CustomerPricingRule[]            @relation("CustomerPricingRuleUpdatedBy")
+  approvedCustomerPricingRules     CustomerPricingRule[]            @relation("CustomerPricingRuleApprovedBy")
+  customerPricingRuleVersions      CustomerPricingRuleVersion[]     @relation("CustomerPricingRuleVersionActor")
+  createdMinimumSellingPrices      MinimumSellingPrice[]            @relation("MinimumSellingPriceCreatedBy")
+  updatedMinimumSellingPrices      MinimumSellingPrice[]            @relation("MinimumSellingPriceUpdatedBy")
+  priceChangeAuditLogsAsActor      PriceChangeAuditLog[]            @relation("PriceAuditActor")
+  priceChangeAuditLogsAsApprover   PriceChangeAuditLog[]            @relation("PriceAuditApprover")
+
   @@index([status, primaryBranchId])
+  @@index([defaultSalesChannelId])
   @@map("employees")
 }
 
@@ -1209,19 +1246,25 @@ model Permission {
 
 /// Business & System roles bundling permissions.
 model Role {
-  id                String   @id @default(uuid()) @db.Uuid
-  key               String   @unique @db.VarChar(60)
-  name              String   @db.VarChar(100)
-  description       String?  @db.Text
-  roleType          String   @default("BUSINESS") @map("role_type") @db.VarChar(20)
-  isSystemProtected Boolean  @default(false) @map("is_system_protected")
-  isActive          Boolean  @default(true) @map("is_active")
-  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                    String   @id @default(uuid()) @db.Uuid
+  key                   String   @unique @db.VarChar(60)
+  name                  String   @db.VarChar(100)
+  description           String?  @db.Text
+  roleType              String   @default("BUSINESS") @map("role_type") @db.VarChar(20)
+  isSystemProtected     Boolean  @default(false) @map("is_system_protected")
+  isActive              Boolean  @default(true) @map("is_active")
+  defaultSalesChannelId String?  @map("default_sales_channel_id") @db.Uuid
+  channelPriority       Int      @default(0) @map("channel_priority") @db.SmallInt
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  rolePermissions RolePermission[]
-  assignments     EmployeeRoleAssignment[]
+  defaultSalesChannel   SalesChannel?          @relation("RoleDefaultSalesChannel", fields: [defaultSalesChannelId], references: [id], onDelete: SetNull)
+  rolePermissions       RolePermission[]
+  assignments           EmployeeRoleAssignment[]
+  roleSalesChannels     RoleSalesChannel[]
+  priceOverridePolicies PriceOverridePolicy[]
 
+  @@index([defaultSalesChannelId])
   @@map("roles")
 }
 
@@ -1338,6 +1381,8 @@ model ApprovalPolicy {
   inventoryTransferSettings InventoryTransferSetting[]
   posActionApprovals        PosActionApproval[]
   salesChannelApprovals     SalesChannelApprovalRequest[]
+  priceOverridePolicies     PriceOverridePolicy[]
+  minimumSellingPrices      MinimumSellingPrice[]
 
   @@map("approval_policies")
 }
@@ -1591,6 +1636,7 @@ model ProductCategory {
   inventoryCountPlanScopes    InventoryCountPlanScope[]
   inventoryCountSessionScopes InventoryCountSessionScope[]
   inventoryCountAssignments   InventoryCountAssignment[]
+  priceOverridePolicies       PriceOverridePolicy[]
 
   @@unique([companyId, code])
   @@index([companyId, parentCategoryId])
@@ -1683,6 +1729,10 @@ model Product {
   refundItems                 RefundItem[]
   inventoryCountPlanScopes    InventoryCountPlanScope[]
   inventoryCountSessionScopes InventoryCountSessionScope[]
+  priceOverridePolicies       PriceOverridePolicy[]
+  customerPricingRules        CustomerPricingRule[]
+  minimumSellingPrices        MinimumSellingPrice[]
+  priceChangeAuditLogs        PriceChangeAuditLog[]
 
   @@unique([companyId, productCode])
   @@unique([companyId, primarySku])
@@ -1735,6 +1785,10 @@ model ProductVariant {
   refundItems                      RefundItem[]
   inventoryCountPlanScopes         InventoryCountPlanScope[]
   inventoryCountSessionScopes      InventoryCountSessionScope[]
+  priceOverridePolicies            PriceOverridePolicy[]
+  customerPricingRules             CustomerPricingRule[]
+  minimumSellingPrices             MinimumSellingPrice[]
+  priceChangeAuditLogs             PriceChangeAuditLog[]
 
   @@unique([companyId, variantCode])
   @@unique([companyId, sku])
@@ -2156,6 +2210,9 @@ model InventoryItem {
   pickingTaskItems               PickingTaskItem[]
   packageItems                   PackageItem[]
   shipmentItems                  ShipmentItem[]
+
+  // Feature 022
+  posActionApprovals             PosActionApproval[]
 
   @@unique([companyId, productVariantId])
   @@unique([companyId, inventoryCode])
@@ -3625,6 +3682,7 @@ enum PosSuspendedCartStatus {
 enum PosApprovalOperationType {
   MANUAL_DISCOUNT
   PRICE_OVERRIDE
+  MINIMUM_PRICE_EXCEPTION
   STOCK_OVERRIDE
   REFUND_OVERRIDE
   PAYMENT_VOID
@@ -3820,6 +3878,7 @@ model CustomerGroup {
   previousGroupHistory CustomerGroupHistory[] @relation("CustomerGroupHistoryPrev")
   newGroupHistory      CustomerGroupHistory[] @relation("CustomerGroupHistoryNew")
   defaultForSettings   CustomerSetting[]      @relation("CustomerSettingDefaultGroup")
+  customerPricingRules CustomerPricingRule[]
 
   @@unique([companyId, code])
   @@index([companyId, isActive])
@@ -3895,6 +3954,8 @@ model Customer {
   creditProfile         CustomerCreditProfile?
   creditHolds           CustomerCreditHold[]
   refundRequests        RefundRequest[]
+  customerPricingRules  CustomerPricingRule[]
+  priceChangeAuditLogs  PriceChangeAuditLog[]
 
   @@unique([companyId, customerCode])
   @@unique([id, customerType])
@@ -4134,6 +4195,9 @@ model SalesOrder {
   // Feature 020: Fulfillment & Shipment Management
   orderFulfillments     Fulfillment[]
 
+  // Feature 022
+  priceChangeAuditLogs  PriceChangeAuditLog[]
+
   @@unique([companyId, orderNumber])
   @@index([companyId, branchId, status])
   @@index([customerId, orderDate])
@@ -4166,8 +4230,13 @@ model SalesOrderLine {
   isGiftLine               Boolean            @default(false) @map("is_gift_line")
   sourcePromotionId        BigInt?            @map("source_promotion_id")
   sourcePromotionVersionId BigInt?            @map("source_promotion_version_id")
-  promotionDiscountAmount  Decimal            @default(0.0000) @map("promotion_discount_amount") @db.Decimal(18, 4)
-  manualDiscountAmount     Decimal            @default(0.0000) @map("manual_discount_amount") @db.Decimal(18, 4)
+  promotionDiscountAmount    Decimal            @default(0.0000) @map("promotion_discount_amount") @db.Decimal(18, 4)
+  manualDiscountAmount       Decimal            @default(0.0000) @map("manual_discount_amount") @db.Decimal(18, 4)
+  customerPricingRuleId      BigInt?            @map("customer_pricing_rule_id")
+  minimumSellingPriceSnapshot Decimal?          @map("minimum_selling_price_snapshot") @db.Decimal(18, 4)
+  priceOverrideStatus        String             @default("NONE") @map("price_override_status") @db.VarChar(30)
+  priceOverrideReason        String?            @map("price_override_reason") @db.Text
+  pricingCalculationVersion  String             @default("2.0") @map("pricing_calculation_version") @db.VarChar(20)
 
   salesOrder    SalesOrder    @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
   inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
@@ -4186,6 +4255,11 @@ model SalesOrderLine {
 
   // Feature 020: Fulfillment & Shipment Management
   fulfillmentLineItems      FulfillmentLineItem[]
+
+  // Feature 022
+  customerPricingRule       CustomerPricingRule?  @relation(fields: [customerPricingRuleId], references: [id], onDelete: SetNull)
+  approvals                 SalesOrderApproval[]
+  priceChangeAuditLogs      PriceChangeAuditLog[]
 
   @@index([salesOrderId])
   @@index([inventoryItemId, warehouseId])
@@ -4258,6 +4332,7 @@ model SalesInvoice {
   allocations           SalesInvoiceAllocation[]
   refundRequests        RefundRequest[]       @relation("RefundOriginalInvoice")
   replacementForRefunds RefundRequest[]       @relation("RefundReplacementInvoice")
+  priceChangeAuditLogs  PriceChangeAuditLog[]
 
   @@unique([companyId, invoiceNumber])
   @@index([companyId, branchId, invoiceDate])
@@ -4293,8 +4368,13 @@ model SalesInvoiceLine {
   isGiftLine               Boolean            @default(false) @map("is_gift_line")
   sourcePromotionId        BigInt?            @map("source_promotion_id")
   sourcePromotionVersionId BigInt?            @map("source_promotion_version_id")
-  promotionDiscountAmount  Decimal            @default(0.0000) @map("promotion_discount_amount") @db.Decimal(18, 4)
-  manualDiscountAmount     Decimal            @default(0.0000) @map("manual_discount_amount") @db.Decimal(18, 4)
+  promotionDiscountAmount     Decimal            @default(0.0000) @map("promotion_discount_amount") @db.Decimal(18, 4)
+  manualDiscountAmount        Decimal            @default(0.0000) @map("manual_discount_amount") @db.Decimal(18, 4)
+  customerPricingRuleId       BigInt?            @map("customer_pricing_rule_id")
+  minimumSellingPriceSnapshot Decimal?           @map("minimum_selling_price_snapshot") @db.Decimal(18, 4)
+  priceOverrideStatus         String             @default("NONE") @map("price_override_status") @db.VarChar(30)
+  priceOverrideReason         String?            @map("price_override_reason") @db.Text
+  pricingCalculationVersion   String             @default("2.0") @map("pricing_calculation_version") @db.VarChar(20)
 
   salesInvoice    SalesInvoice       @relation(fields: [salesInvoiceId], references: [id], onDelete: Cascade)
   inventoryItem   InventoryItem      @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
@@ -4312,6 +4392,7 @@ model SalesInvoiceLine {
   promotionApplicationLines PromotionApplicationLine[]
   allocations               SalesInvoiceAllocation[]
   refundItems               RefundItem[]
+  customerPricingRule       CustomerPricingRule?     @relation(fields: [customerPricingRuleId], references: [id], onDelete: SetNull)
 
   @@index([salesInvoiceId])
   @@index([inventoryItemId, warehouseId])
@@ -5025,6 +5106,8 @@ model PriceList {
   promotionScopes     PromotionScope[]
   posTerminals        PosTerminal[]
   customerGroupsDefault CustomerGroup[]         @relation("CustomerGroupDefaultPriceList")
+  customerPricingRules  CustomerPricingRule[]
+  priceChangeAuditLogs  PriceChangeAuditLog[]
 
   @@unique([companyId, code], map: "uq_price_lists_company_code")
   @@index([companyId, status])
@@ -5172,6 +5255,15 @@ model PricingSetting {
   offlinePricingEnabled              Boolean    @default(true) @map("offline_pricing_enabled")
   offlinePricingTtlHours             Int        @default(24) @map("offline_pricing_ttl_hours")
   defaultPriceListId                 BigInt?    @map("default_price_list_id")
+  customerPricingEnabled             Boolean    @default(true) @map("customer_pricing_enabled")
+  customerPricingRequiresApproval    Boolean    @default(false) @map("customer_pricing_requires_approval")
+  defaultRecalculationPolicy         String     @default("PROMPT_ON_OVERRIDE") @map("default_recalculation_policy") @db.VarChar(40)
+  missingMinPriceBehavior            String     @default("ALLOW") @map("missing_min_price_behavior") @db.VarChar(30)
+  minPricePromoInteraction           String     @default("BLOCK_REQUIRE_APPROVAL") @map("min_price_promo_interaction") @db.VarChar(40)
+  freeItemMinPricePolicy             String     @default("EXEMPT_APPROVED_PROMO") @map("free_item_min_price_policy") @db.VarChar(40)
+  allowSelfApprovalOverride          Boolean    @default(false) @map("allow_self_approval_override")
+  allowSelfApprovalMinPrice          Boolean    @default(false) @map("allow_self_approval_min_price")
+  priceAuditRetentionDays            Int        @default(2555) @map("price_audit_retention_days")
   createdAt                          DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                          DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -5292,6 +5384,7 @@ enum PromotionScopeType {
   CUSTOMER_GROUP
   CUSTOMER
   PRICE_LIST
+  SALES_CHANNEL
 }
 
 enum PromotionChannelType {
@@ -5396,8 +5489,9 @@ model Promotion {
   usages             PromotionUsage[]
   returnAdjustments  PromotionReturnAdjustment[]
   auditLogs          PromotionAuditLog[]
-  salesOrderLines    SalesOrderLine[]          @relation("SalesOrderLineSourcePromo")
-  salesInvoiceLines  SalesInvoiceLine[]        @relation("SalesInvoiceLineSourcePromo")
+  salesOrderLines      SalesOrderLine[]          @relation("SalesOrderLineSourcePromo")
+  salesInvoiceLines    SalesInvoiceLine[]        @relation("SalesInvoiceLineSourcePromo")
+  priceChangeAuditLogs PriceChangeAuditLog[]
 
   @@unique([companyId, code])
   @@index([companyId, status, validFrom, validTo])
@@ -5551,6 +5645,7 @@ model PromotionScope {
   customerGroupId    BigInt?            @map("customer_group_id")
   customerId         BigInt?            @map("customer_id")
   priceListId        BigInt?            @map("price_list_id")
+  salesChannelId     String?            @map("sales_channel_id") @db.Uuid
   isExcluded         Boolean            @default(false) @map("is_excluded")
 
   promotionVersion PromotionVersion @relation(fields: [promotionVersionId], references: [id], onDelete: Cascade)
@@ -5561,8 +5656,10 @@ model PromotionScope {
   customerGroup    CustomerGroup?   @relation(fields: [customerGroupId], references: [id], onDelete: Cascade)
   customer         Customer?        @relation(fields: [customerId], references: [id], onDelete: Cascade)
   priceList        PriceList?       @relation(fields: [priceListId], references: [id], onDelete: Cascade)
+  salesChannel     SalesChannel?    @relation("PromotionScopeSalesChannel", fields: [salesChannelId], references: [id], onDelete: Cascade)
 
   @@index([promotionVersionId, scopeType])
+  @@index([promotionVersionId, scopeType, salesChannelId])
   @@index([branchId])
   @@map("promotion_scopes")
 }
@@ -6343,12 +6440,17 @@ model PosActionApproval {
   status                PosApprovalStatus        @default(PENDING)
   requestedAmount       Decimal?                 @map("requested_amount") @db.Decimal(18, 4)
   requestedPercent      Decimal?                 @map("requested_percent") @db.Decimal(5, 2)
+  inventoryItemId       BigInt?                  @map("inventory_item_id")
+  expectedUnitPrice     Decimal?                 @map("expected_unit_price") @db.Decimal(18, 4)
+  minimumSellingPrice   Decimal?                 @map("minimum_selling_price") @db.Decimal(18, 4)
+  approvalContextHash   String?                  @map("approval_context_hash") @db.VarChar(64)
   reason                String                   @db.Text
   decisionNotes         String?                  @map("decision_notes") @db.Text
   metadata              Json?
   requestedAt           DateTime                 @default(now()) @map("requested_at") @db.Timestamptz(6)
   decidedAt             DateTime?                @map("decided_at") @db.Timestamptz(6)
   expiresAt             DateTime?                @map("expires_at") @db.Timestamptz(6)
+  consumedAt            DateTime?                @map("consumed_at") @db.Timestamptz(6)
 
   company             Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
   branch              Branch              @relation(fields: [branchId], references: [id], onDelete: Restrict)
@@ -6357,11 +6459,13 @@ model PosActionApproval {
   posSession          PosSession?         @relation(fields: [posSessionId], references: [id], onDelete: SetNull)
   registerSession     PosRegisterSession? @relation(fields: [registerSessionId], references: [id], onDelete: SetNull)
   approvalPolicy      ApprovalPolicy?     @relation(fields: [approvalPolicyId], references: [id], onDelete: SetNull)
+  inventoryItem       InventoryItem?      @relation(fields: [inventoryItemId], references: [id], onDelete: SetNull)
   requestedByEmployee Employee            @relation("PosApprovalRequestedBy", fields: [requestedByEmployeeId], references: [id], onDelete: Restrict)
   approverEmployee    Employee?           @relation("PosApprovalApprover", fields: [approverEmployeeId], references: [id], onDelete: SetNull)
 
   @@index([companyId, branchId, status, requestedAt])
   @@index([posTerminalId, status])
+  @@index([inventoryItemId, approvalContextHash])
   @@map("pos_action_approvals")
 }
 
@@ -6564,6 +6668,18 @@ model SalesChannel {
   refundPolicyRules    RefundPolicyRule[]
   refundRequests       RefundRequest[]
   customerExternalRefs CustomerExternalReference[]
+
+  // Feature 022
+  defaultForCompanies   Company[]             @relation("CompanyDefaultSalesChannel")
+  defaultForRoles       Role[]                @relation("RoleDefaultSalesChannel")
+  defaultForEmployees   Employee[]            @relation("EmployeeDefaultSalesChannel")
+  roleSalesChannels     RoleSalesChannel[]
+  employeeSalesChannels EmployeeSalesChannel[]
+  priceOverridePolicies PriceOverridePolicy[]
+  customerPricingRules  CustomerPricingRule[]
+  minimumSellingPrices  MinimumSellingPrice[]
+  priceChangeAuditLogs  PriceChangeAuditLog[]
+  promotionScopes       PromotionScope[]      @relation("PromotionScopeSalesChannel")
 
   @@unique([companyId, code])
   @@unique([id, companyId])
@@ -7069,24 +7185,32 @@ model SalesOrderApproval {
   id                    BigInt    @id @default(autoincrement())
   companyId             BigInt    @map("company_id")
   salesOrderId          BigInt    @map("sales_order_id")
+  salesOrderLineId      BigInt?   @map("sales_order_line_id")
   approvalType          String    @map("approval_type") @db.VarChar(50)
   status                String    @default("PENDING") @db.VarChar(30)
   requestedByEmployeeId BigInt    @map("requested_by_employee_id")
   approvedByEmployeeId  BigInt?   @map("approved_by_employee_id")
   originalValue         Json      @map("original_value")
   requestedValue        Json      @map("requested_value")
+  expectedUnitPrice     Decimal?  @map("expected_unit_price") @db.Decimal(18, 4)
+  minimumSellingPrice   Decimal?  @map("minimum_selling_price") @db.Decimal(18, 4)
+  approvalContextHash   String?   @map("approval_context_hash") @db.VarChar(64)
   requestReason         String    @map("request_reason") @db.Text
   decisionNotes         String?   @map("decision_notes") @db.Text
   requestedAt           DateTime  @default(now()) @map("requested_at") @db.Timestamptz(6)
   decidedAt             DateTime? @map("decided_at") @db.Timestamptz(6)
+  expiresAt             DateTime? @map("expires_at") @db.Timestamptz(6)
+  consumedAt            DateTime? @map("consumed_at") @db.Timestamptz(6)
 
-  company             Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  salesOrder          SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
-  requestedByEmployee Employee   @relation("SalesApprovalRequestedBy", fields: [requestedByEmployeeId], references: [id], onDelete: Restrict)
-  approvedByEmployee  Employee?  @relation("SalesApprovalDecidedBy", fields: [approvedByEmployeeId], references: [id], onDelete: Restrict)
+  company             Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  salesOrder          SalesOrder      @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  salesOrderLine      SalesOrderLine? @relation(fields: [salesOrderLineId], references: [id], onDelete: Cascade)
+  requestedByEmployee Employee        @relation("SalesApprovalRequestedBy", fields: [requestedByEmployeeId], references: [id], onDelete: Restrict)
+  approvedByEmployee  Employee?       @relation("SalesApprovalDecidedBy", fields: [approvedByEmployeeId], references: [id], onDelete: Restrict)
 
   @@index([companyId, status, approvalType])
   @@index([salesOrderId])
+  @@index([salesOrderLineId, approvalContextHash])
   @@map("sales_order_approvals")
 }
 
@@ -9123,5 +9247,260 @@ model FulfillmentConfiguration {
 
   @@unique([companyId, branchId, warehouseId])
   @@map("fulfillment_configurations")
+}
+
+// =============================================================================
+// FEATURE 022: SALES SETTINGS, ADVANCED PRICING RULES & SALES CHANNELS
+// =============================================================================
+
+model RoleSalesChannel {
+  id                  String   @id @default(uuid()) @db.Uuid
+  companyId           BigInt   @map("company_id")
+  roleId              String   @map("role_id") @db.Uuid
+  salesChannelId      String   @map("sales_channel_id") @db.Uuid
+  isDefault           Boolean  @default(false) @map("is_default")
+  isActive            Boolean  @default(true) @map("is_active")
+  createdByEmployeeId BigInt?  @map("created_by_employee_id")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  role              Role         @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  salesChannel      SalesChannel @relation(fields: [salesChannelId], references: [id], onDelete: Cascade)
+  createdByEmployee Employee?    @relation("RoleSalesChannelCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@unique([companyId, roleId, salesChannelId], map: "uq_role_sales_channels_company_role_channel")
+  @@index([companyId, roleId, isActive])
+  @@map("role_sales_channels")
+}
+
+model EmployeeSalesChannel {
+  id                  String    @id @default(uuid()) @db.Uuid
+  companyId           BigInt    @map("company_id")
+  employeeId          BigInt    @map("employee_id")
+  salesChannelId      String    @map("sales_channel_id") @db.Uuid
+  isDefault           Boolean   @default(false) @map("is_default")
+  isActive            Boolean   @default(true) @map("is_active")
+  validFrom           DateTime  @default(now()) @map("valid_from") @db.Timestamptz(6)
+  validTo             DateTime? @map("valid_to") @db.Timestamptz(6)
+  createdByEmployeeId BigInt?   @map("created_by_employee_id")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  employee          Employee     @relation("EmployeeAllowedSalesChannels", fields: [employeeId], references: [id], onDelete: Cascade)
+  salesChannel      SalesChannel @relation(fields: [salesChannelId], references: [id], onDelete: Cascade)
+  createdByEmployee Employee?    @relation("EmployeeSalesChannelCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@unique([companyId, employeeId, salesChannelId], map: "uq_employee_sales_channels_company_emp_channel")
+  @@index([companyId, employeeId, isActive])
+  @@map("employee_sales_channels")
+}
+
+model PriceOverridePolicy {
+  id                        BigInt    @id @default(autoincrement())
+  companyId                 BigInt    @map("company_id")
+  scopeType                 String    @map("scope_type") @db.VarChar(30)
+  salesChannelId            String?   @map("sales_channel_id") @db.Uuid
+  roleId                    String?   @map("role_id") @db.Uuid
+  employeeId                BigInt?   @map("employee_id")
+  categoryId                BigInt?   @map("category_id")
+  productId                 BigInt?   @map("product_id")
+  productVariantId          BigInt?   @map("product_variant_id")
+  maxDiscountPercent        Decimal   @default(0.0000) @map("max_discount_percent") @db.Decimal(7, 4)
+  maxAbsoluteReduction      Decimal?  @map("max_absolute_reduction") @db.Decimal(18, 4)
+  allowPriceIncrease        Boolean   @default(false) @map("allow_price_increase")
+  allowPriceDecrease        Boolean   @default(true) @map("allow_price_decrease")
+  isHardCap                 Boolean   @default(false) @map("is_hard_cap")
+  requireReason             Boolean   @default(true) @map("require_reason")
+  requireApprovalAboveLimit Boolean   @default(true) @map("require_approval_above_limit")
+  approvalPolicyId          String?   @map("approval_policy_id") @db.Uuid
+  validFrom                 DateTime  @default(now()) @map("valid_from") @db.Timestamptz(6)
+  validTo                   DateTime? @map("valid_to") @db.Timestamptz(6)
+  isActive                  Boolean   @default(true) @map("is_active")
+  createdByEmployeeId       BigInt?   @map("created_by_employee_id")
+  updatedByEmployeeId       BigInt?   @map("updated_by_employee_id")
+  createdAt                 DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  salesChannel      SalesChannel?    @relation(fields: [salesChannelId], references: [id], onDelete: Cascade)
+  role              Role?            @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  employee          Employee?        @relation("PriceOverridePolicyEmployee", fields: [employeeId], references: [id], onDelete: Cascade)
+  category          ProductCategory? @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  product           Product?         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productVariant    ProductVariant?  @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
+  approvalPolicy    ApprovalPolicy?  @relation(fields: [approvalPolicyId], references: [id], onDelete: SetNull)
+  createdByEmployee Employee?        @relation("PriceOverridePolicyCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  updatedByEmployee Employee?        @relation("PriceOverridePolicyUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, scopeType, isActive])
+  @@index([companyId, employeeId, isActive])
+  @@index([companyId, roleId, isActive])
+  @@index([companyId, productId, productVariantId, isActive])
+  @@map("price_override_policies")
+}
+
+model CustomerPricingRule {
+  id                   BigInt    @id @default(autoincrement())
+  companyId            BigInt    @map("company_id")
+  customerId           BigInt?   @map("customer_id")
+  customerGroupId      BigInt?   @map("customer_group_id")
+  priceListId          BigInt?   @map("price_list_id")
+  salesChannelId       String?   @map("sales_channel_id") @db.Uuid
+  productId            BigInt    @map("product_id")
+  productVariantId     BigInt?   @map("product_variant_id")
+  unitOfMeasureId      BigInt    @map("unit_of_measure_id")
+  currencyId           Int       @map("currency_id") @db.SmallInt
+  pricingMethod        String    @default("FIXED_PRICE") @map("pricing_method") @db.VarChar(30)
+  fixedPrice           Decimal?  @map("fixed_price") @db.Decimal(18, 4)
+  discountPercent      Decimal?  @map("discount_percent") @db.Decimal(7, 4)
+  discountAmount       Decimal?  @map("discount_amount") @db.Decimal(18, 4)
+  minQuantity          Decimal   @default(1.0000) @map("min_quantity") @db.Decimal(18, 4)
+  maxQuantity          Decimal?  @map("max_quantity") @db.Decimal(18, 4)
+  priority             Int       @default(10)
+  validFrom            DateTime  @default(now()) @map("valid_from") @db.Timestamptz(6)
+  validTo              DateTime? @map("valid_to") @db.Timestamptz(6)
+  approvalStatus       String    @default("APPROVED") @map("approval_status") @db.VarChar(30)
+  versionNumber        Int       @default(1) @map("version_number")
+  isActive             Boolean   @default(true) @map("is_active")
+  notes                String?   @db.Text
+  createdByEmployeeId  BigInt?   @map("created_by_employee_id")
+  updatedByEmployeeId  BigInt?   @map("updated_by_employee_id")
+  approvedByEmployeeId BigInt?   @map("approved_by_employee_id")
+  approvedAt           DateTime? @map("approved_at") @db.Timestamptz(6)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company              Company                      @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  customer             Customer?                    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerGroup        CustomerGroup?               @relation(fields: [customerGroupId], references: [id], onDelete: Cascade)
+  priceList            PriceList?                   @relation(fields: [priceListId], references: [id], onDelete: SetNull)
+  salesChannel         SalesChannel?                @relation(fields: [salesChannelId], references: [id], onDelete: SetNull)
+  product              Product                      @relation(fields: [productId], references: [id], onDelete: Restrict)
+  productVariant       ProductVariant?              @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
+  unitOfMeasure        UnitOfMeasure                @relation(fields: [unitOfMeasureId], references: [id], onDelete: Restrict)
+  currency             Currency                     @relation(fields: [currencyId], references: [id], onDelete: Restrict)
+  createdByEmployee    Employee?                    @relation("CustomerPricingRuleCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  updatedByEmployee    Employee?                    @relation("CustomerPricingRuleUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+  approvedByEmployee   Employee?                    @relation("CustomerPricingRuleApprovedBy", fields: [approvedByEmployeeId], references: [id], onDelete: SetNull)
+  versions             CustomerPricingRuleVersion[]
+  salesOrderLines      SalesOrderLine[]
+  salesInvoiceLines    SalesInvoiceLine[]
+  priceChangeAuditLogs PriceChangeAuditLog[]
+
+  @@index([companyId, customerId, productId, productVariantId, isActive])
+  @@index([companyId, customerGroupId, productId, productVariantId, isActive])
+  @@index([companyId, salesChannelId, validFrom, validTo])
+  @@map("customer_pricing_rules")
+}
+
+model CustomerPricingRuleVersion {
+  id              BigInt   @id @default(autoincrement())
+  ruleId          BigInt   @map("rule_id")
+  companyId       BigInt   @map("company_id")
+  versionNumber   Int      @map("version_number")
+  changeAction    String   @map("change_action") @db.VarChar(30)
+  snapshotPayload Json     @map("snapshot_payload")
+  actorEmployeeId BigInt?  @map("actor_employee_id")
+  notes           String?  @db.Text
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  rule          CustomerPricingRule @relation(fields: [ruleId], references: [id], onDelete: Restrict)
+  company       Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  actorEmployee Employee?           @relation("CustomerPricingRuleVersionActor", fields: [actorEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([ruleId, versionNumber(sort: Desc)])
+  @@index([companyId, createdAt(sort: Desc)])
+  @@map("customer_pricing_rule_versions")
+}
+
+model MinimumSellingPrice {
+  id                    BigInt    @id @default(autoincrement())
+  companyId             BigInt    @map("company_id")
+  productId             BigInt    @map("product_id")
+  productVariantId      BigInt?   @map("product_variant_id")
+  salesChannelId        String?   @map("sales_channel_id") @db.Uuid
+  unitOfMeasureId       BigInt    @map("unit_of_measure_id")
+  currencyId            Int       @map("currency_id") @db.SmallInt
+  minSellingPrice       Decimal   @map("min_selling_price") @db.Decimal(18, 4)
+  allowVariantOverride  Boolean   @default(true) @map("allow_variant_override")
+  requiresApprovalBelow Boolean   @default(true) @map("requires_approval_below")
+  approvalPolicyId      String?   @map("approval_policy_id") @db.Uuid
+  effectiveFrom         DateTime  @default(now()) @map("effective_from") @db.Timestamptz(6)
+  effectiveTo           DateTime? @map("effective_to") @db.Timestamptz(6)
+  isActive              Boolean   @default(true) @map("is_active")
+  createdByEmployeeId   BigInt?   @map("created_by_employee_id")
+  updatedByEmployeeId   BigInt?   @map("updated_by_employee_id")
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  product           Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productVariant    ProductVariant? @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
+  salesChannel      SalesChannel?   @relation(fields: [salesChannelId], references: [id], onDelete: Cascade)
+  unitOfMeasure     UnitOfMeasure   @relation(fields: [unitOfMeasureId], references: [id], onDelete: Restrict)
+  currency          Currency        @relation(fields: [currencyId], references: [id], onDelete: Restrict)
+  approvalPolicy    ApprovalPolicy? @relation(fields: [approvalPolicyId], references: [id], onDelete: SetNull)
+  createdByEmployee Employee?       @relation("MinimumSellingPriceCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  updatedByEmployee Employee?       @relation("MinimumSellingPriceUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, productId, productVariantId, salesChannelId, isActive, effectiveFrom(sort: Desc)])
+  @@map("minimum_selling_prices")
+}
+
+model PriceChangeAuditLog {
+  id                     BigInt   @id @default(autoincrement())
+  companyId              BigInt   @map("company_id")
+  eventType              String   @map("event_type") @db.VarChar(60)
+  actorEmployeeId        BigInt   @map("actor_employee_id")
+  actorRoleContext       Json     @default("[]") @map("actor_role_context")
+  salesChannelId         String?  @map("sales_channel_id") @db.Uuid
+  customerId             BigInt?  @map("customer_id")
+  productId              BigInt?  @map("product_id")
+  productVariantId       BigInt?  @map("product_variant_id")
+  salesOrderId           BigInt?  @map("sales_order_id")
+  salesOrderLineId       BigInt?  @map("sales_order_line_id")
+  salesInvoiceId         BigInt?  @map("sales_invoice_id")
+  originalReferencePrice Decimal? @map("original_reference_price") @db.Decimal(18, 4)
+  previousPrice          Decimal? @map("previous_price") @db.Decimal(18, 4)
+  requestedPrice         Decimal? @map("requested_price") @db.Decimal(18, 4)
+  approvedPrice          Decimal? @map("approved_price") @db.Decimal(18, 4)
+  finalPrice             Decimal? @map("final_price") @db.Decimal(18, 4)
+  discountPercent        Decimal? @map("discount_percent") @db.Decimal(7, 4)
+  minimumSellingPrice    Decimal? @map("minimum_selling_price") @db.Decimal(18, 4)
+  priceListId            BigInt?  @map("price_list_id")
+  customerPricingRuleId  BigInt?  @map("customer_pricing_rule_id")
+  promotionId            BigInt?  @map("promotion_id")
+  overrideReason         String?  @map("override_reason") @db.Text
+  approvalRequestId      String?  @map("approval_request_id") @db.VarChar(100)
+  approvalSource         String?  @map("approval_source") @db.VarChar(30)
+  approverEmployeeId     BigInt?  @map("approver_employee_id")
+  pricingSnapshot        Json?    @map("pricing_snapshot")
+  correlationId          String   @map("correlation_id") @db.VarChar(128)
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company             Company              @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  actorEmployee       Employee             @relation("PriceAuditActor", fields: [actorEmployeeId], references: [id], onDelete: Restrict)
+  salesChannel        SalesChannel?        @relation(fields: [salesChannelId], references: [id], onDelete: SetNull)
+  customer            Customer?            @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  product             Product?             @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productVariant      ProductVariant?      @relation(fields: [productVariantId], references: [id], onDelete: SetNull)
+  salesOrder          SalesOrder?          @relation(fields: [salesOrderId], references: [id], onDelete: SetNull)
+  salesOrderLine      SalesOrderLine?      @relation(fields: [salesOrderLineId], references: [id], onDelete: SetNull)
+  salesInvoice        SalesInvoice?        @relation(fields: [salesInvoiceId], references: [id], onDelete: SetNull)
+  priceList           PriceList?           @relation(fields: [priceListId], references: [id], onDelete: SetNull)
+  customerPricingRule CustomerPricingRule? @relation(fields: [customerPricingRuleId], references: [id], onDelete: SetNull)
+  promotion           Promotion?           @relation(fields: [promotionId], references: [id], onDelete: SetNull)
+  approverEmployee    Employee?            @relation("PriceAuditApprover", fields: [approverEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, createdAt(sort: Desc)])
+  @@index([salesOrderId, createdAt(sort: Desc)])
+  @@index([salesInvoiceId, createdAt(sort: Desc)])
+  @@index([companyId, eventType, createdAt(sort: Desc)])
+  @@index([companyId, actorEmployeeId, createdAt(sort: Desc)])
+  @@index([companyId, productId, createdAt(sort: Desc)])
+  @@index([correlationId])
+  @@map("price_change_audit_logs")
 }
 

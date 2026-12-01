@@ -69,10 +69,6 @@ export const Route = createRootRouteWithContext<{
         type: 'image/svg+xml',
         href: '/icons/icon.svg',
       },
-      {
-        rel: 'preconnect',
-        href: 'https://fonts.googleapis.com',
-      },
     ],
   }),
   component: RootComponent,

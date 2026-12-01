@@ -35,35 +35,34 @@ export const executeApprovalDecisionServerFn = createServerFn({ method: 'POST' }
     const ctx = await getTenantContext();
     const permissions: string[] = [];
 
-    if (ctx.employeeId) {
-      const requiredPermission =
-        data.documentType === 'SUPPLIER_SUSPENSION'
-          ? 'suppliers.supplier.suspend'
-          : 'suppliers.supplier.approve';
+    if (!ctx.employeeId) {
+      throw new Error('UNAUTHORIZED: Active employee session required');
+    }
 
-      await authorizeOperation({
-        requiredPermission,
-        employeeId: ctx.employeeId.toString(),
-        throwOnDenied: true,
-      });
-      permissions.push(requiredPermission);
+    const requiredPermission =
+      data.documentType === 'SUPPLIER_SUSPENSION'
+        ? 'suppliers.supplier.suspend'
+        : 'suppliers.supplier.approve';
 
-      const canBypass = await authorizeOperation({
-        requiredPermission: 'suppliers.approval.bypass_sod',
-        employeeId: ctx.employeeId.toString(),
-        throwOnDenied: false,
-      });
-      if (canBypass.allowed) {
-        permissions.push('suppliers.approval.bypass_sod');
-      }
-    } else {
-      // Standalone / test context fallback
-      permissions.push('suppliers.supplier.approve');
+    await authorizeOperation({
+      requiredPermission,
+      employeeId: ctx.employeeId.toString(),
+      throwOnDenied: true,
+    });
+    permissions.push(requiredPermission);
+
+    const canBypass = await authorizeOperation({
+      requiredPermission: 'suppliers.approval.bypass_sod',
+      employeeId: ctx.employeeId.toString(),
+      throwOnDenied: false,
+    });
+    if (canBypass.allowed) {
+      permissions.push('suppliers.approval.bypass_sod');
     }
 
     return await getApprovalService().executeApprovalDecision(data, {
       companyId: ctx.companyId,
-      employeeId: ctx.employeeId || 1n,
+      employeeId: ctx.employeeId,
       permissions,
     });
   });

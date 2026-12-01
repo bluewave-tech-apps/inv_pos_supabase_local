@@ -43,6 +43,7 @@ import {
 } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { QuantityTiersModal } from './QuantityTiersModal'
+import { scanPriceListMinimumConflictsServerFn } from '../api/minimum-price.api'
 import { BulkImportDialog } from './BulkImportDialog'
 import { CostPriceAdvisorModal } from './CostPriceAdvisorModal'
 import { PermissionGate } from '@/modules/rbac/components/PermissionGate'
@@ -91,6 +92,23 @@ export function PriceItemsTable({
   const [isAdvisorOpen, setIsAdvisorOpen] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
+
+  const { data: minPriceConflicts = [] } = useQuery({
+    queryKey: ['price-list-min-conflicts', version.id],
+    queryFn: () =>
+      scanPriceListMinimumConflictsServerFn({ data: { priceListVersionId: version.id } }),
+    enabled: Boolean(version?.id),
+  })
+  const conflictMap = useMemo(() => {
+    const m = new Map<string, { minSellingPrice: string; shortfall: string }>()
+    for (const c of minPriceConflicts) {
+      m.set(c.priceListItemId, {
+        minSellingPrice: c.effectiveMinimumPrice,
+        shortfall: c.shortfallAmount,
+      })
+    }
+    return m
+  }, [minPriceConflicts])
 
   const handleExport = async () => {
     setExportError(null)
@@ -504,9 +522,21 @@ export function PriceItemsTable({
                       {item.unitOfMeasureCode || item.unitOfMeasureName || `#${item.unitOfMeasureId}`}
                     </TableCell>
                     <TableCell>
-                      <span className="font-mono font-bold text-xs text-foreground">
-                        ${item.unitPrice}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono font-bold text-xs text-foreground">
+                          ${item.unitPrice}
+                        </span>
+                        {conflictMap.has(item.id) && (
+                          <Badge
+                            variant="destructive"
+                            className="text-[10px] px-1.5 py-0 gap-1"
+                            title={`Configured minimum selling price is $${conflictMap.get(item.id)!.minSellingPrice}`}
+                          >
+                            <AlertCircle className="h-2.5 w-2.5" />
+                            Below Min (${conflictMap.get(item.id)!.minSellingPrice})
+                          </Badge>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell>
                       <PermissionGate

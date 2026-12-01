@@ -49,14 +49,18 @@ import {
   syncPosOfflineOperationsServerFn,
 } from '../api/pos-offline.api'
 import { usePosOfflineQueueStore } from '../stores/pos-offline-queue.store'
+import { useAuthStore } from '@/modules/auth/hooks/useAuth'
 import type { PosOfflineOperationDto, PosOfflineOperationStatus } from '../types/pos.types'
 
 export const PosOfflineQueuePanel: React.FC = () => {
   const qc = useQueryClient()
+  const activeCompanyId = useAuthStore(
+    (s) => s.employeeProfile?.companyId ?? s.employeeProfile?.primaryBranchId ?? null
+  )
   const {
     isOnline,
     isSyncing,
-    operations: localOps,
+    operations: rawLocalOps,
     lastSyncedAt,
     setOnlineStatus,
     setSyncing,
@@ -64,6 +68,14 @@ export const PosOfflineQueuePanel: React.FC = () => {
     markOperationResult,
     removeSyncedOperations,
   } = usePosOfflineQueueStore()
+
+  const localOps = React.useMemo(
+    () =>
+      activeCompanyId
+        ? rawLocalOps.filter((op) => Boolean(op.companyId) && op.companyId === activeCompanyId)
+        : [],
+    [rawLocalOps, activeCompanyId]
+  )
 
   const [statusFilter, setStatusFilter] = useState<'ALL' | PosOfflineOperationStatus>('ALL')
   const [resolveTarget, setResolveTarget] = useState<PosOfflineOperationDto | null>(null)

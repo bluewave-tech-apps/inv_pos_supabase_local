@@ -13,6 +13,7 @@ export const PosRoleTemplateKeySchema = z.enum([
 export const PosApprovalOperationTypeSchema = z.enum([
   'MANUAL_DISCOUNT',
   'PRICE_OVERRIDE',
+  'MINIMUM_PRICE_EXCEPTION',
   'STOCK_OVERRIDE',
   'REFUND_OVERRIDE',
   'PAYMENT_VOID',
@@ -51,6 +52,9 @@ export const VerifyEmployeePinSchema = z.object({
   purpose: z
     .enum(['CASHIER_SWITCH', 'SENSITIVE_REAUTH', 'SUPERVISOR_OVERRIDE'])
     .default('SENSITIVE_REAUTH'),
+  operationType: PosApprovalOperationTypeSchema.optional(),
+  reason: z.string().trim().max(500).optional(),
+  inventoryItemId: z.string().optional().nullable(),
 })
 
 export const RequestPosApprovalSchema = z.object({
@@ -62,6 +66,10 @@ export const RequestPosApprovalSchema = z.object({
   referenceEntityId: z.string().trim().max(100).default(''),
   requestedAmount: z.string().optional().nullable(),
   requestedPercent: z.string().optional().nullable(),
+  inventoryItemId: z.string().optional().nullable(),
+  expectedUnitPrice: z.string().optional().nullable(),
+  minimumSellingPrice: z.string().optional().nullable(),
+  approvalContextHash: z.string().max(64).optional().nullable(),
   reason: z.string().trim().min(3).max(500),
   metadata: z.record(z.unknown()).optional().nullable(),
 })
@@ -75,6 +83,10 @@ export const GrantPosActionApprovalSchema = z.object({
   referenceEntityId: z.string().trim().max(100),
   requestedAmount: z.string().optional().nullable(),
   requestedPercent: z.string().optional().nullable(),
+  inventoryItemId: z.string().optional().nullable(),
+  expectedUnitPrice: z.string().optional().nullable(),
+  minimumSellingPrice: z.string().optional().nullable(),
+  approvalContextHash: z.string().max(64).optional().nullable(),
   reason: z.string().trim().min(3).max(500),
   approverEmployeeId: z.string().min(1),
   approverPin: z.string().regex(/^\d{4,12}$/, 'Supervisor PIN must be 4 to 12 digits'),

@@ -17,76 +17,180 @@ import { serializeBigInts } from '../utils/api-response'
 export const listPromotionsServerFn = createServerFn({ method: 'GET' })
   .validator(ListPromotionsFilterSchema.partial())
   .handler(async ({ data }) => {
-    return serializeBigInts(await promotionManagementService.listPromotions(data))
+    const { requireAuthenticatedContext } = await import(
+      '@/modules/auth/services/request-guard.server'
+    )
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'promotions.promotion.view',
+    })
+    return serializeBigInts(
+      await promotionManagementService.listPromotions({
+        ...data,
+        companyId: ctx.companyId.toString(),
+      })
+    )
   })
 
 export const getPromotionDetailServerFn = createServerFn({ method: 'GET' })
-  .validator(z.object({ companyId: z.string().default('1'), promotionId: z.string().min(1) }))
+  .validator(z.object({ companyId: z.string().optional().default('1'), promotionId: z.string().min(1) }))
   .handler(async ({ data }) => {
+    const { requireAuthenticatedContext } = await import(
+      '@/modules/auth/services/request-guard.server'
+    )
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'promotions.promotion.view',
+    })
     return serializeBigInts(
-      await promotionManagementService.getPromotionDetail(data.companyId, data.promotionId)
+      await promotionManagementService.getPromotionDetail(
+        ctx.companyId.toString(),
+        data.promotionId
+      )
     )
   })
 
 export const createPromotionServerFn = createServerFn({ method: 'POST' })
   .validator(CreatePromotionInputSchema)
   .handler(async ({ data }) => {
-    return serializeBigInts(await promotionManagementService.createPromotion(data))
+    const { requireAuthenticatedContext } = await import(
+      '@/modules/auth/services/request-guard.server'
+    )
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'promotions.promotion.create',
+    })
+    return serializeBigInts(
+      await promotionManagementService.createPromotion({
+        ...data,
+        companyId: ctx.companyId.toString(),
+        actorEmployeeId: ctx.employeeId.toString(),
+      })
+    )
   })
 
 export const updatePromotionServerFn = createServerFn({ method: 'POST' })
   .validator(UpdatePromotionInputSchema)
   .handler(async ({ data }) => {
-    return serializeBigInts(await promotionManagementService.updatePromotionDraft(data))
+    const { requireAuthenticatedContext } = await import(
+      '@/modules/auth/services/request-guard.server'
+    )
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'promotions.promotion.update',
+    })
+    return serializeBigInts(
+      await promotionManagementService.updatePromotionDraft({
+        ...data,
+        companyId: ctx.companyId.toString(),
+        actorEmployeeId: ctx.employeeId.toString(),
+      })
+    )
   })
 
 export const submitPromotionVersionServerFn = createServerFn({ method: 'POST' })
   .validator(PromotionVersionActionSchema)
   .handler(async ({ data }) => {
-    return serializeBigInts(await promotionApprovalService.submitVersion(data))
+    const { requireAuthenticatedContext } = await import(
+      '@/modules/auth/services/request-guard.server'
+    )
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'promotions.promotion.submit',
+    })
+    return serializeBigInts(
+      await promotionApprovalService.submitVersion({
+        ...data,
+        companyId: ctx.companyId.toString(),
+        actorEmployeeId: ctx.employeeId.toString(),
+      })
+    )
   })
 
 export const approvePromotionVersionServerFn = createServerFn({ method: 'POST' })
   .validator(PromotionVersionActionSchema)
   .handler(async ({ data }) => {
-    return serializeBigInts(await promotionApprovalService.approveVersion(data))
+    const { requireAuthenticatedContext } = await import(
+      '@/modules/auth/services/request-guard.server'
+    )
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'promotions.promotion.approve',
+    })
+    return serializeBigInts(
+      await promotionApprovalService.approveVersion({
+        ...data,
+        companyId: ctx.companyId.toString(),
+        actorEmployeeId: ctx.employeeId.toString(),
+      })
+    )
   })
 
 export const rejectPromotionVersionServerFn = createServerFn({ method: 'POST' })
   .validator(RejectPromotionVersionSchema)
   .handler(async ({ data }) => {
-    return serializeBigInts(await promotionApprovalService.rejectVersion(data))
+    const { requireAuthenticatedContext } = await import(
+      '@/modules/auth/services/request-guard.server'
+    )
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'promotions.promotion.reject',
+    })
+    return serializeBigInts(
+      await promotionApprovalService.rejectVersion({
+        ...data,
+        companyId: ctx.companyId.toString(),
+        actorEmployeeId: ctx.employeeId.toString(),
+      })
+    )
   })
 
 export const publishPromotionVersionServerFn = createServerFn({ method: 'POST' })
   .validator(PromotionVersionActionSchema)
   .handler(async ({ data }) => {
-    return serializeBigInts(await promotionApprovalService.publishVersion(data))
+    const { requireAuthenticatedContext } = await import(
+      '@/modules/auth/services/request-guard.server'
+    )
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'promotions.promotion.publish',
+    })
+    return serializeBigInts(
+      await promotionApprovalService.publishVersion({
+        ...data,
+        companyId: ctx.companyId.toString(),
+        actorEmployeeId: ctx.employeeId.toString(),
+      })
+    )
   })
 
 export const listPendingApprovalsServerFn = createServerFn({ method: 'GET' })
-  .validator(z.object({ companyId: z.string().default('1') }))
-  .handler(async ({ data }) => {
+  .validator(z.object({ companyId: z.string().optional().default('1') }))
+  .handler(async () => {
+    const { requireAuthenticatedContext } = await import(
+      '@/modules/auth/services/request-guard.server'
+    )
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['promotions.promotion.approve', 'promotions.promotion.view'],
+    })
     return serializeBigInts(
-      await promotionApprovalService.listPendingApprovals(data.companyId)
+      await promotionApprovalService.listPendingApprovals(ctx.companyId.toString())
     )
   })
 
 export const pausePromotionServerFn = createServerFn({ method: 'POST' })
   .validator(
     z.object({
-      companyId: z.string().default('1'),
+      companyId: z.string().optional().default('1'),
       promotionId: z.string().min(1),
       actorEmployeeId: z.string().optional().nullable(),
       reason: z.string().optional().nullable(),
     })
   )
   .handler(async ({ data }) => {
+    const { requireAuthenticatedContext } = await import(
+      '@/modules/auth/services/request-guard.server'
+    )
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'promotions.promotion.pause',
+    })
     return serializeBigInts(
       await promotionManagementService.pausePromotion(
-        data.companyId,
+        ctx.companyId.toString(),
         data.promotionId,
-        data.actorEmployeeId,
+        ctx.employeeId.toString(),
         data.reason
       )
     )
@@ -95,17 +199,23 @@ export const pausePromotionServerFn = createServerFn({ method: 'POST' })
 export const resumePromotionServerFn = createServerFn({ method: 'POST' })
   .validator(
     z.object({
-      companyId: z.string().default('1'),
+      companyId: z.string().optional().default('1'),
       promotionId: z.string().min(1),
       actorEmployeeId: z.string().optional().nullable(),
     })
   )
   .handler(async ({ data }) => {
+    const { requireAuthenticatedContext } = await import(
+      '@/modules/auth/services/request-guard.server'
+    )
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'promotions.promotion.pause',
+    })
     return serializeBigInts(
       await promotionManagementService.resumePromotion(
-        data.companyId,
+        ctx.companyId.toString(),
         data.promotionId,
-        data.actorEmployeeId
+        ctx.employeeId.toString()
       )
     )
   })
@@ -113,18 +223,24 @@ export const resumePromotionServerFn = createServerFn({ method: 'POST' })
 export const expirePromotionServerFn = createServerFn({ method: 'POST' })
   .validator(
     z.object({
-      companyId: z.string().default('1'),
+      companyId: z.string().optional().default('1'),
       promotionId: z.string().min(1),
       actorEmployeeId: z.string().optional().nullable(),
       reason: z.string().optional().nullable(),
     })
   )
   .handler(async ({ data }) => {
+    const { requireAuthenticatedContext } = await import(
+      '@/modules/auth/services/request-guard.server'
+    )
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'promotions.promotion.expire',
+    })
     return serializeBigInts(
       await promotionManagementService.expirePromotion(
-        data.companyId,
+        ctx.companyId.toString(),
         data.promotionId,
-        data.actorEmployeeId,
+        ctx.employeeId.toString(),
         data.reason
       )
     )
@@ -133,17 +249,23 @@ export const expirePromotionServerFn = createServerFn({ method: 'POST' })
 export const archivePromotionServerFn = createServerFn({ method: 'POST' })
   .validator(
     z.object({
-      companyId: z.string().default('1'),
+      companyId: z.string().optional().default('1'),
       promotionId: z.string().min(1),
       actorEmployeeId: z.string().optional().nullable(),
     })
   )
   .handler(async ({ data }) => {
+    const { requireAuthenticatedContext } = await import(
+      '@/modules/auth/services/request-guard.server'
+    )
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'promotions.promotion.archive',
+    })
     return serializeBigInts(
       await promotionManagementService.archivePromotion(
-        data.companyId,
+        ctx.companyId.toString(),
         data.promotionId,
-        data.actorEmployeeId
+        ctx.employeeId.toString()
       )
     )
   })
@@ -151,19 +273,43 @@ export const archivePromotionServerFn = createServerFn({ method: 'POST' })
 export const clonePromotionServerFn = createServerFn({ method: 'POST' })
   .validator(ClonePromotionInputSchema)
   .handler(async ({ data }) => {
-    return serializeBigInts(await promotionManagementService.clonePromotion(data))
+    const { requireAuthenticatedContext } = await import(
+      '@/modules/auth/services/request-guard.server'
+    )
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'promotions.promotion.clone',
+    })
+    return serializeBigInts(
+      await promotionManagementService.clonePromotion({
+        ...data,
+        companyId: ctx.companyId.toString(),
+        actorEmployeeId: ctx.employeeId.toString(),
+      })
+    )
   })
 
 export const createPromotionVersionServerFn = createServerFn({ method: 'POST' })
   .validator(CreatePromotionVersionInputSchema)
   .handler(async ({ data }) => {
-    return serializeBigInts(await promotionVersioningService.createNewVersion(data))
+    const { requireAuthenticatedContext } = await import(
+      '@/modules/auth/services/request-guard.server'
+    )
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'promotions.promotion.version',
+    })
+    return serializeBigInts(
+      await promotionVersioningService.createNewVersion({
+        ...data,
+        companyId: ctx.companyId.toString(),
+        actorEmployeeId: ctx.employeeId.toString(),
+      })
+    )
   })
 
 export const savePromotionVersionRulesServerFn = createServerFn({ method: 'POST' })
   .validator(
     z.object({
-      companyId: z.string().default('1'),
+      companyId: z.string().optional().default('1'),
       promotionId: z.string().min(1),
       versionId: z.string().min(1),
       conditionGroup: z.any().optional().nullable(),
@@ -174,5 +320,17 @@ export const savePromotionVersionRulesServerFn = createServerFn({ method: 'POST'
     })
   )
   .handler(async ({ data }) => {
-    return serializeBigInts(await promotionVersioningService.saveVersionRules(data))
+    const { requireAuthenticatedContext } = await import(
+      '@/modules/auth/services/request-guard.server'
+    )
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'promotions.promotion.update',
+    })
+    return serializeBigInts(
+      await promotionVersioningService.saveVersionRules({
+        ...data,
+        companyId: ctx.companyId.toString(),
+        actorEmployeeId: ctx.employeeId.toString(),
+      })
+    )
   })

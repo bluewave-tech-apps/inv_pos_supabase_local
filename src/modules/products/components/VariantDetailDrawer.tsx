@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { useToggleVariantStatus } from '../hooks/useProductVariants'
+import { MinimumSellingPriceCard } from '@/modules/pricing/components/MinimumSellingPriceCard'
 import type { ProductVariantDto } from '../types/products.types'
 
 interface VariantDetailDrawerProps {
@@ -169,6 +170,13 @@ export function VariantDetailDrawer({
               Updated: {new Date(variant.updatedAt).toLocaleDateString()}
             </span>
           </div>
+
+          <MinimumSellingPriceCard
+            productId={variant.productId}
+            productVariantId={variant.id}
+            defaultUomId={variant.baseUomId ?? undefined}
+            compact
+          />
         </div>
 
         <DialogFooter className="flex items-center justify-between sm:justify-between border-t pt-4">

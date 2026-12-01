@@ -66,6 +66,7 @@ export class ConditionEvaluatorService {
       customerGroupId?: string | number | bigint | null
       customerId?: string | number | bigint | null
       priceListId?: string | number | bigint | null
+      salesChannelId?: string | null
       isExcluded?: boolean
     }>,
     channels: Array<{ channel: string; isAllowed?: boolean }>,
@@ -129,6 +130,12 @@ export class ConditionEvaluatorService {
             s.priceListId != null &&
             ctx.priceListId != null &&
             String(s.priceListId) === String(ctx.priceListId)
+          )
+        case 'SALES_CHANNEL':
+          return (
+            s.salesChannelId != null &&
+            ctx.salesChannelId != null &&
+            String(s.salesChannelId) === String(ctx.salesChannelId)
           )
         default:
           return false
@@ -269,7 +276,9 @@ export class ConditionEvaluatorService {
           ...(ctx.customerTagIds ?? []).map(String),
           ...(ctx.customerTagCodes ?? []).map((c) => c.toUpperCase()),
         ])
-        const anyHit = expectedValues.some((v) => actualTags.has(v) || actualTags.has(v.toUpperCase()))
+        const anyHit = expectedValues.some(
+          (v: string) => actualTags.has(v) || actualTags.has(v.toUpperCase())
+        )
         rawMatched =
           cond.operator === 'NOT_IN' || cond.operator === 'NOT_EQUALS' ? !anyHit : anyHit
         break

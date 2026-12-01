@@ -84,6 +84,15 @@ export async function attachItemDocumentMetadata(
   actorEmployeeId?: bigint | null
 ): Promise<InventoryItemDocumentDto> {
   const input = AttachItemDocumentMetadataSchema.parse(rawInput)
+  const normalizedPath = input.filePath.trim()
+  if (
+    !normalizedPath ||
+    normalizedPath.includes('..') ||
+    normalizedPath.includes('\\') ||
+    normalizedPath.startsWith('/')
+  ) {
+    throw new Error('Invalid document file path')
+  }
   const inventoryItemId = BigInt(input.inventoryItemId)
 
   const created = await prisma.$transaction(async (tx) => {

@@ -144,8 +144,9 @@ export function PosBarcodeScannerModal({
   const lastScannedRef = useRef<{ code: string; ts: number }>({ code: '', ts: 0 });
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  // QR SVG state for "show" tab
-  const [qrSvgHtml, setQrSvgHtml] = useState<string>('');
+  // QR data URL state for "show" tab (avoids raw SVG HTML injection)
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const cameraTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { customerId, items, addItem } = usePOSCartStore();
 
@@ -166,9 +167,15 @@ export function PosBarcodeScannerModal({
   }, [open, initialMode, previewItem]);
 
   useEffect(() => {
+    return () => {
+      stopCamera();
+    };
+  }, []);
+
+  useEffect(() => {
     const target = selectedShowItem ?? matchedProduct ?? previewItem;
     if (!target) {
-      setQrSvgHtml('');
+      setQrDataUrl('');
       return;
     }
     const payload = JSON.stringify({
@@ -178,17 +185,20 @@ export function PosBarcodeScannerModal({
       variant: target.variantName,
       price: target.unitPrice,
     });
-    QRCode.toString(payload, {
-      type: 'svg',
+    QRCode.toDataURL(payload, {
       margin: 1,
       width: 176,
       color: { dark: '#0f172a', light: '#ffffff' },
     })
-      .then((svg) => setQrSvgHtml(svg))
-      .catch(() => setQrSvgHtml(''));
+      .then((url) => setQrDataUrl(url))
+      .catch(() => setQrDataUrl(''));
   }, [selectedShowItem, matchedProduct, previewItem]);
 
   const stopCamera = () => {
+    if (cameraTimerRef.current) {
+      clearTimeout(cameraTimerRef.current);
+      cameraTimerRef.current = null;
+    }
     if (controlsRef.current) {
       try {
         controlsRef.current.stop();
@@ -196,6 +206,14 @@ export function PosBarcodeScannerModal({
         // Ignore stop errors
       }
       controlsRef.current = null;
+    }
+    const videoEl = videoRef.current;
+    const stream = videoEl?.srcObject as MediaStream | null | undefined;
+    if (stream && typeof stream.getTracks === 'function') {
+      stream.getTracks().forEach((track) => track.stop());
+    }
+    if (videoEl) {
+      videoEl.srcObject = null;
     }
     setIsCameraActive(false);
   };
@@ -225,7 +243,7 @@ export function PosBarcodeScannerModal({
       setIsCameraActive(true);
 
       // Wait a tick for video element to mount
-      setTimeout(async () => {
+      cameraTimerRef.current = setTimeout(async () => {
         if (!videoRef.current) return;
         try {
           const reader = new BrowserMultiFormatReader();
@@ -648,11 +666,14 @@ export function PosBarcodeScannerModal({
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center justify-center gap-1">
                       <QrCode className="w-3.5 h-3.5" /> QR Code (Variant Payload)
                     </div>
-                    {qrSvgHtml ? (
-                      <div
-                        className="w-40 h-40 mx-auto bg-white p-2 rounded-lg border shadow-xs flex items-center justify-center"
-                        dangerouslySetInnerHTML={{ __html: qrSvgHtml }}
-                      />
+                    {qrDataUrl ? (
+                      <div className="w-40 h-40 mx-auto bg-white p-2 rounded-lg border shadow-xs flex items-center justify-center">
+                        <img
+                          src={qrDataUrl}
+                          alt={`QR code for ${displayItem.sku}`}
+                          className="h-36 w-36 object-contain"
+                        />
+                      </div>
                     ) : (
                       <div className="w-40 h-40 mx-auto bg-muted animate-pulse rounded-lg" />
                     )}

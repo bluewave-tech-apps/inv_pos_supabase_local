@@ -49,8 +49,27 @@ if (manifestPath) {
   }
 }
 
-// 2. Check offline fallback page
+// 2. Check offline fallback page & script
 assertFile('offline.html', 'Offline fallback page')
+assertFile('offline.js', 'Offline fallback script')
+
+// 2b. Verify zero source maps leak into production client build
+function collectMapFiles(dir) {
+  const found = []
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) {
+      found.push(...collectMapFiles(full))
+    } else if (entry.isFile() && entry.name.endsWith('.map')) {
+      found.push(path.relative(distClient, full))
+    }
+  }
+  return found
+}
+const mapFiles = fs.existsSync(distClient) ? collectMapFiles(distClient) : []
+if (mapFiles.length > 0) {
+  errors.push(`Production build must not contain source maps: ${mapFiles.join(', ')}`)
+}
 
 // 3. Check built Service Worker
 const swPath = assertFile('sw.js', 'Service Worker')

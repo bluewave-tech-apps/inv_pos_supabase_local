@@ -167,6 +167,6 @@ export const useUIStore = create<UIState>()(
         },
       },
     ),
-    { name: 'UIStore' },
+    { name: 'UIStore', enabled: import.meta.env.DEV },
   ),
 )

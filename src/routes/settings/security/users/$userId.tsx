@@ -19,6 +19,7 @@ import { getPermissionsCatalogServerFn } from '@/modules/rbac/api/permissions.se
 import { RoleAssignmentDialog } from '@/modules/rbac/components/RoleAssignmentDialog'
 import { PermissionOverrideDialog } from '@/modules/rbac/components/PermissionOverrideDialog'
 import { AuthorizationProfileView } from '@/modules/rbac/components/AuthorizationProfileView'
+import { UserSalesChannelConfigCard } from '@/modules/sales-channels/components/UserSalesChannelConfigCard'
 import type { CreateRoleAssignmentInput } from '@/modules/rbac/schemas/assignment.schema'
 import type { CreatePermissionOverrideInput } from '@/modules/rbac/schemas/override.schema'
 
@@ -245,12 +246,15 @@ function UserAuthorizationProfilePage() {
           <p>{(error as any)?.message || t('employees.detail.notFound')}</p>
         </div>
       ) : (
-        <AuthorizationProfileView
-          profile={profile}
-          allPermissions={allPermissions}
-          onQuickOverride={handleQuickOverride}
-          onRevokeOverride={handleRevokeOverride}
-        />
+        <div className="space-y-6">
+          <UserSalesChannelConfigCard employeeId={userId} />
+          <AuthorizationProfileView
+            profile={profile}
+            allPermissions={allPermissions}
+            onQuickOverride={handleQuickOverride}
+            onRevokeOverride={handleRevokeOverride}
+          />
+        </div>
       )}
     </div>
   )

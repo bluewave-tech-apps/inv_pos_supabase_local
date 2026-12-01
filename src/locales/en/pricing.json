@@ -70,5 +70,32 @@
     "confirmDisableTitle": "Disable Price List",
     "confirmEnableTitle": "Enable Price List",
     "companyDefaultBlocked": "Company default price list cannot be disabled until reassigned in Pricing Settings."
+  },
+  "overrideLimits": {
+    "title": "Price Override Governance",
+    "withinLimit": "Within Allowed Limit",
+    "approvalRequired": "Approval Required",
+    "blocked": "Blocked by Policy",
+    "reasonRequired": "Override Reason Required"
+  },
+  "customerPricing": {
+    "title": "Customer & Group Pricing Agreements",
+    "conflictDetected": "Conflicting customer pricing rules detected",
+    "ruleHistory": "Version History"
+  },
+  "minimumPrice": {
+    "title": "Minimum Selling Price Protection",
+    "belowFloor": "Below Minimum Selling Price Floor",
+    "shortfall": "Floor Shortfall",
+    "priceListConflict": "Configured Price List item is below minimum floor"
+  },
+  "channelPromotions": {
+    "title": "Channel-Specific Promotion Eligibility",
+    "excludedChannel": "Excluded on this Sales Channel"
+  },
+  "priceAudit": {
+    "title": "Immutable Price Change Audit Log",
+    "exportCsv": "Export CSV",
+    "noChanges": "No price change events recorded"
   }
 }

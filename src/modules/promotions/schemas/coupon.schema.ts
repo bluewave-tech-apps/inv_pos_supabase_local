@@ -57,6 +57,8 @@ export const ValidateCouponInputSchema = z.object({
   code: z.string().trim().min(1).max(64),
   customerId: z.string().optional().nullable(),
   channel: z.string().optional().nullable(),
+  salesChannelId: z.string().optional().nullable(),
+  salesChannelCode: z.string().optional().nullable(),
   rateLimitKey: z.string().optional().nullable(),
 })
 
@@ -85,6 +87,8 @@ export const RedeemCouponInputSchema = z.object({
   channel: z
     .enum(['POS', 'ONLINE_STORE', 'MOBILE_APP', 'DIRECT_SALES', 'B2B_WHOLESALE', 'ALL'])
     .default('POS'),
+  salesChannelId: z.string().optional().nullable(),
+  salesChannelCode: z.string().optional().nullable(),
   discountAmount: z.string().or(z.number()),
   reservationToken: z.string().optional().nullable(),
   idempotencyKey: z.string().min(4).max(128),

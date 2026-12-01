@@ -29,22 +29,24 @@ export const getItemDocumentsServerFn = createServerFn({ method: 'GET' })
 export const attachItemDocumentMetadataServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => AttachItemDocumentMetadataSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext()
     await authorizeOperation({
       requiredPermission: 'inventory.documents.manage',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     })
-    const ctx = await getTenantContext()
     return attachItemDocumentMetadata(ctx.companyId, data, ctx.employeeId)
   })
 
 export const deleteItemDocumentServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => DeleteItemDocumentSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext()
     await authorizeOperation({
       requiredPermission: 'inventory.documents.manage',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     })
-    const ctx = await getTenantContext()
     return deleteItemDocument(ctx.companyId, data, ctx.employeeId)
   })
 

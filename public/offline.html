@@ -103,56 +103,14 @@
         This page was not cached yet. Your queued POS checkouts and Stock Count entries remain safely stored on this device and will synchronize automatically once connection returns.
       </p>
       <div class="actions">
-        <button class="btn btn-primary" id="retryBtn" onclick="window.location.reload()">
+        <button class="btn btn-primary" id="retryBtn">
           Retry Connection
         </button>
         <a class="btn btn-secondary" id="posLink" href="/pos">Open POS Terminal</a>
         <a class="btn btn-secondary" id="scLink" href="/stock-count">Open Stock Count</a>
       </div>
-      <button class="lang-toggle" id="langToggle" onclick="toggleLang()">العربية</button>
+      <button class="lang-toggle" id="langToggle">العربية</button>
     </main>
-    <script>
-      const copy = {
-        en: {
-          dir: 'ltr',
-          badge: 'Offline Mode',
-          title: 'You are currently offline',
-          desc: 'This page was not cached yet. Your queued POS checkouts and Stock Count entries remain safely stored on this device and will synchronize automatically once connection returns.',
-          retry: 'Retry Connection',
-          pos: 'Open POS Terminal',
-          sc: 'Open Stock Count',
-          toggle: 'العربية',
-        },
-        ar: {
-          dir: 'rtl',
-          badge: 'وضع عدم الاتصال',
-          title: 'أنت غير متصل بالإنترنت حالياً',
-          desc: 'لم يتم تخزين هذه الصفحة مؤقتاً بعد. عمليات نقطة البيع وجرد المخزون المعلقة محفوظة بأمان على هذا الجهاز وستتم مزامنتها تلقائياً فور عودة الاتصال.',
-          retry: 'إعادة المحاولة',
-          pos: 'فتح نقطة البيع',
-          sc: 'فتح جرد المخزون',
-          toggle: 'English',
-        },
-      };
-      let currentLang = (localStorage.getItem('app_i18n_lang') || localStorage.getItem('i18nextLng') || navigator.language || 'en').startsWith('ar') ? 'ar' : 'en';
-      function render() {
-        const t = copy[currentLang];
-        document.documentElement.lang = currentLang;
-        document.documentElement.dir = t.dir;
-        document.getElementById('badge').textContent = t.badge;
-        document.getElementById('title').textContent = t.title;
-        document.getElementById('desc').textContent = t.desc;
-        document.getElementById('retryBtn').textContent = t.retry;
-        document.getElementById('posLink').textContent = t.pos;
-        document.getElementById('scLink').textContent = t.sc;
-        document.getElementById('langToggle').textContent = t.toggle;
-      }
-      function toggleLang() {
-        currentLang = currentLang === 'ar' ? 'en' : 'ar';
-        render();
-      }
-      render();
-      window.addEventListener('online', () => window.location.reload());
-    </script>
+    <script src="/offline.js" defer></script>
   </body>
 </html>

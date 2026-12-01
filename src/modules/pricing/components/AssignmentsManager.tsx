@@ -707,6 +707,24 @@ export function AssignmentsManager({
         conflictingAssignments={conflictData?.conflictingAssignments ?? []}
         message={conflictData?.message}
       />
+
+      {/* Customer-Specific Pricing Governance Callout */}
+      <Card className="border-border/70 bg-muted/20">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm flex items-center gap-2">
+            <Info className="h-4 w-4 text-primary" />
+            Unified Pricing Precedence &amp; Customer-Specific Rules
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="text-xs text-muted-foreground space-y-1">
+          <p>
+            Customer &amp; Customer-Group negotiated rules (manageable in Customer Details → Pricing or Customer Group Details) are evaluated before Price List Assignments inside the centralized Pricing Engine.
+          </p>
+          <p>
+            If a higher-specificity Price List does not price an item, resolution automatically cascades down eligible Channel, Branch, Store, and Company Default Price Lists.
+          </p>
+        </CardContent>
+      </Card>
     </div>
   )
 }

@@ -257,6 +257,7 @@ export interface PricingSettingDTO {
   variantFallbackToProduct: boolean
   missingPriceBehavior: MissingPriceBehavior
   customerGroupPricingEnabled: boolean
+  customerPricingEnabled?: boolean
   quantityTiersEnabled: boolean
   requireCustomerChangeConfirmation: boolean
   allowPriceOverride: boolean

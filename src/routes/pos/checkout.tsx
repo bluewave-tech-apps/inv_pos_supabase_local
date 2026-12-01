@@ -54,6 +54,7 @@ function PosCheckoutWorkbenchPage() {
     appliedCoupons,
     overrideReason,
     approvedByEmployeeId,
+    overrideApprovalId,
     clearCart,
     getTotals,
   } = usePOSCartStore()
@@ -110,9 +111,10 @@ function PosCheckoutWorkbenchPage() {
           allowPartialPayment: allowPartial,
           overrideReason: overrideReason || null,
           approvedByEmployeeId: approvedByEmployeeId || null,
+          approvalId: overrideApprovalId || null,
           couponCodes: appliedCoupons,
           resumedFromSuspendedCartId: resumedFromSuspendedCartId || null,
-          idempotencyKey: `POS-${terminalId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          idempotencyKey: `POS-${terminalId}-${crypto.randomUUID()}`,
           items: items.map((it) => ({
             inventoryItemId: it.inventoryItemId,
             warehouseId: it.warehouseId || defaultWarehouseId || null,

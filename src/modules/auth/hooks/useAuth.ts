@@ -10,7 +10,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { safeJSONStorage } from '@/lib/storage/safeStorage'
 import { isBrowserOffline } from '@/lib/pwa/connectivity'
-import { purgeReadCachesOnLogout } from '@/lib/pwa/idb'
+import { purgeAllClientSessionState } from '@/lib/pwa/session-purge'
 import { supabase } from '@/lib/supabase/client'
 import {
   loginServerFn,
@@ -295,8 +295,8 @@ export function useAuth() {
       console.warn('[useAuth] Supabase signOut warning:', err)
     }
     try {
-      // Multi-tenant security: wipe read caches immediately while keeping scoped unsynced offline queues
-      await purgeReadCachesOnLogout()
+      // Multi-tenant security: wipe read caches and session stores immediately while keeping scoped unsynced offline queues
+      await purgeAllClientSessionState()
     } catch (err) {
       console.warn('[useAuth] PWA read cache purge warning:', err)
     }

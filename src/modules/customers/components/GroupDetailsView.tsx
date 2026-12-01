@@ -32,6 +32,7 @@ import {
   updateCustomerGroupFn,
 } from '../api/customer-groups-tags.api';
 import { CustomerStatusBadge } from './CustomerStatusBadge';
+import { CustomerPricingTab } from './CustomerPricingTab';
 
 export function GroupDetailsView({ groupId }: { groupId: string }) {
   const { t } = useTranslation('customers');
@@ -206,6 +207,11 @@ export function GroupDetailsView({ groupId }: { groupId: string }) {
           </div>
         </CardContent>
       </Card>
+
+      <CustomerPricingTab
+        customerGroupId={groupId}
+        title="Customer Group Specific Pricing Rules"
+      />
 
       <Card>
         <CardHeader>

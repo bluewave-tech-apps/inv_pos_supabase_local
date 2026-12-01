@@ -53,7 +53,32 @@ export function CartLineEditor({
           </div>
           <p className="text-xs font-mono text-muted-foreground">
             {item.sku} · Unit ${Number(item.unitPrice).toFixed(2)} / {item.unitSymbol}
+            {item.isManualPriceOverride && item.basePrice && (
+              <span className="ml-2 text-amber-500">
+                (Ref ${Number(item.basePrice).toFixed(2)})
+              </span>
+            )}
           </p>
+          {(() => {
+            const minPriceStr =
+              item.minimumSellingPrice ??
+              item.pricingSnapshot?.minimumSellingPrice?.effectiveMinimumPrice ??
+              null;
+            if (!minPriceStr) return null;
+            const qty = Math.max(1, Number(item.quantity) || 1);
+            const netUnit = (Number(item.unitPrice) * qty - Number(item.discountAmount || 0)) / qty;
+            if (netUnit >= Number(minPriceStr)) return null;
+            return (
+              <p className="text-[11px] font-medium text-destructive">
+                Below Min Price Floor (${Number(minPriceStr).toFixed(2)}) — Supervisor approval required
+              </p>
+            );
+          })()}
+          {item.isManualPriceOverride && item.manualPriceReason && (
+            <p className="text-[11px] text-amber-600 truncate">
+              Reason: {item.manualPriceReason}
+            </p>
+          )}
         </div>
 
         <div className="text-right shrink-0">

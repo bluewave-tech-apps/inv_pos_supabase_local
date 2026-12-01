@@ -64,5 +64,25 @@
     "overrideModalTitle": "تفويض تجاوز إيقاف الائتمان",
     "overrideJustification": "مبرر التجاوز وملاحظة التدقيق الأمني",
     "overridePlaceholder": "مثال: تم استلام إشعار تحويل بنكي معتمد من الإدارة المالية للعميل وبموافقة لجنة الائتمان..."
+  },
+  "settings": {
+    "title": "مركز إعدادات المبيعات والتسعير والقنوات",
+    "tabs": {
+      "general": "عام",
+      "channels": "قنوات البيع",
+      "defaultChannel": "التعيين الافتراضي",
+      "overridePolicies": "حدود تعديل السعر",
+      "minimumPrices": "الحد الأدنى للبيع",
+      "customerPricing": "أسعار العملاء",
+      "promotions": "العروض الترويجية",
+      "priceAudit": "سجل تدقيق الأسعار",
+      "approvalRules": "قواعد الاعتماد"
+    }
+  },
+  "channelResolution": {
+    "userDefault": "القناة الافتراضية للمستخدم",
+    "roleDefault": "القناة الافتراضية للدور",
+    "companyDefault": "القناة الافتراضية للشركة",
+    "conflictWarning": "توجد قنوات افتراضية متعارضة عبر الأدوار المخصصة"
   }
 }

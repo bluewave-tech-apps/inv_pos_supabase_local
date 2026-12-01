@@ -12,13 +12,12 @@ import {
   KeyRound,
   Users,
   Lock,
-  Building2,
-  Calendar,
+  Store,
   ChevronRight,
-  ExternalLink,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { RoleSalesChannelConfigTab } from '@/modules/sales-channels/components/RoleSalesChannelConfigTab'
 
 interface RoleDetailsData {
   id: string
@@ -56,7 +55,7 @@ interface RoleDetailsTabsProps {
 
 export function RoleDetailsTabs({ role, onDeactivate }: RoleDetailsTabsProps) {
   const { t, i18n } = useTranslation()
-  const [activeTab, setActiveTab] = useState<'overview' | 'permissions' | 'staff'>('overview')
+  const [activeTab, setActiveTab] = useState<'overview' | 'permissions' | 'staff' | 'channels'>('overview')
 
   return (
     <div className="space-y-6">
@@ -130,6 +129,18 @@ export function RoleDetailsTabs({ role, onDeactivate }: RoleDetailsTabsProps) {
         >
           <Users className="h-3.5 w-3.5" />
           {t('security.roles.tabStaff')} ({role.assignedStaff.length})
+        </button>
+
+        <button
+          onClick={() => setActiveTab('channels')}
+          className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors ${
+            activeTab === 'channels'
+              ? 'bg-amber-500 text-slate-950 font-bold'
+              : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
+          }`}
+        >
+          <Store className="h-3.5 w-3.5" />
+          Sales Channels
         </button>
       </div>
 
@@ -251,6 +262,9 @@ export function RoleDetailsTabs({ role, onDeactivate }: RoleDetailsTabsProps) {
           )}
         </div>
       )}
+
+      {/* TAB 4: Sales Channels */}
+      {activeTab === 'channels' && <RoleSalesChannelConfigTab roleId={role.id} />}
     </div>
   )
 }

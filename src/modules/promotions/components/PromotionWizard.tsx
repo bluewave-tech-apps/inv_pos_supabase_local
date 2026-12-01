@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
+import { useQuery } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
 import { Check, ChevronLeft, ChevronRight, Save } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -10,6 +11,7 @@ import { ConditionBuilder } from './ConditionBuilder'
 import { RewardBuilder } from './RewardBuilder'
 import { ScopeChannelSelector } from './ScopeChannelSelector'
 import { StackingConfigForm } from './StackingConfigForm'
+import { getCustomerPricingLookupsServerFn } from '@/modules/pricing/api/customer-pricing.api'
 import {
   createPromotionServerFn,
   getPromotionDetailServerFn,
@@ -31,6 +33,11 @@ export function PromotionWizard() {
   const store = usePromotionWizardStore()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const { data: lookups } = useQuery({
+    queryKey: ['promotion-sales-channel-lookups'],
+    queryFn: () => getCustomerPricingLookupsServerFn(),
+  })
 
   const handleCreate = async () => {
     setError(null)
@@ -71,6 +78,18 @@ export function PromotionWizard() {
       })
       const versionId = detail.versions?.[0]?.id
       if (versionId) {
+        const scopes = [
+          ...store.includedSalesChannelIds.map((id) => ({
+            scopeType: 'SALES_CHANNEL',
+            salesChannelId: id,
+            isExcluded: false,
+          })),
+          ...store.excludedSalesChannelIds.map((id) => ({
+            scopeType: 'SALES_CHANNEL',
+            salesChannelId: id,
+            isExcluded: true,
+          })),
+        ]
         await savePromotionVersionRulesServerFn({
           data: {
             companyId: '1',
@@ -79,6 +98,7 @@ export function PromotionWizard() {
             conditionGroup: store.conditionGroup,
             rewards: store.rewards,
             channels: store.channels,
+            ...(scopes.length > 0 ? { scopes } : {}),
           },
         })
       }
@@ -255,6 +275,11 @@ export function PromotionWizard() {
             <ScopeChannelSelector
               selectedChannels={store.channels}
               onToggleChannel={store.toggleChannel}
+              salesChannels={lookups?.channels ?? []}
+              includedSalesChannelIds={store.includedSalesChannelIds}
+              excludedSalesChannelIds={store.excludedSalesChannelIds}
+              onToggleIncludedSalesChannel={store.toggleIncludedSalesChannel}
+              onToggleExcludedSalesChannel={store.toggleExcludedSalesChannel}
             />
           )}
 

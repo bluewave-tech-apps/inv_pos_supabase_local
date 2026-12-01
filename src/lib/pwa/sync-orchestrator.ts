@@ -100,12 +100,12 @@ export function getPendingOfflineCounts(activeCompanyId?: string | null): {
   const scEntries = useStockCountOfflineStore.getState().queuedEntries
 
   const scopedPos = activeCompanyId
-    ? posOps.filter((op) => !op.companyId || op.companyId === activeCompanyId)
-    : posOps
+    ? posOps.filter((op) => Boolean(op.companyId) && op.companyId === activeCompanyId)
+    : []
 
   const scopedSc = activeCompanyId
-    ? scEntries.filter((e) => !e.companyId || e.companyId === activeCompanyId)
-    : scEntries
+    ? scEntries.filter((e) => Boolean(e.companyId) && e.companyId === activeCompanyId)
+    : []
 
   const posPending = scopedPos.filter(
     (op) => op.status === 'QUEUED' || op.status === 'FAILED'
@@ -189,11 +189,14 @@ export async function runOfflineSyncCycle(options?: {
     try {
       // 1. Replay POS offline operations grouped by terminalId
       const posStore = usePosOfflineQueueStore.getState()
-      const pendingPos = posStore.operations.filter(
-        (op) =>
-          (op.status === 'QUEUED' || op.status === 'FAILED') &&
-          (!activeCompanyId || !op.companyId || op.companyId === activeCompanyId)
-      )
+      const pendingPos = activeCompanyId
+        ? posStore.operations.filter(
+            (op) =>
+              (op.status === 'QUEUED' || op.status === 'FAILED') &&
+              Boolean(op.companyId) &&
+              op.companyId === activeCompanyId
+          )
+        : []
 
       if (pendingPos.length > 0) {
         const byTerminal = new Map<string, typeof pendingPos>()
@@ -251,11 +254,14 @@ export async function runOfflineSyncCycle(options?: {
       // 2. Replay Stock Count offline entries
       if (!authRequired) {
         const scStore = useStockCountOfflineStore.getState()
-        const pendingSc = scStore.queuedEntries.filter(
-          (e) =>
-            e.status !== 'SYNCED' &&
-            (!activeCompanyId || !e.companyId || e.companyId === activeCompanyId)
-        )
+        const pendingSc = activeCompanyId
+          ? scStore.queuedEntries.filter(
+              (e) =>
+                e.status !== 'SYNCED' &&
+                Boolean(e.companyId) &&
+                e.companyId === activeCompanyId
+            )
+          : []
 
         for (const entry of pendingSc) {
           try {

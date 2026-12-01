@@ -5,14 +5,19 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import { StockCountReportFilterSchema } from '../schemas/count-reports.schema';
 
 export const getAccuracyReportServerFn = createServerFn({ method: 'GET' })
   .validator(StockCountReportFilterSchema)
   .handler(async ({ data }) => {
     try {
+      const ctx = await requireAuthenticatedContext();
       const { countReportsService } = await import('../services/count-reports.service');
-      const result = await countReportsService.generateAccuracyReport(data);
+      const result = await countReportsService.generateAccuracyReport({
+        ...data,
+        companyId: ctx.companyId.toString(),
+      });
       return { success: true, data: result };
     } catch (err: any) {
       return { success: false, error: err.message || 'Failed to generate accuracy report' };
@@ -23,8 +28,12 @@ export const getShrinkageReportServerFn = createServerFn({ method: 'GET' })
   .validator(StockCountReportFilterSchema)
   .handler(async ({ data }) => {
     try {
+      const ctx = await requireAuthenticatedContext();
       const { countReportsService } = await import('../services/count-reports.service');
-      const result = await countReportsService.generateShrinkageReport(data);
+      const result = await countReportsService.generateShrinkageReport({
+        ...data,
+        companyId: ctx.companyId.toString(),
+      });
       return { success: true, data: result };
     } catch (err: any) {
       return { success: false, error: err.message || 'Failed to generate shrinkage report' };
@@ -35,8 +44,12 @@ export const getEmployeePerformanceReportServerFn = createServerFn({ method: 'GE
   .validator(StockCountReportFilterSchema)
   .handler(async ({ data }) => {
     try {
+      const ctx = await requireAuthenticatedContext();
       const { countReportsService } = await import('../services/count-reports.service');
-      const result = await countReportsService.generateEmployeePerformanceReport(data);
+      const result = await countReportsService.generateEmployeePerformanceReport({
+        ...data,
+        companyId: ctx.companyId.toString(),
+      });
       return { success: true, data: result };
     } catch (err: any) {
       return { success: false, error: err.message || 'Failed to generate employee report' };
@@ -47,8 +60,12 @@ export const getPosLockImpactReportServerFn = createServerFn({ method: 'GET' })
   .validator(StockCountReportFilterSchema)
   .handler(async ({ data }) => {
     try {
+      const ctx = await requireAuthenticatedContext();
       const { countReportsService } = await import('../services/count-reports.service');
-      const result = await countReportsService.generatePosLockImpactReport(data);
+      const result = await countReportsService.generatePosLockImpactReport({
+        ...data,
+        companyId: ctx.companyId.toString(),
+      });
       return { success: true, data: result };
     } catch (err: any) {
       return { success: false, error: err.message || 'Failed to generate POS lock report' };
@@ -64,8 +81,10 @@ export const exportReportCsvServerFn = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }) => {
     try {
+      const ctx = await requireAuthenticatedContext();
       const { countReportsService } = await import('../services/count-reports.service');
-      const { reportType, filter } = data;
+      const { reportType } = data;
+      const filter = { ...data.filter, companyId: ctx.companyId.toString() };
       if (reportType === 'ACCURACY') {
         const result = await countReportsService.generateAccuracyReport(filter);
         const headers = ['Session #', 'Name', 'Warehouse', 'Count Type', 'Total Lines', 'Matched Lines', 'Accuracy Rate (%)', 'Discrepancy Value'];

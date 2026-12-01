@@ -70,17 +70,19 @@ export class FleetbaseWebhookService {
         ? JSON.parse(params.rawPayload)
         : params.rawPayload;
 
-    const payload: FleetbaseWebhookPayload = FleetbaseWebhookPayloadSchema.parse(parsedJson);
-    const companyIdBig = BigInt(params.companyId || '1');
     const secret = params.webhookSecret || process.env.FLEETBASE_WEBHOOK_SECRET;
 
-    // 1. Verify HMAC if secret is configured
-    if (secret && params.signatureHeader) {
-      const isValid = this.verifyHmacSignature(rawBodyString, params.signatureHeader, secret);
-      if (!isValid) {
-        throw new Error('Invalid Fleetbase webhook signature.');
-      }
+    // 1. Fail-closed HMAC signature verification
+    if (!secret || !params.signatureHeader) {
+      throw new Error('UNAUTHORIZED_WEBHOOK: Missing Fleetbase webhook secret or signature.');
     }
+
+    const isValid = this.verifyHmacSignature(rawBodyString, params.signatureHeader, secret);
+    if (!isValid) {
+      throw new Error('UNAUTHORIZED_WEBHOOK: Invalid Fleetbase webhook signature.');
+    }
+
+    const payload: FleetbaseWebhookPayload = FleetbaseWebhookPayloadSchema.parse(parsedJson);
 
     // 2. Event Deduplication check
     const existingEvent = await prisma.externalDeliveryEvent.findUnique({
@@ -101,7 +103,27 @@ export class FleetbaseWebhookService {
       };
     }
 
-    // 3. Record event in external_delivery_events
+    // 3. Resolve shipment and authoritative tenant companyId before recording
+    const fleetbaseOrderId = payload.data.id;
+    const shipment = await prisma.shipment.findFirst({
+      where: {
+        fleetbaseOrderId,
+        ...(params.companyId ? { companyId: BigInt(params.companyId) } : {}),
+      },
+      include: { fulfillment: true },
+    });
+
+    const companyIdBig = shipment?.companyId ?? (params.companyId ? BigInt(params.companyId) : null);
+    if (!companyIdBig) {
+      return {
+        success: false,
+        isDuplicate: false,
+        unmatched: true,
+        message: `No shipment or tenant found for Fleetbase Order #${fleetbaseOrderId}`,
+      };
+    }
+
+    // 4. Record event in external_delivery_events
     const recordedEvent = await prisma.externalDeliveryEvent.create({
       data: {
         companyId: companyIdBig,
@@ -111,16 +133,6 @@ export class FleetbaseWebhookService {
         status: 'RECEIVED',
         rawPayload: parsedJson,
       },
-    });
-
-    // 4. Find matching shipment via fleetbaseOrderId or external mapping
-    const fleetbaseOrderId = payload.data.id;
-    const shipment = await prisma.shipment.findFirst({
-      where: {
-        companyId: companyIdBig,
-        fleetbaseOrderId,
-      },
-      include: { fulfillment: true },
     });
 
     if (!shipment) {

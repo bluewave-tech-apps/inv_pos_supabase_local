@@ -17,8 +17,8 @@ function addOriginWithWebsocket(origins: Set<string>, rawUrl: string | undefined
       origins.add(parsed.origin)
     }
   } catch {
-    // Allow literal CSP tokens like 'self' or wildcard host patterns if valid non-whitespace
-    if (!/\s/.test(trimmed)) {
+    // Allow literal CSP tokens like 'self' or wildcard host patterns if free of whitespace/delimiters
+    if (!/[\s;'"]/.test(trimmed)) {
       origins.add(trimmed)
     }
   }
@@ -56,7 +56,7 @@ export function buildContentSecurityPolicy(
   const connectSrc = resolveConnectSrcOrigins(env).join(' ')
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+    "script-src 'self' 'unsafe-inline'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https: blob:",
     "font-src 'self' data:",

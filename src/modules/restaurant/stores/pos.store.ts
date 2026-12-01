@@ -172,7 +172,7 @@ export const usePOSCartStore = create<POSCartState>()(
         storage: safeJSONStorage,
       },
     ),
-    { name: 'POSCartStore' },
+    { name: 'POSCartStore', enabled: import.meta.env.DEV },
   ),
 )
 

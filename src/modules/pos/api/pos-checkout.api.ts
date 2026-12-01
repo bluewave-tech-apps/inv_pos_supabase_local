@@ -5,12 +5,11 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import { getTenantContext } from '@/modules/products/api/tenant-context.server';
 import { posSalesService } from '../services/pos-sales.service';
 import { posCheckoutService } from '../services/pos-checkout.service';
 import { posTerminalService } from '../services/pos-terminal.service';
 import { posAuthorizationService } from '../services/pos-authorization.service';
-import { customerService } from '@/modules/sales/services/customer.service';
+import { requireAuthorizedPosContext } from '../utils/pos-request-guard.server';
 import {
   POSCheckoutRequestSchema,
   CreatePosTerminalSchema,
@@ -22,15 +21,19 @@ import { getPosGiftCardAdapter } from '../adapters/pos-gift-card.adapter';
 export const executePOSCheckoutServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => POSCheckoutRequestSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.sale.create',
+      terminalId: data.posTerminalId,
+      posSessionId: data.posSessionId,
+    });
     return await posCheckoutService.checkout(
       {
         ...data,
-        companyId: data.companyId || ctx.companyId.toString(),
+        companyId: ctx.companyId.toString(),
       },
-      ctx.employeeId ? ctx.employeeId.toString() : undefined,
+      ctx.employeeId.toString(),
       {
-        enforceRbac: Boolean(ctx.employeeId),
+        enforceRbac: true,
         authUserId: ctx.userId ?? undefined,
       }
     );
@@ -53,20 +56,14 @@ export const lookupPOSProductsServerFn = createServerFn({ method: 'GET' })
       .parse(data)
   )
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
-    if (ctx.employeeId) {
-      await posAuthorizationService.assertAccess({
-        companyId: ctx.companyId,
-        employeeId: ctx.employeeId,
-        authUserId: ctx.userId ?? undefined,
-        requiredPermission: 'pos.product.lookup',
-        legacyAliasPermission: 'pos.sale.create',
-        terminalId: data.posTerminalId,
-        requireAssignedToTerminal: false,
-      });
-    }
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.product.lookup',
+      legacyAliasPermission: 'pos.sale.create',
+      terminalId: data.posTerminalId,
+      requireAssignedToTerminal: false,
+    });
     return await posSalesService.lookupProductsForPOS({
-      companyId: data.companyId || ctx.companyId.toString(),
+      companyId: ctx.companyId.toString(),
       warehouseId: data.warehouseId,
       search: data.search,
       categoryId: data.categoryId,
@@ -84,7 +81,7 @@ export const lookupPOSProductByBarcodeServerFn = createServerFn({ method: 'POST'
       .object({
         companyId: z.string().optional(),
         warehouseId: z.string(),
-        code: z.string().min(1),
+        code: z.string().min(1).max(512),
         posTerminalId: z.string().optional().nullable(),
         customerId: z.string().optional().nullable(),
         storeId: z.string().optional().nullable(),
@@ -94,20 +91,14 @@ export const lookupPOSProductByBarcodeServerFn = createServerFn({ method: 'POST'
       .parse(data)
   )
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
-    if (ctx.employeeId) {
-      await posAuthorizationService.assertAccess({
-        companyId: ctx.companyId,
-        employeeId: ctx.employeeId,
-        authUserId: ctx.userId ?? undefined,
-        requiredPermission: 'pos.product.lookup',
-        legacyAliasPermission: 'pos.sale.create',
-        terminalId: data.posTerminalId ?? undefined,
-        requireAssignedToTerminal: false,
-      });
-    }
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.product.lookup',
+      legacyAliasPermission: 'pos.sale.create',
+      terminalId: data.posTerminalId ?? undefined,
+      requireAssignedToTerminal: false,
+    });
     return await posSalesService.lookupProductByScanCode({
-      companyId: data.companyId || ctx.companyId.toString(),
+      companyId: ctx.companyId.toString(),
       warehouseId: data.warehouseId,
       code: data.code,
       posTerminalId: data.posTerminalId ?? null,
@@ -131,19 +122,13 @@ export const listPOSTerminalsServerFn = createServerFn({ method: 'GET' })
       .parse(data)
   )
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
-    if (ctx.employeeId) {
-      await posAuthorizationService.assertAccess({
-        companyId: ctx.companyId,
-        employeeId: ctx.employeeId,
-        authUserId: ctx.userId ?? undefined,
-        requiredPermission: 'pos.terminal.view',
-        legacyAliasPermission: 'pos.sale.create',
-        requireAssignedToTerminal: false,
-      });
-    }
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.terminal.view',
+      legacyAliasPermission: 'pos.sale.create',
+      requireAssignedToTerminal: false,
+    });
     return await posTerminalService.listTerminals({
-      companyId: data?.companyId || ctx.companyId.toString(),
+      companyId: ctx.companyId.toString(),
       branchId: data?.branchId,
       storeId: data?.storeId,
       onlyActive: data?.onlyActive,
@@ -153,17 +138,11 @@ export const listPOSTerminalsServerFn = createServerFn({ method: 'GET' })
 export const createPOSTerminalServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CreatePosTerminalSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
-    if (ctx.employeeId) {
-      await posAuthorizationService.assertAccess({
-        companyId: ctx.companyId,
-        employeeId: ctx.employeeId,
-        authUserId: ctx.userId ?? undefined,
-        requiredPermission: 'pos.terminal.create',
-        legacyAliasPermission: 'pos.terminal.manage',
-        requireAssignedToTerminal: false,
-      });
-    }
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.terminal.create',
+      legacyAliasPermission: 'pos.terminal.manage',
+      requireAssignedToTerminal: false,
+    });
     return await posTerminalService.createTerminal(data, ctx.companyId.toString());
   });
 
@@ -180,22 +159,16 @@ export const listCustomersServerFn = createServerFn({ method: 'GET' })
       .parse(data)
   )
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
-    if (ctx.employeeId) {
-      await posAuthorizationService.assertAccess({
-        companyId: ctx.companyId,
-        employeeId: ctx.employeeId,
-        authUserId: ctx.userId ?? undefined,
-        requiredPermission: 'pos.customer.select',
-        legacyAliasPermission: 'pos.sale.create',
-        requireAssignedToTerminal: false,
-      });
-    }
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.customer.select',
+      legacyAliasPermission: 'pos.sale.create',
+      requireAssignedToTerminal: false,
+    });
     const { customerService: unifiedCustomerService } = await import(
       '@/modules/customers/services/customer.service'
     );
     const items = await unifiedCustomerService.searchCustomersForPos(
-      data?.companyId || ctx.companyId.toString(),
+      ctx.companyId.toString(),
       {
         q: data?.search,
         limit: Math.min(data?.limit ?? 20, 50),
@@ -212,17 +185,11 @@ export const listCustomersServerFn = createServerFn({ method: 'GET' })
 export const createCustomerServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CreateCustomerSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
-    if (ctx.employeeId) {
-      await posAuthorizationService.assertAccess({
-        companyId: ctx.companyId,
-        employeeId: ctx.employeeId,
-        authUserId: ctx.userId ?? undefined,
-        requiredPermission: 'pos.customer.quick_create',
-        legacyAliasPermission: 'pos.sale.create',
-        requireAssignedToTerminal: false,
-      });
-    }
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.customer.quick_create',
+      legacyAliasPermission: 'pos.sale.create',
+      requireAssignedToTerminal: false,
+    });
     const { customerService: unifiedCustomerService } = await import(
       '@/modules/customers/services/customer.service'
     );
@@ -270,10 +237,15 @@ export const resolvePOSProductPriceServerFn = createServerFn({ method: 'POST' })
       .parse(data)
   )
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.product.lookup',
+      legacyAliasPermission: 'pos.sale.create',
+      terminalId: data.posTerminalId ?? undefined,
+      requireAssignedToTerminal: false,
+    });
     const { PosPricingService } = await import('../services/pos-pricing.service');
     return await PosPricingService.resolveScannedItemPrice({
-      companyId: data.companyId || ctx.companyId.toString(),
+      companyId: ctx.companyId.toString(),
       productId: data.productId,
       productVariantId: data.productVariantId ?? null,
       unitOfMeasureId: data.unitOfMeasureId,
@@ -313,8 +285,13 @@ export const recalculatePOSCartForCustomerServerFn = createServerFn({ method: 'P
       .parse(data)
   )
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
-    const companyId = data.companyId || ctx.companyId.toString();
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.customer.select',
+      legacyAliasPermission: 'pos.sale.create',
+      terminalId: data.posTerminalId,
+      requireAssignedToTerminal: false,
+    });
+    const companyId = ctx.companyId.toString();
 
     const { PosPricingService } = await import('../services/pos-pricing.service');
     const diff = await PosPricingService.calculateCustomerChangePriceDiff({
@@ -367,8 +344,12 @@ export const validatePosCheckoutPricingServerFn = createServerFn({ method: 'POST
       .parse(data)
   )
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
-    const companyId = data.companyId || ctx.companyId.toString();
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.sale.create',
+      terminalId: data.posTerminalId ?? undefined,
+      requireAssignedToTerminal: false,
+    });
+    const companyId = ctx.companyId.toString();
     const { PosPricingService } = await import('../services/pos-pricing.service');
 
     const validationErrors: string[] = [];
@@ -445,22 +426,16 @@ export const previewPOSPromotionsServerFn = createServerFn({ method: 'POST' })
       .parse(data)
   )
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
-    if (ctx.employeeId) {
-      await posAuthorizationService.assertAccess({
-        companyId: ctx.companyId,
-        employeeId: ctx.employeeId,
-        authUserId: ctx.userId ?? undefined,
-        requiredPermission: 'pos.sale.create',
-        legacyAliasPermission: 'pos.discount.apply',
-        terminalId: data.posTerminalId ?? undefined,
-        requireAssignedToTerminal: false,
-      });
-    }
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.sale.create',
+      legacyAliasPermission: 'pos.discount.apply',
+      terminalId: data.posTerminalId ?? undefined,
+      requireAssignedToTerminal: false,
+    });
     const { posPromotionService } = await import('../services/pos-promotion.service');
     return await posPromotionService.previewCartPromotions({
       ...data,
-      companyId: data.companyId || ctx.companyId.toString(),
+      companyId: ctx.companyId.toString(),
     });
   });
 
@@ -477,20 +452,14 @@ export const searchPOSPromotionsAndCouponsServerFn = createServerFn({ method: 'G
       .parse(data ?? {})
   )
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
-    if (ctx.employeeId) {
-      await posAuthorizationService.assertAccess({
-        companyId: ctx.companyId,
-        employeeId: ctx.employeeId,
-        authUserId: ctx.userId ?? undefined,
-        requiredPermission: 'pos.sale.create',
-        legacyAliasPermission: 'pos.discount.apply',
-        requireAssignedToTerminal: false,
-      });
-    }
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.sale.create',
+      legacyAliasPermission: 'pos.discount.apply',
+      requireAssignedToTerminal: false,
+    });
     const { posPromotionService } = await import('../services/pos-promotion.service');
     return await posPromotionService.searchEligiblePromotionsAndCoupons({
-      companyId: data?.companyId || ctx.companyId.toString(),
+      companyId: ctx.companyId.toString(),
       search: data?.search,
       customerId: data?.customerId ?? null,
       limit: data?.limit,
@@ -509,21 +478,15 @@ export const validatePOSCouponServerFn = createServerFn({ method: 'POST' })
       .parse(data)
   )
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
-    if (ctx.employeeId) {
-      await posAuthorizationService.assertAccess({
-        companyId: ctx.companyId,
-        employeeId: ctx.employeeId,
-        authUserId: ctx.userId ?? undefined,
-        requiredPermission: 'pos.sale.create',
-        legacyAliasPermission: 'pos.discount.apply',
-        requireAssignedToTerminal: false,
-      });
-    }
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.sale.create',
+      legacyAliasPermission: 'pos.discount.apply',
+      requireAssignedToTerminal: false,
+    });
     const { posPromotionService } = await import('../services/pos-promotion.service');
     return await posPromotionService.validateCouponForPos({
       ...data,
-      companyId: data.companyId || ctx.companyId.toString(),
+      companyId: ctx.companyId.toString(),
     });
   });
 
@@ -541,12 +504,16 @@ export const authorizePOSManualDiscountServerFn = createServerFn({ method: 'POST
       .parse(data)
   )
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.discount.apply',
+      legacyAliasPermission: 'pos.sale.create',
+      requireAssignedToTerminal: false,
+    });
     const { posPromotionService } = await import('../services/pos-promotion.service');
     return await posPromotionService.authorizeManualDiscount({
       ...data,
-      companyId: data.companyId || ctx.companyId.toString(),
-      cashierEmployeeId: ctx.employeeId?.toString() ?? null,
+      companyId: ctx.companyId.toString(),
+      cashierEmployeeId: ctx.employeeId.toString(),
     });
   });
 
@@ -557,8 +524,11 @@ export const authorizePOSManualDiscountServerFn = createServerFn({ method: 'POST
 export const suspendPOSCartServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => SuspendCartSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
-    if (!ctx.employeeId) throw new Error('Employee authentication required.');
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.cart.suspend',
+      legacyAliasPermission: 'pos.sale.create',
+      terminalId: data.posTerminalId,
+    });
     return await posSalesService.suspendCart(
       data,
       ctx.employeeId.toString(),
@@ -580,26 +550,23 @@ export const listSuspendedPOSCartsServerFn = createServerFn({ method: 'GET' })
       .parse(data)
   )
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
-    if (ctx.employeeId) {
-      await posAuthorizationService.assertAccess({
-        companyId: ctx.companyId,
-        employeeId: ctx.employeeId,
-        authUserId: ctx.userId ?? undefined,
-        requiredPermission: 'pos.cart.resume',
-        legacyAliasPermission: 'pos.sale.create',
-        terminalId: data?.terminalId,
-        requireAssignedToTerminal: false,
-      });
-    }
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.cart.resume',
+      legacyAliasPermission: 'pos.sale.create',
+      terminalId: data?.terminalId,
+      requireAssignedToTerminal: false,
+    });
     return await posSalesService.listSuspendedCarts(ctx.companyId.toString(), data);
   });
 
 export const resumePOSCartServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => z.object({ cartId: z.string().uuid() }).parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
-    if (!ctx.employeeId) throw new Error('Employee authentication required.');
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.cart.resume',
+      legacyAliasPermission: 'pos.sale.create',
+      requireAssignedToTerminal: false,
+    });
     return await posSalesService.resumeSuspendedCart(
       ctx.companyId.toString(),
       data.cartId,
@@ -613,12 +580,7 @@ export const cancelSuspendedPOSCartServerFn = createServerFn({ method: 'POST' })
     z.object({ cartId: z.string().uuid(), reason: z.string().max(300).optional() }).parse(data)
   )
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
-    if (!ctx.employeeId) throw new Error('Employee authentication required.');
-    await posAuthorizationService.assertAccess({
-      companyId: ctx.companyId,
-      employeeId: ctx.employeeId,
-      authUserId: ctx.userId ?? undefined,
+    const ctx = await requireAuthorizedPosContext({
       requiredPermission: 'pos.cart.resume',
       requireAssignedToTerminal: false,
     });
@@ -633,16 +595,11 @@ export const cancelSuspendedPOSCartServerFn = createServerFn({ method: 'POST' })
 export const getPOSReceiptServerFn = createServerFn({ method: 'GET' })
   .validator((data: unknown) => z.object({ invoiceId: z.string().min(1) }).parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
-    if (ctx.employeeId) {
-      await posAuthorizationService.assertAccess({
-        companyId: ctx.companyId,
-        employeeId: ctx.employeeId,
-        authUserId: ctx.userId ?? undefined,
-        requiredPermission: 'pos.sale.history.view',
-        requireAssignedToTerminal: false,
-      });
-    }
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.sale.history.view',
+      legacyAliasPermission: 'pos.sale.create',
+      requireAssignedToTerminal: false,
+    });
     return await posSalesService.getInvoiceReceipt(ctx.companyId.toString(), data.invoiceId);
   });
 
@@ -657,8 +614,11 @@ export const reprintPOSReceiptServerFn = createServerFn({ method: 'POST' })
       .parse(data)
   )
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
-    if (!ctx.employeeId) throw new Error('Employee authentication required.');
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.receipt.reprint',
+      legacyAliasPermission: 'pos.sale.history.view',
+      requireAssignedToTerminal: false,
+    });
     return await posSalesService.reprintReceipt({
       companyId: ctx.companyId.toString(),
       invoiceId: data.invoiceId,
@@ -684,24 +644,22 @@ export const listPOSSalesHistoryServerFn = createServerFn({ method: 'GET' })
       .parse(data)
   )
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
-    if (ctx.employeeId) {
-      await posAuthorizationService.assertAccess({
-        companyId: ctx.companyId,
-        employeeId: ctx.employeeId,
-        authUserId: ctx.userId ?? undefined,
-        requiredPermission: 'pos.sale.history.view',
-        terminalId: data?.terminalId,
-        requireAssignedToTerminal: false,
-      });
-    }
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.sale.history.view',
+      legacyAliasPermission: 'pos.sale.create',
+      terminalId: data?.terminalId,
+      requireAssignedToTerminal: false,
+    });
     return await posSalesService.listSalesHistory(ctx.companyId.toString(), data);
   });
 
 export const checkPOSGiftCardBalanceServerFn = createServerFn({ method: 'GET' })
   .validator((data: unknown) => z.object({ cardNumber: z.string().min(4) }).parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.sale.create',
+      requireAssignedToTerminal: false,
+    });
     const adapter = getPosGiftCardAdapter();
     return await adapter.getBalance(ctx.companyId.toString(), data.cardNumber);
   });

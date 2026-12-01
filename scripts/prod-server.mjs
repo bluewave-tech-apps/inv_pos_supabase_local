@@ -52,7 +52,6 @@ const MIME_TYPES = {
   '.ttf': 'font/ttf',
   '.txt': 'text/plain; charset=utf-8',
   '.xml': 'application/xml; charset=utf-8',
-  '.map': 'application/json; charset=utf-8',
 }
 
 const COMPRESSIBLE_EXTENSIONS = new Set([
@@ -80,7 +79,7 @@ function addOriginWithWebsocket(origins, rawUrl) {
       origins.add(parsed.origin)
     }
   } catch {
-    if (!/\s/.test(trimmed)) {
+    if (!/[\s;'"]/.test(trimmed)) {
       origins.add(trimmed)
     }
   }
@@ -101,7 +100,7 @@ function buildDynamicCsp() {
   }
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+    "script-src 'self' 'unsafe-inline'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https: blob:",
     "font-src 'self' data:",
@@ -147,8 +146,11 @@ function setStaticSecurityAndCacheHeaders(res, pathname, isHttps) {
   }
 }
 
+const MAX_REQUEST_BODY_BYTES = 25 * 1024 * 1024
+
 function resolveStaticAsset(pathname) {
   if (!pathname || pathname === '/') return null
+  if (pathname.endsWith('.map')) return null
   let decoded
   try {
     decoded = decodeURIComponent(pathname)
@@ -248,6 +250,11 @@ async function handleRequest(req, res) {
   const requestUrl = new URL(req.url || '/', `${proto}://${host}`)
 
   if (req.method === 'GET' || req.method === 'HEAD') {
+    if (requestUrl.pathname.endsWith('.map')) {
+      res.statusCode = 404
+      res.end('Not Found')
+      return
+    }
     const asset = resolveStaticAsset(requestUrl.pathname)
     if (asset) {
       await serveStaticFile(req, res, requestUrl.pathname, asset, isHttps)
@@ -257,14 +264,33 @@ async function handleRequest(req, res) {
 
   const method = req.method || 'GET'
   const hasBody = method !== 'GET' && method !== 'HEAD'
+  const contentLengthHeader = Number(req.headers['content-length'] || 0)
+  if (hasBody && Number.isFinite(contentLengthHeader) && contentLengthHeader > MAX_REQUEST_BODY_BYTES) {
+    res.statusCode = 413
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify({ error: 'Payload too large (max 25 MB)' }))
+    return
+  }
+
   const init = {
     method,
     headers: toWebHeaders(req.headers),
   }
 
   if (hasBody) {
-    init.body = Readable.toWeb(req)
-    init.duplex = 'half'
+    let totalBytes = 0
+    const chunks = []
+    for await (const chunk of req) {
+      totalBytes += chunk.length
+      if (totalBytes > MAX_REQUEST_BODY_BYTES) {
+        res.statusCode = 413
+        res.setHeader('Content-Type', 'application/json')
+        res.end(JSON.stringify({ error: 'Payload too large (max 25 MB)' }))
+        return
+      }
+      chunks.push(chunk)
+    }
+    init.body = Buffer.concat(chunks)
   }
 
   const webRequest = new Request(requestUrl.href, init)

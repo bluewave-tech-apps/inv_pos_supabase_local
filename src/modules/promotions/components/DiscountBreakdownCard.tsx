@@ -34,7 +34,12 @@ export function DiscountBreakdownCard({
   fallbackUsed = false,
   currencySymbol = '$',
 }: DiscountBreakdownCardProps) {
-  if (!fallbackUsed && appliedPromotions.length === 0 && giftLines.length === 0) {
+  if (
+    !fallbackUsed &&
+    appliedPromotions.length === 0 &&
+    giftLines.length === 0 &&
+    rejectedPromotions.length === 0
+  ) {
     return null
   }
 

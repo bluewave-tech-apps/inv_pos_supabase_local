@@ -7,6 +7,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { prisma } from '@/lib/db/prisma'
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
 import { logSecurityEvent } from '../services/audit.server'
 import {
   createApprovalPolicySchema,
@@ -28,7 +29,12 @@ export const getApprovalPoliciesServerFn = createServerFn({ method: 'GET' })
       .parse(data || {})
   )
   .handler(async ({ data }): Promise<ApprovalPolicyEntity[]> => {
-    const where: any = {}
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['security.approval_policies.view', 'security.approval_policies'],
+    })
+    const where: any = {
+      OR: [{ branchId: null }, { branch: { companyId: ctx.companyId } }],
+    }
     if (data.documentType) {
       where.documentType = data.documentType
     }
@@ -71,6 +77,9 @@ export const getApprovalPoliciesServerFn = createServerFn({ method: 'GET' })
 export const createApprovalPolicyServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => createApprovalPolicySchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['security.approval_policies.manage', 'security.approval_policies'],
+    })
     const policy = await prisma.approvalPolicy.create({
       data: {
         documentType: data.documentType,
@@ -123,12 +132,23 @@ export const toggleApprovalPolicyStatusServerFn = createServerFn({ method: 'POST
       .parse(data)
   )
   .handler(async ({ data }) => {
-    await prisma.approvalPolicy.update({
-      where: { id: data.policyId },
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['security.approval_policies.manage', 'security.approval_policies'],
+    })
+    const updated = await prisma.approvalPolicy.updateMany({
+      where: {
+        id: data.policyId,
+        OR: [{ branchId: null }, { branch: { companyId: ctx.companyId } }],
+      },
       data: { isActive: data.isActive },
     })
+    if (updated.count === 0) {
+      throw new Error('Approval policy not found')
+    }
 
     await logSecurityEvent({
+      actorAuthId: ctx.authUserId,
+      actorEmployeeId: ctx.employeeId,
       eventType: 'APPROVAL_POLICY_STATUS_CHANGED',
       targetEntityType: 'POLICY',
       targetEntityId: data.policyId,
@@ -161,6 +181,9 @@ export const evaluateDocumentApprovalServerFn = createServerFn({ method: 'POST' 
       .parse(data)
   )
   .handler(async ({ data }) => {
+    await requireAuthenticatedContext({
+      requiredPermission: ['security.approval_policies.view', 'security.approval_policies'],
+    })
     // 1. Fetch matching active policies for document type
     const policies = await prisma.approvalPolicy.findMany({
       where: {
@@ -256,7 +279,10 @@ export const evaluateDocumentApprovalServerFn = createServerFn({ method: 'POST' 
 export const recordApprovalActionServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => recordApprovalActionSchema.parse(data))
   .handler(async ({ data }) => {
-    const approverEmployeeId = BigInt(data.approverEmployeeId)
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['security.approval_policies.manage', 'security.approval_policies'],
+    })
+    const approverEmployeeId = ctx.employeeId
 
     const action = await prisma.approvalAction.create({
       data: {

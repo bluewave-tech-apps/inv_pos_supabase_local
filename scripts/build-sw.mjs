@@ -72,6 +72,7 @@ async function main() {
       'icons/**/*.{png,svg,ico}',
       'manifest.webmanifest',
       'offline.html',
+      'offline.js',
     ],
     globIgnores: ['**/*.map', 'sw.js', 'workbox-*.js'],
     maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // 5 MB

@@ -26,8 +26,11 @@ export const listAssignmentsServerFn = createServerFn({ method: 'GET' })
   )
   .handler(async ({ data }) => {
     const { requirePricingPermission } = await import('../utils/pricing-auth.server')
-    await requirePricingPermission('products.price_list.assignment.view')
-    return await PriceListAssignmentService.listAssignments(data)
+    const auth = await requirePricingPermission('products.price_list.assignment.view')
+    return await PriceListAssignmentService.listAssignments({
+      ...data,
+      companyId: auth.companyId,
+    })
   })
 
 export const createAssignmentServerFn = createServerFn({ method: 'POST' })
@@ -39,10 +42,16 @@ export const createAssignmentServerFn = createServerFn({ method: 'POST' })
     )
   )
   .handler(async ({ data }) => {
-    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
+    const { requirePricingPermission, assertPriceListOwnedByCompany } = await import(
+      '../utils/pricing-auth.server'
+    )
     const auth = await requirePricingPermission('products.price_list.assign')
     const { actorEmployeeId: _ignored, ...input } = data
-    return await PriceListAssignmentService.createAssignment(input, auth.employeeId)
+    await assertPriceListOwnedByCompany(input.priceListId, auth.companyId)
+    return await PriceListAssignmentService.createAssignment(
+      { ...input, companyId: auth.companyId },
+      auth.employeeId
+    )
   })
 
 export const updateAssignmentServerFn = createServerFn({ method: 'POST' })
@@ -53,16 +62,22 @@ export const updateAssignmentServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data }) => {
-    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
-    await requirePricingPermission('products.price_list.assign')
+    const { requirePricingPermission, assertPriceAssignmentOwnedByCompany } = await import(
+      '../utils/pricing-auth.server'
+    )
+    const auth = await requirePricingPermission('products.price_list.assign')
+    await assertPriceAssignmentOwnedByCompany(data.id, auth.companyId)
     return await PriceListAssignmentService.updateAssignment(data.id, data.data)
   })
 
 export const deactivateAssignmentServerFn = createServerFn({ method: 'POST' })
   .validator(z.object({ id: z.string().min(1) }))
   .handler(async ({ data }) => {
-    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
-    await requirePricingPermission('products.price_list.assign')
+    const { requirePricingPermission, assertPriceAssignmentOwnedByCompany } = await import(
+      '../utils/pricing-auth.server'
+    )
+    const auth = await requirePricingPermission('products.price_list.assign')
+    await assertPriceAssignmentOwnedByCompany(data.id, auth.companyId)
     await PriceListAssignmentService.deactivateAssignment(data.id)
     return { success: true }
   })
@@ -71,11 +86,14 @@ export const checkAssignmentConflictServerFn = createServerFn({ method: 'POST' }
   .validator(CheckAssignmentConflictRequestSchema)
   .handler(async ({ data }) => {
     const { requirePricingPermission } = await import('../utils/pricing-auth.server')
-    await requirePricingPermission([
+    const auth = await requirePricingPermission([
       'products.price_list.assign',
       'products.price_list.assignment.view',
     ])
-    return await PriceListAssignmentService.checkAssignmentConflict(data)
+    return await PriceListAssignmentService.checkAssignmentConflict({
+      ...data,
+      companyId: auth.companyId,
+    })
   })
 
 export interface AssignmentTargetOptionDTO {
@@ -95,13 +113,13 @@ export const listAssignmentTargetsServerFn = createServerFn({ method: 'GET' })
   )
   .handler(async ({ data }): Promise<AssignmentTargetOptionDTO[]> => {
     const { requirePricingPermission } = await import('../utils/pricing-auth.server')
-    await requirePricingPermission([
+    const auth = await requirePricingPermission([
       'products.price_list.assign',
       'products.price_list.assignment.view',
     ])
 
     const { prisma } = await import('@/lib/db/prisma')
-    const companyIdBigInt = BigInt(data.companyId)
+    const companyIdBigInt = BigInt(auth.companyId)
     const search = data.search?.trim()
 
     switch (data.scopeType) {

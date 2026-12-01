@@ -27,6 +27,7 @@ export interface POSCartItem {
   availableStock: string;
   isManualPriceOverride?: boolean;
   manualPriceReason?: string | null;
+  minimumSellingPrice?: string | null;
   approvedByUserId?: string | null;
   approvalId?: string | null;
   priceListId?: string | null;
@@ -78,6 +79,7 @@ interface POSCartState {
   items: POSCartItem[];
   overrideReason: string;
   approvedByEmployeeId: string;
+  overrideApprovalId: string | null;
   pendingCustomerChange: PendingCustomerChangeState | null;
   appliedCoupons: string[];
   appliedPromotionCodes: string[];
@@ -164,7 +166,8 @@ interface POSCartState {
     inventoryItemId: string,
     unitPrice: string,
     reason: string,
-    approvedByUserId?: string
+    approvedByUserId?: string,
+    approvalId?: string | null
   ) => void;
   setCartItemSnapshot: (
     inventoryItemId: string,
@@ -174,7 +177,11 @@ interface POSCartState {
     priceSource?: any
   ) => void;
   removeItem: (inventoryItemId: string) => void;
-  setOverrideApproval: (reason: string, approvedByEmployeeId: string) => void;
+  setOverrideApproval: (
+    reason: string,
+    approvedByEmployeeId: string,
+    overrideApprovalId?: string | null
+  ) => void;
   addCouponCode: (code: string) => void;
   removeCouponCode: (code: string) => void;
   addPromotionCode: (code: string) => void;
@@ -243,6 +250,7 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
   items: [],
   overrideReason: '',
   approvedByEmployeeId: '',
+  overrideApprovalId: null,
   pendingCustomerChange: null,
   appliedCoupons: [],
   appliedPromotionCodes: [],
@@ -420,7 +428,7 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
       ),
     })),
 
-  updateItemPriceOverride: (inventoryItemId, unitPrice, reason, approvedByUserId) =>
+  updateItemPriceOverride: (inventoryItemId, unitPrice, reason, approvedByUserId, approvalId) =>
     set((state) => ({
       items: state.items.map((item) =>
         item.inventoryItemId === inventoryItemId
@@ -430,6 +438,7 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
               isManualPriceOverride: true,
               manualPriceReason: reason,
               approvedByUserId: approvedByUserId ?? null,
+              approvalId: approvalId ?? item.approvalId ?? null,
               priceSource: 'MANUAL_OVERRIDE',
             })
           : item
@@ -456,8 +465,8 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
       items: state.items.filter((i) => i.inventoryItemId !== inventoryItemId),
     })),
 
-  setOverrideApproval: (overrideReason, approvedByEmployeeId) =>
-    set({ overrideReason, approvedByEmployeeId }),
+  setOverrideApproval: (overrideReason, approvedByEmployeeId, overrideApprovalId = null) =>
+    set({ overrideReason, approvedByEmployeeId, overrideApprovalId }),
 
   addCouponCode: (code) =>
     set((state) => {
@@ -532,6 +541,7 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
       availableStoreCredit: '0.0000',
       overrideReason: '',
       approvedByEmployeeId: '',
+      overrideApprovalId: null,
       pendingCustomerChange: null,
       appliedCoupons: [],
       appliedPromotionCodes: [],

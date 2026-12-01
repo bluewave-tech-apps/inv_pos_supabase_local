@@ -191,10 +191,11 @@ export class PromotionCalculationService {
             companyId: input.companyId,
             channelId: effectiveSalesChannelId,
           })
-          effectiveSalesChannelCode = chCtx.channel.code
-          const mappedChannel = (chCtx.channel.channelType as any)?.promotionChannelMap
-          if (mappedChannel) {
-            effectiveChannel = mappedChannel
+          if (chCtx) {
+            effectiveSalesChannelCode = chCtx.code
+            if (chCtx.promotionChannel) {
+              effectiveChannel = chCtx.promotionChannel as any
+            }
           }
         } catch {
           // Fallback to input.channel if channel lookup fails
@@ -211,10 +212,11 @@ export class PromotionCalculationService {
               companyId: input.companyId,
               channelId: term.salesChannelId,
             })
-            effectiveSalesChannelCode = chCtx.channel.code
-            const mappedChannel = (chCtx.channel.channelType as any)?.promotionChannelMap
-            if (mappedChannel) {
-              effectiveChannel = mappedChannel
+            if (chCtx) {
+              effectiveSalesChannelCode = chCtx.code
+              if (chCtx.promotionChannel) {
+                effectiveChannel = chCtx.promotionChannel as any
+              }
             }
           } else if (term?.salesChannel) {
             effectiveSalesChannelCode = term.salesChannel
@@ -287,7 +289,9 @@ export class PromotionCalculationService {
           companyId: input.companyId,
           code: rawCode,
           customerId: input.customerId ?? null,
-          channel: input.channel,
+          channel: effectiveChannel,
+          salesChannelId: effectiveSalesChannelId,
+          salesChannelCode: effectiveSalesChannelCode,
         })
         couponValidationResults.push({
           code: rawCode,

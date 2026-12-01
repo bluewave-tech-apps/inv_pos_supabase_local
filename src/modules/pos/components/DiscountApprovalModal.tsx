@@ -23,6 +23,7 @@ import {
   listEligiblePosEmployeesServerFn,
   verifyEmployeePinServerFn,
 } from '../api/pos-employees.api';
+import { getEffectiveOverrideLimitPreviewServerFn } from '@/modules/pricing/api/price-override-policy.api';
 import { usePOSCartStore, type POSCartItem } from '../stores/pos-cart.store';
 
 export interface DiscountApprovalModalProps {
@@ -55,6 +56,18 @@ export function DiscountApprovalModal({
     queryFn: () => listEligiblePosEmployeesServerFn({}),
   });
 
+  const { data: effectiveLimit } = useQuery({
+    queryKey: ['pricing', 'effective-override-policy-pos', item?.productId, item?.productVariantId],
+    enabled: open,
+    queryFn: () =>
+      getEffectiveOverrideLimitPreviewServerFn({
+        data: {
+          productId: item?.productId ?? null,
+          productVariantId: item?.productVariantId ?? null,
+        },
+      }),
+  });
+
   const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!item) return;
@@ -72,29 +85,41 @@ export function DiscountApprovalModal({
     setSubmitting(true);
     setError(null);
     try {
+      if (supervisorId && !supervisorPin.trim()) {
+        setError('Supervisor PIN is required when a supervisor is selected.');
+        setSubmitting(false);
+        return;
+      }
+
+      let approvalId: string | null = null;
       if (supervisorId && supervisorPin.trim()) {
-        await verifyEmployeePinServerFn({
+        const verification = await verifyEmployeePinServerFn({
           data: {
             terminalId,
             employeeId: supervisorId,
             pin: supervisorPin.trim(),
             purpose: 'SUPERVISOR_OVERRIDE',
+            operationType: mode,
+            reason: reason.trim(),
+            inventoryItemId: item.inventoryItemId,
           },
         });
-        setOverrideApproval(reason.trim(), supervisorId);
+        approvalId = verification.approvalId ?? null;
+        if (!approvalId) {
+          throw new Error('Supervisor override verification did not issue an approval token.');
+        }
+        setOverrideApproval(reason.trim(), supervisorId, approvalId);
       }
 
       if (mode === 'MANUAL_DISCOUNT') {
         updateItemDiscount(item.inventoryItemId, num.toFixed(4));
-        if (supervisorId) {
-          setOverrideApproval(reason.trim(), supervisorId);
-        }
       } else {
         updateItemPriceOverride(
           item.inventoryItemId,
           num.toFixed(4),
           reason.trim(),
-          supervisorId || undefined
+          supervisorId || undefined,
+          approvalId
         );
       }
 
@@ -119,7 +144,13 @@ export function DiscountApprovalModal({
           </DialogTitle>
           <DialogDescription>
             {item
-              ? `Item: ${item.name} (${item.sku}) · Current $${Number(item.unitPrice).toFixed(2)}`
+              ? `Item: ${item.name} (${item.sku}) · Current $${Number(item.unitPrice).toFixed(2)}${
+                  item.basePrice ? ` · Ref $${Number(item.basePrice).toFixed(2)}` : ''
+                }${
+                  effectiveLimit
+                    ? ` · Your Limit: ${Number(effectiveLimit.effectiveMaxDiscountPercent).toFixed(1)}%`
+                    : ''
+                }`
               : 'Provide reason and optional supervisor PIN override.'}
           </DialogDescription>
         </DialogHeader>

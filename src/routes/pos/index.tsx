@@ -112,6 +112,7 @@ function POSTerminalCashierPage() {
     appliedPromotionCodes,
     overrideReason,
     approvedByEmployeeId,
+    overrideApprovalId,
     clearCart,
     getTotals,
   } = usePOSCartStore();
@@ -262,10 +263,14 @@ function POSTerminalCashierPage() {
     resetTimer();
     window.addEventListener('mousemove', resetTimer);
     window.addEventListener('keydown', resetTimer);
+    window.addEventListener('pointerdown', resetTimer);
+    window.addEventListener('touchstart', resetTimer);
     return () => {
       clearTimeout(timer);
       window.removeEventListener('mousemove', resetTimer);
       window.removeEventListener('keydown', resetTimer);
+      window.removeEventListener('pointerdown', resetTimer);
+      window.removeEventListener('touchstart', resetTimer);
     };
   }, [autoLogoutMinutes]);
 
@@ -362,7 +367,8 @@ function POSTerminalCashierPage() {
           resumedFromSuspendedCartId: resumedFromSuspendedCartId || null,
           overrideReason: overrideReason || null,
           approvedByEmployeeId: approvedByEmployeeId || null,
-          idempotencyKey: `POS-${effectiveTerminalId}-${Date.now()}`,
+          approvalId: overrideApprovalId || null,
+          idempotencyKey: `POS-${effectiveTerminalId}-${crypto.randomUUID()}`,
           items: items.map((i) => ({
             inventoryItemId: i.inventoryItemId,
             warehouseId: i.warehouseId || effectiveWarehouseId || null,
@@ -380,6 +386,7 @@ function POSTerminalCashierPage() {
             isManualPriceOverride: i.isManualPriceOverride,
             manualPriceReason: i.manualPriceReason,
             approvedByUserId: i.approvedByUserId,
+            approvalId: i.approvalId ?? null,
           })),
           payments: payments.map((p) => ({
             paymentMethod: p.paymentMethod,
@@ -430,9 +437,13 @@ function POSTerminalCashierPage() {
   return (
     <ScreenGuard screenKey="pos.terminal">
       <div className="p-3 sm:p-4 md:p-6 pb-24 lg:pb-6 space-y-4 max-w-[1600px] mx-auto">
-        {/* Inactivity Auto-Lock Overlay */}
-        <Dialog open={isIdleLocked} onOpenChange={setIsIdleLocked}>
-          <DialogContent className="sm:max-w-md text-center">
+        {/* Inactivity Auto-Lock Overlay (Non-Dismissible; must verify PIN) */}
+        <Dialog open={isIdleLocked} onOpenChange={() => {}}>
+          <DialogContent
+            className="sm:max-w-md text-center [&>button]:hidden"
+            onInteractOutside={(e) => e.preventDefault()}
+            onEscapeKeyDown={(e) => e.preventDefault()}
+          >
             <DialogHeader>
               <DialogTitle className="flex items-center justify-center gap-2">
                 <Lock className="w-5 h-5 text-amber-500" />
@@ -444,10 +455,9 @@ function POSTerminalCashierPage() {
               </DialogDescription>
             </DialogHeader>
             <div className="flex justify-center gap-2 pt-2">
-              <Button variant="outline" asChild>
+              <Button asChild>
                 <Link to="/pos/pin">Verify Operator PIN</Link>
               </Button>
-              <Button onClick={() => setIsIdleLocked(false)}>Resume Cashier Session</Button>
             </div>
           </DialogContent>
         </Dialog>

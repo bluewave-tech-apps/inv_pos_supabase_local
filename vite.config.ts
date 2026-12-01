@@ -89,7 +89,13 @@ export default defineConfig({
     tanstackStart({
       importProtection: {
         client: {
-          files: [],
+          files: [
+            '**/lib/db/prisma*',
+            '**/lib/supabase/server*',
+            '**/modules/auth/services/request-guard.server*',
+            '**/modules/suppliers/utils/banking-crypto*',
+            '**/lib/security/integration-crypto*',
+          ],
         },
       },
     }),

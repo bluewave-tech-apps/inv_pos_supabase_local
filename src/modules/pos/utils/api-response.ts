@@ -9,13 +9,16 @@ export function serializeBigInts<T>(data: T): any {
   )
 }
 
+const PRIVATE_NO_STORE_HEADERS = {
+  'Content-Type': 'application/json',
+  'Cache-Control': 'no-store, no-cache, must-revalidate, private',
+  ...defaultSecurityHeaders,
+}
+
 export function jsonOk(payload: unknown, status = 200): Response {
   return new Response(JSON.stringify(serializeBigInts(payload)), {
     status,
-    headers: {
-      'Content-Type': 'application/json',
-      ...defaultSecurityHeaders,
-    },
+    headers: PRIVATE_NO_STORE_HEADERS,
   })
 }
 
@@ -27,10 +30,7 @@ export function jsonError(error: unknown, fallbackStatus = 400): Response {
   if (error instanceof PosAuthorizationError) {
     return new Response(JSON.stringify({ error: error.message, code: error.code }), {
       status: 403,
-      headers: {
-        'Content-Type': 'application/json',
-        ...defaultSecurityHeaders,
-      },
+      headers: PRIVATE_NO_STORE_HEADERS,
     })
   }
 
@@ -39,10 +39,7 @@ export function jsonError(error: unknown, fallbackStatus = 400): Response {
       error.code === 'PIN_LOCKED' ? 423 : error.code === 'INVALID_PIN' ? 401 : 400
     return new Response(JSON.stringify({ error: error.message, code: error.code }), {
       status,
-      headers: {
-        'Content-Type': 'application/json',
-        ...defaultSecurityHeaders,
-      },
+      headers: PRIVATE_NO_STORE_HEADERS,
     })
   }
 
@@ -51,10 +48,7 @@ export function jsonError(error: unknown, fallbackStatus = 400): Response {
       JSON.stringify({ error: error.issues.map((i) => i.message).join('; '), issues: error.issues }),
       {
         status: 400,
-        headers: {
-          'Content-Type': 'application/json',
-          ...defaultSecurityHeaders,
-        },
+        headers: PRIVATE_NO_STORE_HEADERS,
       }
     )
   }
@@ -76,10 +70,7 @@ export function jsonError(error: unknown, fallbackStatus = 400): Response {
 
   return new Response(JSON.stringify({ error: message }), {
     status,
-    headers: {
-      'Content-Type': 'application/json',
-      ...defaultSecurityHeaders,
-    },
+    headers: PRIVATE_NO_STORE_HEADERS,
   })
 }
 

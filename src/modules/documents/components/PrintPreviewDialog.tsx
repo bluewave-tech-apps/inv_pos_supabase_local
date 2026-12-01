@@ -53,9 +53,11 @@ export const PrintPreviewDialog: React.FC<PrintPreviewDialogProps> = ({
               *** COPY / REPRINT — NOT AN ORIGINAL TAX RECEIPT ***
             </div>
           )}
-          <div
-            className="mx-auto rounded bg-white p-4 font-mono text-xs shadow-sm"
-            dangerouslySetInnerHTML={{ __html: renderedDoc.html }}
+          <iframe
+            sandbox=""
+            title="Document Print Preview"
+            srcDoc={renderedDoc.html}
+            className="mx-auto h-[520px] w-full rounded border bg-white shadow-sm"
           />
         </div>
 

@@ -4,6 +4,7 @@ import { stageEventInOutbox } from '@/lib/events/outbox'
 import { promotionAuditService } from './promotion-audit.service'
 import { authorizePromotionOperation } from './promotion-auth.service'
 import { promotionSettingsService } from './promotion-settings.service'
+import { conditionEvaluatorService } from './condition-evaluator.service'
 import {
   AssignCouponInputSchema,
   DisableCouponInputSchema,
@@ -81,7 +82,22 @@ export class CouponLifecycleService {
     const codeNormalized = input.code.trim().toUpperCase()
     const coupon = await prisma.coupon.findFirst({
       where: { companyId: cid, codeNormalized },
-      include: { campaign: true },
+      include: {
+        campaign: {
+          include: {
+            promotion: {
+              include: {
+                versions: {
+                  where: { isLocked: true },
+                  orderBy: { versionNumber: 'desc' },
+                  take: 1,
+                  include: { channels: true, scopes: true },
+                },
+              },
+            },
+          },
+        },
+      },
     })
 
     if (!coupon) {
@@ -111,6 +127,25 @@ export class CouponLifecycleService {
       }
     }
 
+    if (input.channel || input.salesChannelId || input.salesChannelCode) {
+      const channelCheck = this.evaluateCouponChannelEligibility(
+        (coupon as any).campaign?.promotion,
+        {
+          companyId: input.companyId,
+          channel: input.channel ?? 'POS',
+          salesChannelId: input.salesChannelId ?? null,
+          salesChannelCode: input.salesChannelCode ?? null,
+        }
+      )
+      if (!channelCheck.matched) {
+        return {
+          isValid: false,
+          codeNormalized,
+          reason: channelCheck.reasons[0] || 'Coupon is not valid for this sales channel',
+        }
+      }
+    }
+
     return {
       isValid: true,
       couponId: String(coupon.id),
@@ -119,6 +154,38 @@ export class CouponLifecycleService {
       codeNormalized,
       remainingCapacity: available,
     }
+  }
+
+  private evaluateCouponChannelEligibility(
+    promotion: any,
+    params: {
+      companyId: string
+      channel: string
+      salesChannelId?: string | null
+      salesChannelCode?: string | null
+    }
+  ): { matched: boolean; reasons: string[] } {
+    if (!promotion) return { matched: true, reasons: [] }
+    const activeVersion = promotion.versions?.[0] ?? promotion
+    const channels = activeVersion?.channels ?? []
+    const salesChannelScopes = (activeVersion?.scopes ?? []).filter(
+      (s: any) => s.scopeType === 'SALES_CHANNEL'
+    )
+    if (channels.length === 0 && salesChannelScopes.length === 0) {
+      return { matched: true, reasons: [] }
+    }
+    return conditionEvaluatorService.evaluateScopesAndChannels(salesChannelScopes, channels, {
+      companyId: params.companyId,
+      branchId: '0',
+      channel: params.channel as any,
+      salesChannelId: params.salesChannelId ?? null,
+      salesChannelCode: params.salesChannelCode ?? null,
+      couponCodes: [],
+      evaluatedAt: new Date().toISOString(),
+      isSimulation: true,
+      cartSubtotal: '0.0000',
+      lines: [],
+    })
   }
 
   async reserveCoupon(rawInput: z.infer<typeof ReserveCouponInputSchema>) {
@@ -240,10 +307,39 @@ export class CouponLifecycleService {
 
       const coupon = await tx.coupon.findFirst({
         where: { companyId: cid, codeNormalized },
+        include: {
+          campaign: {
+            include: {
+              promotion: {
+                include: {
+                  versions: {
+                    where: { isLocked: true },
+                    orderBy: { versionNumber: 'desc' },
+                    take: 1,
+                    include: { channels: true, scopes: true },
+                  },
+                },
+              },
+            },
+          },
+        },
       })
       if (!coupon) throw new Error(`Coupon ${input.code} not found`)
       if (coupon.status === 'DISABLED' || coupon.status === 'CANCELLED') {
         throw new Error(`Coupon is ${coupon.status}`)
+      }
+
+      const channelCheck = this.evaluateCouponChannelEligibility(
+        (coupon as any).campaign?.promotion,
+        {
+          companyId: input.companyId,
+          channel: input.channel,
+          salesChannelId: input.salesChannelId ?? null,
+          salesChannelCode: input.salesChannelCode ?? null,
+        }
+      )
+      if (!channelCheck.matched) {
+        throw new Error(channelCheck.reasons[0] || 'Coupon is not valid for this sales channel')
       }
 
       let hasActiveReservation = false

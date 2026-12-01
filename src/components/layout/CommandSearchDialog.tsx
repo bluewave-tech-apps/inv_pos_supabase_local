@@ -454,6 +454,16 @@ export function CommandSearchDialog({
                   <span>{t("nav.salesCredit")}</span>
                 </CommandItem>
               )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("sales.settings.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/sales/settings")}
+                >
+                  <Settings className="mr-2 h-4 w-4 text-primary" />
+                  <span>{t("nav.salesSettings", "Sales & Pricing Settings")}</span>
+                </CommandItem>
+              )}
             </CommandGroup>
             <CommandSeparator />
           </>

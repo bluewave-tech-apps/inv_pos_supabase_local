@@ -37,24 +37,26 @@ export const resolveEffectiveReorderPolicyServerFn = createServerFn({ method: 'G
 export const upsertReorderPolicyServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => SaveReorderPolicySchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext()
     await authorizeOperation({
       requiredPermission: data.warehouseId
         ? 'inventory.reorder.manage'
         : 'inventory.items.manage_defaults',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     })
-    const ctx = await getTenantContext()
     return upsertReorderPolicy(ctx.companyId, data, ctx.employeeId)
   })
 
 export const deleteReorderPolicyServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => DeleteReorderPolicySchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext()
     await authorizeOperation({
       requiredPermission: 'inventory.reorder.manage',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     })
-    const ctx = await getTenantContext()
     return deactivateReorderPolicy(
       ctx.companyId,
       BigInt(data.policyId),

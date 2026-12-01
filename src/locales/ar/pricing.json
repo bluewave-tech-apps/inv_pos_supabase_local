@@ -70,5 +70,32 @@
     "confirmDisableTitle": "تعطيل قائمة الأسعار",
     "confirmEnableTitle": "تفعيل قائمة الأسعار",
     "companyDefaultBlocked": "لا يمكن تعطيل قائمة الأسعار الافتراضية للشركة قبل تغييرها من إعدادات التسعير."
+  },
+  "overrideLimits": {
+    "title": "حوكمة تعديل الأسعار",
+    "withinLimit": "ضمن الحد المسموح",
+    "approvalRequired": "يتطلب اعتماد",
+    "blocked": "محظور حسب السياسة",
+    "reasonRequired": "سبب التعديل مطلوب"
+  },
+  "customerPricing": {
+    "title": "اتفاقيات تسعير العملاء والمجموعات",
+    "conflictDetected": "تم اكتشاف تعارض في قواعد تسعير العميل",
+    "ruleHistory": "سجل الإصدارات"
+  },
+  "minimumPrice": {
+    "title": "حماية الحد الأدنى لسعر البيع",
+    "belowFloor": "أقل من الحد الأدنى لسعر البيع",
+    "shortfall": "العجز عن الحد الأدنى",
+    "priceListConflict": "سعر القائمة أقل من الحد الأدنى المعتمد"
+  },
+  "channelPromotions": {
+    "title": "أهلية العروض الترويجية حسب القناة",
+    "excludedChannel": "مستبعد في قناة البيع هذه"
+  },
+  "priceAudit": {
+    "title": "سجل تدقيق تغييرات الأسعار الثابت",
+    "exportCsv": "تصدير CSV",
+    "noChanges": "لا توجد أحداث مسجلة لتغيير الأسعار"
   }
 }

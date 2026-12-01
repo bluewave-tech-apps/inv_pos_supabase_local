@@ -158,6 +158,7 @@
     "salesFulfillment": "Warehouse Fulfillment",
     "salesInvoices": "Sales Invoices",
     "salesCredit": "Credit Control",
+    "salesSettings": "Sales & Pricing Settings",
     "sectionFulfillment": "Fulfillment & Delivery",
     "fulfillmentDashboard": "Fulfillment Dashboard",
     "fulfillmentAllocation": "Warehouse Allocation",

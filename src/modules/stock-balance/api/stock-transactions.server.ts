@@ -3,6 +3,7 @@
  * Feature: 007-stock-balance-engine (T013, T026, T051)
  */
 
+import { randomUUID } from 'node:crypto';
 import Decimal from 'decimal.js';
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
@@ -41,13 +42,14 @@ const stockBalancesService = new StockBalancesService();
 export const postOpeningStockServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => OpeningStockFormSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
-    const idempotencyKey = `idemp-open-${ctx.companyId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const idempotencyKey = `idemp-open-${ctx.companyId}-${randomUUID()}`;
 
     const transactionLines = data.lines.map((l) => ({
       inventoryItemId: l.inventoryItemId,
@@ -79,12 +81,13 @@ export const postOpeningStockServerFn = createServerFn({ method: 'POST' })
 export const postStockTransactionServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => PostInventoryTransactionRequestSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     return await postingEngine.postTransaction(
       {
         ...data,
@@ -100,13 +103,14 @@ export const postStockTransactionServerFn = createServerFn({ method: 'POST' })
 export const postTransferDispatchServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => TransferDispatchFormSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
-    const idempotencyKey = `idemp-td-${ctx.companyId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const idempotencyKey = `idemp-td-${ctx.companyId}-${randomUUID()}`;
 
     return await postingEngine.postTransferDispatch(
       {
@@ -124,13 +128,14 @@ export const postTransferDispatchServerFn = createServerFn({ method: 'POST' })
 export const postTransferReceiptServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => TransferReceiptFormSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
-    const idempotencyKey = `idemp-tr-${ctx.companyId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const idempotencyKey = `idemp-tr-${ctx.companyId}-${randomUUID()}`;
 
     return await postingEngine.postTransferReceipt(
       {
@@ -679,12 +684,13 @@ export const listPendingTransferDispatchesServerFn = createServerFn({ method: 'G
       .parse(data)
   )
   .handler(async ({ data }): Promise<TransferDispatchOrderDetailDTO[]> => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     const scope = await stockBalancesService.resolveEmployeeFacilityScope(
       ctx.companyId,
       ctx.employeeId
@@ -751,12 +757,13 @@ export const getTransferDispatchDetailServerFn = createServerFn({ method: 'GET' 
       .parse(data)
   )
   .handler(async ({ data }): Promise<TransferDispatchOrderDetailDTO | null> => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     const rawRef = data.dispatchTransactionId.trim();
     const isNumeric = /^\d+$/.test(rawRef);
 

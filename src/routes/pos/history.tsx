@@ -20,11 +20,18 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { generateSeoMeta } from '@/lib/seo/meta'
-import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
+import { ScreenGuard, PermissionGate } from '@/modules/rbac/components/PermissionGate'
 import { PosRouteErrorFallback } from '@/modules/pos/components/PosErrorBoundary'
 import { listPOSSalesHistoryServerFn } from '@/modules/pos/api/pos-checkout.api'
 import { usePOSCartStore } from '@/modules/pos/stores/pos-cart.store'
 import { formatPosMoney, type PosCurrencyInfo } from '@/modules/pos/utils/pos-format'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { OrderPriceHistoryTab } from '@/modules/sales/components/orders/OrderPriceHistoryTab'
 
 export const Route = createFileRoute('/pos/history')({
   head: () => ({
@@ -57,6 +64,7 @@ interface SaleHistoryRow {
 function PosSalesHistoryPage() {
   const { selectedTerminalId } = usePOSCartStore()
   const [search, setSearch] = useState('')
+  const [historyInvoice, setHistoryInvoice] = useState<{ id: string; number: string } | null>(null)
 
   const { data: sales = [], isLoading } = useQuery({
     queryKey: ['pos-sales-history', selectedTerminalId, search],
@@ -133,7 +141,23 @@ function PosSalesHistoryPage() {
         id: 'actions',
         header: () => <div className="text-right">Receipt</div>,
         cell: ({ row }) => (
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-1">
+            <PermissionGate permission="sales.pricing.audit.view">
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs"
+                onClick={() =>
+                  setHistoryInvoice({
+                    id: row.original.id,
+                    number: row.original.invoiceNumber,
+                  })
+                }
+              >
+                <History className="h-3.5 w-3.5 mr-1" />
+                Price History
+              </Button>
+            </PermissionGate>
             <Button size="sm" variant="ghost" asChild className="h-7 text-xs">
               <Link to="/pos/receipt/$invoiceId" params={{ invoiceId: row.original.id }}>
                 <Receipt className="h-3.5 w-3.5 mr-1" />
@@ -228,6 +252,22 @@ function PosSalesHistoryPage() {
             </Table>
           </div>
         )}
+
+        <Dialog open={Boolean(historyInvoice)} onOpenChange={(open) => !open && setHistoryInvoice(null)}>
+          <DialogContent className="max-w-4xl">
+            <DialogHeader>
+              <DialogTitle>
+                Price History — Invoice {historyInvoice?.number}
+              </DialogTitle>
+            </DialogHeader>
+            {historyInvoice && (
+              <OrderPriceHistoryTab
+                salesInvoiceId={historyInvoice.id}
+                title={`Audit Log for ${historyInvoice.number}`}
+              />
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </ScreenGuard>
   )

@@ -14,18 +14,23 @@ export function serializeJsonSafe<T>(value: T): T {
   ) as T;
 }
 
+const NO_STORE_HEADERS = {
+  'Content-Type': 'application/json',
+  'Cache-Control': 'no-store, no-cache, must-revalidate, private',
+};
+
 export function jsonOk(data: unknown, init?: ResponseInit): Response {
   return new Response(JSON.stringify(serializeJsonSafe(data)), {
     status: 200,
-    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
     ...init,
+    headers: { ...NO_STORE_HEADERS, ...(init?.headers ?? {}) },
   });
 }
 
 export function jsonCreated(data: unknown): Response {
   return new Response(JSON.stringify(serializeJsonSafe(data)), {
     status: 201,
-    headers: { 'Content-Type': 'application/json' },
+    headers: NO_STORE_HEADERS,
   });
 }
 
@@ -59,7 +64,7 @@ export function jsonError(err: unknown): Response {
     ),
     {
       status,
-      headers: { 'Content-Type': 'application/json' },
+      headers: NO_STORE_HEADERS,
     }
   );
 }

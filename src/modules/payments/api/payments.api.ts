@@ -5,6 +5,7 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import {
   RecordCustomerPaymentSchema,
   RecordSupplierPaymentSchema,
@@ -20,8 +21,14 @@ export const recordCustomerPaymentServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data }) => {
-    const { receivedByEmployeeId, ...payload } = data;
-    return await paymentService.recordCustomerPayment(payload, receivedByEmployeeId);
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['payment.customer.create', 'finance.payment.create'],
+    });
+    const { receivedByEmployeeId: _ignored, ...payload } = data;
+    return await paymentService.recordCustomerPayment(
+      { ...payload, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
+    );
   });
 
 export const recordSupplierPaymentServerFn = createServerFn({ method: 'POST' })
@@ -31,8 +38,14 @@ export const recordSupplierPaymentServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data }) => {
-    const { receivedByEmployeeId, ...payload } = data;
-    return await paymentService.recordSupplierPayment(payload, receivedByEmployeeId);
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['payment.supplier.create', 'finance.payment.create'],
+    });
+    const { receivedByEmployeeId: _ignored, ...payload } = data;
+    return await paymentService.recordSupplierPayment(
+      { ...payload, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
+    );
   });
 
 export const allocateCustomerPaymentServerFn = createServerFn({ method: 'POST' })
@@ -51,30 +64,46 @@ export const allocateCustomerPaymentServerFn = createServerFn({ method: 'POST' }
     })
   )
   .handler(async ({ data }) => {
-    const { actorEmployeeId, ...payload } = data;
-    return await paymentAllocationService.allocateCustomerPayment(payload, actorEmployeeId);
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['payment.customer.create', 'finance.payment.create'],
+    });
+    const { actorEmployeeId: _ignored, ...payload } = data;
+    return await paymentAllocationService.allocateCustomerPayment(
+      payload,
+      ctx.employeeId.toString()
+    );
   });
 
 export const listPaymentsServerFn = createServerFn({ method: 'GET' })
   .validator(
     z.object({
-      companyId: z.string().min(1),
+      companyId: z.string().min(1).optional(),
       branchId: z.string().optional(),
       paymentType: z.string().optional(),
       limit: z.number().int().positive().max(200).optional(),
     })
   )
   .handler(async ({ data }) => {
-    return await paymentService.listPayments(data);
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['payment.transaction.view', 'finance.ledger.view'],
+      branchId: data.branchId,
+    });
+    return await paymentService.listPayments({
+      ...data,
+      companyId: ctx.companyId.toString(),
+    });
   });
 
 export const listCustomerAgingBalancesServerFn = createServerFn({ method: 'GET' })
   .validator(
     z.object({
-      companyId: z.string().min(1),
+      companyId: z.string().min(1).optional(),
     })
   )
-  .handler(async ({ data }) => {
-    return await balanceLedgerService.listCustomerAgingBalances(data.companyId);
+  .handler(async () => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['payment.balance.view', 'finance.ledger.view'],
+    });
+    return await balanceLedgerService.listCustomerAgingBalances(ctx.companyId.toString());
   });
 

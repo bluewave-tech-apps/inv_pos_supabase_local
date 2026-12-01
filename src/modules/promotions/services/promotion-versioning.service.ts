@@ -362,6 +362,7 @@ export class PromotionVersioningService {
               customerGroupId: s.customerGroupId ? BigInt(s.customerGroupId) : null,
               customerId: s.customerId ? BigInt(s.customerId) : null,
               priceListId: s.priceListId ? BigInt(s.priceListId) : null,
+              salesChannelId: s.salesChannelId ?? null,
               isExcluded: Boolean(s.isExcluded),
             })),
           })

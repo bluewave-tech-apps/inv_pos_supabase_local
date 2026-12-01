@@ -7,6 +7,7 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import {
   CreateShipmentSchema,
   PostGoodsIssueForShipmentSchema,
@@ -23,12 +24,13 @@ export const createShipmentFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { shipmentOrchestrationService } = await import(
       '../services/shipment-orchestration.service'
     );
     return await shipmentOrchestrationService.createShipmentForFulfillment(
-      payload.data,
-      payload.actorEmployeeId
+      { ...payload.data, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
     );
   });
 
@@ -40,12 +42,13 @@ export const postGoodsIssueForShipmentFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { shipmentOrchestrationService } = await import(
       '../services/shipment-orchestration.service'
     );
     return await shipmentOrchestrationService.postGoodsIssueForShipment(
-      payload.data,
-      payload.actorEmployeeId
+      { ...payload.data, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
     );
   });
 
@@ -57,12 +60,13 @@ export const recordCourierHandoverFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { shipmentOrchestrationService } = await import(
       '../services/shipment-orchestration.service'
     );
     return await shipmentOrchestrationService.recordCourierHandover(
-      payload.data,
-      payload.actorEmployeeId
+      { ...payload.data, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
     );
   });
 
@@ -74,29 +78,31 @@ export const verifyCustomerPickupAndHandoverFn = createServerFn({ method: 'POST'
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { shipmentOrchestrationService } = await import(
       '../services/shipment-orchestration.service'
     );
     return await shipmentOrchestrationService.verifyCustomerPickupAndHandover(
-      payload.data,
-      payload.actorEmployeeId
+      { ...payload.data, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
     );
   });
 
 export const updateShipmentAddressSnapshotFn = createServerFn({ method: 'POST' })
   .validator(
     z.object({
-      companyId: z.string().min(1),
+      companyId: z.string().min(1).optional(),
       shipmentId: z.string().min(1),
       address: AddressSnapshotSchema,
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { shipmentOrchestrationService } = await import(
       '../services/shipment-orchestration.service'
     );
     return await shipmentOrchestrationService.snapshotDeliveryAddress(
-      payload.companyId,
+      ctx.companyId.toString(),
       payload.shipmentId,
       payload.address
     );
@@ -105,16 +111,17 @@ export const updateShipmentAddressSnapshotFn = createServerFn({ method: 'POST' }
 export const getShipmentDetailsFn = createServerFn({ method: 'GET' })
   .validator(
     z.object({
-      companyId: z.string().min(1),
+      companyId: z.string().min(1).optional(),
       shipmentId: z.string().min(1),
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { shipmentOrchestrationService } = await import(
       '../services/shipment-orchestration.service'
     );
     return await shipmentOrchestrationService.getShipmentDetails(
-      payload.companyId,
+      ctx.companyId.toString(),
       payload.shipmentId
     );
   });
@@ -122,7 +129,7 @@ export const getShipmentDetailsFn = createServerFn({ method: 'GET' })
 export const listShipmentsFn = createServerFn({ method: 'GET' })
   .validator(
     z.object({
-      companyId: z.string().min(1),
+      companyId: z.string().min(1).optional(),
       branchId: z.string().optional(),
       status: z.any().optional(),
       shipmentType: z.any().optional(),
@@ -132,8 +139,12 @@ export const listShipmentsFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { shipmentOrchestrationService } = await import(
       '../services/shipment-orchestration.service'
     );
-    return await shipmentOrchestrationService.listShipments(payload);
+    return await shipmentOrchestrationService.listShipments({
+      ...payload,
+      companyId: ctx.companyId.toString(),
+    });
   });

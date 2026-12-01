@@ -25,6 +25,8 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { OrderTimeline } from './OrderTimeline';
+import { OrderPriceHistoryTab } from './OrderPriceHistoryTab';
+import { PermissionGate } from '@/modules/rbac/components/PermissionGate';
 
 interface SalesOrderDetailViewProps {
   order: any;
@@ -237,6 +239,12 @@ export function SalesOrderDetailView({
           </CardContent>
         </Card>
       </div>
+
+      {order?.id && (
+        <PermissionGate permission="sales.pricing.audit.view">
+          <OrderPriceHistoryTab salesOrderId={String(order.id)} />
+        </PermissionGate>
+      )}
     </div>
   );
 }

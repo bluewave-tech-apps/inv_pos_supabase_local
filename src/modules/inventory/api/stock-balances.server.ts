@@ -18,16 +18,17 @@ const stockBalancesService = new StockBalancesService();
 export const getStockBalancesServerFn = createServerFn({ method: 'GET' })
   .validator((data: unknown) => StockBalanceFilterSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     return await stockBalancesService.getStockBalances(
       {
         ...data,
-        companyId: data.companyId || ctx.companyId.toString(),
+        companyId: ctx.companyId.toString(),
       },
       ctx.employeeId?.toString()
     );
@@ -46,12 +47,13 @@ export const getStockKPISummaryServerFn = createServerFn({ method: 'GET' })
       .parse(data)
   )
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     return await stockBalancesService.getStockKPISummary(
       ctx.companyId.toString(),
       data?.warehouseId,
@@ -65,16 +67,17 @@ export const getStockKPISummaryServerFn = createServerFn({ method: 'GET' })
 export const exportStockBalancesCsvServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => StockBalanceFilterSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     return await stockBalancesService.exportStockBalancesCsv(
       {
         ...data,
-        companyId: data.companyId || ctx.companyId.toString(),
+        companyId: ctx.companyId.toString(),
       },
       ctx.employeeId?.toString()
     );

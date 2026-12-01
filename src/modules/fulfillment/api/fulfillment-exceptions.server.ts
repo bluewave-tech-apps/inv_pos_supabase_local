@@ -7,6 +7,7 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import {
   CreateFulfillmentExceptionSchema,
   ResolveFulfillmentExceptionSchema,
@@ -20,12 +21,13 @@ export const createFulfillmentExceptionFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { fulfillmentExceptionService } = await import(
       '../services/fulfillment-exception.service'
     );
     return await fulfillmentExceptionService.createException(
-      payload.data,
-      payload.reporterEmployeeId
+      { ...payload.data, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
     );
   });
 
@@ -33,23 +35,24 @@ export const resolveFulfillmentExceptionFn = createServerFn({ method: 'POST' })
   .validator(
     z.object({
       data: ResolveFulfillmentExceptionSchema,
-      resolverEmployeeId: z.string().min(1),
+      resolverEmployeeId: z.string().min(1).optional(),
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { fulfillmentExceptionService } = await import(
       '../services/fulfillment-exception.service'
     );
     return await fulfillmentExceptionService.resolveException(
-      payload.data,
-      payload.resolverEmployeeId
+      { ...payload.data, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
     );
   });
 
 export const listFulfillmentExceptionsFn = createServerFn({ method: 'GET' })
   .validator(
     z.object({
-      companyId: z.string().min(1),
+      companyId: z.string().min(1).optional(),
       fulfillmentId: z.string().optional(),
       status: z.any().optional(),
       exceptionType: z.any().optional(),
@@ -59,8 +62,12 @@ export const listFulfillmentExceptionsFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { fulfillmentExceptionService } = await import(
       '../services/fulfillment-exception.service'
     );
-    return await fulfillmentExceptionService.listExceptions(payload);
+    return await fulfillmentExceptionService.listExceptions({
+      ...payload,
+      companyId: ctx.companyId.toString(),
+    });
   });

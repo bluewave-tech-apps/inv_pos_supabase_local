@@ -33,6 +33,7 @@ import { useAttributes, useCreateAttribute, useUpdateAttribute } from '../hooks/
 import { AttributeManagerDialog } from './AttributeManagerDialog'
 import { useUnitsOfMeasure } from '@/modules/units/hooks/useUnitsOfMeasure'
 import { useTaxes } from '@/modules/finance/hooks/useTaxes'
+import { MinimumSellingPriceCard } from '@/modules/pricing/components/MinimumSellingPriceCard'
 import type { ProductDetailDto, AttributeDisplayType, ProductAttributeDto } from '../types/products.types'
 
 interface ProductMasterFormProps {
@@ -645,7 +646,7 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                   footerAction={{
                     label: 'Manage Categories',
                     icon: <ExternalLink className="h-3.5 w-3.5" />,
-                    onClick: () => window.open('/products/categories', '_blank'),
+                    onClick: () => window.open('/products/categories', '_blank', 'noopener,noreferrer'),
                   }}
                 />
                 {errors.categoryId && (
@@ -671,7 +672,7 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                   footerAction={{
                     label: 'Manage Brands',
                     icon: <ExternalLink className="h-3.5 w-3.5" />,
-                    onClick: () => window.open('/products/brands', '_blank'),
+                    onClick: () => window.open('/products/brands', '_blank', 'noopener,noreferrer'),
                   }}
                 />
                 {errors.brandId && (
@@ -1081,6 +1082,13 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
               />
             </div>
           </Card>
+
+          {isEdit && initialData?.id && (
+            <MinimumSellingPriceCard
+              productId={initialData.id}
+              defaultUomId={initialData.baseUomId ? String(initialData.baseUomId) : undefined}
+            />
+          )}
         </div>
       </div>
 
