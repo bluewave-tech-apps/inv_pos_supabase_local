@@ -51,13 +51,13 @@ export function ChannelAllocationsTable({
       </CardHeader>
       <CardContent className="space-y-4 text-xs">
         <PermissionGate permission="sales_channels.inventory.allocations.manage">
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end rounded-lg border border-slate-200 dark:border-[#1e2638] p-3">
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end rounded-lg border border-border p-3">
             <div className="space-y-1">
               <Label>Warehouse</Label>
               <select
                 value={warehouseId}
                 onChange={(e) => setWarehouseId(e.target.value)}
-                className="h-9 w-full rounded-md border border-slate-300 dark:border-[#222d42] bg-white dark:bg-[#0b0e14] px-2 text-xs"
+                className="h-9 w-full rounded-md border border-border bg-card px-2 text-xs"
               >
                 <option value="">Select warehouse...</option>
                 {warehouses.map((w) => (
@@ -73,7 +73,7 @@ export function ChannelAllocationsTable({
               <select
                 value={productVariantId}
                 onChange={(e) => setProductVariantId(e.target.value)}
-                className="h-9 w-full rounded-md border border-slate-300 dark:border-[#222d42] bg-white dark:bg-[#0b0e14] px-2 text-xs"
+                className="h-9 w-full rounded-md border border-border bg-card px-2 text-xs"
               >
                 <option value="">Select variant...</option>
                 {variants.map((v) => (
@@ -129,7 +129,7 @@ export function ChannelAllocationsTable({
           </div>
         )}
 
-        <div className="rounded-md border border-slate-200 dark:border-[#1e2638] overflow-x-auto">
+        <div className="rounded-md border border-border overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>

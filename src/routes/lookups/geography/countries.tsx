@@ -116,11 +116,11 @@ function CountriesPage() {
       accessorKey: 'phoneCode',
       sortable: true,
       cell: (item) => item.phoneCode ? (
-        <span className="font-mono text-xs text-slate-700 dark:text-slate-300">
+        <span className="font-mono text-xs text-muted-foreground">
           {item.phoneCode}
         </span>
       ) : (
-        <span className="text-slate-400">—</span>
+        <span className="text-muted-foreground">—</span>
       ),
     },
     {
@@ -172,7 +172,7 @@ function CountriesPage() {
         <div className="space-y-3.5">
           <div className="grid grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
                 {t('lookups.pages.countries.iso2Label')} <span className="text-rose-500">*</span>
               </label>
               <Input
@@ -187,7 +187,7 @@ function CountriesPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
                 {t('lookups.pages.countries.iso3Label')} <span className="text-rose-500">*</span>
               </label>
               <Input
@@ -203,7 +203,7 @@ function CountriesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.countries.nameLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
@@ -217,7 +217,7 @@ function CountriesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.countries.phoneLabel')}
             </label>
             <Input
@@ -235,9 +235,9 @@ function CountriesPage() {
               id="c-active"
               checked={formData.isActive}
               onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-              className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
+              className="rounded border-slate-300 text-amber-500 focus:ring-ring"
             />
-            <label htmlFor="c-active" className="text-xs text-slate-700 dark:text-slate-300">
+            <label htmlFor="c-active" className="text-xs text-muted-foreground">
               {t('lookups.pages.countries.activeLabel')}
             </label>
           </div>

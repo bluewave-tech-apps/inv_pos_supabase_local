@@ -60,8 +60,8 @@ function WarehousesPage() {
 
   if (authLoading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[50vh] text-slate-500">
-        <Loader2 className="h-7 w-7 animate-spin text-amber-500 mb-2" />
+      <div className="flex flex-col items-center justify-center min-h-[50vh] text-muted-foreground">
+        <Loader2 className="h-7 w-7 animate-spin text-primary-text mb-2" />
         <p className="text-xs font-medium">
           {t("common.loading", "Checking access authorization...")}
         </p>
@@ -120,7 +120,7 @@ function WarehousesPage() {
       accessorKey: "warehouseTypeName",
       sortable: true,
       cell: (item) => (
-        <span className="font-medium text-slate-700 dark:text-slate-300">
+        <span className="font-medium text-muted-foreground">
           {item.warehouseTypeName}
         </span>
       ),
@@ -135,7 +135,7 @@ function WarehousesPage() {
             {t("lookups.pages.warehouses.centralBadge", "CENTRAL HUB")}
           </span>
         ) : (
-          <span className="text-[11px] text-slate-400">
+          <span className="text-[11px] text-muted-foreground">
             {t("lookups.pages.warehouses.branchFacility", "Branch")}
           </span>
         ),
@@ -149,7 +149,7 @@ function WarehousesPage() {
           className={
             item.isOperational
               ? "inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"
-              : "inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+              : "inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-muted text-muted-foreground border border-border"
           }
         >
           {item.warehouseStatusName}
@@ -225,7 +225,7 @@ function WarehousesPage() {
                 "lookups.pages.warehouses.viewDetails",
                 "View Warehouse Details",
               )}
-              className="h-7 w-7 text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="h-7 w-7 text-muted-foreground hover:text-blue-600 dark:hover:text-blue-400 hover:bg-secondary/80"
             >
               <Eye className="h-3.5 w-3.5" />
             </Button>
@@ -236,7 +236,7 @@ function WarehousesPage() {
                 size="icon"
                 onClick={() => handleOpenEdit(item)}
                 title={t("lookups.pages.warehouses.editAction", "Edit Warehouse")}
-                className="h-7 w-7 text-slate-500 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="h-7 w-7 text-muted-foreground hover:text-primary-text dark:hover:text-primary-text hover:bg-secondary/80"
               >
                 <Edit2 className="h-3.5 w-3.5" />
               </Button>
@@ -251,7 +251,7 @@ function WarehousesPage() {
                   "lookups.pages.warehouses.deleteAction",
                   "Delete Warehouse",
                 )}
-                className="h-7 w-7 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20"
+                className="h-7 w-7 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>

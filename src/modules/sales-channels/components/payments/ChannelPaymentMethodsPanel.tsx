@@ -142,7 +142,7 @@ export function ChannelPaymentMethodsPanel({
             </div>
           )}
 
-          <div className="rounded-md border border-slate-200 dark:border-[#1e2638] overflow-x-auto">
+          <div className="rounded-md border border-border overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>

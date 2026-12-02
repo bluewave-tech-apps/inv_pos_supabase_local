@@ -68,15 +68,15 @@ export const ReconciliationDashboard: React.FC<ReconciliationDashboardProps> = (
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       {/* Inventory Ledger vs StockBalance Card */}
-      <div className="space-y-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1420] p-6 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+      <div className="space-y-4 rounded-xl border border-border bg-card p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
           <div className="flex items-center gap-2">
-            <Database className="h-5 w-5 text-indigo-600 dark:text-amber-400" />
+            <Database className="h-5 w-5 text-primary-text" />
             <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              <h3 className="text-base font-bold text-foreground">
                 {t('transactions.stockReconTitle')}
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-muted-foreground">
                 {t('transactions.stockReconDesc')}
               </p>
             </div>
@@ -84,7 +84,7 @@ export const ReconciliationDashboard: React.FC<ReconciliationDashboardProps> = (
           <button
             onClick={onRunInventoryReconciliation}
             disabled={isRunning || !selectedWarehouseId}
-            className="rounded-lg bg-indigo-600 dark:bg-amber-500 px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 hover:bg-indigo-700 dark:hover:bg-amber-400 disabled:opacity-50"
+            className="rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary-hover active:scale-[0.96] transition-all disabled:opacity-50 cursor-pointer"
           >
             {t('transactions.runStockAudit')}
           </button>
@@ -92,13 +92,13 @@ export const ReconciliationDashboard: React.FC<ReconciliationDashboardProps> = (
 
         {onWarehouseChange && (
           <div className="flex items-center gap-2">
-            <label className="text-xs font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap">
+            <label className="text-xs font-medium text-muted-foreground whitespace-nowrap">
               {t('transactions.selectWarehouse')}:
             </label>
             <select
               value={selectedWarehouseId}
               onChange={(e) => onWarehouseChange(e.target.value)}
-              className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-800 dark:text-slate-100 focus:border-amber-500 focus:outline-none"
+              className="flex-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs text-slate-800 dark:text-slate-100 focus:border-primary focus:outline-none"
             >
               {warehouses.length === 0 ? (
                 <option value="">{t('transactions.noWarehouses')}</option>
@@ -116,7 +116,7 @@ export const ReconciliationDashboard: React.FC<ReconciliationDashboardProps> = (
 
         {inventoryReport ? (
           <div className="space-y-3">
-            <div className="flex items-center justify-between rounded-lg bg-slate-50 dark:bg-slate-900/70 p-3 text-xs text-slate-700 dark:text-slate-300">
+            <div className="flex items-center justify-between rounded-lg bg-muted p-3 text-xs text-muted-foreground">
               <span>
                 {t('transactions.runLabel')}:{' '}
                 <b className="font-mono">{inventoryReport.reconciliationNumber}</b> (
@@ -171,15 +171,15 @@ export const ReconciliationDashboard: React.FC<ReconciliationDashboardProps> = (
       </div>
 
       {/* Financial Payment & Invoice Settlement Card */}
-      <div className="space-y-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1420] p-6 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+      <div className="space-y-4 rounded-xl border border-border bg-card p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
           <div className="flex items-center gap-2">
             <DollarSign className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
             <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              <h3 className="text-base font-bold text-foreground">
                 {t('transactions.financialReconTitle')}
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-muted-foreground">
                 {t('transactions.financialReconDesc')}
               </p>
             </div>
@@ -195,7 +195,7 @@ export const ReconciliationDashboard: React.FC<ReconciliationDashboardProps> = (
 
         {financialReport ? (
           <div className="space-y-3">
-            <div className="flex items-center justify-between rounded-lg bg-slate-50 dark:bg-slate-900/70 p-3 text-xs text-slate-700 dark:text-slate-300">
+            <div className="flex items-center justify-between rounded-lg bg-muted p-3 text-xs text-muted-foreground">
               <span>
                 {t('transactions.invoicesChecked')}: <b>{financialReport.totalInvoicesChecked}</b> |{' '}
                 {t('transactions.customersChecked')}: <b>{financialReport.totalCustomersChecked}</b>

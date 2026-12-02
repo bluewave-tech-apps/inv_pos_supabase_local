@@ -99,7 +99,7 @@ export function StockKPICards({
                   className={cn(
                     'inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-semibold transition-colors',
                     activeStockLevel === 'LOW_STOCK'
-                      ? 'bg-amber-500 text-slate-950'
+                      ? 'bg-primary text-primary-foreground'
                       : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500/25'
                   )}
                   title={t('stockBalance.kpi.clickToFilter', 'Click to filter')}

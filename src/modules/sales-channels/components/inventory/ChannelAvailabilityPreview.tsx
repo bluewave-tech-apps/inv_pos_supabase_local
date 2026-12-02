@@ -41,7 +41,7 @@ export function ChannelAvailabilityPreview({
           <select
             value={selectedVariantId}
             onChange={(e) => setSelectedVariantId(e.target.value)}
-            className="h-9 min-w-[260px] rounded-md border border-slate-300 dark:border-[#222d42] bg-white dark:bg-[#0b0e14] px-2.5 text-xs"
+            className="h-9 min-w-[260px] rounded-md border border-border bg-card px-2.5 text-xs"
           >
             <option value="">Select variant to inspect...</option>
             {variants.map((v) => (
@@ -60,7 +60,7 @@ export function ChannelAvailabilityPreview({
         </div>
 
         {preview && (
-          <div className="rounded-lg border border-slate-200 dark:border-[#1e2638] p-3 space-y-2">
+          <div className="rounded-lg border border-border p-3 space-y-2">
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               <div>
                 <div className="text-muted-foreground">Central On Hand</div>
@@ -87,7 +87,7 @@ export function ChannelAvailabilityPreview({
             </div>
 
             {preview.warehouseBreakdown.length > 0 && (
-              <div className="pt-2 border-t border-slate-200 dark:border-[#1e2638] space-y-1">
+              <div className="pt-2 border-t border-border space-y-1">
                 {preview.warehouseBreakdown.map((wb) => (
                   <div key={wb.warehouseId} className="flex justify-between font-mono text-[11px]">
                     <span>

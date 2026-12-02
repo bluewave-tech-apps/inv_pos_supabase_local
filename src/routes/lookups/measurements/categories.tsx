@@ -96,7 +96,7 @@ function UnitCategoriesPage() {
     {
       header: 'Units Count',
       cell: (item) => (
-        <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+        <span className="font-mono text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground">
           {item.units ? item.units.length : 0} units
         </span>
       ),
@@ -104,7 +104,7 @@ function UnitCategoriesPage() {
     {
       header: t('lookups.pages.unitCategories.colDescription'),
       accessorKey: 'description',
-      cell: (item) => item.description || <span className="text-slate-400">—</span>,
+      cell: (item) => item.description || <span className="text-muted-foreground">—</span>,
     },
     {
       header: t('lookups.pages.unitCategories.colStatus'),
@@ -154,7 +154,7 @@ function UnitCategoriesPage() {
 
         <div className="space-y-3.5">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               Dimension Code <span className="text-rose-500">*</span>
             </label>
             <Input
@@ -168,7 +168,7 @@ function UnitCategoriesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               Category Name <span className="text-rose-500">*</span>
             </label>
             <Input
@@ -182,7 +182,7 @@ function UnitCategoriesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               Description
             </label>
             <Input
@@ -200,9 +200,9 @@ function UnitCategoriesPage() {
               id="uc-active"
               checked={formData.isActive}
               onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-              className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
+              className="rounded border-slate-300 text-amber-500 focus:ring-ring"
             />
-            <label htmlFor="uc-active" className="text-xs text-slate-700 dark:text-slate-300">
+            <label htmlFor="uc-active" className="text-xs text-muted-foreground">
               Active measurement dimension
             </label>
           </div>

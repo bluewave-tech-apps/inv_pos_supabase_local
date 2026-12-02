@@ -60,7 +60,7 @@ export function VariantListingDrawer({
 
         {listing && (
           <div className="space-y-5">
-            <div className="rounded-lg border border-slate-200 dark:border-[#1e2638] p-3 text-xs space-y-1.5">
+            <div className="rounded-lg border border-border p-3 text-xs space-y-1.5">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Central Product Status:</span>
                 <span className="font-medium">{listing.productStatus ?? 'UNKNOWN'}</span>

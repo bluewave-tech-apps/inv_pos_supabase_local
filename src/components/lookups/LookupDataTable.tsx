@@ -189,23 +189,23 @@ export function LookupDataTable<T extends Record<string, any>>({
   return (
     <div className="space-y-4">
       {/* Table Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white dark:bg-[#121824] p-3 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-card p-3.5 rounded-[18px] border border-border">
         <div className="flex flex-1 items-center gap-2 max-w-md">
           <div className="relative w-full">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
+            <Search className="absolute start-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               type="text"
               placeholder={searchPlaceholder}
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
-              className="pl-8 text-xs bg-slate-50 dark:bg-[#161d2c] border-slate-200 dark:border-slate-700 h-9"
+              className="ps-9 rounded-full text-xs bg-surface-subtle border-border h-9"
             />
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Status Segmented Filter */}
-          <div className="flex rounded-md border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-100 dark:bg-[#161d2c] text-xs">
+          <div className="flex rounded-full border border-border p-0.5 bg-secondary/80 text-xs">
             <button
               type="button"
               onClick={() => {
@@ -213,10 +213,10 @@ export function LookupDataTable<T extends Record<string, any>>({
                 setPage(1)
               }}
               className={cn(
-                'px-2.5 py-1 rounded font-medium transition-colors',
+                'px-3 py-1 rounded-full font-semibold transition-colors cursor-pointer',
                 statusFilter === 'all'
-                  ? 'bg-white dark:bg-[#20293a] text-slate-900 dark:text-slate-100 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                  ? 'bg-card dark:bg-surface-elevated text-foreground'
+                  : 'text-muted-foreground hover:text-foreground'
               )}
             >
               All ({data.length})
@@ -228,10 +228,10 @@ export function LookupDataTable<T extends Record<string, any>>({
                 setPage(1)
               }}
               className={cn(
-                'px-2.5 py-1 rounded font-medium transition-colors',
+                'px-3 py-1 rounded-full font-semibold transition-colors cursor-pointer',
                 statusFilter === 'active'
-                  ? 'bg-white dark:bg-[#20293a] text-emerald-600 dark:text-emerald-400 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                  ? 'bg-card dark:bg-surface-elevated text-[var(--status-emerald-text)]'
+                  : 'text-muted-foreground hover:text-foreground'
               )}
             >
               Active
@@ -243,10 +243,10 @@ export function LookupDataTable<T extends Record<string, any>>({
                 setPage(1)
               }}
               className={cn(
-                'px-2.5 py-1 rounded font-medium transition-colors',
+                'px-3 py-1 rounded-full font-semibold transition-colors cursor-pointer',
                 statusFilter === 'inactive'
-                  ? 'bg-white dark:bg-[#20293a] text-slate-700 dark:text-slate-300 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                  ? 'bg-card dark:bg-surface-elevated text-foreground'
+                  : 'text-muted-foreground hover:text-foreground'
               )}
             >
               Inactive
@@ -257,7 +257,7 @@ export function LookupDataTable<T extends Record<string, any>>({
             <Button
               size="sm"
               onClick={onCreateNew}
-              className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-medium text-xs gap-1.5 shadow-sm"
+              className="text-xs gap-1.5"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>{createButtonLabel}</span>
@@ -268,12 +268,12 @@ export function LookupDataTable<T extends Record<string, any>>({
 
       {/* Error alert if foreign key conflict or server exception */}
       {actionError && (
-        <div className="flex items-center gap-2 p-3 text-xs bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 rounded-md">
+        <div className="flex items-center gap-2 p-3 text-xs bg-[var(--status-rose-bg)] border border-[var(--status-rose-border)] text-[var(--status-rose-text)] rounded-[14px]">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span className="flex-1">{actionError}</span>
           <button
             onClick={() => setActionError(null)}
-            className="text-rose-500 hover:text-rose-700 text-xs font-semibold"
+            className="text-[var(--status-rose-text)] hover:opacity-80 text-xs font-semibold cursor-pointer"
           >
             Dismiss
           </button>
@@ -281,16 +281,16 @@ export function LookupDataTable<T extends Record<string, any>>({
       )}
 
       {/* Data Table */}
-      <div className="rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-[#0f1420] shadow-xs">
+      <div className="rounded-[18px] border border-border overflow-hidden bg-card">
         <Table>
           <TableHeader>
-            <TableRow className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#161d2c]/80 hover:bg-transparent">
+            <TableRow className="border-b border-border bg-surface-subtle hover:bg-transparent">
               {columns.map((col, idx) => (
                 <TableHead
                   key={idx}
                   className={cn(
-                    'text-xs font-semibold text-slate-700 dark:text-slate-300 py-3',
-                    col.sortable && 'cursor-pointer select-none hover:text-amber-600 dark:hover:text-amber-400',
+                    'text-xs font-semibold text-muted-foreground py-3',
+                    col.sortable && 'cursor-pointer select-none hover:text-primary-text',
                     col.className
                   )}
                   onClick={() => col.sortable && handleSort(col.accessorKey)}
@@ -298,12 +298,12 @@ export function LookupDataTable<T extends Record<string, any>>({
                   <div className="flex items-center gap-1.5">
                     <span>{col.header}</span>
                     {col.sortable && (
-                      <span className="text-slate-400">
+                      <span className="text-muted-foreground">
                         {sortKey === String(col.accessorKey) ? (
                           sortDirection === 'asc' ? (
-                            <ArrowUp className="h-3 w-3 text-amber-500" />
+                            <ArrowUp className="h-3 w-3 text-primary-text" />
                           ) : (
-                            <ArrowDown className="h-3 w-3 text-amber-500" />
+                            <ArrowDown className="h-3 w-3 text-primary-text" />
                           )
                         ) : (
                           <ArrowUpDown className="h-3 w-3 opacity-40 hover:opacity-100" />
@@ -314,7 +314,7 @@ export function LookupDataTable<T extends Record<string, any>>({
                 </TableHead>
               ))}
               {(onEdit || onToggleActive || onDelete || renderRowActions) && (
-                <TableHead className="w-28 text-right text-xs font-semibold text-slate-700 dark:text-slate-300 py-3 pr-4">
+                <TableHead className="w-28 text-end text-xs font-semibold text-muted-foreground py-3 pe-4">
                   Actions
                 </TableHead>
               )}
@@ -325,15 +325,15 @@ export function LookupDataTable<T extends Record<string, any>>({
             {isLoading ? (
               // Loading Skeleton Shimmer
               Array.from({ length: 5 }).map((_, rIdx) => (
-                <TableRow key={rIdx} className="border-b border-slate-200/60 dark:border-slate-800/60">
+                <TableRow key={rIdx} className="border-b border-border/70">
                   {columns.map((_, cIdx) => (
                     <TableCell key={cIdx} className="py-3.5">
-                      <div className="h-4 w-3/4 rounded bg-slate-200 dark:bg-slate-800 animate-pulse" />
+                      <div className="h-4 w-3/4 rounded-full bg-secondary animate-pulse" />
                     </TableCell>
                   ))}
                   {(onEdit || onToggleActive || onDelete || renderRowActions) && (
-                    <TableCell className="py-3.5 text-right pr-4">
-                      <div className="h-4 w-12 ml-auto rounded bg-slate-200 dark:bg-slate-800 animate-pulse" />
+                    <TableCell className="py-3.5 text-end pe-4">
+                      <div className="h-4 w-12 ms-auto rounded-full bg-secondary animate-pulse" />
                     </TableCell>
                   )}
                 </TableRow>
@@ -345,9 +345,9 @@ export function LookupDataTable<T extends Record<string, any>>({
                   colSpan={columns.length + (onEdit || onToggleActive || onDelete || renderRowActions ? 1 : 0)}
                   className="py-12 text-center"
                 >
-                  <div className="flex flex-col items-center justify-center space-y-2 text-slate-400">
-                    <Inbox className="h-8 w-8 stroke-1 text-slate-400" />
-                    <p className="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-400">
+                  <div className="flex flex-col items-center justify-center space-y-2 text-muted-foreground">
+                    <Inbox className="h-8 w-8 stroke-1 text-muted-foreground" />
+                    <p className="text-xs sm:text-sm font-medium text-muted-foreground">
                       {emptyMessage}
                     </p>
                     {onCreateNew && (
@@ -355,9 +355,9 @@ export function LookupDataTable<T extends Record<string, any>>({
                         size="sm"
                         variant="outline"
                         onClick={onCreateNew}
-                        className="mt-2 text-xs border-dashed"
+                        className="mt-2 text-xs"
                       >
-                        <Plus className="h-3 w-3 mr-1" />
+                        <Plus className="h-3 w-3 me-1" />
                         {createButtonLabel}
                       </Button>
                     )}
@@ -373,7 +373,7 @@ export function LookupDataTable<T extends Record<string, any>>({
                 return (
                   <TableRow
                     key={itemId}
-                    className="border-b border-slate-200/60 dark:border-slate-800/60 hover:bg-slate-50/80 dark:hover:bg-[#161d2c]/50 transition-colors"
+                    className="border-b border-border/70 hover:bg-muted/60 transition-colors"
                   >
                     {columns.map((col, cIdx) => {
                       let cellContent: React.ReactNode = null
@@ -389,14 +389,14 @@ export function LookupDataTable<T extends Record<string, any>>({
                       }
 
                       return (
-                        <TableCell key={cIdx} className={cn('py-2.5 text-xs text-slate-800 dark:text-slate-200', col.className)}>
+                        <TableCell key={cIdx} className={cn('py-2.5 text-xs text-foreground', col.className)}>
                           {cellContent}
                         </TableCell>
                       )
                     })}
 
                     {(onEdit || onToggleActive || onDelete || renderRowActions) && (
-                      <TableCell className="py-2.5 text-right pr-4">
+                      <TableCell className="py-2.5 text-end pe-4">
                         <div className="flex items-center justify-end gap-1">
                           {renderRowActions && renderRowActions(item)}
                           {onEdit && (
@@ -405,7 +405,7 @@ export function LookupDataTable<T extends Record<string, any>>({
                               size="icon"
                               onClick={() => onEdit(item)}
                               title="Edit Record"
-                              className="h-7 w-7 text-slate-500 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                              className="h-7 w-7 text-muted-foreground hover:text-primary-text hover:bg-accent"
                             >
                               <Edit className="h-3.5 w-3.5" />
                             </Button>
@@ -419,8 +419,8 @@ export function LookupDataTable<T extends Record<string, any>>({
                               className={cn(
                                 'h-7 w-7',
                                 isItemActive
-                                  ? 'text-emerald-600 hover:text-rose-600 dark:text-emerald-400 dark:hover:text-rose-400'
-                                  : 'text-slate-400 hover:text-emerald-600'
+                                  ? 'text-[var(--status-emerald-text)] hover:text-[var(--status-rose-text)] hover:bg-[var(--status-rose-bg)]'
+                                  : 'text-muted-foreground hover:text-[var(--status-emerald-text)]'
                               )}
                             >
                               <Power className="h-3.5 w-3.5" />
@@ -432,7 +432,7 @@ export function LookupDataTable<T extends Record<string, any>>({
                               size="icon"
                               onClick={() => setDeleteCandidate(item)}
                               title="Delete Record"
-                              className="h-7 w-7 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20"
+                              className="h-7 w-7 text-muted-foreground hover:text-[var(--status-rose-text)] hover:bg-[var(--status-rose-bg)]"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>
@@ -449,13 +449,13 @@ export function LookupDataTable<T extends Record<string, any>>({
 
         {/* Pagination Footer */}
         {totalItems > 0 && (
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 py-3 bg-slate-50/70 dark:bg-[#121824] border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 py-3 bg-surface-subtle border-t border-border text-xs text-muted-foreground">
             <div className="flex items-center gap-2">
               <span>
                 Showing {Math.min(totalItems, (page - 1) * pageSize + 1)} to{' '}
                 {Math.min(totalItems, page * pageSize)} of {totalItems} records
               </span>
-              <span className="text-slate-300 dark:text-slate-700">|</span>
+              <span className="text-border-strong">|</span>
               <div className="flex items-center gap-1.5">
                 <span>Per page:</span>
                 <select
@@ -464,7 +464,7 @@ export function LookupDataTable<T extends Record<string, any>>({
                     setPageSize(Number(e.target.value))
                     setPage(1)
                   }}
-                  className="rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-1.5 py-0.5 text-xs text-slate-800 dark:text-slate-200"
+                  className="rounded-[8px] border border-input bg-card px-2 py-0.5 text-xs text-foreground"
                 >
                   <option value={10}>10</option>
                   <option value={25}>25</option>
@@ -484,7 +484,7 @@ export function LookupDataTable<T extends Record<string, any>>({
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
               </Button>
-              <span className="px-2 font-mono text-xs text-slate-700 dark:text-slate-300">
+              <span className="px-2 font-mono text-xs text-foreground">
                 {page} / {totalPages}
               </span>
               <Button
@@ -503,12 +503,12 @@ export function LookupDataTable<T extends Record<string, any>>({
 
       {/* Confirmation Modal: Deactivate / Activate */}
       {toggleCandidate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="bg-white dark:bg-[#121824] rounded-lg max-w-sm w-full p-4 border border-slate-200 dark:border-slate-800 space-y-3 shadow-xl">
-            <h3 className="font-semibold text-sm text-slate-900 dark:text-slate-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 dark:bg-black/70 backdrop-blur-md p-4">
+          <div className="bg-popover rounded-[18px] max-w-sm w-full p-5 border border-border space-y-3">
+            <h3 className="apple-display font-semibold text-sm text-popover-foreground">
               {toggleCandidate.isActive ? 'Deactivate Record' : 'Activate Record'}
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-muted-foreground">
               {toggleCandidate.isActive
                 ? 'Are you sure you want to deactivate this record? Inactive records cannot be selected in new transactions.'
                 : 'Are you sure you want to activate this record? It will immediately become available for selection.'}
@@ -524,13 +524,9 @@ export function LookupDataTable<T extends Record<string, any>>({
               </Button>
               <Button
                 size="sm"
+                variant={toggleCandidate.isActive ? 'destructive' : 'default'}
                 onClick={handleConfirmToggle}
-                className={cn(
-                  'text-xs font-medium text-white',
-                  toggleCandidate.isActive
-                    ? 'bg-rose-600 hover:bg-rose-700'
-                    : 'bg-emerald-600 hover:bg-emerald-700'
-                )}
+                className="text-xs"
               >
                 Confirm {toggleCandidate.isActive ? 'Deactivate' : 'Activate'}
               </Button>
@@ -541,13 +537,13 @@ export function LookupDataTable<T extends Record<string, any>>({
 
       {/* Confirmation Modal: Delete */}
       {deleteCandidate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="bg-white dark:bg-[#121824] rounded-lg max-w-sm w-full p-4 border border-slate-200 dark:border-slate-800 space-y-3 shadow-xl">
-            <h3 className="font-semibold text-sm text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 dark:bg-black/70 backdrop-blur-md p-4">
+          <div className="bg-popover rounded-[18px] max-w-sm w-full p-5 border border-border space-y-3">
+            <h3 className="apple-display font-semibold text-sm text-[var(--status-rose-text)] flex items-center gap-1.5">
               <AlertTriangle className="h-4 w-4" />
               Delete Master Record
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-muted-foreground">
               Are you sure you want to delete this record? This action cannot be undone. If this record is referenced by transactions or operational models, PostgreSQL ON DELETE RESTRICT will prevent deletion.
             </p>
             <div className="flex justify-end gap-2 pt-2">
@@ -561,8 +557,9 @@ export function LookupDataTable<T extends Record<string, any>>({
               </Button>
               <Button
                 size="sm"
+                variant="destructive"
                 onClick={handleConfirmDelete}
-                className="bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium"
+                className="text-xs"
               >
                 Delete Record
               </Button>

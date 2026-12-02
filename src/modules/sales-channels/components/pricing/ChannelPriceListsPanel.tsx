@@ -277,7 +277,7 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
           </CardHeader>
           <CardContent className="space-y-4">
             {available.length === 0 && !pricingQuery.isLoading ? (
-              <div className="rounded-lg border border-dashed border-slate-300 dark:border-[#222d42] p-4 text-center text-xs text-muted-foreground">
+              <div className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
                 No active master price lists exist yet. Enable or create an active price list in Price Lists Governance first.
               </div>
             ) : (
@@ -403,7 +403,7 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="rounded-md border border-slate-200 dark:border-[#1e2638] overflow-x-auto">
+          <div className="rounded-md border border-border overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>

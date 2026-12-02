@@ -139,7 +139,7 @@ export function RefundApproverSelector({
 
       {isLoading ? (
         <div className="flex items-center gap-2 h-10 px-3 text-xs text-muted-foreground border rounded-md bg-background/60">
-          <Loader2 className="h-4 w-4 animate-spin text-amber-500" />
+          <Loader2 className="h-4 w-4 animate-spin text-primary-text" />
           <span>
             {t(
               'approvalAssignment.loading',

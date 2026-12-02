@@ -18,15 +18,15 @@ const LineageNodeItem: React.FC<{ node: DocumentLineageNode; depth?: number }> =
 }) => {
   return (
     <div className="space-y-2" style={{ marginLeft: depth * 24 }}>
-      <div className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111622] p-3 shadow-xs">
+      <div className="flex items-center justify-between rounded-lg border border-border bg-card p-3 shadow-xs">
         <div className="flex items-center gap-2.5">
           <FileCheck2 className="h-4 w-4 text-indigo-600 dark:text-amber-400" />
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-sm font-bold text-slate-900 dark:text-white">
+              <span className="font-mono text-sm font-bold text-foreground">
                 {node.documentNumber}
               </span>
-              <span className="rounded bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-600 dark:text-slate-300">
+              <span className="rounded bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
                 {node.documentType}
               </span>
               <span
@@ -45,7 +45,7 @@ const LineageNodeItem: React.FC<{ node: DocumentLineageNode; depth?: number }> =
           </div>
         </div>
         {node.amount && (
-          <div className="font-mono text-sm font-bold text-slate-900 dark:text-white">
+          <div className="font-mono text-sm font-bold text-foreground">
             ${Number(node.amount).toFixed(2)}
           </div>
         )}
@@ -71,17 +71,17 @@ export const DocumentLineageTree: React.FC<DocumentLineageTreeProps> = ({ root }
 
   if (!root) {
     return (
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1420] p-6 text-center text-sm text-slate-400 dark:text-slate-500">
+      <div className="rounded-xl border border-border bg-card p-6 text-center text-sm text-slate-400 dark:text-slate-500">
         {t('transactions.selectLineagePrompt')}
       </div>
     );
   }
 
   return (
-    <div className="space-y-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0f1420] p-5">
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+    <div className="space-y-4 rounded-xl border border-border bg-surface-subtle/60 p-5">
+      <div className="flex items-center gap-2 border-b border-border pb-3">
         <GitBranch className="h-5 w-5 text-indigo-600 dark:text-amber-400" />
-        <h3 className="text-base font-bold text-slate-900 dark:text-white">
+        <h3 className="text-base font-bold text-foreground">
           {t('transactions.lineageTitle')}
         </h3>
       </div>

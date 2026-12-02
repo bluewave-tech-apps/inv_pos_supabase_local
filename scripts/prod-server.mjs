@@ -146,7 +146,7 @@ function setStaticSecurityAndCacheHeaders(res, pathname, isHttps) {
     res.setHeader('Cache-Control', 'public, max-age=3600')
   } else if (pathname.startsWith('/assets/')) {
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
-  } else if (pathname.startsWith('/icons/')) {
+  } else if (pathname.startsWith('/icons/') || pathname === '/favicon.ico') {
     res.setHeader('Cache-Control', 'public, max-age=86400')
   } else {
     res.setHeader('Cache-Control', 'public, max-age=3600')

@@ -154,7 +154,7 @@ function TaxRatesPage() {
       accessorKey: 'rate',
       sortable: true,
       cell: (item) => (
-        <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-100">
+        <span className="font-mono text-xs font-bold text-foreground">
           {item.rate}%
         </span>
       ),
@@ -162,7 +162,7 @@ function TaxRatesPage() {
     {
       header: t('lookups.pages.taxRates.colEffectiveFrom'),
       cell: (item) => (
-        <span className="font-mono text-xs text-slate-600 dark:text-slate-400">
+        <span className="font-mono text-xs text-muted-foreground">
           {item.effectiveFrom} &rarr; {item.effectiveTo || t('lookups.pages.taxRates.openEnded')}
         </span>
       ),
@@ -171,7 +171,7 @@ function TaxRatesPage() {
       header: t('lookups.pages.taxRates.colCreated'),
       accessorKey: 'createdAt',
       cell: (item) => (
-        <span className="font-mono text-[11px] text-slate-400">
+        <span className="font-mono text-[11px] text-muted-foreground">
           {item.createdAt ? item.createdAt.substring(0, 10) : '—'}
         </span>
       ),
@@ -193,11 +193,11 @@ function TaxRatesPage() {
       />
 
       {/* Point-in-Time Simulator Widget */}
-      <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/5 dark:bg-[#121824] shadow-xs space-y-3">
+      <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/5 shadow-xs space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Percent className="h-4 w-4 text-amber-500" />
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
               {t('lookups.pages.taxRates.simTitle')}
             </h3>
           </div>
@@ -208,13 +208,13 @@ function TaxRatesPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
           <div>
-            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-[11px] font-medium text-muted-foreground mb-1">
               {t('lookups.pages.taxRates.simSelectTax')}
             </label>
             <select
               value={lookupTaxCode}
               onChange={(e) => setLookupTaxCode(e.target.value)}
-              className="flex h-8 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-2 text-xs font-mono font-bold"
+              className="flex h-8 w-full rounded border border-border bg-white px-2 text-xs font-mono font-bold"
             >
               {taxes.map((t) => (
                 <option key={t.id} value={t.code}>
@@ -225,13 +225,13 @@ function TaxRatesPage() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-[11px] font-medium text-muted-foreground mb-1">
               {t('lookups.pages.taxRates.simDocDate')}
             </label>
             <DatePicker
               value={lookupDate}
               onChange={setLookupDate}
-              className="h-8 font-mono text-xs bg-white dark:bg-[#161d2c]"
+              className="h-8 font-mono text-xs bg-white"
             />
           </div>
 
@@ -240,7 +240,7 @@ function TaxRatesPage() {
               size="sm"
               onClick={handleLookupRate}
               disabled={isLookingUp}
-              className="w-full h-8 bg-amber-500 hover:bg-amber-600 text-slate-950 font-medium text-xs gap-1.5 shadow-xs"
+              className="w-full h-8 bg-primary hover:bg-primary-hover text-primary-foreground font-medium text-xs gap-1.5 shadow-xs"
             >
               <Search className="h-3.5 w-3.5" />
               <span>{t('lookups.pages.taxRates.simQueryBtn')}</span>
@@ -249,12 +249,12 @@ function TaxRatesPage() {
         </div>
 
         {lookupResult && (
-          <div className="flex items-center gap-3 p-3 rounded bg-white dark:bg-[#161d2c] border border-amber-500/30 text-xs">
-            <span className="text-slate-500">Effective Tax Rate on {lookupResult.documentDate}:</span>
+          <div className="flex items-center gap-3 p-3 rounded bg-white border border-amber-500/30 text-xs">
+            <span className="text-muted-foreground">Effective Tax Rate on {lookupResult.documentDate}:</span>
             <span className="font-mono text-base font-bold text-amber-600 dark:text-amber-400">
               {lookupResult.rate}%
             </span>
-            <span className="text-slate-400 text-[11px]">
+            <span className="text-muted-foreground text-[11px]">
               ({lookupResult.tax.name} &bull; Jurisdiction {lookupResult.jurisdiction.code})
             </span>
           </div>
@@ -294,13 +294,13 @@ function TaxRatesPage() {
 
         <div className="space-y-3.5">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.taxRates.fieldTax')} <span className="text-rose-500">*</span>
             </label>
             <select
               value={formData.taxId}
               onChange={(e) => setFormData({ ...formData, taxId: e.target.value })}
-              className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+              className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
             >
               {taxes.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -311,7 +311,7 @@ function TaxRatesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.taxRates.fieldRate')} <span className="text-rose-500">*</span>
             </label>
             <Input
@@ -329,7 +329,7 @@ function TaxRatesPage() {
 
           <div className="grid grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
                 {t('lookups.pages.taxRates.fieldEffectiveFrom')} <span className="text-rose-500">*</span>
               </label>
               <DatePicker
@@ -340,7 +340,7 @@ function TaxRatesPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
                 {t('lookups.pages.taxRates.fieldEffectiveTo')}
               </label>
               <DatePicker

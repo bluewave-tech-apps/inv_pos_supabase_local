@@ -610,7 +610,7 @@ export const PosSettingsGroupPanel: React.FC<PosSettingsGroupPanelProps> = ({
               Reflects live draft paper format, header/footer text, cashier visibility, and tax breakdown.
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex justify-center overflow-x-auto bg-slate-100/70 dark:bg-slate-900/40 p-6 rounded-b-lg">
+          <CardContent className="flex justify-center overflow-x-auto bg-muted/70 p-6 rounded-b-lg">
             <PosReceiptDocument
               paperSize={
                 (String(draftValues['RECEIPT.default_paper_size'] ?? 'THERMAL_80MM') as

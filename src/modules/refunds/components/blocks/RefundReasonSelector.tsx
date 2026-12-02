@@ -85,7 +85,7 @@ export function RefundReasonSelector({
 
       {isLoading ? (
         <div className="flex items-center gap-2 h-9 px-3 text-xs text-muted-foreground border rounded-md bg-muted/40">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-500" />
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-primary-text" />
           <span>{t('loading.reasons', 'Loading refund reasons...')}</span>
         </div>
       ) : isError ? (
@@ -128,7 +128,7 @@ export function RefundReasonSelector({
       {error && <p className="text-xs font-medium text-destructive">{error}</p>}
 
       {selectedReason && (
-        <div className="rounded-md border border-slate-200 dark:border-[#222d42] bg-slate-50/60 dark:bg-[#0b0e14]/70 p-2.5 space-y-1.5">
+        <div className="rounded-md border border-border bg-surface-subtle/60 p-2.5 space-y-1.5">
           <div className="flex flex-wrap items-center gap-1.5">
             {selectedReason.requiresApproval ? (
               <Badge variant="warning" className="gap-1">

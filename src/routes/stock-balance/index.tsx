@@ -268,7 +268,7 @@ function StockBalancesDashboardPage() {
         type="button"
         size="sm"
         onClick={() => setIsOpeningStockOpen(true)}
-        className="bg-amber-400 text-slate-950 hover:bg-amber-300 font-semibold text-xs shrink-0"
+        className="bg-primary text-primary-foreground hover:bg-primary-hover font-semibold text-xs shrink-0"
       >
         <PackagePlus className="w-4 h-4 mr-1.5" />
         {t('stockBalance.openingStock', 'Opening Stock')}

@@ -380,7 +380,7 @@ export function PriceItemsTable({
       {/* Immutability Banner */}
       {isImmutable && (
         <div className="flex items-center gap-2 p-3 bg-slate-100 border border-slate-200 rounded-lg text-slate-700 text-xs font-medium">
-          <Lock className="h-4 w-4 text-slate-500 shrink-0" />
+          <Lock className="h-4 w-4 text-muted-foreground shrink-0" />
           <span>
             This version is {version.status}. Prices and volume tiers are permanently immutable and cannot be altered or removed.
           </span>

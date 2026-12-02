@@ -111,7 +111,7 @@ export function WarehouseLocationCombobox({
               'w-full justify-between font-normal text-left h-8 px-2.5 text-xs bg-background border transition-colors',
               error
                 ? 'border-destructive ring-1 ring-destructive focus:ring-destructive'
-                : 'border-input hover:border-slate-400 dark:hover:border-slate-600',
+                : 'border-input hover:border-slate-400 dark:hover:border-border-strong',
               !selectedLocation && 'text-muted-foreground'
             )}
           >
@@ -137,7 +137,7 @@ export function WarehouseLocationCombobox({
                   role="button"
                   tabIndex={0}
                   onClick={handleClearSelection}
-                  className="p-0.5 rounded-sm hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                  className="p-0.5 rounded-sm hover:bg-secondary/80 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
                   title="Clear location selection"
                 >
                   <X className="h-3 w-3" />
@@ -149,7 +149,7 @@ export function WarehouseLocationCombobox({
         </PopoverTrigger>
 
         <PopoverContent
-          className="w-[320px] max-w-[95vw] p-0 shadow-xl border border-slate-200 dark:border-slate-800 bg-popover rounded-lg overflow-hidden"
+          className="w-[320px] max-w-[95vw] p-0 shadow-xl border border-border bg-popover rounded-lg overflow-hidden"
           align="start"
         >
           {/* Search Box Header */}
@@ -178,7 +178,7 @@ export function WarehouseLocationCombobox({
           </div>
 
           {/* Optional Clear / No Location Option */}
-          <div className="p-1 border-b border-border bg-slate-50/50 dark:bg-slate-900/50">
+          <div className="p-1 border-b border-border bg-muted/50">
             <button
               type="button"
               onClick={() => handleSelect('')}

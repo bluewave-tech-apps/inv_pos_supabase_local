@@ -11,8 +11,8 @@ export function PosRouteErrorFallback({
   reset?: () => void
 }) {
   return (
-    <div className="flex min-h-[280px] flex-col items-center justify-center rounded-xl border border-rose-500/30 bg-rose-950/10 p-6 text-center">
-      <AlertTriangle className="mb-3 h-10 w-10 text-rose-400" />
+    <div className="flex min-h-[280px] flex-col items-center justify-center rounded-[18px] border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] p-6 text-center">
+      <AlertTriangle className="mb-3 h-10 w-10 text-[var(--status-rose-text)]" />
       <h2 className="text-lg font-semibold text-foreground">POS Module Error</h2>
       <p className="mt-1 max-w-md text-sm text-muted-foreground">
         {error?.message || 'An unexpected error occurred while loading the POS view.'}
@@ -61,10 +61,10 @@ const STATUS_STYLE_MAP: Record<string, string> = {
   RESOLVED: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400',
   RECONCILED: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400',
   COMPLETED: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400',
-  DRAFT: 'border-slate-500/40 bg-slate-500/15 text-slate-300',
-  REGISTERED: 'border-slate-500/40 bg-slate-500/15 text-slate-300',
-  CLOSED: 'border-slate-500/40 bg-slate-500/15 text-slate-300',
-  ENDED: 'border-slate-500/40 bg-slate-500/15 text-slate-300',
+  DRAFT: 'border-slate-500/40 bg-slate-500/15 text-foreground/85',
+  REGISTERED: 'border-slate-500/40 bg-slate-500/15 text-foreground/85',
+  CLOSED: 'border-slate-500/40 bg-slate-500/15 text-foreground/85',
+  ENDED: 'border-slate-500/40 bg-slate-500/15 text-foreground/85',
   INACTIVE: 'border-zinc-500/40 bg-zinc-500/15 text-zinc-400',
   MAINTENANCE: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
   PENDING: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
@@ -86,7 +86,7 @@ const STATUS_STYLE_MAP: Record<string, string> = {
 
 export function PosStatusBadge({ status }: { status: string }) {
   const cls =
-    STATUS_STYLE_MAP[status] ?? 'border-slate-500/30 bg-slate-500/10 text-slate-300'
+    STATUS_STYLE_MAP[status] ?? 'border-slate-500/30 bg-slate-500/10 text-foreground/85'
   return (
     <Badge variant="outline" className={`font-medium ${cls}`}>
       {status.replace(/_/g, ' ')}

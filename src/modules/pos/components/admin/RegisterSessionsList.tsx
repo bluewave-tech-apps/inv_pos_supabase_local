@@ -43,7 +43,7 @@ export interface RegisterSessionsListProps {
 const STATUS_BADGE: Record<string, string> = {
   OPEN: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300',
   PENDING_VARIANCE_APPROVAL: 'border-amber-500/40 bg-amber-500/10 text-amber-300',
-  CLOSED: 'border-slate-500/40 bg-slate-500/10 text-slate-300',
+  CLOSED: 'border-slate-500/40 bg-slate-500/10 text-foreground/85',
   RECONCILED: 'border-sky-500/40 bg-sky-500/10 text-sky-300',
   FORCE_CLOSED: 'border-red-500/40 bg-red-500/10 text-red-300',
 }

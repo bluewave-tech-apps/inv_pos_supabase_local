@@ -135,7 +135,7 @@ export function applyPwaCacheHeaders(pathname: string, headers: Headers): Header
     if (!headers.has('Cache-Control')) {
       headers.set('Cache-Control', 'public, max-age=31536000, immutable')
     }
-  } else if (pathname.startsWith('/icons/')) {
+  } else if (pathname.startsWith('/icons/') || pathname === '/favicon.ico') {
     if (!headers.has('Cache-Control')) {
       headers.set('Cache-Control', 'public, max-age=86400')
     }

@@ -76,7 +76,7 @@ export const BranchManagerCombobox: React.FC<BranchManagerComboboxProps> = ({
   if (isLoading) {
     return (
       <div className="flex items-center gap-2 h-9 px-3 text-xs text-muted-foreground border rounded-md bg-muted/40">
-        <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-500" />
+        <Loader2 className="h-3.5 w-3.5 animate-spin text-primary-text" />
         <span>{t('lookups.pages.branches.loadingManagers', 'Loading eligible employees...')}</span>
       </div>
     )

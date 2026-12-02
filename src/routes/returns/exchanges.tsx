@@ -42,7 +42,7 @@ function ProductExchangesPage() {
           <ArrowLeftRight className="h-6 w-6 text-indigo-600" />
           <div>
             <h1 className="text-2xl font-bold text-slate-900">Product Exchanges</h1>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-muted-foreground">
               Linked sales return & replacement invoice pairs with differential settlements
             </p>
           </div>
@@ -57,7 +57,7 @@ function ProductExchangesPage() {
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-muted-foreground">
             <tr>
               <th className="px-4 py-3">Return #</th>
               <th className="px-4 py-3">Replacement Invoice #</th>
@@ -71,13 +71,13 @@ function ProductExchangesPage() {
           <tbody className="divide-y divide-slate-100">
             {loading ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
+                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
                   Loading product exchanges...
                 </td>
               </tr>
             ) : exchanges.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
+                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
                   No product exchanges recorded yet.
                 </td>
               </tr>

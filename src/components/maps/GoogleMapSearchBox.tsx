@@ -147,7 +147,7 @@ export function GoogleMapSearchBox({
             }}
             onKeyDown={handleKeyDown}
             placeholder={placeholder || t('maps.searchPlaceholder')}
-            className="ps-8 pe-8 h-9 text-sm"
+            className="ps-9 pe-8 h-9 text-xs rounded-full"
             autoComplete="off"
           />
           {(isSearching || isResolving) ? (
@@ -174,10 +174,10 @@ export function GoogleMapSearchBox({
             onClick={() => setIsWorldwide((prev) => !prev)}
             title={scopeLabel}
             className={cn(
-              'inline-flex h-9 shrink-0 items-center gap-1 rounded-md border px-2.5 text-xs font-medium transition-colors',
+              'inline-flex h-9 shrink-0 items-center gap-1 rounded-full border px-3 text-xs font-semibold transition-colors cursor-pointer',
               isWorldwide
-                ? 'border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground'
-                : 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20',
+                ? 'border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground'
+                : 'border-primary/30 bg-accent text-accent-foreground hover:bg-primary/15',
             )}
           >
             <Globe className="h-3.5 w-3.5 shrink-0" />
@@ -190,7 +190,7 @@ export function GoogleMapSearchBox({
       {showDropdown && (
         <div
           role="listbox"
-          className="absolute start-0 end-0 top-full z-40 mt-1 max-h-60 overflow-y-auto rounded-lg border border-border bg-popover text-popover-foreground shadow-lg"
+          className="absolute start-0 end-0 top-full z-40 mt-1 max-h-60 overflow-y-auto rounded-[14px] border border-border bg-popover/95 backdrop-blur-xl text-popover-foreground"
         >
           {isSearching && suggestions.length === 0 ? (
             <div className="flex items-center gap-2 px-3 py-2.5 text-xs text-muted-foreground">
@@ -218,7 +218,7 @@ export function GoogleMapSearchBox({
                         : 'hover:bg-accent/60',
                     )}
                   >
-                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
+                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-text" />
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-medium text-foreground">
                         {item.primaryText}

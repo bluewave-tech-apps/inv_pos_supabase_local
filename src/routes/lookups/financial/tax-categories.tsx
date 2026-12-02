@@ -95,7 +95,7 @@ function TaxCategoriesPage() {
     {
       header: t('lookups.pages.taxCategories.colDescription'),
       accessorKey: 'description',
-      cell: (item) => item.description || <span className="text-slate-400">—</span>,
+      cell: (item) => item.description || <span className="text-muted-foreground">—</span>,
     },
     {
       header: t('lookups.pages.taxCategories.colStatus'),
@@ -145,7 +145,7 @@ function TaxCategoriesPage() {
 
         <div className="space-y-3.5">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.taxCategories.codeLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
@@ -159,7 +159,7 @@ function TaxCategoriesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.taxCategories.nameLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
@@ -173,7 +173,7 @@ function TaxCategoriesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.taxCategories.descLabel')}
             </label>
             <Input
@@ -191,9 +191,9 @@ function TaxCategoriesPage() {
               id="tc-active"
               checked={formData.isActive}
               onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-              className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
+              className="rounded border-slate-300 text-amber-500 focus:ring-ring"
             />
-            <label htmlFor="tc-active" className="text-xs text-slate-700 dark:text-slate-300">
+            <label htmlFor="tc-active" className="text-xs text-muted-foreground">
               {t('lookups.pages.taxCategories.activeLabel')}
             </label>
           </div>

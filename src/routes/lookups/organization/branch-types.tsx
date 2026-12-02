@@ -137,7 +137,7 @@ function BranchTypesPage() {
         )}
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+          <label className="block text-xs font-medium text-muted-foreground mb-1">
             {t('lookups.pages.branchTypes.codeLabel')} <span className="text-rose-500">*</span>
           </label>
           <Input
@@ -151,7 +151,7 @@ function BranchTypesPage() {
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+          <label className="block text-xs font-medium text-muted-foreground mb-1">
             {t('lookups.pages.branchTypes.nameLabel')} <span className="text-rose-500">*</span>
           </label>
           <Input
@@ -170,9 +170,9 @@ function BranchTypesPage() {
             id="bt-active"
             checked={formData.isActive}
             onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-            className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
+            className="rounded border-slate-300 text-amber-500 focus:ring-ring"
           />
-          <label htmlFor="bt-active" className="text-xs text-slate-700 dark:text-slate-300">
+          <label htmlFor="bt-active" className="text-xs text-muted-foreground">
             {t('lookups.pages.branchTypes.activeLabel')}
           </label>
         </div>

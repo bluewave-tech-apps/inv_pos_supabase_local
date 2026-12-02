@@ -114,7 +114,7 @@ export function ProductCatalogTable() {
                     className="h-full w-full object-cover"
                   />
                   {photoCount > 1 && (
-                    <span className="absolute bottom-0.5 right-0.5 rounded bg-black/75 text-white px-1 text-[9px] font-mono leading-tight">
+                    <span className="absolute bottom-0.5 right-0.5 rounded bg-black/75 text-foreground px-1 text-[9px] font-mono leading-tight">
                       {photoCount}
                     </span>
                   )}
@@ -173,7 +173,7 @@ export function ProductCatalogTable() {
           const type = row.original.productType
           const typeColors: Record<ProductType, string> = {
             STOCKABLE: 'bg-blue-500/10 text-blue-500 border-blue-500/20',
-            CONSUMABLE: 'bg-slate-500/10 text-slate-500 border-slate-500/20',
+            CONSUMABLE: 'bg-slate-500/10 text-muted-foreground border-slate-500/20',
             SERVICE: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
             DIGITAL: 'bg-purple-500/10 text-purple-500 border-purple-500/20',
             BUNDLE: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
@@ -197,7 +197,7 @@ export function ProductCatalogTable() {
         cell: ({ row }) => {
           const status = row.original.status
           const statusColors: Record<ProductStatus, string> = {
-            DRAFT: 'bg-slate-500/10 text-slate-500 border-slate-500/20',
+            DRAFT: 'bg-slate-500/10 text-muted-foreground border-slate-500/20',
             PENDING_APPROVAL: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
             ACTIVE: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
             INACTIVE: 'bg-orange-500/10 text-orange-500 border-orange-500/20',

@@ -53,10 +53,10 @@ export function DependentSelect({
       {label && (
         <label
           htmlFor={id}
-          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+          className="block text-xs font-semibold text-foreground"
         >
           {label}
-          {required && <span className="text-rose-500 ml-0.5">*</span>}
+          {required && <span className="text-destructive ms-0.5">*</span>}
         </label>
       )}
 
@@ -68,11 +68,11 @@ export function DependentSelect({
           onChange={(e) => onChange(e.target.value)}
           disabled={isSelectDisabled}
           className={cn(
-            'flex h-9 w-full rounded-md border bg-white dark:bg-[#161d2c] px-3 py-1 text-xs sm:text-sm shadow-sm transition-colors',
-            'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-500 disabled:cursor-not-allowed disabled:opacity-50',
+            'flex h-9 w-full rounded-[8px] border bg-card px-3 py-1 text-xs sm:text-sm transition-colors',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
             error
-              ? 'border-rose-500 text-rose-900 focus-visible:ring-rose-500 dark:border-rose-500'
-              : 'border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100'
+              ? 'border-destructive text-destructive focus-visible:ring-destructive'
+              : 'border-input text-foreground'
           )}
         >
           <option value="">
@@ -89,9 +89,9 @@ export function DependentSelect({
       </div>
 
       {error ? (
-        <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">{error}</p>
+        <p className="text-[11px] text-[var(--status-rose-text)] font-medium">{error}</p>
       ) : parentValue !== undefined && isParentMissing ? (
-        <p className="text-[11px] text-slate-400 dark:text-slate-500">{parentRequiredMessage}</p>
+        <p className="text-[11px] text-muted-foreground">{parentRequiredMessage}</p>
       ) : null}
     </div>
   )

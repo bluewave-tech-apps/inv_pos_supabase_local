@@ -61,9 +61,10 @@ export function OrderTimeline({ order }: OrderTimelineProps) {
               {new Date(order.createdAt).toLocaleString()}
             </span>
           </div>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Current Status: <Badge variant="outline">{order.status}</Badge>
-          </p>
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-0.5">
+            <span>Current Status:</span>
+            <Badge variant="outline">{order.status}</Badge>
+          </div>
         </div>
       </div>
 

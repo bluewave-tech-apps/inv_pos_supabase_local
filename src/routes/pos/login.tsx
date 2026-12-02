@@ -114,7 +114,7 @@ function PosTerminalLoginPage() {
                 >
                   <Card
                     className={`h-full transition-colors ${
-                      isCurrent ? 'border-amber-500 bg-amber-500/5' : 'hover:border-amber-500/50'
+                      isCurrent ? 'border-amber-500 bg-amber-500/5' : 'hover:border-primary/50'
                     }`}
                   >
                     <CardHeader className="pb-3">

@@ -670,7 +670,7 @@ export function CreateRefundPage() {
               )}
 
               {invoice && (
-                <div className="rounded-lg border border-slate-200 dark:border-[#222d42] bg-slate-50/70 dark:bg-[#0b0e14]/70 p-3 grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+                <div className="rounded-lg border border-border bg-surface-subtle/70 p-3 grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
                   <div>
                     <span className="text-muted-foreground block">
                       {t('fields.invoiceNumber', 'Original Invoice')}
@@ -815,7 +815,7 @@ export function CreateRefundPage() {
                   {manualLines.map((ml, index) => (
                     <div
                       key={ml.id}
-                      className="rounded-lg border border-slate-200 dark:border-[#222d42] p-3 space-y-3"
+                      className="rounded-lg border border-border p-3 space-y-3"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-muted-foreground">

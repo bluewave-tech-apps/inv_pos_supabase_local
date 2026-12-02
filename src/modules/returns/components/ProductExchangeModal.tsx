@@ -107,7 +107,7 @@ export const ProductExchangeModal: React.FC<ProductExchangeModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-semibold uppercase text-slate-500">Replacement Items</h4>
+              <h4 className="text-xs font-semibold uppercase text-muted-foreground">Replacement Items</h4>
               <button
                 type="button"
                 onClick={() =>
@@ -133,7 +133,7 @@ export const ProductExchangeModal: React.FC<ProductExchangeModalProps> = ({
             {replacementItems.map((item, idx) => (
               <div key={idx} className="grid grid-cols-12 gap-2 rounded-lg border border-slate-200 p-2.5">
                 <div className="col-span-4">
-                  <label className="block text-[11px] font-medium text-slate-500">Item ID</label>
+                  <label className="block text-[11px] font-medium text-muted-foreground">Item ID</label>
                   <input
                     type="text"
                     required
@@ -147,7 +147,7 @@ export const ProductExchangeModal: React.FC<ProductExchangeModalProps> = ({
                   />
                 </div>
                 <div className="col-span-3">
-                  <label className="block text-[11px] font-medium text-slate-500">Qty</label>
+                  <label className="block text-[11px] font-medium text-muted-foreground">Qty</label>
                   <input
                     type="number"
                     step="0.01"
@@ -162,7 +162,7 @@ export const ProductExchangeModal: React.FC<ProductExchangeModalProps> = ({
                   />
                 </div>
                 <div className="col-span-4">
-                  <label className="block text-[11px] font-medium text-slate-500">Unit Price ($)</label>
+                  <label className="block text-[11px] font-medium text-muted-foreground">Unit Price ($)</label>
                   <input
                     type="number"
                     step="0.01"
@@ -194,17 +194,17 @@ export const ProductExchangeModal: React.FC<ProductExchangeModalProps> = ({
           <div className="rounded-lg bg-slate-50 p-4">
             <div className="grid grid-cols-3 gap-4 text-sm">
               <div>
-                <p className="text-xs text-slate-500">Return Credit</p>
+                <p className="text-xs text-muted-foreground">Return Credit</p>
                 <p className="font-semibold text-emerald-700">
                   ${Number(salesReturn.totalRefundAmount).toFixed(2)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">Replacement Total</p>
+                <p className="text-xs text-muted-foreground">Replacement Total</p>
                 <p className="font-semibold text-slate-900">${replacementTotal.toFixed(2)}</p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">Net Difference</p>
+                <p className="text-xs text-muted-foreground">Net Difference</p>
                 <p
                   className={`font-bold ${
                     netDiff > 0

@@ -60,18 +60,18 @@ export function RoleDetailsTabs({ role, onDeactivate }: RoleDetailsTabsProps) {
   return (
     <div className="space-y-6">
       {/* Role Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-xl border border-slate-800 bg-[#0f1420] p-6 shadow-xl">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-xl border border-border bg-card p-6 shadow-xl">
         <div className="flex items-center gap-4">
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-400 font-bold border border-amber-500/30">
             <Shield className="h-7 w-7" />
           </div>
           <div>
             <div className="flex items-center gap-2.5">
-              <h2 className="text-xl font-bold text-white tracking-tight">{role.name}</h2>
+              <h2 className="text-xl font-bold text-foreground tracking-tight">{role.name}</h2>
               <span className="font-mono text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded">
                 {role.key}
               </span>
-              <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-300">
+              <span className="rounded bg-secondary px-2 py-0.5 text-[10px] font-bold text-foreground/85">
                 {role.roleType}
               </span>
               {role.isSystemProtected && (
@@ -81,13 +81,13 @@ export function RoleDetailsTabs({ role, onDeactivate }: RoleDetailsTabsProps) {
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-400 mt-1 max-w-xl">{role.description || t('security.roles.noDescription')}</p>
+            <p className="text-xs text-muted-foreground mt-1 max-w-xl">{role.description || t('security.roles.noDescription')}</p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
           <Link to={'/settings/security/role-matrix' as any}>
-            <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs">
+            <Button className="bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs">
               {t('security.roles.openInMatrix')}
             </Button>
           </Link>
@@ -95,13 +95,13 @@ export function RoleDetailsTabs({ role, onDeactivate }: RoleDetailsTabsProps) {
       </div>
 
       {/* Tabs Bar */}
-      <div className="flex items-center gap-2 border-b border-slate-800 pb-2">
+      <div className="flex items-center gap-2 border-b border-border pb-2">
         <button
           onClick={() => setActiveTab('overview')}
           className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors ${
             activeTab === 'overview'
-              ? 'bg-amber-500 text-slate-950 font-bold'
-              : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
+              ? 'bg-primary text-primary-foreground font-bold'
+              : 'text-muted-foreground hover:text-white hover:bg-secondary/80'
           }`}
         >
           {t('security.roles.tabOverview')}
@@ -111,8 +111,8 @@ export function RoleDetailsTabs({ role, onDeactivate }: RoleDetailsTabsProps) {
           onClick={() => setActiveTab('permissions')}
           className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors ${
             activeTab === 'permissions'
-              ? 'bg-amber-500 text-slate-950 font-bold'
-              : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
+              ? 'bg-primary text-primary-foreground font-bold'
+              : 'text-muted-foreground hover:text-white hover:bg-secondary/80'
           }`}
         >
           <KeyRound className="h-3.5 w-3.5" />
@@ -123,8 +123,8 @@ export function RoleDetailsTabs({ role, onDeactivate }: RoleDetailsTabsProps) {
           onClick={() => setActiveTab('staff')}
           className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors ${
             activeTab === 'staff'
-              ? 'bg-amber-500 text-slate-950 font-bold'
-              : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
+              ? 'bg-primary text-primary-foreground font-bold'
+              : 'text-muted-foreground hover:text-white hover:bg-secondary/80'
           }`}
         >
           <Users className="h-3.5 w-3.5" />
@@ -135,8 +135,8 @@ export function RoleDetailsTabs({ role, onDeactivate }: RoleDetailsTabsProps) {
           onClick={() => setActiveTab('channels')}
           className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors ${
             activeTab === 'channels'
-              ? 'bg-amber-500 text-slate-950 font-bold'
-              : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
+              ? 'bg-primary text-primary-foreground font-bold'
+              : 'text-muted-foreground hover:text-white hover:bg-secondary/80'
           }`}
         >
           <Store className="h-3.5 w-3.5" />
@@ -147,49 +147,49 @@ export function RoleDetailsTabs({ role, onDeactivate }: RoleDetailsTabsProps) {
       {/* TAB 1: Overview */}
       {activeTab === 'overview' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Card className="border-slate-800 bg-[#111622] text-slate-100">
+          <Card className="border-border bg-card text-foreground">
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold text-slate-300">{t('security.roles.metadataTitle')}</CardTitle>
+              <CardTitle className="text-sm font-semibold text-foreground/85">{t('security.roles.metadataTitle')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-xs">
-              <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
-                <span className="text-slate-400">{t('security.roles.programmaticKey')}</span>
+              <div className="flex items-center justify-between py-1.5 border-b border-border/60">
+                <span className="text-muted-foreground">{t('security.roles.programmaticKey')}</span>
                 <span className="font-mono text-amber-400">{role.key}</span>
               </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
-                <span className="text-slate-400">{t('security.roles.roleClassification')}</span>
-                <span className="text-white font-medium">{role.roleType} {t('security.roles.roleClassificationSuffix')}</span>
+              <div className="flex items-center justify-between py-1.5 border-b border-border/60">
+                <span className="text-muted-foreground">{t('security.roles.roleClassification')}</span>
+                <span className="text-foreground font-medium">{role.roleType} {t('security.roles.roleClassificationSuffix')}</span>
               </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
-                <span className="text-slate-400">{t('security.roles.systemLockProtection')}</span>
-                <span className={role.isSystemProtected ? 'text-red-400 font-bold' : 'text-slate-400'}>
+              <div className="flex items-center justify-between py-1.5 border-b border-border/60">
+                <span className="text-muted-foreground">{t('security.roles.systemLockProtection')}</span>
+                <span className={role.isSystemProtected ? 'text-red-400 font-bold' : 'text-muted-foreground'}>
                   {role.isSystemProtected ? t('security.roles.protectedFromDeletion') : t('security.roles.customConfigurable')}
                 </span>
               </div>
               <div className="flex items-center justify-between py-1.5">
-                <span className="text-slate-400">{t('security.roles.lastModified')}</span>
-                <span className="font-mono text-slate-300">
+                <span className="text-muted-foreground">{t('security.roles.lastModified')}</span>
+                <span className="font-mono text-foreground/85">
                   {new Date(role.updatedAt).toLocaleDateString(i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US')}
                 </span>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border-slate-800 bg-[#111622] text-slate-100">
+          <Card className="border-border bg-card text-foreground">
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold text-slate-300">{t('security.roles.grantSummary')}</CardTitle>
+              <CardTitle className="text-sm font-semibold text-foreground/85">{t('security.roles.grantSummary')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-xs">
-              <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
-                <span className="text-slate-400">{t('security.roles.totalGrantedActions')}</span>
-                <span className="font-bold text-white text-sm">{role.permissions.length}</span>
+              <div className="flex items-center justify-between py-1.5 border-b border-border/60">
+                <span className="text-muted-foreground">{t('security.roles.totalGrantedActions')}</span>
+                <span className="font-bold text-foreground text-sm">{role.permissions.length}</span>
               </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
-                <span className="text-slate-400">{t('security.roles.activeStaffAssignments')}</span>
+              <div className="flex items-center justify-between py-1.5 border-b border-border/60">
+                <span className="text-muted-foreground">{t('security.roles.activeStaffAssignments')}</span>
                 <span className="font-bold text-amber-400 text-sm">{role.assignedStaff.length}</span>
               </div>
               <div className="flex items-center justify-between py-1.5">
-                <span className="text-slate-400">{t('security.roles.operationalStatus')}</span>
+                <span className="text-muted-foreground">{t('security.roles.operationalStatus')}</span>
                 <span className="font-semibold text-emerald-400">
                   {role.isActive ? t('common.status.active') : t('common.status.inactive')}
                 </span>
@@ -203,7 +203,7 @@ export function RoleDetailsTabs({ role, onDeactivate }: RoleDetailsTabsProps) {
       {activeTab === 'permissions' && (
         <div className="space-y-2">
           {role.permissions.length === 0 ? (
-            <Card className="border-slate-800 bg-[#111622] p-8 text-center text-slate-500 text-xs">
+            <Card className="border-border bg-card p-8 text-center text-muted-foreground text-xs">
               {t('security.roles.noPermissionsAssigned')}
             </Card>
           ) : (
@@ -211,11 +211,11 @@ export function RoleDetailsTabs({ role, onDeactivate }: RoleDetailsTabsProps) {
               {role.permissions.map((p) => (
                 <div
                   key={p.id}
-                  className="rounded-lg border border-slate-800 bg-[#111622] p-3 space-y-1"
+                  className="rounded-lg border border-border bg-card p-3 space-y-1"
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className="font-semibold text-xs text-white truncate">{p.displayName}</span>
-                    <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[9px] font-mono text-slate-400">
+                    <span className="font-semibold text-xs text-foreground truncate">{p.displayName}</span>
+                    <span className="rounded bg-secondary px-1.5 py-0.5 text-[9px] font-mono text-muted-foreground">
                       {p.moduleName}
                     </span>
                   </div>
@@ -231,27 +231,27 @@ export function RoleDetailsTabs({ role, onDeactivate }: RoleDetailsTabsProps) {
       {activeTab === 'staff' && (
         <div className="space-y-2">
           {role.assignedStaff.length === 0 ? (
-            <Card className="border-slate-800 bg-[#111622] p-8 text-center text-slate-500 text-xs">
+            <Card className="border-border bg-card p-8 text-center text-muted-foreground text-xs">
               {t('security.roles.noStaffAssigned')}
             </Card>
           ) : (
             role.assignedStaff.map((st) => (
-              <Card key={st.assignmentId} className="border-slate-800 bg-[#111622] text-slate-100">
+              <Card key={st.assignmentId} className="border-border bg-card text-foreground">
                 <CardContent className="p-4 flex items-center justify-between">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-white text-sm">{st.employeeName}</span>
+                      <span className="font-bold text-foreground text-sm">{st.employeeName}</span>
                       <span className="rounded bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 text-[10px] text-blue-400 font-semibold">
                         {st.scopeType} {t('security.roles.scopeSuffix')}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-400 mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       {st.email} &bull; {st.branchName}
                     </p>
                   </div>
 
                   <Link to={`/employees/${st.employeeId}` as any}>
-                    <Button variant="ghost" size="sm" className="text-xs text-slate-300 hover:text-white">
+                    <Button variant="ghost" size="sm" className="text-xs text-foreground/85 hover:text-white">
                       {t('security.roles.viewProfile')}
                       <ChevronRight className="ml-1 h-3.5 w-3.5" />
                     </Button>

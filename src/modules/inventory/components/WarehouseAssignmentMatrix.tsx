@@ -280,7 +280,7 @@ export function WarehouseAssignmentMatrix({
                           className={
                             row.isDefault
                               ? 'h-4 w-4 text-amber-500 fill-amber-400'
-                              : 'h-4 w-4 text-muted-foreground/50 hover:text-amber-400'
+                              : 'h-4 w-4 text-muted-foreground/50 hover:text-primary-text'
                           }
                         />
                       </button>

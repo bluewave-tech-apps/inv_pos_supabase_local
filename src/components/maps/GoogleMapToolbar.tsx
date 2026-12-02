@@ -66,7 +66,7 @@ export function GoogleMapToolbar({
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
       {/* Left: Map type selector */}
-      <div className="inline-flex items-center rounded-md border border-border bg-background/95 p-0.5 shadow-sm">
+      <div className="inline-flex items-center rounded-full border border-border bg-secondary/80 p-0.5">
         <Layers className="mx-1.5 h-3.5 w-3.5 text-muted-foreground" />
         {mapTypes.map((item) => (
           <button
@@ -75,10 +75,10 @@ export function GoogleMapToolbar({
             disabled={disabled}
             onClick={() => onMapTypeChange(item.id)}
             className={cn(
-              'rounded px-2 py-1 text-[11px] font-medium transition-colors',
+              'rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer',
               mapType === item.id
                 ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                : 'text-muted-foreground hover:text-foreground',
             )}
           >
             {item.label}
@@ -110,12 +110,12 @@ export function GoogleMapToolbar({
             disabled={disabled || isLocating}
             onClick={onLocate}
             title={t('maps.myLocation')}
-            className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-[11px] font-medium text-foreground shadow-sm hover:bg-muted disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-semibold text-foreground hover:bg-secondary disabled:opacity-50 cursor-pointer"
           >
             {isLocating ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-primary-text" />
             ) : (
-              <Crosshair className="h-3.5 w-3.5 text-amber-500" />
+              <Crosshair className="h-3.5 w-3.5 text-primary-text" />
             )}
             <span className="hidden sm:inline">
               {isLocating ? t('maps.locating') : t('maps.myLocation')}

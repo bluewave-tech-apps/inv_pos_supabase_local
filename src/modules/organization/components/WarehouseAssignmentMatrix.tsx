@@ -352,7 +352,7 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 w-7 p-0 text-zinc-500 hover:text-amber-600"
+                        className="h-7 w-7 p-0 text-zinc-500 hover:text-primary-text"
                         title="Edit Capabilities & Priority"
                         onClick={() => handleOpenEdit(a)}
                       >

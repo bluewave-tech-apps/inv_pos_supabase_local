@@ -107,7 +107,7 @@ export function DateRangePicker({
             variant="outline"
             disabled={disabled}
             className={cn(
-              'w-full justify-between text-left font-normal h-8 px-2.5 text-xs bg-background border border-input hover:bg-muted/50',
+              'w-full justify-between text-start font-normal h-9 px-3 text-xs rounded-[8px] bg-card border border-input hover:border-border-strong',
               !selectedRange?.from && 'text-muted-foreground',
               disabled && 'opacity-50 cursor-not-allowed',
               className
@@ -138,7 +138,7 @@ export function DateRangePicker({
                   tabIndex={0}
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={handleClear}
-                  className="p-0.5 rounded-sm hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                  className="p-0.5 rounded-full hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
                   title="Clear date range"
                 >
                   <X className="h-3 w-3" />

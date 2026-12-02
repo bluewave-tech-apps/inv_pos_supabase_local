@@ -30,7 +30,7 @@ export const ViewSwitcher: React.FC<ViewSwitcherProps> = ({
   return (
     <div
       className={cn(
-        'inline-flex items-center gap-1 rounded-md border border-[#222d42] bg-[#111622] p-1 text-slate-300',
+        'inline-flex items-center gap-1 rounded-full border border-border bg-secondary/80 p-1 text-muted-foreground',
         className,
       )}
     >
@@ -44,10 +44,10 @@ export const ViewSwitcher: React.FC<ViewSwitcherProps> = ({
             type="button"
             onClick={() => onViewChange(view)}
             className={cn(
-              'flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-all',
+              'flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all duration-150 active:scale-[0.96] cursor-pointer',
               isActive
-                ? 'bg-amber-400 text-slate-950 font-semibold shadow-sm'
-                : 'text-slate-400 hover:bg-[#1e2638] hover:text-slate-200',
+                ? 'bg-card dark:bg-surface-elevated text-primary-text'
+                : 'text-muted-foreground hover:text-foreground',
             )}
           >
             {item.icon}

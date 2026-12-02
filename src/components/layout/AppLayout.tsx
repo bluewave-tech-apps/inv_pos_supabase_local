@@ -42,7 +42,7 @@ export function AppLayout() {
   }, []);
 
   return (
-    <div className="flex min-h-screen w-full bg-slate-50 text-slate-900 dark:bg-[#0b0e14] dark:text-slate-100 font-sans antialiased selection:bg-amber-400 selection:text-slate-950 transition-colors duration-200 print:block print:min-h-0 print:bg-white print:text-slate-950">
+    <div className="flex min-h-screen w-full bg-background text-foreground font-sans antialiased transition-colors duration-200 print:block print:min-h-0 print:bg-white print:text-slate-950">
       {/* Collapsible Sidebar - Only displayed when user is authenticated */}
       {isAuthenticated && (
         <div className="print:hidden">
@@ -84,16 +84,16 @@ export function AppLayout() {
         )}
 
         {/* Telemetry Status Strip */}
-        <div className="border-b border-slate-200 dark:border-[#1e2638] bg-white/90 dark:bg-[#0b0e14]/90 px-4 py-1 text-[11px] text-slate-500 dark:text-slate-400 transition-colors print:hidden">
+        <div className="border-b border-border apple-glass px-4 py-1 text-[11px] text-muted-foreground transition-colors print:hidden">
           <div className="mx-auto flex w-full items-center justify-between">
             <div className="flex items-center gap-3 sm:gap-4 font-mono text-[10px] sm:text-[11px]">
               <PwaStatusBar />
-              <span className="hidden md:flex items-center gap-1 text-slate-600 dark:text-slate-400">
-                <Layers className="h-3 w-3 text-purple-500 dark:text-purple-400" />
+              <span className="hidden md:flex items-center gap-1 text-muted-foreground">
+                <Layers className="h-3 w-3 text-[var(--status-purple-text)]" />
                 <span>{t("app.eventOutbox")}</span>
               </span>
             </div>
-            <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+            <div className="font-mono text-[10px] text-muted-foreground">
               UTC {utcTime}
             </div>
           </div>
@@ -121,10 +121,10 @@ export function AppLayout() {
         </main>
 
         {/* Footer */}
-        <footer className="border-t border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#0f1420] py-3 text-center text-xs text-slate-500 dark:text-slate-400 transition-colors print:hidden">
+        <footer className="border-t border-border bg-sidebar py-3 text-center text-xs text-muted-foreground transition-colors print:hidden">
           <div className="mx-auto flex max-w-7xl flex-col sm:flex-row items-center justify-between gap-2 px-4 sm:px-6">
             <div>Bluewave Tech Apps &bull;</div>
-            <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="font-mono text-[11px] text-muted-foreground">
               All rights reserved
             </div>
           </div>

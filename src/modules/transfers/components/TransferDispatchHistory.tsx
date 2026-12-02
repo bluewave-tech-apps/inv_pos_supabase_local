@@ -94,7 +94,7 @@ export const TransferDispatchHistory: React.FC<TransferDispatchHistoryProps> = (
       )}
 
       {dispatches.length === 0 ? (
-        <p className="text-xs text-slate-500">No outbound dispatches recorded yet.</p>
+        <p className="text-xs text-muted-foreground">No outbound dispatches recorded yet.</p>
       ) : (
         <div className="space-y-2.5">
           {dispatches.map((dsp: any) => (
@@ -112,7 +112,7 @@ export const TransferDispatchHistory: React.FC<TransferDispatchHistoryProps> = (
                   Plate: <span className="font-mono">{dsp.vehiclePlateNumber || '—'}</span>
                 </p>
               </div>
-              <div className="text-right text-slate-500">
+              <div className="text-right text-muted-foreground">
                 <div>{new Date(dsp.dispatchedAt).toLocaleString()}</div>
                 {dsp.trackingNumber && (
                   <div className="font-mono text-indigo-600">Tracking: {dsp.trackingNumber}</div>

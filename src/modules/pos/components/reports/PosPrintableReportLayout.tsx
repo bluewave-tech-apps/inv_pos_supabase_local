@@ -59,7 +59,7 @@ export const PosPrintableReportLayout: React.FC<PosPrintableReportLayoutProps> =
           <div className="text-end space-y-0.5">
             <h2 className="text-base font-bold text-slate-950">{reportTitle}</h2>
             {reportSubtitle && <p className="text-xs text-slate-600">{reportSubtitle}</p>}
-            <p className="font-mono-numbers text-[11px] text-slate-500">
+            <p className="font-mono-numbers text-[11px] text-muted-foreground">
               {isAr ? 'تاريخ الإصدار' : 'Generated'}:{' '}
               {formatPosDateTime(reportContext?.generatedAt ?? new Date().toISOString(), locale)}
             </p>
@@ -73,7 +73,7 @@ export const PosPrintableReportLayout: React.FC<PosPrintableReportLayoutProps> =
                 key={idx}
                 className="inline-flex items-center gap-1 rounded border border-slate-300 bg-slate-50 px-2 py-0.5"
               >
-                <span className="text-slate-500">{f.label}:</span>
+                <span className="text-muted-foreground">{f.label}:</span>
                 <strong className="text-slate-900">{f.value}</strong>
               </span>
             ))}

@@ -465,7 +465,7 @@ function POSTerminalCashierPage() {
         {/* Returns & Refunds Modal (Permission + Terminal Capability + Session Gated) */}
         <Dialog open={isRefundModalOpen && hasOpenSession} onOpenChange={setIsRefundModalOpen}>
           <DialogContent className="w-[95vw] max-w-6xl sm:max-w-6xl max-h-[92vh] flex flex-col gap-0 p-0 overflow-hidden">
-            <DialogHeader className="shrink-0 border-b border-slate-200 dark:border-[#222d42] px-6 py-4 pr-12">
+            <DialogHeader className="shrink-0 border-b border-border px-6 py-4 pr-12">
               <DialogTitle className="flex items-center gap-2">
                 <RotateCcw className="w-5 h-5 text-primary" />
                 POS Returns, Refunds &amp; Exchanges

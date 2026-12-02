@@ -132,7 +132,7 @@ export function NotificationsTab({
             return (
               <div
                 key={id}
-                className="flex flex-col justify-between gap-3 rounded-lg border border-[#222d42] bg-[#0f141f] p-3.5 sm:flex-row sm:items-center"
+                className="flex flex-col justify-between gap-3 rounded-lg border border-border bg-card p-3.5 sm:flex-row sm:items-center"
               >
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -182,7 +182,7 @@ export function NotificationsTab({
                       size="sm"
                       disabled={ackMut.isPending}
                       onClick={() => ackMut.mutate(id)}
-                      className="h-7 bg-amber-500 text-xs text-slate-950 hover:bg-amber-400"
+                      className="h-7 bg-primary text-xs text-primary-foreground hover:bg-primary-hover"
                     >
                       {isRtl ? 'تأكيد الاستلام' : 'Acknowledge'}
                     </Button>

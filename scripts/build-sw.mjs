@@ -70,6 +70,7 @@ async function main() {
     globPatterns: [
       'assets/**/*.{js,css,woff,woff2,ttf,svg,png,jpg,jpeg,webp,ico}',
       'icons/**/*.{png,svg,ico}',
+      'favicon.ico',
       'manifest.webmanifest',
       'offline.html',
       'offline.js',

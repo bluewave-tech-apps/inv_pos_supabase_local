@@ -200,7 +200,7 @@ export function SalesChannelFormWizard({
 
   return (
     <Card className="max-w-3xl mx-auto shadow-sm">
-      <CardHeader className="border-b border-slate-200 dark:border-[#1e2638] space-y-4">
+      <CardHeader className="border-b border-border space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <CardTitle className="text-lg flex items-center gap-2">
             <Store className="h-5 w-5 text-amber-500" />
@@ -228,7 +228,7 @@ export function SalesChannelFormWizard({
                     ? 'border-amber-500 bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 font-medium'
                     : isCompleted
                       ? 'border-emerald-300/70 bg-emerald-50/60 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/30 dark:text-emerald-300 cursor-pointer hover:bg-emerald-100/60'
-                      : 'border-slate-200 dark:border-[#222d42] text-muted-foreground opacity-70 cursor-not-allowed'
+                      : 'border-border text-muted-foreground opacity-70 cursor-not-allowed'
                 }`}
               >
                 <span className="shrink-0">
@@ -370,7 +370,7 @@ export function SalesChannelFormWizard({
                 </Select>
               </div>
 
-              <div className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-[#1e2638] p-3">
+              <div className="flex items-center justify-between rounded-lg border border-border p-3">
                 <div>
                   <div className="text-sm font-medium">Internal Enterprise Channel</div>
                   <div className="text-xs text-muted-foreground">
@@ -415,7 +415,7 @@ export function SalesChannelFormWizard({
               animate={{ opacity: 1, x: 0 }}
               className="space-y-4"
             >
-              <div className="rounded-lg border border-slate-200 dark:border-[#1e2638] bg-muted/30 p-3.5 text-xs flex items-start gap-2.5">
+              <div className="rounded-lg border border-border bg-muted/30 p-3.5 text-xs flex items-start gap-2.5">
                 <BadgePercent className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   <div className="font-medium text-foreground">
@@ -446,7 +446,7 @@ export function SalesChannelFormWizard({
                   </span>
                 </div>
               ) : activePriceLists.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-slate-300 dark:border-[#222d42] p-5 text-center space-y-2 text-xs">
+                <div className="rounded-lg border border-dashed border-border p-5 text-center space-y-2 text-xs">
                   <p className="text-muted-foreground">
                     {t('wizard.noActivePriceLists', {
                       defaultValue:
@@ -518,7 +518,7 @@ export function SalesChannelFormWizard({
                   </div>
 
                   {selectedPriceList && (
-                    <div className="rounded-lg border border-slate-200 dark:border-[#1e2638] p-3.5 space-y-2 text-xs bg-card">
+                    <div className="rounded-lg border border-border p-3.5 space-y-2 text-xs bg-card">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <div className="font-semibold text-foreground flex items-center gap-2">
                           <span>{selectedPriceList.name}</span>
@@ -567,7 +567,7 @@ export function SalesChannelFormWizard({
             <motion.div
               initial={{ opacity: 0, x: -6 }}
               animate={{ opacity: 1, x: 0 }}
-              className="rounded-lg border border-slate-200 dark:border-[#1e2638] p-4 space-y-2.5 text-sm"
+              className="rounded-lg border border-border p-4 space-y-2.5 text-sm"
             >
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Code:</span>
@@ -609,7 +609,7 @@ export function SalesChannelFormWizard({
                     <span className="text-muted-foreground">Initial Status:</span>
                     <Badge variant="outline">{String(values.status ?? 'DRAFT')}</Badge>
                   </div>
-                  <div className="flex justify-between items-center pt-1 border-t border-slate-200 dark:border-[#1e2638]">
+                  <div className="flex justify-between items-center pt-1 border-t border-border">
                     <span className="text-muted-foreground">Default Price List:</span>
                     {selectedPriceList ? (
                       <span className="font-medium text-xs flex items-center gap-1.5">
@@ -629,7 +629,7 @@ export function SalesChannelFormWizard({
             </motion.div>
           )}
 
-          <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-[#1e2638]">
+          <div className="flex items-center justify-between pt-2 border-t border-border">
             <Button
               type="button"
               variant="outline"

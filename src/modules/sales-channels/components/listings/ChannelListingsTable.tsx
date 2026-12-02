@@ -243,7 +243,7 @@ export function ChannelListingsTable({
             onChange={(e) =>
               onStatusFilterChange(e.target.value as SalesChannelListingStatus | 'ALL')
             }
-            className="h-8 rounded-md border border-slate-300 dark:border-[#222d42] bg-white dark:bg-[#0b0e14] px-2.5 text-xs"
+            className="h-8 rounded-md border border-border bg-card px-2.5 text-xs"
           >
             <option value="ALL">All Listing Statuses</option>
             <option value="DRAFT">DRAFT</option>
@@ -254,7 +254,7 @@ export function ChannelListingsTable({
         </div>
       </div>
 
-      <div className="rounded-md border border-slate-200 dark:border-[#1e2638] overflow-x-auto">
+      <div className="rounded-md border border-border overflow-x-auto">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (

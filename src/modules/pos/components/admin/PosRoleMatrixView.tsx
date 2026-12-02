@@ -81,7 +81,7 @@ export function PosRoleMatrixView({ roles, permissions }: PosRoleMatrixViewProps
               className={`rounded-lg border p-4 text-left transition-colors ${
                 isSelected
                   ? 'border-amber-500 bg-amber-500/10'
-                  : 'border-border bg-card hover:border-amber-500/50'
+                  : 'border-border bg-card hover:border-primary/50'
               }`}
             >
               <div className="flex items-start justify-between gap-2">
@@ -103,7 +103,7 @@ export function PosRoleMatrixView({ roles, permissions }: PosRoleMatrixViewProps
                   {role.description}
                 </p>
               )}
-              <div className="mt-3 flex items-center gap-1.5 text-xs text-slate-300">
+              <div className="mt-3 flex items-center gap-1.5 text-xs text-foreground/85">
                 <Users className="h-3.5 w-3.5 text-muted-foreground" />
                 <span>{role.activeEmployeeCount} active employee(s)</span>
               </div>

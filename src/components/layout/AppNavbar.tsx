@@ -284,7 +284,7 @@ export function AppNavbar({
 
   return (
     <TooltipProvider delayDuration={200}>
-      <header className="sticky top-0 z-40 flex h-14 w-full items-center justify-between border-b border-slate-200 dark:border-[#222d42] bg-white/95 dark:bg-[#0f1420]/95 px-4 backdrop-blur-md transition-colors duration-200 sm:px-6">
+      <header className="sticky top-0 z-40 flex h-14 w-full items-center justify-between border-b border-border apple-glass px-4 transition-colors duration-200 sm:px-6">
         {/* Left Side: Sidebar triggers & Breadcrumb */}
         <div className="flex items-center gap-3">
           {isAuthenticated && (
@@ -294,7 +294,7 @@ export function AppNavbar({
                 variant="ghost"
                 size="icon"
                 onClick={onToggleMobileSidebar}
-                className="md:hidden text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#1a2334]"
+                className="md:hidden text-foreground hover:bg-secondary/80"
                 aria-label="Toggle mobile menu"
               >
                 <Menu className="h-5 w-5" />
@@ -307,7 +307,7 @@ export function AppNavbar({
                     variant="ghost"
                     size="icon"
                     onClick={onToggleSidebarCollapse}
-                    className="hidden md:flex text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-[#1a2334]"
+                    className="hidden md:flex text-muted-foreground hover:text-primary-text hover:bg-accent"
                     aria-label={t("navbar.toggleSidebar")}
                   >
                     {isSidebarCollapsed ? (
@@ -328,30 +328,30 @@ export function AppNavbar({
 
           {/* Page section indicator */}
           <div className="flex items-center gap-2">
-            <span className="hidden sm:inline-block font-mono text-[11px] text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+            <span className="hidden sm:inline-block font-mono text-[11px] text-muted-foreground uppercase tracking-wider">
               {t("app.name")}
             </span>
-            <span className="hidden sm:inline-block text-slate-300 dark:text-slate-600">
+            <span className="hidden sm:inline-block text-border-strong">
               /
             </span>
-            <h1 className="text-xs sm:text-sm font-semibold tracking-tight text-slate-900 dark:text-white">
+            <h1 className="apple-display text-xs sm:text-sm font-semibold text-foreground">
               {getSectionTitle()}
             </h1>
           </div>
         </div>
 
-        {/* Center / Search Trigger Button */}
+        {/* Center / Search Trigger Button (Apple Pill Search Bar) */}
         <div className="flex-1 max-w-xs sm:max-w-md mx-2 sm:mx-6">
           <button
             type="button"
             onClick={onOpenCommandSearch}
-            className="group flex w-full items-center justify-between rounded-lg border border-slate-200 dark:border-[#222d42] bg-slate-100 dark:bg-[#0b0e14]/70 px-3 py-1.5 text-xs text-slate-500 dark:text-slate-400 transition-all hover:border-amber-500/50 dark:hover:border-amber-400/40 hover:bg-slate-200/60 dark:hover:bg-[#161d2c] hover:text-slate-800 dark:hover:text-slate-200 shadow-inner"
+            className="group flex w-full items-center justify-between rounded-full border border-border bg-card/85 dark:bg-surface-elevated/80 px-3.5 py-1.5 text-xs text-muted-foreground transition-all hover:border-border-strong hover:text-foreground active:scale-[0.99] cursor-pointer"
           >
             <div className="flex items-center gap-2">
-              <Search className="h-3.5 w-3.5 text-slate-400 group-hover:text-amber-500 dark:group-hover:text-amber-400 transition-colors" />
+              <Search className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary-text transition-colors" />
               <span className="truncate">{t("navbar.searchPlaceholder")}</span>
             </div>
-            <kbd className="hidden sm:inline-flex items-center gap-0.5 rounded border border-slate-300 dark:border-[#28354e] bg-slate-200 dark:bg-[#161e2e] px-1.5 font-mono text-[10px] font-medium text-slate-500 dark:text-slate-400 group-hover:text-amber-600 dark:group-hover:text-amber-300">
+            <kbd className="hidden sm:inline-flex items-center gap-0.5 rounded-full border border-border bg-secondary px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground group-hover:text-primary-text">
               <span className="text-[9px]">⌘</span>K
             </kbd>
           </button>
@@ -367,7 +367,7 @@ export function AppNavbar({
                 variant="ghost"
                 size="icon"
                 onClick={toggleFullscreen}
-                className="hidden sm:flex text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-[#1a2334]"
+                className="hidden sm:flex text-muted-foreground hover:text-primary-text hover:bg-accent"
                 aria-label={
                   isFullscreen
                     ? t("navbar.exitFullscreen")
@@ -396,10 +396,10 @@ export function AppNavbar({
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="flex items-center gap-1.5 px-2 text-slate-700 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-[#1a2334] font-medium text-xs"
+                    className="flex items-center gap-1.5 px-2.5 text-foreground hover:text-primary-text hover:bg-accent font-medium text-xs"
                     aria-label={t("navbar.language")}
                   >
-                    <Languages className="h-4 w-4 text-emerald-500 dark:text-emerald-400" />
+                    <Languages className="h-4 w-4 text-primary-text" />
                     <span className="hidden sm:inline uppercase text-[11px] font-mono">
                       {language}
                     </span>
@@ -410,10 +410,7 @@ export function AppNavbar({
               <TooltipContent>{t("navbar.language")}</TooltipContent>
             </Tooltip>
 
-            <DropdownMenuContent
-              align="end"
-              className="w-40 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#0f1420]"
-            >
+            <DropdownMenuContent align="end" className="w-40">
               <DropdownMenuLabel>{t("navbar.language")}</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem
@@ -422,7 +419,7 @@ export function AppNavbar({
               >
                 <span>{t("navbar.english")}</span>
                 {language === "en" && (
-                  <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
+                  <Check className="h-3.5 w-3.5 text-primary-text" />
                 )}
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -431,7 +428,7 @@ export function AppNavbar({
               >
                 <span>{t("navbar.arabic")}</span>
                 {language === "ar" && (
-                  <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
+                  <Check className="h-3.5 w-3.5 text-primary-text" />
                 )}
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -445,15 +442,15 @@ export function AppNavbar({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="text-slate-700 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-[#1a2334]"
+                    className="text-foreground hover:text-primary-text hover:bg-accent"
                     aria-label={t("navbar.theme")}
                   >
                     {theme === "light" ? (
-                      <Sun className="h-4 w-4 text-amber-500" />
+                      <Sun className="h-4 w-4 text-primary-text" />
                     ) : theme === "dark" ? (
-                      <Moon className="h-4 w-4 text-sky-400" />
+                      <Moon className="h-4 w-4 text-primary-text" />
                     ) : (
-                      <Laptop className="h-4 w-4 text-slate-500 dark:text-slate-300" />
+                      <Laptop className="h-4 w-4 text-muted-foreground" />
                     )}
                   </Button>
                 </DropdownMenuTrigger>
@@ -461,10 +458,7 @@ export function AppNavbar({
               <TooltipContent>{t("navbar.theme")}</TooltipContent>
             </Tooltip>
 
-            <DropdownMenuContent
-              align="end"
-              className="w-36 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#0f1420]"
-            >
+            <DropdownMenuContent align="end" className="w-40">
               <DropdownMenuLabel>{t("navbar.theme")}</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem
@@ -472,11 +466,11 @@ export function AppNavbar({
                 className="flex items-center justify-between"
               >
                 <div className="flex items-center gap-2">
-                  <Sun className="h-3.5 w-3.5 text-amber-500" />
+                  <Sun className="h-3.5 w-3.5 text-[var(--status-amber-text)]" />
                   <span>{t("navbar.light")}</span>
                 </div>
                 {theme === "light" && (
-                  <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
+                  <Check className="h-3.5 w-3.5 text-primary-text" />
                 )}
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -484,11 +478,11 @@ export function AppNavbar({
                 className="flex items-center justify-between"
               >
                 <div className="flex items-center gap-2">
-                  <Moon className="h-3.5 w-3.5 text-sky-400" />
+                  <Moon className="h-3.5 w-3.5 text-primary-text" />
                   <span>{t("navbar.dark")}</span>
                 </div>
                 {theme === "dark" && (
-                  <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
+                  <Check className="h-3.5 w-3.5 text-primary-text" />
                 )}
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -496,11 +490,11 @@ export function AppNavbar({
                 className="flex items-center justify-between"
               >
                 <div className="flex items-center gap-2">
-                  <Laptop className="h-3.5 w-3.5 text-slate-400" />
+                  <Laptop className="h-3.5 w-3.5 text-muted-foreground" />
                   <span>{t("navbar.system")}</span>
                 </div>
                 {theme === "system" && (
-                  <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
+                  <Check className="h-3.5 w-3.5 text-primary-text" />
                 )}
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -514,7 +508,7 @@ export function AppNavbar({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="text-slate-700 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-[#1a2334]"
+                    className="text-foreground hover:text-primary-text hover:bg-accent"
                     aria-label="Layout Options"
                   >
                     <SlidersHorizontal className="h-4 w-4" />
@@ -524,20 +518,15 @@ export function AppNavbar({
               <TooltipContent>Layout Options</TooltipContent>
             </Tooltip>
 
-            <DropdownMenuContent
-              align="end"
-              className="w-52 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#0f1420]"
-            >
-              <DropdownMenuLabel className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Layout Density
-              </DropdownMenuLabel>
+            <DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuLabel>Layout Density</DropdownMenuLabel>
               <DropdownMenuItem
                 onClick={() => setLayoutDensity("comfortable")}
                 className="flex items-center justify-between text-xs"
               >
                 <span>Comfortable</span>
                 {layoutDensity === "comfortable" && (
-                  <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
+                  <Check className="h-3.5 w-3.5 text-primary-text" />
                 )}
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -546,22 +535,20 @@ export function AppNavbar({
               >
                 <span>Compact</span>
                 {layoutDensity === "compact" && (
-                  <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
+                  <Check className="h-3.5 w-3.5 text-primary-text" />
                 )}
               </DropdownMenuItem>
 
               <DropdownMenuSeparator />
 
-              <DropdownMenuLabel className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Content Width
-              </DropdownMenuLabel>
+              <DropdownMenuLabel>Content Width</DropdownMenuLabel>
               <DropdownMenuItem
                 onClick={() => setContentWidth("contained")}
                 className="flex items-center justify-between text-xs"
               >
                 <span>Contained (Max 7XL)</span>
                 {contentWidth === "contained" && (
-                  <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
+                  <Check className="h-3.5 w-3.5 text-primary-text" />
                 )}
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -570,7 +557,7 @@ export function AppNavbar({
               >
                 <span>Full Width</span>
                 {contentWidth === "full" && (
-                  <Check className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
+                  <Check className="h-3.5 w-3.5 text-primary-text" />
                 )}
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -585,43 +572,40 @@ export function AppNavbar({
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="flex items-center gap-2 rounded-full p-0.5 outline-none ring-offset-background transition-all hover:ring-2 hover:ring-amber-400/50 focus-visible:ring-2 focus-visible:ring-amber-400"
+                  className="flex items-center gap-2 rounded-full p-0.5 outline-none ring-offset-background transition-all hover:ring-2 hover:ring-ring/50 focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                   aria-label="User Account Menu"
                 >
                   <div className="relative">
-                    <Avatar className="h-8 w-8 cursor-pointer border border-amber-500/40 dark:border-amber-400/40">
-                      <AvatarFallback className="bg-amber-500/10 dark:bg-amber-400/10 text-amber-600 dark:text-amber-400 text-xs font-bold font-mono">
+                    <Avatar className="h-8 w-8 cursor-pointer border border-primary/35">
+                      <AvatarFallback className="bg-accent text-accent-foreground text-xs font-semibold font-mono">
                         {employeeProfile
                           ? `${employeeProfile.firstName[0] || ""}${employeeProfile.lastName[0] || ""}`.toUpperCase()
                           : user?.email?.slice(0, 2).toUpperCase() || "OP"}
                       </AvatarFallback>
                     </Avatar>
-                    <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0f1420]" />
+                    <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-[var(--status-emerald-dot)] ring-2 ring-card" />
                   </div>
                 </button>
               </DropdownMenuTrigger>
 
-              <DropdownMenuContent
-                align="end"
-                className="w-56 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#0f1420]"
-              >
+              <DropdownMenuContent align="end" className="w-56">
                 {/* Profile Details Header */}
                 <div className="flex flex-col space-y-1 p-2">
-                  <p className="text-xs font-semibold leading-none text-slate-900 dark:text-white">
+                  <p className="text-xs font-semibold leading-none text-popover-foreground">
                     {employeeProfile?.fullName ||
                       user?.email?.split("@")[0] ||
                       t("user.name")}
                   </p>
-                  <p className="font-mono text-[10px] leading-none text-slate-500 dark:text-slate-400">
+                  <p className="font-mono text-[10px] leading-none text-muted-foreground">
                     {employeeProfile?.email || user?.email || t("user.email")}
                   </p>
                   <div className="pt-1 flex items-center gap-1.5 flex-wrap">
                     {employeeProfile?.primaryBranchName && (
-                      <span className="inline-block rounded bg-blue-500/10 border border-blue-500/30 px-1.5 py-0.5 font-mono text-[9px] font-medium text-blue-400">
+                      <span className="inline-block rounded-full bg-[var(--status-blue-bg)] border border-[var(--status-blue-border)] px-2 py-0.5 font-mono text-[9px] font-semibold text-[var(--status-blue-text)]">
                         {employeeProfile.primaryBranchName}
                       </span>
                     )}
-                    <span className="inline-block rounded bg-amber-500/10 dark:bg-amber-400/10 border border-amber-500/30 dark:border-amber-400/30 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-700 dark:text-amber-400 tracking-wider">
+                    <span className="inline-block rounded-full bg-accent border border-primary/25 px-2 py-0.5 font-mono text-[9px] font-semibold text-accent-foreground tracking-wider">
                       {employeeProfile?.jobTitle ||
                         (isAuthenticated ? "AUTHENTICATED" : t("user.role"))}
                     </span>
@@ -631,20 +615,20 @@ export function AppNavbar({
                 <DropdownMenuSeparator />
 
                 <DropdownMenuItem onClick={() => navigate({ to: "/admin" })}>
-                  <User className="mr-2 h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
+                  <User className="me-2 h-3.5 w-3.5 text-muted-foreground" />
                   <span>{t("user.profile")}</span>
                 </DropdownMenuItem>
 
                 <DropdownMenuItem onClick={() => navigate({ to: "/admin" })}>
-                  <Settings className="mr-2 h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
+                  <Settings className="me-2 h-3.5 w-3.5 text-muted-foreground" />
                   <span>{t("user.settings")}</span>
                 </DropdownMenuItem>
 
                 <DropdownMenuItem onClick={toggleFullscreen}>
                   {isFullscreen ? (
-                    <Minimize className="mr-2 h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
+                    <Minimize className="me-2 h-3.5 w-3.5 text-muted-foreground" />
                   ) : (
-                    <Maximize className="mr-2 h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
+                    <Maximize className="me-2 h-3.5 w-3.5 text-muted-foreground" />
                   )}
                   <span>
                     {isFullscreen
@@ -660,20 +644,20 @@ export function AppNavbar({
                   onClick={handleSignOutClick}
                   className="cursor-pointer"
                 >
-                  <LogOut className="mr-2 h-3.5 w-3.5" />
+                  <LogOut className="me-2 h-3.5 w-3.5" />
                   <span>{t("navbar.signOut")}</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
             <Button
-              variant="outline"
+              variant="default"
               size="sm"
               onClick={() => navigate({ to: "/auth/login" })}
-              className="h-8 gap-1.5 border-amber-500/40 text-xs font-semibold text-amber-600 hover:bg-amber-500/10 dark:text-amber-400 dark:hover:bg-amber-400/10"
+              className="h-8 gap-1.5 text-xs"
             >
               <User className="h-3.5 w-3.5" />
-              <span>{t("auth.login", "Sign In")}</span>
+              <span>{t("auth:login.submitButton", "Sign In")}</span>
             </Button>
           )}
         </div>

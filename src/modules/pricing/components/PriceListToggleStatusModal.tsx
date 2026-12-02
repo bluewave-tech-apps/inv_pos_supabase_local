@@ -157,30 +157,30 @@ export function PriceListToggleStatusModal({
                 </div>
               ) : (
                 <div className="space-y-3">
-                  <div className="rounded-lg border border-slate-200 dark:border-[#1e2638] bg-muted/30 p-3 space-y-2">
+                  <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-2">
                     <div className="font-semibold text-foreground">
                       Active Operational Impact Summary
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-[11px]">
-                      <div className="rounded border border-slate-200 dark:border-[#1e2638] bg-background px-2.5 py-1.5 flex items-center justify-between">
+                      <div className="rounded border border-border bg-background px-2.5 py-1.5 flex items-center justify-between">
                         <span className="text-muted-foreground">Sales Channels</span>
                         <span className="font-mono font-bold">
                           {impact.activeChannelAssignmentsCount}
                         </span>
                       </div>
-                      <div className="rounded border border-slate-200 dark:border-[#1e2638] bg-background px-2.5 py-1.5 flex items-center justify-between">
+                      <div className="rounded border border-border bg-background px-2.5 py-1.5 flex items-center justify-between">
                         <span className="text-muted-foreground">Other Scopes</span>
                         <span className="font-mono font-bold">
                           {impact.activeOtherAssignmentsCount}
                         </span>
                       </div>
-                      <div className="rounded border border-slate-200 dark:border-[#1e2638] bg-background px-2.5 py-1.5 flex items-center justify-between">
+                      <div className="rounded border border-border bg-background px-2.5 py-1.5 flex items-center justify-between">
                         <span className="text-muted-foreground">POS Terminals</span>
                         <span className="font-mono font-bold">
                           {impact.posTerminalDefaultsCount}
                         </span>
                       </div>
-                      <div className="rounded border border-slate-200 dark:border-[#1e2638] bg-background px-2.5 py-1.5 flex items-center justify-between">
+                      <div className="rounded border border-border bg-background px-2.5 py-1.5 flex items-center justify-between">
                         <span className="text-muted-foreground">Customer Groups</span>
                         <span className="font-mono font-bold">
                           {impact.customerGroupDefaultsCount}

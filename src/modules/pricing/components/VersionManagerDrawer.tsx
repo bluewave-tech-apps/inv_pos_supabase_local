@@ -115,7 +115,7 @@ export function VersionManagerDrawer({
         )
       case 'RETIRED':
         return (
-          <Badge variant="secondary" className="bg-slate-200 text-slate-500">
+          <Badge variant="secondary" className="bg-slate-200 text-muted-foreground">
             Retired
           </Badge>
         )

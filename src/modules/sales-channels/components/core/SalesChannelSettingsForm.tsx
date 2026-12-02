@@ -97,7 +97,7 @@ export function SalesChannelSettingsForm({
           ].map((item) => (
             <div
               key={item.key}
-              className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-[#1e2638] p-3"
+              className="flex items-center justify-between rounded-lg border border-border p-3"
             >
               <div>
                 <div className="text-sm font-medium">{item.title}</div>

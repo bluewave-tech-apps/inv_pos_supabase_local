@@ -341,7 +341,7 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 w-7 p-0 text-zinc-500 hover:text-amber-600 disabled:opacity-40"
+                        className="h-7 w-7 p-0 text-zinc-500 hover:text-primary-text disabled:opacity-40"
                         title={
                           canEdit
                             ? 'Edit Store'

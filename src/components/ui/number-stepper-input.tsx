@@ -222,7 +222,7 @@ export function NumberStepperInput({
           controlHeight,
           'min-w-0 flex-1 text-center font-mono tabular-nums px-1.5 text-xs',
           invalid &&
-            'border-destructive text-destructive focus-visible:ring-destructive dark:border-red-500 dark:text-red-400 dark:focus-visible:ring-red-500',
+            'border-destructive text-destructive focus-visible:ring-destructive',
           inputClassName,
         )}
       />

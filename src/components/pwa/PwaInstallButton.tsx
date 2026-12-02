@@ -80,7 +80,7 @@ export function PwaInstallButton() {
         variant="outline"
         size="sm"
         onClick={handleInstallClick}
-        className="hidden sm:inline-flex h-8 gap-1.5 border-amber-500/40 bg-amber-500/10 text-xs font-medium text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
+        className="hidden sm:inline-flex h-8 gap-1.5 border-primary/30 bg-accent text-xs font-semibold text-accent-foreground hover:bg-primary/15"
       >
         <Download className="h-3.5 w-3.5" />
         <span>{t('install.button', 'Install App')}</span>
@@ -90,7 +90,7 @@ export function PwaInstallButton() {
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Smartphone className="h-4 w-4 text-amber-500" />
+              <Smartphone className="h-4 w-4 text-primary-text" />
               {t('install.iosTitle', 'Install InvPOS on iOS')}
             </DialogTitle>
             <DialogDescription>

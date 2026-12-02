@@ -136,7 +136,7 @@ export const TransferApprovalQueue: React.FC<TransferApprovalQueueProps> = ({
             <h2 className="text-base font-semibold text-slate-900">
               Transfer Approval Queue ({items.length})
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted-foreground">
               Enforces Separation of Duties & Atomic Source Stock Reservation upon final approval
             </p>
           </div>
@@ -151,7 +151,7 @@ export const TransferApprovalQueue: React.FC<TransferApprovalQueueProps> = ({
       )}
 
       {items.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-muted-foreground">
           No pending transfer requests awaiting approval.
         </div>
       ) : (
@@ -181,14 +181,14 @@ export const TransferApprovalQueue: React.FC<TransferApprovalQueueProps> = ({
                     <span className="font-medium">
                       [{trf.sourceWarehouse.warehouseCode}] {trf.sourceWarehouse.name}
                     </span>
-                    <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+                    <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
                     <span className="font-medium">
                       [{trf.destinationWarehouse.warehouseCode}] {trf.destinationWarehouse.name}
                     </span>
                   </div>
                 </div>
 
-                <div className="text-right text-xs text-slate-500">
+                <div className="text-right text-xs text-muted-foreground">
                   <div>
                     Requested by: {trf.requestedBy.firstName} {trf.requestedBy.lastName} (
                     {trf.requestedBy.employeeNumber})

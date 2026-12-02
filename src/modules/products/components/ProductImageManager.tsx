@@ -458,10 +458,10 @@ export function ProductImageManager(props: ProductImageManagerProps) {
                     {t('products.media.coverBadge', 'Cover')}
                   </span>
                 )}
-                <span className="absolute bottom-1.5 left-1.5 rounded bg-black/70 text-white px-1.5 py-0.5 text-[10px] font-mono">
+                <span className="absolute bottom-1.5 left-1.5 rounded bg-black/70 text-foreground px-1.5 py-0.5 text-[10px] font-mono">
                   {formatFileSize(img.file.size)}
                 </span>
-                <span className="absolute top-1.5 right-1.5 h-6 w-6 rounded-full bg-black/65 text-white flex items-center justify-center opacity-80 group-hover:opacity-100">
+                <span className="absolute top-1.5 right-1.5 h-6 w-6 rounded-full bg-black/65 text-foreground flex items-center justify-center opacity-80 group-hover:opacity-100">
                   <Maximize2 className="h-3 w-3" />
                 </span>
               </button>
@@ -548,10 +548,10 @@ export function ProductImageManager(props: ProductImageManagerProps) {
                     {t('products.media.coverBadge', 'Cover')}
                   </span>
                 )}
-                <span className="absolute bottom-1.5 left-1.5 rounded bg-black/70 text-white px-1.5 py-0.5 text-[10px] font-mono">
+                <span className="absolute bottom-1.5 left-1.5 rounded bg-black/70 text-foreground px-1.5 py-0.5 text-[10px] font-mono">
                   {formatFileSize(img.fileSizeBytes)}
                 </span>
-                <span className="absolute top-1.5 right-1.5 h-6 w-6 rounded-full bg-black/65 text-white flex items-center justify-center opacity-80 group-hover:opacity-100">
+                <span className="absolute top-1.5 right-1.5 h-6 w-6 rounded-full bg-black/65 text-foreground flex items-center justify-center opacity-80 group-hover:opacity-100">
                   <Maximize2 className="h-3 w-3" />
                 </span>
               </button>

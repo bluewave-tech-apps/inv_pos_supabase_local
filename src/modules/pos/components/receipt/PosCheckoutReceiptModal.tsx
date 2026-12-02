@@ -174,7 +174,7 @@ export const PosCheckoutReceiptModal: React.FC<PosCheckoutReceiptModalProps> = (
           </div>
 
           {/* Receipt Preview */}
-          <div className="rounded-lg bg-slate-100 dark:bg-slate-900/50 p-4 overflow-x-auto">
+          <div className="rounded-lg bg-muted p-4 overflow-x-auto">
             {receipt && (
               <PosReceiptDocument
                 receipt={receipt.printPayload}

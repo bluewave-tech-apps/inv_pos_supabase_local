@@ -171,12 +171,12 @@ export const TransferCreateForm: React.FC<TransferCreateFormProps> = ({
             <h2 className="text-lg font-semibold text-slate-900">
               {t('requests.newTransfer', 'Create Inter-Warehouse Transfer Request')}
             </h2>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-muted-foreground">
               {t('subtitle', 'Three-Step ERP Workflow via Singleton Virtual Transit Warehouse')}
             </p>
           </div>
         </div>
-        <div className="text-right text-xs text-slate-500">
+        <div className="text-right text-xs text-muted-foreground">
           <div>{t('requests.totalQty', 'Total Qty:')} <span className="font-semibold text-slate-900">{getTotalQuantity()}</span></div>
           <div>{t('requests.estValue', 'Est. Value:')} <span className="font-semibold text-slate-900">{getTotalEstimatedValue()}</span></div>
         </div>
@@ -362,7 +362,7 @@ export const TransferCreateForm: React.FC<TransferCreateFormProps> = ({
           <tbody className="divide-y divide-slate-100 bg-white">
             {lines.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
+                <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
                   No line items added yet.
                 </td>
               </tr>

@@ -103,13 +103,13 @@ export function ApprovalPoliciesTable({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-3 flex-1 flex-wrap">
           <div className="relative flex-1 min-w-[240px] max-w-md">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               type="search"
               placeholder={t('security.approvalPolicies.searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 border-slate-800 bg-[#111622] text-white placeholder:text-slate-500 focus:border-amber-400"
+              className="pl-9 border-border bg-card text-foreground placeholder:text-slate-500 focus:border-primary"
             />
           </div>
 
@@ -117,7 +117,7 @@ export function ApprovalPoliciesTable({
           <select
             value={docTypeFilter}
             onChange={(e) => setDocTypeFilter(e.target.value)}
-            className="rounded-lg border border-slate-800 bg-[#111622] px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400"
+            className="rounded-lg border border-border bg-card px-3 py-1.5 text-xs text-foreground focus:outline-none focus:border-primary"
           >
             <option value="all">{t('security.approvalPolicies.allDocTypes')}</option>
             {standardDocumentTypes.map((dt) => (
@@ -128,13 +128,13 @@ export function ApprovalPoliciesTable({
           </select>
 
           {/* Status Filter */}
-          <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 p-0.5 rounded-lg text-xs">
+          <div className="flex items-center gap-1 bg-card border border-border p-0.5 rounded-lg text-xs">
             <button
               onClick={() => setStatusFilter('all')}
               className={`px-3 py-1 rounded font-medium transition-colors ${
                 statusFilter === 'all'
-                  ? 'bg-amber-500 text-slate-950 font-bold'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-primary text-primary-foreground font-bold'
+                  : 'text-muted-foreground hover:text-white'
               }`}
             >
               {t('security.approvalPolicies.allStatus')}
@@ -143,8 +143,8 @@ export function ApprovalPoliciesTable({
               onClick={() => setStatusFilter('active')}
               className={`px-3 py-1 rounded font-medium transition-colors ${
                 statusFilter === 'active'
-                  ? 'bg-amber-500 text-slate-950 font-bold'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-primary text-primary-foreground font-bold'
+                  : 'text-muted-foreground hover:text-white'
               }`}
             >
               {t('security.approvalPolicies.active')}
@@ -153,8 +153,8 @@ export function ApprovalPoliciesTable({
               onClick={() => setStatusFilter('inactive')}
               className={`px-3 py-1 rounded font-medium transition-colors ${
                 statusFilter === 'inactive'
-                  ? 'bg-amber-500 text-slate-950 font-bold'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-primary text-primary-foreground font-bold'
+                  : 'text-muted-foreground hover:text-white'
               }`}
             >
               {t('security.approvalPolicies.inactive')}
@@ -165,7 +165,7 @@ export function ApprovalPoliciesTable({
         {onNewPolicy && (
           <Button
             onClick={onNewPolicy}
-            className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold gap-2 text-xs h-9"
+            className="bg-primary hover:bg-primary-hover text-primary-foreground font-bold gap-2 text-xs h-9"
           >
             <Plus className="h-3.5 w-3.5" />
             {t('security.approvalPolicies.newPolicy')}
@@ -174,29 +174,29 @@ export function ApprovalPoliciesTable({
       </div>
 
       {/* Table */}
-      <div className="rounded-xl border border-slate-800 bg-[#111622] overflow-hidden">
+      <div className="rounded-xl border border-border bg-card overflow-hidden">
         <Table>
-          <TableHeader className="bg-slate-900/60 border-b border-slate-800">
-            <TableRow className="border-slate-800 hover:bg-transparent">
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.approvalPolicies.colPolicyDoc')}</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.approvalPolicies.colThresholdCriteria')}</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.approvalPolicies.colScopeTarget')}</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.approvalPolicies.colRequiredPermission')}</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.approvalPolicies.colSegregation')}</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.approvalPolicies.colLevel')}</TableHead>
-              <TableHead className="text-right text-slate-400 font-semibold text-xs py-3 pr-4">{t('security.approvalPolicies.colStatusAction')}</TableHead>
+          <TableHeader className="bg-card/60 border-b border-border">
+            <TableRow className="border-border hover:bg-transparent">
+              <TableHead className="text-muted-foreground font-semibold text-xs py-3">{t('security.approvalPolicies.colPolicyDoc')}</TableHead>
+              <TableHead className="text-muted-foreground font-semibold text-xs py-3">{t('security.approvalPolicies.colThresholdCriteria')}</TableHead>
+              <TableHead className="text-muted-foreground font-semibold text-xs py-3">{t('security.approvalPolicies.colScopeTarget')}</TableHead>
+              <TableHead className="text-muted-foreground font-semibold text-xs py-3">{t('security.approvalPolicies.colRequiredPermission')}</TableHead>
+              <TableHead className="text-muted-foreground font-semibold text-xs py-3">{t('security.approvalPolicies.colSegregation')}</TableHead>
+              <TableHead className="text-muted-foreground font-semibold text-xs py-3">{t('security.approvalPolicies.colLevel')}</TableHead>
+              <TableHead className="text-right text-muted-foreground font-semibold text-xs py-3 pr-4">{t('security.approvalPolicies.colStatusAction')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-12 text-slate-500 text-sm">
+                <TableCell colSpan={7} className="text-center py-12 text-muted-foreground text-sm">
                   {t('security.approvalPolicies.loading')}
                 </TableCell>
               </TableRow>
             ) : filtered.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-12 text-slate-500 text-sm">
+                <TableCell colSpan={7} className="text-center py-12 text-muted-foreground text-sm">
                   {t('security.approvalPolicies.noMatch')}
                 </TableCell>
               </TableRow>
@@ -204,7 +204,7 @@ export function ApprovalPoliciesTable({
               filtered.map((item) => (
                 <TableRow
                   key={item.id}
-                  className="border-b border-slate-800/60 hover:bg-slate-800/20 transition-colors"
+                  className="border-b border-border/60 hover:bg-secondary/80 transition-colors"
                 >
                   {/* Name & Doc Type */}
                   <TableCell className="py-3.5">
@@ -213,7 +213,7 @@ export function ApprovalPoliciesTable({
                         <FileCheck2 className="h-4 w-4" />
                       </div>
                       <div>
-                        <div className="font-semibold text-sm text-white">{item.name}</div>
+                        <div className="font-semibold text-sm text-foreground">{item.name}</div>
                         <div className="text-xs text-amber-400/90 font-mono">
                           {item.documentType}
                         </div>
@@ -223,7 +223,7 @@ export function ApprovalPoliciesTable({
 
                   {/* Threshold Criteria */}
                   <TableCell className="py-3.5">
-                    <div className="text-xs text-slate-300 font-medium">
+                    <div className="text-xs text-foreground/85 font-medium">
                       {formatThreshold(item)}
                     </div>
                   </TableCell>
@@ -272,8 +272,8 @@ export function ApprovalPoliciesTable({
 
                   {/* Level */}
                   <TableCell className="py-3.5">
-                    <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300">
-                      <Layers className="h-3 w-3 text-slate-400" />
+                    <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded bg-secondary text-foreground/85">
+                      <Layers className="h-3 w-3 text-muted-foreground" />
                       {t('security.approvalPolicies.levelPrefix')} {item.approvalLevel}
                     </span>
                   </TableCell>
@@ -289,7 +289,7 @@ export function ApprovalPoliciesTable({
                         className={`text-xs h-7 px-2.5 gap-1.5 font-bold ${
                           item.isActive
                             ? 'text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10'
-                            : 'text-slate-500 hover:text-slate-300 hover:bg-slate-800'
+                            : 'text-muted-foreground hover:text-slate-300 hover:bg-secondary/80'
                         }`}
                       >
                         {item.isActive ? (
@@ -307,7 +307,7 @@ export function ApprovalPoliciesTable({
                     ) : item.isActive ? (
                       <span className="text-xs text-emerald-400 font-bold">{t('security.approvalPolicies.active')}</span>
                     ) : (
-                      <span className="text-xs text-slate-500 font-medium">{t('security.approvalPolicies.inactive')}</span>
+                      <span className="text-xs text-muted-foreground font-medium">{t('security.approvalPolicies.inactive')}</span>
                     )}
                   </TableCell>
                 </TableRow>

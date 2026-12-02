@@ -101,11 +101,11 @@ export const WarehouseDeleteDialog: React.FC<WarehouseDeleteDialogProps> = ({
         <DialogHeader>
           <div className="flex items-center gap-2">
             <Trash2 className="h-5 w-5 text-rose-500" />
-            <DialogTitle className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
+            <DialogTitle className="text-base sm:text-lg font-bold text-foreground">
               {t('lookups.pages.warehouses.deleteDialogTitle', 'Delete Warehouse')}
             </DialogTitle>
           </div>
-          <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+          <DialogDescription className="text-xs text-muted-foreground">
             {warehouse
               ? `${warehouse.warehouseCode} — ${warehouse.name}`
               : ''}
@@ -113,8 +113,8 @@ export const WarehouseDeleteDialog: React.FC<WarehouseDeleteDialogProps> = ({
         </DialogHeader>
 
         {isCheckingUsage ? (
-          <div className="flex flex-col items-center justify-center py-10 text-slate-500">
-            <Loader2 className="h-7 w-7 animate-spin text-amber-500 mb-2" />
+          <div className="flex flex-col items-center justify-center py-10 text-muted-foreground">
+            <Loader2 className="h-7 w-7 animate-spin text-primary-text mb-2" />
             <p className="text-xs font-medium">
               {t(
                 'lookups.pages.warehouses.checkingUsage',
@@ -152,13 +152,13 @@ export const WarehouseDeleteDialog: React.FC<WarehouseDeleteDialogProps> = ({
               {blockingCategories.map((cat) => (
                 <div
                   key={cat.key}
-                  className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 space-y-1.5"
+                  className="p-2.5 rounded-lg border border-border bg-muted/70 space-y-1.5"
                 >
                   <div className="flex items-center justify-between font-semibold text-slate-800 dark:text-slate-200">
                     <span>{getCategoryLabel(cat.key)}</span>
                     <span className="font-mono text-rose-600 dark:text-rose-400">{cat.count}</span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 text-[11px] text-slate-600 dark:text-slate-400">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 text-[11px] text-muted-foreground">
                     {cat.items.map((item) => (
                       <div key={item.key} className="flex items-center justify-between">
                         <span className="truncate">{getItemLabel(item.key)}</span>
@@ -203,7 +203,7 @@ export const WarehouseDeleteDialog: React.FC<WarehouseDeleteDialogProps> = ({
               </div>
             </div>
 
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 space-y-1">
+            <div className="p-3 rounded-lg bg-muted border border-border text-muted-foreground space-y-1">
               <p className="font-semibold text-slate-800 dark:text-slate-100">
                 {t('lookups.pages.warehouses.softDeleteNoticeTitle', 'Soft-Delete Behavior')}
               </p>
@@ -216,7 +216,7 @@ export const WarehouseDeleteDialog: React.FC<WarehouseDeleteDialogProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
                 {t('lookups.pages.warehouses.deleteReasonLabel', 'Deletion Reason (Optional)')}
               </label>
               <Input
@@ -234,7 +234,7 @@ export const WarehouseDeleteDialog: React.FC<WarehouseDeleteDialogProps> = ({
           </div>
         )}
 
-        <DialogFooter className="gap-2 sm:gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+        <DialogFooter className="gap-2 sm:gap-2 pt-2 border-t border-border">
           <Button
             type="button"
             variant="outline"
@@ -250,7 +250,7 @@ export const WarehouseDeleteDialog: React.FC<WarehouseDeleteDialogProps> = ({
             <Button
               type="button"
               size="sm"
-              className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-xs gap-1.5"
+              className="bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs gap-1.5"
               onClick={() => {
                 onOpenChange(false)
                 onOpenEdit(warehouse)

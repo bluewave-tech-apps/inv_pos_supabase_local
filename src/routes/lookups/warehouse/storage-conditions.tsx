@@ -254,7 +254,7 @@ function StorageConditionsPage() {
       ),
       accessorKey: "description",
       cell: (item) =>
-        item.description || <span className="text-slate-400">—</span>,
+        item.description || <span className="text-muted-foreground">—</span>,
     },
     {
       header: t("lookups.pages.storageConditions.colStatus", "Status"),
@@ -301,13 +301,13 @@ function StorageConditionsPage() {
             : () => handleOpenConfig()
         }
       >
-        <div className="flex rounded-md border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-100 dark:bg-[#161d2c] text-xs">
+        <div className="flex rounded-md border border-border p-0.5 bg-secondary text-xs">
           <button
             type="button"
             onClick={() => setActiveTab("standards")}
             className={`flex items-center gap-1.5 px-3 py-1 rounded font-medium transition-colors ${
               activeTab === "standards"
-                ? "bg-white dark:bg-[#20293a] text-slate-900 dark:text-slate-100 shadow-xs"
+                ? "bg-white text-foreground shadow-xs"
                 : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
             }`}
           >
@@ -322,7 +322,7 @@ function StorageConditionsPage() {
             onClick={() => setActiveTab("thresholds")}
             className={`flex items-center gap-1.5 px-3 py-1 rounded font-medium transition-colors ${
               activeTab === "thresholds"
-                ? "bg-white dark:bg-[#20293a] text-amber-600 dark:text-amber-400 shadow-xs"
+                ? "bg-white text-amber-600 dark:text-amber-400 shadow-xs"
                 : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
             }`}
           >
@@ -354,9 +354,9 @@ function StorageConditionsPage() {
       ) : (
         <div className="space-y-4">
           {/* Warehouse Selector */}
-          <div className="flex items-center justify-between bg-white dark:bg-[#121824] p-3 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs">
+          <div className="flex items-center justify-between bg-card p-3 rounded-lg border border-border shadow-xs">
             <div className="flex items-center gap-3">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <label className="text-xs font-semibold text-muted-foreground">
                 {t(
                   "lookups.pages.storageConditions.filterFacility",
                   "Facility:",
@@ -365,7 +365,7 @@ function StorageConditionsPage() {
               <select
                 value={selectedWarehouseId}
                 onChange={(e) => handleWarehouseChange(e.target.value)}
-                className="flex h-8 rounded-md border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs min-w-56"
+                className="flex h-8 rounded-md border border-border bg-surface-subtle px-3 py-1 text-xs text-foreground shadow-xs min-w-56"
               >
                 {warehouses.map((w) => (
                   <option key={w.id} value={w.id}>
@@ -378,7 +378,7 @@ function StorageConditionsPage() {
             <Button
               size="sm"
               onClick={() => handleOpenConfig()}
-              className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-medium text-xs shadow-xs"
+              className="bg-primary hover:bg-primary-hover text-primary-foreground font-medium text-xs shadow-xs"
             >
               {t(
                 "lookups.pages.storageConditions.btnConfigure",
@@ -390,7 +390,7 @@ function StorageConditionsPage() {
           {/* Environmental Threshold Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {facilityConditions.length === 0 ? (
-              <div className="col-span-full py-12 text-center text-xs text-slate-400 bg-white dark:bg-[#121824] rounded-xl border border-slate-200 dark:border-slate-800">
+              <div className="col-span-full py-12 text-center text-xs text-muted-foreground bg-card rounded-xl border border-border">
                 {t(
                   "lookups.pages.storageConditions.emptyThresholds",
                   'No storage condition limits configured for this facility. Click "Configure Condition Limit" to set thresholds.',
@@ -400,14 +400,14 @@ function StorageConditionsPage() {
               facilityConditions.map((fc) => (
                 <div
                   key={fc.storageConditionId}
-                  className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121824] shadow-xs space-y-3"
+                  className="p-4 rounded-xl border border-border bg-card shadow-xs space-y-3"
                 >
                   <div className="flex items-start justify-between">
                     <div>
                       <span className="font-mono text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase">
                         {fc.storageConditionCode}
                       </span>
-                      <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      <h4 className="text-sm font-bold text-foreground">
                         {fc.storageConditionName}
                       </h4>
                     </div>
@@ -425,15 +425,15 @@ function StorageConditionsPage() {
                   </div>
 
                   <div className="space-y-2 pt-1 font-mono text-xs">
-                    <div className="flex items-center justify-between p-2 rounded bg-slate-50 dark:bg-[#161d2c] border border-slate-100 dark:border-slate-800">
-                      <span className="flex items-center gap-1.5 text-slate-500">
+                    <div className="flex items-center justify-between p-2 rounded bg-surface-subtle border border-slate-100 dark:border-slate-800">
+                      <span className="flex items-center gap-1.5 text-muted-foreground">
                         <Thermometer className="h-3.5 w-3.5 text-rose-500" />
                         {t(
                           "lookups.pages.storageConditions.lblTemperature",
                           "Temperature:",
                         )}
                       </span>
-                      <span className="font-semibold text-slate-900 dark:text-slate-100">
+                      <span className="font-semibold text-foreground">
                         {fc.minTemperature != null && fc.maxTemperature != null
                           ? `${fc.minTemperature}°C to ${fc.maxTemperature}°C`
                           : fc.minTemperature != null
@@ -447,15 +447,15 @@ function StorageConditionsPage() {
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between p-2 rounded bg-slate-50 dark:bg-[#161d2c] border border-slate-100 dark:border-slate-800">
-                      <span className="flex items-center gap-1.5 text-slate-500">
+                    <div className="flex items-center justify-between p-2 rounded bg-surface-subtle border border-slate-100 dark:border-slate-800">
+                      <span className="flex items-center gap-1.5 text-muted-foreground">
                         <Droplets className="h-3.5 w-3.5 text-sky-500" />
                         {t(
                           "lookups.pages.storageConditions.lblHumidity",
                           "Relative Humidity:",
                         )}
                       </span>
-                      <span className="font-semibold text-slate-900 dark:text-slate-100">
+                      <span className="font-semibold text-foreground">
                         {fc.minHumidity != null && fc.maxHumidity != null
                           ? `${fc.minHumidity}% to ${fc.maxHumidity}%`
                           : fc.minHumidity != null
@@ -471,7 +471,7 @@ function StorageConditionsPage() {
                   </div>
 
                   {fc.notes && (
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 italic">
+                    <p className="text-[11px] text-muted-foreground italic">
                       "{fc.notes}"
                     </p>
                   )}
@@ -509,7 +509,7 @@ function StorageConditionsPage() {
 
         <div className="space-y-3.5">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t(
                 "lookups.pages.storageConditions.conditionCode",
                 "Condition Code",
@@ -529,7 +529,7 @@ function StorageConditionsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t("lookups.pages.storageConditions.displayName", "Display Name")}{" "}
               <span className="text-rose-500">*</span>
             </label>
@@ -546,7 +546,7 @@ function StorageConditionsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t("common.description", "Description")}
             </label>
             <Input
@@ -568,11 +568,11 @@ function StorageConditionsPage() {
               onChange={(e) =>
                 setFormData({ ...formData, isActive: e.target.checked })
               }
-              className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
+              className="rounded border-slate-300 text-amber-500 focus:ring-ring"
             />
             <label
               htmlFor="sc-active"
-              className="text-xs text-slate-700 dark:text-slate-300"
+              className="text-xs text-muted-foreground"
             >
               {t(
                 "lookups.pages.storageConditions.activeStandard",
@@ -610,7 +610,7 @@ function StorageConditionsPage() {
 
         <div className="space-y-3.5">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t(
                 "lookups.pages.storageConditions.envProfile",
                 "Environmental Profile",
@@ -625,7 +625,7 @@ function StorageConditionsPage() {
                   storageConditionId: Number(e.target.value),
                 })
               }
-              className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+              className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
             >
               {data.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -637,7 +637,7 @@ function StorageConditionsPage() {
 
           <div className="grid grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
                 {t(
                   "lookups.pages.storageConditions.minTemp",
                   "Min Temperature (°C)",
@@ -658,7 +658,7 @@ function StorageConditionsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
                 {t(
                   "lookups.pages.storageConditions.maxTemp",
                   "Max Temperature (°C)",
@@ -682,7 +682,7 @@ function StorageConditionsPage() {
 
           <div className="grid grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
                 {t(
                   "lookups.pages.storageConditions.minHumidity",
                   "Min Humidity (%)",
@@ -702,7 +702,7 @@ function StorageConditionsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
                 {t(
                   "lookups.pages.storageConditions.maxHumidity",
                   "Max Humidity (%)",
@@ -724,7 +724,7 @@ function StorageConditionsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t(
                 "lookups.pages.storageConditions.handlingNotes",
                 "Operational Handling Notes",

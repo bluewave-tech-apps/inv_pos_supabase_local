@@ -76,11 +76,11 @@ export function InventoryItemsTable({
         header: 'Product Variant & SKU',
         cell: ({ row }) => (
           <div className="flex flex-col">
-            <span className="font-medium text-white text-xs flex items-center gap-1.5">
-              <Package className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+            <span className="font-medium text-foreground text-xs flex items-center gap-1.5">
+              <Package className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
               {row.original.variantName}
             </span>
-            <span className="text-[11px] text-slate-400 font-mono">
+            <span className="text-[11px] text-muted-foreground font-mono">
               SKU: {row.original.sku} &bull; {row.original.productName}
             </span>
           </div>
@@ -132,7 +132,7 @@ export function InventoryItemsTable({
         header: 'Warehouses',
         cell: ({ row }) => (
           <div className="flex flex-col text-xs">
-            <span className="inline-flex items-center gap-1 font-mono text-slate-200">
+            <span className="inline-flex items-center gap-1 font-mono text-foreground">
               <Warehouse className="h-3 w-3 text-emerald-400" />
               {row.original.warehouseAssignmentCount} Assigned
             </span>
@@ -141,7 +141,7 @@ export function InventoryItemsTable({
                 Default: {row.original.defaultWarehouseName}
               </span>
             ) : (
-              <span className="text-[10px] text-slate-500">No default set</span>
+              <span className="text-[10px] text-muted-foreground">No default set</span>
             )}
           </div>
         ),
@@ -168,7 +168,7 @@ export function InventoryItemsTable({
             <Link
               to="/inventory/$itemId"
               params={{ itemId: row.original.id }}
-              className="rounded border border-[#222d42] bg-[#161d2c] px-2.5 py-1 text-xs text-slate-200 hover:bg-[#1e2638]"
+              className="rounded border border-border bg-secondary px-2.5 py-1 text-xs text-foreground hover:bg-secondary/80"
             >
               Manage
             </Link>
@@ -198,7 +198,7 @@ export function InventoryItemsTable({
 
   return (
     <div className="space-y-3">
-      <div className="rounded-md border border-[#222d42] bg-[#0f1420] overflow-hidden">
+      <div className="rounded-md border border-border bg-card overflow-hidden">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -216,19 +216,19 @@ export function InventoryItemsTable({
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={columns.length} className="text-center py-10 text-xs text-slate-400">
+                <TableCell colSpan={columns.length} className="text-center py-10 text-xs text-muted-foreground">
                   Loading inventory items master catalog...
                 </TableCell>
               </TableRow>
             ) : table.getRowModel().rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={columns.length} className="text-center py-10 text-xs text-slate-500">
+                <TableCell colSpan={columns.length} className="text-center py-10 text-xs text-muted-foreground">
                   No inventory items found matching current filters. Click &ldquo;New Inventory Item&rdquo; to onboard a stockable product variant.
                 </TableCell>
               </TableRow>
             ) : (
               table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id} className="hover:bg-[#161d2c]/60">
+                <TableRow key={row.id} className="hover:bg-secondary/80">
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -242,12 +242,12 @@ export function InventoryItemsTable({
       </div>
 
       {/* Pagination Bar */}
-      <div className="flex items-center justify-between text-xs text-slate-400 px-1">
+      <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
         <div>
-          Showing <span className="font-mono text-white">{items.length}</span> of{' '}
-          <span className="font-mono text-white">{total}</span> tracked inventory items (Page{' '}
-          <span className="font-mono text-white">{page}</span> of{' '}
-          <span className="font-mono text-white">{totalPages}</span>)
+          Showing <span className="font-mono text-foreground">{items.length}</span> of{' '}
+          <span className="font-mono text-foreground">{total}</span> tracked inventory items (Page{' '}
+          <span className="font-mono text-foreground">{page}</span> of{' '}
+          <span className="font-mono text-foreground">{totalPages}</span>)
         </div>
         <div className="flex items-center gap-1.5">
           <Button
@@ -255,7 +255,7 @@ export function InventoryItemsTable({
             size="sm"
             disabled={page <= 1}
             onClick={() => onPageChange(page - 1)}
-            className="h-7 px-2 text-xs border-[#222d42] bg-[#161d2c]"
+            className="h-7 px-2 text-xs border-border bg-secondary"
           >
             <ChevronLeft className="h-3.5 w-3.5 mr-1" /> Prev
           </Button>
@@ -264,7 +264,7 @@ export function InventoryItemsTable({
             size="sm"
             disabled={page >= totalPages}
             onClick={() => onPageChange(page + 1)}
-            className="h-7 px-2 text-xs border-[#222d42] bg-[#161d2c]"
+            className="h-7 px-2 text-xs border-border bg-secondary"
           >
             Next <ChevronRight className="h-3.5 w-3.5 ml-1" />
           </Button>

@@ -262,7 +262,7 @@ export const StoreFormDialog: React.FC<StoreFormDialogProps> = ({
                 <input
                   type="checkbox"
                   {...register('allowReturns')}
-                  className="rounded border-zinc-300 text-amber-600 focus:ring-amber-500"
+                  className="rounded border-zinc-300 text-amber-600 focus:ring-ring"
                 />
                 <span>Allow Customer Returns Receipt</span>
               </label>

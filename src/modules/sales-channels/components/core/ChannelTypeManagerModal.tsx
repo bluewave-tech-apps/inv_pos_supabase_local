@@ -59,7 +59,7 @@ export function ChannelTypeManagerModal({
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="rounded-md border border-slate-200 dark:border-[#1e2638] divide-y divide-slate-200 dark:divide-[#1e2638] max-h-60 overflow-y-auto">
+          <div className="rounded-md border border-border divide-y divide-slate-200 dark:divide-border max-h-60 overflow-y-auto">
             {channelTypes.map((ct) => (
               <div
                 key={ct.id}
@@ -94,7 +94,7 @@ export function ChannelTypeManagerModal({
           </div>
 
           <PermissionGate permission="sales_channels.settings.update">
-            <div className="rounded-lg border border-slate-200 dark:border-[#1e2638] p-4 space-y-3">
+            <div className="rounded-lg border border-border p-4 space-y-3">
               <div className="text-sm font-medium">Register Custom Channel Type</div>
               {error && (
                 <div className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
@@ -149,7 +149,7 @@ export function ChannelTypeManagerModal({
                     onChange={(e) =>
                       setPromotionChannelMap(e.target.value as PromotionChannelMap)
                     }
-                    className="h-8 w-full rounded-md border border-slate-300 dark:border-[#222d42] bg-white dark:bg-[#0b0e14] px-2 text-xs"
+                    className="h-8 w-full rounded-md border border-border bg-card px-2 text-xs"
                   >
                     <option value="ALL">ALL</option>
                     <option value="POS">POS</option>

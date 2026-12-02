@@ -79,7 +79,7 @@ export function ChannelInventoryWorkspace({ channelId }: ChannelInventoryWorkspa
 
   if (workspaceQuery.isLoading) {
     return (
-      <div className="rounded-xl border border-slate-200 dark:border-[#1e2638] p-8 text-center text-xs text-muted-foreground">
+      <div className="rounded-xl border border-border p-8 text-center text-xs text-muted-foreground">
         Loading channel inventory policy and warehouse allocations...
       </div>
     )

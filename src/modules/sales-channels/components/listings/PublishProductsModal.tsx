@@ -119,7 +119,7 @@ export function PublishProductsModal({
               setCategoryId(e.target.value)
               setPage(1)
             }}
-            className="h-8 rounded-md border border-slate-300 dark:border-[#222d42] bg-white dark:bg-[#0b0e14] px-2 text-xs"
+            className="h-8 rounded-md border border-border bg-card px-2 text-xs"
           >
             <option value="">All Categories</option>
             {categories.map((c) => (
@@ -134,7 +134,7 @@ export function PublishProductsModal({
               setBrandId(e.target.value)
               setPage(1)
             }}
-            className="h-8 rounded-md border border-slate-300 dark:border-[#222d42] bg-white dark:bg-[#0b0e14] px-2 text-xs"
+            className="h-8 rounded-md border border-border bg-card px-2 text-xs"
           >
             <option value="">All Brands</option>
             {brands.map((b) => (
@@ -145,7 +145,7 @@ export function PublishProductsModal({
           </select>
         </div>
 
-        <div className="flex-1 overflow-y-auto border border-slate-200 dark:border-[#1e2638] rounded-md divide-y divide-slate-200 dark:divide-[#1e2638]">
+        <div className="flex-1 overflow-y-auto border border-border rounded-md divide-y divide-slate-200 dark:divide-border">
           {catalogQuery.isLoading ? (
             <div className="p-6 text-center text-xs text-muted-foreground">
               Loading ACTIVE central catalog...
@@ -184,7 +184,7 @@ export function PublishProductsModal({
                   </label>
 
                   {product.variants.length > 0 && (
-                    <div className="pl-6 space-y-1 border-l border-slate-200 dark:border-[#222d42]">
+                    <div className="pl-6 space-y-1 border-l border-border">
                       {product.variants.map((v) => {
                         const vKey = `${product.productId}:${v.variantId}`
                         return (

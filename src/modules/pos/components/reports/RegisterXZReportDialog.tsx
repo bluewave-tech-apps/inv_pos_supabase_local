@@ -172,7 +172,7 @@ const XZReportSlip: React.FC<{
           {isAr ? 'تحصيل طرق الدفع' : 'Payment Tender Breakdown'}
         </div>
         {data.tenders.length === 0 ? (
-          <div className="text-slate-500 text-[11px]">
+          <div className="text-muted-foreground text-[11px]">
             {isAr ? 'لا توجد مدفوعات مسجلة' : 'No tender transactions recorded.'}
           </div>
         ) : (
@@ -281,7 +281,7 @@ const XZReportSlip: React.FC<{
             <div className="border-b border-slate-400" />
           </div>
         </div>
-        <div className="text-center font-mono-numbers text-[9.5px] text-slate-500 pt-1">
+        <div className="text-center font-mono-numbers text-[9.5px] text-muted-foreground pt-1">
           {isAr ? 'طُبع في' : 'Generated'}: {formatPosDateTime(data.generatedAt, locale)}
         </div>
       </footer>
@@ -377,7 +377,7 @@ export const RegisterXZReportDialog: React.FC<RegisterXZReportDialogProps> = ({
             </Button>
           </div>
 
-          <div className="rounded-lg bg-slate-100 dark:bg-slate-900/50 p-4 overflow-x-auto">
+          <div className="rounded-lg bg-muted p-4 overflow-x-auto">
             {isLoading && (
               <div className="py-10 text-center text-sm text-muted-foreground">
                 Loading register report...

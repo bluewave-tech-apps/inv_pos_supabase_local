@@ -41,7 +41,7 @@ export const TransferDetailView: React.FC<TransferDetailViewProps> = ({
   });
 
   if (isLoading) {
-    return <div className="p-6 text-sm text-slate-500">Loading transfer details...</div>;
+    return <div className="p-6 text-sm text-muted-foreground">Loading transfer details...</div>;
   }
 
   const trf = transfer as any;
@@ -72,7 +72,7 @@ export const TransferDetailView: React.FC<TransferDetailViewProps> = ({
               <Badge variant="outline">{trf.status}</Badge>
               <Badge className="bg-slate-100 text-slate-800">{trf.priority}</Badge>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted-foreground">
               {trf.sourceWarehouse?.name} → WH-TRANSIT-VIRTUAL → {trf.destinationWarehouse?.name}
             </p>
           </div>

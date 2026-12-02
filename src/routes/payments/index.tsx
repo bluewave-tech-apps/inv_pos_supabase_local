@@ -44,7 +44,7 @@ function PaymentsDashboardPage() {
           <CreditCard className="h-6 w-6 text-emerald-600" />
           <div>
             <h1 className="text-2xl font-bold text-slate-900">Centralized Payments</h1>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-muted-foreground">
               Customer receipts, supplier disbursements, multi-invoice allocations & refunds
             </p>
           </div>
@@ -67,7 +67,7 @@ function PaymentsDashboardPage() {
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-muted-foreground">
             <tr>
               <th className="px-4 py-3">Payment #</th>
               <th className="px-4 py-3">Type</th>
@@ -81,13 +81,13 @@ function PaymentsDashboardPage() {
           <tbody className="divide-y divide-slate-100">
             {loading ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
+                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
                   Loading payments...
                 </td>
               </tr>
             ) : payments.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
+                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
                   No payment transactions recorded yet.
                 </td>
               </tr>
@@ -107,7 +107,7 @@ function PaymentsDashboardPage() {
                   <td className="px-4 py-3 text-right font-semibold text-slate-900">
                     ${Number(p.amount).toFixed(2)}
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-500">
+                  <td className="px-4 py-3 text-xs text-muted-foreground">
                     {p.allocations?.length || 0} document(s)
                   </td>
                   <td className="px-4 py-3">

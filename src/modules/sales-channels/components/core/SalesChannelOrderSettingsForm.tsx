@@ -77,7 +77,7 @@ export function SalesChannelOrderSettingsForm({
                 onChange={(e) =>
                   form.setValue('reservationPolicy', e.target.value as never)
                 }
-                className="h-9 w-full rounded-md border border-slate-300 dark:border-[#222d42] bg-white dark:bg-[#0b0e14] px-3 text-sm"
+                className="h-9 w-full rounded-md border border-border bg-card px-3 text-sm"
               >
                 <option value="RESERVE_ON_CHECKOUT">RESERVE_ON_CHECKOUT</option>
                 <option value="RESERVE_ON_CONFIRMATION">RESERVE_ON_CONFIRMATION</option>
@@ -95,7 +95,7 @@ export function SalesChannelOrderSettingsForm({
                 onChange={(e) =>
                   form.setValue('shipmentTriggerStage', e.target.value as never)
                 }
-                className="h-9 w-full rounded-md border border-slate-300 dark:border-[#222d42] bg-white dark:bg-[#0b0e14] px-3 text-sm"
+                className="h-9 w-full rounded-md border border-border bg-card px-3 text-sm"
               >
                 <option value="MANUAL">MANUAL</option>
                 <option value="ON_ORDER_CONFIRMATION">ON_ORDER_CONFIRMATION</option>
@@ -142,7 +142,7 @@ export function SalesChannelOrderSettingsForm({
           ].map((item) => (
             <div
               key={item.key}
-              className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-[#1e2638] p-3"
+              className="flex items-center justify-between rounded-lg border border-border p-3"
             >
               <div>
                 <div className="text-sm font-medium">{item.title}</div>

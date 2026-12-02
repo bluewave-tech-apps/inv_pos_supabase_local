@@ -23,9 +23,9 @@ export function GoogleMapCircle({ circle, onChange }: GoogleMapCircleProps) {
       map,
       center: circle.center,
       radius: circle.radiusMeters,
-      fillColor: circle.fillColor ?? '#f59e0b',
-      fillOpacity: circle.fillOpacity ?? 0.18,
-      strokeColor: circle.strokeColor ?? '#d97706',
+      fillColor: circle.fillColor ?? '#0071e3',
+      fillOpacity: circle.fillOpacity ?? 0.16,
+      strokeColor: circle.strokeColor ?? '#0066cc',
       strokeWeight: circle.strokeWeight ?? 2,
       editable: Boolean(circle.editable),
       draggable: Boolean(circle.draggable),
@@ -63,9 +63,9 @@ export function GoogleMapCircle({ circle, onChange }: GoogleMapCircleProps) {
     instance.setOptions({
       center: circle.center,
       radius: circle.radiusMeters,
-      fillColor: circle.fillColor ?? '#f59e0b',
-      fillOpacity: circle.fillOpacity ?? 0.18,
-      strokeColor: circle.strokeColor ?? '#d97706',
+      fillColor: circle.fillColor ?? '#0071e3',
+      fillOpacity: circle.fillOpacity ?? 0.16,
+      strokeColor: circle.strokeColor ?? '#0066cc',
       strokeWeight: circle.strokeWeight ?? 2,
     });
   }, [

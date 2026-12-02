@@ -147,7 +147,7 @@ function SalesChannelDetailRoute() {
           )}
         </div>
 
-        <div className="flex flex-wrap gap-1.5 border-b border-slate-200 dark:border-[#1e2638] pb-2">
+        <div className="flex flex-wrap gap-1.5 border-b border-border pb-2">
           {HUB_TABS.map((tab) => (
             <Button
               key={tab.key}

@@ -121,7 +121,7 @@ export function TransferDispatchCombobox({
               'w-full justify-between font-normal text-left h-9 px-3 text-xs bg-background border transition-colors',
               error
                 ? 'border-destructive ring-1 ring-destructive focus:ring-destructive'
-                : 'border-input hover:border-slate-400 dark:hover:border-slate-600',
+                : 'border-input hover:border-slate-400 dark:hover:border-border-strong',
               !selectedDispatch && 'text-muted-foreground',
               triggerClassName
             )}
@@ -159,7 +159,7 @@ export function TransferDispatchCombobox({
         </PopoverTrigger>
 
         <PopoverContent
-          className="w-[460px] max-w-[95vw] p-0 shadow-xl border border-slate-200 dark:border-slate-800 bg-popover rounded-lg overflow-hidden"
+          className="w-[460px] max-w-[95vw] p-0 shadow-xl border border-border bg-popover rounded-lg overflow-hidden"
           align="start"
         >
           <div className="flex items-center px-3 py-2 border-b border-border bg-muted/20">

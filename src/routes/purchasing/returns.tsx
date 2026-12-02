@@ -55,7 +55,7 @@ function PurchaseReturnsPage() {
           <Undo2 className="h-6 w-6 text-amber-600" />
           <div>
             <h1 className="text-2xl font-bold text-slate-900">Vendor Purchase Returns</h1>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-muted-foreground">
               Returns linked to Goods Receipts with historical cost valuation & supplier credit notes
             </p>
           </div>
@@ -70,7 +70,7 @@ function PurchaseReturnsPage() {
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-muted-foreground">
             <tr>
               <th className="px-4 py-3">Return #</th>
               <th className="px-4 py-3">Receipt #</th>
@@ -84,13 +84,13 @@ function PurchaseReturnsPage() {
           <tbody className="divide-y divide-slate-100">
             {loading ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
+                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
                   Loading purchase returns...
                 </td>
               </tr>
             ) : returns.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
+                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
                   No purchase returns found.
                 </td>
               </tr>

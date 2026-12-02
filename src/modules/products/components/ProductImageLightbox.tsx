@@ -143,7 +143,7 @@ export function ProductImageLightbox({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-black/95 text-white select-none"
+      className="fixed inset-0 z-50 flex flex-col bg-black/95 text-foreground select-none"
       role="dialog"
       aria-modal="true"
       aria-label={productName || t('products.media.galleryTitle', 'Product Photos')}
@@ -151,7 +151,7 @@ export function ProductImageLightbox({
       {/* Top Bar */}
       <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-white/10">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="text-xs font-mono px-2.5 py-1 rounded-full bg-white/10 text-white/90 shrink-0">
+          <span className="text-xs font-mono px-2.5 py-1 rounded-full bg-white/10 text-foreground/90 shrink-0">
             {activeIndex + 1} / {slides.length}
           </span>
           {currentSlide.isPrimary && (
@@ -161,7 +161,7 @@ export function ProductImageLightbox({
             </span>
           )}
           {productName && (
-            <span className="text-sm font-medium text-white/90 truncate">
+            <span className="text-sm font-medium text-foreground/90 truncate">
               {productName}
             </span>
           )}
@@ -172,7 +172,7 @@ export function ProductImageLightbox({
           variant="ghost"
           size="sm"
           onClick={() => onOpenChange(false)}
-          className="h-9 w-9 p-0 text-white hover:bg-white/15 hover:text-white shrink-0"
+          className="h-9 w-9 p-0 text-foreground hover:bg-white/15 hover:text-white shrink-0"
           aria-label={t('products.media.closeLightbox', 'Close viewer')}
         >
           <X className="h-5 w-5" />
@@ -212,7 +212,7 @@ export function ProductImageLightbox({
               variant="ghost"
               size="sm"
               onClick={isRtl ? goNext : goPrev}
-              className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 h-10 w-10 p-0 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/15"
+              className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 h-10 w-10 p-0 rounded-full bg-black/60 hover:bg-black/80 text-foreground border border-white/15"
               aria-label={t('products.media.prevSlide', 'Previous image')}
             >
               <ChevronLeft className="h-5 w-5" />
@@ -222,7 +222,7 @@ export function ProductImageLightbox({
               variant="ghost"
               size="sm"
               onClick={isRtl ? goPrev : goNext}
-              className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 h-10 w-10 p-0 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/15"
+              className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 h-10 w-10 p-0 rounded-full bg-black/60 hover:bg-black/80 text-foreground border border-white/15"
               aria-label={t('products.media.nextSlide', 'Next image')}
             >
               <ChevronRight className="h-5 w-5" />

@@ -323,7 +323,7 @@ function GoogleLocationMapInner({
     <div
       ref={containerRef}
       className={cn(
-        'flex flex-col gap-2 rounded-xl border border-border bg-card p-2.5 shadow-sm',
+        'flex flex-col gap-2 rounded-[18px] border border-border bg-card p-3',
         isFullscreen && 'h-screen w-screen rounded-none bg-background p-4',
         className,
       )}
@@ -444,17 +444,17 @@ function GoogleLocationMapInner({
               {renderMarkerInfo ? (
                 renderMarkerInfo(activeMarker)
               ) : (
-                <div className="max-w-[220px] space-y-1 p-0.5 text-slate-900">
+                <div className="max-w-[220px] space-y-1 p-0.5 text-[#1d1d1f]">
                   {activeMarker.title && (
                     <div className="text-xs font-semibold">{activeMarker.title}</div>
                   )}
                   {activeMarker.badge && (
-                    <span className="inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
+                    <span className="inline-block rounded-full bg-[#0066cc]/10 px-2 py-0.5 text-[10px] font-semibold text-[#0066cc]">
                       {activeMarker.badge}
                     </span>
                   )}
                   {activeMarker.description && (
-                    <div className="text-[11px] text-slate-600">
+                    <div className="text-[11px] text-[#6e6e73]">
                       {activeMarker.description}
                     </div>
                   )}
@@ -474,8 +474,8 @@ function GoogleLocationMapInner({
         </Map>
 
         {isReverseGeocoding && (
-          <div className="pointer-events-none absolute bottom-2 start-2 inline-flex items-center gap-1.5 rounded-md border border-border bg-background/90 px-2.5 py-1 text-[11px] font-medium text-foreground shadow">
-            <Loader2 className="h-3 w-3 animate-spin text-amber-500" />
+          <div className="pointer-events-none absolute bottom-2 start-2 inline-flex items-center gap-1.5 rounded-full border border-border bg-popover/90 backdrop-blur-md px-3 py-1 text-[11px] font-medium text-popover-foreground">
+            <Loader2 className="h-3 w-3 animate-spin text-primary-text" />
             <span>{t('maps.resolvingAddress')}</span>
           </div>
         )}
@@ -484,7 +484,7 @@ function GoogleLocationMapInner({
       {/* Status footer */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-[11px] text-muted-foreground">
         <div className="flex min-w-0 items-center gap-1.5">
-          <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+          <MapPin className="h-3.5 w-3.5 shrink-0 text-primary-text" />
           <span className="truncate">
             {resolvedSummary
               ? resolvedSummary

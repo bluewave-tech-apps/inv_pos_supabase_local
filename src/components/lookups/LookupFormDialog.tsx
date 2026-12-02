@@ -53,11 +53,11 @@ export function LookupFormDialog({
       <DialogContent className={`${maxWidthMap[maxWidth]} max-h-[90vh] overflow-y-auto`}>
         <form onSubmit={handleSubmit} className="space-y-4">
           <DialogHeader>
-            <DialogTitle className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
+            <DialogTitle className="apple-display text-base sm:text-lg font-semibold text-popover-foreground">
               {title}
             </DialogTitle>
             {description && (
-              <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+              <DialogDescription className="text-xs text-muted-foreground">
                 {description}
               </DialogDescription>
             )}
@@ -67,7 +67,7 @@ export function LookupFormDialog({
             {children}
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <DialogFooter className="gap-2 sm:gap-2 pt-3 border-t border-border">
             <Button
               type="button"
               variant="outline"
@@ -82,7 +82,7 @@ export function LookupFormDialog({
               type="submit"
               size="sm"
               disabled={isSubmitting}
-              className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-medium text-xs gap-1.5 shadow-sm"
+              className="text-xs gap-1.5"
             >
               {isSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               <span>{submitLabel}</span>

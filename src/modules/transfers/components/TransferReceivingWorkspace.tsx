@@ -125,7 +125,7 @@ export const TransferReceivingWorkspace: React.FC<TransferReceivingWorkspaceProp
 
   if (isLoading) {
     return (
-      <div className="p-6 text-sm text-slate-500">Loading destination receiving workspace...</div>
+      <div className="p-6 text-sm text-muted-foreground">Loading destination receiving workspace...</div>
     );
   }
 
@@ -153,7 +153,7 @@ export const TransferReceivingWorkspace: React.FC<TransferReceivingWorkspaceProp
               </h2>
               <Badge variant="outline">{trf.status}</Badge>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted-foreground">
               Virtual Transit Warehouse (WH-TRANSIT-VIRTUAL) → {trf.destinationWarehouse?.name}
             </p>
           </div>
@@ -227,7 +227,7 @@ export const TransferReceivingWorkspace: React.FC<TransferReceivingWorkspaceProp
                       <div className="font-mono font-semibold text-slate-900">
                         {item.inventoryItem?.inventoryCode ?? `ITEM-${item.inventoryItemId}`}
                       </div>
-                      <div className="text-xs text-slate-500">
+                      <div className="text-xs text-muted-foreground">
                         {item.inventoryItem?.productVariant?.product?.name ?? ''}
                       </div>
                     </td>
@@ -239,7 +239,7 @@ export const TransferReceivingWorkspace: React.FC<TransferReceivingWorkspaceProp
                     </td>
                     <td className="px-4 py-3">
                       <div className="relative">
-                        <Barcode className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                        <Barcode className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                         <Input
                           placeholder="Scan barcode"
                           className="pl-8 font-mono text-xs w-36"
@@ -305,7 +305,7 @@ export const TransferReceivingWorkspace: React.FC<TransferReceivingWorkspaceProp
                             : 'Attach Evidence *'}
                         </Button>
                       ) : (
-                        <span className="text-xs text-slate-400">No Damage</span>
+                        <span className="text-xs text-muted-foreground">No Damage</span>
                       )}
                     </td>
                   </tr>
@@ -351,11 +351,11 @@ export const TransferReceivingWorkspace: React.FC<TransferReceivingWorkspaceProp
                 <div className="flex items-center gap-3">
                   <span className="font-mono font-bold text-slate-900">{rcv.receiptNumber}</span>
                   <Badge variant="outline">{rcv.status}</Badge>
-                  <span className="text-slate-500">
+                  <span className="text-muted-foreground">
                     Dispatch: {rcv.dispatch?.dispatchNumber ?? `#${rcv.dispatchId}`}
                   </span>
                 </div>
-                <span className="text-slate-500">
+                <span className="text-muted-foreground">
                   Received: {new Date(rcv.receivedAt).toLocaleString()}
                 </span>
               </div>

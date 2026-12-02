@@ -239,19 +239,19 @@ export function PosReturnDetailsPanel({
         <CardContent className="space-y-4">
           {/* Financial Summary Cards */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="rounded-lg border border-slate-200 dark:border-[#222d42] bg-slate-50/70 dark:bg-[#0b0e14]/70 p-3">
+            <div className="rounded-lg border border-border bg-surface-subtle/70 p-3">
               <p className="text-[11px] font-medium text-muted-foreground">Requested Amount</p>
               <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums">
                 {formatMoney(requestedAmount, currencySymbol)}
               </p>
             </div>
-            <div className="rounded-lg border border-slate-200 dark:border-[#222d42] bg-slate-50/70 dark:bg-[#0b0e14]/70 p-3">
+            <div className="rounded-lg border border-border bg-surface-subtle/70 p-3">
               <p className="text-[11px] font-medium text-muted-foreground">Approved Amount</p>
               <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums">
                 {formatMoney(approvedAmount, currencySymbol)}
               </p>
             </div>
-            <div className="rounded-lg border border-slate-200 dark:border-[#222d42] bg-slate-50/70 dark:bg-[#0b0e14]/70 p-3">
+            <div className="rounded-lg border border-border bg-surface-subtle/70 p-3">
               <p className="text-[11px] font-medium text-muted-foreground">Refunded Amount</p>
               <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums">
                 {formatMoney(refundedAmount, currencySymbol)}
@@ -272,7 +272,7 @@ export function PosReturnDetailsPanel({
           )}
 
           {detail.exchange && (
-            <div className="rounded-lg border border-slate-200 dark:border-[#222d42] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-3 text-xs flex flex-wrap items-center justify-between gap-2">
+            <div className="rounded-lg border border-border bg-surface-subtle/50 p-3 text-xs flex flex-wrap items-center justify-between gap-2">
               <span>
                 Exchange Replacement Invoice:{' '}
                 <strong className="font-mono">{detail.exchange.replacementInvoiceNumber}</strong>
@@ -384,7 +384,7 @@ export function PosReturnDetailsPanel({
               {refund.approvals.map((ap) => (
                 <div
                   key={ap.id}
-                  className="rounded-md border border-slate-200 dark:border-[#222d42] p-2.5 text-xs space-y-1"
+                  className="rounded-md border border-border p-2.5 text-xs space-y-1"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium">Level {ap.approvalLevel}</span>
@@ -436,7 +436,7 @@ export function PosReturnDetailsPanel({
                 ? refund.payments.map((pay) => (
                     <div
                       key={pay.id}
-                      className="rounded-md border border-slate-200 dark:border-[#222d42] p-2.5 text-xs space-y-1"
+                      className="rounded-md border border-border p-2.5 text-xs space-y-1"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-medium">{pay.paymentMethod}</span>
@@ -462,7 +462,7 @@ export function PosReturnDetailsPanel({
                 : detail.refundTransactions.map((tx) => (
                     <div
                       key={tx.id}
-                      className="rounded-md border border-slate-200 dark:border-[#222d42] p-2.5 text-xs flex items-center justify-between gap-2"
+                      className="rounded-md border border-border p-2.5 text-xs flex items-center justify-between gap-2"
                     >
                       <span className="font-medium">{tx.paymentMethod ?? 'REFUND'}</span>
                       <span className="font-mono font-semibold tabular-nums">
@@ -485,7 +485,7 @@ export function PosReturnDetailsPanel({
             {refund.statusHistory.map((hist) => (
               <div
                 key={hist.id}
-                className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200/70 dark:border-[#222d42]/70 pb-2 last:border-b-0 last:pb-0 text-xs"
+                className="flex flex-wrap items-start justify-between gap-2 border-b border-border/70 pb-2 last:border-b-0 last:pb-0 text-xs"
               >
                 <div className="space-y-0.5">
                   <div className="flex flex-wrap items-center gap-1.5 font-medium">

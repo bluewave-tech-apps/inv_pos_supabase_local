@@ -133,7 +133,7 @@ export const TransferInvestigationWorkspace: React.FC<TransferInvestigationWorks
               <h1 className="text-xl font-bold text-slate-900">
                 Transit Shortage & Discrepancy Investigations
               </h1>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-foreground">
                 Missing in-transit quantities remain locked in WH-TRANSIT-VIRTUAL until formal
                 investigation & controller resolution.
               </p>
@@ -157,7 +157,7 @@ export const TransferInvestigationWorkspace: React.FC<TransferInvestigationWorks
             <tbody className="divide-y divide-slate-100">
               {exceptions.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-xs text-slate-500">
+                  <td colSpan={7} className="px-4 py-8 text-center text-xs text-muted-foreground">
                     No open or historical transfer discrepancy cases found.
                   </td>
                 </tr>
@@ -203,7 +203,7 @@ export const TransferInvestigationWorkspace: React.FC<TransferInvestigationWorks
   }
 
   if (detailQuery.isLoading) {
-    return <div className="p-6 text-sm text-slate-500">Loading investigation case...</div>;
+    return <div className="p-6 text-sm text-muted-foreground">Loading investigation case...</div>;
   }
 
   const exc = detailQuery.data as any;
@@ -226,7 +226,7 @@ export const TransferInvestigationWorkspace: React.FC<TransferInvestigationWorks
               <Badge className="bg-amber-100 text-amber-900">{exc.category}</Badge>
               <Badge variant="outline">{exc.status}</Badge>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted-foreground">
               Transfer: {exc.transfer?.transferNumber} • Discrepancy:{' '}
               <strong className="font-mono text-rose-700">
                 {Number(exc.quantityDiscrepancy).toFixed(4)}

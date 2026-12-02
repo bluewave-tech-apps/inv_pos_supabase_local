@@ -91,7 +91,7 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
   )
 
   if (isLoading) {
-    return <div className="py-10 text-center text-sm text-slate-500">{t('common.loading', 'Loading...')}</div>
+    return <div className="py-10 text-center text-sm text-muted-foreground">{t('common.loading', 'Loading...')}</div>
   }
   if (error || !refund) {
     return (
@@ -118,7 +118,7 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
             <RefundInventoryStatusBadge status={refund.inventoryStatus} />
             <RefundTypeBadge refundType={refund.refundType} />
           </div>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-muted-foreground mt-1">
             {t('fields.invoiceNumber', 'Invoice #')}:{' '}
             <span className="font-mono">{refund.salesInvoiceNumber ?? '—'}</span> •{' '}
             {t('fields.customer', 'Customer')}: {refund.customerName ?? 'Walk-in'} •{' '}
@@ -310,7 +310,7 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
                       <TableCell>
                         <div className="font-medium text-sm">{item.productName ?? item.productId}</div>
                         {item.sku && (
-                          <div className="font-mono text-[11px] text-slate-400">{item.sku}</div>
+                          <div className="font-mono text-[11px] text-muted-foreground">{item.sku}</div>
                         )}
                       </TableCell>
                       <TableCell className="font-mono text-xs">{item.quantity}</TableCell>
@@ -343,13 +343,13 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
                       {entry.newStatus}
                     </p>
                     {entry.changeReason && (
-                      <p className="text-slate-500 dark:text-slate-400">{entry.changeReason}</p>
+                      <p className="text-muted-foreground">{entry.changeReason}</p>
                     )}
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-muted-foreground">
                       {entry.changedByName ?? entry.changedBy}
                     </p>
                   </div>
-                  <span className="font-mono text-[11px] text-slate-400 shrink-0">
+                  <span className="font-mono text-[11px] text-muted-foreground shrink-0">
                     {new Date(entry.createdAt).toLocaleString()}
                   </span>
                 </div>
@@ -382,7 +382,7 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
                         {t('labels.level', 'Level')} {ap.approvalLevel}
                       </span>
                       {ap.assignedApproverName && (
-                        <p className="text-slate-500 dark:text-slate-400">
+                        <p className="text-muted-foreground">
                           {t('approvalAssignment.assignedTo', 'Assigned to')}:{' '}
                           <span className="font-medium text-foreground">
                             {ap.assignedApproverName}
@@ -390,11 +390,11 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
                         </p>
                       )}
                       {ap.approvedByName && (
-                        <p className="text-slate-500 dark:text-slate-400">
+                        <p className="text-muted-foreground">
                           {t('approvalAssignment.decidedBy', 'Decided by')}: {ap.approvedByName}
                         </p>
                       )}
-                      {ap.comments && <p className="text-slate-500">{ap.comments}</p>}
+                      {ap.comments && <p className="text-muted-foreground">{ap.comments}</p>}
                     </div>
                     <span className="font-mono font-semibold">{ap.decision}</span>
                   </div>

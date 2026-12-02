@@ -113,21 +113,21 @@ export function ApprovalPolicyDialog({
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold gap-2 text-xs h-9">
+        <Button className="bg-primary hover:bg-primary-hover text-primary-foreground font-bold gap-2 text-xs h-9">
           <Plus className="h-3.5 w-3.5" />
           {t('security.approvalPolicies.newPolicy')}
         </Button>
       </DialogTrigger>
 
-      <DialogContent className="sm:max-w-xl bg-[#111622] border-slate-800 text-white p-6 max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-xl bg-card border-border text-foreground p-6 max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center gap-2 text-amber-400 mb-1">
             <FileCheck2 className="h-5 w-5" />
-            <DialogTitle className="text-lg font-bold text-white">
+            <DialogTitle className="text-lg font-bold text-foreground">
               {t('security.approvalPolicies.dialogTitle')}
             </DialogTitle>
           </div>
-          <DialogDescription className="text-xs text-slate-400">
+          <DialogDescription className="text-xs text-muted-foreground">
             {t('security.approvalPolicies.dialogDesc')}
           </DialogDescription>
         </DialogHeader>
@@ -143,12 +143,12 @@ export function ApprovalPolicyDialog({
           {/* Document Type & Approval Level */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">
+              <label className="text-xs font-semibold text-foreground/85">
                 {t('security.approvalPolicies.colPolicyDoc')} <span className="text-rose-400">*</span>
               </label>
               <select
                 {...register('documentType')}
-                className="w-full rounded-md border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400 font-medium"
+                className="w-full rounded-md border border-border bg-card px-3 py-2 text-xs text-foreground focus:outline-none focus:border-primary font-medium"
               >
                 {standardDocumentTypes.map((dt) => (
                   <option key={dt.value} value={dt.value}>
@@ -162,7 +162,7 @@ export function ApprovalPolicyDialog({
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">
+              <label className="text-xs font-semibold text-foreground/85">
                 {t('security.approvalPolicies.approvalLevel')} <span className="text-rose-400">*</span>
               </label>
               <Input
@@ -170,7 +170,7 @@ export function ApprovalPolicyDialog({
                 min={1}
                 max={5}
                 {...register('approvalLevel', { valueAsNumber: true })}
-                className="border-slate-800 bg-slate-900 text-white text-xs h-9"
+                className="border-border bg-card text-foreground text-xs h-9"
               />
               {errors.approvalLevel && (
                 <p className="text-[11px] text-rose-400">{errors.approvalLevel.message}</p>
@@ -180,13 +180,13 @@ export function ApprovalPolicyDialog({
 
           {/* Policy Name */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-300">
+            <label className="text-xs font-semibold text-foreground/85">
               {t('security.approvalPolicies.policyDisplayName')} <span className="text-rose-400">*</span>
             </label>
             <Input
               placeholder={t('security.approvalPolicies.policyNamePlaceholder')}
               {...register('name')}
-              className="border-slate-800 bg-slate-900 text-white text-xs h-9"
+              className="border-border bg-card text-foreground text-xs h-9"
             />
             {errors.name && (
               <p className="text-[11px] text-rose-400">{errors.name.message}</p>
@@ -194,27 +194,27 @@ export function ApprovalPolicyDialog({
           </div>
 
           {/* Monetary Thresholds */}
-          <div className="p-3 rounded-lg border border-slate-800 bg-slate-900/60 space-y-3">
+          <div className="p-3 rounded-lg border border-border bg-card/60 space-y-3">
             <span className="text-xs font-bold text-amber-400 block">{t('security.approvalPolicies.monetarySection')}</span>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-[11px] text-slate-400">{t('security.approvalPolicies.minAmount')}</label>
+                <label className="text-[11px] text-muted-foreground">{t('security.approvalPolicies.minAmount')}</label>
                 <Input
                   type="number"
                   step="0.01"
                   placeholder="0.00"
                   {...register('minAmount', { valueAsNumber: true })}
-                  className="border-slate-800 bg-slate-900 text-white text-xs h-8"
+                  className="border-border bg-card text-foreground text-xs h-8"
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-[11px] text-slate-400">{t('security.approvalPolicies.maxAmount')}</label>
+                <label className="text-[11px] text-muted-foreground">{t('security.approvalPolicies.maxAmount')}</label>
                 <Input
                   type="number"
                   step="0.01"
                   placeholder={t('security.approvalPolicies.unlimited')}
                   {...register('maxAmount', { valueAsNumber: true })}
-                  className="border-slate-800 bg-slate-900 text-white text-xs h-8"
+                  className="border-border bg-card text-foreground text-xs h-8"
                 />
               </div>
             </div>
@@ -226,10 +226,10 @@ export function ApprovalPolicyDialog({
           {/* Facility Scopes (Optional) */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">{t('security.approvalPolicies.branchOptional')}</label>
+              <label className="text-xs font-semibold text-foreground/85">{t('security.approvalPolicies.branchOptional')}</label>
               <select
                 {...register('branchId')}
-                className="w-full rounded-md border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
+                className="w-full rounded-md border border-border bg-card px-3 py-2 text-xs text-foreground focus:outline-none focus:border-primary"
               >
                 <option value="">{t('security.approvalPolicies.allBranches')}</option>
                 {branches.map((b) => (
@@ -241,10 +241,10 @@ export function ApprovalPolicyDialog({
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">{t('security.approvalPolicies.warehouseOptional')}</label>
+              <label className="text-xs font-semibold text-foreground/85">{t('security.approvalPolicies.warehouseOptional')}</label>
               <select
                 {...register('warehouseId')}
-                className="w-full rounded-md border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
+                className="w-full rounded-md border border-border bg-card px-3 py-2 text-xs text-foreground focus:outline-none focus:border-primary"
               >
                 <option value="">{t('security.approvalPolicies.allWarehouses')}</option>
                 {warehouses.map((w) => (
@@ -258,12 +258,12 @@ export function ApprovalPolicyDialog({
 
           {/* Required Permission Key */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-300">
+            <label className="text-xs font-semibold text-foreground/85">
               {t('security.approvalPolicies.selectRequiredPerm')} <span className="text-rose-400">*</span>
             </label>
             <select
               {...register('requiredPermissionKey')}
-              className="w-full rounded-md border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400 font-mono"
+              className="w-full rounded-md border border-border bg-card px-3 py-2 text-xs text-foreground focus:outline-none focus:border-primary font-mono"
             >
               <option value="">{t('security.approvalPolicies.selectPermPlaceholder')}</option>
               {permissions.map((p) => (
@@ -278,13 +278,13 @@ export function ApprovalPolicyDialog({
           </div>
 
           {/* Segregation of Duties: Anti-Self-Approval Switch */}
-          <div className="p-3.5 rounded-lg border border-slate-800 bg-slate-900/80 flex items-start justify-between gap-3">
+          <div className="p-3.5 rounded-lg border border-border bg-card/80 flex items-start justify-between gap-3">
             <div className="space-y-1">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-white">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
                 <ShieldCheck className="h-4 w-4 text-emerald-400" />
                 {t('security.approvalPolicies.antiSelfTitle')}
               </div>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-muted-foreground">
                 {t('security.approvalPolicies.antiSelfDesc')}
               </p>
             </div>
@@ -295,32 +295,32 @@ export function ApprovalPolicyDialog({
                 onChange={(e) => setValue('allowSelfApproval', !e.target.checked)}
                 className="sr-only peer"
               />
-              <div className="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
+              <div className="w-9 h-5 bg-secondary peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
             </label>
           </div>
 
           {/* Description */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-300">
+            <label className="text-xs font-semibold text-foreground/85">
               {t('security.approvalPolicies.descriptionOptional')}
             </label>
             <textarea
               rows={2}
               placeholder={t('security.approvalPolicies.descPlaceholder')}
               {...register('description')}
-              className="w-full rounded-md border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+              className="w-full rounded-md border border-border bg-card px-3 py-2 text-xs text-foreground placeholder:text-slate-500 focus:outline-none focus:border-primary"
             />
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800/80">
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-border/80">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => setIsOpen(false)}
               disabled={isSubmitting}
-              className="border-slate-800 bg-transparent text-slate-300 hover:bg-slate-800 text-xs"
+              className="border-border bg-transparent text-foreground/85 hover:bg-secondary/80 text-xs"
             >
               {t('common.actions.cancel')}
             </Button>
@@ -328,7 +328,7 @@ export function ApprovalPolicyDialog({
               type="submit"
               size="sm"
               disabled={isSubmitting}
-              className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs gap-1.5"
+              className="bg-primary hover:bg-primary-hover text-primary-foreground font-bold text-xs gap-1.5"
             >
               {isSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               {t('security.approvalPolicies.savePolicy')}

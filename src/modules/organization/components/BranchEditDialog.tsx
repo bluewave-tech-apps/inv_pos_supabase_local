@@ -168,11 +168,11 @@ export const BranchEditDialog: React.FC<BranchEditDialogProps> = ({
         <form onSubmit={handleSubmit} className="space-y-4 py-1">
           {/* Company (Read-only for existing branch) */}
           <div className="space-y-1.5">
-            <Label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+            <Label className="text-xs font-medium text-muted-foreground">
               {t('lookups.pages.branches.colCompany', 'Company')}
             </Label>
-            <div className="flex items-center gap-2 px-3 py-2 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300">
-              <Building2 className="h-3.5 w-3.5 text-slate-400" />
+            <div className="flex items-center gap-2 px-3 py-2 rounded-md bg-muted border border-border text-xs text-muted-foreground">
+              <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
               <span className="font-medium">
                 {companies.find((c) => c.id?.toString() === formData.companyId)?.legalName || 'Enterprise'}
               </span>
@@ -207,7 +207,7 @@ export const BranchEditDialog: React.FC<BranchEditDialogProps> = ({
                 onChange={(e) =>
                   setFormData((prev) => ({ ...prev, branchTypeId: Number(e.target.value) }))
                 }
-                className="w-full h-9 px-3 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-200 focus:outline-none"
+                className="w-full h-9 px-3 rounded-md border border-border bg-card text-xs text-slate-800 dark:text-slate-200 focus:outline-none"
               >
                 {branchTypes.map((type) => (
                   <option key={type.id} value={type.id}>
@@ -241,7 +241,7 @@ export const BranchEditDialog: React.FC<BranchEditDialogProps> = ({
               id="parentBranchId"
               value={formData.parentBranchId}
               onChange={(e) => setFormData((prev) => ({ ...prev, parentBranchId: e.target.value }))}
-              className="w-full h-9 px-3 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-200 focus:outline-none"
+              className="w-full h-9 px-3 rounded-md border border-border bg-card text-xs text-slate-800 dark:text-slate-200 focus:outline-none"
             >
               <option value="">{t('lookups.pages.branches.parentNone', 'None (Root Branch)')}</option>
               {eligibleParentBranches.map((b) => (
@@ -250,7 +250,7 @@ export const BranchEditDialog: React.FC<BranchEditDialogProps> = ({
                 </option>
               ))}
             </select>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-muted-foreground">
               * Descendants and self are hidden to prevent circular parent references.
             </p>
           </div>
@@ -269,8 +269,8 @@ export const BranchEditDialog: React.FC<BranchEditDialogProps> = ({
                 placeholder={t('lookups.pages.branches.selectManagerPrompt', 'Choose active employee...')}
               />
             ) : (
-              <div className="flex items-center justify-between px-3 py-2 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
-                <span className="text-slate-700 dark:text-slate-300 font-medium">
+              <div className="flex items-center justify-between px-3 py-2 rounded-md bg-muted border border-border text-xs">
+                <span className="text-muted-foreground font-medium">
                   {branch?.manager?.fullName || t('lookups.pages.branches.unassigned', 'Unassigned')}
                 </span>
                 <span className="text-[10px] text-muted-foreground italic flex items-center gap-1">
@@ -279,7 +279,7 @@ export const BranchEditDialog: React.FC<BranchEditDialogProps> = ({
                 </span>
               </div>
             )}
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-muted-foreground">
               * Every active branch must have a designated manager who is active and authenticated.
             </p>
           </div>
@@ -321,7 +321,7 @@ export const BranchEditDialog: React.FC<BranchEditDialogProps> = ({
               id="isActive"
               checked={formData.isActive}
               onChange={(e) => setFormData((prev) => ({ ...prev, isActive: e.target.checked }))}
-              className="h-4 w-4 rounded border-slate-300 text-amber-500 focus:ring-amber-400"
+              className="h-4 w-4 rounded border-slate-300 text-amber-500 focus:ring-ring"
             />
             <Label htmlFor="isActive" className="text-xs font-medium cursor-pointer">
               Active Operational Status
@@ -342,7 +342,7 @@ export const BranchEditDialog: React.FC<BranchEditDialogProps> = ({
               type="submit"
               size="sm"
               disabled={isSubmitting}
-              className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold gap-1.5"
+              className="bg-primary hover:bg-primary-hover text-primary-foreground font-semibold gap-1.5"
             >
               {isSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               {t('common.saveChanges', 'Save Changes')}

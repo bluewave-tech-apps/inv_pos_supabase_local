@@ -81,7 +81,7 @@ export function ChannelInventoryPolicyForm({
                     e.target.value as 'SHARED' | 'ALLOCATED' | 'PRIORITY_BASED'
                   )
                 }
-                className="h-9 w-full rounded-md border border-slate-300 dark:border-[#222d42] bg-white dark:bg-[#0b0e14] px-2.5 text-xs"
+                className="h-9 w-full rounded-md border border-border bg-card px-2.5 text-xs"
               >
                 <option value="SHARED">SHARED (Pool across locations)</option>
                 <option value="ALLOCATED">ALLOCATED (Soft caps per warehouse)</option>

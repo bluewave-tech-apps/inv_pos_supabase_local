@@ -53,36 +53,36 @@ export function PwaStatusBar() {
     if (isSyncing) {
       return {
         label: t('status.syncing', 'Syncing...'),
-        icon: <RefreshCw className="h-3 w-3 animate-spin text-amber-500" />,
-        pillClass: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+        icon: <RefreshCw className="h-3 w-3 animate-spin text-primary-text" />,
+        pillClass: 'border-[var(--status-blue-border)] bg-[var(--status-blue-bg)] text-[var(--status-blue-text)]',
       }
     }
     if (status === 'auth_required') {
       return {
         label: t('status.authRequired', 'Sign in to sync'),
-        icon: <Lock className="h-3 w-3 text-rose-500" />,
-        pillClass: 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300',
+        icon: <Lock className="h-3 w-3 text-[var(--status-rose-text)]" />,
+        pillClass: 'border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] text-[var(--status-rose-text)]',
       }
     }
     if (status === 'offline') {
       return {
         label: t('status.offline', 'Offline Mode'),
-        icon: <WifiOff className="h-3 w-3 text-amber-500" />,
-        pillClass: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+        icon: <WifiOff className="h-3 w-3 text-[var(--status-amber-text)]" />,
+        pillClass: 'border-[var(--status-amber-border)] bg-[var(--status-amber-bg)] text-[var(--status-amber-text)]',
       }
     }
     if (status === 'reconnecting') {
       return {
         label: t('status.reconnecting', 'Reconnecting...'),
-        icon: <RefreshCw className="h-3 w-3 animate-spin text-sky-500" />,
-        pillClass: 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300',
+        icon: <RefreshCw className="h-3 w-3 animate-spin text-[var(--status-blue-text)]" />,
+        pillClass: 'border-[var(--status-blue-border)] bg-[var(--status-blue-bg)] text-[var(--status-blue-text)]',
       }
     }
     return {
       label: t('status.online', 'Online'),
-      icon: <Wifi className="h-3 w-3 text-emerald-500" />,
+      icon: <Wifi className="h-3 w-3 text-[var(--status-emerald-text)]" />,
       pillClass:
-        'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+        'border-[var(--status-emerald-border)] bg-[var(--status-emerald-bg)] text-[var(--status-emerald-text)]',
     }
   })()
 
@@ -99,13 +99,13 @@ export function PwaStatusBar() {
           {statusConfig.icon}
           <span>{statusConfig.label}</span>
           {counts.totalPending > 0 && (
-            <span className="ml-0.5 inline-flex items-center gap-0.5 rounded-full bg-amber-500 px-1.5 py-0 text-[9px] font-bold text-slate-950">
+            <span className="ms-0.5 inline-flex items-center gap-0.5 rounded-full bg-primary px-1.5 py-0 text-[9px] font-bold text-primary-foreground">
               <CloudUpload className="h-2.5 w-2.5" />
               {counts.totalPending}
             </span>
           )}
           {counts.posConflicts > 0 && (
-            <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-500 px-1.5 py-0 text-[9px] font-bold text-white">
+            <span className="inline-flex items-center gap-0.5 rounded-full bg-destructive px-1.5 py-0 text-[9px] font-bold text-destructive-foreground">
               <AlertTriangle className="h-2.5 w-2.5" />
               {counts.posConflicts}
             </span>

@@ -96,7 +96,7 @@ export const PurchaseReturnDialog: React.FC<PurchaseReturnDialogProps> = ({
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase text-slate-500">Return Lines</span>
+              <span className="text-xs font-semibold uppercase text-muted-foreground">Return Lines</span>
               <button
                 type="button"
                 onClick={() =>
@@ -114,7 +114,7 @@ export const PurchaseReturnDialog: React.FC<PurchaseReturnDialogProps> = ({
             {lines.map((line, idx) => (
               <div key={idx} className="grid grid-cols-12 gap-2 rounded-lg border p-2.5">
                 <div className="col-span-4">
-                  <label className="block text-[11px] text-slate-500">Receipt Line ID</label>
+                  <label className="block text-[11px] text-muted-foreground">Receipt Line ID</label>
                   <input
                     type="text"
                     required
@@ -128,7 +128,7 @@ export const PurchaseReturnDialog: React.FC<PurchaseReturnDialogProps> = ({
                   />
                 </div>
                 <div className="col-span-3">
-                  <label className="block text-[11px] text-slate-500">Quantity</label>
+                  <label className="block text-[11px] text-muted-foreground">Quantity</label>
                   <input
                     type="number"
                     step="0.01"
@@ -143,7 +143,7 @@ export const PurchaseReturnDialog: React.FC<PurchaseReturnDialogProps> = ({
                   />
                 </div>
                 <div className="col-span-4">
-                  <label className="block text-[11px] text-slate-500">Reason</label>
+                  <label className="block text-[11px] text-muted-foreground">Reason</label>
                   <input
                     type="text"
                     value={line.reason}

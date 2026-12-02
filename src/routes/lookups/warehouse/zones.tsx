@@ -161,7 +161,7 @@ function WarehouseZonesPage() {
       accessorKey: "zoneTypeName",
       sortable: true,
       cell: (item) => (
-        <span className="font-medium text-slate-700 dark:text-slate-300">
+        <span className="font-medium text-muted-foreground">
           {item.zoneTypeName}
         </span>
       ),
@@ -194,8 +194,8 @@ function WarehouseZonesPage() {
       />
 
       {/* Warehouse Selector Filter */}
-      <div className="flex items-center gap-3 bg-white dark:bg-[#121824] p-3 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs">
-        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+      <div className="flex items-center gap-3 bg-card p-3 rounded-lg border border-border shadow-xs">
+        <label className="text-xs font-semibold text-muted-foreground">
           {t(
             "lookups.pages.zones.filterFacility",
             "Filter by Warehouse Facility:",
@@ -204,7 +204,7 @@ function WarehouseZonesPage() {
         <select
           value={selectedWarehouseId}
           onChange={(e) => handleWarehouseFilterChange(e.target.value)}
-          className="flex h-8 rounded-md border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs min-w-56"
+          className="flex h-8 rounded-md border border-border bg-surface-subtle px-3 py-1 text-xs text-foreground shadow-xs min-w-56"
         >
           {warehouses.map((w) => (
             <option key={w.id} value={w.id}>
@@ -247,7 +247,7 @@ function WarehouseZonesPage() {
 
         <div className="space-y-3.5">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t("lookups.pages.zones.warehouseFacility", "Warehouse Facility")}{" "}
               <span className="text-rose-500">*</span>
             </label>
@@ -256,7 +256,7 @@ function WarehouseZonesPage() {
               onChange={(e) =>
                 setFormData({ ...formData, warehouseId: e.target.value })
               }
-              className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+              className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
             >
               {warehouses.map((w) => (
                 <option key={w.id} value={w.id}>
@@ -268,7 +268,7 @@ function WarehouseZonesPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
                 {t("lookups.pages.zones.zoneCode", "Zone Code")}{" "}
                 <span className="text-rose-500">*</span>
               </label>
@@ -288,7 +288,7 @@ function WarehouseZonesPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
                 {t("lookups.pages.zones.zoneType", "Functional Zone Type")}{" "}
                 <span className="text-rose-500">*</span>
               </label>
@@ -300,7 +300,7 @@ function WarehouseZonesPage() {
                     zoneTypeId: Number(e.target.value),
                   })
                 }
-                className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+                className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
               >
                 {zoneTypes.map((zt) => (
                   <option key={zt.id} value={zt.id}>
@@ -312,7 +312,7 @@ function WarehouseZonesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t("lookups.pages.zones.zoneName", "Zone Name")}{" "}
               <span className="text-rose-500">*</span>
             </label>
@@ -329,7 +329,7 @@ function WarehouseZonesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t("common.description", "Description")}
             </label>
             <Input
@@ -351,11 +351,11 @@ function WarehouseZonesPage() {
               onChange={(e) =>
                 setFormData({ ...formData, isActive: e.target.checked })
               }
-              className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
+              className="rounded border-slate-300 text-amber-500 focus:ring-ring"
             />
             <label
               htmlFor="zone-active"
-              className="text-xs text-slate-700 dark:text-slate-300"
+              className="text-xs text-muted-foreground"
             >
               {t("lookups.pages.zones.activeZone", "Active operational zone")}
             </label>

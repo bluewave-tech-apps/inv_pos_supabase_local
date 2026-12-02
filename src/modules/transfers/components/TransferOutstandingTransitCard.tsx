@@ -111,7 +111,7 @@ export const TransferOutstandingTransitCard: React.FC<TransferOutstandingTransit
               <tr key={r.id}>
                 <td className="px-3.5 py-2.5">
                   <span className="font-mono font-semibold text-slate-900">{r.sku}</span>
-                  {r.name && <span className="ml-2 text-slate-500">{r.name}</span>}
+                  {r.name && <span className="ml-2 text-muted-foreground">{r.name}</span>}
                 </td>
                 <td className="px-3.5 py-2.5 text-right font-mono">{r.approved.toFixed(4)}</td>
                 <td className="px-3.5 py-2.5 text-right font-mono">{r.dispatched.toFixed(4)}</td>

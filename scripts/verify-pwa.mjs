@@ -49,9 +49,21 @@ if (manifestPath) {
   }
 }
 
-// 2. Check offline fallback page & script
+// 2. Check offline fallback page, script, and favicon.ico
 assertFile('offline.html', 'Offline fallback page')
 assertFile('offline.js', 'Offline fallback script')
+const faviconPath = assertFile('favicon.ico', 'Favicon ICO')
+if (faviconPath) {
+  const buf = fs.readFileSync(faviconPath)
+  const isValidIco =
+    buf.length >= 22 &&
+    buf.readUInt16LE(0) === 0 &&
+    buf.readUInt16LE(2) === 1 &&
+    buf.readUInt16LE(4) >= 1
+  if (!isValidIco) {
+    errors.push('Invalid favicon.ico header signature')
+  }
+}
 
 // 2b. Verify zero source maps leak into production client build
 function collectMapFiles(dir) {

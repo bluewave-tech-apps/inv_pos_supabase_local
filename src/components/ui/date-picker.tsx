@@ -97,8 +97,8 @@ export function DatePicker({
             variant="outline"
             disabled={disabled}
             className={cn(
-              'w-full justify-start text-left font-normal h-9 px-3 text-sm bg-background border border-input hover:border-slate-400 dark:hover:border-slate-600',
-              showClear && 'pr-8',
+              'w-full justify-start text-start font-normal h-9 px-3 text-xs rounded-[8px] bg-card border border-input hover:border-border-strong',
+              showClear && 'pe-8',
               !selectedDate && 'text-muted-foreground',
               disabled && 'opacity-50 cursor-not-allowed',
               className
@@ -134,7 +134,7 @@ export function DatePicker({
           type="button"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={handleClear}
-          className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded-sm hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+          className="absolute end-2 top-1/2 -translate-y-1/2 p-0.5 rounded-full hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
           title="Clear date"
           aria-label="Clear date"
         >

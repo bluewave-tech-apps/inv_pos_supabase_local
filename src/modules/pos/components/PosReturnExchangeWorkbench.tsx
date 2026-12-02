@@ -543,7 +543,7 @@ export function PosReturnExchangeWorkbench({
   return (
     <div className="space-y-5">
       {/* Top Policy & Session Caps Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-[#222d42] bg-slate-50/70 dark:bg-[#161d2c]/60 px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface-subtle/70 px-3.5 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline" className="text-[11px] font-medium">
             Return Window: {returnWindowDays} days
@@ -697,7 +697,7 @@ export function PosReturnExchangeWorkbench({
               </div>
 
               {invoice && policyWarnings && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 dark:border-[#222d42] bg-slate-50/80 dark:bg-[#0b0e14]/70 px-3.5 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-subtle/80 px-3.5 py-2.5 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="outline" className="font-mono">
                       {invoice.invoiceNumber}
@@ -799,8 +799,8 @@ export function PosReturnExchangeWorkbench({
                             st.selected
                               ? lineError
                                 ? 'border-destructive/60 bg-destructive/5 dark:border-red-500/50 dark:bg-red-950/15'
-                                : 'border-slate-300 dark:border-[#2a3854] bg-white dark:bg-[#0f1420]'
-                              : 'border-slate-200/70 dark:border-[#222d42]/60 bg-slate-50/40 dark:bg-[#0b0e14]/40 opacity-75'
+                                : 'border-border bg-card'
+                              : 'border-border/70 bg-surface-subtle/40 opacity-75'
                           )}
                         >
                           {/* Card Header: Checkbox, Item Info, Returnable Pill & Line Credit */}
@@ -887,7 +887,7 @@ export function PosReturnExchangeWorkbench({
                           </div>
 
                           {/* Card Controls Grid: Qty Stepper + Max, Condition, Disposition */}
-                          <div className="grid grid-cols-1 gap-3 border-t border-slate-200/80 dark:border-[#222d42] pt-3 sm:grid-cols-12">
+                          <div className="grid grid-cols-1 gap-3 border-t border-border/80 pt-3 sm:grid-cols-12">
                             <div className="space-y-1 sm:col-span-4">
                               <div className="flex items-center justify-between">
                                 <Label className="text-[11px] font-medium text-muted-foreground">
@@ -1140,7 +1140,7 @@ export function PosReturnExchangeWorkbench({
                         )}
 
                         {exchangeCart.length > 0 && (
-                          <div className="space-y-2 rounded-lg border border-slate-200 dark:border-[#222d42] p-3">
+                          <div className="space-y-2 rounded-lg border border-border p-3">
                             <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                               Replacement Items ({exchangeCart.length})
                             </div>
@@ -1158,7 +1158,7 @@ export function PosReturnExchangeWorkbench({
                               return (
                                 <div
                                   key={ex.inventoryItemId}
-                                  className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200/80 dark:border-[#222d42]/80 bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5 text-xs"
+                                  className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border/80 bg-surface-subtle/50 p-2.5 text-xs"
                                 >
                                   <div className="min-w-0 flex-1">
                                     <p className="truncate font-medium">{ex.name}</p>
@@ -1274,7 +1274,7 @@ export function PosReturnExchangeWorkbench({
                     )}
 
                     {/* Settlement Summary Box */}
-                    <div className="space-y-2 rounded-lg border border-slate-200 dark:border-[#222d42] bg-slate-50/70 dark:bg-[#0b0e14]/70 p-3.5 text-xs">
+                    <div className="space-y-2 rounded-lg border border-border bg-surface-subtle/70 p-3.5 text-xs">
                       <div className="flex items-center justify-between">
                         <span className="text-muted-foreground">Estimated Return Credit</span>
                         <span className="font-mono font-semibold tabular-nums">
@@ -1399,7 +1399,7 @@ export function PosReturnExchangeWorkbench({
                         'space-y-2 rounded-lg border p-3 transition-colors',
                         policyWarnings.requiresApproval && !usePinOverride
                           ? 'border-amber-500/50 bg-amber-500/5'
-                          : 'border-slate-200 dark:border-[#222d42]'
+                          : 'border-border'
                       )}
                     >
                       <div className="flex items-center justify-between">

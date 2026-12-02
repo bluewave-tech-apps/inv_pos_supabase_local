@@ -164,10 +164,10 @@ export function VirtualCombobox({
             disabled={disabled || isLoading}
             onKeyDown={handleKeyDown}
             className={cn(
-              'w-full justify-between font-normal text-left h-9 px-3 text-sm bg-background border transition-colors',
+              'w-full justify-between font-normal text-start h-9 px-3 text-xs rounded-[8px] bg-card border transition-colors',
               error
                 ? 'border-destructive focus:ring-destructive'
-                : 'border-input hover:border-slate-400 dark:hover:border-slate-600',
+                : 'border-input hover:border-border-strong',
               !selectedOption && 'text-muted-foreground',
               disabled && 'opacity-50 cursor-not-allowed',
               triggerClassName
@@ -185,7 +185,7 @@ export function VirtualCombobox({
                     {selectedOption.label}
                   </span>
                   {selectedOption.badge && (
-                    <span className="shrink-0 px-1.5 py-0.5 bg-primary/10 text-primary dark:bg-primary/20 text-[10px] font-semibold rounded">
+                    <span className="shrink-0 px-1.5 py-0.5 bg-accent text-accent-foreground text-[10px] font-semibold rounded-full">
                       {selectedOption.badge}
                     </span>
                   )}
@@ -207,7 +207,7 @@ export function VirtualCombobox({
                       onChange('')
                     }
                   }}
-                  className="p-0.5 rounded-sm hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                  className="p-0.5 rounded-full hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
                   title="Clear selection"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -219,7 +219,7 @@ export function VirtualCombobox({
         </PopoverTrigger>
 
         <PopoverContent
-          className="w-[--radix-popover-trigger-width] min-w-[300px] p-0 shadow-xl border border-slate-200 dark:border-[#222d42] bg-popover"
+          className="w-[--radix-popover-trigger-width] min-w-[300px] p-0 border border-border bg-popover"
           align="start"
           style={popoverWidth ? { width: popoverWidth } : undefined}
         >
@@ -329,7 +329,7 @@ export function VirtualCombobox({
                             <span
                               className={cn(
                                 'truncate',
-                                isSelected ? 'font-semibold text-foreground' : 'text-slate-800 dark:text-slate-200'
+                                isSelected ? 'font-semibold text-foreground' : 'text-popover-foreground'
                               )}
                             >
                               {option.label}
@@ -343,7 +343,7 @@ export function VirtualCombobox({
                         </div>
 
                         {option.badge && (
-                          <span className="ml-2 shrink-0 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                          <span className="ms-2 shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-secondary text-secondary-foreground border border-border">
                             {option.badge}
                           </span>
                         )}

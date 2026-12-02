@@ -74,15 +74,15 @@ export function UserSalesChannelConfigCard({ employeeId }: UserSalesChannelConfi
   }
 
   return (
-    <Card className="border-slate-800 bg-[#111622] text-slate-100">
-      <CardHeader className="pb-3 border-b border-slate-800/70">
+    <Card className="border-border bg-card text-foreground">
+      <CardHeader className="pb-3 border-b border-border/70">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <CardTitle className="text-sm font-semibold flex items-center gap-2 text-white">
+            <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
               <Store className="h-4 w-4 text-amber-400" />
               Sales Configuration & Default Sales Channel
             </CardTitle>
-            <CardDescription className="text-xs text-slate-400 mt-0.5">
+            <CardDescription className="text-xs text-muted-foreground mt-0.5">
               User Default overrides Role Default by Priority and Company Default.
             </CardDescription>
           </div>
@@ -105,17 +105,17 @@ export function UserSalesChannelConfigCard({ employeeId }: UserSalesChannelConfi
       </CardHeader>
       <CardContent className="pt-4 space-y-4 text-xs">
         {isLoading ? (
-          <div className="flex items-center gap-2 text-slate-400 py-4">
-            <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
+          <div className="flex items-center gap-2 text-muted-foreground py-4">
+            <Loader2 className="h-4 w-4 animate-spin text-primary-text" />
             Loading sales channel assignments...
           </div>
         ) : !data ? null : (
           <>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label className="text-xs text-slate-300">User Default Sales Channel</Label>
+                <Label className="text-xs text-foreground/85">User Default Sales Channel</Label>
                 <Select value={defaultChannelId} onValueChange={setDefaultChannelId}>
-                  <SelectTrigger className="bg-slate-900 border-slate-700 text-white h-9">
+                  <SelectTrigger className="bg-card border-border text-foreground h-9">
                     <SelectValue placeholder="Inherit from role or company" />
                   </SelectTrigger>
                   <SelectContent>
@@ -130,9 +130,9 @@ export function UserSalesChannelConfigCard({ employeeId }: UserSalesChannelConfi
               </div>
 
               <div className="space-y-2">
-                <Label className="text-xs text-slate-300">Effective Channel Preview</Label>
-                <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-2.5 space-y-1">
-                  <div className="flex items-center gap-1.5 font-medium text-white">
+                <Label className="text-xs text-foreground/85">Effective Channel Preview</Label>
+                <div className="rounded-lg border border-border bg-card/70 p-2.5 space-y-1">
+                  <div className="flex items-center gap-1.5 font-medium text-foreground">
                     {data.effective.status === 'CONFLICT_REQUIRES_SELECTION' ? (
                       <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />
                     ) : (
@@ -142,13 +142,13 @@ export function UserSalesChannelConfigCard({ employeeId }: UserSalesChannelConfi
                       {data.effective.resolvedChannelName ?? 'Manual Selection Required'}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400">{data.effective.explanation}</p>
+                  <p className="text-[11px] text-muted-foreground">{data.effective.explanation}</p>
                 </div>
               </div>
             </div>
 
             <div className="space-y-2">
-              <Label className="text-xs text-slate-300">
+              <Label className="text-xs text-foreground/85">
                 Explicitly Allowed Sales Channels (leave empty to inherit from roles)
               </Label>
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
@@ -157,14 +157,14 @@ export function UserSalesChannelConfigCard({ employeeId }: UserSalesChannelConfi
                   return (
                     <label
                       key={ch.id}
-                      className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/50 px-3 py-2 cursor-pointer hover:border-slate-700"
+                      className="flex items-center gap-2 rounded-lg border border-border bg-card/50 px-3 py-2 cursor-pointer hover:border-border-strong"
                     >
                       <Checkbox
                         checked={checked}
                         onCheckedChange={(val) => toggleAllowed(ch.id, Boolean(val))}
                       />
-                      <span className="text-slate-200 truncate">{ch.name}</span>
-                      <span className="ml-auto font-mono text-[10px] text-slate-400">
+                      <span className="text-foreground truncate">{ch.name}</span>
+                      <span className="ml-auto font-mono text-[10px] text-muted-foreground">
                         {ch.code}
                       </span>
                     </label>
@@ -175,7 +175,7 @@ export function UserSalesChannelConfigCard({ employeeId }: UserSalesChannelConfi
 
             {data.inheritedRoles.length > 0 && (
               <div className="space-y-1.5">
-                <Label className="text-xs text-slate-400">Inherited Role Channel Defaults</Label>
+                <Label className="text-xs text-muted-foreground">Inherited Role Channel Defaults</Label>
                 <div className="flex flex-wrap gap-2">
                   {data.inheritedRoles.map((r) => (
                     <Badge key={r.roleId} variant="secondary" className="text-[11px] font-normal">
@@ -197,7 +197,7 @@ export function UserSalesChannelConfigCard({ employeeId }: UserSalesChannelConfi
                   size="sm"
                   onClick={() => saveMutation.mutate()}
                   disabled={saveMutation.isPending}
-                  className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold gap-1.5"
+                  className="bg-primary hover:bg-primary-hover text-primary-foreground font-semibold gap-1.5"
                 >
                   {saveMutation.isPending ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />

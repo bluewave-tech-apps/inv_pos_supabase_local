@@ -165,9 +165,9 @@ function ExchangeRatesPage() {
       header: t('lookups.pages.exchangeRates.colPair'),
       sortable: true,
       cell: (item) => (
-        <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+        <span className="font-mono text-xs font-bold text-foreground flex items-center gap-1.5">
           <span className="text-amber-600 dark:text-amber-400">{item.fromCurrencyCode}</span>
-          <ArrowRight className="h-3 w-3 text-slate-400" />
+          <ArrowRight className="h-3 w-3 text-muted-foreground" />
           <span className="text-sky-600 dark:text-sky-400">{item.toCurrencyCode}</span>
         </span>
       ),
@@ -187,7 +187,7 @@ function ExchangeRatesPage() {
       accessorKey: 'rateType',
       sortable: true,
       cell: (item) => (
-        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-muted text-muted-foreground">
           {item.rateType}
         </span>
       ),
@@ -195,7 +195,7 @@ function ExchangeRatesPage() {
     {
       header: t('lookups.pages.exchangeRates.colEffectiveFrom'),
       cell: (item) => (
-        <span className="font-mono text-xs text-slate-600 dark:text-slate-400">
+        <span className="font-mono text-xs text-muted-foreground">
           {item.effectiveFrom} &rarr; {item.effectiveTo || t('lookups.pages.exchangeRates.openEnded')}
         </span>
       ),
@@ -203,7 +203,7 @@ function ExchangeRatesPage() {
     {
       header: t('lookups.pages.exchangeRates.colSource'),
       accessorKey: 'source',
-      cell: (item) => item.source || <span className="text-slate-400">—</span>,
+      cell: (item) => item.source || <span className="text-muted-foreground">—</span>,
     },
   ]
 
@@ -222,11 +222,11 @@ function ExchangeRatesPage() {
       />
 
       {/* Point-in-Time Rate Lookup Simulator */}
-      <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/5 dark:bg-[#121824] shadow-xs space-y-3">
+      <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/5 shadow-xs space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Coins className="h-4 w-4 text-amber-500" />
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
               {t('lookups.pages.exchangeRates.simTitle')}
             </h3>
           </div>
@@ -237,13 +237,13 @@ function ExchangeRatesPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
           <div>
-            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-[11px] font-medium text-muted-foreground mb-1">
               {t('lookups.pages.exchangeRates.simFrom')}
             </label>
             <select
               value={lookupFrom}
               onChange={(e) => setLookupFrom(e.target.value)}
-              className="flex h-8 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-2 text-xs font-mono font-bold"
+              className="flex h-8 w-full rounded border border-border bg-white px-2 text-xs font-mono font-bold"
             >
               {currencies.map((c) => (
                 <option key={c.id} value={c.code}>
@@ -254,13 +254,13 @@ function ExchangeRatesPage() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-[11px] font-medium text-muted-foreground mb-1">
               {t('lookups.pages.exchangeRates.simTo')}
             </label>
             <select
               value={lookupTo}
               onChange={(e) => setLookupTo(e.target.value)}
-              className="flex h-8 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-2 text-xs font-mono font-bold"
+              className="flex h-8 w-full rounded border border-border bg-white px-2 text-xs font-mono font-bold"
             >
               {currencies.map((c) => (
                 <option key={c.id} value={c.code}>
@@ -271,24 +271,24 @@ function ExchangeRatesPage() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-[11px] font-medium text-muted-foreground mb-1">
               {t('lookups.pages.exchangeRates.simDate')}
             </label>
             <DatePicker
               value={lookupDate}
               onChange={setLookupDate}
-              className="h-8 font-mono text-xs bg-white dark:bg-[#161d2c]"
+              className="h-8 font-mono text-xs bg-white"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-[11px] font-medium text-muted-foreground mb-1">
               {t('lookups.pages.exchangeRates.simRateType')}
             </label>
             <select
               value={lookupRateType}
               onChange={(e) => setLookupRateType(e.target.value as any)}
-              className="flex h-8 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-2 text-xs"
+              className="flex h-8 w-full rounded border border-border bg-white px-2 text-xs"
             >
               <option value="SPOT">{t('lookups.pages.exchangeRates.rateTypeSpot')}</option>
               <option value="CASH">{t('lookups.pages.exchangeRates.rateTypeCash')}</option>
@@ -302,7 +302,7 @@ function ExchangeRatesPage() {
               size="sm"
               onClick={handleLookupRate}
               disabled={isLookingUp}
-              className="w-full h-8 bg-amber-500 hover:bg-amber-600 text-slate-950 font-medium text-xs gap-1.5 shadow-xs"
+              className="w-full h-8 bg-primary hover:bg-primary-hover text-primary-foreground font-medium text-xs gap-1.5 shadow-xs"
             >
               <Search className="h-3.5 w-3.5" />
               <span>{t('lookups.pages.exchangeRates.simQueryBtn')}</span>
@@ -311,12 +311,12 @@ function ExchangeRatesPage() {
         </div>
 
         {lookupResult && (
-          <div className="flex items-center gap-3 p-3 rounded bg-white dark:bg-[#161d2c] border border-amber-500/30 text-xs">
-            <span className="text-slate-500">Effective Rate for {lookupResult.documentDate}:</span>
+          <div className="flex items-center gap-3 p-3 rounded bg-white border border-amber-500/30 text-xs">
+            <span className="text-muted-foreground">Effective Rate for {lookupResult.documentDate}:</span>
             <span className="font-mono text-base font-bold text-amber-600 dark:text-amber-400">
               1 {lookupResult.fromCurrency.code} = {lookupResult.rate} {lookupResult.toCurrency.code}
             </span>
-            <span className="text-slate-400 text-[11px]">
+            <span className="text-muted-foreground text-[11px]">
               (Valid {lookupResult.effectiveFrom} &rarr; {lookupResult.effectiveTo || 'Active'})
             </span>
           </div>
@@ -357,13 +357,13 @@ function ExchangeRatesPage() {
         <div className="space-y-3.5">
           <div className="grid grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
                 {t('lookups.pages.exchangeRates.fieldFrom')} <span className="text-rose-500">*</span>
               </label>
               <select
                 value={formData.fromCurrencyId}
                 onChange={(e) => setFormData({ ...formData, fromCurrencyId: Number(e.target.value) })}
-                className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+                className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
               >
                 {currencies.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -374,13 +374,13 @@ function ExchangeRatesPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
                 {t('lookups.pages.exchangeRates.fieldTo')} <span className="text-rose-500">*</span>
               </label>
               <select
                 value={formData.toCurrencyId}
                 onChange={(e) => setFormData({ ...formData, toCurrencyId: Number(e.target.value) })}
-                className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+                className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
               >
                 {currencies.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -393,7 +393,7 @@ function ExchangeRatesPage() {
 
           <div className="grid grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
                 {t('lookups.pages.exchangeRates.fieldRate')} <span className="text-rose-500">*</span>
               </label>
               <Input
@@ -407,13 +407,13 @@ function ExchangeRatesPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
                 {t('lookups.pages.exchangeRates.fieldRateType')} <span className="text-rose-500">*</span>
               </label>
               <select
                 value={formData.rateType}
                 onChange={(e) => setFormData({ ...formData, rateType: e.target.value as any })}
-                className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+                className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
               >
                 <option value="SPOT">{t('lookups.pages.exchangeRates.rateTypeSpot')}</option>
                 <option value="CASH">{t('lookups.pages.exchangeRates.rateTypeCash')}</option>
@@ -425,7 +425,7 @@ function ExchangeRatesPage() {
 
           <div className="grid grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
                 {t('lookups.pages.exchangeRates.fieldEffectiveFrom')} <span className="text-rose-500">*</span>
               </label>
               <DatePicker
@@ -436,7 +436,7 @@ function ExchangeRatesPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
                 {t('lookups.pages.exchangeRates.fieldEffectiveTo')}
               </label>
               <DatePicker
@@ -449,7 +449,7 @@ function ExchangeRatesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.exchangeRates.fieldSource')}
             </label>
             <Input

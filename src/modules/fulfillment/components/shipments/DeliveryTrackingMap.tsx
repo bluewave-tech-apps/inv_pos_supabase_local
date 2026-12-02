@@ -82,7 +82,7 @@ export const DeliveryTrackingMap: React.FC<DeliveryTrackingMapProps> = ({
       </CardHeader>
       <CardContent className="p-0">
         {/* Simulated Map Viewport */}
-        <div className="relative h-72 w-full bg-slate-900 overflow-hidden flex items-center justify-center">
+        <div className="relative h-72 w-full bg-card overflow-hidden flex items-center justify-center">
           {/* Background grid simulation */}
           <div
             className="absolute inset-0 opacity-20"
@@ -103,22 +103,22 @@ export const DeliveryTrackingMap: React.FC<DeliveryTrackingMapProps> = ({
                 </div>
               </div>
 
-              <div className="bg-slate-800/90 text-white px-3 py-1.5 rounded-lg border border-slate-700 text-xs backdrop-blur space-y-0.5 text-center shadow-md">
+              <div className="bg-secondary/90 text-foreground px-3 py-1.5 rounded-lg border border-border text-xs backdrop-blur space-y-0.5 text-center shadow-md">
                 <div className="font-semibold flex items-center justify-center gap-1">
                   <span>Driver #{telemetry.driverId}</span>
                 </div>
-                <div className="text-[11px] text-slate-300 font-mono">
+                <div className="text-[11px] text-foreground/85 font-mono">
                   {telemetry.latitude.toFixed(4)}° N, {telemetry.longitude.toFixed(4)}° E
                 </div>
               </div>
             </div>
           ) : (
-            <div className="relative z-10 text-center p-6 max-w-sm text-slate-400">
+            <div className="relative z-10 text-center p-6 max-w-sm text-muted-foreground">
               <Shield className="w-10 h-10 text-amber-400 mx-auto mb-2" />
-              <div className="text-sm font-medium text-white mb-1">
+              <div className="text-sm font-medium text-foreground mb-1">
                 Telemetry Coordinates Masked
               </div>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-muted-foreground">
                 Driver location telemetry is accessible only while a delivery is actively in-transit.
                 Coordinates are masked before dispatch and following delivery for driver privacy.
               </p>
@@ -126,12 +126,12 @@ export const DeliveryTrackingMap: React.FC<DeliveryTrackingMapProps> = ({
           )}
 
           {/* Destination Pin overlay */}
-          <div className="absolute top-4 right-4 bg-slate-800/80 backdrop-blur border border-slate-700 text-white p-2.5 rounded-md text-xs shadow-md max-w-xs">
+          <div className="absolute top-4 right-4 bg-secondary/80 backdrop-blur border border-border text-foreground p-2.5 rounded-md text-xs shadow-md max-w-xs">
             <div className="flex items-center gap-1.5 font-semibold text-emerald-400 mb-0.5">
               <MapPin className="w-3.5 h-3.5" /> Destination
             </div>
             <div className="font-medium truncate">{recipientName}</div>
-            <div className="text-[11px] text-slate-300 truncate">{destinationAddress}</div>
+            <div className="text-[11px] text-foreground/85 truncate">{destinationAddress}</div>
           </div>
         </div>
 

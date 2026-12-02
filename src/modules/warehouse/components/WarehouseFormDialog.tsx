@@ -179,12 +179,12 @@ export const WarehouseFormDialog: React.FC<WarehouseFormDialogProps> = ({
       <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
           <DialogHeader>
-            <DialogTitle className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
+            <DialogTitle className="text-base sm:text-lg font-bold text-foreground">
               {mode === 'edit'
                 ? t('lookups.pages.warehouses.editDialogTitle', 'Edit Warehouse')
                 : t('lookups.pages.warehouses.dialogTitle', 'Create Warehouse')}
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+            <DialogDescription className="text-xs text-muted-foreground">
               {mode === 'edit'
                 ? t(
                     'lookups.pages.warehouses.editDialogDesc',
@@ -219,7 +219,7 @@ export const WarehouseFormDialog: React.FC<WarehouseFormDialogProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div className="sm:col-span-2">
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  <label className="block text-xs font-medium text-muted-foreground">
                     {t('lookups.pages.warehouses.operatingBranch', 'Operating Branch')}{' '}
                     <span className="text-rose-500">*</span>
                   </label>
@@ -233,7 +233,7 @@ export const WarehouseFormDialog: React.FC<WarehouseFormDialogProps> = ({
                 <select
                   {...form.register('branchId')}
                   disabled={isBranchLocked}
-                  className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {branches.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -242,7 +242,7 @@ export const WarehouseFormDialog: React.FC<WarehouseFormDialogProps> = ({
                   ))}
                 </select>
                 {isBranchLocked && (
-                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="mt-1 text-[11px] text-muted-foreground">
                     {t(
                       'lookups.pages.warehouses.branchLockedHint',
                       'Operating branch cannot be reassigned after the warehouse has recorded transactions, stock, or topology.'
@@ -257,7 +257,7 @@ export const WarehouseFormDialog: React.FC<WarehouseFormDialogProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-muted-foreground mb-1">
                   {t('lookups.pages.warehouses.warehouseCode', 'Warehouse Code')}{' '}
                   <span className="text-rose-500">*</span>
                 </label>
@@ -281,7 +281,7 @@ export const WarehouseFormDialog: React.FC<WarehouseFormDialogProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-muted-foreground mb-1">
                   {t('lookups.pages.warehouses.warehouseName', 'Warehouse Name')}{' '}
                   <span className="text-rose-500">*</span>
                 </label>
@@ -302,13 +302,13 @@ export const WarehouseFormDialog: React.FC<WarehouseFormDialogProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-muted-foreground mb-1">
                   {t('lookups.pages.warehouses.warehouseType', 'Warehouse Type')}{' '}
                   <span className="text-rose-500">*</span>
                 </label>
                 <select
                   {...form.register('warehouseTypeId')}
-                  className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+                  className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
                 >
                   {types.map((tItem) => (
                     <option key={tItem.id} value={tItem.id}>
@@ -324,7 +324,7 @@ export const WarehouseFormDialog: React.FC<WarehouseFormDialogProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-muted-foreground mb-1">
                   {mode === 'edit'
                     ? t('lookups.pages.warehouses.operationalStatus', 'Operational Status')
                     : t('lookups.pages.warehouses.initialStatus', 'Initial Operational Status')}{' '}
@@ -332,7 +332,7 @@ export const WarehouseFormDialog: React.FC<WarehouseFormDialogProps> = ({
                 </label>
                 <select
                   {...form.register('warehouseStatusId')}
-                  className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+                  className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
                 >
                   {selectableStatuses.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -348,7 +348,7 @@ export const WarehouseFormDialog: React.FC<WarehouseFormDialogProps> = ({
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-muted-foreground mb-1">
                   {t('common.description', 'Description')}
                 </label>
                 <Input
@@ -368,9 +368,9 @@ export const WarehouseFormDialog: React.FC<WarehouseFormDialogProps> = ({
                 <input
                   type="checkbox"
                   {...form.register('allowNegativeStock')}
-                  className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
+                  className="rounded border-slate-300 text-amber-500 focus:ring-ring"
                 />
-                <span className="text-xs text-slate-700 dark:text-slate-300">
+                <span className="text-xs text-muted-foreground">
                   {t(
                     'lookups.pages.warehouses.allowNegativeDesc',
                     'Allow negative inventory balance (Disable strict on-hand stock validation)'
@@ -384,7 +384,7 @@ export const WarehouseFormDialog: React.FC<WarehouseFormDialogProps> = ({
                   {...form.register('isCentral')}
                   className="rounded border-slate-300 text-indigo-500 focus:ring-indigo-400"
                 />
-                <span className="text-xs text-slate-700 dark:text-slate-300">
+                <span className="text-xs text-muted-foreground">
                   {t(
                     'lookups.pages.warehouses.isCentralDesc',
                     'Designate as Central Distribution Hub (Eligible for multi-branch service routing)'
@@ -394,7 +394,7 @@ export const WarehouseFormDialog: React.FC<WarehouseFormDialogProps> = ({
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <DialogFooter className="gap-2 sm:gap-0 pt-2 border-t border-border">
             <Button
               type="button"
               variant="outline"
@@ -409,7 +409,7 @@ export const WarehouseFormDialog: React.FC<WarehouseFormDialogProps> = ({
               type="submit"
               size="sm"
               disabled={isSubmitting}
-              className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-medium text-xs gap-1.5 shadow-sm"
+              className="bg-primary hover:bg-primary-hover text-primary-foreground font-medium text-xs gap-1.5 shadow-sm"
             >
               {isSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               <span>

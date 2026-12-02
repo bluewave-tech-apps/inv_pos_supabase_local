@@ -121,7 +121,7 @@ export const AssignBranchManagerDialog: React.FC<AssignBranchManagerDialogProps>
           )}
 
           {/* Branch Target Summary */}
-          <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+          <div className="p-3 rounded-lg bg-muted border border-border space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="text-muted-foreground flex items-center gap-1.5">
                 <GitBranch className="h-3.5 w-3.5 text-amber-500" />
@@ -135,7 +135,7 @@ export const AssignBranchManagerDialog: React.FC<AssignBranchManagerDialogProps>
               </span>
             </div>
 
-            <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-200/60 dark:border-slate-800/60">
+            <div className="flex items-center justify-between text-xs pt-1 border-t border-border/60">
               <span className="text-muted-foreground">
                 {t('lookups.pages.branches.currentManager', 'Current Manager')}:
               </span>

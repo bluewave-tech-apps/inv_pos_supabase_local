@@ -249,7 +249,7 @@ export function SalesChannelsTable({
               onChange={(e) =>
                 setStatusFilter(e.target.value as SalesChannelStatus | 'ALL')
               }
-              className="h-8 rounded-md border border-slate-300 dark:border-[#222d42] bg-white dark:bg-[#0b0e14] px-2.5 text-xs"
+              className="h-8 rounded-md border border-border bg-card px-2.5 text-xs"
             >
               <option value="ALL">
                 {t('filters.allStatuses', { defaultValue: 'All Statuses' })}
@@ -264,7 +264,7 @@ export function SalesChannelsTable({
             <select
               value={channelTypeFilter}
               onChange={(e) => setChannelTypeFilter(e.target.value)}
-              className="h-8 rounded-md border border-slate-300 dark:border-[#222d42] bg-white dark:bg-[#0b0e14] px-2.5 text-xs"
+              className="h-8 rounded-md border border-border bg-card px-2.5 text-xs"
             >
               <option value="ALL">
                 {t('filters.allTypes', { defaultValue: 'All Types' })}
@@ -283,7 +283,7 @@ export function SalesChannelsTable({
                   e.target.value as 'ALL' | 'INTERNAL' | 'EXTERNAL'
                 )
               }
-              className="h-8 rounded-md border border-slate-300 dark:border-[#222d42] bg-white dark:bg-[#0b0e14] px-2.5 text-xs"
+              className="h-8 rounded-md border border-border bg-card px-2.5 text-xs"
             >
               <option value="ALL">
                 {t('filters.allOwnership', { defaultValue: 'All Channels' })}
@@ -314,7 +314,7 @@ export function SalesChannelsTable({
       </CardHeader>
 
       <CardContent>
-        <div className="rounded-md border border-slate-200 dark:border-[#1e2638] overflow-hidden">
+        <div className="rounded-md border border-border overflow-hidden">
           <Table>
             <TableHeader>
               {table.getHeaderGroups().map((hg) => (

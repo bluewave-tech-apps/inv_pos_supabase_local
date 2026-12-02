@@ -75,7 +75,7 @@ export const TransferDashboard: React.FC<TransferDashboardProps> = ({
             <h1 className="text-xl font-bold text-slate-900">
               Enterprise Inventory Transfers
             </h1>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted-foreground">
               Three-Step Custody Workflow • Singleton Virtual Transit Warehouse • Non-Silent Discrepancy Reconciliation
             </p>
           </div>
@@ -123,7 +123,7 @@ export const TransferDashboard: React.FC<TransferDashboardProps> = ({
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
             <span>Pending Approval</span>
             <Clock className="h-4 w-4 text-amber-500" />
           </div>
@@ -133,7 +133,7 @@ export const TransferDashboard: React.FC<TransferDashboardProps> = ({
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
             <span>Active In-Transit</span>
             <Truck className="h-4 w-4 text-blue-600" />
           </div>
@@ -143,7 +143,7 @@ export const TransferDashboard: React.FC<TransferDashboardProps> = ({
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
             <span>Overdue In-Transit (SLA)</span>
             <AlertTriangle className="h-4 w-4 text-orange-500" />
           </div>
@@ -153,7 +153,7 @@ export const TransferDashboard: React.FC<TransferDashboardProps> = ({
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
             <span>Open Investigations</span>
             <AlertTriangle className="h-4 w-4 text-red-600" />
           </div>
@@ -163,7 +163,7 @@ export const TransferDashboard: React.FC<TransferDashboardProps> = ({
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
             <span>Completed (30d)</span>
             <CheckCircle2 className="h-4 w-4 text-emerald-600" />
           </div>
@@ -176,7 +176,7 @@ export const TransferDashboard: React.FC<TransferDashboardProps> = ({
       {/* Filter Bar */}
       <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <input
             type="text"
             placeholder="Search transfer number, source, or destination warehouse..."
@@ -187,7 +187,7 @@ export const TransferDashboard: React.FC<TransferDashboardProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          <Filter className="h-4 w-4 text-slate-400" />
+          <Filter className="h-4 w-4 text-muted-foreground" />
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -230,7 +230,7 @@ export const TransferDashboard: React.FC<TransferDashboardProps> = ({
           <tbody className="divide-y divide-slate-100">
             {filteredTransfers.length === 0 ? (
               <tr>
-                <td colSpan={9} className="px-4 py-10 text-center text-slate-400">
+                <td colSpan={9} className="px-4 py-10 text-center text-muted-foreground">
                   No transfers match your current filters.
                 </td>
               </tr>

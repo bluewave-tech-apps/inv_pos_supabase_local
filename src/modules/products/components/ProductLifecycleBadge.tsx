@@ -22,7 +22,7 @@ const statusConfig: Record<
   DRAFT: {
     label: 'Draft',
     description: 'Master metadata can be edited freely. Cannot be purchased or sold.',
-    className: 'bg-slate-500/10 text-slate-400 border-slate-500/20',
+    className: 'bg-slate-500/10 text-muted-foreground border-slate-500/20',
     icon: FileEdit,
   },
   PENDING_APPROVAL: {

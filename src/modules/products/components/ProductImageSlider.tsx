@@ -334,13 +334,13 @@ export function ProductImageSlider({
 
             {/* Counter + Fullscreen Trigger */}
             <div className="absolute top-2 right-2 flex items-center gap-1.5">
-              <span className="rounded-full bg-black/70 text-white px-2 py-0.5 text-[11px] font-mono backdrop-blur-xs">
+              <span className="rounded-full bg-black/70 text-foreground px-2 py-0.5 text-[11px] font-mono backdrop-blur-xs">
                 {activeIndex + 1} / {slides.length}
               </span>
               <button
                 type="button"
                 onClick={() => setIsLightboxOpen(true)}
-                className="h-7 w-7 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-black/90 transition-colors backdrop-blur-xs"
+                className="h-7 w-7 rounded-full bg-black/70 text-foreground flex items-center justify-center hover:bg-black/90 transition-colors backdrop-blur-xs"
                 aria-label={t('products.media.expandView', 'Open fullscreen viewer')}
               >
                 <Maximize2 className="h-3.5 w-3.5" />
@@ -357,7 +357,7 @@ export function ProductImageSlider({
                     if (isRtl) goNext()
                     else goPrev()
                   }}
-                  className="hidden sm:flex opacity-0 group-hover:opacity-100 transition-opacity absolute left-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-black/65 hover:bg-black/85 text-white items-center justify-center"
+                  className="hidden sm:flex opacity-0 group-hover:opacity-100 transition-opacity absolute left-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-black/65 hover:bg-black/85 text-foreground items-center justify-center"
                   aria-label={t('products.media.prevSlide', 'Previous image')}
                 >
                   <ChevronLeft className="h-4 w-4" />
@@ -369,7 +369,7 @@ export function ProductImageSlider({
                     if (isRtl) goPrev()
                     else goNext()
                   }}
-                  className="hidden sm:flex opacity-0 group-hover:opacity-100 transition-opacity absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-black/65 hover:bg-black/85 text-white items-center justify-center"
+                  className="hidden sm:flex opacity-0 group-hover:opacity-100 transition-opacity absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-black/65 hover:bg-black/85 text-foreground items-center justify-center"
                   aria-label={t('products.media.nextSlide', 'Next image')}
                 >
                   <ChevronRight className="h-4 w-4" />

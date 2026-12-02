@@ -218,12 +218,12 @@ function AddressesPage() {
       sortable: true,
       cell: (item) => (
         <div>
-          <div className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+          <div className="font-semibold text-foreground flex items-center gap-1.5">
             <span className="font-mono text-xs text-amber-600 dark:text-amber-400">[{item.countryCode}]</span>
             {item.countryName}
           </div>
           {item.regionName && (
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="text-[11px] text-muted-foreground">
               {item.regionName} &bull; {item.cityName}
             </div>
           )}
@@ -238,7 +238,7 @@ function AddressesPage() {
             {item.street || '—'} {item.buildingNumber ? `Bldg ${item.buildingNumber}` : ''}
           </div>
           {(item.floorNumber || item.apartmentNumber || item.district) && (
-            <div className="text-[11px] text-slate-500">
+            <div className="text-[11px] text-muted-foreground">
               {[item.district, item.floorNumber && `Fl ${item.floorNumber}`, item.apartmentNumber && `Apt ${item.apartmentNumber}`]
                 .filter(Boolean)
                 .join(', ')}
@@ -250,26 +250,26 @@ function AddressesPage() {
     {
       header: t('lookups.pages.addresses.colPostal'),
       accessorKey: 'postalCode',
-      cell: (item) => item.postalCode ? <span className="font-mono text-xs">{item.postalCode}</span> : <span className="text-slate-400">—</span>,
+      cell: (item) => item.postalCode ? <span className="font-mono text-xs">{item.postalCode}</span> : <span className="text-muted-foreground">—</span>,
     },
     {
       header: t('lookups.pages.addresses.colGps'),
       cell: (item) => item.latitude != null && item.longitude != null ? (
-        <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-700 dark:text-slate-300">
+        <span className="inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground">
           <Navigation className="h-3 w-3 text-sky-500" />
           {item.latitude.toFixed(4)}, {item.longitude.toFixed(4)}
         </span>
       ) : (
-        <span className="text-slate-400 italic text-[11px]">Unmapped</span>
+        <span className="text-muted-foreground italic text-[11px]">Unmapped</span>
       ),
     },
     {
       header: t('lookups.pages.addressTypes.colDescription'),
       accessorKey: 'additionalInformation',
       cell: (item) => item.additionalInformation ? (
-        <span className="text-[11px] text-slate-500 line-clamp-1">{item.additionalInformation}</span>
+        <span className="text-[11px] text-muted-foreground line-clamp-1">{item.additionalInformation}</span>
       ) : (
-        <span className="text-slate-400">—</span>
+        <span className="text-muted-foreground">—</span>
       ),
     },
   ], [t])
@@ -316,13 +316,13 @@ function AddressesPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               Country <span className="text-rose-500">*</span>
             </label>
             <select
               value={formData.countryId}
               onChange={(e) => handleCountryChange(Number(e.target.value))}
-              className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+              className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
             >
               {countries.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -333,13 +333,13 @@ function AddressesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               Administrative Region (Optional)
             </label>
             <select
               value={formData.regionId}
               onChange={(e) => setFormData({ ...formData, regionId: e.target.value })}
-              className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+              className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
             >
               <option value="">None (National / Unspecified)</option>
               {regions.map((r) => (
@@ -351,7 +351,7 @@ function AddressesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               City / Municipality
             </label>
             <Input
@@ -364,7 +364,7 @@ function AddressesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               District / Area
             </label>
             <Input
@@ -377,7 +377,7 @@ function AddressesPage() {
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               Street Name / Avenue
             </label>
             <Input
@@ -390,7 +390,7 @@ function AddressesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               Building Number / Name
             </label>
             <Input
@@ -403,7 +403,7 @@ function AddressesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               Postal Code / ZIP
             </label>
             <Input
@@ -416,7 +416,7 @@ function AddressesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               GPS Latitude (-90 to +90)
             </label>
             <Input
@@ -432,7 +432,7 @@ function AddressesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               GPS Longitude (-180 to +180)
             </label>
             <Input
@@ -448,7 +448,7 @@ function AddressesPage() {
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               Additional Landmarks / Directions
             </label>
             <Input
@@ -461,18 +461,18 @@ function AddressesPage() {
           </div>
 
           {/* Optional Facility Association */}
-          <div className="sm:col-span-2 p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#161d2c]/50 space-y-3">
-            <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
+          <div className="sm:col-span-2 p-3 rounded-lg border border-border bg-surface-subtle/70 space-y-3">
+            <div className="text-xs font-bold text-foreground">
               Optional: Associate with Operating Facility
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div>
-                <label className="block text-[11px] text-slate-500 mb-1">Target Entity</label>
+                <label className="block text-[11px] text-muted-foreground mb-1">Target Entity</label>
                 <select
                   value={formData.linkEntityType}
                   onChange={(e) => setFormData({ ...formData, linkEntityType: e.target.value, linkEntityId: '' })}
-                  className="flex h-8 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#121824] px-2 text-xs"
+                  className="flex h-8 w-full rounded border border-border bg-card px-2 text-xs"
                 >
                   <option value="none">None (Address Catalog only)</option>
                   <option value="branch">Branch</option>
@@ -483,11 +483,11 @@ function AddressesPage() {
               {formData.linkEntityType !== 'none' && (
                 <>
                   <div>
-                    <label className="block text-[11px] text-slate-500 mb-1">Select Facility</label>
+                    <label className="block text-[11px] text-muted-foreground mb-1">Select Facility</label>
                     <select
                       value={formData.linkEntityId}
                       onChange={(e) => setFormData({ ...formData, linkEntityId: e.target.value })}
-                      className="flex h-8 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#121824] px-2 text-xs"
+                      className="flex h-8 w-full rounded border border-border bg-card px-2 text-xs"
                     >
                       <option value="">Select facility...</option>
                       {formData.linkEntityType === 'branch'
@@ -505,11 +505,11 @@ function AddressesPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] text-slate-500 mb-1">Address Role</label>
+                    <label className="block text-[11px] text-muted-foreground mb-1">Address Role</label>
                     <select
                       value={formData.linkAddressTypeId}
                       onChange={(e) => setFormData({ ...formData, linkAddressTypeId: Number(e.target.value) })}
-                      className="flex h-8 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#121824] px-2 text-xs"
+                      className="flex h-8 w-full rounded border border-border bg-card px-2 text-xs"
                     >
                       {addressTypes.map((at) => (
                         <option key={at.id} value={at.id}>

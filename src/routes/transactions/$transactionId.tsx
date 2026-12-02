@@ -82,18 +82,18 @@ function TransactionDetailPage() {
         <div className="flex items-center gap-3">
           <Link
             to="/transactions"
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-secondary/80"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> {t('transactions.backToHub')}
           </Link>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white">
+          <h1 className="text-xl font-bold text-foreground">
             {t('transactions.detailTitle', { id: transactionId })}
           </h1>
         </div>
       </div>
 
       {loading ? (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1420] p-8 text-center text-sm text-slate-400 dark:text-slate-500">
+        <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-slate-400 dark:text-slate-500">
           {t('transactions.loadingLineage')}
         </div>
       ) : (
@@ -103,17 +103,17 @@ function TransactionDetailPage() {
           </div>
 
           <PermissionGate permission="transactions.transaction.reverse">
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1420] p-5 shadow-sm">
+            <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
               <div className="mb-3 flex items-center gap-2 text-red-700 dark:text-rose-400">
                 <RotateCcw className="h-5 w-5" />
                 <h3 className="font-bold">{t('transactions.reversalTitle')}</h3>
               </div>
-              <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mb-4 text-xs text-muted-foreground">
                 {t('transactions.reversalDesc')}
               </p>
               <form onSubmit={handleReverse} className="space-y-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  <label className="block text-xs font-medium text-muted-foreground">
                     {t('transactions.reversalReasonLabel')}
                   </label>
                   <textarea
@@ -123,7 +123,7 @@ function TransactionDetailPage() {
                     value={reversalReason}
                     onChange={(e) => setReversalReason(e.target.value)}
                     placeholder={t('transactions.reversalReasonPlaceholder')}
-                    className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-rose-500 focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-rose-500 focus:outline-none"
                   />
                 </div>
                 <button

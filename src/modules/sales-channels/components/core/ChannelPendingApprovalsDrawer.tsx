@@ -69,7 +69,7 @@ export function ChannelPendingApprovalsDrawer({
             requests.map((req) => (
               <div
                 key={req.id}
-                className="rounded-lg border border-slate-200 dark:border-[#1e2638] p-3.5 space-y-2.5"
+                className="rounded-lg border border-border p-3.5 space-y-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">

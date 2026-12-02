@@ -403,7 +403,7 @@ export function PriceListDashboard({
                           <CheckCircle2 className="h-3 w-3" /> Active
                         </span>
                       ) : pl.status === 'ARCHIVED' ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/70 px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700">
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded-full border border-border">
                           <Archive className="h-3 w-3" /> Archived
                         </span>
                       ) : (
