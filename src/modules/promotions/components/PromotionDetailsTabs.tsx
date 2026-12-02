@@ -9,7 +9,11 @@ import {
   GitBranch,
   Lock,
   Unlock,
+  ShieldAlert,
+  ShieldCheck,
+  X,
 } from 'lucide-react'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -21,6 +25,8 @@ import { ScopeChannelSelector } from './ScopeChannelSelector'
 
 interface PromotionDetailsTabsProps {
   promotion: any
+  currentEmployeeId?: string | null
+  canBypassSod?: boolean
   onSubmit: (versionId: string) => Promise<void>
   onApprove: (versionId: string) => Promise<void>
   onReject: (versionId: string, reason: string) => Promise<void>
@@ -37,6 +43,8 @@ interface PromotionDetailsTabsProps {
 
 export function PromotionDetailsTabs({
   promotion,
+  currentEmployeeId = null,
+  canBypassSod = false,
   onSubmit,
   onApprove,
   onReject,
@@ -55,14 +63,37 @@ export function PromotionDetailsTabs({
   >('overview')
   const [rejectReason, setRejectReason] = useState('')
   const [busyAction, setBusyAction] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
 
   const versions: any[] = promotion?.versions ?? []
   const currentVersion = versions[0]
 
+  const normalizedCurrentEmpId = currentEmployeeId != null ? String(currentEmployeeId) : null
+  const submittedBy =
+    currentVersion?.submittedByEmployeeId != null
+      ? String(currentVersion.submittedByEmployeeId)
+      : null
+  const createdBy =
+    currentVersion?.createdByEmployeeId != null
+      ? String(currentVersion.createdByEmployeeId)
+      : null
+  const isSubmitter = Boolean(
+    normalizedCurrentEmpId &&
+      ((submittedBy != null && submittedBy === normalizedCurrentEmpId) ||
+        (submittedBy == null && createdBy != null && createdBy === normalizedCurrentEmpId))
+  )
+  const isBlockedBySod =
+    currentVersion?.status === 'PENDING_APPROVAL' && isSubmitter && !canBypassSod
+
   const runAction = async (fn: () => Promise<void>) => {
     setBusyAction(true)
+    setActionError(null)
     try {
       await fn()
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Failed to complete promotion action.'
+      )
     } finally {
       setBusyAction(false)
     }
@@ -123,7 +154,12 @@ export function PromotionDetailsTabs({
               <PermissionGate permission="promotions.promotion.approve">
                 <Button
                   variant="default"
-                  disabled={busyAction}
+                  disabled={busyAction || isBlockedBySod}
+                  title={
+                    isBlockedBySod
+                      ? 'Segregation of Duties: submitter cannot self-approve this promotion'
+                      : undefined
+                  }
                   onClick={() => runAction(() => onApprove(String(currentVersion.id)))}
                   className="gap-1.5"
                 >
@@ -204,6 +240,51 @@ export function PromotionDetailsTabs({
           </div>
         </CardHeader>
       </Card>
+
+      {actionError && (
+        <Alert variant="destructive" className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-2">
+            <ShieldAlert className="h-4 w-4 mt-0.5 shrink-0" />
+            <div>
+              <AlertTitle>Action Failed</AlertTitle>
+              <AlertDescription>{actionError}</AlertDescription>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-6 w-6 p-0 shrink-0"
+            onClick={() => setActionError(null)}
+            aria-label="Dismiss error"
+          >
+            <X className="h-3.5 w-3.5" />
+          </Button>
+        </Alert>
+      )}
+
+      {isBlockedBySod && (
+        <Alert variant="warning">
+          <ShieldAlert className="h-4 w-4" />
+          <AlertTitle>Segregation of Duties Notice</AlertTitle>
+          <AlertDescription>
+            You submitted this promotion version for approval. To preserve governance integrity,
+            another authorized approver must review and approve it.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {currentVersion?.status === 'PENDING_APPROVAL' && isSubmitter && canBypassSod && (
+        <Alert className="border-blue-500/30 bg-blue-500/10 text-blue-800 dark:text-blue-200 [&>svg]:text-blue-600 dark:[&>svg]:text-blue-400">
+          <ShieldCheck className="h-4 w-4" />
+          <AlertTitle>Segregation of Duties Bypass Authorized</AlertTitle>
+          <AlertDescription>
+            You submitted this promotion version. Your role holds{' '}
+            <code>promotions.promotion.bypass_sod</code>; self-approval will be explicitly recorded
+            in the audit trail.
+          </AlertDescription>
+        </Alert>
+      )}
 
       {currentVersion?.status === 'PENDING_APPROVAL' && (
         <PermissionGate permission="promotions.promotion.reject">

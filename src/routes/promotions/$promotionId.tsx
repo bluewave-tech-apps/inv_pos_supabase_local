@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
+import { useAuth } from '@/modules/auth/hooks/useAuth'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
 import { PromotionDetailsTabs } from '@/modules/promotions/components/PromotionDetailsTabs'
 import { PromotionRouteErrorFallback } from '@/modules/promotions/components/PromotionErrorBoundary'
 import {
@@ -31,8 +33,18 @@ export const Route = createFileRoute('/promotions/$promotionId')({
 
 function PromotionDetailRoute() {
   const { promotionId } = Route.useParams()
+  const { employeeProfile } = useAuth()
+  const { profile: authProfile, hasPermission } = useAuthorization()
   const [promotion, setPromotion] = useState<any>(null)
   const [loading, setLoading] = useState(true)
+
+  const currentEmployeeId =
+    employeeProfile?.id != null
+      ? String(employeeProfile.id)
+      : authProfile?.employeeId
+        ? String(authProfile.employeeId)
+        : null
+  const canBypassSod = hasPermission('promotions.promotion.bypass_sod')
 
   const load = async () => {
     setLoading(true)
@@ -58,6 +70,8 @@ function PromotionDetailRoute() {
         ) : promotion ? (
           <PromotionDetailsTabs
             promotion={promotion}
+            currentEmployeeId={currentEmployeeId}
+            canBypassSod={canBypassSod}
             onSubmit={async (versionId) => {
               await submitPromotionVersionServerFn({
                 data: { companyId: '1', promotionId, versionId },

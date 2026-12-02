@@ -111,12 +111,23 @@ export const approvePromotionVersionServerFn = createServerFn({ method: 'POST' }
     const ctx = await requireAuthenticatedContext({
       requiredPermission: 'promotions.promotion.approve',
     })
+    const { authorizeOperation } = await import(
+      '@/modules/rbac/services/operation-authorizer.server'
+    )
+    const canBypass = await authorizeOperation({
+      requiredPermission: 'promotions.promotion.bypass_sod',
+      employeeId: ctx.employeeId.toString(),
+      throwOnDenied: false,
+    })
     return serializeBigInts(
-      await promotionApprovalService.approveVersion({
-        ...data,
-        companyId: ctx.companyId.toString(),
-        actorEmployeeId: ctx.employeeId.toString(),
-      })
+      await promotionApprovalService.approveVersion(
+        {
+          ...data,
+          companyId: ctx.companyId.toString(),
+          actorEmployeeId: ctx.employeeId.toString(),
+        },
+        { allowSelfApproval: canBypass.allowed }
+      )
     )
   })
 

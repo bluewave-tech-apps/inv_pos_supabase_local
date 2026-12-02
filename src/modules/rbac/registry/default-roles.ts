@@ -703,6 +703,7 @@ export const DEFAULT_ROLES: DefaultRoleDefinition[] = (() => {
       'promotions.promotion.update',
       'promotions.promotion.submit',
       'promotions.promotion.approve',
+      'promotions.promotion.bypass_sod',
       'promotions.promotion.reject',
       'promotions.promotion.publish',
       'promotions.promotion.pause',

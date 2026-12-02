@@ -2474,6 +2474,16 @@ export const STANDARD_PERMISSIONS: CatalogPermission[] = [
     sensitivity: 'SENSITIVE',
   },
   {
+    key: 'promotions.promotion.bypass_sod',
+    moduleKey: 'promotions',
+    resource: 'promotion',
+    action: 'bypass_sod',
+    displayName: 'Bypass Promotion Approval SoD',
+    description:
+      'Allow self-approval of promotion versions submitted by the same user and override Segregation of Duties',
+    sensitivity: 'CRITICAL',
+  },
+  {
     key: 'promotions.promotion.reject',
     moduleKey: 'promotions',
     resource: 'promotion',

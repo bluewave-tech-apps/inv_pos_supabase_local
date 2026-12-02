@@ -10,12 +10,28 @@ export const Route = createFileRoute('/api/promotions/$promotionId/approve')({
           const { getTenantContext } = await import('@/modules/products/api/tenant-context.server')
           const { promotionApprovalService } = await import('@/modules/promotions/services/promotion-approval.service')
           const ctx = await getTenantContext()
-          const result = await promotionApprovalService.approveVersion({
-            companyId: String(body.companyId ?? ctx.companyId),
-            promotionId: params.promotionId,
-            versionId: String(body.versionId ?? ''),
-            actorEmployeeId: body.actorEmployeeId ?? ctx.employeeId?.toString() ?? null,
-          })
+          const actorEmployeeId = body.actorEmployeeId ?? ctx.employeeId?.toString() ?? null
+          let allowSelfApproval = false
+          if (actorEmployeeId) {
+            const { authorizeOperation } = await import(
+              '@/modules/rbac/services/operation-authorizer.server'
+            )
+            const canBypass = await authorizeOperation({
+              requiredPermission: 'promotions.promotion.bypass_sod',
+              employeeId: String(actorEmployeeId),
+              throwOnDenied: false,
+            })
+            allowSelfApproval = canBypass.allowed
+          }
+          const result = await promotionApprovalService.approveVersion(
+            {
+              companyId: String(body.companyId ?? ctx.companyId),
+              promotionId: params.promotionId,
+              versionId: String(body.versionId ?? ''),
+              actorEmployeeId,
+            },
+            { allowSelfApproval }
+          )
           return jsonOk(result)
         } catch (err) {
           return jsonError(err)
