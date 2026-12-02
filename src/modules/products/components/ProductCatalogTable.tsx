@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React, { useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import {
   useReactTable,
@@ -25,6 +25,7 @@ import { useCategoryTree } from '../hooks/useProductCategories'
 import { useBrands } from '../hooks/useBrands'
 import { useProductFilterStore } from '../stores/product-filter.store'
 import type { ProductSummaryDto, ProductType, ProductStatus } from '../types/products.types'
+import { ProductImageLightbox, type ProductLightboxSlide } from './ProductImageLightbox'
 
 export function ProductCatalogTable() {
   const {
@@ -68,6 +69,10 @@ export function ProductCatalogTable() {
   const products = response?.data || []
   const total = response?.total || 0
   const totalPages = Math.ceil(total / pageSize) || 1
+  const [lightboxProduct, setLightboxProduct] = useState<{
+    name: string
+    slides: ProductLightboxSlide[]
+  } | null>(null)
 
   const columns = useMemo<ColumnDef<ProductSummaryDto>[]>(
     () => [
@@ -76,15 +81,49 @@ export function ProductCatalogTable() {
         header: 'Product',
         cell: ({ row }) => {
           const p = row.original
+          const urls =
+            p.galleryUrls && p.galleryUrls.length > 0
+              ? p.galleryUrls
+              : p.imageUrl
+                ? [p.imageUrl]
+                : []
+          const photoCount = Math.max(p.imageCount || 0, urls.length)
+
           return (
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-lg bg-muted border flex items-center justify-center shrink-0 overflow-hidden">
-                {p.imageUrl ? (
-                  <img src={p.imageUrl} alt={p.name} className="h-full w-full object-cover" />
-                ) : (
+              {urls.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLightboxProduct({
+                      name: p.name,
+                      slides: urls.map((url, idx) => ({
+                        id: `${p.id}-${idx}`,
+                        url,
+                        fileName: `${p.name} (${idx + 1})`,
+                        isPrimary: idx === 0,
+                      })),
+                    })
+                  }
+                  className="relative h-10 w-10 rounded-lg bg-muted border flex items-center justify-center shrink-0 overflow-hidden hover:ring-2 hover:ring-primary/50 transition-all cursor-pointer"
+                  title="Preview product photos"
+                >
+                  <img
+                    src={p.imageUrl || urls[0]}
+                    alt={p.name}
+                    className="h-full w-full object-cover"
+                  />
+                  {photoCount > 1 && (
+                    <span className="absolute bottom-0.5 right-0.5 rounded bg-black/75 text-white px-1 text-[9px] font-mono leading-tight">
+                      {photoCount}
+                    </span>
+                  )}
+                </button>
+              ) : (
+                <div className="h-10 w-10 rounded-lg bg-muted border flex items-center justify-center shrink-0 overflow-hidden">
                   <Package className="h-5 w-5 text-muted-foreground opacity-60" />
-                )}
-              </div>
+                </div>
+              )}
               <div className="min-w-0">
                 <Link
                   to="/products/$productId"
@@ -325,32 +364,34 @@ export function ProductCatalogTable() {
             </Link>
           </div>
         ) : (
-          <table className="w-full text-sm text-left">
-            <thead className="bg-muted/50 text-muted-foreground font-medium text-xs border-b">
-              {table.getHeaderGroups().map((headerGroup) => (
-                <tr key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => (
-                    <th key={header.id} className="py-3 px-4">
-                      {header.isPlaceholder
-                        ? null
-                        : flexRender(header.column.columnDef.header, header.getContext())}
-                    </th>
-                  ))}
-                </tr>
-              ))}
-            </thead>
-            <tbody className="divide-y divide-border">
-              {table.getRowModel().rows.map((row) => (
-                <tr key={row.id} className="hover:bg-accent/40 transition-colors">
-                  {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id} className="py-3 px-4">
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="bg-muted/50 text-muted-foreground font-medium text-xs border-b">
+                {table.getHeaderGroups().map((headerGroup) => (
+                  <tr key={headerGroup.id}>
+                    {headerGroup.headers.map((header) => (
+                      <th key={header.id} className="py-3 px-4">
+                        {header.isPlaceholder
+                          ? null
+                          : flexRender(header.column.columnDef.header, header.getContext())}
+                      </th>
+                    ))}
+                  </tr>
+                ))}
+              </thead>
+              <tbody className="divide-y divide-border">
+                {table.getRowModel().rows.map((row) => (
+                  <tr key={row.id} className="hover:bg-accent/40 transition-colors">
+                    {row.getVisibleCells().map((cell) => (
+                      <td key={cell.id} className="py-3 px-4">
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
 
         {/* Pagination Bar */}
@@ -400,6 +441,15 @@ export function ProductCatalogTable() {
           </div>
         )}
       </div>
+
+      <ProductImageLightbox
+        slides={lightboxProduct?.slides || []}
+        open={Boolean(lightboxProduct)}
+        onOpenChange={(open) => {
+          if (!open) setLightboxProduct(null)
+        }}
+        productName={lightboxProduct?.name}
+      />
     </div>
   )
 }

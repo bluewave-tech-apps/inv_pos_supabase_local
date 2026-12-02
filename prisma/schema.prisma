@@ -300,6 +300,7 @@ model Company {
   customerPricingRuleVersions    CustomerPricingRuleVersion[]
   minimumSellingPrices           MinimumSellingPrice[]
   priceChangeAuditLogs           PriceChangeAuditLog[]
+  productImages                  ProductImage[]
 
   @@index([countryId])
   @@index([defaultCurrencyId])
@@ -1176,6 +1177,7 @@ model Employee {
   updatedMinimumSellingPrices      MinimumSellingPrice[]            @relation("MinimumSellingPriceUpdatedBy")
   priceChangeAuditLogsAsActor      PriceChangeAuditLog[]            @relation("PriceAuditActor")
   priceChangeAuditLogsAsApprover   PriceChangeAuditLog[]            @relation("PriceAuditApprover")
+  productImagesUploaded            ProductImage[]                   @relation("ProductImageUploadedBy")
 
   @@index([status, primaryBranchId])
   @@index([defaultSalesChannelId])
@@ -1733,6 +1735,7 @@ model Product {
   customerPricingRules        CustomerPricingRule[]
   minimumSellingPrices        MinimumSellingPrice[]
   priceChangeAuditLogs        PriceChangeAuditLog[]
+  images                      ProductImage[]
 
   @@unique([companyId, productCode])
   @@unique([companyId, primarySku])
@@ -1742,6 +1745,31 @@ model Product {
   @@index([companyId, productType])
   @@index([baseUomId])
   @@map("products")
+}
+
+model ProductImage {
+  id                   BigInt   @id @default(autoincrement())
+  companyId            BigInt   @map("company_id")
+  productId            BigInt   @map("product_id")
+  storageBucket        String   @default("product-images") @map("storage_bucket") @db.VarChar(80)
+  fileKey              String   @unique @map("file_key") @db.VarChar(400)
+  publicUrl            String   @map("public_url") @db.VarChar(500)
+  fileName             String   @map("file_name") @db.VarChar(255)
+  mimeType             String   @map("mime_type") @db.VarChar(60)
+  fileSizeBytes        Int      @map("file_size_bytes")
+  sortOrder            Int      @default(0) @map("sort_order") @db.SmallInt
+  isPrimary            Boolean  @default(false) @map("is_primary")
+  uploadedByEmployeeId BigInt?  @map("uploaded_by_employee_id")
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company            Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  product            Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  uploadedByEmployee Employee? @relation("ProductImageUploadedBy", fields: [uploadedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, productId, sortOrder])
+  @@index([productId, isPrimary])
+  @@map("product_images")
 }
 
 model ProductVariant {

@@ -39,7 +39,7 @@ export const CreateProductInputSchema = z.object({
   trackSerialNumber: z.boolean().optional().default(false),
   primarySku: z.string().min(2).max(50),
   imageUrl: z.string().url().max(500).or(z.literal('')).optional().nullable(),
-  galleryUrls: z.array(z.string().url().max(500)).optional().default([]),
+  galleryUrls: z.array(z.string().url().max(500)).max(5).optional().default([]),
   configuredAttributes: z
     .array(
       z.object({

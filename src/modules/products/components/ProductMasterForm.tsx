@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from '@tanstack/react-router'
+import { useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
@@ -26,7 +27,11 @@ import {
   CreateProductInputSchema,
   type CreateProductInput,
 } from '../schemas/product.schema'
-import { useCreateProduct, useUpdateProduct } from '../hooks/useProducts'
+import { useCreateProduct, useUpdateProduct, productKeys } from '../hooks/useProducts'
+import { fileToBase64, productImageKeys, useProductImages } from '../hooks/useProductImages'
+import { uploadProductImageServerFn } from '../api/product-images.server'
+import { type AllowedProductImageMime } from '../schemas/product-image.schema'
+import { ProductImageManager, type StagedProductImage } from './ProductImageManager'
 import { useCategoryTree } from '../hooks/useProductCategories'
 import { useBrands } from '../hooks/useBrands'
 import { useAttributes, useCreateAttribute, useUpdateAttribute } from '../hooks/useProductVariants'
@@ -43,9 +48,13 @@ interface ProductMasterFormProps {
 
 export function ProductMasterForm({ initialData, isEdit = false }: ProductMasterFormProps) {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const createMutation = useCreateProduct()
   const updateMutation = useUpdateProduct()
   const updateAttributeMutation = useUpdateAttribute()
+  const { data: liveEditImages } = useProductImages(
+    isEdit ? initialData?.id : undefined
+  )
 
   const { data: categoryTree = [] } = useCategoryTree()
   const { data: brands = [] } = useBrands()
@@ -54,6 +63,9 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
   const { data: catalogAttributes = [] } = useAttributes()
 
   const [formError, setFormError] = useState<string | null>(null)
+  const [stagedImages, setStagedImages] = useState<StagedProductImage[]>([])
+  const [isUploadingStaged, setIsUploadingStaged] = useState(false)
+  const [uploadProgressText, setUploadProgressText] = useState<string | null>(null)
   const [isCatalogDialogOpen, setIsCatalogDialogOpen] = useState(false)
   const [selectedAttrToAdd, setSelectedAttrToAdd] = useState('')
   const [customValueInput, setCustomValueInput] = useState<{
@@ -464,13 +476,57 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
       }
 
       if (isEdit && initialData) {
+        const { imageUrl: _ignoredImageUrl, galleryUrls: _ignoredGalleryUrls, ...updatePayload } =
+          payload
         const updated = await updateMutation.mutateAsync({
           id: initialData.id,
-          ...payload,
+          ...updatePayload,
         })
         navigate({ to: `/products/${updated.id}` })
       } else {
         const created = await createMutation.mutateAsync(payload)
+        if (stagedImages.length > 0) {
+          setIsUploadingStaged(true)
+          let hadUploadError = false
+          try {
+            for (let idx = 0; idx < stagedImages.length; idx++) {
+              const staged = stagedImages[idx]
+              setUploadProgressText(
+                `Uploading image ${idx + 1} of ${stagedImages.length}...`
+              )
+              try {
+                const base64Content = await fileToBase64(staged.file)
+                await uploadProductImageServerFn({
+                  data: {
+                    productId: created.id,
+                    fileName: staged.file.name,
+                    mimeType: staged.file.type.toLowerCase() as AllowedProductImageMime,
+                    fileSizeBytes: staged.file.size,
+                    base64Content,
+                    isPrimary: staged.isPrimary || idx === 0,
+                  },
+                })
+              } catch {
+                hadUploadError = true
+              }
+            }
+            await Promise.all([
+              queryClient.invalidateQueries({ queryKey: productKeys.detail(created.id) }),
+              queryClient.invalidateQueries({ queryKey: productKeys.lists() }),
+              queryClient.invalidateQueries({
+                queryKey: productImageKeys.byProduct(created.id),
+              }),
+            ])
+          } finally {
+            setIsUploadingStaged(false)
+            setUploadProgressText(null)
+          }
+
+          if (hadUploadError) {
+            navigate({ to: `/products/${created.id}/edit` })
+            return
+          }
+        }
         navigate({ to: `/products/${created.id}` })
       }
     } catch (err: any) {
@@ -512,11 +568,20 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
           </Button>
           <Button
             type="submit"
-            disabled={isSubmitting || createMutation.isPending || updateMutation.isPending}
+            disabled={
+              isSubmitting ||
+              createMutation.isPending ||
+              updateMutation.isPending ||
+              isUploadingStaged
+            }
             className="gap-2"
           >
             <Save className="h-4 w-4" />
-            {isEdit ? 'Save Changes' : 'Create Product Master'}
+            {uploadProgressText
+              ? uploadProgressText
+              : isEdit
+                ? 'Save Changes'
+                : 'Create Product Master'}
           </Button>
         </div>
       </div>
@@ -1074,13 +1139,25 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
               Media & Photography
             </h2>
 
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-muted-foreground">Image URL</label>
-              <Input
-                {...register('imageUrl')}
-                placeholder="https://example.com/photo.jpg"
+            {isEdit && initialData?.id ? (
+              <ProductImageManager
+                mode="edit"
+                productId={initialData.id}
+                images={liveEditImages ?? initialData.images ?? []}
+                legacyImageUrl={initialData.imageUrl}
+                productStatus={initialData.status}
+                productName={initialData.name}
               />
-            </div>
+            ) : (
+              <ProductImageManager
+                mode="create"
+                stagedImages={stagedImages}
+                onStagedImagesChange={setStagedImages}
+                isUploading={isUploadingStaged}
+                uploadProgressText={uploadProgressText}
+                productName={watch('name') || undefined}
+              />
+            )}
           </Card>
 
           {isEdit && initialData?.id && (

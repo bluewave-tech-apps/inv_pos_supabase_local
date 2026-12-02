@@ -20,6 +20,7 @@ import { SkuHistoryModal } from "@/modules/products/components/SkuHistoryModal";
 import { MultiBarcodeManager } from "@/modules/products/components/MultiBarcodeManager";
 import { UnitConversionTable } from "@/modules/products/components/UnitConversionTable";
 import { StorageComplianceCard } from "@/modules/products/components/StorageComplianceCard";
+import { ProductImageSlider } from "@/modules/products/components/ProductImageSlider";
 
 export const Route = createFileRoute("/products/$productId/")({
   component: ProductDetailPage,
@@ -226,21 +227,18 @@ function ProductDetailPage() {
           <StorageComplianceCard product={product} />
         </div>
 
-        {/* Sidebar: Photo & Meta info */}
-        <div className="space-y-6">
-          <Card className="p-6 text-center space-y-3">
-            <div className="h-40 w-full rounded-lg bg-muted border flex items-center justify-center overflow-hidden">
-              {product.imageUrl ? (
-                <img
-                  src={product.imageUrl}
-                  alt={product.name}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <Package className="h-12 w-12 text-muted-foreground opacity-30" />
-              )}
-            </div>
-            <div className="text-xs text-muted-foreground text-left space-y-1">
+        {/* Sidebar: Photo & Meta info (shown first on mobile for swipeable gallery) */}
+        <div className="space-y-6 order-first md:order-last">
+          <Card className="p-4 sm:p-5 space-y-4">
+            <ProductImageSlider
+              productId={product.id}
+              productName={product.name}
+              productStatus={product.status}
+              images={product.images || []}
+              legacyImageUrl={product.imageUrl}
+              onChanged={() => refetch()}
+            />
+            <div className="text-xs text-muted-foreground text-left space-y-1 pt-2 border-t">
               <div>
                 {t("products.detailPage.created")}{" "}
                 {new Date(product.createdAt).toLocaleDateString()}
