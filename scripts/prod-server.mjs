@@ -86,7 +86,14 @@ function addOriginWithWebsocket(origins, rawUrl) {
 }
 
 function buildDynamicCsp() {
-  const origins = new Set(["'self'", 'https://*.supabase.co', 'wss://*.supabase.co'])
+  const origins = new Set([
+    "'self'",
+    'https://*.supabase.co',
+    'wss://*.supabase.co',
+    'https://maps.googleapis.com',
+    'https://places.googleapis.com',
+    'https://maps.gstatic.com',
+  ])
   if (process.env.NODE_ENV !== 'production') {
     origins.add('http://localhost:8001')
     origins.add('ws://localhost:8001')
@@ -100,11 +107,11 @@ function buildDynamicCsp() {
   }
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline'",
-    "style-src 'self' 'unsafe-inline'",
+    "script-src 'self' 'unsafe-inline' https://maps.googleapis.com https://maps.gstatic.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src 'self' data: https: blob:",
-    "font-src 'self' data:",
-    "worker-src 'self'",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "worker-src 'self' blob:",
     "manifest-src 'self'",
     `connect-src ${Array.from(origins).join(' ')}`,
     "frame-ancestors 'none'",
@@ -124,7 +131,7 @@ function setStaticSecurityAndCacheHeaders(res, pathname, isHttps) {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
   res.setHeader(
     'Permissions-Policy',
-    'camera=(self), microphone=(), geolocation=(), browsing-topics=()',
+    'camera=(self), microphone=(), geolocation=(self), browsing-topics=()',
   )
   res.setHeader('Content-Security-Policy', buildDynamicCsp())
 
