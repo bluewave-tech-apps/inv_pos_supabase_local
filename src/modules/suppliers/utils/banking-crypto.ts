@@ -11,6 +11,47 @@ const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 12; // Standard GCM IV length (96 bits)
 const TAG_LENGTH = 16; // Standard GCM Auth Tag length (128 bits)
 
+export const BANKING_ENCRYPTION_KEY_MISSING_CODE = 'BANKING_ENCRYPTION_KEY_MISSING';
+export const BANKING_ENCRYPTION_USER_ERROR_MESSAGE =
+  'Supplier banking encryption is not configured on the server. Please contact your system administrator.';
+
+/**
+ * Checks whether a banking encryption key is configured in the server environment.
+ */
+export function isBankingEncryptionKeyConfigured(): boolean {
+  return Boolean(
+    process.env.BANKING_ENCRYPTION_KEY?.trim() ||
+    process.env.ENCRYPTION_KEY?.trim()
+  );
+}
+
+/**
+ * Type guard for missing banking encryption key errors.
+ */
+export function isBankingEncryptionKeyMissingError(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    error.message.includes(BANKING_ENCRYPTION_KEY_MISSING_CODE)
+  );
+}
+
+/**
+ * Logs internal configuration errors on the server and returns a safe error for UI responses.
+ */
+export function sanitizeBankingCryptoError(
+  error: unknown,
+  operation: 'encrypt' | 'decrypt'
+): Error {
+  if (isBankingEncryptionKeyMissingError(error)) {
+    console.error(
+      `[supplier-banking] Failed to ${operation} banking data: ${(error as Error).message}`
+    );
+    return new Error(BANKING_ENCRYPTION_USER_ERROR_MESSAGE);
+  }
+
+  return error instanceof Error ? error : new Error(String(error));
+}
+
 /**
  * Derives a deterministic 32-byte AES key from environment configuration
  */
@@ -21,7 +62,7 @@ function getEncryptionKey(): Buffer {
 
   if (!secret) {
     throw new Error(
-      'BANKING_ENCRYPTION_KEY_MISSING: Set BANKING_ENCRYPTION_KEY or ENCRYPTION_KEY in environment configuration.'
+      `${BANKING_ENCRYPTION_KEY_MISSING_CODE}: Set BANKING_ENCRYPTION_KEY or ENCRYPTION_KEY in environment configuration.`
     );
   }
 

@@ -32,8 +32,12 @@ vi.mock('@/lib/db/prisma', () => ({
 
 import { assertSameOriginRequest } from '@/modules/auth/services/request-guard.server'
 import {
+  BANKING_ENCRYPTION_USER_ERROR_MESSAGE,
   decryptBankingData,
   encryptBankingData,
+  isBankingEncryptionKeyConfigured,
+  isBankingEncryptionKeyMissingError,
+  sanitizeBankingCryptoError,
 } from '@/modules/suppliers/utils/banking-crypto'
 import { documentRenderingService } from '@/modules/documents/services/document-rendering.service'
 import { ImportExportService } from '@/modules/products/services/import-export.service'
@@ -48,6 +52,7 @@ describe('Security Hardening Regression Suite', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
     if (originalBankingKey === undefined) {
       delete process.env.BANKING_ENCRYPTION_KEY
     } else {
@@ -137,6 +142,51 @@ describe('Security Hardening Regression Suite', () => {
       const cipherText = encryptBankingData('SA0380000000608010167519')
       expect(cipherText).not.toContain('SA0380000000608010167519')
       expect(decryptBankingData(cipherText)).toBe('SA0380000000608010167519')
+    })
+
+    it('reports banking encryption key configuration status accurately', () => {
+      delete process.env.BANKING_ENCRYPTION_KEY
+      delete process.env.ENCRYPTION_KEY
+      expect(isBankingEncryptionKeyConfigured()).toBe(false)
+
+      process.env.BANKING_ENCRYPTION_KEY = '   '
+      expect(isBankingEncryptionKeyConfigured()).toBe(false)
+
+      process.env.BANKING_ENCRYPTION_KEY = 'unit-test-32-byte-banking-secret!'
+      expect(isBankingEncryptionKeyConfigured()).toBe(true)
+
+      delete process.env.BANKING_ENCRYPTION_KEY
+      process.env.ENCRYPTION_KEY = 'fallback-encryption-key'
+      expect(isBankingEncryptionKeyConfigured()).toBe(true)
+    })
+
+    it('sanitizes BANKING_ENCRYPTION_KEY_MISSING without leaking env var names and logs server-side', () => {
+      delete process.env.BANKING_ENCRYPTION_KEY
+      delete process.env.ENCRYPTION_KEY
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      let caught: unknown
+      try {
+        encryptBankingData('1234567890')
+      } catch (err) {
+        caught = err
+      }
+
+      expect(isBankingEncryptionKeyMissingError(caught)).toBe(true)
+      const sanitized = sanitizeBankingCryptoError(caught, 'encrypt')
+      expect(sanitized.message).toBe(BANKING_ENCRYPTION_USER_ERROR_MESSAGE)
+      expect(sanitized.message).not.toMatch(/BANKING_ENCRYPTION_KEY|ENCRYPTION_KEY/)
+      expect(errorSpy).toHaveBeenCalledTimes(1)
+      errorSpy.mockRestore()
+    })
+
+    it('preserves unrelated errors in sanitizeBankingCryptoError', () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const domainError = new Error('Forbidden: Insufficient permissions')
+
+      expect(sanitizeBankingCryptoError(domainError, 'decrypt')).toBe(domainError)
+      expect(errorSpy).not.toHaveBeenCalled()
+      errorSpy.mockRestore()
     })
   })
 

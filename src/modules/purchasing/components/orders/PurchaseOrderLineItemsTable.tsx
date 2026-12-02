@@ -4,7 +4,7 @@
  * @module modules/purchasing/components/orders/PurchaseOrderLineItemsTable
  */
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Table,
@@ -19,7 +19,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { VirtualCombobox, type VirtualComboboxOption } from '@/components/ui/virtual-combobox';
-import { Trash2, Plus, ShieldCheck, Tag, Sparkles, Scale, Layers } from 'lucide-react';
+import { Trash2, Plus, Pencil, ShieldCheck, Tag, Sparkles, Scale, Layers } from 'lucide-react';
 import type { DraftPOLine } from '../../stores/purchase-order.store';
 import {
   listPurchasingProductsServerFn,
@@ -33,6 +33,7 @@ interface PurchaseOrderLineItemsTableProps {
   supplierId?: string;
   orderDate?: string;
   onAddLine?: (line: Omit<DraftPOLine, 'lineNumber'>) => void;
+  onUpdateLine?: (index: number, line: Partial<DraftPOLine>) => void;
   onRemoveLine?: (index: number) => void;
   isReadOnly?: boolean;
   currencyCode?: string;
@@ -43,12 +44,15 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
   supplierId,
   orderDate,
   onAddLine,
+  onUpdateLine,
   onRemoveLine,
   isReadOnly = false,
   currencyCode = 'EGP',
 }) => {
-  // Modal / form state for adding a line
+  // Modal / form state for adding or editing a line
   const [showAddForm, setShowAddForm] = useState(false);
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const skipContractPriceRef = useRef(false);
   const [productId, setProductId] = useState('');
   const [productName, setProductName] = useState('');
   const [variantId, setVariantId] = useState('');
@@ -112,8 +116,11 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
     enabled: !!supplierId && !!productId && !!purchaseUomId,
   });
 
-  // Automatically apply contracted supplier price when available
+  // Automatically apply contracted supplier price when available (unless hydrating an existing edited line)
   useEffect(() => {
+    if (skipContractPriceRef.current) {
+      return;
+    }
     if (contractPrice?.unitPrice) {
       setUnitPrice(contractPrice.unitPrice);
       setHasContractPrice(true);
@@ -121,6 +128,14 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
       setHasContractPrice(false);
     }
   }, [contractPrice]);
+
+  // Sync custom conversion flag once UOM data finishes loading for an edited line
+  useEffect(() => {
+    if (editingIndex === null || !uomData || !purchaseUomId) return;
+    const isBase = uomData.baseUom?.id === purchaseUomId;
+    const isConfigured = uomData.conversions?.some((c) => c.toUomId === purchaseUomId);
+    setIsConversionCustom(!isBase && !isConfigured);
+  }, [editingIndex, uomData, purchaseUomId]);
 
   // Format Products for VirtualCombobox
   const productOptions: VirtualComboboxOption[] = useMemo(() => {
@@ -202,6 +217,7 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
 
   // Handle Product Selection
   const handleProductChange = (newProductId: string) => {
+    skipContractPriceRef.current = false;
     setProductId(newProductId);
     setVariantId('');
     setVariantName('');
@@ -233,6 +249,7 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
 
   // Handle Variant Selection
   const handleVariantChange = (newVariantId: string) => {
+    skipContractPriceRef.current = false;
     setVariantId(newVariantId);
     const variant = variants.find((v) => v.id === newVariantId);
     if (variant) {
@@ -255,6 +272,7 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
 
   // Handle UOM Selection & Conversion Factor Calculation
   const handleUomChange = (newUomId: string) => {
+    skipContractPriceRef.current = false;
     setPurchaseUomId(newUomId);
     if (!uomData || !newUomId) return;
 
@@ -291,37 +309,9 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
     return (qty * factor).toFixed(2);
   }, [orderedQuantity, conversionFactor]);
 
-  // Form Submit
-  const handleAddLineSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!productId || !purchaseUomId || Number(orderedQuantity) <= 0) return;
-
-    const fullDescription = variantName
-      ? `${productName} (${variantName})`
-      : productName;
-
-    if (onAddLine) {
-      onAddLine({
-        productId,
-        productName: fullDescription,
-        variantId: variantId || null,
-        inventoryItemId: inventoryItemId || null,
-        inventoryCode: inventoryCode || null,
-        sku,
-        purchaseUomId,
-        uomName: uomName || 'Unit',
-        conversionFactor,
-        orderedQuantity,
-        unitPrice,
-        discountType,
-        discountValue,
-        taxRatePercent,
-        isInspectionRequired,
-        notes,
-      });
-    }
-
-    // Reset Form
+  const resetLineForm = () => {
+    skipContractPriceRef.current = false;
+    setEditingIndex(null);
     setProductId('');
     setProductName('');
     setVariantId('');
@@ -338,9 +328,82 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
     setHasContractPrice(false);
     setDiscountType(null);
     setDiscountValue('0.0000');
+    setTaxRatePercent('14.0000');
     setIsInspectionRequired(false);
     setNotes('');
     setShowAddForm(false);
+  };
+
+  const handleStartEditLine = (index: number) => {
+    const target = lines[index];
+    if (!target) return;
+    skipContractPriceRef.current = true;
+    setEditingIndex(index);
+    setProductId(target.productId);
+    setProductName(target.productName || '');
+    setVariantId(target.variantId || '');
+    setVariantName('');
+    setInventoryItemId(target.inventoryItemId ?? null);
+    setInventoryCode(target.inventoryCode ?? null);
+    setSku(target.sku || '');
+    setPurchaseUomId(target.purchaseUomId);
+    setUomName(target.uomName || '');
+    setConversionFactor(target.conversionFactor || '1.000000');
+    setIsConversionCustom(false);
+    setOrderedQuantity(target.orderedQuantity || '1.0000');
+    setUnitPrice(target.unitPrice || '0.0000');
+    setHasContractPrice(false);
+    setDiscountType((target.discountType as 'PERCENTAGE' | 'FIXED_AMOUNT' | null) ?? null);
+    setDiscountValue(target.discountValue || '0.0000');
+    setTaxRatePercent(target.taxRatePercent || '0.0000');
+    setIsInspectionRequired(Boolean(target.isInspectionRequired));
+    setNotes(target.notes || '');
+    setShowAddForm(true);
+  };
+
+  // Form Submit
+  const handleAddLineSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!productId || !purchaseUomId || Number(orderedQuantity) <= 0) return;
+
+    const selectedProd = products.find((p) => p.id === productId);
+    const resolvedVariantName =
+      variantName ||
+      (variantId ? variants.find((v) => v.id === variantId)?.variantName || '' : '');
+    const fullDescription = resolvedVariantName
+      ? `${selectedProd ? selectedProd.name : productName} (${resolvedVariantName})`
+      : variantId
+        ? productName || selectedProd?.name || ''
+        : selectedProd
+          ? selectedProd.name
+          : productName;
+
+    const linePayload: Omit<DraftPOLine, 'lineNumber'> = {
+      productId,
+      productName: fullDescription,
+      variantId: variantId || null,
+      inventoryItemId: inventoryItemId || null,
+      inventoryCode: inventoryCode || null,
+      sku,
+      purchaseUomId,
+      uomName: uomName || 'Unit',
+      conversionFactor,
+      orderedQuantity,
+      unitPrice,
+      discountType,
+      discountValue,
+      taxRatePercent,
+      isInspectionRequired,
+      notes: notes || null,
+    };
+
+    if (editingIndex !== null && onUpdateLine) {
+      onUpdateLine(editingIndex, linePayload);
+    } else if (onAddLine) {
+      onAddLine(linePayload);
+    }
+
+    resetLineForm();
   };
 
   return (
@@ -357,7 +420,14 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setShowAddForm(!showAddForm)}
+            onClick={() => {
+              if (showAddForm) {
+                resetLineForm();
+              } else {
+                setEditingIndex(null);
+                setShowAddForm(true);
+              }
+            }}
             className="flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
@@ -373,8 +443,17 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
         >
           <div className="flex items-center justify-between pb-2 border-b border-border/50">
             <span className="font-semibold text-sm text-foreground flex items-center gap-2">
-              <Plus className="w-4 h-4 text-primary" />
-              New Order Line Item
+              {editingIndex !== null ? (
+                <>
+                  <Pencil className="w-4 h-4 text-primary" />
+                  Edit Order Line Item #{editingIndex + 1}
+                </>
+              ) : (
+                <>
+                  <Plus className="w-4 h-4 text-primary" />
+                  New Order Line Item
+                </>
+              )}
             </span>
             {hasContractPrice && (
               <Badge variant="outline" className="bg-emerald-500/10 text-emerald-500 border-emerald-500/30 text-[11px] gap-1">
@@ -583,7 +662,7 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => setShowAddForm(false)}
+              onClick={resetLineForm}
             >
               Cancel
             </Button>
@@ -592,7 +671,7 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
               size="sm"
               disabled={!productId || !purchaseUomId || (selectedProduct?.hasVariants ? !variantId : false)}
             >
-              Add Item
+              {editingIndex !== null ? 'Update Item' : 'Add Item'}
             </Button>
           </div>
         </form>
@@ -612,7 +691,7 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
               <TableHead className="text-right">Tax</TableHead>
               <TableHead className="text-right">Line Total</TableHead>
               <TableHead className="w-24 text-center">Inspection</TableHead>
-              {!isReadOnly && <TableHead className="w-12 text-center">Action</TableHead>}
+              {!isReadOnly && <TableHead className="w-20 text-center">Action</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -686,15 +765,35 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
                   </TableCell>
                   {!isReadOnly && (
                     <TableCell className="text-center">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="text-muted-foreground hover:text-destructive h-8 w-8"
-                        onClick={() => onRemoveLine && onRemoveLine(idx)}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
+                      <div className="flex items-center justify-center gap-1">
+                        {onUpdateLine && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            title="Edit line item"
+                            className="text-muted-foreground hover:text-primary h-8 w-8"
+                            onClick={() => handleStartEditLine(idx)}
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          title="Remove line item"
+                          className="text-muted-foreground hover:text-destructive h-8 w-8"
+                          onClick={() => {
+                            if (editingIndex === idx) {
+                              resetLineForm();
+                            }
+                            onRemoveLine && onRemoveLine(idx);
+                          }}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
                     </TableCell>
                   )}
                 </TableRow>

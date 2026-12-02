@@ -643,6 +643,17 @@ export const STANDARD_SCREENS: RegisteredScreen[] = [
     isNavVisible: false,
   },
   {
+    id: 326,
+    moduleKey: 'purchasing',
+    key: 'purchasing.orders.edit',
+    name: 'Edit Draft Purchase Order',
+    description: 'Modify draft or returned purchase orders before submission',
+    routePath: '/purchasing/orders/$orderId/edit',
+    requiredPermissionKey: 'purchasing.order.edit',
+    displayOrder: 23,
+    isNavVisible: false,
+  },
+  {
     id: 104,
     moduleKey: 'purchasing',
     key: 'purchasing.receipts.list',

@@ -4,7 +4,7 @@
  * @module modules/purchasing/components/orders/POApprovalDialog
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -33,6 +33,12 @@ export const POApprovalDialog: React.FC<POApprovalDialogProps> = ({
   isSubmitting = false,
 }) => {
   const [comments, setComments] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) {
+      setComments('');
+    }
+  }, [isOpen]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,10 +105,17 @@ export const PORejectionDialog: React.FC<PORejectionDialogProps> = ({
 }) => {
   const [reason, setReason] = useState('');
 
+  useEffect(() => {
+    if (!isOpen) {
+      setReason('');
+    }
+  }, [isOpen]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reason.trim()) return;
-    onConfirm(reason);
+    const trimmed = reason.trim();
+    if (trimmed.length < 3) return;
+    onConfirm(trimmed);
   };
 
   return (
@@ -167,10 +180,18 @@ export const POReturnDialog: React.FC<POReturnDialogProps> = ({
 }) => {
   const [comments, setComments] = useState('');
 
+  useEffect(() => {
+    if (!isOpen) {
+      setComments('');
+    }
+  }, [isOpen]);
+
+  const trimmedComments = comments.trim();
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!comments.trim()) return;
-    onConfirm(comments);
+    if (trimmedComments.length < 3) return;
+    onConfirm(trimmedComments);
   };
 
   return (
@@ -192,10 +213,11 @@ export const POReturnDialog: React.FC<POReturnDialogProps> = ({
               Correction Instructions *
             </label>
             <Input
-              placeholder="Describe corrections needed..."
+              placeholder="Describe corrections needed (min 3 chars)..."
               value={comments}
               onChange={(e) => setComments(e.target.value)}
               required
+              minLength={3}
             />
           </div>
 
@@ -206,7 +228,7 @@ export const POReturnDialog: React.FC<POReturnDialogProps> = ({
             <Button
               type="submit"
               className="bg-amber-600 hover:bg-amber-700 text-white"
-              disabled={isSubmitting || !comments.trim()}
+              disabled={isSubmitting || trimmedComments.length < 3}
             >
               {isSubmitting ? 'Returning...' : 'Return Order'}
             </Button>

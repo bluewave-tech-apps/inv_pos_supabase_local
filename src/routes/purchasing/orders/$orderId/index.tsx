@@ -1,16 +1,14 @@
 /**
- * Purchase Order Details & Approval Actions Route View
+ * Purchase Order Details, Approval Actions & Audit Trail Route View
  * Feature: 008-purchase-order-receiving
- * @module routes/purchasing/orders/$orderId
+ * @module routes/purchasing/orders/$orderId/index
  */
 
 import React, { useState } from 'react';
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
-  ShoppingBag,
-  Building,
   Warehouse as WarehouseIcon,
   Users,
   Calendar,
@@ -22,7 +20,6 @@ import {
   Truck,
   FileEdit,
   AlertCircle,
-  Clock,
   ExternalLink,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -41,6 +38,7 @@ import {
   submitPurchaseOrderServerFn,
   approvePurchaseOrderServerFn,
   rejectPurchaseOrderServerFn,
+  returnPurchaseOrderForCorrectionServerFn,
   getPurchaseOrderRevisionsServerFn,
   reassignPurchaseOrderWarehouseServerFn,
 } from '@/modules/purchasing/api/purchase-orders.api';
@@ -50,18 +48,19 @@ import {
   POReturnDialog,
 } from '@/modules/purchasing/components/orders/POApprovalDialog';
 import { POApprovalHistoryTimeline } from '@/modules/purchasing/components/orders/POApprovalHistoryTimeline';
+import { POReturnedFeedbackBanner } from '@/modules/purchasing/components/orders/POReturnedFeedbackBanner';
 import { PurchaseOrderFinancialSummary } from '@/modules/purchasing/components/orders/PurchaseOrderFinancialSummary';
 import { PORevisionHistoryModal } from '@/modules/purchasing/components/orders/PORevisionHistoryModal';
 import { VirtualTransitWarehouseBanner } from '@/modules/purchasing/components/receiving/VirtualTransitWarehouseBanner';
+import { formatPurchasingError } from '@/modules/purchasing/utils/error-formatter';
 import type { PurchaseOrderStatus } from '@/modules/purchasing/types/purchasing.types';
 
-export const Route = createFileRoute('/purchasing/orders/$orderId')({
+export const Route = createFileRoute('/purchasing/orders/$orderId/')({
   component: PurchaseOrderDetailPage,
 });
 
 function PurchaseOrderDetailPage() {
   const { orderId } = Route.useParams();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const [isApprovalOpen, setIsApprovalOpen] = useState(false);
@@ -70,7 +69,7 @@ function PurchaseOrderDetailPage() {
   const [isRevisionHistoryOpen, setIsRevisionHistoryOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const { data: po, isLoading, refetch } = useQuery({
+  const { data: po, isLoading } = useQuery({
     queryKey: ['purchase-order', orderId],
     queryFn: () => getPurchaseOrderServerFn({ data: orderId }),
   });
@@ -92,7 +91,8 @@ function PurchaseOrderDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['purchase-order', orderId] });
       queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
     },
-    onError: (err: any) => setActionError(err.message),
+    onError: (err: unknown) =>
+      setActionError(formatPurchasingError(err, 'Failed to submit Purchase Order.')),
   });
 
   const reassignWarehouseMutation = useMutation({
@@ -110,7 +110,8 @@ function PurchaseOrderDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
       queryClient.invalidateQueries({ queryKey: ['purchase-receipts'] });
     },
-    onError: (err: any) => setActionError(err.message),
+    onError: (err: unknown) =>
+      setActionError(formatPurchasingError(err, 'Failed to reassign warehouse.')),
   });
 
   const approveMutation = useMutation({
@@ -125,7 +126,8 @@ function PurchaseOrderDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['purchase-order', orderId] });
       queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
     },
-    onError: (err: any) => setActionError(err.message),
+    onError: (err: unknown) =>
+      setActionError(formatPurchasingError(err, 'Failed to approve Purchase Order.')),
   });
 
   const rejectMutation = useMutation({
@@ -140,7 +142,24 @@ function PurchaseOrderDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['purchase-order', orderId] });
       queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
     },
-    onError: (err: any) => setActionError(err.message),
+    onError: (err: unknown) =>
+      setActionError(formatPurchasingError(err, 'Failed to reject Purchase Order.')),
+  });
+
+  const returnMutation = useMutation({
+    mutationFn: async (comments: string) => {
+      setActionError(null);
+      return await returnPurchaseOrderForCorrectionServerFn({
+        data: { purchaseOrderId: orderId, comments },
+      });
+    },
+    onSuccess: () => {
+      setIsReturnOpen(false);
+      queryClient.invalidateQueries({ queryKey: ['purchase-order', orderId] });
+      queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
+    },
+    onError: (err: unknown) =>
+      setActionError(formatPurchasingError(err, 'Failed to return Purchase Order for correction.')),
   });
 
   if (isLoading || !po) {
@@ -208,15 +227,27 @@ function PurchaseOrderDetailPage() {
         {/* Workflow Actions */}
         <div className="flex flex-wrap items-center gap-2">
           {po.status === 'DRAFT' && (
-            <Button
-              size="sm"
-              onClick={() => submitMutation.mutate()}
-              disabled={submitMutation.isPending}
-              className="flex items-center gap-1.5"
-            >
-              <Send className="w-4 h-4" />
-              {submitMutation.isPending ? 'Submitting...' : 'Submit for Approval'}
-            </Button>
+            <>
+              <Link to="/purchasing/orders/$orderId/edit" params={{ orderId: po.id }}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="flex items-center gap-1.5"
+                >
+                  <FileEdit className="w-4 h-4" />
+                  Edit Draft
+                </Button>
+              </Link>
+              <Button
+                size="sm"
+                onClick={() => submitMutation.mutate()}
+                disabled={submitMutation.isPending}
+                className="flex items-center gap-1.5"
+              >
+                <Send className="w-4 h-4" />
+                {submitMutation.isPending ? 'Submitting...' : 'Submit for Approval'}
+              </Button>
+            </>
           )}
 
           {po.status === 'PENDING_APPROVAL' && (
@@ -278,6 +309,13 @@ function PurchaseOrderDetailPage() {
           <span>{actionError}</span>
         </div>
       )}
+
+      <POReturnedFeedbackBanner
+        status={po.status}
+        approvals={po.approvals}
+        orderId={po.id}
+        showEditLink
+      />
 
       {po.isVirtualTransitWarehouse &&
         ['DRAFT', 'PENDING_APPROVAL', 'APPROVED'].includes(po.status) && (
@@ -412,21 +450,7 @@ function PurchaseOrderDetailPage() {
 
       {/* Financial Summary & Audit Trail */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <POApprovalHistoryTimeline
-          events={
-            po.approvedAt
-              ? [
-                  {
-                    id: '1',
-                    stepNumber: 1,
-                    decision: 'APPROVED',
-                    approverName: po.approvedByName || 'Procurement Approver',
-                    decidedAt: po.approvedAt,
-                  },
-                ]
-              : []
-          }
-        />
+        <POApprovalHistoryTimeline events={po.approvals ?? []} />
 
         <div>
           <PurchaseOrderFinancialSummary
@@ -455,6 +479,14 @@ function PurchaseOrderDetailPage() {
         onConfirm={(reason) => rejectMutation.mutate(reason)}
         poNumber={po.poNumber}
         isSubmitting={rejectMutation.isPending}
+      />
+
+      <POReturnDialog
+        isOpen={isReturnOpen}
+        onClose={() => setIsReturnOpen(false)}
+        onConfirm={(comments) => returnMutation.mutate(comments)}
+        poNumber={po.poNumber}
+        isSubmitting={returnMutation.isPending}
       />
 
       <PORevisionHistoryModal

@@ -79,6 +79,14 @@ export const UpdatePurchaseOrderRequestSchema = CreatePurchaseOrderRequestSchema
   id: z.string().min(1, 'Purchase Order ID is required'),
 });
 
+export const UpdateDraftPurchaseOrderServerInputSchema = CreatePurchaseOrderServerInputSchema.extend({
+  purchaseOrderId: z.string().min(1, 'Purchase Order ID is required'),
+});
+
+export const UpdateDraftPurchaseOrderRequestSchema = CreatePurchaseOrderRequestSchema.extend({
+  purchaseOrderId: z.string().min(1, 'Purchase Order ID is required'),
+});
+
 export const SubmitPurchaseOrderRequestSchema = z.object({
   purchaseOrderId: z.string().min(1, 'Purchase Order ID is required'),
   comments: z.string().max(1000).optional(),
@@ -92,6 +100,15 @@ export const ApprovePurchaseOrderRequestSchema = z.object({
 export const RejectPurchaseOrderRequestSchema = z.object({
   purchaseOrderId: z.string().min(1, 'Purchase Order ID is required'),
   rejectionReason: z.string().min(3, 'Rejection reason must be at least 3 characters').max(1000),
+});
+
+export const ReturnPurchaseOrderRequestSchema = z.object({
+  purchaseOrderId: z.string().min(1, 'Purchase Order ID is required'),
+  comments: z
+    .string()
+    .trim()
+    .min(3, 'Correction instructions must be at least 3 characters')
+    .max(1000),
 });
 
 export const RevisePurchaseOrderRequestSchema = z.object({
@@ -135,9 +152,12 @@ export type PurchaseOrderLineInput = z.input<typeof PurchaseOrderLineInputSchema
 export type CreatePurchaseOrderRequest = z.input<typeof CreatePurchaseOrderRequestSchema>;
 export type CreatePurchaseOrderServerInput = z.input<typeof CreatePurchaseOrderServerInputSchema>;
 export type UpdatePurchaseOrderRequest = z.infer<typeof UpdatePurchaseOrderRequestSchema>;
+export type UpdateDraftPurchaseOrderServerInput = z.input<typeof UpdateDraftPurchaseOrderServerInputSchema>;
+export type UpdateDraftPurchaseOrderRequest = z.input<typeof UpdateDraftPurchaseOrderRequestSchema>;
 export type SubmitPurchaseOrderRequest = z.infer<typeof SubmitPurchaseOrderRequestSchema>;
 export type ApprovePurchaseOrderRequest = z.infer<typeof ApprovePurchaseOrderRequestSchema>;
 export type RejectPurchaseOrderRequest = z.infer<typeof RejectPurchaseOrderRequestSchema>;
+export type ReturnPurchaseOrderRequest = z.infer<typeof ReturnPurchaseOrderRequestSchema>;
 export type RevisePurchaseOrderRequest = z.input<typeof RevisePurchaseOrderRequestSchema>;
 export type ClosePurchaseOrderRequest = z.infer<typeof ClosePurchaseOrderRequestSchema>;
 export type PurchaseOrderFilter = z.input<typeof PurchaseOrderFilterSchema>;

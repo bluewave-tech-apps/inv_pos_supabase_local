@@ -59,6 +59,26 @@ function refreshDotenvIntoProcessEnv(rootDir: string, mode: string) {
 function refreshDotenvOnRestartPlugin(): Plugin {
   let rootDir = process.cwd()
   let activeMode = 'development'
+  let bankingKeyMissingWarned = false
+
+  const checkBankingEncryptionKeyEnv = () => {
+    const configured = Boolean(
+      process.env.BANKING_ENCRYPTION_KEY?.trim() ||
+      process.env.ENCRYPTION_KEY?.trim(),
+    )
+
+    if (!configured) {
+      console.warn(
+        '[env] Warning: BANKING_ENCRYPTION_KEY (or ENCRYPTION_KEY) is not set. Supplier banking encryption/unmasking will fail closed until configured in .env (generate via: node -e "console.log(require(\'node:crypto\').randomBytes(32).toString(\'hex\'))").',
+      )
+      bankingKeyMissingWarned = true
+    } else if (bankingKeyMissingWarned) {
+      console.info(
+        '[env] BANKING_ENCRYPTION_KEY detected; supplier banking encryption is now active.',
+      )
+      bankingKeyMissingWarned = false
+    }
+  }
 
   return {
     name: 'refresh-dotenv-on-restart',
@@ -67,11 +87,13 @@ function refreshDotenvOnRestartPlugin(): Plugin {
       rootDir = config.root ? path.resolve(config.root) : process.cwd()
       activeMode = env.mode || 'development'
       refreshDotenvIntoProcessEnv(rootDir, activeMode)
+      checkBankingEncryptionKeyEnv()
     },
     configureServer(server) {
       const handleEnvChange = (changedFile: string) => {
         if (path.basename(changedFile).startsWith('.env')) {
           refreshDotenvIntoProcessEnv(rootDir, activeMode)
+          checkBankingEncryptionKeyEnv()
         }
       }
       server.watcher.on('change', handleEnvChange)

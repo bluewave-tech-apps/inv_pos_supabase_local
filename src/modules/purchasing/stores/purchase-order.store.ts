@@ -11,6 +11,7 @@ import {
   calculateOrderTotals,
 } from '../utils/purchasing-calculations';
 import type { PurchaseOrderLineInput } from '../schemas/purchase-order.schema';
+import type { PurchaseOrderDTO } from '../types/purchasing.types';
 
 export interface DraftPOLine extends PurchaseOrderLineInput {
   productName?: string;
@@ -61,6 +62,7 @@ export interface PurchaseOrderStoreState {
   addLine: (line: Omit<DraftPOLine, 'lineNumber'>) => void;
   updateLine: (index: number, line: Partial<DraftPOLine>) => void;
   removeLine: (index: number) => void;
+  hydrateFromPO: (po: PurchaseOrderDTO) => void;
   clearStore: () => void;
   recalculateTotals: () => void;
 }
@@ -167,6 +169,59 @@ export const usePurchaseOrderStore = create<PurchaseOrderStoreState>((set, get) 
       taxAmount: totals.taxAmount,
       grandTotal: totals.grandTotal,
     });
+  },
+
+  hydrateFromPO: (po) => {
+    const mappedLines: DraftPOLine[] = (po.lines || []).map((l, idx) => {
+      const calc = calculateLineFinancials({
+        orderedQuantity: l.orderedQuantity,
+        unitPrice: l.unitPrice,
+        conversionFactor: l.conversionFactor,
+        discountType: (l.discountType as 'PERCENTAGE' | 'FIXED_AMOUNT' | null) ?? null,
+        discountValue: l.discountValue,
+        taxRatePercent: l.taxRatePercent,
+      });
+
+      return {
+        id: l.id,
+        lineNumber: l.lineNumber || idx + 1,
+        productId: l.productId,
+        productName: l.productName,
+        sku: l.sku,
+        variantId: l.variantId ?? null,
+        inventoryItemId: l.inventoryItemId ?? null,
+        inventoryCode: l.inventoryCode ?? null,
+        purchaseUomId: l.purchaseUomId,
+        uomName: l.purchaseUomName,
+        conversionFactor: l.conversionFactor,
+        orderedQuantity: l.orderedQuantity,
+        orderedBaseQuantity: l.orderedBaseQuantity,
+        unitPrice: l.unitPrice,
+        discountType: (l.discountType as 'PERCENTAGE' | 'FIXED_AMOUNT' | null) ?? null,
+        discountValue: l.discountValue,
+        taxRatePercent: l.taxRatePercent,
+        isInspectionRequired: l.isInspectionRequired,
+        notes: l.notes ?? null,
+        grossAmount: calc.grossAmount,
+        discountAmount: calc.discountAmount,
+        taxAmount: calc.taxAmount,
+        lineTotal: calc.lineTotal,
+      };
+    });
+
+    set({
+      branchId: po.branchId,
+      warehouseId: po.warehouseId,
+      supplierId: po.supplierId,
+      orderDate: po.orderDate,
+      expectedDeliveryDate: po.expectedDeliveryDate ?? '',
+      paymentTerms: po.paymentTerms ?? '',
+      referenceNumber: po.referenceNumber ?? '',
+      notes: po.notes ?? '',
+      lines: mappedLines,
+      isSubmitting: false,
+    });
+    get().recalculateTotals();
   },
 
   clearStore: () => {
