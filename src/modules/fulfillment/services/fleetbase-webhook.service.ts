@@ -12,6 +12,7 @@
  */
 
 import { prisma } from '@/lib/db/prisma';
+import type { ShipmentStatus } from '@/generated/prisma/client';
 import crypto from 'crypto';
 import { fulfillmentAuditService } from './fulfillment-audit.service';
 import {
@@ -153,7 +154,7 @@ export class FleetbaseWebhookService {
     }
 
     // 5. Map external event to internal status (ZERO stock side effects)
-    let nextStatus: any = null;
+    let nextStatus: ShipmentStatus | null = null;
     let auditReason = `Fleetbase event: ${payload.event}`;
 
     switch (payload.event) {
@@ -197,7 +198,10 @@ export class FleetbaseWebhookService {
         if (nextStatus === 'DELIVERED') {
           await tx.fulfillment.update({
             where: { id: shipment.fulfillmentId },
-            data: { status: 'COMPLETED' },
+            data: {
+              status: 'COMPLETED',
+              completedAt: new Date(),
+            },
           });
         }
 
@@ -205,8 +209,9 @@ export class FleetbaseWebhookService {
           {
             companyId: companyIdBig,
             shipmentId: shipment.id,
-            fromStatus: shipment.status,
-            toStatus: nextStatus,
+            previousStatus: shipment.status,
+            newStatus: nextStatus,
+            externalEventId: payload.id,
             reason: auditReason,
           },
           tx

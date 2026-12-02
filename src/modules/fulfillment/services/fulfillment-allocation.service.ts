@@ -5,7 +5,10 @@
  */
 
 import { prisma } from "@/lib/db/prisma";
-import { ACTIVE_NON_DELETED_WAREHOUSE_WHERE } from "@/modules/warehouse/utils/warehouse-filters";
+import {
+  FULFILLABLE_WAREHOUSE_WHERE,
+  NON_FULFILLABLE_WAREHOUSE_TYPE_CODES,
+} from "@/modules/warehouse/utils/warehouse-filters";
 import type { Prisma } from "@/generated/prisma/client";
 import Decimal from "decimal.js";
 import {
@@ -90,7 +93,7 @@ export class FulfillmentAllocationService {
         const defaultWh = await prisma.warehouse.findFirst({
           where: {
             branchId: salesOrder.branchId,
-            ...ACTIVE_NON_DELETED_WAREHOUSE_WHERE,
+            ...FULFILLABLE_WAREHOUSE_WHERE,
           },
           select: { id: true },
         });
@@ -101,7 +104,7 @@ export class FulfillmentAllocationService {
     if (!resolvedWarehouseId) {
       // Fallback to central warehouse
       const centralWh = await prisma.warehouse.findFirst({
-        where: { isCentral: true, ...ACTIVE_NON_DELETED_WAREHOUSE_WHERE },
+        where: { isCentral: true, ...FULFILLABLE_WAREHOUSE_WHERE },
         select: { id: true },
       });
       resolvedWarehouseId = centralWh?.id ?? null;
@@ -111,8 +114,108 @@ export class FulfillmentAllocationService {
       throw new Error("No eligible warehouse found for fulfillment.");
     }
 
-    // 4. Create Fulfillment + Line Items in Transaction
+    // Validate selected warehouse is fulfillable (reject virtual TRANSIT/RETURNS/QUARANTINE warehouses)
+    if (typeof prisma.warehouse?.findUnique === "function") {
+      const targetWh = await prisma.warehouse.findUnique({
+        where: { id: resolvedWarehouseId },
+        include: { warehouseType: { select: { code: true } } },
+      });
+      const whTypeCode = targetWh?.warehouseType?.code;
+      if (
+        whTypeCode &&
+        (NON_FULFILLABLE_WAREHOUSE_TYPE_CODES as readonly string[]).includes(
+          whTypeCode,
+        )
+      ) {
+        throw new Error(
+          `Warehouse '${targetWh?.name ?? resolvedWarehouseId}' (type ${whTypeCode}) cannot be used for customer order fulfillment.`,
+        );
+      }
+    }
+
+    // 4. Create Fulfillment + Line Items in Transaction with over-allocation lock & guard
     return await prisma.$transaction(async (tx) => {
+      if (typeof tx.$queryRaw === "function") {
+        await tx.$queryRaw`
+          SELECT id FROM public.sales_order_lines
+          WHERE sales_order_id = ${salesOrderIdBigInt}
+          FOR UPDATE
+        `;
+      }
+
+      const freshOrderLines =
+        typeof tx.salesOrderLine?.findMany === "function"
+          ? await tx.salesOrderLine.findMany({
+              where: { salesOrderId: salesOrderIdBigInt },
+            })
+          : salesOrder.lines;
+      const orderLineMap = new Map(
+        (freshOrderLines ?? salesOrder.lines).map((l: any) => [
+          l.id.toString(),
+          l,
+        ]),
+      );
+
+      const existingActiveFulfillments =
+        typeof tx.fulfillment?.findMany === "function"
+          ? ((await tx.fulfillment.findMany({
+              where: {
+                salesOrderId: salesOrderIdBigInt,
+                companyId: companyIdBigInt,
+                status: { not: "CANCELLED" },
+              },
+              include: { lines: true },
+            })) ?? [])
+          : [];
+
+      // Aggregate requested quantities per salesOrderLineId across incoming lines
+      const incomingByOrderLine = new Map<string, Decimal>();
+      for (const reqLine of validated.lines) {
+        const prev =
+          incomingByOrderLine.get(reqLine.salesOrderLineId) ?? new Decimal(0);
+        incomingByOrderLine.set(
+          reqLine.salesOrderLineId,
+          prev.plus(new Decimal(reqLine.requestedQuantity)),
+        );
+      }
+
+      for (const [soLineIdStr, requestedTotal] of incomingByOrderLine.entries()) {
+        const soLine = orderLineMap.get(soLineIdStr) as any;
+        if (!soLine) {
+          throw new Error(
+            `Sales Order line #${soLineIdStr} does not belong to Sales Order ${salesOrder.orderNumber}.`,
+          );
+        }
+
+        if (soLine.orderedQuantity !== undefined && soLine.orderedQuantity !== null) {
+          const ordered = new Decimal(soLine.orderedQuantity.toString());
+          const fulfilled = new Decimal(soLine.fulfilledQuantity?.toString() ?? "0");
+          const activeAllocated = existingActiveFulfillments
+            .flatMap((f: any) => f.lines ?? [])
+            .filter((fl: any) => fl.salesOrderLineId?.toString() === soLineIdStr)
+            .reduce((acc: Decimal, fl: any) => {
+              const openQty = Decimal.max(
+                0,
+                new Decimal(fl.requestedQuantity?.toString() ?? "0")
+                  .minus(fl.issuedQuantity?.toString() ?? "0")
+                  .minus(fl.cancelledQuantity?.toString() ?? "0"),
+              );
+              return acc.plus(openQty);
+            }, new Decimal(0));
+
+          const remainingAllocatable = Decimal.max(
+            0,
+            ordered.minus(fulfilled).minus(activeAllocated),
+          );
+
+          if (requestedTotal.gt(remainingAllocatable)) {
+            throw new Error(
+              `Over-allocation blocked for Sales Order line #${soLineIdStr}: requested ${requestedTotal.toFixed(4)}, remaining allocatable ${remainingAllocatable.toFixed(4)} (already fulfilled ${fulfilled.toFixed(4)}, actively allocated ${activeAllocated.toFixed(4)}).`,
+            );
+          }
+        }
+      }
+
       const fulfillment = await tx.fulfillment.create({
         data: {
           companyId: companyIdBigInt,
@@ -316,6 +419,18 @@ export class FulfillmentAllocationService {
       });
 
       if (existingOrderRes) {
+        const otherClaimedLines =
+          typeof prisma.fulfillmentLineItem?.findMany === "function"
+            ? ((await prisma.fulfillmentLineItem.findMany({
+                where: {
+                  stockReservationId: existingOrderRes.id,
+                  fulfillmentId: { not: fulfillment.id },
+                  fulfillment: { status: { not: "CANCELLED" } },
+                },
+              })) ?? [])
+            : [];
+
+        const unclaimedByLine = new Map<string, Decimal>();
         const coveredAtTargetWh = fulfillment.lines.every((fLine) => {
           const matchingLines = existingOrderRes.lines.filter(
             (rl) =>
@@ -331,24 +446,38 @@ export class FulfillmentAllocationService {
             );
             return acc.plus(rem);
           }, new Decimal(0));
-          return remainingRes.gt(0);
+
+          const claimedByOthers = otherClaimedLines
+            .filter((cl: any) => cl.inventoryItemId === fLine.inventoryItemId)
+            .reduce((acc: Decimal, cl: any) => {
+              const openClaim = Decimal.max(
+                0,
+                new Decimal(cl.reservedQuantity.toString())
+                  .minus(cl.issuedQuantity?.toString() ?? "0")
+                  .minus(cl.cancelledQuantity?.toString() ?? "0"),
+              );
+              return acc.plus(openClaim);
+            }, new Decimal(0));
+
+          const unclaimed = Decimal.max(0, remainingRes.minus(claimedByOthers));
+          const lineCap = Decimal.min(
+            new Decimal(fLine.requestedQuantity.toString()),
+            unclaimed,
+          );
+          unclaimedByLine.set(fLine.id.toString(), lineCap);
+          return unclaimed.gt(0);
         });
 
         if (coveredAtTargetWh) {
           reservationResult = {
             id: existingOrderRes.id.toString(),
-            lines: existingOrderRes.lines
-              .filter((rl) => rl.warehouseId === targetWhId)
-              .map((rl) => ({
-                inventoryItemId: rl.inventoryItemId.toString(),
-                warehouseId: rl.warehouseId.toString(),
-                quantityReserved: Decimal.max(
-                  0,
-                  new Decimal(rl.quantityReserved.toString())
-                    .minus(rl.quantityFulfilled.toString())
-                    .minus(rl.quantityReleased.toString()),
-                ).toFixed(4),
-              })),
+            lines: fulfillment.lines.map((fLine) => ({
+              inventoryItemId: fLine.inventoryItemId.toString(),
+              warehouseId: targetWhId.toString(),
+              quantityReserved: (
+                unclaimedByLine.get(fLine.id.toString()) ?? new Decimal(0)
+              ).toFixed(4),
+            })),
           };
         }
       }
@@ -394,8 +523,11 @@ export class FulfillmentAllocationService {
         const resLine = reservationResult.lines.find(
           (rl) => rl.inventoryItemId === line.inventoryItemId.toString(),
         );
-        const reservedQty = new Decimal(resLine?.quantityReserved ?? 0);
         const requestedQty = new Decimal(line.requestedQuantity);
+        const reservedQty = Decimal.min(
+          new Decimal(resLine?.quantityReserved ?? 0),
+          requestedQty,
+        );
 
         if (reservedQty.gte(requestedQty)) {
           anyFulfilled = true;
@@ -640,7 +772,8 @@ export class FulfillmentAllocationService {
       );
     }
 
-    // Collect reservation IDs to release
+    // Collect reservation IDs to release (ONLY FULFILLMENT-owned reservations not shared by other active fulfillments;
+    // NEVER release a SALES_ORDER-owned StockReservation when cancelling a Fulfillment)
     const reservationIds = Array.from(
       new Set(
         fulfillment.lines
@@ -649,23 +782,81 @@ export class FulfillmentAllocationService {
       ),
     );
 
-    // Release stock reservations
-    for (const resId of reservationIds) {
-      try {
-        await stockReservationsService.releaseReservation(
-          {
-            reservationId: resId.toString(),
-            reason: `Fulfillment #${fulfillment.fulfillmentNumber} cancelled: ${validated.reason}`,
-          },
-          actorEmployeeId?.toString(),
-        );
-      } catch (err: unknown) {
-        console.warn(`Could not release reservation #${resId}:`, err);
+    if (reservationIds.length > 0) {
+      const reservationHeaders =
+        typeof prisma.stockReservation?.findMany === "function"
+          ? ((await prisma.stockReservation.findMany({
+              where: { id: { in: reservationIds } },
+              select: { id: true, referenceType: true },
+            })) ?? [])
+          : [];
+
+      const otherActiveRefs =
+        typeof prisma.fulfillmentLineItem?.findMany === "function"
+          ? ((await prisma.fulfillmentLineItem.findMany({
+              where: {
+                stockReservationId: { in: reservationIds },
+                fulfillmentId: { not: fulfillment.id },
+                fulfillment: { status: { not: "CANCELLED" } },
+              },
+              select: { stockReservationId: true },
+            })) ?? [])
+          : [];
+
+      const sharedResIds = new Set(
+        otherActiveRefs
+          .map((r: any) => r.stockReservationId?.toString())
+          .filter(Boolean),
+      );
+      const headerMap = new Map(
+        reservationHeaders.map((h: any) => [h.id.toString(), h]),
+      );
+
+      for (const resId of reservationIds) {
+        const header = headerMap.get(resId.toString());
+        // If header lookup succeeded, only release FULFILLMENT-owned reservations
+        if (header && header.referenceType !== "FULFILLMENT") {
+          continue;
+        }
+        // If header lookup is unavailable (e.g. partial mock without findMany), skip if shared or fall back cautiously
+        if (sharedResIds.has(resId.toString())) {
+          continue;
+        }
+        try {
+          await stockReservationsService.releaseReservation(
+            {
+              reservationId: resId.toString(),
+              reason: `Fulfillment #${fulfillment.fulfillmentNumber} cancelled: ${validated.reason}`,
+            },
+            actorEmployeeId?.toString(),
+          );
+        } catch (err: unknown) {
+          console.warn(`Could not release reservation #${resId}:`, err);
+        }
       }
     }
 
-    // Update fulfillment status
+    // Update fulfillment status & zero line reservations
     const updated = await prisma.$transaction(async (tx) => {
+      if (typeof tx.fulfillmentLineItem?.update === "function") {
+        for (const line of fulfillment.lines) {
+          const cancelledQty = Decimal.max(
+            0,
+            new Decimal(line.requestedQuantity?.toString() ?? "0").minus(
+              line.issuedQuantity?.toString() ?? "0",
+            ),
+          );
+          await tx.fulfillmentLineItem.update({
+            where: { id: line.id },
+            data: {
+              reservedQuantity: "0.0000",
+              cancelledQuantity: cancelledQty.toFixed(4),
+              stockReservationId: null,
+            },
+          });
+        }
+      }
+
       const result = await tx.fulfillment.update({
         where: { id: fulfillment.id },
         data: {

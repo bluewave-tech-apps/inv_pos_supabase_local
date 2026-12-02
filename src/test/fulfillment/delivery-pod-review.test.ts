@@ -166,6 +166,65 @@ describe('Proof of Delivery & Review Tests', () => {
       });
 
       expect(result.status).toBe('CANCELLED');
+      expect(prisma.shipmentStatusHistory.create).toHaveBeenCalledWith({
+        data: {
+          companyId: 1n,
+          shipmentId: 701n,
+          previousStatus: 'READY_FOR_DISPATCH',
+          newStatus: 'CANCELLED',
+          changedByEmployeeId: null,
+          externalEventId: null,
+          reason: 'Order cancelled before departure',
+        },
+      });
+    });
+
+    it('records DELIVERY_FAILED exception and audit history on delivery failure', async () => {
+      vi.mocked(prisma.shipment.findFirst).mockResolvedValue({
+        id: 701n,
+        companyId: 1n,
+        fulfillmentId: 101n,
+        shipmentNumber: 'SHP-001',
+        status: 'DISPATCHED',
+        fulfillment: { id: 101n, status: 'DISPATCHED' },
+      } as any);
+
+      vi.mocked(prisma.shipment.update).mockResolvedValue({
+        id: 701n,
+        status: 'DELIVERY_FAILED',
+      } as any);
+
+      const updated = await podService.recordDeliveryFailure(
+        {
+          companyId: '1',
+          shipmentId: '701',
+          failureReasonCode: 'NO_ANSWER',
+          notes: 'Customer unavailable at gate',
+        },
+        '77'
+      );
+
+      expect(updated.status).toBe('DELIVERY_FAILED');
+      expect(prisma.fulfillmentException.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            exceptionType: 'DELIVERY_FAILED',
+            severity: 'HIGH',
+            status: 'OPEN',
+          }),
+        })
+      );
+      expect(prisma.shipmentStatusHistory.create).toHaveBeenCalledWith({
+        data: {
+          companyId: 1n,
+          shipmentId: 701n,
+          previousStatus: 'DISPATCHED',
+          newStatus: 'DELIVERY_FAILED',
+          changedByEmployeeId: 77n,
+          externalEventId: null,
+          reason: 'Delivery failure recorded: NO_ANSWER',
+        },
+      });
     });
   });
 
@@ -197,9 +256,35 @@ describe('Proof of Delivery & Review Tests', () => {
       expect(result.shipment.status).toBe('DELIVERED');
       expect(prisma.fulfillment.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ status: 'DELIVERED' }),
+          data: expect.objectContaining({
+            status: 'COMPLETED',
+            completedAt: expect.any(Date),
+          }),
         })
       );
+      expect(prisma.fulfillmentStatusHistory.create).toHaveBeenCalledWith({
+        data: {
+          companyId: 1n,
+          fulfillmentId: 101n,
+          previousStatus: 'DISPATCHED',
+          newStatus: 'COMPLETED',
+          changedByEmployeeId: 99n,
+          reason: 'Delivery review approved by manager',
+          operationType: 'DELIVERY_REVIEW_APPROVED',
+          metadata: undefined,
+        },
+      });
+      expect(prisma.shipmentStatusHistory.create).toHaveBeenCalledWith({
+        data: {
+          companyId: 1n,
+          shipmentId: 701n,
+          previousStatus: 'AWAITING_REVIEW',
+          newStatus: 'DELIVERED',
+          changedByEmployeeId: 99n,
+          externalEventId: null,
+          reason: 'Delivery review approved',
+        },
+      });
     });
 
     it('requires mandatory rejection reason code and notes on rejection', async () => {

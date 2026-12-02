@@ -7,6 +7,7 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { serializeForClient } from '@/lib/serialization/serialize-prisma';
 import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import {
   CreateShipmentSchema,
@@ -28,10 +29,19 @@ export const createShipmentFn = createServerFn({ method: 'POST' })
     const { shipmentOrchestrationService } = await import(
       '../services/shipment-orchestration.service'
     );
-    return await shipmentOrchestrationService.createShipmentForFulfillment(
+    const created = await shipmentOrchestrationService.createShipmentForFulfillment(
       { ...payload.data, companyId: ctx.companyId.toString() },
       ctx.employeeId.toString()
     );
+    return {
+      id: created.id.toString(),
+      shipmentNumber: created.shipmentNumber,
+      fulfillmentId: created.fulfillmentId.toString(),
+      shipmentType: created.shipmentType,
+      status: created.status,
+      pickupVerificationCode: created.pickupVerificationCode ?? null,
+      createdAt: created.createdAt.toISOString(),
+    };
   });
 
 export const postGoodsIssueForShipmentFn = createServerFn({ method: 'POST' })
@@ -46,10 +56,11 @@ export const postGoodsIssueForShipmentFn = createServerFn({ method: 'POST' })
     const { shipmentOrchestrationService } = await import(
       '../services/shipment-orchestration.service'
     );
-    return await shipmentOrchestrationService.postGoodsIssueForShipment(
+    const result = await shipmentOrchestrationService.postGoodsIssueForShipment(
       { ...payload.data, companyId: ctx.companyId.toString() },
       ctx.employeeId.toString()
     );
+    return serializeForClient(result);
   });
 
 export const recordCourierHandoverFn = createServerFn({ method: 'POST' })
@@ -64,10 +75,11 @@ export const recordCourierHandoverFn = createServerFn({ method: 'POST' })
     const { shipmentOrchestrationService } = await import(
       '../services/shipment-orchestration.service'
     );
-    return await shipmentOrchestrationService.recordCourierHandover(
+    const updated = await shipmentOrchestrationService.recordCourierHandover(
       { ...payload.data, companyId: ctx.companyId.toString() },
       ctx.employeeId.toString()
     );
+    return serializeForClient(updated);
   });
 
 export const verifyCustomerPickupAndHandoverFn = createServerFn({ method: 'POST' })
@@ -82,10 +94,11 @@ export const verifyCustomerPickupAndHandoverFn = createServerFn({ method: 'POST'
     const { shipmentOrchestrationService } = await import(
       '../services/shipment-orchestration.service'
     );
-    return await shipmentOrchestrationService.verifyCustomerPickupAndHandover(
+    const updated = await shipmentOrchestrationService.verifyCustomerPickupAndHandover(
       { ...payload.data, companyId: ctx.companyId.toString() },
       ctx.employeeId.toString()
     );
+    return serializeForClient(updated);
   });
 
 export const updateShipmentAddressSnapshotFn = createServerFn({ method: 'POST' })
@@ -101,11 +114,12 @@ export const updateShipmentAddressSnapshotFn = createServerFn({ method: 'POST' }
     const { shipmentOrchestrationService } = await import(
       '../services/shipment-orchestration.service'
     );
-    return await shipmentOrchestrationService.snapshotDeliveryAddress(
+    const snapshot = await shipmentOrchestrationService.snapshotDeliveryAddress(
       ctx.companyId.toString(),
       payload.shipmentId,
       payload.address
     );
+    return serializeForClient(snapshot);
   });
 
 export const getShipmentDetailsFn = createServerFn({ method: 'GET' })
@@ -120,10 +134,11 @@ export const getShipmentDetailsFn = createServerFn({ method: 'GET' })
     const { shipmentOrchestrationService } = await import(
       '../services/shipment-orchestration.service'
     );
-    return await shipmentOrchestrationService.getShipmentDetails(
+    const details = await shipmentOrchestrationService.getShipmentDetails(
       ctx.companyId.toString(),
       payload.shipmentId
     );
+    return serializeForClient(details);
   });
 
 export const listShipmentsFn = createServerFn({ method: 'GET' })
@@ -143,8 +158,9 @@ export const listShipmentsFn = createServerFn({ method: 'GET' })
     const { shipmentOrchestrationService } = await import(
       '../services/shipment-orchestration.service'
     );
-    return await shipmentOrchestrationService.listShipments({
+    const result = await shipmentOrchestrationService.listShipments({
       ...payload,
       companyId: ctx.companyId.toString(),
     });
+    return serializeForClient(result);
   });

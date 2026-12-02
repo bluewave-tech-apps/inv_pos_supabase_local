@@ -7,6 +7,7 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { serializeForClient } from '@/lib/serialization/serialize-prisma';
 import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import {
   CreateFulfillmentExceptionSchema,
@@ -25,10 +26,11 @@ export const createFulfillmentExceptionFn = createServerFn({ method: 'POST' })
     const { fulfillmentExceptionService } = await import(
       '../services/fulfillment-exception.service'
     );
-    return await fulfillmentExceptionService.createException(
+    const created = await fulfillmentExceptionService.createException(
       { ...payload.data, companyId: ctx.companyId.toString() },
       ctx.employeeId.toString()
     );
+    return serializeForClient(created);
   });
 
 export const resolveFulfillmentExceptionFn = createServerFn({ method: 'POST' })
@@ -43,10 +45,11 @@ export const resolveFulfillmentExceptionFn = createServerFn({ method: 'POST' })
     const { fulfillmentExceptionService } = await import(
       '../services/fulfillment-exception.service'
     );
-    return await fulfillmentExceptionService.resolveException(
+    const resolved = await fulfillmentExceptionService.resolveException(
       { ...payload.data, companyId: ctx.companyId.toString() },
       ctx.employeeId.toString()
     );
+    return serializeForClient(resolved);
   });
 
 export const listFulfillmentExceptionsFn = createServerFn({ method: 'GET' })
@@ -66,8 +69,9 @@ export const listFulfillmentExceptionsFn = createServerFn({ method: 'GET' })
     const { fulfillmentExceptionService } = await import(
       '../services/fulfillment-exception.service'
     );
-    return await fulfillmentExceptionService.listExceptions({
+    const result = await fulfillmentExceptionService.listExceptions({
       ...payload,
       companyId: ctx.companyId.toString(),
     });
+    return serializeForClient(result);
   });

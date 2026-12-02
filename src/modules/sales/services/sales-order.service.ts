@@ -921,7 +921,21 @@ export class SalesOrderService {
           );
         }
 
-        if (confirmPolicy.requiresCreditCheck) {
+        const creditProfile =
+          typeof tx.customerCreditProfile?.findUnique === 'function'
+            ? await tx.customerCreditProfile.findUnique({
+                where: { customerId: order.customerId },
+              })
+            : null;
+        const effectiveCreditLimit = new Decimal(
+          (creditProfile?.creditLimit ?? order.customer?.creditLimit ?? 0).toString()
+        );
+        const shouldEnforceCreditCheck =
+          confirmPolicy.requiresCreditCheck ||
+          (confirmPolicy.salesTypeCode !== 'CASH' &&
+            (effectiveCreditLimit.gt(0) || Boolean(creditProfile?.isCreditHold)));
+
+        if (shouldEnforceCreditCheck) {
           const [approvedCreditApproval, overriddenHold] = await Promise.all([
             tx.salesOrderApproval.findFirst({
               where: {
@@ -1771,6 +1785,14 @@ export class SalesOrderService {
         status: f.status,
         priority: f.priority,
         createdAt: f.createdAt.toISOString(),
+        lines: (f.lines || []).map((fl: any) => ({
+          id: fl.id.toString(),
+          salesOrderLineId: fl.salesOrderLineId.toString(),
+          requestedQuantity: formatDecimal4(fl.requestedQuantity.toString()),
+          reservedQuantity: formatDecimal4(fl.reservedQuantity.toString()),
+          issuedQuantity: formatDecimal4(fl.issuedQuantity.toString()),
+          cancelledQuantity: formatDecimal4(fl.cancelledQuantity.toString()),
+        })),
       })),
       invoices: (order.salesInvoices || []).map((inv: any) => ({
         id: inv.id.toString(),

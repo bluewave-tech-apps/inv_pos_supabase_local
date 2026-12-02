@@ -5,19 +5,27 @@
  */
 
 import React, { useState } from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   listPickingTasksFn,
   getPickingTaskByIdFn,
   startPickingFn,
   confirmPickingTaskFn,
+  createPickingTaskFn,
 } from '@/modules/fulfillment/api/fulfillment-picking.server';
+import { listFulfillmentsFn } from '@/modules/fulfillment/api/fulfillment-allocation.server';
 import {
   PickingTasksTable,
   type PickingTaskRow,
 } from '@/modules/fulfillment/components/picking/PickingTasksTable';
 import { PickingExecutionModal } from '@/modules/fulfillment/components/picking/PickingExecutionModal';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { ClipboardPlus } from 'lucide-react';
+import { toast } from 'sonner';
 import type { PickingTaskDTO } from '@/modules/fulfillment/types/fulfillment.types';
 
 export const Route = createFileRoute('/fulfillment/picking')({
@@ -36,6 +44,41 @@ function PickingOperationsPage() {
     queryFn: () => listPickingTasksFn({ data: { companyId } }),
   });
 
+  const { data: fulfillments = [] } = useQuery({
+    queryKey: ['fulfillments-picking-ready', companyId],
+    queryFn: () => listFulfillmentsFn({ data: { companyId } }),
+  });
+
+  const readyForPicking = fulfillments.filter(
+    (f) =>
+      f.status === 'RESERVED' ||
+      f.status === 'ALLOCATED' ||
+      f.status === 'PARTIALLY_FULFILLED'
+  );
+
+  const createTaskMutation = useMutation({
+    mutationFn: (fulfillmentId: string) =>
+      createPickingTaskFn({
+        data: {
+          data: {
+            companyId,
+            fulfillmentId,
+          },
+        },
+      }),
+    onSuccess: (task) => {
+      toast.success(`Picking task ${task.taskNumber} created`);
+      queryClient.invalidateQueries({ queryKey: ['picking-tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['fulfillments-picking-ready'] });
+      queryClient.invalidateQueries({ queryKey: ['fulfillments-allocation'] });
+      queryClient.invalidateQueries({ queryKey: ['fulfillment-detail'] });
+      queryClient.invalidateQueries({ queryKey: ['all-fulfillments'] });
+    },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : 'Failed to create picking task');
+    },
+  });
+
   const confirmMutation = useMutation({
     mutationFn: async (items: any) => {
       if (!activeTask) return;
@@ -50,39 +93,112 @@ function PickingOperationsPage() {
       });
     },
     onSuccess: () => {
+      toast.success('Picking completed — fulfillment ready for next stage');
       setIsModalOpen(false);
       setActiveTask(null);
       queryClient.invalidateQueries({ queryKey: ['picking-tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['fulfillments-picking-ready'] });
+      queryClient.invalidateQueries({ queryKey: ['fulfillments-quality'] });
+      queryClient.invalidateQueries({ queryKey: ['fulfillments-packing'] });
+      queryClient.invalidateQueries({ queryKey: ['fulfillment-detail'] });
+      queryClient.invalidateQueries({ queryKey: ['all-fulfillments'] });
+    },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : 'Failed to confirm picking task');
     },
   });
 
   const handleExecutePicking = async (taskRow: PickingTaskRow) => {
-    // 1. If pending/assigned, trigger startPicking
-    if (taskRow.status === 'PENDING' || taskRow.status === 'ASSIGNED') {
-      await startPickingFn({
+    try {
+      // 1. If pending/assigned, trigger startPicking
+      if (taskRow.status === 'PENDING' || taskRow.status === 'ASSIGNED') {
+        await startPickingFn({
+          data: {
+            taskId: taskRow.id,
+            companyId,
+          },
+        });
+      }
+
+      // 2. Fetch full detail for the execution modal
+      const fullTask = await getPickingTaskByIdFn({
         data: {
-          taskId: taskRow.id,
+          id: taskRow.id,
           companyId,
         },
       });
-    }
 
-    // 2. Fetch full detail for the execution modal
-    const fullTask = await getPickingTaskByIdFn({
-      data: {
-        id: taskRow.id,
-        companyId,
-      },
-    });
-
-    if (fullTask) {
-      setActiveTask(fullTask as any);
-      setIsModalOpen(true);
+      if (fullTask) {
+        setActiveTask(fullTask as any);
+        setIsModalOpen(true);
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to open picking task');
     }
   };
 
   return (
     <div className="container mx-auto p-6 space-y-6">
+      {readyForPicking.length > 0 && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base flex items-center gap-2">
+              <ClipboardPlus className="h-4 w-4 text-primary" />
+              Fulfillments Ready for Picking ({readyForPicking.length})
+            </CardTitle>
+            <CardDescription>
+              Allocated / reserved fulfillments awaiting warehouse picking task generation
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="rounded-md border overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Fulfillment #</TableHead>
+                    <TableHead>Sales Order</TableHead>
+                    <TableHead>Warehouse</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {readyForPicking.map((f) => (
+                    <TableRow key={f.id}>
+                      <TableCell className="font-semibold text-primary">
+                        <Link
+                          to="/fulfillment/orders/$fulfillmentId"
+                          params={{ fulfillmentId: f.id }}
+                          className="hover:underline"
+                        >
+                          {f.fulfillmentNumber}
+                        </Link>
+                      </TableCell>
+                      <TableCell className="font-mono text-xs">{f.salesOrderNumber}</TableCell>
+                      <TableCell>{f.warehouseName}</TableCell>
+                      <TableCell>
+                        <Badge variant="secondary">{f.status}</Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          size="sm"
+                          className="gap-1.5"
+                          disabled={createTaskMutation.isPending}
+                          onClick={() => createTaskMutation.mutate(f.id)}
+                        >
+                          <ClipboardPlus className="h-3.5 w-3.5" />
+                          Create Picking Task
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <PickingTasksTable
         tasks={tasks as any}
         isLoading={isLoading}

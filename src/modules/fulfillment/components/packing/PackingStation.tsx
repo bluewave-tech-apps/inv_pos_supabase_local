@@ -4,16 +4,17 @@
  * @module modules/fulfillment/components/packing/PackingStation
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
 import { PackageBarcodeLabel } from './PackageBarcodeLabel';
-import { PackageCheck, Box, Plus, CheckCircle2, Lock, Scale, Ruler } from 'lucide-react';
+import { PackageCheck, Box, Plus, CheckCircle2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { getPackableQuantity, getRemainingPackableQuantity } from '../../utils/fulfillment-math';
 import type { FulfillmentDTO, PackageDTO, PackageType } from '../../types/fulfillment.types';
 
 interface PackingStationProps {
@@ -45,19 +46,47 @@ export const PackingStation: React.FC<PackingStationProps> = ({
   const [width, setWidth] = useState<string>('20');
   const [height, setHeight] = useState<string>('15');
 
+  const linesSignature = useMemo(
+    () =>
+      fulfillment.lines
+        .map(
+          (l) =>
+            `${l.id}:${l.acceptedQuantity}:${l.pickedQuantity}:${l.packedQuantity}`
+        )
+        .join('|'),
+    [fulfillment.lines]
+  );
+
   // Track allocation of line items for the new package
   const [packQuantities, setPackQuantities] = useState<Record<string, number>>(() => {
     const initial: Record<string, number> = {};
     fulfillment.lines.forEach((l) => {
-      const remainingToPack = Math.max(0, l.acceptedQuantity - l.packedQuantity);
-      initial[l.id] = remainingToPack;
+      initial[l.id] = getRemainingPackableQuantity(l).toNumber();
     });
     return initial;
   });
 
-  const totalAccepted = fulfillment.lines.reduce((sum, l) => sum + l.acceptedQuantity, 0);
-  const totalPacked = fulfillment.lines.reduce((sum, l) => sum + l.packedQuantity, 0);
-  const allPacked = totalAccepted > 0 && totalPacked >= totalAccepted;
+  useEffect(() => {
+    const next: Record<string, number> = {};
+    fulfillment.lines.forEach((l) => {
+      next[l.id] = getRemainingPackableQuantity(l).toNumber();
+    });
+    setPackQuantities(next);
+  }, [fulfillment.id, linesSignature]);
+
+  const totalPackable = fulfillment.lines.reduce(
+    (sum, l) => sum + getPackableQuantity(l).toNumber(),
+    0
+  );
+  const totalPacked = fulfillment.lines.reduce(
+    (sum, l) => sum + Number(l.packedQuantity || 0),
+    0
+  );
+  const totalRemaining = fulfillment.lines.reduce(
+    (sum, l) => sum + getRemainingPackableQuantity(l).toNumber(),
+    0
+  );
+  const allPacked = totalPackable > 0 && totalPacked >= totalPackable;
 
   const handleAddPackage = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,7 +98,7 @@ export const PackingStation: React.FC<PackingStationProps> = ({
       }));
 
     if (itemsToPack.length === 0) {
-      alert('Please specify at least one item quantity to pack.');
+      toast.error('Please specify at least one item quantity to pack.');
       return;
     }
 
@@ -95,14 +124,14 @@ export const PackingStation: React.FC<PackingStationProps> = ({
                 Packing Station: #{fulfillment.fulfillmentNumber}
               </CardTitle>
               <CardDescription>
-                Pack accepted items into barcoded shipping containers and record physical weights & dimensions
+                Pack picked / quality-accepted items into barcoded shipping containers and record physical weights & dimensions
               </CardDescription>
             </div>
             <div className="flex items-center gap-3">
               <div className="text-right">
                 <div className="text-xs text-muted-foreground">Packing Progress</div>
                 <div className="text-sm font-bold">
-                  {totalPacked} / {totalAccepted} units
+                  {totalPacked} / {totalPackable} units
                 </div>
               </div>
               <Button
@@ -195,22 +224,29 @@ export const PackingStation: React.FC<PackingStationProps> = ({
                       <TableHeader>
                         <TableRow className="h-8">
                           <TableHead className="text-xs">Product</TableHead>
-                          <TableHead className="text-xs text-right">Accepted</TableHead>
+                          <TableHead className="text-xs text-right">Packable</TableHead>
                           <TableHead className="text-xs text-right">Already Packed</TableHead>
                           <TableHead className="text-xs text-right">Qty in this Pkg</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {fulfillment.lines.map((l) => {
-                          const remaining = Math.max(0, l.acceptedQuantity - l.packedQuantity);
+                          const packable = getPackableQuantity(l).toNumber();
+                          const remaining = getRemainingPackableQuantity(l).toNumber();
+                          const sourceLabel = Number(l.acceptedQuantity) > 0 ? 'QC' : 'Picked';
 
                           return (
                             <TableRow key={l.id} className="h-9">
                               <TableCell className="text-xs font-medium">
                                 {l.productName || l.sku || `Item #${l.inventoryItemId}`}
                               </TableCell>
-                              <TableCell className="text-xs text-right">{l.acceptedQuantity}</TableCell>
-                              <TableCell className="text-xs text-right text-muted-foreground">{l.packedQuantity}</TableCell>
+                              <TableCell className="text-xs text-right">
+                                <span className="font-mono">{packable}</span>
+                                <span className="ml-1 text-[10px] text-muted-foreground">({sourceLabel})</span>
+                              </TableCell>
+                              <TableCell className="text-xs text-right text-muted-foreground font-mono">
+                                {l.packedQuantity}
+                              </TableCell>
                               <TableCell className="text-xs text-right">
                                 <Input
                                   type="number"
@@ -218,15 +254,18 @@ export const PackingStation: React.FC<PackingStationProps> = ({
                                   min="0"
                                   max={remaining}
                                   className="w-20 text-right h-7 ml-auto text-xs font-mono"
-                                  value={packQuantities[l.id] || 0}
+                                  value={packQuantities[l.id] ?? 0}
                                   onChange={(e) => {
-                                    const val = Number(e.target.value);
+                                    const parsed = Number(e.target.value);
+                                    const clamped = Number.isNaN(parsed)
+                                      ? 0
+                                      : Math.min(remaining, Math.max(0, parsed));
                                     setPackQuantities((prev) => ({
                                       ...prev,
-                                      [l.id]: val,
+                                      [l.id]: clamped,
                                     }));
                                   }}
-                                  disabled={remaining === 0}
+                                  disabled={remaining <= 0}
                                 />
                               </TableCell>
                             </TableRow>
@@ -238,7 +277,12 @@ export const PackingStation: React.FC<PackingStationProps> = ({
                 </div>
 
                 <div className="flex justify-end pt-1">
-                  <Button type="submit" size="sm" disabled={isSubmitting} className="gap-1.5">
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={isSubmitting || totalRemaining <= 0}
+                    className="gap-1.5"
+                  >
                     <Plus className="h-3.5 w-3.5" />
                     Create Package & Barcode
                   </Button>

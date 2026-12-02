@@ -8,6 +8,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { prisma } from '@/lib/db/prisma';
+import { serializeForClient } from '@/lib/serialization/serialize-prisma';
 import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import {
   SubmitProofOfDeliverySchema,
@@ -25,10 +26,11 @@ export const submitProofOfDeliveryFn = createServerFn({ method: 'POST' })
   .handler(async ({ data: payload }) => {
     const ctx = await requireAuthenticatedContext();
     const { deliveryPodService } = await import('../services/delivery-pod.service');
-    return await deliveryPodService.submitProofOfDelivery(
+    const result = await deliveryPodService.submitProofOfDelivery(
       { ...payload.data, companyId: ctx.companyId.toString() },
       ctx.employeeId.toString()
     );
+    return serializeForClient(result);
   });
 
 export const recordDeliveryFailureFn = createServerFn({ method: 'POST' })
@@ -41,10 +43,11 @@ export const recordDeliveryFailureFn = createServerFn({ method: 'POST' })
   .handler(async ({ data: payload }) => {
     const ctx = await requireAuthenticatedContext();
     const { deliveryPodService } = await import('../services/delivery-pod.service');
-    return await deliveryPodService.recordDeliveryFailure(
+    const result = await deliveryPodService.recordDeliveryFailure(
       { ...payload.data, companyId: ctx.companyId.toString() },
       ctx.employeeId.toString()
     );
+    return serializeForClient(result);
   });
 
 export const getSignedPodMediaUrlFn = createServerFn({ method: 'GET' })
@@ -89,8 +92,9 @@ export const cancelShipmentFn = createServerFn({ method: 'POST' })
   .handler(async ({ data: payload }) => {
     const ctx = await requireAuthenticatedContext();
     const { deliveryPodService } = await import('../services/delivery-pod.service');
-    return await deliveryPodService.cancelShipment(
+    const result = await deliveryPodService.cancelShipment(
       { ...payload.data, companyId: ctx.companyId.toString() },
       ctx.employeeId.toString()
     );
+    return serializeForClient(result);
   });

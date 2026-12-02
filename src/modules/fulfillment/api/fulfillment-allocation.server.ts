@@ -140,7 +140,20 @@ export const listAwaitingFulfillmentFn = createServerFn({ method: 'GET' })
           },
         },
         orderFulfillments: {
-          select: { id: true, fulfillmentNumber: true, status: true },
+          where: { status: { not: 'CANCELLED' } },
+          select: {
+            id: true,
+            fulfillmentNumber: true,
+            status: true,
+            lines: {
+              select: {
+                salesOrderLineId: true,
+                requestedQuantity: true,
+                issuedQuantity: true,
+                cancelledQuantity: true,
+              },
+            },
+          },
         },
       },
       orderBy: { orderDate: 'desc' },
@@ -148,26 +161,59 @@ export const listAwaitingFulfillmentFn = createServerFn({ method: 'GET' })
       skip: payload.offset,
     });
 
-    return orders.map((o) => ({
-      id: o.id.toString(),
-      orderNumber: o.orderNumber,
-      orderDate: o.orderDate.toISOString(),
-      customerName: o.customer.name,
-      customerPhone: o.customer.phone,
-      grandTotal: Number(o.grandTotal),
-      linesCount: o.lines.length,
-      fulfillmentsCount: o.orderFulfillments.length,
-      lines: o.lines.map((l) => ({
-        id: l.id.toString(),
-        inventoryItemId: l.inventoryItemId.toString(),
-        inventoryCode: l.inventoryItem.inventoryCode,
-        unitOfMeasureId: (l.unitOfMeasureId ?? l.inventoryItem.stockUomId).toString(),
-        orderedQuantity: Number(l.orderedQuantity),
-        fulfilledQuantity: Number(l.fulfilledQuantity),
-        warehouseId: l.warehouseId.toString(),
-        warehouseName: l.warehouse.name,
-      })),
-    }));
+    return orders
+      .map((o) => {
+        const allocatedByLine = new Map<string, number>();
+        for (const f of o.orderFulfillments) {
+          for (const fl of f.lines) {
+            const openAllocated = Math.max(
+              0,
+              Number(fl.requestedQuantity) -
+                Number(fl.issuedQuantity) -
+                Number(fl.cancelledQuantity)
+            );
+            const key = fl.salesOrderLineId.toString();
+            allocatedByLine.set(key, (allocatedByLine.get(key) ?? 0) + openAllocated);
+          }
+        }
+
+        const remainingLines = o.lines
+          .map((l) => {
+            const orderedQuantity = Number(l.orderedQuantity);
+            const fulfilledQuantity = Number(l.fulfilledQuantity);
+            const allocatedQuantity = allocatedByLine.get(l.id.toString()) ?? 0;
+            const remainingToAllocate = Math.max(
+              0,
+              orderedQuantity - fulfilledQuantity - allocatedQuantity
+            );
+            return {
+              id: l.id.toString(),
+              inventoryItemId: l.inventoryItemId.toString(),
+              inventoryCode: l.inventoryItem.inventoryCode,
+              unitOfMeasureId: (l.unitOfMeasureId ?? l.inventoryItem.stockUomId).toString(),
+              orderedQuantity,
+              fulfilledQuantity,
+              allocatedQuantity,
+              remainingToAllocate,
+              warehouseId: l.warehouseId.toString(),
+              warehouseName: l.warehouse.name,
+            };
+          })
+          .filter((l) => l.remainingToAllocate > 0);
+
+        return {
+          id: o.id.toString(),
+          orderNumber: o.orderNumber,
+          orderDate: o.orderDate.toISOString(),
+          customerName: o.customer.name,
+          customerPhone: o.customer.phone,
+          grandTotal: Number(o.grandTotal),
+          linesCount: remainingLines.length,
+          fulfillmentsCount: o.orderFulfillments.length,
+          lines: remainingLines,
+        };
+      })
+      .filter((o) => o.lines.length > 0);
   });
 
 export const listFulfillmentsFn = createServerFn({ method: 'GET' })
@@ -201,6 +247,13 @@ export const listFulfillmentsFn = createServerFn({ method: 'GET' })
         branch: { select: { id: true, name: true } },
         salesOrder: { select: { id: true, orderNumber: true } },
         lines: true,
+        _count: {
+          select: {
+            pickingTasks: true,
+            packages: true,
+            shipments: true,
+          },
+        },
       },
       orderBy: { createdAt: 'desc' },
       take: payload.limit,
@@ -218,7 +271,11 @@ export const listFulfillmentsFn = createServerFn({ method: 'GET' })
       branchName: f.branch.name,
       status: f.status,
       priority: f.priority,
+      sourceChannel: f.sourceChannel ?? null,
       linesCount: f.lines.length,
+      pickingTasksCount: f._count.pickingTasks,
+      packagesCount: f._count.packages,
+      shipmentsCount: f._count.shipments,
       allocatedAt: f.allocatedAt?.toISOString() ?? null,
       createdAt: f.createdAt.toISOString(),
       updatedAt: f.updatedAt.toISOString(),
@@ -237,16 +294,34 @@ export const getFulfillmentByIdFn = createServerFn({ method: 'GET' })
       include: {
         warehouse: { select: { id: true, name: true } },
         branch: { select: { id: true, name: true } },
-        salesOrder: { select: { id: true, orderNumber: true } },
+        salesOrder: {
+          select: {
+            id: true,
+            orderNumber: true,
+            customer: { select: { name: true, phone: true } },
+            shippingAddress: {
+              include: {
+                country: { select: { name: true, iso2: true } },
+                region: { select: { name: true } },
+              },
+            },
+          },
+        },
+        shippingAddress: {
+          include: {
+            country: { select: { name: true, iso2: true } },
+            region: { select: { name: true } },
+          },
+        },
         lines: {
           include: {
             inventoryItem: { select: { inventoryCode: true } },
             unitOfMeasure: { select: { name: true } },
           },
         },
-        pickingTasks: true,
-        packages: true,
-        shipments: true,
+        pickingTasks: { orderBy: { createdAt: 'desc' } },
+        packages: { orderBy: { packedAt: 'asc' } },
+        shipments: { orderBy: { createdAt: 'desc' } },
         statusHistory: { orderBy: { createdAt: 'desc' } },
         exceptions: { orderBy: { createdAt: 'desc' } },
       },
@@ -254,17 +329,33 @@ export const getFulfillmentByIdFn = createServerFn({ method: 'GET' })
 
     if (!fulfillment) return null;
 
+    const { fulfillmentSettingsService } = await import(
+      '../services/fulfillment-settings.service'
+    );
+    const settings = await fulfillmentSettingsService.resolveEffectiveSettings(
+      ctx.companyId.toString(),
+      fulfillment.branchId.toString(),
+      fulfillment.warehouseId.toString()
+    );
+
+    const resolvedAddress =
+      fulfillment.shippingAddress ?? fulfillment.salesOrder.shippingAddress ?? null;
+
     return {
       id: fulfillment.id.toString(),
       fulfillmentNumber: fulfillment.fulfillmentNumber,
       salesOrderId: fulfillment.salesOrderId.toString(),
       salesOrderNumber: fulfillment.salesOrder.orderNumber,
+      customerName: fulfillment.salesOrder.customer?.name ?? '',
+      customerPhone: fulfillment.salesOrder.customer?.phone ?? '',
       warehouseId: fulfillment.warehouseId.toString(),
       warehouseName: fulfillment.warehouse.name,
       branchId: fulfillment.branchId.toString(),
       branchName: fulfillment.branch.name,
       status: fulfillment.status,
       priority: fulfillment.priority,
+      sourceChannel: fulfillment.sourceChannel ?? null,
+      requireQualityInspection: Boolean(settings?.requireQualityInspection),
       crossBranchApproved: fulfillment.crossBranchApproved,
       notes: fulfillment.notes,
       allocatedAt: fulfillment.allocatedAt?.toISOString() ?? null,
@@ -272,6 +363,20 @@ export const getFulfillmentByIdFn = createServerFn({ method: 'GET' })
       packedAt: fulfillment.packedAt?.toISOString() ?? null,
       completedAt: fulfillment.completedAt?.toISOString() ?? null,
       createdAt: fulfillment.createdAt.toISOString(),
+      defaultShippingAddress: {
+        recipientName: fulfillment.salesOrder.customer?.name ?? '',
+        recipientPhone: fulfillment.salesOrder.customer?.phone ?? '',
+        country:
+          resolvedAddress?.country?.iso2 || resolvedAddress?.country?.name || '',
+        region: resolvedAddress?.region?.name ?? null,
+        city: resolvedAddress?.cityName ?? '',
+        district: resolvedAddress?.district ?? null,
+        street: resolvedAddress?.street ?? '',
+        building: resolvedAddress?.buildingNumber ?? null,
+        floor: resolvedAddress?.floorNumber ?? null,
+        apartment: resolvedAddress?.apartmentNumber ?? null,
+        postalCode: resolvedAddress?.postalCode ?? null,
+      },
       lines: fulfillment.lines.map((l) => ({
         id: l.id.toString(),
         inventoryItemId: l.inventoryItemId.toString(),
@@ -287,6 +392,30 @@ export const getFulfillmentByIdFn = createServerFn({ method: 'GET' })
       pickingTasksCount: fulfillment.pickingTasks.length,
       packagesCount: fulfillment.packages.length,
       shipmentsCount: fulfillment.shipments.length,
+      pickingTasks: fulfillment.pickingTasks.map((pt) => ({
+        id: pt.id.toString(),
+        taskNumber: pt.taskNumber,
+        status: pt.status,
+        createdAt: pt.createdAt.toISOString(),
+      })),
+      packages: fulfillment.packages.map((pkg) => ({
+        id: pkg.id.toString(),
+        packageNumber: pkg.packageNumber,
+        packageBarcode: pkg.packageBarcode,
+        packageType: pkg.packageType,
+        isLocked: pkg.isLocked,
+        packedAt: pkg.packedAt.toISOString(),
+      })),
+      shipments: fulfillment.shipments.map((shp) => ({
+        id: shp.id.toString(),
+        shipmentNumber: shp.shipmentNumber,
+        shipmentType: shp.shipmentType,
+        status: shp.status,
+        trackingNumber: shp.trackingNumber ?? null,
+        pickupVerificationCode: shp.pickupVerificationCode ?? null,
+        goodsIssueTransactionId: shp.goodsIssueTransactionId?.toString() ?? null,
+        createdAt: shp.createdAt.toISOString(),
+      })),
       statusHistory: fulfillment.statusHistory.map((sh) => ({
         id: sh.id.toString(),
         previousStatus: sh.previousStatus,
@@ -309,13 +438,13 @@ export const getFulfillmentByIdFn = createServerFn({ method: 'GET' })
 export const listCandidateWarehousesFn = createServerFn({ method: 'GET' }).handler(
   async () => {
     const ctx = await requireAuthenticatedContext();
-    const { ACTIVE_NON_DELETED_WAREHOUSE_WHERE } = await import(
+    const { FULFILLABLE_WAREHOUSE_WHERE } = await import(
       '@/modules/warehouse/utils/warehouse-filters'
     );
     const warehouses = await prisma.warehouse.findMany({
       where: {
         branch: { companyId: ctx.companyId },
-        ...ACTIVE_NON_DELETED_WAREHOUSE_WHERE,
+        ...FULFILLABLE_WAREHOUSE_WHERE,
       },
       include: {
         branch: { select: { name: true } },

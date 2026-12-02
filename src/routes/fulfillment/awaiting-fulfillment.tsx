@@ -66,17 +66,28 @@ function AwaitingFulfillmentPage() {
       const order = orders.find((o) => o.id === orderId);
       if (!order) throw new Error('Order not found');
 
-      const linesToAllocate = order.lines
+      const allRemaining = order.lines
         .map((l) => ({
-          salesOrderLineId: l.id,
-          inventoryItemId: l.inventoryItemId,
-          requestedQuantity: Math.max(0, l.orderedQuantity - l.fulfilledQuantity),
-          unitOfMeasureId: l.unitOfMeasureId || '1',
+          ...l,
+          remainingQty:
+            l.remainingToAllocate ?? Math.max(0, l.orderedQuantity - l.fulfilledQuantity),
         }))
-        .filter((l) => l.requestedQuantity > 0);
+        .filter((l) => l.remainingQty > 0);
+
+      const matchingWhLines = allRemaining.filter((l) => l.warehouseId === warehouseId);
+      const hasMultipleWarehouses = new Set(allRemaining.map((l) => l.warehouseId)).size > 1;
+      const selectedLines =
+        hasMultipleWarehouses && matchingWhLines.length > 0 ? matchingWhLines : allRemaining;
+
+      const linesToAllocate = selectedLines.map((l) => ({
+        salesOrderLineId: l.id,
+        inventoryItemId: l.inventoryItemId,
+        requestedQuantity: l.remainingQty,
+        unitOfMeasureId: l.unitOfMeasureId || '1',
+      }));
 
       if (linesToAllocate.length === 0) {
-        throw new Error('All lines on this order are already fulfilled.');
+        throw new Error('All lines on this order are already fulfilled or allocated.');
       }
 
       // 1. Create fulfillment
@@ -109,6 +120,7 @@ function AwaitingFulfillmentPage() {
       setSelectedOrder(null);
       toast.success(`Fulfillment ${res.fulfillmentNumber} allocated (${res.status})`);
       queryClient.invalidateQueries({ queryKey: ['awaiting-fulfillment'] });
+      queryClient.invalidateQueries({ queryKey: ['fulfillments-allocation'] });
       queryClient.invalidateQueries({ queryKey: ['sales-order-detail'] });
     },
     onError: (err: any) => {

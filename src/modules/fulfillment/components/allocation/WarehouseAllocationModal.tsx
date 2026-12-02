@@ -4,7 +4,7 @@
  * @module modules/fulfillment/components/allocation/WarehouseAllocationModal
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -53,10 +53,26 @@ export const WarehouseAllocationModal: React.FC<WarehouseAllocationModalProps> =
   const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>('');
   const [priority, setPriority] = useState<'LOW' | 'NORMAL' | 'HIGH' | 'URGENT'>('NORMAL');
 
+  const defaultWarehouseId =
+    order?.lines.find((l) => (l.remainingToAllocate ?? l.orderedQuantity - l.fulfilledQuantity) > 0)
+      ?.warehouseId ||
+    warehouses[0]?.id ||
+    '';
+
+  useEffect(() => {
+    if (isOpen && order) {
+      setSelectedWarehouseId(defaultWarehouseId);
+    }
+  }, [isOpen, order?.id, defaultWarehouseId]);
+
   if (!order) return null;
 
-  const currentWhId = selectedWarehouseId || warehouses[0]?.id || '';
+  const currentWhId = selectedWarehouseId || defaultWarehouseId;
   const selectedWh = warehouses.find((w) => w.id === currentWhId);
+  const matchingLines = order.lines.filter((l) => l.warehouseId === currentWhId);
+  const hasMultipleWarehouses = new Set(order.lines.map((l) => l.warehouseId)).size > 1;
+  const linesPreview =
+    hasMultipleWarehouses && matchingLines.length > 0 ? matchingLines : order.lines;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -151,29 +167,56 @@ export const WarehouseAllocationModal: React.FC<WarehouseAllocationModalProps> =
 
           <div>
             <Label className="mb-2 block">Order Line Items to Allocate</Label>
+            {hasMultipleWarehouses && matchingLines.length > 0 && (
+              <p className="text-xs text-muted-foreground mb-2">
+                This order spans multiple warehouses. Only lines assigned to the selected warehouse will be included in this fulfillment batch.
+              </p>
+            )}
             <div className="rounded-md border overflow-hidden">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>SKU / Item</TableHead>
-                    <TableHead className="text-right">Ordered Qty</TableHead>
+                    <TableHead>Warehouse</TableHead>
+                    <TableHead className="text-right">Ordered</TableHead>
+                    <TableHead className="text-right">Fulfilled</TableHead>
+                    <TableHead className="text-right">Allocated</TableHead>
+                    <TableHead className="text-right">To Allocate</TableHead>
                     <TableHead className="text-right">Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {order.lines.map((line) => (
-                    <TableRow key={line.id}>
-                      <TableCell className="font-medium">
-                        {line.inventoryCode}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {line.orderedQuantity}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Badge variant="outline">Pending Allocation</Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {linesPreview.map((line) => {
+                    const remaining =
+                      line.remainingToAllocate ??
+                      Math.max(0, line.orderedQuantity - line.fulfilledQuantity);
+                    const allocated = line.allocatedQuantity ?? 0;
+                    return (
+                      <TableRow key={line.id}>
+                        <TableCell className="font-medium">
+                          {line.inventoryCode}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {line.warehouseName}
+                        </TableCell>
+                        <TableCell className="text-right font-mono">
+                          {line.orderedQuantity}
+                        </TableCell>
+                        <TableCell className="text-right font-mono">
+                          {line.fulfilledQuantity}
+                        </TableCell>
+                        <TableCell className="text-right font-mono">
+                          {allocated}
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-semibold">
+                          {remaining}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Badge variant="outline">Pending Allocation</Badge>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </div>

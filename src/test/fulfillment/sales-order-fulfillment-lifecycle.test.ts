@@ -6,7 +6,13 @@ import { FulfillmentAllocationService } from '@/modules/fulfillment/services/ful
 import { ShipmentOrchestrationService } from '@/modules/fulfillment/services/shipment-orchestration.service';
 import { stockReservationsService } from '@/modules/inventory/services/stock-reservations.service';
 import { SalesFulfillmentService } from '@/modules/sales/services/sales-fulfillment.service';
-import { salesInvoiceService } from '@/modules/sales/services/sales-invoice.service';
+import { salesInvoiceService, SalesInvoiceService } from '@/modules/sales/services/sales-invoice.service';
+import { salesCreditService } from '@/modules/sales/services/sales-credit.service';
+import { salesPolicyService } from '@/modules/sales/services/sales-policy.service';
+import { documentSequenceService } from '@/modules/documents/services/document-sequence.service';
+import { transactionPostingEngine } from '@/modules/transactions/services/transaction-posting-engine.service';
+import { transactionAuditService } from '@/modules/transactions/services/transaction-audit.service';
+import { salesAuditService } from '@/modules/sales/services/sales-audit.service';
 
 describe('Sales Order Fulfillment Lifecycle & Reservation Guards', () => {
   beforeEach(() => {
@@ -121,6 +127,7 @@ describe('Sales Order Fulfillment Lifecycle & Reservation Guards', () => {
         companyId: '1',
         fulfillmentId: '501',
         targetWarehouseId: '1267',
+        forceCrossBranchApproval: false,
         idempotencyKey: 'alloc-reuse-1',
       });
 
@@ -194,6 +201,7 @@ describe('Sales Order Fulfillment Lifecycle & Reservation Guards', () => {
       const stockResUpdate = vi.fn().mockResolvedValue({});
       const stockResLineUpdate = vi.fn().mockResolvedValue({});
       const executeRaw = vi.fn().mockResolvedValue(1);
+      const shipmentStatusHistoryCreate = vi.fn().mockResolvedValue({});
 
       vi.spyOn(prisma, '$transaction').mockImplementationOnce(async (cb: any) => {
         const tx = {
@@ -240,7 +248,7 @@ describe('Sales Order Fulfillment Lifecycle & Reservation Guards', () => {
             ]),
           },
           salesOrder: { update: salesOrderUpdate },
-          shipmentStatusHistory: { create: vi.fn().mockResolvedValue({}) },
+          shipmentStatusHistory: { create: shipmentStatusHistoryCreate },
         };
         return cb(tx);
       });
@@ -283,6 +291,17 @@ describe('Sales Order Fulfillment Lifecycle & Reservation Guards', () => {
           },
         })
       );
+      expect(shipmentStatusHistoryCreate).toHaveBeenCalledWith({
+        data: {
+          companyId: 1n,
+          shipmentId: 701n,
+          previousStatus: 'DRAFT',
+          newStatus: 'READY_FOR_DISPATCH',
+          changedByEmployeeId: null,
+          externalEventId: null,
+          reason: 'Goods Issue posted (TX #9905)',
+        },
+      });
     });
   });
 
@@ -390,6 +409,545 @@ describe('Sales Order Fulfillment Lifecycle & Reservation Guards', () => {
       expect(createInvSpy).not.toHaveBeenCalled();
       expect(res.invoice).toBeNull();
       expect(res.order.status).toBe('FULFILLED');
+    });
+  });
+
+  describe('FulfillmentAllocationService over-allocation & reservation safety guards', () => {
+    it('blocks duplicate/over-allocation when active fulfillments already cover remaining quantity', async () => {
+      const allocSvc = new FulfillmentAllocationService();
+
+      vi.spyOn(prisma.salesOrder, 'findFirst').mockResolvedValueOnce({
+        id: 203n,
+        companyId: 1n,
+        branchId: 1537n,
+        orderNumber: 'SO-B1537-2026-000001',
+        status: 'PARTIALLY_FULFILLED',
+        shippingAddressId: null,
+        lines: [
+          {
+            id: 312n,
+            inventoryItemId: 452n,
+            warehouseId: 1267n,
+            orderedQuantity: '5.0000',
+            fulfilledQuantity: '0.0000',
+            unitOfMeasureId: 1n,
+            inventoryItem: { stockUomId: 1n },
+          },
+        ],
+      } as any);
+
+      vi.spyOn(documentSequenceService, 'nextNumber').mockResolvedValueOnce('FUL-B1537-2026-000099');
+      vi.spyOn(prisma.warehouse, 'findUnique').mockResolvedValueOnce({
+        id: 1267n,
+        warehouseType: { code: 'BRANCH' },
+      } as any);
+
+      vi.spyOn(prisma, '$transaction').mockImplementationOnce(async (cb: any) => {
+        const tx = {
+          $queryRaw: vi.fn().mockResolvedValue([]),
+          salesOrderLine: {
+            findMany: vi.fn().mockResolvedValue([
+              {
+                id: 312n,
+                inventoryItemId: 452n,
+                orderedQuantity: '5.0000',
+                fulfilledQuantity: '0.0000',
+              },
+            ]),
+          },
+          fulfillment: {
+            findMany: vi.fn().mockResolvedValue([
+              {
+                id: 7n,
+                status: 'RESERVED',
+                lines: [
+                  {
+                    salesOrderLineId: 312n,
+                    requestedQuantity: '5.0000',
+                    issuedQuantity: '0.0000',
+                    cancelledQuantity: '0.0000',
+                  },
+                ],
+              },
+            ]),
+            create: vi.fn(),
+          },
+        };
+        return cb(tx);
+      });
+
+      await expect(
+        allocSvc.createFulfillmentFromOrder({
+          companyId: '1',
+          salesOrderId: '203',
+          warehouseId: '1267',
+          priority: 'NORMAL',
+          allowPartial: true,
+          lines: [
+            {
+              salesOrderLineId: '312',
+              inventoryItemId: '452',
+              requestedQuantity: 5,
+              unitOfMeasureId: '1',
+            },
+          ],
+        })
+      ).rejects.toThrow(/Over-allocation blocked/i);
+    });
+
+    it('rejects non-fulfillable virtual TRANSIT warehouses in createFulfillmentFromOrder', async () => {
+      const allocSvc = new FulfillmentAllocationService();
+
+      vi.spyOn(prisma.salesOrder, 'findFirst').mockResolvedValueOnce({
+        id: 203n,
+        companyId: 1n,
+        branchId: 1537n,
+        orderNumber: 'SO-B1537-2026-000001',
+        status: 'CONFIRMED',
+        shippingAddressId: null,
+        lines: [
+          {
+            id: 312n,
+            inventoryItemId: 452n,
+            warehouseId: 1267n,
+            orderedQuantity: '5.0000',
+            fulfilledQuantity: '0.0000',
+            unitOfMeasureId: 1n,
+            inventoryItem: { stockUomId: 1n },
+          },
+        ],
+      } as any);
+
+      vi.spyOn(documentSequenceService, 'nextNumber').mockResolvedValueOnce('FUL-B1537-2026-000100');
+      vi.spyOn(prisma.warehouse, 'findUnique').mockResolvedValueOnce({
+        id: 1354n,
+        name: 'Company-Wide Virtual Transit Warehouse',
+        warehouseType: { code: 'TRANSIT' },
+      } as any);
+
+      await expect(
+        allocSvc.createFulfillmentFromOrder({
+          companyId: '1',
+          salesOrderId: '203',
+          warehouseId: '1354',
+          priority: 'NORMAL',
+          allowPartial: true,
+          lines: [
+            {
+              salesOrderLineId: '312',
+              inventoryItemId: '452',
+              requestedQuantity: 5,
+              unitOfMeasureId: '1',
+            },
+          ],
+        })
+      ).rejects.toThrow(/cannot be used for customer order fulfillment/i);
+    });
+
+    it('deducts quantities claimed by other active fulfillments when reusing SALES_ORDER reservation', async () => {
+      const allocSvc = new FulfillmentAllocationService();
+      const createSpy = vi.spyOn(stockReservationsService, 'createReservation');
+
+      vi.spyOn(prisma.fulfillment, 'findFirst').mockResolvedValueOnce({
+        id: 502n,
+        companyId: 1n,
+        branchId: 10n,
+        warehouseId: 1267n,
+        fulfillmentNumber: 'FUL-2026-0002',
+        status: 'PENDING_ALLOCATION',
+        crossBranchApproved: false,
+        salesOrder: { branchId: 10n, orderNumber: 'SO-B1537-2026-000023' },
+        lines: [
+          {
+            id: 602n,
+            inventoryItemId: 2n,
+            requestedQuantity: '4.0000',
+          },
+        ],
+      } as any);
+
+      vi.spyOn(prisma.warehouse, 'findUnique').mockResolvedValueOnce({
+        id: 1267n,
+        branchId: 10n,
+        name: 'Suez Warehouse',
+      } as any);
+
+      vi.spyOn((allocSvc as any).countLockService, 'evaluateLock').mockResolvedValueOnce({
+        isLocked: false,
+      });
+
+      vi.spyOn(prisma.stockReservation, 'findFirst').mockResolvedValueOnce({
+        id: 1042n,
+        reservationNumber: 'RES-SO-SO-B1537-2026-000023-5561',
+        referenceType: 'SALES_ORDER',
+        referenceId: 'SO-B1537-2026-000023',
+        status: 'ACTIVE',
+        lines: [
+          {
+            id: 630n,
+            inventoryItemId: 2n,
+            warehouseId: 1267n,
+            quantityReserved: '10.0000',
+            quantityFulfilled: '0.0000',
+            quantityReleased: '0.0000',
+          },
+        ],
+      } as any);
+
+      // Another active fulfillment already claimed 7 of the 10 reserved units (leaving only 3)
+      vi.spyOn(prisma.fulfillmentLineItem, 'findMany').mockResolvedValueOnce([
+        {
+          id: 601n,
+          fulfillmentId: 501n,
+          inventoryItemId: 2n,
+          reservedQuantity: '7.0000',
+          issuedQuantity: '0.0000',
+          cancelledQuantity: '0.0000',
+        },
+      ] as any);
+
+      const fulLineUpdate = vi.fn().mockResolvedValue({});
+      vi.spyOn(prisma, '$transaction').mockImplementationOnce(async (cb: any) => {
+        const tx = {
+          fulfillmentLineItem: { update: fulLineUpdate },
+          fulfillment: { update: vi.fn().mockResolvedValue({}) },
+          fulfillmentStatusHistory: { create: vi.fn().mockResolvedValue({}) },
+        };
+        return cb(tx);
+      });
+
+      const res = await allocSvc.allocateFulfillment({
+        companyId: '1',
+        fulfillmentId: '502',
+        targetWarehouseId: '1267',
+        forceCrossBranchApproval: false,
+        idempotencyKey: 'alloc-reuse-partial-1',
+      });
+
+      expect(createSpy).not.toHaveBeenCalled();
+      expect(fulLineUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 602n },
+          data: expect.objectContaining({
+            stockReservationId: 1042n,
+            reservedQuantity: '3.0000',
+          }),
+        })
+      );
+      expect(res.status).toBe('PARTIALLY_FULFILLED');
+      expect(res.hasBackorders).toBe(true);
+    });
+
+    it('preserves SALES_ORDER reservation on cancelFulfillment while releasing FULFILLMENT-owned reservations', async () => {
+      const allocSvc = new FulfillmentAllocationService();
+      const releaseSpy = vi
+        .spyOn(stockReservationsService, 'releaseReservation')
+        .mockResolvedValue({} as any);
+
+      vi.spyOn(prisma.fulfillment, 'findFirst').mockResolvedValueOnce({
+        id: 7n,
+        companyId: 1n,
+        fulfillmentNumber: 'FUL-B1537-2026-000004',
+        status: 'RESERVED',
+        lines: [
+          {
+            id: 11n,
+            inventoryItemId: 452n,
+            stockReservationId: 1046n,
+            requestedQuantity: '5.0000',
+            issuedQuantity: '0.0000',
+          },
+          {
+            id: 12n,
+            inventoryItemId: 453n,
+            stockReservationId: 2001n,
+            requestedQuantity: '3.0000',
+            issuedQuantity: '0.0000',
+          },
+        ],
+      } as any);
+
+      vi.spyOn(prisma.stockReservation, 'findMany').mockResolvedValueOnce([
+        { id: 1046n, referenceType: 'SALES_ORDER' },
+        { id: 2001n, referenceType: 'FULFILLMENT' },
+      ] as any);
+      vi.spyOn(prisma.fulfillmentLineItem, 'findMany').mockResolvedValueOnce([] as any);
+
+      const lineUpdate = vi.fn().mockResolvedValue({});
+      vi.spyOn(prisma, '$transaction').mockImplementationOnce(async (cb: any) => {
+        const tx = {
+          fulfillmentLineItem: { update: lineUpdate },
+          fulfillment: {
+            update: vi.fn().mockResolvedValue({
+              id: 7n,
+              companyId: 1n,
+              branchId: 1537n,
+              warehouseId: 1267n,
+              salesOrderId: 203n,
+              fulfillmentNumber: 'FUL-B1537-2026-000004',
+              status: 'CANCELLED',
+              priority: 'HIGH',
+              crossBranchApproved: false,
+              createdAt: new Date(),
+              updatedAt: new Date(),
+              lines: [],
+            }),
+          },
+          fulfillmentStatusHistory: { create: vi.fn().mockResolvedValue({}) },
+        };
+        return cb(tx);
+      });
+
+      await allocSvc.cancelFulfillment({
+        companyId: '1',
+        fulfillmentId: '7',
+        reason: 'Supervisor cancellation test',
+      });
+
+      // Only 2001 (FULFILLMENT-owned) should be released; 1046 (SALES_ORDER-owned) must remain untouched
+      expect(releaseSpy).toHaveBeenCalledTimes(1);
+      expect(releaseSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ reservationId: '2001' }),
+        undefined
+      );
+      expect(lineUpdate).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('SalesInvoiceService credit governance & invoicedQuantity sync', () => {
+    const baseDraftInvoice = {
+      id: 290n,
+      companyId: 1n,
+      branchId: 1537n,
+      warehouseId: 1267n,
+      salesOrderId: 203n,
+      customerId: 665n,
+      invoiceNumber: 'INV-B1537-2026-000099',
+      invoiceDate: new Date(),
+      status: 'DRAFT',
+      paymentStatus: 'UNPAID',
+      currencyId: 1,
+      exchangeRate: '1.000000',
+      subtotal: '2500.0000',
+      discountAmount: '0.0000',
+      taxAmount: '350.0000',
+      grandTotal: '2850.0000',
+      paidAmount: '0.0000',
+      outstandingAmount: '2850.0000',
+      cashierEmployeeId: 2n,
+      customer: { id: 665n, name: 'ahmed koko' },
+      branch: { id: 1537n, name: 'Suez branch' },
+      warehouse: { id: 1267n, name: 'suez main warehouse' },
+      salesOrder: {
+        id: 203n,
+        orderNumber: 'SO-B1537-2026-000001',
+        salesChannelId: null,
+        salesTypeId: null,
+        isCreditHold: false,
+        creditHoldReason: null,
+      },
+      lines: [],
+      allocations: [],
+      paymentAllocations: [],
+    };
+
+    it('blocks issueInvoice when projected exposure exceeds customer creditLimit and allows when CREDIT_LIMIT_OVERRIDE is approved', async () => {
+      const invSvc = new SalesInvoiceService();
+
+      vi.spyOn(salesPolicyService, 'resolveEffectivePolicy').mockResolvedValue({
+        salesTypeCode: null,
+        requiresCreditCheck: false,
+      } as any);
+      vi.spyOn(salesCreditService, 'calculateCreditExposure').mockResolvedValue({
+        creditLimit: '2000.0000',
+        totalExposure: '0.0000',
+        isCreditHold: false,
+        creditHoldReason: null,
+      } as any);
+
+      // 1. No override -> blocked
+      vi.spyOn(prisma, '$transaction').mockImplementationOnce(async (cb: any) => {
+        const tx = {
+          $queryRaw: vi.fn().mockResolvedValue([]),
+          salesInvoice: {
+            findUnique: vi.fn().mockResolvedValue(baseDraftInvoice),
+            update: vi.fn(),
+          },
+          salesOrderApproval: { findFirst: vi.fn().mockResolvedValue(null) },
+          customerCreditHold: { findFirst: vi.fn().mockResolvedValue(null) },
+        };
+        return cb(tx);
+      });
+
+      await expect(invSvc.issueInvoice('290')).rejects.toThrow(/CREDIT_LIMIT_EXCEEDED/i);
+
+      // 2. Approved CREDIT_LIMIT_OVERRIDE -> succeeds
+      vi.spyOn(salesAuditService, 'recordInTx').mockResolvedValueOnce(undefined as any);
+      const invoiceUpdate = vi.fn().mockResolvedValue({
+        ...baseDraftInvoice,
+        status: 'POSTED',
+        postedAt: new Date(),
+      });
+      const customerUpdate = vi.fn().mockResolvedValue({});
+
+      vi.spyOn(prisma, '$transaction').mockImplementationOnce(async (cb: any) => {
+        const tx = {
+          $queryRaw: vi.fn().mockResolvedValue([]),
+          salesInvoice: {
+            findUnique: vi.fn().mockResolvedValue(baseDraftInvoice),
+            update: invoiceUpdate,
+          },
+          salesOrderApproval: {
+            findFirst: vi.fn().mockResolvedValue({ id: 1n, status: 'APPROVED' }),
+          },
+          customerCreditHold: { findFirst: vi.fn().mockResolvedValue(null) },
+          customer: { update: customerUpdate },
+        };
+        return cb(tx);
+      });
+
+      const posted = await invSvc.issueInvoice('290');
+      expect(posted.status).toBe('POSTED');
+      expect(invoiceUpdate).toHaveBeenCalledTimes(1);
+      expect(customerUpdate).toHaveBeenCalledTimes(1);
+    });
+
+    it('updates salesOrderLine.invoicedQuantity and creates salesInvoiceAllocation in createAndPostSalesInvoice', async () => {
+      const invSvc = new SalesInvoiceService();
+
+      vi.spyOn(documentSequenceService, 'generateDocumentNumber').mockResolvedValueOnce({
+        documentNumber: 'INV-B1537-2026-000555',
+      } as any);
+      vi.spyOn(transactionPostingEngine, 'postSalesIssue').mockResolvedValueOnce({
+        transactionId: '999',
+      } as any);
+      vi.spyOn(transactionPostingEngine, 'publishOutboxEvent').mockResolvedValueOnce(undefined as any);
+      vi.spyOn(transactionAuditService, 'logEvent').mockResolvedValueOnce(undefined as any);
+
+      const allocCreate = vi.fn().mockResolvedValue({});
+      const soLineUpdate = vi.fn().mockResolvedValue({});
+
+      const fakeTx: any = {
+        salesInvoice: {
+          findUnique: vi.fn().mockResolvedValue(null),
+          create: vi.fn().mockResolvedValue({
+            id: 555n,
+            invoiceNumber: 'INV-B1537-2026-000555',
+            lines: [{ id: 888n }],
+          }),
+          update: vi.fn().mockResolvedValue({
+            id: 555n,
+            companyId: 1n,
+            branchId: 1537n,
+            warehouseId: 1267n,
+            salesOrderId: 203n,
+            customerId: 665n,
+            invoiceNumber: 'INV-B1537-2026-000555',
+            invoiceDate: new Date(),
+            status: 'POSTED',
+            paymentStatus: 'UNPAID',
+            currencyId: 1,
+            exchangeRate: '1.000000',
+            subtotal: '600.0000',
+            discountAmount: '0.0000',
+            taxAmount: '84.0000',
+            grandTotal: '684.0000',
+            paidAmount: '0.0000',
+            outstandingAmount: '684.0000',
+            inventoryTransactionId: 999n,
+            customer: { id: 665n, name: 'ahmed koko' },
+            branch: { id: 1537n, name: 'Suez branch' },
+            warehouse: { id: 1267n, name: 'suez main warehouse' },
+            lines: [],
+            paymentAllocations: [],
+          }),
+        },
+        branch: {
+          findUniqueOrThrow: vi.fn().mockResolvedValue({
+            id: 1537n,
+            companyId: 1n,
+            company: { defaultCurrencyId: 1 },
+          }),
+        },
+        customer: {
+          findUniqueOrThrow: vi.fn().mockResolvedValue({
+            id: 665n,
+            name: 'ahmed koko',
+            creditLimit: '2000.0000',
+            currentBalance: '0.0000',
+          }),
+          update: vi.fn().mockResolvedValue({}),
+        },
+        salesOrderApproval: { findFirst: vi.fn().mockResolvedValue(null) },
+        customerCreditHold: { findFirst: vi.fn().mockResolvedValue(null) },
+        salesOrder: {
+          findUnique: vi.fn().mockResolvedValue({
+            id: 203n,
+            salesChannel: 'B2B_WHOLESALE',
+            salesChannelId: null,
+            lines: [
+              {
+                id: 311n,
+                inventoryItemId: 451n,
+                warehouseId: 1267n,
+                priceListId: null,
+                priceListVersionId: null,
+                pricingSnapshot: null,
+              },
+            ],
+          }),
+        },
+        salesInvoiceAllocation: { create: allocCreate },
+        salesOrderLine: { update: soLineUpdate },
+      };
+
+      await invSvc.createAndPostSalesInvoice(
+        {
+          companyId: '1',
+          customerId: '665',
+          branchId: '1537',
+          warehouseId: '1267',
+          currencyId: 1,
+          exchangeRate: '1.000000',
+          salesOrderId: '203',
+          applyPromotions: false,
+          idempotencyKey: 'test-sync-invoiced-qty-1',
+          items: [
+            {
+              inventoryItemId: '451',
+              warehouseId: '1267',
+              quantity: '5.0000',
+              unitOfMeasureId: '1',
+              unitPrice: '120.0000',
+              discountAmount: '0.0000',
+              taxAmount: '84.0000',
+            },
+          ],
+        },
+        '2',
+        fakeTx
+      );
+
+      expect(allocCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            salesInvoiceId: 555n,
+            salesInvoiceLineId: 888n,
+            salesOrderId: 203n,
+            salesOrderLineId: 311n,
+          }),
+        })
+      );
+      expect(soLineUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 311n },
+          data: {
+            invoicedQuantity: {
+              increment: expect.anything(),
+            },
+          },
+        })
+      );
     });
   });
 });

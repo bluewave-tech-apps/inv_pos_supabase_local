@@ -7,6 +7,7 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { serializeForClient } from '@/lib/serialization/serialize-prisma';
 import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import { UpdateFulfillmentSettingsSchema } from '../schemas/fulfillment-settings.schema';
 
@@ -23,11 +24,12 @@ export const getFulfillmentSettingsFn = createServerFn({ method: 'GET' })
     const { fulfillmentSettingsService } = await import(
       '../services/fulfillment-settings.service'
     );
-    return await fulfillmentSettingsService.getSettings(
+    const settings = await fulfillmentSettingsService.getSettings(
       ctx.companyId.toString(),
       payload.branchId,
       payload.warehouseId
     );
+    return serializeForClient(settings);
   });
 
 export const updateFulfillmentSettingsFn = createServerFn({ method: 'POST' })
@@ -41,8 +43,9 @@ export const updateFulfillmentSettingsFn = createServerFn({ method: 'POST' })
     const { fulfillmentSettingsService } = await import(
       '../services/fulfillment-settings.service'
     );
-    return await fulfillmentSettingsService.updateSettings({
+    const updated = await fulfillmentSettingsService.updateSettings({
       ...payload.data,
       companyId: ctx.companyId.toString(),
     });
+    return serializeForClient(updated);
   });

@@ -4,7 +4,7 @@
  * @module modules/fulfillment/components/quality/QualityInspectionForm
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -43,8 +43,6 @@ export const QualityInspectionForm: React.FC<QualityInspectionFormProps> = ({
   onClose,
   onSubmitInspection,
 }) => {
-  if (!fulfillment) return null;
-
   const [itemAuditState, setItemAuditState] = useState<
     Record<
       string,
@@ -56,8 +54,17 @@ export const QualityInspectionForm: React.FC<QualityInspectionFormProps> = ({
         defectDesc: string;
       }
     >
-  >(() => {
-    const initial: Record<string, any> = {};
+  >({});
+
+  useEffect(() => {
+    if (!fulfillment) {
+      setItemAuditState({});
+      return;
+    }
+    const initial: Record<
+      string,
+      { checked: number; passed: number; failed: number; reasonCode: string; defectDesc: string }
+    > = {};
     fulfillment.lines.forEach((l) => {
       initial[l.id] = {
         checked: l.pickedQuantity,
@@ -67,8 +74,10 @@ export const QualityInspectionForm: React.FC<QualityInspectionFormProps> = ({
         defectDesc: '',
       };
     });
-    return initial;
-  });
+    setItemAuditState(initial);
+  }, [fulfillment?.id, isOpen]);
+
+  if (!fulfillment) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

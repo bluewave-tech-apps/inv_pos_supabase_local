@@ -7,6 +7,7 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { serializeForClient } from '@/lib/serialization/serialize-prisma';
 import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import { ReviewDeliveryOutcomeSchema } from '../schemas/delivery-pod-review.schema';
 
@@ -20,10 +21,11 @@ export const reviewDeliveryOutcomeFn = createServerFn({ method: 'POST' })
   .handler(async ({ data: payload }) => {
     const ctx = await requireAuthenticatedContext();
     const { deliveryReviewService } = await import('../services/delivery-review.service');
-    return await deliveryReviewService.reviewDeliveryOutcome(
+    const result = await deliveryReviewService.reviewDeliveryOutcome(
       { ...payload.data, companyId: ctx.companyId.toString() },
       ctx.employeeId.toString()
     );
+    return serializeForClient(result);
   });
 
 export const listPendingReviewsFn = createServerFn({ method: 'GET' })
@@ -36,8 +38,9 @@ export const listPendingReviewsFn = createServerFn({ method: 'GET' })
   .handler(async ({ data: payload }) => {
     const ctx = await requireAuthenticatedContext();
     const { deliveryReviewService } = await import('../services/delivery-review.service');
-    return await deliveryReviewService.listPendingReviews(
+    const reviews = await deliveryReviewService.listPendingReviews(
       ctx.companyId.toString(),
       payload.branchId
     );
+    return serializeForClient(reviews);
   });

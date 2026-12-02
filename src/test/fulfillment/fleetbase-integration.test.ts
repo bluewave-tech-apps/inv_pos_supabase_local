@@ -99,6 +99,17 @@ describe('Fleetbase Platform Integration & Webhook Tests', () => {
 
       expect(result.destinationPlaceId).toBe('plc_existing_123');
       expect(result.success).toBe(true);
+      expect(prisma.shipmentStatusHistory.create).toHaveBeenCalledWith({
+        data: {
+          companyId: 1n,
+          shipmentId: 702n,
+          previousStatus: 'READY_FOR_DISPATCH',
+          newStatus: 'PENDING_PROVIDER',
+          changedByEmployeeId: null,
+          externalEventId: null,
+          reason: expect.stringContaining('Synchronized to Fleetbase as order #'),
+        },
+      });
     });
   });
 
@@ -256,6 +267,17 @@ describe('Fleetbase Platform Integration & Webhook Tests', () => {
           data: expect.objectContaining({ status: 'IN_TRANSIT' }),
         })
       );
+      expect(prisma.shipmentStatusHistory.create).toHaveBeenCalledWith({
+        data: {
+          companyId: 1n,
+          shipmentId: 701n,
+          previousStatus: 'DISPATCHED',
+          newStatus: 'IN_TRANSIT',
+          changedByEmployeeId: null,
+          externalEventId: 'evt_new_1',
+          reason: 'Fleetbase event: order.in_transit',
+        },
+      });
     });
   });
 

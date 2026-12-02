@@ -75,7 +75,7 @@ export class ShipmentOrchestrationService {
 
     const isCustomerPickup = validated.shipmentType === 'CUSTOMER_PICKUP';
     const pickupVerificationCode = isCustomerPickup ? generateVerificationCode(6) : null;
-    const initialStatus = isCustomerPickup ? 'READY_FOR_PICKUP' : 'DRAFT';
+    const initialStatus = 'DRAFT' as const;
 
     const shipment = await prisma.$transaction(async (tx) => {
       const created = await tx.shipment.create({
@@ -118,12 +118,23 @@ export class ShipmentOrchestrationService {
             },
           },
           items: {
-            create: fulfillment.lines.map((line) => ({
-              fulfillmentLineId: line.id,
-              inventoryItemId: line.inventoryItemId,
-              shippedQuantity: line.pickedQuantity,
-              unitOfMeasureId: line.unitOfMeasureId,
-            })),
+            create: fulfillment.lines.map((line) => {
+              const packed = new Decimal(line.packedQuantity?.toString() || '0');
+              const accepted = new Decimal(line.acceptedQuantity?.toString() || '0');
+              const picked = new Decimal(line.pickedQuantity?.toString() || '0');
+              const shippedQty = packed.gt(0)
+                ? packed
+                : accepted.gt(0)
+                  ? accepted
+                  : picked;
+
+              return {
+                fulfillmentLineId: line.id,
+                inventoryItemId: line.inventoryItemId,
+                shippedQuantity: shippedQty.toFixed(4) as any,
+                unitOfMeasureId: line.unitOfMeasureId,
+              };
+            }),
           },
         },
         include: {
@@ -160,10 +171,10 @@ export class ShipmentOrchestrationService {
         {
           companyId: companyIdBig,
           shipmentId: created.id,
-          fromStatus: null,
-          toStatus: initialStatus,
+          previousStatus: initialStatus,
+          newStatus: initialStatus,
+          changedByEmployeeId: actorEmployeeId ?? null,
           reason: 'Shipment created',
-          actorEmployeeId,
         },
         tx
       );
@@ -194,7 +205,7 @@ export class ShipmentOrchestrationService {
       throw new Error(`Shipment #${shipmentId} not found.`);
     }
 
-    if (shipment.status !== 'DRAFT' && shipment.status !== 'READY_FOR_DISPATCH' && shipment.status !== 'READY_FOR_PICKUP') {
+    if (shipment.status !== 'DRAFT' && shipment.status !== 'READY_FOR_DISPATCH') {
       throw new Error(
         `Address snapshot is immutable once shipment is ${shipment.status}.`
       );
@@ -319,17 +330,18 @@ export class ShipmentOrchestrationService {
     const transactionIdBig = BigInt(postResult.transactionId);
 
     // Update shipment and lock packages
-    const targetStatus =
+    const shipmentTargetStatus = 'READY_FOR_DISPATCH' as const;
+    const fulfillmentTargetStatus =
       shipment.shipmentType === 'CUSTOMER_PICKUP'
-        ? 'READY_FOR_PICKUP'
-        : 'READY_FOR_DISPATCH';
+        ? ('READY_FOR_PICKUP' as const)
+        : ('READY_FOR_DISPATCH' as const);
 
     const updatedShipment = await prisma.$transaction(async (tx) => {
       const updated = await tx.shipment.update({
         where: { id: shipmentIdBig },
         data: {
           goodsIssueTransactionId: transactionIdBig,
-          status: targetStatus,
+          status: shipmentTargetStatus,
           isLocked: true,
         },
       });
@@ -496,7 +508,7 @@ export class ShipmentOrchestrationService {
       if (typeof tx.fulfillment?.update === 'function') {
         await tx.fulfillment.update({
           where: { id: shipment.fulfillmentId },
-          data: { status: targetStatus },
+          data: { status: fulfillmentTargetStatus },
         });
       }
 
@@ -504,10 +516,10 @@ export class ShipmentOrchestrationService {
         {
           companyId: companyIdBig,
           shipmentId: shipmentIdBig,
-          fromStatus: shipment.status,
-          toStatus: targetStatus,
+          previousStatus: shipment.status,
+          newStatus: shipmentTargetStatus,
+          changedByEmployeeId: actorEmployeeId ?? null,
           reason: `Goods Issue posted (TX #${postResult.transactionId})`,
-          actorEmployeeId,
         },
         tx
       );
@@ -587,10 +599,10 @@ export class ShipmentOrchestrationService {
         {
           companyId: companyIdBig,
           shipmentId: shipmentIdBig,
-          fromStatus: shipment.status,
-          toStatus: 'DISPATCHED',
+          previousStatus: shipment.status,
+          newStatus: 'DISPATCHED',
+          changedByEmployeeId: actorEmployeeId ?? null,
           reason: `Handed over to carrier ${validated.carrierCode} (${validated.trackingNumber})`,
-          actorEmployeeId,
         },
         tx
       );
@@ -599,10 +611,11 @@ export class ShipmentOrchestrationService {
         {
           companyId: companyIdBig,
           fulfillmentId: shipment.fulfillmentId,
-          fromStatus: shipment.fulfillment.status,
-          toStatus: 'DISPATCHED',
+          previousStatus: shipment.fulfillment.status,
+          newStatus: 'DISPATCHED',
+          changedByEmployeeId: actorEmployeeId ?? null,
+          operationType: 'COURIER_HANDOVER',
           reason: `Shipment #${shipment.shipmentNumber} dispatched`,
-          actorEmployeeId,
         },
         tx
       );
@@ -681,7 +694,8 @@ export class ShipmentOrchestrationService {
       await tx.fulfillment.update({
         where: { id: shipment.fulfillmentId },
         data: {
-          status: 'DELIVERED',
+          status: 'COMPLETED',
+          completedAt: new Date(),
         },
       });
 
@@ -689,10 +703,10 @@ export class ShipmentOrchestrationService {
         {
           companyId: companyIdBig,
           shipmentId: shipmentIdBig,
-          fromStatus: shipment.status,
-          toStatus: 'DELIVERED',
+          previousStatus: shipment.status,
+          newStatus: 'DELIVERED',
+          changedByEmployeeId: actorEmployeeId ?? null,
           reason: 'Customer pickup verified and handed over',
-          actorEmployeeId,
         },
         tx
       );
@@ -701,10 +715,11 @@ export class ShipmentOrchestrationService {
         {
           companyId: companyIdBig,
           fulfillmentId: shipment.fulfillmentId,
-          fromStatus: shipment.fulfillment.status,
-          toStatus: 'DELIVERED',
+          previousStatus: shipment.fulfillment.status,
+          newStatus: 'COMPLETED',
+          changedByEmployeeId: actorEmployeeId ?? null,
+          operationType: 'CUSTOMER_PICKUP_HANDOVER',
           reason: 'Customer pickup completed',
-          actorEmployeeId,
         },
         tx
       );

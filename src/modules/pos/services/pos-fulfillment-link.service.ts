@@ -64,7 +64,11 @@ export class PosFulfillmentLinkService {
     const order = await prisma.salesOrder.findUniqueOrThrow({
       where: { id: salesOrderIdBig },
       include: {
-        lines: true,
+        lines: {
+          include: {
+            inventoryItem: { select: { stockUomId: true } },
+          },
+        },
         customer: {
           include: {
             addresses: true,
@@ -148,15 +152,20 @@ export class PosFulfillmentLinkService {
           sourceChannel: 'POS',
           notes: `Created from POS Checkout (${dest.deliveryMethod})`,
           lines: {
-            create: order.lines.map((ol) => ({
-              salesOrderLineId: ol.id,
-              inventoryItemId: ol.inventoryItemId,
-              requestedQuantity: ol.orderedQuantity,
-              allocatedQuantity: ol.orderedQuantity,
-              pickedQuantity: 0,
-              packedQuantity: 0,
-              unitOfMeasureId: ol.unitOfMeasureId,
-            })),
+            create: order.lines.map((ol) => {
+              const uomId = ol.unitOfMeasureId ?? ol.inventoryItem?.stockUomId;
+              const baseUomId = ol.inventoryItem?.stockUomId ?? ol.unitOfMeasureId;
+              return {
+                salesOrderLineId: ol.id,
+                inventoryItemId: ol.inventoryItemId,
+                requestedQuantity: ol.orderedQuantity,
+                reservedQuantity: ol.orderedQuantity,
+                pickedQuantity: 0,
+                packedQuantity: 0,
+                unitOfMeasureId: uomId!,
+                baseUnitOfMeasureId: baseUomId!,
+              };
+            }),
           },
         },
         include: { lines: true },
@@ -169,7 +178,7 @@ export class PosFulfillmentLinkService {
           fulfillmentId: fulfillment.id,
           shipmentNumber,
           shipmentType,
-          status: isCustomerPickup ? 'READY_FOR_PICKUP' : 'DRAFT',
+          status: 'DRAFT',
           deliveryFee: new Decimal(dest.deliveryFee || 0).toFixed(4) as any,
           carrierCode: dest.carrierCode || null,
           pickupVerificationCode,
@@ -192,7 +201,7 @@ export class PosFulfillmentLinkService {
             create: fulfillment.lines.map((fl) => ({
               fulfillmentLineId: fl.id,
               inventoryItemId: fl.inventoryItemId,
-              shippedQuantity: fl.allocatedQuantity,
+              shippedQuantity: fl.reservedQuantity ?? fl.requestedQuantity,
               unitOfMeasureId: fl.unitOfMeasureId,
             })),
           },
@@ -215,10 +224,23 @@ export class PosFulfillmentLinkService {
         {
           companyId: companyIdBig,
           fulfillmentId: fulfillment.id,
-          fromStatus: null,
-          toStatus: 'ALLOCATED',
+          previousStatus: 'DRAFT',
+          newStatus: 'ALLOCATED',
+          changedByEmployeeId: params.actorEmployeeId ?? null,
+          operationType: 'POS_CREATE_FULFILLMENT',
           reason: `Auto-created from POS Order #${order.orderNumber} (${dest.deliveryMethod})`,
-          actorEmployeeId: params.actorEmployeeId,
+        },
+        tx
+      );
+
+      await fulfillmentAuditService.logShipmentStatusChange(
+        {
+          companyId: companyIdBig,
+          shipmentId: shipment.id,
+          previousStatus: 'DRAFT',
+          newStatus: 'DRAFT',
+          changedByEmployeeId: params.actorEmployeeId ?? null,
+          reason: `Shipment created from POS Order #${order.orderNumber}`,
         },
         tx
       );

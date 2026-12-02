@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Dialog,
@@ -37,6 +37,13 @@ export const InvoiceCreateModal: React.FC<InvoiceCreateModalProps> = ({
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [dueDate, setDueDate] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
+
+  useEffect(() => {
+    if (open && defaultSalesOrderId) {
+      setSelectedOrderId(defaultSalesOrderId);
+      setQuantities({});
+    }
+  }, [open, defaultSalesOrderId]);
 
   const { data: billableOrders = [], isLoading } = useQuery({
     queryKey: ['billable-orders', defaultSalesOrderId],
@@ -94,6 +101,7 @@ export const InvoiceCreateModal: React.FC<InvoiceCreateModalProps> = ({
       queryClient.invalidateQueries({ queryKey: ['billable-orders'] });
       if (effectiveOrderId) {
         queryClient.invalidateQueries({ queryKey: ['sales-order', effectiveOrderId] });
+        queryClient.invalidateQueries({ queryKey: ['sales-order-detail', effectiveOrderId] });
       }
       onOpenChange(false);
       onCreated?.(created.id);

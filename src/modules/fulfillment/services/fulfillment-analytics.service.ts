@@ -81,7 +81,7 @@ export class FulfillmentAnalyticsService {
       prisma.fulfillment.count({
         where: {
           ...fulfillmentWhere,
-          status: 'DELIVERED',
+          status: 'COMPLETED',
           updatedAt: { gte: todayStart },
         },
       }),

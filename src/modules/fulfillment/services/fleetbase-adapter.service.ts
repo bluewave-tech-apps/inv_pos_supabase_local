@@ -325,7 +325,9 @@ export class FleetbaseAdapterService {
     }
 
     // 6. Update Shipment and save external mapping
-    const nextStatus = validated.autoDispatch ? 'DISPATCHED' : 'PENDING_PROVIDER';
+    const nextStatus = validated.autoDispatch
+      ? ('DISPATCHED' as const)
+      : ('PENDING_PROVIDER' as const);
 
     await prisma.$transaction(async (tx) => {
       await tx.shipment.update({
@@ -359,8 +361,8 @@ export class FleetbaseAdapterService {
         {
           companyId: companyIdBig,
           shipmentId: shipmentIdBig,
-          fromStatus: shipment.status,
-          toStatus: nextStatus,
+          previousStatus: shipment.status,
+          newStatus: nextStatus,
           reason: `Synchronized to Fleetbase as order #${fleetbaseOrderId}`,
         },
         tx

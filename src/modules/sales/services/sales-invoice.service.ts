@@ -30,6 +30,7 @@ import { salesChannelExecutionService } from '@/modules/sales-channels/services/
 import { salesAuthService } from './sales-auth.service';
 import { salesAuditService } from './sales-audit.service';
 import { salesPolicyService } from './sales-policy.service';
+import { salesCreditService } from './sales-credit.service';
 
 export class SalesInvoiceService {
   /**
@@ -185,10 +186,36 @@ export class SalesInvoiceService {
 
       const grandTotalDec = toDecimal(docTotals.grandTotal);
 
-      // Customer Credit Limit Governance Check (if creditLimit > 0)
+      let hasOrderCreditOverride = false;
+      if (validated.salesOrderId) {
+        const orderIdBig = BigInt(validated.salesOrderId);
+        const [approvedCreditOverride, overriddenHold] = await Promise.all([
+          typeof tx.salesOrderApproval?.findFirst === 'function'
+            ? tx.salesOrderApproval.findFirst({
+                where: {
+                  salesOrderId: orderIdBig,
+                  approvalType: 'CREDIT_LIMIT_OVERRIDE',
+                  status: 'APPROVED',
+                },
+              })
+            : null,
+          typeof tx.customerCreditHold?.findFirst === 'function'
+            ? tx.customerCreditHold.findFirst({
+                where: {
+                  salesOrderId: orderIdBig,
+                  status: 'OVERRIDDEN',
+                },
+              })
+            : null,
+        ]);
+        hasOrderCreditOverride = Boolean(approvedCreditOverride || overriddenHold);
+      }
+
+      // Customer Credit Limit Governance Check (if creditLimit > 0 and no override)
       const creditLimitDec = toDecimal(customer.creditLimit.toString());
       const currentBalDec = toDecimal(customer.currentBalance.toString());
       if (
+        !hasOrderCreditOverride &&
         creditLimitDec.greaterThan(0) &&
         currentBalDec.plus(grandTotalDec).greaterThan(creditLimitDec)
       ) {
@@ -213,6 +240,7 @@ export class SalesInvoiceService {
       const now = validated.invoiceDate ? new Date(validated.invoiceDate) : new Date();
 
       let orderLinesMap = new Map<string, any>();
+      let orderLinesByItemWh = new Map<string, any>();
       let effectiveSalesChannel = (validated as any).salesChannel ?? validated.channel ?? 'DIRECT_SALES';
       let effectiveSalesChannelId = (validated as any).salesChannelId ?? null;
 
@@ -226,6 +254,10 @@ export class SalesInvoiceService {
           effectiveSalesChannelId = (validated as any).salesChannelId ?? so.salesChannelId ?? null;
           so.lines.forEach((sol) => {
             orderLinesMap.set(sol.inventoryItemId.toString(), sol);
+            orderLinesByItemWh.set(
+              `${sol.inventoryItemId.toString()}:${sol.warehouseId.toString()}`,
+              sol
+            );
           });
         }
       }
@@ -395,6 +427,46 @@ export class SalesInvoiceService {
           calculationResult: promoCalcResult,
           persistedLines: persistedLinks,
         });
+      }
+
+      if (
+        validated.salesOrderId &&
+        typeof tx.salesInvoiceAllocation?.create === 'function' &&
+        typeof tx.salesOrderLine?.update === 'function'
+      ) {
+        const salesOrderIdBig = BigInt(validated.salesOrderId);
+        for (let i = 0; i < lineCalcs.length; i++) {
+          const lc = lineCalcs[i];
+          const invLine = createdInvoice.lines[i];
+          if (!invLine) continue;
+          const whKey = `${lc.item.inventoryItemId}:${lc.item.warehouseId || headerWarehouseId.toString()}`;
+          const soLine =
+            orderLinesByItemWh.get(whKey) ?? orderLinesMap.get(lc.item.inventoryItemId);
+          if (!soLine) continue;
+
+          await tx.salesInvoiceAllocation.create({
+            data: {
+              companyId,
+              salesInvoiceId: createdInvoice.id,
+              salesInvoiceLineId: invLine.id,
+              salesOrderId: salesOrderIdBig,
+              salesOrderLineId: soLine.id,
+              salesFulfillmentId: null,
+              allocatedQuantity: new Prisma.Decimal(formatDecimal4(lc.item.quantity)),
+              unitPriceSnapshot: new Prisma.Decimal(formatDecimal4(lc.item.unitPrice)),
+              lineTotalSnapshot: new Prisma.Decimal(lc.calc.lineTotal),
+            },
+          });
+
+          await tx.salesOrderLine.update({
+            where: { id: soLine.id },
+            data: {
+              invoicedQuantity: {
+                increment: new Prisma.Decimal(formatDecimal4(lc.item.quantity)),
+              },
+            },
+          });
+        }
       }
 
       const finalInvoice = await tx.salesInvoice.update({
@@ -880,6 +952,67 @@ export class SalesInvoiceService {
         throw new Error(
           `Cannot issue invoice ${existing.invoiceNumber} because status is ${existing.status}. Only DRAFT invoices can be issued.`
         );
+      }
+
+      if (existing.customerId) {
+        const policy = existing.salesOrder
+          ? await salesPolicyService.resolveEffectivePolicy(
+              {
+                companyId: existing.companyId,
+                salesChannelId: existing.salesOrder.salesChannelId,
+                salesTypeId: existing.salesOrder.salesTypeId,
+              },
+              tx
+            )
+          : null;
+
+        let hasCreditOverride = false;
+        if (existing.salesOrderId) {
+          const [approvedCreditOverride, overriddenHold] = await Promise.all([
+            typeof tx.salesOrderApproval?.findFirst === 'function'
+              ? tx.salesOrderApproval.findFirst({
+                  where: {
+                    salesOrderId: existing.salesOrderId,
+                    approvalType: 'CREDIT_LIMIT_OVERRIDE',
+                    status: 'APPROVED',
+                  },
+                })
+              : null,
+            typeof tx.customerCreditHold?.findFirst === 'function'
+              ? tx.customerCreditHold.findFirst({
+                  where: {
+                    salesOrderId: existing.salesOrderId,
+                    status: 'OVERRIDDEN',
+                  },
+                })
+              : null,
+          ]);
+          hasCreditOverride = Boolean(approvedCreditOverride || overriddenHold);
+        }
+
+        if (!hasCreditOverride && policy?.salesTypeCode !== 'CASH') {
+          const exposure = await salesCreditService.calculateCreditExposure(
+            existing.companyId,
+            existing.customerId,
+            tx,
+            existing.salesOrderId
+          );
+          const limitDec = new Decimal(exposure.creditLimit);
+          const invoiceTotalDec = new Decimal(existing.grandTotal.toString());
+          const projectedDec = new Decimal(exposure.totalExposure).plus(invoiceTotalDec);
+
+          if (exposure.isCreditHold || existing.salesOrder?.isCreditHold) {
+            throw new Error(
+              `CREDIT_HOLD: Cannot issue invoice ${existing.invoiceNumber} — customer or order is on Credit Hold (${exposure.creditHoldReason ?? existing.salesOrder?.creditHoldReason ?? 'Manual hold'}). Manager credit override required.`
+            );
+          }
+
+          if ((policy?.requiresCreditCheck || limitDec.gt(0)) && projectedDec.gt(limitDec)) {
+            throw new Error(
+              `CREDIT_LIMIT_EXCEEDED: Cannot issue invoice ${existing.invoiceNumber} (${invoiceTotalDec.toFixed(2)}) — projected credit exposure ${projectedDec.toFixed(2)} exceeds customer credit limit ${limitDec.toFixed(2)}. Create a partial invoice within limit or obtain a Credit Limit Override.`
+            );
+          }
+        }
       }
 
       const postedAt = new Date();

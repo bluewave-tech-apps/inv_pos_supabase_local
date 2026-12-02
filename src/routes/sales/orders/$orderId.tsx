@@ -7,15 +7,16 @@ import React, { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { FileText, ArrowLeft } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
   getSalesOrderByIdServerFn,
   confirmSalesOrderServerFn,
-  fulfillSalesOrderServerFn,
   decideSalesApprovalServerFn,
 } from '@/modules/sales/api/sales-orders.api';
 import { SalesOrderDetailView } from '@/modules/sales/components/orders/SalesOrderDetailView';
 import { OrderCancelModal } from '@/modules/sales/components/orders/OrderCancelModal';
+import { InvoiceCreateModal } from '@/modules/sales/components/invoices/InvoiceCreateModal';
 
 export const Route = createFileRoute('/sales/orders/$orderId')({
   component: SalesOrderDetailPage,
@@ -24,6 +25,7 @@ export const Route = createFileRoute('/sales/orders/$orderId')({
 function SalesOrderDetailPage() {
   const { orderId } = Route.useParams();
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);
 
   const { data: order, isLoading, refetch } = useQuery({
     queryKey: ['sales-order-detail', orderId],
@@ -35,35 +37,26 @@ function SalesOrderDetailPage() {
       confirmSalesOrderServerFn({
         data: { salesOrderId: orderId, reservationExpiryHours: 72 },
       }),
-    onSuccess: () => refetch(),
+    onSuccess: () => {
+      toast.success('Sales order confirmed and stock reserved.');
+      refetch();
+    },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : 'Failed to confirm sales order');
+      refetch();
+    },
   });
 
   const decideMutation = useMutation({
     mutationFn: (payload: { approvalId: string; decision: 'APPROVED' | 'REJECTED' }) =>
       decideSalesApprovalServerFn({ data: payload }),
-    onSuccess: () => refetch(),
-  });
-
-  const fulfillLineMutation = useMutation({
-    mutationFn: (line: any) => {
-      const hasUninvoicedQty =
-        Number(line.invoicedQuantity ?? 0) < Number(line.orderedQuantity ?? 0);
-      return fulfillSalesOrderServerFn({
-        data: {
-          salesOrderId: orderId,
-          generateInvoice: hasUninvoicedQty,
-          idempotencyKey: `FULFILL-${orderId}-${line.id}-${Date.now()}`,
-          fulfillments: [
-            {
-              salesOrderLineId: line.id,
-              warehouseId: line.warehouseId,
-              fulfillQuantity: String(line.remainingQuantity),
-            },
-          ],
-        },
-      });
+    onSuccess: (_res, vars) => {
+      toast.success(`Approval ${vars.decision.toLowerCase()}.`);
+      refetch();
     },
-    onSuccess: () => refetch(),
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : 'Failed to process approval decision');
+    },
   });
 
   if (isLoading || !order) {
@@ -98,15 +91,11 @@ function SalesOrderDetailPage() {
 
       <SalesOrderDetailView
         order={order}
-        isBusy={
-          confirmMutation.isPending ||
-          decideMutation.isPending ||
-          fulfillLineMutation.isPending
-        }
+        isBusy={confirmMutation.isPending || decideMutation.isPending}
         onConfirm={() => confirmMutation.mutate()}
         onApprove={(approvalId, decision) => decideMutation.mutate({ approvalId, decision })}
         onCancel={() => setCancelOpen(true)}
-        onFulfillLine={(line) => fulfillLineMutation.mutate(line)}
+        onCreateInvoice={() => setInvoiceModalOpen(true)}
       />
 
       <OrderCancelModal
@@ -115,6 +104,13 @@ function SalesOrderDetailPage() {
         salesOrderId={order.id}
         orderNumber={order.orderNumber}
         onCancelled={() => refetch()}
+      />
+
+      <InvoiceCreateModal
+        open={invoiceModalOpen}
+        onOpenChange={setInvoiceModalOpen}
+        defaultSalesOrderId={order.id}
+        onCreated={() => refetch()}
       />
     </div>
   );

@@ -26,6 +26,8 @@ export interface AwaitingOrderLine {
   unitOfMeasureId?: string;
   orderedQuantity: number;
   fulfilledQuantity: number;
+  allocatedQuantity?: number;
+  remainingToAllocate?: number;
   warehouseId: string;
   warehouseName: string;
 }

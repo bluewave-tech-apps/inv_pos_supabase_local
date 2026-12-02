@@ -5,20 +5,22 @@
  */
 
 import React, { useState } from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   listFulfillmentsFn,
   approveCrossBranchFn,
   cancelFulfillmentFn,
 } from '@/modules/fulfillment/api/fulfillment-allocation.server';
+import { createPickingTaskFn } from '@/modules/fulfillment/api/fulfillment-picking.server';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { CrossBranchApprovalDialog } from '@/modules/fulfillment/components/allocation/CrossBranchApprovalDialog';
-import { Search, Warehouse, CheckCircle2, XCircle, AlertTriangle } from 'lucide-react';
+import { Search, Warehouse, XCircle, AlertTriangle, ClipboardList } from 'lucide-react';
+import { toast } from 'sonner';
 
 export const Route = createFileRoute('/fulfillment/allocation')({
   component: FulfillmentAllocationPage,
@@ -55,7 +57,13 @@ function FulfillmentAllocationPage() {
     },
     onSuccess: () => {
       setApprovalDialogTarget(null);
+      toast.success('Cross-branch fulfillment authorized');
       queryClient.invalidateQueries({ queryKey: ['fulfillments-allocation'] });
+      queryClient.invalidateQueries({ queryKey: ['awaiting-fulfillment'] });
+      queryClient.invalidateQueries({ queryKey: ['sales-order-detail'] });
+    },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : 'Failed to authorize cross-branch fulfillment');
     },
   });
 
@@ -71,8 +79,36 @@ function FulfillmentAllocationPage() {
         },
       });
     },
-    onSuccess: () => {
+    onSuccess: (res) => {
+      toast.success(`Fulfillment ${res.fulfillmentNumber} cancelled`);
       queryClient.invalidateQueries({ queryKey: ['fulfillments-allocation'] });
+      queryClient.invalidateQueries({ queryKey: ['awaiting-fulfillment'] });
+      queryClient.invalidateQueries({ queryKey: ['sales-order-detail'] });
+    },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : 'Failed to cancel fulfillment');
+    },
+  });
+
+  const createPickingMutation = useMutation({
+    mutationFn: (fulfillmentId: string) =>
+      createPickingTaskFn({
+        data: {
+          data: {
+            companyId,
+            fulfillmentId,
+          },
+        },
+      }),
+    onSuccess: (task) => {
+      toast.success(`Picking task ${task.taskNumber} created`);
+      queryClient.invalidateQueries({ queryKey: ['fulfillments-allocation'] });
+      queryClient.invalidateQueries({ queryKey: ['picking-tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['fulfillments-picking-ready'] });
+      queryClient.invalidateQueries({ queryKey: ['all-fulfillments'] });
+    },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : 'Failed to create picking task');
     },
   });
 
@@ -130,7 +166,15 @@ function FulfillmentAllocationPage() {
                 <TableBody>
                   {filtered.map((f) => (
                     <TableRow key={f.id}>
-                      <TableCell className="font-semibold text-primary">{f.fulfillmentNumber}</TableCell>
+                      <TableCell className="font-semibold text-primary">
+                        <Link
+                          to="/fulfillment/orders/$fulfillmentId"
+                          params={{ fulfillmentId: f.id }}
+                          className="hover:underline"
+                        >
+                          {f.fulfillmentNumber}
+                        </Link>
+                      </TableCell>
                       <TableCell>{f.salesOrderNumber}</TableCell>
                       <TableCell>{f.warehouseName}</TableCell>
                       <TableCell>{f.branchName}</TableCell>
@@ -178,6 +222,20 @@ function FulfillmentAllocationPage() {
                             >
                               <AlertTriangle className="h-3.5 w-3.5" />
                               Authorize
+                            </Button>
+                          )}
+                          {(f.status === 'RESERVED' ||
+                            f.status === 'ALLOCATED' ||
+                            f.status === 'PARTIALLY_FULFILLED') && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="gap-1"
+                              disabled={createPickingMutation.isPending}
+                              onClick={() => createPickingMutation.mutate(f.id)}
+                            >
+                              <ClipboardList className="h-3.5 w-3.5" />
+                              Create Pick Task
                             </Button>
                           )}
                           {f.status !== 'CANCELLED' && (

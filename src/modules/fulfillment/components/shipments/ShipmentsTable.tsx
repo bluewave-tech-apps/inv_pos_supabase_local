@@ -245,8 +245,7 @@ export const ShipmentsTable: React.FC<ShipmentsTableProps> = ({
                         )}
                         {shipment.shipmentType !== 'CUSTOMER_PICKUP' &&
                           (shipment.status === 'READY_FOR_DISPATCH' ||
-                            shipment.status === 'DRAFT' ||
-                            shipment.status === 'PACKED') && (
+                            shipment.status === 'DRAFT') && (
                             <Button
                               size="sm"
                               variant="outline"
