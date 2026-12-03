@@ -5,8 +5,8 @@
  * @module routes/fulfillment/shipments
  */
 
-import React, { useState } from 'react';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import React, { useEffect, useRef, useState } from 'react';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   listShipmentsFn,
@@ -14,11 +14,15 @@ import {
   recordCourierHandoverFn,
   verifyCustomerPickupAndHandoverFn,
 } from '@/modules/fulfillment/api/shipment-management.server';
+import {
+  syncFleetbaseShipmentsFn,
+  syncSingleShipmentFromFleetbaseFn,
+} from '@/modules/fulfillment/api/fleetbase-integration.server';
 import { ShipmentsTable, ShipmentRow } from '@/modules/fulfillment/components/shipments/ShipmentsTable';
 import { CustomerPickupVerificationModal } from '@/modules/fulfillment/components/shipments/CustomerPickupVerificationModal';
 import { FleetbaseOrderDispatchModal } from '@/modules/fulfillment/components/shipments/FleetbaseOrderDispatchModal';
 import { Button } from '@/components/ui/button';
-import { Truck } from 'lucide-react';
+import { RefreshCw, Truck } from 'lucide-react';
 import { toast } from 'sonner';
 
 export const Route = createFileRoute('/fulfillment/shipments')({
@@ -26,15 +30,73 @@ export const Route = createFileRoute('/fulfillment/shipments')({
 });
 
 function ShipmentsPage() {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [selectedPickupShipment, setSelectedPickupShipment] = useState<ShipmentRow | null>(null);
   const [selectedFleetbaseShipment, setSelectedFleetbaseShipment] = useState<ShipmentRow | null>(null);
+  const [syncingShipmentId, setSyncingShipmentId] = useState<string | null>(null);
+  const isAutoSyncingRef = useRef(false);
+  const hasRunInitialSyncRef = useRef(false);
 
   const companyId = '1';
 
   const { data: shipmentsData, isLoading } = useQuery({
     queryKey: ['shipments', companyId],
     queryFn: () => listShipmentsFn({ data: { companyId } }),
+  });
+
+  const invalidateFleetbaseQueries = () => {
+    queryClient.invalidateQueries({ queryKey: ['shipments'] });
+    queryClient.invalidateQueries({ queryKey: ['shipments-tracking'] });
+    queryClient.invalidateQueries({ queryKey: ['shipments-dispatch'] });
+    queryClient.invalidateQueries({ queryKey: ['all-fulfillments'] });
+    queryClient.invalidateQueries({ queryKey: ['fleetbase-orders'] });
+  };
+
+  const syncAllMutation = useMutation({
+    mutationFn: () => syncFleetbaseShipmentsFn({}),
+    onSuccess: (res) => {
+      if (res.updatedCount > 0) {
+        const parts = [`Synced ${res.updatedCount} shipment(s)`];
+        if (res.completedCount > 0) parts.push(`${res.completedCount} completed`);
+        if (res.backfilledTrackingCount > 0) {
+          parts.push(`${res.backfilledTrackingCount} tracking code(s) linked`);
+        }
+        toast.success(parts.join(' • '));
+        invalidateFleetbaseQueries();
+      } else {
+        toast.info(`Checked ${res.checkedCount} Fleetbase shipment(s) — all up to date`);
+      }
+      if (res.errors.length > 0) {
+        toast.warning(`Some Fleetbase orders reported errors: ${res.errors[0]}`);
+      }
+    },
+    onError: (err: any) => {
+      toast.error(err?.message || 'Failed to sync Fleetbase shipments');
+    },
+  });
+
+  const syncSingleMutation = useMutation({
+    mutationFn: (shipmentId: string) => {
+      setSyncingShipmentId(shipmentId);
+      return syncSingleShipmentFromFleetbaseFn({ data: { shipmentId } });
+    },
+    onSuccess: (res: any) => {
+      if (res?.reconcileResult?.updated) {
+        toast.success(
+          `Shipment ${res.shipmentNumber} synced (${res.status}${res.trackingNumber ? ` • ${res.trackingNumber}` : ''})`
+        );
+        invalidateFleetbaseQueries();
+      } else {
+        toast.info(`Shipment ${res?.shipmentNumber || ''} is already up to date with Fleetbase`);
+      }
+    },
+    onError: (err: any) => {
+      toast.error(err?.message || 'Failed to sync shipment with Fleetbase');
+    },
+    onSettled: () => {
+      setSyncingShipmentId(null);
+    },
   });
 
   const postGoodsIssueMutation = useMutation({
@@ -122,6 +184,8 @@ function ShipmentsPage() {
     status: s.status,
     carrierCode: s.carrierCode,
     trackingNumber: s.trackingNumber,
+    fleetbaseOrderId: s.fleetbaseOrderId ?? null,
+    deliveredAt: s.deliveredAt ? new Date(s.deliveredAt).toISOString() : null,
     recipientName: s.addressSnapshot?.recipientName || 'Direct Pickup',
     city: s.addressSnapshot?.city || '',
     street: s.addressSnapshot?.street || '',
@@ -131,29 +195,89 @@ function ShipmentsPage() {
     createdAt: new Date(s.createdAt).toLocaleDateString(),
   }));
 
+  const hasPendingFleetbaseSync = rows.some(
+    (r) =>
+      (r.carrierCode === 'FLEETBASE' || Boolean(r.fleetbaseOrderId)) &&
+      (r.status === 'READY_FOR_DISPATCH' ||
+        r.status === 'PENDING_PROVIDER' ||
+        r.status === 'DISPATCHED' ||
+        r.status === 'IN_TRANSIT' ||
+        !r.trackingNumber)
+  );
+
+  useEffect(() => {
+    if (isLoading || !hasPendingFleetbaseSync) return;
+
+    const runBackgroundSync = async () => {
+      if (isAutoSyncingRef.current) return;
+      isAutoSyncingRef.current = true;
+      try {
+        const res = await syncFleetbaseShipmentsFn({});
+        if (res.updatedCount > 0) {
+          invalidateFleetbaseQueries();
+        }
+      } catch {
+        // Silent background reconciliation; manual sync surfaces errors
+      } finally {
+        isAutoSyncingRef.current = false;
+      }
+    };
+
+    if (!hasRunInitialSyncRef.current) {
+      hasRunInitialSyncRef.current = true;
+      void runBackgroundSync();
+    }
+
+    const timer = setInterval(() => {
+      void runBackgroundSync();
+    }, 30000);
+
+    return () => clearInterval(timer);
+  }, [isLoading, hasPendingFleetbaseSync]);
+
   return (
     <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Shipment Management</h1>
           <p className="text-sm text-muted-foreground">
             Monitor shipments, handle customer pickup verification, and dispatch parcels to Fleetbase
           </p>
         </div>
-        <Link to="/fulfillment/fleetbase">
-          <Button variant="outline" className="gap-2 text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
-            <Truck className="w-4 h-4 text-blue-600" />
-            Fleetbase Fleet Hub
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => syncAllMutation.mutate()}
+            disabled={syncAllMutation.isPending}
+            className="gap-1.5 text-xs"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${syncAllMutation.isPending ? 'animate-spin' : ''}`} />
+            {syncAllMutation.isPending ? 'Syncing Fleetbase...' : 'Sync Fleetbase'}
           </Button>
-        </Link>
+          <Link to="/fulfillment/fleetbase">
+            <Button variant="outline" size="sm" className="gap-2 text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
+              <Truck className="w-4 h-4 text-blue-600" />
+              Fleetbase Fleet Hub
+            </Button>
+          </Link>
+        </div>
       </div>
 
       <ShipmentsTable
         shipments={rows}
         isLoading={isLoading}
+        syncingShipmentId={syncingShipmentId}
         onPostGoodsIssue={(id) => postGoodsIssueMutation.mutate(id)}
         onCustomerPickupVerify={(shipment) => setSelectedPickupShipment(shipment)}
         onFleetbaseDispatch={(shipment) => setSelectedFleetbaseShipment(shipment)}
+        onSyncFleetbaseShipment={(shipment) => syncSingleMutation.mutate(shipment.id)}
+        onViewDetails={(shipmentId) => {
+          navigate({
+            to: '/fulfillment/tracking',
+            search: { shipmentId },
+          });
+        }}
         onCourierHandover={(shipment) => {
           const carrier = prompt('Enter Carrier (e.g. DHL, ARAMEX):', 'DHL');
           if (!carrier) return;

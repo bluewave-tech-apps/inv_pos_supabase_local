@@ -4,8 +4,8 @@
  * @module modules/fulfillment/components/shipments/CreateShipmentModal
  */
 
-import React, { useEffect, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Dialog,
   DialogContent,
@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Badge } from '@/components/ui/badge';
 import {
   Select,
   SelectContent,
@@ -25,9 +26,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Truck } from 'lucide-react';
+import { MapPin, Search, Truck, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { createShipmentFn } from '../../api/shipment-management.server';
+import { getFleetbasePlacesFn } from '../../api/fleetbase-integration.server';
+import { extractGeoPoint } from '../../utils/fleetbase-status';
 import type { ShipmentType } from '../../types/fulfillment.types';
 
 export interface DefaultShippingAddressInput {
@@ -87,6 +90,28 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
   const [building, setBuilding] = useState('');
   const [postalCode, setPostalCode] = useState('');
   const [deliveryInstructions, setDeliveryInstructions] = useState('');
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
+  const [fleetbaseDropoffPlaceId, setFleetbaseDropoffPlaceId] = useState<string>('');
+  const [placeSearch, setPlaceSearch] = useState('');
+
+  const { data: fleetbasePlaces = [], isLoading: isLoadingPlaces } = useQuery({
+    queryKey: ['fleetbase-places'],
+    queryFn: () => getFleetbasePlacesFn(),
+    enabled: isOpen,
+  });
+
+  const filteredPlaces = useMemo(() => {
+    const q = placeSearch.trim().toLowerCase();
+    if (!q) return fleetbasePlaces;
+    return fleetbasePlaces.filter(
+      (p) =>
+        (p.name || '').toLowerCase().includes(q) ||
+        (p.address || '').toLowerCase().includes(q) ||
+        (p.city || '').toLowerCase().includes(q) ||
+        (p.street1 || '').toLowerCase().includes(q)
+    );
+  }, [fleetbasePlaces, placeSearch]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -103,7 +128,37 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
     setBuilding(defaultAddress?.building || '');
     setPostalCode(defaultAddress?.postalCode || '');
     setDeliveryInstructions('');
+    setLatitude(null);
+    setLongitude(null);
+    setFleetbaseDropoffPlaceId('');
+    setPlaceSearch('');
   }, [isOpen, fulfillmentId, defaultAddress]);
+
+  const handleSelectFleetbasePlace = (placeId: string) => {
+    if (!placeId) return;
+    const place = fleetbasePlaces.find((p) => p.id === placeId);
+    if (!place) return;
+
+    const geo = extractGeoPoint(place.location);
+    setFleetbaseDropoffPlaceId(place.id);
+    setLatitude(geo?.latitude ?? null);
+    setLongitude(geo?.longitude ?? null);
+    setCountry(place.country || 'EG');
+    setCity(place.city || place.province || 'Suez');
+    setDistrict(place.district || place.province || place.neighborhood || '');
+    setStreet(place.street1 || place.address || place.name || '');
+    setBuilding(place.building || '');
+    setPostalCode(place.postal_code || '');
+    if (!recipientPhone.trim() && place.phone) {
+      setRecipientPhone(place.phone);
+    }
+  };
+
+  const handleClearFleetbasePlace = () => {
+    setFleetbaseDropoffPlaceId('');
+    setLatitude(null);
+    setLongitude(null);
+  };
 
   const createShipmentMutation = useMutation({
     mutationFn: async () => {
@@ -115,6 +170,7 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
             shipmentType,
             carrierCode: carrierCode.trim() || undefined,
             deliveryFee: Math.max(0, Number(deliveryFee) || 0),
+            fleetbaseDropoffPlaceId: fleetbaseDropoffPlaceId || undefined,
             notes: notes.trim() || undefined,
             addressSnapshot: {
               recipientName: recipientName.trim(),
@@ -128,6 +184,8 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
               floor: defaultAddress?.floor ?? null,
               apartment: defaultAddress?.apartment ?? null,
               postalCode: postalCode.trim() || null,
+              latitude,
+              longitude,
               deliveryInstructions: deliveryInstructions.trim() || null,
             },
           },
@@ -234,6 +292,85 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
               />
             </div>
           </div>
+
+          {shipmentType !== 'CUSTOMER_PICKUP' && (
+            <div className="rounded-lg border bg-muted/25 p-3 space-y-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <Label className="text-xs font-semibold flex items-center gap-1.5">
+                  <MapPin className="h-3.5 w-3.5 text-blue-600" />
+                  Select Real Fleetbase Address (Pre-Geocoded)
+                </Label>
+                {fleetbaseDropoffPlaceId && (
+                  <div className="flex items-center gap-1.5">
+                    <Badge
+                      variant="outline"
+                      className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200 font-mono"
+                    >
+                      Linked: {fleetbaseDropoffPlaceId}
+                      {latitude != null && longitude != null
+                        ? ` • ${latitude.toFixed(4)}, ${longitude.toFixed(4)}`
+                        : ''}
+                    </Badge>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground"
+                      onClick={handleClearFleetbasePlace}
+                      title="Clear linked Fleetbase place"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="relative">
+                  <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                  <Input
+                    placeholder="Filter Fleetbase places by name, city, street..."
+                    value={placeSearch}
+                    onChange={(e) => setPlaceSearch(e.target.value)}
+                    className="h-9 pl-8 text-xs"
+                  />
+                </div>
+                <Select
+                  value={fleetbaseDropoffPlaceId}
+                  onValueChange={handleSelectFleetbasePlace}
+                  disabled={isLoadingPlaces}
+                >
+                  <SelectTrigger className="h-9 text-xs">
+                    <SelectValue
+                      placeholder={
+                        isLoadingPlaces
+                          ? 'Loading Fleetbase places...'
+                          : `Choose from ${filteredPlaces.length} Fleetbase place(s)`
+                      }
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {filteredPlaces.map((place) => {
+                      const geo = extractGeoPoint(place.location);
+                      return (
+                        <SelectItem key={place.id} value={place.id} className="text-xs">
+                          <span className="font-medium">
+                            {place.name || place.address || place.id}
+                          </span>
+                          <span className="text-muted-foreground ml-1.5 text-[10px]">
+                            • {place.city || place.province || 'EG'}
+                            {geo
+                              ? ` (${geo.latitude.toFixed(4)}, ${geo.longitude.toFixed(4)})`
+                              : ''}
+                          </span>
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div>

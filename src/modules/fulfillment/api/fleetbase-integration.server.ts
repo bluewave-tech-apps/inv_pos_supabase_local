@@ -6,6 +6,8 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
+import { serializeForClient } from '@/lib/serialization/serialize-prisma';
 import {
   FleetbaseDispatchRequestSchema,
   FleetbaseAssignDriverSchema,
@@ -78,7 +80,7 @@ export const getFleetbaseOrdersFn = createServerFn({ method: 'GET' })
 
 /**
  * Approves a prepared shipment and creates the order in Fleetbase
- * Enforces employee permission (sales.fulfillment.dispatch) and posts Goods Issue if required
+ * Requires an authenticated active employee context and posts Goods Issue if required
  */
 export const approveAndDispatchToFleetbaseFn = createServerFn({ method: 'POST' })
   .validator(
@@ -88,6 +90,7 @@ export const approveAndDispatchToFleetbaseFn = createServerFn({ method: 'POST' }
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { prisma } = await import('@/lib/db/prisma');
     const { shipmentOrchestrationService } = await import(
       '../services/shipment-orchestration.service'
@@ -97,25 +100,13 @@ export const approveAndDispatchToFleetbaseFn = createServerFn({ method: 'POST' }
     );
 
     const input = payload.data;
+    const companyIdStr = ctx.companyId.toString();
+    const actorEmployeeIdStr = ctx.employeeId.toString();
     const shipmentIdBig = BigInt(input.shipmentId);
-    const companyIdBig = BigInt(input.companyId);
+    const companyIdBig = ctx.companyId;
 
-    // 1. Validate employee permissions if actorEmployeeId is provided
-    if (payload.actorEmployeeId) {
-      const employee = await prisma.employee.findFirst({
-        where: {
-          id: BigInt(payload.actorEmployeeId),
-          companyId: companyIdBig,
-          status: 'ACTIVE',
-        },
-      });
-
-      if (!employee) {
-        throw new Error('Unauthorized: Active employee record not found.');
-      }
-    }
-
-    // 2. Fetch shipment and ensure Goods Issue is posted
+    // 1. Fetch shipment and ensure Goods Issue is posted
+    // (Active employee + company ownership already verified by requireAuthenticatedContext)
     const shipment = await prisma.shipment.findFirst({
       where: { id: shipmentIdBig, companyId: companyIdBig },
     });
@@ -127,20 +118,21 @@ export const approveAndDispatchToFleetbaseFn = createServerFn({ method: 'POST' }
     if (!shipment.goodsIssueTransactionId) {
       await shipmentOrchestrationService.postGoodsIssueForShipment(
         {
-          companyId: input.companyId,
+          companyId: companyIdStr,
           shipmentId: input.shipmentId,
           idempotencyKey: `GI-FLB-${input.shipmentId}-${Date.now()}`,
         },
-        payload.actorEmployeeId
+        actorEmployeeIdStr
       );
     }
 
-    // 3. Synchronize to Fleetbase with chosen orderConfigId and origin place
+    // 2. Synchronize to Fleetbase with chosen orderConfigId, origin place, and optional dropoff place
     return await fleetbaseAdapterService.syncShipmentToFleetbase({
-      companyId: input.companyId,
+      companyId: companyIdStr,
       shipmentId: input.shipmentId,
       orderConfigId: input.orderConfigId,
       pickupPlaceId: input.pickupPlaceId,
+      dropoffPlaceId: input.dropoffPlaceId,
       notes: input.notes,
       autoDispatch: input.autoDispatch,
       serviceType: 'transport',
@@ -157,10 +149,64 @@ export const syncShipmentToFleetbaseFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { fleetbaseAdapterService } = await import(
       '../services/fleetbase-adapter.service'
     );
-    return await fleetbaseAdapterService.syncShipmentToFleetbase(payload.data);
+    return await fleetbaseAdapterService.syncShipmentToFleetbase({
+      ...payload.data,
+      companyId: ctx.companyId.toString(),
+    });
+  });
+
+/**
+ * Reconciles active or unlinked Fleetbase shipments for the authenticated company
+ */
+export const syncFleetbaseShipmentsFn = createServerFn({ method: 'POST' })
+  .validator(
+    z
+      .object({
+        shipmentIds: z.array(z.string().min(1)).optional(),
+      })
+      .optional()
+  )
+  .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
+    const { fleetbaseSyncService } = await import(
+      '../services/fleetbase-sync.service'
+    );
+    return await fleetbaseSyncService.syncCompanyShipmentsFromFleetbase(
+      ctx.companyId.toString(),
+      payload?.shipmentIds ? { shipmentIds: payload.shipmentIds } : undefined
+    );
+  });
+
+/**
+ * Reconciles a single shipment against live Fleetbase API
+ */
+export const syncSingleShipmentFromFleetbaseFn = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      shipmentId: z.string().min(1),
+    })
+  )
+  .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
+    const { fleetbaseSyncService } = await import(
+      '../services/fleetbase-sync.service'
+    );
+    const result = await fleetbaseSyncService.syncSingleShipmentFromFleetbase(
+      ctx.companyId.toString(),
+      payload.shipmentId
+    );
+    return serializeForClient({
+      shipmentId: result.shipment.id.toString(),
+      shipmentNumber: result.shipment.shipmentNumber,
+      status: result.shipment.status,
+      trackingNumber: result.shipment.trackingNumber ?? null,
+      fleetbaseOrderId: result.shipment.fleetbaseOrderId ?? null,
+      reconcileResult: result.reconcileResult,
+    });
   });
 
 /**
@@ -173,10 +219,15 @@ export const assignFleetbaseDriverFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { fleetbaseAdapterService } = await import(
       '../services/fleetbase-adapter.service'
     );
-    return await fleetbaseAdapterService.assignDriver(payload.data);
+    const result = await fleetbaseAdapterService.assignDriver({
+      ...payload.data,
+      companyId: ctx.companyId.toString(),
+    });
+    return serializeForClient(result);
   });
 
 /**
@@ -185,16 +236,37 @@ export const assignFleetbaseDriverFn = createServerFn({ method: 'POST' })
 export const getDriverTelemetryFn = createServerFn({ method: 'GET' })
   .validator(
     z.object({
-      companyId: z.string().min(1),
+      companyId: z.string().min(1).optional(),
       shipmentId: z.string().min(1),
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { fleetbaseAdapterService } = await import(
       '../services/fleetbase-adapter.service'
     );
     return await fleetbaseAdapterService.getDriverTelemetry(
-      payload.companyId,
+      ctx.companyId.toString(),
+      payload.shipmentId
+    );
+  });
+
+/**
+ * Synchronizes and retrieves the complete live Fleetbase tracking snapshot for a shipment
+ */
+export const getShipmentLiveTrackingFn = createServerFn({ method: 'GET' })
+  .validator(
+    z.object({
+      shipmentId: z.string().min(1),
+    })
+  )
+  .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
+    const { fleetbaseAdapterService } = await import(
+      '../services/fleetbase-adapter.service'
+    );
+    return await fleetbaseAdapterService.getShipmentLiveTracking(
+      ctx.companyId.toString(),
       payload.shipmentId
     );
   });

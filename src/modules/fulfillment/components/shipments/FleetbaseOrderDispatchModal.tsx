@@ -43,6 +43,7 @@ import {
   getFleetbasePlacesFn,
   approveAndDispatchToFleetbaseFn,
 } from '../../api/fleetbase-integration.server';
+import { extractGeoPoint } from '../../utils/fleetbase-status';
 import type { ShipmentRow } from './ShipmentsTable';
 
 interface FleetbaseOrderDispatchModalProps {
@@ -52,6 +53,8 @@ interface FleetbaseOrderDispatchModalProps {
   actorEmployeeId?: string;
   companyId?: string;
 }
+
+const SNAPSHOT_FALLBACK_VALUE = '__snapshot__';
 
 export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalProps> = ({
   shipment,
@@ -63,6 +66,8 @@ export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalPr
   const queryClient = useQueryClient();
   const [selectedOrderConfig, setSelectedOrderConfig] = useState<string>('order_config_aeyxgkfxma');
   const [selectedPickupPlace, setSelectedPickupPlace] = useState<string>('');
+  const [selectedDropoffPlace, setSelectedDropoffPlace] = useState<string>(SNAPSHOT_FALLBACK_VALUE);
+  const [hasEditedDropoff, setHasEditedDropoff] = useState<boolean>(false);
   const [autoDispatch, setAutoDispatch] = useState<boolean>(true);
   const [notes, setNotes] = useState<string>('');
 
@@ -90,6 +95,11 @@ export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalPr
   }, [orderConfigs, selectedOrderConfig]);
 
   React.useEffect(() => {
+    if (!isOpen) {
+      setHasEditedDropoff(false);
+      setSelectedDropoffPlace(SNAPSHOT_FALLBACK_VALUE);
+      return;
+    }
     if (places.length > 0 && !selectedPickupPlace) {
       const originHub =
         places.find(
@@ -100,7 +110,27 @@ export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalPr
         ) || places[0];
       setSelectedPickupPlace(originHub.id);
     }
-  }, [places, selectedPickupPlace]);
+  }, [isOpen, places, selectedPickupPlace]);
+
+  React.useEffect(() => {
+    if (!isOpen || !shipment || places.length === 0 || hasEditedDropoff) return;
+    const streetLower = (shipment.street || '').trim().toLowerCase();
+    const cityLower = (shipment.city || '').trim().toLowerCase();
+    const matched = places.find((p) => {
+      const pName = (p.name || '').toLowerCase();
+      const pAddr = (p.address || p.street1 || '').toLowerCase();
+      const pCity = (p.city || '').toLowerCase();
+      if (streetLower && (pAddr.includes(streetLower) || pName.includes(streetLower))) {
+        return true;
+      }
+      return Boolean(cityLower && streetLower && pCity === cityLower && pAddr.includes(streetLower));
+    });
+    if (matched) {
+      setSelectedDropoffPlace(matched.id);
+    } else {
+      setSelectedDropoffPlace(SNAPSHOT_FALLBACK_VALUE);
+    }
+  }, [isOpen, shipment, places, hasEditedDropoff]);
 
   // Mutation to approve & dispatch
   const dispatchMutation = useMutation({
@@ -113,6 +143,10 @@ export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalPr
             shipmentId: shipment.id,
             orderConfigId: selectedOrderConfig,
             pickupPlaceId: selectedPickupPlace || undefined,
+            dropoffPlaceId:
+              selectedDropoffPlace && selectedDropoffPlace !== SNAPSHOT_FALLBACK_VALUE
+                ? selectedDropoffPlace
+                : undefined,
             notes: notes || undefined,
             autoDispatch,
           },
@@ -121,11 +155,13 @@ export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalPr
       });
     },
     onSuccess: (res: any) => {
+      const trackingSuffix = res?.trackingNumber ? ` • Tracking: ${res.trackingNumber}` : '';
       toast.success(
-        `Order sent to Fleetbase successfully (Order #${res.fleetbaseOrderId})`
+        `Order sent to Fleetbase successfully (Order #${res.fleetbaseOrderId}${trackingSuffix})`
       );
       queryClient.invalidateQueries({ queryKey: ['shipments'] });
       queryClient.invalidateQueries({ queryKey: ['shipments-dispatch'] });
+      queryClient.invalidateQueries({ queryKey: ['shipments-tracking'] });
       queryClient.invalidateQueries({ queryKey: ['fleetbase-orders'] });
       onClose();
     },
@@ -236,14 +272,59 @@ export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalPr
                 <SelectValue placeholder="Select Origin Warehouse / Hub" />
               </SelectTrigger>
               <SelectContent>
-                {places.map((p) => (
-                  <SelectItem key={p.id} value={p.id} className="text-xs">
-                    <span className="font-medium">{p.name || p.address}</span>
-                    <span className="text-muted-foreground ml-2 text-[10px]">
-                      • {p.city || p.province || 'Egypt'}
-                    </span>
-                  </SelectItem>
-                ))}
+                {places.map((p) => {
+                  const geo = extractGeoPoint(p.location);
+                  return (
+                    <SelectItem key={p.id} value={p.id} className="text-xs">
+                      <span className="font-medium">{p.name || p.address}</span>
+                      <span className="text-muted-foreground ml-2 text-[10px]">
+                        • {p.city || p.province || 'Egypt'}
+                        {geo
+                          ? ` (${geo.latitude.toFixed(4)}, ${geo.longitude.toFixed(4)})`
+                          : ''}
+                      </span>
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* 3. Destination Dropoff Place Selection (Pre-Geocoded Fleetbase Places) */}
+          <div className="space-y-2">
+            <Label className="text-xs font-semibold flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-rose-500" />
+              Destination Dropoff Address (Real Fleetbase Place)
+            </Label>
+            <Select
+              value={selectedDropoffPlace}
+              onValueChange={(val) => {
+                setHasEditedDropoff(true);
+                setSelectedDropoffPlace(val);
+              }}
+              disabled={isLoadingPlaces || dispatchMutation.isPending}
+            >
+              <SelectTrigger className="w-full text-xs">
+                <SelectValue placeholder="Choose pre-geocoded Fleetbase Place or use snapshot" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={SNAPSHOT_FALLBACK_VALUE} className="text-xs">
+                  Use shipment address snapshot (resolve/create in Fleetbase)
+                </SelectItem>
+                {places.map((p) => {
+                  const geo = extractGeoPoint(p.location);
+                  return (
+                    <SelectItem key={p.id} value={p.id} className="text-xs">
+                      <span className="font-medium">{p.name || p.address}</span>
+                      <span className="text-muted-foreground ml-2 text-[10px]">
+                        • {p.city || p.province || 'EG'}
+                        {geo
+                          ? ` • Geo-verified (${geo.latitude.toFixed(4)}, ${geo.longitude.toFixed(4)})`
+                          : ''}
+                      </span>
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
           </div>

@@ -167,6 +167,28 @@ export class ShipmentOrchestrationService {
         });
       }
 
+      // Link pre-selected Fleetbase Place to the immutable address snapshot if provided
+      if (
+        validated.fleetbaseDropoffPlaceId &&
+        created.addressSnapshot &&
+        typeof tx.externalDeliveryMapping?.create === 'function'
+      ) {
+        await tx.externalDeliveryMapping.create({
+          data: {
+            companyId: companyIdBig,
+            internalEntityType: 'SHIPMENT_ADDRESS_SNAPSHOT',
+            internalEntityId: created.addressSnapshot.id,
+            externalSystem: 'FLEETBASE',
+            externalEntityId: validated.fleetbaseDropoffPlaceId,
+            externalMetadata: {
+              recipientName: created.addressSnapshot.recipientName,
+              city: created.addressSnapshot.city,
+              street: created.addressSnapshot.street,
+            },
+          },
+        });
+      }
+
       await fulfillmentAuditService.logShipmentStatusChange(
         {
           companyId: companyIdBig,

@@ -12,9 +12,8 @@
  */
 
 import { prisma } from '@/lib/db/prisma';
-import type { ShipmentStatus } from '@/generated/prisma/client';
 import crypto from 'crypto';
-import { fulfillmentAuditService } from './fulfillment-audit.service';
+import { fleetbaseSyncService } from './fleetbase-sync.service';
 import {
   FleetbaseWebhookPayloadSchema,
   FleetbaseWebhookPayload,
@@ -106,9 +105,24 @@ export class FleetbaseWebhookService {
 
     // 3. Resolve shipment and authoritative tenant companyId before recording
     const fleetbaseOrderId = payload.data.id;
+    const metaShipmentId =
+      payload.data.meta && typeof payload.data.meta.shipmentId === 'string'
+        ? payload.data.meta.shipmentId
+        : payload.data.meta && typeof payload.data.meta.shipmentId === 'number'
+          ? String(payload.data.meta.shipmentId)
+          : null;
+
+    const orLookup: Array<Record<string, any>> = [{ fleetbaseOrderId }];
+    if (payload.data.public_id) {
+      orLookup.push({ fleetbaseOrderId: payload.data.public_id });
+    }
+    if (metaShipmentId && /^\d+$/.test(metaShipmentId)) {
+      orLookup.push({ id: BigInt(metaShipmentId) });
+    }
+
     const shipment = await prisma.shipment.findFirst({
       where: {
-        fleetbaseOrderId,
+        ...(orLookup.length > 1 ? { OR: orLookup } : { fleetbaseOrderId }),
         ...(params.companyId ? { companyId: BigInt(params.companyId) } : {}),
       },
       include: { fulfillment: true },
@@ -153,85 +167,31 @@ export class FleetbaseWebhookService {
       };
     }
 
-    // 5. Map external event to internal status (ZERO stock side effects)
-    let nextStatus: ShipmentStatus | null = null;
-    let auditReason = `Fleetbase event: ${payload.event}`;
+    // 5. Reconcile webhook event into Shipment & Fulfillment (respects requireDeliveryReview, ZERO stock side effects)
+    const reconcileResult = await fleetbaseSyncService.reconcileOrderToShipment({
+      companyId: companyIdBig,
+      shipment,
+      fleetbaseOrder: payload.data,
+      webhookEvent: payload.event,
+      externalEventId: payload.id,
+      source: 'WEBHOOK',
+    });
 
-    switch (payload.event) {
-      case 'order.driver_assigned':
-        if (payload.data.driver) {
-          auditReason = `Driver assigned via Fleetbase: ${payload.data.driver.name}`;
-        }
-        break;
-      case 'order.dispatched':
-        nextStatus = 'DISPATCHED';
-        break;
-      case 'order.in_transit':
-        nextStatus = 'IN_TRANSIT';
-        break;
-      case 'order.completed':
-      case 'order.delivered':
-        nextStatus = 'DELIVERED';
-        break;
-      case 'order.failed':
-        nextStatus = 'DELIVERY_FAILED';
-        break;
-      case 'order.cancelled':
-        if (shipment.status !== 'DISPATCHED' && shipment.status !== 'DELIVERED') {
-          nextStatus = 'CANCELLED';
-        }
-        break;
-    }
-
-    await prisma.$transaction(async (tx) => {
-      if (nextStatus && nextStatus !== shipment.status) {
-        await tx.shipment.update({
-          where: { id: shipment.id },
-          data: {
-            status: nextStatus,
-            deliveredAt: nextStatus === 'DELIVERED' ? new Date() : undefined,
-            dispatchedAt: nextStatus === 'DISPATCHED' ? new Date() : undefined,
-            trackingNumber: payload.data.tracking_number || shipment.trackingNumber,
-          },
-        });
-
-        if (nextStatus === 'DELIVERED') {
-          await tx.fulfillment.update({
-            where: { id: shipment.fulfillmentId },
-            data: {
-              status: 'COMPLETED',
-              completedAt: new Date(),
-            },
-          });
-        }
-
-        await fulfillmentAuditService.logShipmentStatusChange(
-          {
-            companyId: companyIdBig,
-            shipmentId: shipment.id,
-            previousStatus: shipment.status,
-            newStatus: nextStatus,
-            externalEventId: payload.id,
-            reason: auditReason,
-          },
-          tx
-        );
-      }
-
-      await tx.externalDeliveryEvent.update({
-        where: { id: recordedEvent.id },
-        data: {
-          status: 'PROCESSED',
-          processedAt: new Date(),
-        },
-      });
+    await prisma.externalDeliveryEvent.update({
+      where: { id: recordedEvent.id },
+      data: {
+        status: 'PROCESSED',
+        processedAt: new Date(),
+      },
     });
 
     return {
       success: true,
       isDuplicate: false,
       eventId: payload.id,
-      mappedStatus: nextStatus,
+      mappedStatus: reconcileResult.mappedStatus,
+      trackingNumber: reconcileResult.trackingNumber,
+      completed: reconcileResult.completed,
     };
   }
 }

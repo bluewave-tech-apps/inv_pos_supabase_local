@@ -14,16 +14,26 @@ import { prisma } from '@/lib/db/prisma';
 import {
   FleetbaseDispatchRequestSchema,
   FleetbaseAssignDriverSchema,
-  FleetbaseDispatchRequest,
+  FleetbaseDispatchRequestInput,
   FleetbaseAssignDriverRequest,
   FleetbaseDriverTelemetry,
   FleetbaseAccountInfoDTO,
   FleetbaseOrderConfigDTO,
   FleetbasePlaceDTO,
   FleetbaseOrderSummaryDTO,
+  FleetbaseLiveTrackingSnapshotDTO,
 } from '../schemas/fleetbase-integration.schema';
 import { fleetbaseClientService } from './fleetbase-client.service';
+import { fleetbaseSyncService } from './fleetbase-sync.service';
 import { fulfillmentAuditService } from './fulfillment-audit.service';
+import {
+  extractFleetbaseTrackingCode,
+  extractFleetbaseTrackingStatusLabel,
+  extractFleetbaseTrackingTimeline,
+  extractFleetbaseTrackingUrl,
+  extractGeoPoint,
+} from '../utils/fleetbase-status';
+import { buildFleetbaseTrackingUrl } from '../utils/fleetbase-urls';
 
 export class FleetbaseAdapterService {
   /**
@@ -203,7 +213,7 @@ export class FleetbaseAdapterService {
    * Synchronizes shipment to Fleetbase when PACKED or READY_FOR_DISPATCH
    * Sends order details to Fleetbase via SDK orders.create()
    */
-  async syncShipmentToFleetbase(input: FleetbaseDispatchRequest) {
+  async syncShipmentToFleetbase(input: FleetbaseDispatchRequestInput) {
     const validated = FleetbaseDispatchRequestSchema.parse(input);
     const shipmentIdBig = BigInt(validated.shipmentId);
     const companyIdBig = BigInt(validated.companyId);
@@ -239,10 +249,60 @@ export class FleetbaseAdapterService {
     }
 
     // 1. Resolve Destination (Dropoff) Place
-    const { placeId: dropoffPlaceId } = await this.resolveOrCreateContactAndPlace(
-      companyIdBig,
-      shipment.addressSnapshot
-    );
+    let dropoffPlaceId: string;
+    if (validated.dropoffPlaceId) {
+      dropoffPlaceId = validated.dropoffPlaceId;
+      const existingSnapMapping = await prisma.externalDeliveryMapping.findUnique({
+        where: {
+          companyId_internalEntityType_internalEntityId_externalSystem: {
+            companyId: companyIdBig,
+            internalEntityType: 'SHIPMENT_ADDRESS_SNAPSHOT',
+            internalEntityId: shipment.addressSnapshot.id,
+            externalSystem: 'FLEETBASE',
+          },
+        },
+      });
+
+      if (existingSnapMapping) {
+        if (
+          existingSnapMapping.externalEntityId !== dropoffPlaceId &&
+          typeof prisma.externalDeliveryMapping.update === 'function'
+        ) {
+          await prisma.externalDeliveryMapping.update({
+            where: { id: existingSnapMapping.id },
+            data: {
+              externalEntityId: dropoffPlaceId,
+              externalMetadata: {
+                recipientName: shipment.addressSnapshot.recipientName,
+                city: shipment.addressSnapshot.city,
+                street: shipment.addressSnapshot.street,
+              },
+            },
+          });
+        }
+      } else {
+        await prisma.externalDeliveryMapping.create({
+          data: {
+            companyId: companyIdBig,
+            internalEntityType: 'SHIPMENT_ADDRESS_SNAPSHOT',
+            internalEntityId: shipment.addressSnapshot.id,
+            externalSystem: 'FLEETBASE',
+            externalEntityId: dropoffPlaceId,
+            externalMetadata: {
+              recipientName: shipment.addressSnapshot.recipientName,
+              city: shipment.addressSnapshot.city,
+              street: shipment.addressSnapshot.street,
+            },
+          },
+        });
+      }
+    } else {
+      const resolved = await this.resolveOrCreateContactAndPlace(
+        companyIdBig,
+        shipment.addressSnapshot
+      );
+      dropoffPlaceId = resolved.placeId;
+    }
 
     // 2. Resolve Origin (Pickup) Place
     let pickupPlaceId = validated.pickupPlaceId;
@@ -261,6 +321,8 @@ export class FleetbaseAdapterService {
       return {
         success: true,
         fleetbaseOrderId,
+        trackingNumber: shipment.trackingNumber ?? null,
+        trackingUrl: buildFleetbaseTrackingUrl(shipment.trackingNumber),
         destinationPlaceId: dropoffPlaceId,
         pickupPlaceId,
         status: shipment.status,
@@ -279,6 +341,8 @@ export class FleetbaseAdapterService {
 
     // 5. Create Order in Fleetbase via SDK
     let createdOrder: any = null;
+    let trackingNumber: string | null = null;
+    let trackingUrl: string | null = null;
     try {
       const orderConfig = validated.orderConfigId || 'transport';
 
@@ -301,14 +365,28 @@ export class FleetbaseAdapterService {
       };
 
       createdOrder = await fleetbaseClientService.createOrder(orderPayload);
-      fleetbaseOrderId = createdOrder.id || createdOrder.getAttribute?.('id');
+      fleetbaseOrderId = createdOrder?.id || createdOrder?.getAttribute?.('id');
+      trackingNumber = extractFleetbaseTrackingCode(createdOrder);
+      trackingUrl = extractFleetbaseTrackingUrl(createdOrder);
 
       // Auto-dispatch if requested
       if (validated.autoDispatch && fleetbaseOrderId) {
         try {
-          await fleetbaseClientService.dispatchOrder(fleetbaseOrderId);
+          const dispatchRes = await fleetbaseClientService.dispatchOrder(fleetbaseOrderId);
+          trackingNumber = trackingNumber || extractFleetbaseTrackingCode(dispatchRes);
+          trackingUrl = trackingUrl || extractFleetbaseTrackingUrl(dispatchRes);
         } catch (dispatchErr) {
           console.warn('[FleetbaseAdapter] Order created but auto-dispatch failed:', dispatchErr);
+        }
+      }
+
+      if (!trackingNumber && fleetbaseOrderId) {
+        try {
+          const fetchedOrder = await fleetbaseClientService.getOrder(fleetbaseOrderId);
+          trackingNumber = extractFleetbaseTrackingCode(fetchedOrder);
+          trackingUrl = trackingUrl || extractFleetbaseTrackingUrl(fetchedOrder);
+        } catch (fetchErr) {
+          console.warn('[FleetbaseAdapter] Created order but tracking fetch failed:', fetchErr);
         }
       }
     } catch (sdkErr: any) {
@@ -324,6 +402,8 @@ export class FleetbaseAdapterService {
       throw new Error('Fleetbase order creation did not return a valid order ID.');
     }
 
+    trackingUrl = trackingUrl || buildFleetbaseTrackingUrl(trackingNumber);
+
     // 6. Update Shipment and save external mapping
     const nextStatus = validated.autoDispatch
       ? ('DISPATCHED' as const)
@@ -335,6 +415,7 @@ export class FleetbaseAdapterService {
         data: {
           fleetbaseOrderId,
           carrierCode: 'FLEETBASE',
+          trackingNumber: trackingNumber || undefined,
           status: nextStatus,
           dispatchedAt: validated.autoDispatch ? new Date() : undefined,
         },
@@ -349,6 +430,8 @@ export class FleetbaseAdapterService {
           externalEntityId: fleetbaseOrderId!,
           externalMetadata: {
             shipmentNumber: shipment.shipmentNumber,
+            trackingNumber,
+            trackingUrl,
             destinationPlaceId: dropoffPlaceId,
             pickupPlaceId,
             itemCount: shipment.items.length,
@@ -363,7 +446,7 @@ export class FleetbaseAdapterService {
           shipmentId: shipmentIdBig,
           previousStatus: shipment.status,
           newStatus: nextStatus,
-          reason: `Synchronized to Fleetbase as order #${fleetbaseOrderId}`,
+          reason: `Synchronized to Fleetbase as order #${fleetbaseOrderId}${trackingNumber ? ` (Tracking: ${trackingNumber})` : ''}`,
         },
         tx
       );
@@ -372,6 +455,8 @@ export class FleetbaseAdapterService {
     return {
       success: true,
       fleetbaseOrderId,
+      trackingNumber,
+      trackingUrl,
       destinationPlaceId: dropoffPlaceId,
       pickupPlaceId,
       status: nextStatus,
@@ -437,19 +522,18 @@ export class FleetbaseAdapterService {
       return null;
     }
 
-    // Attempt to fetch live coordinates from Fleetbase order
+    // Attempt to fetch live coordinates from Fleetbase order (never fall back to simulated Suez coords for Fleetbase orders)
     if (shipment.fleetbaseOrderId) {
       try {
         const order = await fleetbaseClientService.getOrder(shipment.fleetbaseOrderId);
-        const attrs = order?.attributes || order || {};
-        const driver = attrs.driver_assigned;
+        const driver = order?.driver_assigned;
+        const geo = extractGeoPoint(driver?.location);
 
-        if (driver?.location?.coordinates) {
-          const [lng, lat] = driver.location.coordinates;
+        if (driver && geo) {
           return {
             driverId: driver.id || 'driver_flb',
-            latitude: lat,
-            longitude: lng,
+            latitude: geo.latitude,
+            longitude: geo.longitude,
             heading: driver.heading ?? null,
             speed: driver.speed ?? null,
             updatedAt: driver.updated_at || new Date().toISOString(),
@@ -460,22 +544,176 @@ export class FleetbaseAdapterService {
           };
         }
       } catch (err) {
-        console.warn('[FleetbaseAdapter] Failed to fetch live telemetry, using Suez fallback:', err);
+        console.warn('[FleetbaseAdapter] Failed to fetch live telemetry:', err);
+      }
+      return null;
+    }
+
+    // Internal driver simulation fallback only when NOT a Fleetbase order and an internal driver is assigned
+    if (shipment.assignedDriverEmployeeId) {
+      return {
+        driverId: shipment.assignedDriverEmployeeId.toString(),
+        latitude: 29.9691, // Suez center
+        longitude: 32.5364,
+        heading: 90,
+        speed: 40.0,
+        updatedAt: new Date().toISOString(),
+        driverName: 'Internal Fleet Driver',
+        driverPhone: null,
+        vehicleName: null,
+        vehiclePlate: null,
+      };
+    }
+
+    return null;
+  }
+
+  /**
+   * Synchronizes and builds a complete live tracking snapshot for a shipment
+   * including synced status, Fleetbase tracking code/URL, timeline, real driver telemetry,
+   * and pickup/dropoff place coordinates.
+   */
+  async getShipmentLiveTracking(
+    companyId: string,
+    shipmentId: string
+  ): Promise<FleetbaseLiveTrackingSnapshotDTO> {
+    const companyIdBig = BigInt(companyId);
+    const shipmentIdBig = BigInt(shipmentId);
+
+    let shipment = await prisma.shipment.findFirst({
+      where: { id: shipmentIdBig, companyId: companyIdBig },
+      include: {
+        fulfillment: true,
+        addressSnapshot: true,
+      },
+    });
+
+    if (!shipment) {
+      throw new Error(`Shipment #${shipmentId} not found.`);
+    }
+
+    let fleetbaseOrder: Record<string, any> | null = null;
+    let statusChanged = false;
+
+    const isFleetbaseShipment =
+      Boolean(shipment.fleetbaseOrderId) || shipment.carrierCode === 'FLEETBASE';
+
+    if (isFleetbaseShipment) {
+      try {
+        const synced = await fleetbaseSyncService.syncSingleShipmentFromFleetbase(
+          companyId,
+          shipmentId
+        );
+        shipment = synced.shipment;
+        fleetbaseOrder = synced.fleetbaseOrder;
+        statusChanged = synced.reconcileResult.statusChanged;
+      } catch (err) {
+        console.warn('[FleetbaseAdapter] Live tracking sync warning:', err);
       }
     }
 
-    // Suez center simulation fallback if active
+    const isActive =
+      shipment.status === 'DISPATCHED' ||
+      shipment.status === 'IN_TRANSIT' ||
+      shipment.status === 'PENDING_PROVIDER';
+
+    const driverObj = fleetbaseOrder?.driver_assigned || null;
+    const driverGeo = extractGeoPoint(driverObj?.location);
+
+    let telemetry: FleetbaseDriverTelemetry | null = null;
+    if (isActive) {
+      if (isFleetbaseShipment) {
+        if (driverObj && driverGeo) {
+          telemetry = {
+            driverId: driverObj.id || 'driver_flb',
+            latitude: driverGeo.latitude,
+            longitude: driverGeo.longitude,
+            heading: driverObj.heading ?? null,
+            speed: driverObj.speed ?? null,
+            updatedAt: driverObj.updated_at || new Date().toISOString(),
+            driverName: driverObj.name || null,
+            driverPhone: driverObj.phone || null,
+            vehicleName: driverObj.vehicle?.name || null,
+            vehiclePlate: driverObj.vehicle?.plate_number || null,
+          };
+        }
+      } else {
+        telemetry = await this.getDriverTelemetry(companyId, shipmentId);
+      }
+    }
+
+    const rawPickup = fleetbaseOrder?.payload?.pickup || null;
+    const rawDropoff = fleetbaseOrder?.payload?.dropoff || null;
+    const pickupGeo = extractGeoPoint(rawPickup?.location);
+    const dropoffGeo = extractGeoPoint(rawDropoff?.location);
+
+    const trackingNumber =
+      extractFleetbaseTrackingCode(fleetbaseOrder) || shipment.trackingNumber || null;
+    const trackingUrl =
+      extractFleetbaseTrackingUrl(fleetbaseOrder) || buildFleetbaseTrackingUrl(trackingNumber);
+
+    const snap = shipment.addressSnapshot;
+    const snapshotLat = snap?.latitude != null ? Number(snap.latitude) : null;
+    const snapshotLng = snap?.longitude != null ? Number(snap.longitude) : null;
+
     return {
-      driverId: shipment.assignedDriverEmployeeId?.toString() || 'flt_driver_default',
-      latitude: 29.9691, // Suez center
-      longitude: 32.5364,
-      heading: 90,
-      speed: 40.0,
-      updatedAt: new Date().toISOString(),
-      driverName: 'Captain Ahmed',
-      driverPhone: '+201032724040',
-      vehicleName: 'Motorcycle Suez Hub',
-      vehiclePlate: '113355',
+      shipmentId: shipment.id.toString(),
+      shipmentNumber: shipment.shipmentNumber,
+      shipmentStatus: shipment.status,
+      fulfillmentStatus: shipment.fulfillment?.status ?? null,
+      carrierCode: shipment.carrierCode ?? null,
+      fleetbaseOrderId: shipment.fleetbaseOrderId ?? fleetbaseOrder?.id ?? null,
+      trackingNumber,
+      trackingUrl,
+      fleetbaseStatus: fleetbaseOrder?.status ?? null,
+      trackingStatusLabel: extractFleetbaseTrackingStatusLabel(fleetbaseOrder),
+      trackingStatuses: extractFleetbaseTrackingTimeline(fleetbaseOrder),
+      isActive,
+      telemetry,
+      driver: driverObj
+        ? {
+            id: driverObj.id ?? null,
+            name: driverObj.name ?? null,
+            phone: driverObj.phone ?? null,
+            vehicleName: driverObj.vehicle?.name ?? null,
+            vehiclePlate: driverObj.vehicle?.plate_number ?? null,
+          }
+        : null,
+      pickup: rawPickup
+        ? {
+            id: rawPickup.id ?? null,
+            name: rawPickup.name ?? null,
+            address: rawPickup.address ?? rawPickup.street1 ?? null,
+            latitude: pickupGeo?.latitude ?? null,
+            longitude: pickupGeo?.longitude ?? null,
+          }
+        : null,
+      dropoff: rawDropoff
+        ? {
+            id: rawDropoff.id ?? null,
+            name: rawDropoff.name ?? snap?.recipientName ?? null,
+            address:
+              rawDropoff.address ??
+              rawDropoff.street1 ??
+              (snap ? `${snap.city}, ${snap.street}` : null),
+            latitude:
+              dropoffGeo?.latitude ??
+              (snapshotLat != null && Number.isFinite(snapshotLat) ? snapshotLat : null),
+            longitude:
+              dropoffGeo?.longitude ??
+              (snapshotLng != null && Number.isFinite(snapshotLng) ? snapshotLng : null),
+          }
+        : snap
+          ? {
+              id: null,
+              name: snap.recipientName,
+              address: `${snap.city}, ${snap.street}`,
+              latitude: snapshotLat != null && Number.isFinite(snapshotLat) ? snapshotLat : null,
+              longitude: snapshotLng != null && Number.isFinite(snapshotLng) ? snapshotLng : null,
+            }
+          : null,
+      syncedAt: new Date().toISOString(),
+      statusChanged,
     };
   }
 
