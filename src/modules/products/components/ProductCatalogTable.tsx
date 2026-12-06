@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import {
   useReactTable,
   getCoreRowModel,
@@ -25,9 +26,11 @@ import { useCategoryTree } from '../hooks/useProductCategories'
 import { useBrands } from '../hooks/useBrands'
 import { useProductFilterStore } from '../stores/product-filter.store'
 import type { ProductSummaryDto, ProductType, ProductStatus } from '../types/products.types'
+import { formatLocaleNumber } from '@/lib/i18n/format'
 import { ProductImageLightbox, type ProductLightboxSlide } from './ProductImageLightbox'
 
 export function ProductCatalogTable() {
+  const { t, i18n } = useTranslation()
   const {
     search,
     categoryId,
@@ -78,7 +81,7 @@ export function ProductCatalogTable() {
     () => [
       {
         accessorKey: 'name',
-        header: 'Product',
+        header: t('products.catalog.colProduct'),
         cell: ({ row }) => {
           const p = row.original
           const urls =
@@ -106,7 +109,7 @@ export function ProductCatalogTable() {
                     })
                   }
                   className="relative h-10 w-10 rounded-lg bg-muted border flex items-center justify-center shrink-0 overflow-hidden hover:ring-2 hover:ring-primary/50 transition-all cursor-pointer"
-                  title="Preview product photos"
+                  title={t('products.catalog.previewPhotos')}
                 >
                   <img
                     src={p.imageUrl || urls[0]}
@@ -114,7 +117,7 @@ export function ProductCatalogTable() {
                     className="h-full w-full object-cover"
                   />
                   {photoCount > 1 && (
-                    <span className="absolute bottom-0.5 right-0.5 rounded bg-black/75 text-foreground px-1 text-[9px] font-mono leading-tight">
+                    <span className="absolute bottom-0.5 end-0.5 rounded bg-black/75 text-foreground px-1 text-[9px] font-mono leading-tight">
                       {photoCount}
                     </span>
                   )}
@@ -147,7 +150,7 @@ export function ProductCatalogTable() {
       },
       {
         accessorKey: 'primarySku',
-        header: 'SKU / Barcode',
+        header: t('products.catalog.colSkuBarcode'),
         cell: ({ row }) => (
           <span className="font-mono text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground">
             {row.original.primarySku}
@@ -156,19 +159,19 @@ export function ProductCatalogTable() {
       },
       {
         accessorKey: 'categoryName',
-        header: 'Category & Brand',
+        header: t('products.catalog.colCategoryBrand'),
         cell: ({ row }) => (
           <div>
             <div className="text-sm font-medium">{row.original.categoryName}</div>
             <div className="text-xs text-muted-foreground">
-              {row.original.brandName || 'No Brand'}
+              {row.original.brandName || t('products.catalog.noBrand')}
             </div>
           </div>
         ),
       },
       {
         accessorKey: 'productType',
-        header: 'Type',
+        header: t('products.catalog.colType'),
         cell: ({ row }) => {
           const type = row.original.productType
           const typeColors: Record<ProductType, string> = {
@@ -186,14 +189,14 @@ export function ProductCatalogTable() {
                 typeColors[type] || 'bg-muted text-muted-foreground'
               }`}
             >
-              {type}
+              {t(`products.productTypes.${type}`, { defaultValue: type })}
             </span>
           )
         },
       },
       {
         accessorKey: 'status',
-        header: 'Status',
+        header: t('products.catalog.colStatus'),
         cell: ({ row }) => {
           const status = row.original.status
           const statusColors: Record<ProductStatus, string> = {
@@ -211,14 +214,14 @@ export function ProductCatalogTable() {
                 statusColors[status] || 'bg-muted text-muted-foreground'
               }`}
             >
-              {status.replace('_', ' ')}
+              {t(`products.statusCodes.${status}`, { defaultValue: status.replace('_', ' ') })}
             </span>
           )
         },
       },
       {
         accessorKey: 'hasVariants',
-        header: 'Variants',
+        header: t('products.catalog.colVariants'),
         cell: ({ row }) => {
           const p = row.original
           return p.hasVariants ? (
@@ -228,16 +231,21 @@ export function ProductCatalogTable() {
               className="text-xs text-primary hover:underline font-medium inline-flex items-center gap-1"
             >
               <Layers className="h-3.5 w-3.5" />
-              {p.variantCount} Variant{p.variantCount === 1 ? '' : 's'}
+              {t(
+                p.variantCount === 1
+                  ? 'products.catalog.variantCountOne'
+                  : 'products.catalog.variantCountOther',
+                { count: p.variantCount }
+              )}
             </Link>
           ) : (
-            <span className="text-xs text-muted-foreground">Simple Item</span>
+            <span className="text-xs text-muted-foreground">{t('products.catalog.simpleItem')}</span>
           )
         },
       },
       {
         accessorKey: 'baseUomName',
-        header: 'Base UOM',
+        header: t('products.catalog.colBaseUom'),
         cell: ({ row }) => (
           <span className="text-xs font-medium text-foreground">{row.original.baseUomName}</span>
         ),
@@ -250,12 +258,12 @@ export function ProductCatalogTable() {
           return (
             <div className="flex items-center justify-end gap-1">
               <Link to="/products/$productId" params={{ productId: p.id }}>
-                <Button variant="ghost" size="sm" className="h-8 w-8 p-0" title="View Details">
+                <Button variant="ghost" size="sm" className="h-8 w-8 p-0" title={t('products.catalog.viewDetails')}>
                   <Eye className="h-4 w-4 text-muted-foreground hover:text-foreground" />
                 </Button>
               </Link>
               <Link to="/products/$productId/edit" params={{ productId: p.id }}>
-                <Button variant="ghost" size="sm" className="h-8 w-8 p-0" title="Edit Product">
+                <Button variant="ghost" size="sm" className="h-8 w-8 p-0" title={t('products.catalog.editProduct')}>
                   <Edit2 className="h-4 w-4 text-muted-foreground hover:text-foreground" />
                 </Button>
               </Link>
@@ -264,7 +272,7 @@ export function ProductCatalogTable() {
         },
       },
     ],
-    []
+    [t]
   )
 
   const table = useReactTable({
@@ -281,12 +289,12 @@ export function ProductCatalogTable() {
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2 flex-1 min-w-[280px]">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute start-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search by code, SKU, title, or barcode..."
+              placeholder={t('products.catalog.searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
+              className="ps-9"
             />
           </div>
 
@@ -295,7 +303,7 @@ export function ProductCatalogTable() {
             onChange={(e) => setCategoryId(e.target.value || undefined)}
             className="rounded-md border border-input bg-background px-3 py-2 text-sm h-9"
           >
-            <option value="">All Categories</option>
+            <option value="">{t('products.catalog.allCategories')}</option>
             {categoryTree.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -308,13 +316,13 @@ export function ProductCatalogTable() {
             onChange={(e) => setProductType((e.target.value as ProductType) || undefined)}
             className="rounded-md border border-input bg-background px-3 py-2 text-sm h-9"
           >
-            <option value="">All Types</option>
-            <option value="STOCKABLE">Stockable</option>
-            <option value="CONSUMABLE">Consumable</option>
-            <option value="SERVICE">Service</option>
-            <option value="DIGITAL">Digital</option>
-            <option value="BUNDLE">Bundle</option>
-            <option value="KIT">Kit</option>
+            <option value="">{t('products.catalog.allTypes')}</option>
+            <option value="STOCKABLE">{t('products.productTypes.STOCKABLE')}</option>
+            <option value="CONSUMABLE">{t('products.productTypes.CONSUMABLE')}</option>
+            <option value="SERVICE">{t('products.productTypes.SERVICE')}</option>
+            <option value="DIGITAL">{t('products.productTypes.DIGITAL')}</option>
+            <option value="BUNDLE">{t('products.productTypes.BUNDLE')}</option>
+            <option value="KIT">{t('products.productTypes.KIT')}</option>
           </select>
 
           <select
@@ -322,18 +330,18 @@ export function ProductCatalogTable() {
             onChange={(e) => setStatus((e.target.value as ProductStatus) || undefined)}
             className="rounded-md border border-input bg-background px-3 py-2 text-sm h-9"
           >
-            <option value="">All Statuses</option>
-            <option value="DRAFT">Draft</option>
-            <option value="PENDING_APPROVAL">Pending Approval</option>
-            <option value="ACTIVE">Active</option>
-            <option value="INACTIVE">Inactive</option>
-            <option value="ARCHIVED">Archived</option>
-            <option value="REJECTED">Rejected</option>
+            <option value="">{t('products.catalog.allStatuses')}</option>
+            <option value="DRAFT">{t('products.statusCodes.DRAFT')}</option>
+            <option value="PENDING_APPROVAL">{t('products.statusCodes.PENDING_APPROVAL')}</option>
+            <option value="ACTIVE">{t('products.statusCodes.ACTIVE')}</option>
+            <option value="INACTIVE">{t('products.statusCodes.INACTIVE')}</option>
+            <option value="ARCHIVED">{t('products.statusCodes.ARCHIVED')}</option>
+            <option value="REJECTED">{t('products.statusCodes.REJECTED')}</option>
           </select>
 
           {(search || categoryId || brandId || productType || status || hasVariants !== undefined) && (
             <Button variant="ghost" size="sm" onClick={resetFilters} className="text-xs h-9">
-              Reset
+              {t('products.common.reset')}
             </Button>
           )}
         </div>
@@ -341,7 +349,7 @@ export function ProductCatalogTable() {
         <Link to="/products/new">
           <Button className="gap-2">
             <Plus className="h-4 w-4" />
-            New Product
+            {t('products.catalog.newProduct')}
           </Button>
         </Link>
       </div>
@@ -349,23 +357,23 @@ export function ProductCatalogTable() {
       {/* Main Table */}
       <div className="rounded-xl border border-border bg-card overflow-hidden">
         {isLoading ? (
-          <div className="py-20 text-center text-muted-foreground">Loading catalog items...</div>
+          <div className="py-20 text-center text-muted-foreground">{t('products.catalog.loading')}</div>
         ) : products.length === 0 ? (
           <div className="py-20 text-center text-muted-foreground space-y-3">
             <Package className="h-10 w-10 mx-auto opacity-30" />
-            <p className="text-base font-medium">No products match your criteria</p>
+            <p className="text-base font-medium">{t('products.catalog.emptyTitle')}</p>
             <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-              Try adjusting your search terms or filters, or create a new master catalog entry.
+              {t('products.catalog.emptyDesc')}
             </p>
             <Link to="/products/new">
               <Button size="sm" className="mt-2">
-                Create First Product
+                {t('products.catalog.createFirst')}
               </Button>
             </Link>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
+            <table className="w-full text-sm text-start">
               <thead className="bg-muted/50 text-muted-foreground font-medium text-xs border-b">
                 {table.getHeaderGroups().map((headerGroup) => (
                   <tr key={headerGroup.id}>
@@ -398,8 +406,11 @@ export function ProductCatalogTable() {
         {total > 0 && (
           <div className="p-4 border-t flex items-center justify-between gap-4 flex-wrap text-xs text-muted-foreground">
             <div>
-              Showing {Math.min((page - 1) * pageSize + 1, total)} to{' '}
-              {Math.min(page * pageSize, total)} of {total} products
+              {t('products.catalog.showingRange', {
+                from: formatLocaleNumber(Math.min((page - 1) * pageSize + 1, total), i18n.language),
+                to: formatLocaleNumber(Math.min(page * pageSize, total), i18n.language),
+                total: formatLocaleNumber(total, i18n.language),
+              })}
             </div>
 
             <div className="flex items-center gap-2">
@@ -408,10 +419,10 @@ export function ProductCatalogTable() {
                 onChange={(e) => setPageSize(Number(e.target.value))}
                 className="rounded-md border border-input bg-background px-2 py-1 text-xs"
               >
-                <option value={10}>10 / page</option>
-                <option value={20}>20 / page</option>
-                <option value={50}>50 / page</option>
-                <option value={100}>100 / page</option>
+                <option value={10}>{t('products.catalog.perPage', { count: 10 })}</option>
+                <option value={20}>{t('products.catalog.perPage', { count: 20 })}</option>
+                <option value={50}>{t('products.catalog.perPage', { count: 50 })}</option>
+                <option value={100}>{t('products.catalog.perPage', { count: 100 })}</option>
               </select>
 
               <div className="flex items-center gap-1">
@@ -422,7 +433,7 @@ export function ProductCatalogTable() {
                   onClick={() => setPage(page - 1)}
                   className="h-8 w-8 p-0"
                 >
-                  <ChevronLeft className="h-4 w-4" />
+                  <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
                 </Button>
                 <span className="px-2 font-medium text-foreground">
                   {page} / {totalPages}
@@ -434,7 +445,7 @@ export function ProductCatalogTable() {
                   onClick={() => setPage(page + 1)}
                   className="h-8 w-8 p-0"
                 >
-                  <ChevronRight className="h-4 w-4" />
+                  <ChevronRight className="h-4 w-4 rtl:rotate-180" />
                 </Button>
               </div>
             </div>

@@ -6,6 +6,7 @@
 
 import React, { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import {
   Search,
   Plus,
@@ -82,6 +83,7 @@ export function PriceItemsTable({
   onDeleteItem,
   onSaveTiers,
 }: PriceItemsTableProps) {
+  const { t } = useTranslation('pricing')
   const [searchTerm, setSearchTerm] = useState('')
   const [activeTierModalItem, setActiveTierModalItem] = useState<PriceListItemDTO | null>(null)
   const [isAddOpen, setIsAddOpen] = useState(false)
@@ -125,7 +127,7 @@ export function PriceItemsTable({
       document.body.removeChild(link)
       URL.revokeObjectURL(url)
     } catch (err: any) {
-      setExportError(err?.message || 'Export failed')
+      setExportError(err?.message || t('itemsTable.errExportFailed'))
     } finally {
       setIsExporting(false)
     }
@@ -193,10 +195,12 @@ export function PriceItemsTable({
             value: entry.key,
             label: `[${entry.productCode}] ${entry.productName}`,
             code: entry.sku,
-            subLabel: `SKU: ${entry.sku} • ${entry.categoryName} • Base UOM: ${entry.baseUomCode}${
-              isPriced ? ` • Priced (${pricedUoms!.join(', ')})` : ''
-            }`,
-            badge: isPriced ? 'Base • Priced' : 'Base Product',
+            subLabel: `${t('itemsTable.skuSubLabel', {
+              sku: entry.sku,
+              category: entry.categoryName,
+              uom: entry.baseUomCode,
+            })}${isPriced ? t('itemsTable.pricedSuffix', { uoms: pricedUoms!.join(', ') }) : ''}`,
+            badge: isPriced ? t('itemsTable.basePricedBadge') : t('itemsTable.baseProductBadge'),
             keywords: [
               entry.productCode,
               entry.productName,
@@ -214,8 +218,8 @@ export function PriceItemsTable({
           code: entry.sku,
           subLabel: `SKU: ${entry.sku} • ${entry.variantCode}${
             entry.attributesSummary ? ` • ${entry.attributesSummary}` : ''
-          }${isPriced ? ` • Priced (${pricedUoms!.join(', ')})` : ''}`,
-          badge: isPriced ? 'Variant • Priced' : 'Variant',
+          }${isPriced ? t('itemsTable.pricedSuffix', { uoms: pricedUoms!.join(', ') }) : ''}`,
+          badge: isPriced ? t('itemsTable.variantPricedBadge') : t('itemsTable.variantBadge'),
           keywords: [
             entry.productCode,
             entry.productName,
@@ -230,7 +234,7 @@ export function PriceItemsTable({
           ],
         }
       })
-  }, [catalogEntries, catalogFilter, pricedUomsByKey])
+  }, [catalogEntries, catalogFilter, pricedUomsByKey, t])
 
   const uomOptions: VirtualComboboxOption[] = useMemo(() => {
     const uoms = catalogData?.uoms ?? []
@@ -247,8 +251,8 @@ export function PriceItemsTable({
           value: base.id,
           label: `${base.name} (${base.code})`,
           code: base.code,
-          subLabel: `Category: ${base.categoryName} • Item Base UOM`,
-          badge: 'Base Unit',
+          subLabel: t('itemsTable.categoryBaseSubLabel', { category: base.categoryName }),
+          badge: t('itemsTable.baseUnitBadge'),
           keywords: [base.name, base.code, 'base'],
         })
       }
@@ -266,7 +270,9 @@ export function PriceItemsTable({
           value: conv.toUomId,
           label: `${conv.toUomName} (${conv.toUomCode})`,
           code: conv.toUomCode,
-          subLabel: `Configured Conversion (x${Number(conv.conversionFactor)})`,
+          subLabel: t('itemsTable.configuredConversion', {
+            factor: Number(conv.conversionFactor),
+          }),
           badge: `x${Number(conv.conversionFactor)}`,
           keywords: [conv.toUomName, conv.toUomCode, 'conversion'],
         })
@@ -279,14 +285,14 @@ export function PriceItemsTable({
         value: u.id,
         label: `${u.name} (${u.code})`,
         code: u.code,
-        subLabel: `Category: ${u.categoryName}`,
-        badge: u.isBaseUnit ? 'Base' : undefined,
+        subLabel: t('itemsTable.categorySubLabel', { category: u.categoryName }),
+        badge: u.isBaseUnit ? t('itemsTable.baseBadge') : undefined,
         keywords: [u.name, u.code, u.categoryName],
       })
     }
 
     return options
-  }, [catalogData, selectedCatalogEntry])
+  }, [catalogData, selectedCatalogEntry, t])
 
   const isExactDuplicate = useMemo(() => {
     if (!productId || !unitOfMeasureId) return false
@@ -351,7 +357,7 @@ export function PriceItemsTable({
       setIsAddOpen(false)
       resetAddForm()
     } catch (err: any) {
-      setFormError(err.message || 'Failed to add price item')
+      setFormError(err.message || t('itemsTable.errAddFailed'))
     } finally {
       setIsSubmitting(false)
     }
@@ -369,7 +375,7 @@ export function PriceItemsTable({
       setIsEditOpen(false)
       setEditingItem(null)
     } catch (err: any) {
-      setFormError(err.message || 'Failed to update item price')
+      setFormError(err.message || t('itemsTable.errUpdateFailed'))
     } finally {
       setIsSubmitting(false)
     }
@@ -382,7 +388,9 @@ export function PriceItemsTable({
         <div className="flex items-center gap-2 p-3 bg-slate-100 border border-slate-200 rounded-lg text-slate-700 text-xs font-medium">
           <Lock className="h-4 w-4 text-muted-foreground shrink-0" />
           <span>
-            This version is {version.status}. Prices and volume tiers are permanently immutable and cannot be altered or removed.
+            {t('itemsTable.immutableBanner', {
+              status: t(`versionStatus.${version.status}`, { defaultValue: version.status }),
+            })}
           </span>
         </div>
       )}
@@ -401,7 +409,7 @@ export function PriceItemsTable({
             className="h-6 px-2 text-xs text-destructive hover:text-destructive"
             onClick={() => setExportError(null)}
           >
-            Dismiss
+            {t('common.dismiss')}
           </Button>
         </div>
       )}
@@ -409,12 +417,12 @@ export function PriceItemsTable({
       {/* Toolbar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="relative w-full sm:w-80">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute start-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search items by SKU, barcode, name..."
+            placeholder={t('itemsTable.searchPlaceholder')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-9 h-9 text-xs"
+            className="ps-9 h-9 text-xs"
           />
         </div>
 
@@ -427,7 +435,8 @@ export function PriceItemsTable({
               disabled={isExporting}
               className="gap-1.5 h-8 text-xs"
             >
-              <Download className="h-3.5 w-3.5" /> {isExporting ? 'Exporting...' : 'Export CSV'}
+              <Download className="h-3.5 w-3.5" />{' '}
+              {isExporting ? t('itemsTable.exporting') : t('itemsTable.exportCsv')}
             </Button>
           </PermissionGate>
 
@@ -440,7 +449,7 @@ export function PriceItemsTable({
                   onClick={() => setIsAdvisorOpen(true)}
                   className="gap-1.5 h-8 text-xs"
                 >
-                  <Calculator className="h-3.5 w-3.5" /> Price Advisor
+                  <Calculator className="h-3.5 w-3.5" /> {t('itemsTable.priceAdvisorBtn')}
                 </Button>
               </PermissionGate>
               <PermissionGate permission="products.price_list.items.import">
@@ -450,7 +459,7 @@ export function PriceItemsTable({
                   onClick={() => setIsImportOpen(true)}
                   className="gap-1.5 h-8 text-xs"
                 >
-                  <UploadCloud className="h-3.5 w-3.5" /> Bulk Import
+                  <UploadCloud className="h-3.5 w-3.5" /> {t('itemsTable.bulkImportBtn')}
                 </Button>
               </PermissionGate>
               <PermissionGate permission="products.price_list.items.create">
@@ -462,7 +471,7 @@ export function PriceItemsTable({
                   }}
                   className="gap-1.5 h-8 text-xs"
                 >
-                  <Plus className="h-3.5 w-3.5" /> Add Price
+                  <Plus className="h-3.5 w-3.5" /> {t('itemsTable.addPriceBtn')}
                 </Button>
               </PermissionGate>
             </>
@@ -475,25 +484,25 @@ export function PriceItemsTable({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Product & Variant</TableHead>
-              <TableHead>SKU / Barcode</TableHead>
-              <TableHead>UOM</TableHead>
-              <TableHead>Base Unit Price</TableHead>
-              <TableHead>Volume Tiers</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead>{t('itemsTable.colProductVariant')}</TableHead>
+              <TableHead>{t('itemsTable.colSkuBarcode')}</TableHead>
+              <TableHead>{t('itemsTable.colUom')}</TableHead>
+              <TableHead>{t('itemsTable.colBaseUnitPrice')}</TableHead>
+              <TableHead>{t('itemsTable.colVolumeTiers')}</TableHead>
+              <TableHead className="text-end">{t('itemsTable.colActions')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableRow>
                 <TableCell colSpan={6} className="h-32 text-center text-xs text-muted-foreground">
-                  Loading price items...
+                  {t('itemsTable.loading')}
                 </TableCell>
               </TableRow>
             ) : filteredItems.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="h-32 text-center text-xs text-muted-foreground">
-                  No prices defined in this version.
+                  {t('itemsTable.empty')}
                 </TableCell>
               </TableRow>
             ) : (
@@ -505,12 +514,14 @@ export function PriceItemsTable({
                   <TableRow key={item.id} className="hover:bg-muted/40">
                     <TableCell>
                       <div className="font-semibold text-xs text-foreground">
-                        {item.productName || `Product #${item.productId}`}
+                        {item.productName || t('itemsTable.productFallback', { id: item.productId })}
                       </div>
                       {isVariantOverride && (
                         <div className="flex items-center gap-1.5 mt-0.5">
                           <Badge variant="outline" className="text-[10px] text-primary border-primary/30">
-                            Variant: {item.variantName || item.variantCode || `#${item.productVariantId}`}
+                            {t('itemsTable.variantPrefix', {
+                              label: item.variantName || item.variantCode || `#${item.productVariantId}`,
+                            })}
                           </Badge>
                         </div>
                       )}
@@ -530,10 +541,14 @@ export function PriceItemsTable({
                           <Badge
                             variant="destructive"
                             className="text-[10px] px-1.5 py-0 gap-1"
-                            title={`Configured minimum selling price is $${conflictMap.get(item.id)!.minSellingPrice}`}
+                            title={t('itemsTable.minPriceTooltip', {
+                              price: conflictMap.get(item.id)!.minSellingPrice,
+                            })}
                           >
                             <AlertCircle className="h-2.5 w-2.5" />
-                            Below Min (${conflictMap.get(item.id)!.minSellingPrice})
+                            {t('itemsTable.belowMinBadge', {
+                              price: conflictMap.get(item.id)!.minSellingPrice,
+                            })}
                           </Badge>
                         )}
                       </div>
@@ -543,7 +558,9 @@ export function PriceItemsTable({
                         permission="products.price_list.tiers.manage"
                         fallback={
                           <span className="text-xs text-muted-foreground">
-                            {tierCount} {tierCount === 1 ? 'tier' : 'tiers'}
+                            {t(tierCount === 1 ? 'itemsTable.tierOne' : 'itemsTable.tierOther', {
+                              count: tierCount,
+                            })}
                           </span>
                         }
                       >
@@ -555,7 +572,9 @@ export function PriceItemsTable({
                             onClick={() => setActiveTierModalItem(item)}
                           >
                             <Layers className="h-3 w-3" />
-                            {tierCount} {tierCount === 1 ? 'tier' : 'tiers'}
+                            {t(tierCount === 1 ? 'itemsTable.tierOne' : 'itemsTable.tierOther', {
+                              count: tierCount,
+                            })}
                           </Button>
                         ) : (
                           <Button
@@ -565,12 +584,12 @@ export function PriceItemsTable({
                             onClick={() => setActiveTierModalItem(item)}
                             disabled={isImmutable}
                           >
-                            + Add tiers
+                            {t('itemsTable.addTiersBtn')}
                           </Button>
                         )}
                       </PermissionGate>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       {!isImmutable ? (
                         <div className="flex items-center justify-end gap-1">
                           <PermissionGate permission="products.price_list.items.update">
@@ -600,7 +619,7 @@ export function PriceItemsTable({
                         </div>
                       ) : (
                         <span className="text-xs text-muted-foreground italic flex items-center justify-end gap-1">
-                          <Lock className="h-3 w-3" /> Locked
+                          <Lock className="h-3 w-3" /> {t('itemsTable.locked')}
                         </span>
                       )}
                     </TableCell>
@@ -623,9 +642,9 @@ export function PriceItemsTable({
         <DialogContent className="sm:max-w-[520px]">
           <form onSubmit={handleAddSubmit}>
             <DialogHeader>
-              <DialogTitle>Add Item Price</DialogTitle>
+              <DialogTitle>{t('itemsTable.addDialogTitle')}</DialogTitle>
               <DialogDescription>
-                Search and select a base product or variant override to set its selling price.
+                {t('itemsTable.addDialogDesc')}
               </DialogDescription>
             </DialogHeader>
 
@@ -639,13 +658,13 @@ export function PriceItemsTable({
               {/* Type Filter Pills */}
               <div className="grid gap-2">
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="catalogItemPicker">Product / Variant *</Label>
+                  <Label htmlFor="catalogItemPicker">{t('itemsTable.productVariantRequired')}</Label>
                   <div className="flex items-center gap-1">
                     {(
                       [
-                        { key: 'ALL', label: `All (${catalogCounts.all})` },
-                        { key: 'PRODUCT', label: `Base Products (${catalogCounts.product})` },
-                        { key: 'VARIANT', label: `Variants (${catalogCounts.variant})` },
+                        { key: 'ALL', label: t('itemsTable.filterAll', { count: catalogCounts.all }) },
+                        { key: 'PRODUCT', label: t('itemsTable.filterProducts', { count: catalogCounts.product }) },
+                        { key: 'VARIANT', label: t('itemsTable.filterVariants', { count: catalogCounts.variant }) },
                       ] as const
                     ).map((tab) => (
                       <Button
@@ -670,9 +689,9 @@ export function PriceItemsTable({
                   isLoading={isLoadingCatalog}
                   modal={true}
                   allowClear={true}
-                  placeholder="Search by product name, variant, SKU, code, or barcode..."
-                  searchPlaceholder="Type product name, SKU, barcode, or attribute..."
-                  emptyText="No active products or variants match your search."
+                  placeholder={t('itemsTable.catalogPickerPlaceholder')}
+                  searchPlaceholder={t('itemsTable.catalogPickerSearch')}
+                  emptyText={t('itemsTable.catalogPickerEmpty')}
                 />
 
                 {selectedCatalogEntry && (
@@ -680,16 +699,16 @@ export function PriceItemsTable({
                     <Package className="h-3.5 w-3.5 text-primary shrink-0" />
                     <Badge variant="outline" className="text-[10px]">
                       {selectedCatalogEntry.kind === 'VARIANT'
-                        ? 'Variant Override'
-                        : 'Base Product'}
+                        ? t('itemsTable.variantOverride')
+                        : t('itemsTable.baseProductBadge')}
                     </Badge>
                     <span className="font-mono text-foreground">
-                      SKU: {selectedCatalogEntry.sku}
+                      {t('itemsTable.skuDisplay', { sku: selectedCatalogEntry.sku })}
                     </span>
                     <span className="text-muted-foreground">
-                      Product #{selectedCatalogEntry.productId}
+                      {t('itemsTable.productIdDisplay', { id: selectedCatalogEntry.productId })}
                       {selectedCatalogEntry.productVariantId
-                        ? ` • Variant #${selectedCatalogEntry.productVariantId}`
+                        ? t('itemsTable.variantIdSuffix', { id: selectedCatalogEntry.productVariantId })
                         : ''}
                     </span>
                   </div>
@@ -698,7 +717,7 @@ export function PriceItemsTable({
 
               {/* Searchable Unit of Measure Picker */}
               <div className="grid gap-2">
-                <Label htmlFor="unitOfMeasurePicker">Unit of Measure *</Label>
+                <Label htmlFor="unitOfMeasurePicker">{t('itemsTable.uomRequired')}</Label>
                 <VirtualCombobox
                   id="unitOfMeasurePicker"
                   options={uomOptions}
@@ -713,11 +732,11 @@ export function PriceItemsTable({
                   allowClear={false}
                   placeholder={
                     selectedCatalogEntry
-                      ? 'Select unit of measure...'
-                      : 'Select a product or variant first'
+                      ? t('itemsTable.selectUomPlaceholder')
+                      : t('itemsTable.selectProductFirst')
                   }
-                  searchPlaceholder="Search UOM by name or code..."
-                  emptyText="No active units of measure found."
+                  searchPlaceholder={t('itemsTable.uomSearchPlaceholder')}
+                  emptyText={t('itemsTable.uomEmpty')}
                 />
               </div>
 
@@ -725,20 +744,19 @@ export function PriceItemsTable({
                 <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
                   <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                   <span>
-                    This product/variant and UOM already has a price in this version. Choose a
-                    different UOM or edit the existing row.
+                    {t('itemsTable.duplicateWarning')}
                   </span>
                 </div>
               )}
 
               <div className="grid gap-2">
-                <Label htmlFor="unitPrice">Unit Selling Price *</Label>
+                <Label htmlFor="unitPrice">{t('itemsTable.unitSellingPriceRequired')}</Label>
                 <Input
                   id="unitPrice"
                   type="number"
                   step="0.0001"
                   min="0"
-                  placeholder="e.g. 45.0000"
+                  placeholder={t('itemsTable.unitPricePlaceholder')}
                   value={unitPrice}
                   onChange={(e) => setUnitPrice(e.target.value)}
                   required
@@ -748,7 +766,7 @@ export function PriceItemsTable({
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsAddOpen(false)}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button
                 type="submit"
@@ -760,7 +778,7 @@ export function PriceItemsTable({
                   isExactDuplicate
                 }
               >
-                {isSubmitting ? 'Adding...' : 'Add Item Price'}
+                {isSubmitting ? t('itemsTable.adding') : t('itemsTable.addSubmitBtn')}
               </Button>
             </DialogFooter>
           </form>
@@ -772,7 +790,7 @@ export function PriceItemsTable({
         <DialogContent className="sm:max-w-[400px]">
           <form onSubmit={handleEditSubmit}>
             <DialogHeader>
-              <DialogTitle>Edit Unit Price</DialogTitle>
+              <DialogTitle>{t('itemsTable.editDialogTitle')}</DialogTitle>
               <DialogDescription>
                 {editingItem?.productName} ({editingItem?.unitOfMeasureCode})
               </DialogDescription>
@@ -780,7 +798,7 @@ export function PriceItemsTable({
 
             <div className="grid gap-4 py-4">
               <div className="grid gap-2">
-                <Label htmlFor="editPrice">Unit Selling Price</Label>
+                <Label htmlFor="editPrice">{t('itemsTable.unitSellingPriceLabel')}</Label>
                 <Input
                   id="editPrice"
                   type="number"
@@ -795,10 +813,10 @@ export function PriceItemsTable({
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsEditOpen(false)}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? 'Saving...' : 'Save Price'}
+                {isSubmitting ? t('common.saving') : t('itemsTable.savePriceBtn')}
               </Button>
             </DialogFooter>
           </form>

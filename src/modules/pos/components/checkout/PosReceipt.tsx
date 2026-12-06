@@ -6,6 +6,7 @@
  */
 
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Printer } from 'lucide-react'
 import type { POSDeliveryMethod } from '../../schemas/pos-delivery.schema'
@@ -48,6 +49,7 @@ interface PosReceiptProps {
 }
 
 export const PosReceipt: React.FC<PosReceiptProps> = ({ receipt, onPrint }) => {
+  const { t } = useTranslation('pos')
   const handlePrint = () => {
     if (onPrint) {
       onPrint()
@@ -105,7 +107,7 @@ export const PosReceipt: React.FC<PosReceiptProps> = ({ receipt, onPrint }) => {
       {onPrint && (
         <div className="max-w-[308px] mx-auto print:hidden">
           <Button size="sm" variant="outline" onClick={handlePrint} className="w-full text-xs">
-            <Printer className="w-3.5 h-3.5 mr-1.5" /> Print Receipt
+            <Printer className="w-3.5 h-3.5 me-1.5" /> {t('checkout.receipt.printButton')}
           </Button>
         </div>
       )}

@@ -6,6 +6,7 @@
 import React, { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2, Save, Store } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -30,6 +31,7 @@ interface RoleSalesChannelConfigTabProps {
 }
 
 export function RoleSalesChannelConfigTab({ roleId }: RoleSalesChannelConfigTabProps) {
+  const { t } = useTranslation('sales-channels')
   const queryClient = useQueryClient()
   const { data, isLoading } = useQuery({
     queryKey: ['sales-channels', 'role-config', roleId],
@@ -58,13 +60,13 @@ export function RoleSalesChannelConfigTab({ roleId }: RoleSalesChannelConfigTabP
         },
       }),
     onSuccess: async () => {
-      toast.success('Role sales channel configuration saved')
+      toast.success(t('rbacConfig.role.saveSuccess'))
       await queryClient.invalidateQueries({
         queryKey: ['sales-channels', 'role-config', roleId],
       })
     },
     onError: (err) => {
-      toast.error(err instanceof Error ? err.message : 'Failed to update role sales channels')
+      toast.error(err instanceof Error ? err.message : t('rbacConfig.role.saveError'))
     },
   })
 
@@ -81,29 +83,29 @@ export function RoleSalesChannelConfigTab({ roleId }: RoleSalesChannelConfigTabP
       <CardHeader className="pb-3 border-b border-border/70">
         <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
           <Store className="h-4 w-4 text-amber-400" />
-          Default Sales Channel, Priority & Allowed Channels
+          {t('rbacConfig.role.title')}
         </CardTitle>
         <CardDescription className="text-xs text-muted-foreground">
-          When an employee holds multiple roles, higher Channel Priority resolves the default channel. Equal priorities with different defaults prompt manual selection.
+          {t('rbacConfig.role.description')}
         </CardDescription>
       </CardHeader>
       <CardContent className="pt-4 space-y-4 text-xs">
         {isLoading ? (
           <div className="flex items-center gap-2 text-muted-foreground py-4">
             <Loader2 className="h-4 w-4 animate-spin text-primary-text" />
-            Loading role sales channel settings...
+            {t('rbacConfig.role.loading')}
           </div>
         ) : !data ? null : (
           <>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label className="text-xs text-foreground/85">Role Default Sales Channel</Label>
+                <Label className="text-xs text-foreground/85">{t('rbacConfig.role.defaultChannelLabel')}</Label>
                 <Select value={defaultChannelId} onValueChange={setDefaultChannelId}>
                   <SelectTrigger className="bg-card border-border text-foreground h-9">
-                    <SelectValue placeholder="No role default" />
+                    <SelectValue placeholder={t('rbacConfig.role.defaultChannelPlaceholder')} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="NONE">None (Fallback to Company Default)</SelectItem>
+                    <SelectItem value="NONE">{t('rbacConfig.role.noneFallback')}</SelectItem>
                     {data.availableChannels.map((ch) => (
                       <SelectItem key={ch.id} value={ch.id}>
                         {ch.name} ({ch.code})
@@ -115,7 +117,7 @@ export function RoleSalesChannelConfigTab({ roleId }: RoleSalesChannelConfigTabP
 
               <div className="space-y-2">
                 <Label className="text-xs text-foreground/85">
-                  Role Channel Priority (higher wins)
+                  {t('rbacConfig.role.priorityLabel')}
                 </Label>
                 <Input
                   type="number"
@@ -127,7 +129,7 @@ export function RoleSalesChannelConfigTab({ roleId }: RoleSalesChannelConfigTabP
             </div>
 
             <div className="space-y-2">
-              <Label className="text-xs text-foreground/85">Allowed Sales Channels</Label>
+              <Label className="text-xs text-foreground/85">{t('rbacConfig.role.allowedChannelsLabel')}</Label>
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                 {data.availableChannels.map((ch) => {
                   const checked = allowedChannelIds.includes(ch.id)
@@ -141,7 +143,7 @@ export function RoleSalesChannelConfigTab({ roleId }: RoleSalesChannelConfigTabP
                         onCheckedChange={(val) => toggleAllowed(ch.id, Boolean(val))}
                       />
                       <span className="text-foreground truncate">{ch.name}</span>
-                      <span className="ml-auto font-mono text-[10px] text-muted-foreground">
+                      <span className="ms-auto font-mono text-[10px] text-muted-foreground">
                         {ch.code}
                       </span>
                     </label>
@@ -164,7 +166,7 @@ export function RoleSalesChannelConfigTab({ roleId }: RoleSalesChannelConfigTabP
                   ) : (
                     <Save className="h-3.5 w-3.5" />
                   )}
-                  Save Role Channel Policy
+                  {t('rbacConfig.role.saveButton')}
                 </Button>
               </div>
             </PermissionGate>

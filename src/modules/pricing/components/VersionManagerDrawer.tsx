@@ -5,6 +5,8 @@
  */
 
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { formatLocaleDate } from '@/lib/i18n/format'
 import {
   Layers,
   Copy,
@@ -69,6 +71,7 @@ export function VersionManagerDrawer({
   onPublishVersion,
   onRetireVersion,
 }: VersionManagerDrawerProps) {
+  const { t, i18n } = useTranslation('pricing')
   const [isNewDraftOpen, setIsNewDraftOpen] = useState(false)
   const [isCloneOpen, setIsCloneOpen] = useState(false)
   const [cloneSourceId, setCloneSourceId] = useState<string | null>(null)
@@ -92,31 +95,31 @@ export function VersionManagerDrawer({
       case 'DRAFT':
         return (
           <Badge variant="secondary" className="bg-slate-100 text-slate-700 border-slate-200">
-            Draft
+            {t('versionStatus.DRAFT')}
           </Badge>
         )
       case 'PENDING_APPROVAL':
         return (
           <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300">
-            Pending Approval
+            {t('versionStatus.PENDING_APPROVAL')}
           </Badge>
         )
       case 'APPROVED':
         return (
           <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-300">
-            Approved
+            {t('versionStatus.APPROVED')}
           </Badge>
         )
       case 'PUBLISHED':
         return (
           <Badge variant="default" className="bg-emerald-600 text-white flex items-center gap-1">
-            <Lock className="h-3 w-3" /> Published (Locked)
+            <Lock className="h-3 w-3" /> {t('versionStatus.PUBLISHED')}
           </Badge>
         )
       case 'RETIRED':
         return (
           <Badge variant="secondary" className="bg-slate-200 text-muted-foreground">
-            Retired
+            {t('versionStatus.RETIRED')}
           </Badge>
         )
     }
@@ -134,7 +137,7 @@ export function VersionManagerDrawer({
       setIsNewDraftOpen(false)
       setNotes('')
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to create draft version')
+      setErrorMsg(err.message || t('versions.errCreateDraft'))
     } finally {
       setIsSubmitting(false)
     }
@@ -150,7 +153,7 @@ export function VersionManagerDrawer({
       setIsCloneOpen(false)
       setNotes('')
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to clone version')
+      setErrorMsg(err.message || t('versions.errClone'))
     } finally {
       setIsSubmitting(false)
     }
@@ -166,7 +169,7 @@ export function VersionManagerDrawer({
       setIsSubmitOpen(false)
       setNotes('')
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to submit version')
+      setErrorMsg(err.message || t('versions.errSubmit'))
     } finally {
       setIsSubmitting(false)
     }
@@ -182,7 +185,7 @@ export function VersionManagerDrawer({
       setIsRejectOpen(false)
       setRejectionReason('')
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to reject version')
+      setErrorMsg(err.message || t('versions.errReject'))
     } finally {
       setIsSubmitting(false)
     }
@@ -198,7 +201,7 @@ export function VersionManagerDrawer({
       setIsApproveOpen(false)
       setApprovalNotes('')
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Failed to approve version')
+      setErrorMsg(err?.message || t('versions.errApprove'))
     } finally {
       setIsSubmitting(false)
     }
@@ -209,7 +212,7 @@ export function VersionManagerDrawer({
     try {
       await onRetireVersion(versionId)
     } catch (err: any) {
-      setActionError(err?.message || 'Failed to retire version')
+      setActionError(err?.message || t('versions.errRetire'))
     }
   }
 
@@ -221,7 +224,7 @@ export function VersionManagerDrawer({
       await onPublishVersion(targetVersionId)
       setIsPublishOpen(false)
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to publish version')
+      setErrorMsg(err.message || t('versions.errPublish'))
     } finally {
       setIsSubmitting(false)
     }
@@ -234,10 +237,10 @@ export function VersionManagerDrawer({
         <div>
           <h2 className="text-lg font-bold flex items-center gap-2">
             <Layers className="h-5 w-5 text-primary" />
-            Versions Lifecycle ({versions.length})
+            {t('versions.titleCount', { count: versions.length })}
           </h2>
           <p className="text-xs text-muted-foreground">
-            Effective-dated versions for {priceListName}
+            {t('versions.subtitleForList', { name: priceListName })}
           </p>
         </div>
         <PermissionGate permission="products.price_list.version.create">
@@ -252,7 +255,7 @@ export function VersionManagerDrawer({
               className="gap-1.5 h-8"
             >
               <Plus className="h-3.5 w-3.5" />
-              New Draft
+              {t('versions.newDraftBtn')}
             </Button>
           </div>
         </PermissionGate>
@@ -268,7 +271,7 @@ export function VersionManagerDrawer({
             className="h-6 px-2 text-xs text-destructive hover:text-destructive"
             onClick={() => setActionError(null)}
           >
-            Dismiss
+            {t('common.dismiss')}
           </Button>
         </div>
       )}
@@ -297,17 +300,19 @@ export function VersionManagerDrawer({
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <CardTitle className="text-base font-bold">
-                        Version {ver.versionNumber}
+                        {t('versions.versionNumberTitle', { number: ver.versionNumber })}
                       </CardTitle>
                       {getStatusBadge(ver.status)}
                     </div>
                     <CardDescription className="text-xs flex items-center gap-1">
                       <Calendar className="h-3 w-3 text-muted-foreground" />
-                      Effective from: {new Date(ver.effectiveFrom).toLocaleDateString()}
+                      {t('versions.effectiveFromPrefix', {
+                        date: formatLocaleDate(ver.effectiveFrom, i18n.language),
+                      })}
                     </CardDescription>
                   </div>
-                  <div className="text-right text-xs font-semibold text-muted-foreground">
-                    {ver.itemsCount ?? 0} items
+                  <div className="text-end text-xs font-semibold text-muted-foreground">
+                    {t('versions.itemsCount', { count: ver.itemsCount ?? 0 })}
                   </div>
                 </div>
               </CardHeader>
@@ -331,7 +336,7 @@ export function VersionManagerDrawer({
                         setIsCloneOpen(true)
                       }}
                     >
-                      <Copy className="h-3 w-3" /> Clone
+                      <Copy className="h-3 w-3" /> {t('versions.cloneBtn')}
                     </Button>
                   </PermissionGate>
 
@@ -350,7 +355,7 @@ export function VersionManagerDrawer({
                           setIsSubmitOpen(true)
                         }}
                       >
-                        <Send className="h-3 w-3" /> Submit
+                        <Send className="h-3 w-3" /> {t('versions.submitBtn')}
                       </Button>
                     </PermissionGate>
                   )}
@@ -369,7 +374,7 @@ export function VersionManagerDrawer({
                           setIsPublishOpen(true)
                         }}
                       >
-                        <Lock className="h-3 w-3" /> Publish (Lock)
+                        <Lock className="h-3 w-3" /> {t('versions.publishLockBtn')}
                       </Button>
                     </PermissionGate>
                   )}
@@ -390,7 +395,7 @@ export function VersionManagerDrawer({
                             setIsApproveOpen(true)
                           }}
                         >
-                          <CheckCircle className="h-3 w-3" /> Approve
+                          <CheckCircle className="h-3 w-3" /> {t('versions.approveBtn')}
                         </Button>
                       </PermissionGate>
                       <PermissionGate permission="products.price_list.version.reject">
@@ -406,7 +411,7 @@ export function VersionManagerDrawer({
                             setIsRejectOpen(true)
                           }}
                         >
-                          <XCircle className="h-3 w-3" /> Reject
+                          <XCircle className="h-3 w-3" /> {t('versions.rejectBtn')}
                         </Button>
                       </PermissionGate>
                     </>
@@ -418,13 +423,13 @@ export function VersionManagerDrawer({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 text-xs gap-1 text-slate-500 hover:text-slate-700 ml-auto"
+                        className="h-7 text-xs gap-1 text-slate-500 hover:text-slate-700 ms-auto"
                         onClick={(e) => {
                           e.stopPropagation()
                           handleRetireVersion(ver.id)
                         }}
                       >
-                        <Archive className="h-3 w-3" /> Retire
+                        <Archive className="h-3 w-3" /> {t('versions.retireBtn')}
                       </Button>
                     </PermissionGate>
                   )}
@@ -440,9 +445,9 @@ export function VersionManagerDrawer({
         <DialogContent className="sm:max-w-[450px]">
           <form onSubmit={handleCreateDraft}>
             <DialogHeader>
-              <DialogTitle>Create New Draft Version</DialogTitle>
+              <DialogTitle>{t('versions.newDraftTitle')}</DialogTitle>
               <DialogDescription>
-                Creates an empty draft version with an effective starting date.
+                {t('versions.newDraftDesc')}
               </DialogDescription>
             </DialogHeader>
 
@@ -454,7 +459,7 @@ export function VersionManagerDrawer({
 
             <div className="grid gap-4 py-4">
               <div className="grid gap-2">
-                <Label htmlFor="effectiveFrom">Effective From</Label>
+                <Label htmlFor="effectiveFrom">{t('versions.effectiveFromLabel')}</Label>
                 <Input
                   id="effectiveFrom"
                   type="datetime-local"
@@ -465,10 +470,10 @@ export function VersionManagerDrawer({
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="notes">Notes / Release Remarks</Label>
+                <Label htmlFor="notes">{t('versions.notesReleaseLabel')}</Label>
                 <Textarea
                   id="notes"
-                  placeholder="e.g. Q1 price revision"
+                  placeholder={t('versions.notesReleasePlaceholder')}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   rows={3}
@@ -478,10 +483,10 @@ export function VersionManagerDrawer({
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsNewDraftOpen(false)}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? 'Creating...' : 'Create Draft'}
+                {isSubmitting ? t('versions.creating') : t('versions.createDraftBtn')}
               </Button>
             </DialogFooter>
           </form>
@@ -493,9 +498,9 @@ export function VersionManagerDrawer({
         <DialogContent className="sm:max-w-[450px]">
           <form onSubmit={handleCloneVersion}>
             <DialogHeader>
-              <DialogTitle>Clone Price List Version</DialogTitle>
+              <DialogTitle>{t('versions.cloneTitle')}</DialogTitle>
               <DialogDescription>
-                Duplicates all items, variant prices, and volume quantity tiers from the selected version into a new editable draft.
+                {t('versions.cloneDesc')}
               </DialogDescription>
             </DialogHeader>
 
@@ -507,10 +512,10 @@ export function VersionManagerDrawer({
 
             <div className="grid gap-4 py-4">
               <div className="grid gap-2">
-                <Label htmlFor="cloneNotes">New Version Remarks</Label>
+                <Label htmlFor="cloneNotes">{t('versions.cloneNotesLabel')}</Label>
                 <Textarea
                   id="cloneNotes"
-                  placeholder="e.g. Cloned for mid-year volume tier review"
+                  placeholder={t('versions.cloneNotesPlaceholder')}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   rows={3}
@@ -520,10 +525,10 @@ export function VersionManagerDrawer({
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsCloneOpen(false)}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? 'Cloning...' : 'Clone to New Draft'}
+                {isSubmitting ? t('versions.cloning') : t('versions.cloneConfirmBtn')}
               </Button>
             </DialogFooter>
           </form>
@@ -535,9 +540,9 @@ export function VersionManagerDrawer({
         <DialogContent className="sm:max-w-[450px]">
           <form onSubmit={handleSubmitVersion}>
             <DialogHeader>
-              <DialogTitle>Submit Version for Review</DialogTitle>
+              <DialogTitle>{t('versions.submitTitle')}</DialogTitle>
               <DialogDescription>
-                Submits the draft version into the governance approval queue.
+                {t('versions.submitDesc')}
               </DialogDescription>
             </DialogHeader>
 
@@ -549,10 +554,10 @@ export function VersionManagerDrawer({
 
             <div className="grid gap-4 py-4">
               <div className="grid gap-2">
-                <Label htmlFor="submitNotes">Submission Remarks (Required)</Label>
+                <Label htmlFor="submitNotes">{t('versions.submitNotesLabel')}</Label>
                 <Textarea
                   id="submitNotes"
-                  placeholder="Explain reason for changes and expected margin impacts..."
+                  placeholder={t('versions.submitNotesPlaceholder')}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   rows={3}
@@ -563,10 +568,10 @@ export function VersionManagerDrawer({
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsSubmitOpen(false)}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? 'Submitting...' : 'Submit Version'}
+                {isSubmitting ? t('versions.submitting') : t('versions.submitConfirmBtn')}
               </Button>
             </DialogFooter>
           </form>
@@ -586,10 +591,10 @@ export function VersionManagerDrawer({
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-blue-600">
                 <CheckCircle className="h-5 w-5" />
-                Approve Price List Version
+                {t('versions.approveTitle')}
               </DialogTitle>
               <DialogDescription>
-                Approves this pending version so it is ready to be published. Separation of duties applies unless bypassed by authorized roles.
+                {t('versions.approveDesc')}
               </DialogDescription>
             </DialogHeader>
 
@@ -601,10 +606,10 @@ export function VersionManagerDrawer({
 
             <div className="grid gap-4 py-4">
               <div className="grid gap-2">
-                <Label htmlFor="approvalNotes">Approval Notes (Optional)</Label>
+                <Label htmlFor="approvalNotes">{t('versions.approvalNotesOptional')}</Label>
                 <Textarea
                   id="approvalNotes"
-                  placeholder="e.g. Verified margins and promotional discounts..."
+                  placeholder={t('versions.approvalNotesPlaceholder')}
                   value={approvalNotes}
                   onChange={(e) => setApprovalNotes(e.target.value)}
                   rows={3}
@@ -614,14 +619,14 @@ export function VersionManagerDrawer({
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsApproveOpen(false)}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button
                 type="submit"
                 className="bg-blue-600 hover:bg-blue-700"
                 disabled={isSubmitting}
               >
-                {isSubmitting ? 'Approving...' : 'Confirm Approval'}
+                {isSubmitting ? t('versions.approving') : t('versions.approveConfirmBtn')}
               </Button>
             </DialogFooter>
           </form>
@@ -633,9 +638,9 @@ export function VersionManagerDrawer({
         <DialogContent className="sm:max-w-[450px]">
           <form onSubmit={handleRejectVersion}>
             <DialogHeader>
-              <DialogTitle>Reject Version</DialogTitle>
+              <DialogTitle>{t('versions.rejectTitle')}</DialogTitle>
               <DialogDescription>
-                Reverts the version to DRAFT status and sends feedback to the submitter.
+                {t('versions.rejectDesc')}
               </DialogDescription>
             </DialogHeader>
 
@@ -647,10 +652,10 @@ export function VersionManagerDrawer({
 
             <div className="grid gap-4 py-4">
               <div className="grid gap-2">
-                <Label htmlFor="rejectionReason">Rejection Reason (Required)</Label>
+                <Label htmlFor="rejectionReason">{t('versions.rejectionReasonRequired')}</Label>
                 <Textarea
                   id="rejectionReason"
-                  placeholder="Provide specific explanation for rejection..."
+                  placeholder={t('versions.rejectionPlaceholder')}
                   value={rejectionReason}
                   onChange={(e) => setRejectionReason(e.target.value)}
                   rows={3}
@@ -661,10 +666,10 @@ export function VersionManagerDrawer({
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsRejectOpen(false)}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button type="submit" variant="destructive" disabled={isSubmitting}>
-                {isSubmitting ? 'Rejecting...' : 'Reject Version'}
+                {isSubmitting ? t('versions.rejecting') : t('versions.rejectConfirmBtn')}
               </Button>
             </DialogFooter>
           </form>
@@ -677,10 +682,10 @@ export function VersionManagerDrawer({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-emerald-600">
               <Lock className="h-5 w-5" />
-              Publish Price List Version
+              {t('versions.publishTitle')}
             </DialogTitle>
             <DialogDescription>
-              Publishing will atomically activate this version.
+              {t('versions.publishDesc')}
             </DialogDescription>
           </DialogHeader>
 
@@ -694,18 +699,15 @@ export function VersionManagerDrawer({
             <div className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-md text-amber-800 text-xs">
               <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
               <div>
-                <p className="font-semibold mb-1">Database Immutability Invariant</p>
-                <p>
-                  Once published, prices and volume tiers in this version become permanently immutable.
-                  No items can be edited or deleted. Future revisions require cloning into a new version.
-                </p>
+                <p className="font-semibold mb-1">{t('versions.immutabilityTitle')}</p>
+                <p>{t('versions.immutabilityDesc')}</p>
               </div>
             </div>
           </div>
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setIsPublishOpen(false)}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="button"
@@ -713,7 +715,7 @@ export function VersionManagerDrawer({
               onClick={handlePublishVersion}
               disabled={isSubmitting}
             >
-              {isSubmitting ? 'Publishing...' : 'Confirm & Publish'}
+              {isSubmitting ? t('versions.publishing') : t('versions.publishConfirmBtn')}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Plus, Trash2, Edit2, Layers, Search, Scale, AlertCircle } from 'lucide-react'
 import {
   Dialog,
@@ -30,15 +31,10 @@ interface ValueDraft {
   colorHex: string
 }
 
-const UOM_CATEGORY_OPTIONS = [
-  { id: 0, label: 'Generic / Non-Measurement (Color, Flavor, Material)' },
-  { id: 2, label: 'Mass & Weight (e.g. 250g, 500g, 1kg)' },
-  { id: 4, label: 'Liquid & Volume (e.g. 250ml, 500ml, 1L)' },
-  { id: 1, label: 'Item Discrete Count (e.g. 6-Pack, 12-Pack, Box)' },
-  { id: 3, label: 'Length & Dimensions (e.g. 50cm, 1m, 2m)' },
-]
+const UOM_CATEGORY_IDS = [0, 2, 4, 1, 3]
 
 export function AttributeManagerDialog({ open, onOpenChange }: AttributeManagerDialogProps) {
+  const { t } = useTranslation()
   const { data: attributes = [], isLoading } = useAttributes()
   const createAttributeMutation = useCreateAttribute()
   const updateAttributeMutation = useUpdateAttribute()
@@ -106,11 +102,11 @@ export function AttributeManagerDialog({ open, onOpenChange }: AttributeManagerD
   }
 
   const handleDelete = async (attr: ProductAttributeDto) => {
-    if (!confirm(`Are you sure you want to delete attribute '${attr.name}'?`)) return
+    if (!confirm(t('products.attributeManager.confirmDelete', { name: attr.name }))) return
     try {
       await deleteAttributeMutation.mutateAsync({ id: attr.id })
     } catch (err: any) {
-      alert(err?.message || 'Failed to delete attribute')
+      alert(err?.message || t('products.attributeManager.errDelete'))
     }
   }
 
@@ -119,13 +115,13 @@ export function AttributeManagerDialog({ open, onOpenChange }: AttributeManagerD
     setError(null)
 
     if (!code.trim() || !name.trim()) {
-      setError('Attribute code and name are required')
+      setError(t('products.attributeManager.errCodeNameRequired'))
       return
     }
 
     const validValues = values.filter((v) => v.code.trim() && v.value.trim())
     if (validValues.length === 0) {
-      setError('At least one attribute value with code and name is required')
+      setError(t('products.attributeManager.errMinOneValue'))
       return
     }
 
@@ -163,7 +159,7 @@ export function AttributeManagerDialog({ open, onOpenChange }: AttributeManagerD
       }
       handleResetForm()
     } catch (err: any) {
-      setError(err?.message || 'Failed to save attribute')
+      setError(err?.message || t('products.attributeManager.errSave'))
     }
   }
 
@@ -184,10 +180,10 @@ export function AttributeManagerDialog({ open, onOpenChange }: AttributeManagerD
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Layers className="h-5 w-5 text-primary" />
-            Product Attribute Catalog
+            {t('products.attributeManager.title')}
           </DialogTitle>
           <DialogDescription>
-            Manage variation dimensions (Size, Color, Flavor, Material) with optional UOM category consistency.
+            {t('products.attributeManager.description')}
           </DialogDescription>
         </DialogHeader>
 
@@ -195,31 +191,38 @@ export function AttributeManagerDialog({ open, onOpenChange }: AttributeManagerD
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="relative flex-1 max-w-sm">
-                <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Search className="absolute start-3 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search catalog attributes..."
+                  placeholder={t('products.attributeManager.searchPlaceholder')}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="pl-9 h-9 text-xs"
+                  className="ps-9 h-9 text-xs"
                 />
               </div>
 
               <div className="flex items-center gap-2">
                 <span className="text-xs text-muted-foreground">
-                  {attributes.length} defined attribute{attributes.length === 1 ? '' : 's'}
+                  {t(
+                    attributes.length === 1
+                      ? 'products.attributeManager.definedCountOne'
+                      : 'products.attributeManager.definedCountOther',
+                    { count: attributes.length }
+                  )}
                 </span>
                 <Button size="sm" onClick={() => setIsAdding(true)}>
-                  <Plus className="mr-1 h-4 w-4" />
-                  New Attribute
+                  <Plus className="me-1 h-4 w-4" />
+                  {t('products.attributeManager.newAttribute')}
                 </Button>
               </div>
             </div>
 
             {isLoading ? (
-              <div className="py-8 text-center text-sm text-muted-foreground">Loading attributes...</div>
+              <div className="py-8 text-center text-sm text-muted-foreground">
+                {t('products.attributeManager.loading')}
+              </div>
             ) : filteredAttributes.length === 0 ? (
               <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-                No attributes found. Click "New Attribute" to create your first variation dimension.
+                {t('products.attributeManager.empty')}
               </div>
             ) : (
               <div className="space-y-3">
@@ -244,7 +247,9 @@ export function AttributeManagerDialog({ open, onOpenChange }: AttributeManagerD
 
                       <div className="flex items-center gap-2">
                         <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
-                          {attr.displayType}
+                          {t(`products.attributeManager.displayTypes.${attr.displayType}`, {
+                            defaultValue: attr.displayType,
+                          })}
                         </span>
                         <Button
                           variant="ghost"
@@ -299,11 +304,11 @@ export function AttributeManagerDialog({ open, onOpenChange }: AttributeManagerD
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label htmlFor="attr-code" className="text-xs font-semibold text-muted-foreground">
-                  Attribute Code *
+                  {t('products.attributeManager.codeRequired')}
                 </label>
                 <Input
                   id="attr-code"
-                  placeholder="e.g. SIZE, COLOR, FLAVOR"
+                  placeholder={t('products.attributeManager.codePlaceholder')}
                   value={code}
                   onChange={(e) => setCode(e.target.value.toUpperCase())}
                   disabled={Boolean(editingId)}
@@ -313,11 +318,11 @@ export function AttributeManagerDialog({ open, onOpenChange }: AttributeManagerD
 
               <div className="space-y-1.5">
                 <label htmlFor="attr-name" className="text-xs font-semibold text-muted-foreground">
-                  Attribute Name (English) *
+                  {t('products.attributeManager.nameEnRequired')}
                 </label>
                 <Input
                   id="attr-name"
-                  placeholder="e.g. Size, Color, Flavor"
+                  placeholder={t('products.attributeManager.nameEnPlaceholder')}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
@@ -328,11 +333,11 @@ export function AttributeManagerDialog({ open, onOpenChange }: AttributeManagerD
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="space-y-1.5">
                 <label htmlFor="attr-name-ar" className="text-xs font-semibold text-muted-foreground">
-                  Name (Arabic)
+                  {t('products.attributeManager.nameArLabel')}
                 </label>
                 <Input
                   id="attr-name-ar"
-                  placeholder="e.g. المقاس, اللون"
+                  placeholder={t('products.attributeManager.nameArPlaceholder')}
                   value={nameAr}
                   onChange={(e) => setNameAr(e.target.value)}
                   dir="rtl"
@@ -341,7 +346,7 @@ export function AttributeManagerDialog({ open, onOpenChange }: AttributeManagerD
 
               <div className="space-y-1.5">
                 <label htmlFor="attr-type" className="text-xs font-semibold text-muted-foreground">
-                  Display Type *
+                  {t('products.attributeManager.displayTypeRequired')}
                 </label>
                 <select
                   id="attr-type"
@@ -349,16 +354,16 @@ export function AttributeManagerDialog({ open, onOpenChange }: AttributeManagerD
                   onChange={(e) => setDisplayType(e.target.value as AttributeDisplayType)}
                   className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
                 >
-                  <option value="BUTTON_GROUP">Button Group</option>
-                  <option value="COLOR_SWATCH">Color Swatch</option>
-                  <option value="SELECT">Dropdown Select</option>
-                  <option value="RADIO">Radio Pills</option>
+                  <option value="BUTTON_GROUP">{t('products.attributeManager.displayTypes.BUTTON_GROUP')}</option>
+                  <option value="COLOR_SWATCH">{t('products.attributeManager.displayTypes.COLOR_SWATCH')}</option>
+                  <option value="SELECT">{t('products.attributeManager.displayTypes.SELECT')}</option>
+                  <option value="RADIO">{t('products.attributeManager.displayTypes.RADIO')}</option>
                 </select>
               </div>
 
               <div className="space-y-1.5">
                 <label htmlFor="attr-uom-cat" className="text-xs font-semibold text-muted-foreground">
-                  UOM Category Alignment
+                  {t('products.attributeManager.uomAlignmentLabel')}
                 </label>
                 <select
                   id="attr-uom-cat"
@@ -366,9 +371,9 @@ export function AttributeManagerDialog({ open, onOpenChange }: AttributeManagerD
                   onChange={(e) => setUomCategoryId(Number(e.target.value))}
                   className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
                 >
-                  {UOM_CATEGORY_OPTIONS.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.label}
+                  {UOM_CATEGORY_IDS.map((id) => (
+                    <option key={id} value={id}>
+                      {t(`products.attributeManager.uomCategories.${id}`)}
                     </option>
                   ))}
                 </select>
@@ -378,14 +383,16 @@ export function AttributeManagerDialog({ open, onOpenChange }: AttributeManagerD
             <div className="border-t pt-4">
               <div className="flex items-center justify-between pb-2">
                 <div>
-                  <span className="text-xs font-semibold text-foreground">Allowable Dimension Values *</span>
+                  <span className="text-xs font-semibold text-foreground">
+                    {t('products.attributeManager.allowableValues')}
+                  </span>
                   <p className="text-[11px] text-muted-foreground">
-                    Define predefined values. If linked to UOM, specify standard unit measurements.
+                    {t('products.attributeManager.allowableValuesHint')}
                   </p>
                 </div>
                 <Button type="button" variant="outline" size="sm" onClick={handleAddValue}>
-                  <Plus className="mr-1 h-3.5 w-3.5" />
-                  Add Value
+                  <Plus className="me-1 h-3.5 w-3.5" />
+                  {t('products.attributeManager.addValue')}
                 </Button>
               </div>
 
@@ -393,21 +400,21 @@ export function AttributeManagerDialog({ open, onOpenChange }: AttributeManagerD
                 {values.map((val, idx) => (
                   <div key={idx} className="flex items-center gap-2">
                     <Input
-                      placeholder="Code (e.g. S, 250G)"
+                      placeholder={t('products.attributeManager.valCodePlaceholder')}
                       className="w-28 font-mono uppercase text-xs h-9"
                       value={val.code}
                       onChange={(e) => handleValueChange(idx, 'code', e.target.value.toUpperCase())}
                       required
                     />
                     <Input
-                      placeholder="Display Label (e.g. Small, 250g)"
+                      placeholder={t('products.attributeManager.valLabelPlaceholder')}
                       className="flex-1 text-xs h-9"
                       value={val.value}
                       onChange={(e) => handleValueChange(idx, 'value', e.target.value)}
                       required
                     />
                     <Input
-                      placeholder="Arabic (optional)"
+                      placeholder={t('products.attributeManager.valArPlaceholder')}
                       className="w-36 text-xs h-9"
                       value={val.valueAr}
                       onChange={(e) => handleValueChange(idx, 'valueAr', e.target.value)}
@@ -446,17 +453,17 @@ export function AttributeManagerDialog({ open, onOpenChange }: AttributeManagerD
 
             <DialogFooter className="pt-4 border-t">
               <Button type="button" variant="outline" onClick={handleResetForm}>
-                Back to Catalog
+                {t('products.attributeManager.backToCatalog')}
               </Button>
               <Button
                 type="submit"
                 disabled={createAttributeMutation.isPending || updateAttributeMutation.isPending}
               >
                 {createAttributeMutation.isPending || updateAttributeMutation.isPending
-                  ? 'Saving...'
+                  ? t('products.common.saving')
                   : editingId
-                  ? 'Update Attribute'
-                  : 'Save Attribute'}
+                  ? t('products.attributeManager.updateBtn')
+                  : t('products.attributeManager.saveBtn')}
               </Button>
             </DialogFooter>
           </form>

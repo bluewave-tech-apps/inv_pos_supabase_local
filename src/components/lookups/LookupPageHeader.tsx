@@ -1,5 +1,6 @@
 import React from 'react'
 import { Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { ChevronRight, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
@@ -21,23 +22,25 @@ export interface LookupPageHeaderProps {
 export function LookupPageHeader({
   title,
   description,
-  breadcrumbs = [
-    { label: 'Lookups', href: '/lookups' },
-  ],
+  breadcrumbs,
   actionLabel,
   actionIcon: ActionIcon = Plus,
   onAction,
   children,
 }: LookupPageHeaderProps) {
+  const { t } = useTranslation()
+  const resolvedBreadcrumbs = breadcrumbs ?? [
+    { label: t('lookups.breadcrumbs.lookups', 'Lookups'), href: '/lookups' },
+  ]
   return (
     <div className="mb-6 space-y-2">
       {/* Breadcrumbs Navigation */}
-      <nav aria-label="Breadcrumb" className="flex items-center text-xs text-muted-foreground">
-        <ol className="flex items-center space-x-1 sm:space-x-2">
-          {breadcrumbs.map((crumb, idx) => {
-            const isLast = idx === breadcrumbs.length - 1
+      <nav aria-label={t('lookups.hub.breadcrumbLabel', 'Breadcrumb')} className="flex items-center text-xs text-muted-foreground">
+        <ol className="flex items-center gap-1 sm:gap-2">
+          {resolvedBreadcrumbs.map((crumb, idx) => {
+            const isLast = idx === resolvedBreadcrumbs.length - 1
             return (
-              <li key={idx} className="flex items-center space-x-1 sm:space-x-2">
+              <li key={idx} className="flex items-center gap-1 sm:gap-2">
                 {idx > 0 && (
                   <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground rtl:rotate-180" />
                 )}

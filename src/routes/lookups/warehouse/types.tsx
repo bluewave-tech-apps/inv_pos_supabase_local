@@ -187,7 +187,7 @@ function WarehouseTypesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. COLD_STORAGE"
+              placeholder={t("lookups.pages.warehouseTypes.placeholderCode")}
               value={formData.code}
               onChange={(e) =>
                 setFormData({ ...formData, code: e.target.value.toUpperCase() })
@@ -204,7 +204,7 @@ function WarehouseTypesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. Temperature-Controlled Cold Storage"
+              placeholder={t("lookups.pages.warehouseTypes.placeholderName")}
               value={formData.name}
               onChange={(e) =>
                 setFormData({ ...formData, name: e.target.value })
@@ -220,7 +220,7 @@ function WarehouseTypesPage() {
             </label>
             <Input
               type="text"
-              placeholder="Operational characteristics or restrictions..."
+              placeholder={t("lookups.pages.warehouseTypes.placeholderDesc")}
               value={formData.description}
               onChange={(e) =>
                 setFormData({ ...formData, description: e.target.value })

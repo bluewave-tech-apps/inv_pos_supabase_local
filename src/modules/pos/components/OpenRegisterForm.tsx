@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { DollarSign, Vault } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -21,6 +22,7 @@ export function OpenRegisterForm({
   defaultTerminalId,
   onOpened,
 }: OpenRegisterFormProps) {
+  const { t } = useTranslation('pos')
   const queryClient = useQueryClient()
   const availableRegisters = registers.filter((r) => r.isActive && r.status === 'ACTIVE' && !r.activeSession)
 
@@ -47,7 +49,7 @@ export function OpenRegisterForm({
       await queryClient.invalidateQueries({ queryKey: ['pos-register-sessions'] })
       onOpened?.(session)
     },
-    onError: (err) => setErrorMessage(err instanceof Error ? err.message : 'Unable to open register.'),
+    onError: (err) => setErrorMessage(err instanceof Error ? err.message : t('registerOps.openRegister.openFailed')),
   })
 
   return (
@@ -55,7 +57,7 @@ export function OpenRegisterForm({
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <Vault className="h-4 w-4 text-amber-400" />
-          Open Cash Register Drawer
+          {t('registerOps.openRegister.title')}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -66,7 +68,7 @@ export function OpenRegisterForm({
         )}
 
         <div className="space-y-1.5">
-          <Label htmlFor="open-reg-select">Available Cash Register</Label>
+          <Label htmlFor="open-reg-select">{t('registerOps.openRegister.availableLabel')}</Label>
           <select
             id="open-reg-select"
             value={effectiveRegisterId}
@@ -74,7 +76,7 @@ export function OpenRegisterForm({
             className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
           >
             {availableRegisters.length === 0 ? (
-              <option value="">No closed ACTIVE registers available</option>
+              <option value="">{t('registerOps.openRegister.noneAvailable')}</option>
             ) : (
               availableRegisters.map((reg) => (
                 <option key={reg.id} value={reg.id}>
@@ -88,7 +90,7 @@ export function OpenRegisterForm({
         <div className="space-y-1.5">
           <Label htmlFor="opening-float-input" className="flex items-center gap-1.5">
             <DollarSign className="h-3.5 w-3.5 text-muted-foreground" />
-            Mandatory Opening Float
+            {t('registerOps.openRegister.openingFloatLabel')}
           </Label>
           <Input
             id="opening-float-input"
@@ -102,12 +104,12 @@ export function OpenRegisterForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="open-reg-notes">Opening Notes</Label>
+          <Label htmlFor="open-reg-notes">{t('registerOps.openRegister.notesLabel')}</Label>
           <Textarea
             id="open-reg-notes"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Drawer verified with opening bank..."
+            placeholder={t('registerOps.openRegister.notesPlaceholder')}
             rows={2}
           />
         </div>
@@ -118,7 +120,9 @@ export function OpenRegisterForm({
           disabled={!effectiveRegisterId || openMutation.isPending}
           onClick={() => openMutation.mutate()}
         >
-          {openMutation.isPending ? 'Opening Drawer...' : 'Open Cash Register'}
+          {openMutation.isPending
+            ? t('registerOps.openRegister.openingButton')
+            : t('registerOps.openRegister.openButton')}
         </Button>
       </CardContent>
     </Card>

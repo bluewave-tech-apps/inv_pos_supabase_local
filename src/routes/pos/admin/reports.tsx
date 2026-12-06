@@ -1,7 +1,9 @@
 import React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowLeft, BarChart3 } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { PosRouteErrorFallback } from '@/modules/pos/components/PosErrorBoundary'
@@ -10,8 +12,8 @@ import { PosReportsPanel } from '@/modules/pos/components/admin/PosReportsPanel'
 export const Route = createFileRoute('/pos/admin/reports')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'POS Financial & Cash Variance Reports',
-      description: 'Branch-scoped POS terminal Z-reports, payment tender summaries, and cash discrepancy audits.',
+      title: i18n.t('pos:adminSeo.reportsTitle'),
+      description: i18n.t('pos:adminSeo.reportsDescription'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -21,6 +23,8 @@ export const Route = createFileRoute('/pos/admin/reports')({
 })
 
 function PosAdminReportsPage() {
+  const { t } = useTranslation('pos')
+
   return (
     <ScreenGuard screenKey="pos.admin.reports">
       <div className="mx-auto max-w-7xl space-y-6 p-6 print:max-w-none print:p-0 print:space-y-0">
@@ -28,26 +32,28 @@ function PosAdminReportsPage() {
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="sm" asChild>
               <Link to="/pos/admin">
-                <ArrowLeft className="mr-1.5 h-4 w-4" />
-                POS Dashboard
+                <ArrowLeft className="me-1.5 h-4 w-4 rtl:rotate-180" />
+                {t('adminRoutes.common.posDashboard')}
               </Link>
             </Button>
             <div>
               <h1 className="flex items-center gap-2 text-2xl font-bold">
                 <BarChart3 className="h-5 w-5 text-primary" />
-                POS Operational & Cash Variance Reports
+                {t('adminRoutes.reports.title')}
               </h1>
               <p className="text-sm text-muted-foreground">
-                Audit terminal daily totals, payment tenders, returns, and register cash over/short variance.
+                {t('adminRoutes.reports.subtitle')}
               </p>
             </div>
           </div>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" asChild>
-              <Link to="/pos/admin/employee-performance">Employee Performance</Link>
+              <Link to="/pos/admin/employee-performance">
+                {t('adminRoutes.reports.employeePerformance')}
+              </Link>
             </Button>
             <Button variant="outline" size="sm" asChild>
-              <Link to="/pos/admin/audit-logs">Audit Logs</Link>
+              <Link to="/pos/admin/audit-logs">{t('adminRoutes.reports.auditLogs')}</Link>
             </Button>
           </div>
         </div>

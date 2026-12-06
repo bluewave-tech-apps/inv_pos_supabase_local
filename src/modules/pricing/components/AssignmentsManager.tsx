@@ -64,6 +64,7 @@ import {
 import { Label } from '@/components/ui/label'
 import { AssignmentConflictDialog } from './AssignmentConflictDialog'
 import { PermissionGate } from '@/modules/rbac/components/PermissionGate'
+import { formatLocaleDate } from '@/lib/i18n/format'
 import { listAssignmentTargetsServerFn } from '../api/assignments.api'
 import type {
   PriceListAssignmentDTO,
@@ -95,67 +96,15 @@ interface AssignmentsManagerProps {
   }) => Promise<CheckAssignmentConflictResult>
 }
 
-const SCOPE_OPTIONS: ComboboxOption[] = [
-  {
-    value: 'CUSTOMER',
-    label: 'Customer',
-    subLabel: 'Specific B2B or VIP customer account',
-    badge: 'Rank 700',
-    keywords: ['customer', '700'],
-  },
-  {
-    value: 'CUSTOMER_GROUP',
-    label: 'Customer Group',
-    subLabel: 'Tiered pricing segment or wholesale group',
-    badge: 'Rank 600',
-    keywords: ['group', 'segment', '600'],
-  },
-  {
-    value: 'POS_TERMINAL',
-    label: 'POS Terminal',
-    subLabel: 'Specific cash register or counter device',
-    badge: 'Rank 500',
-    keywords: ['pos', 'terminal', '500'],
-  },
-  {
-    value: 'STORE',
-    label: 'Store',
-    subLabel: 'Retail storefront or outlet',
-    badge: 'Rank 400',
-    keywords: ['store', 'outlet', '400'],
-  },
-  {
-    value: 'BRANCH',
-    label: 'Branch',
-    subLabel: 'Regional operating branch',
-    badge: 'Rank 300',
-    keywords: ['branch', '300'],
-  },
-  {
-    value: 'SALES_CHANNEL',
-    label: 'Sales Channel',
-    subLabel: 'Omnichannel / ecommerce / marketplace channel',
-    badge: 'Rank 200',
-    keywords: ['channel', 'sales', '200'],
-  },
-  {
-    value: 'COMPANY',
-    label: 'Company Universal',
-    subLabel: 'Enterprise-wide fallback price list',
-    badge: 'Rank 100',
-    keywords: ['company', 'universal', 'default', '100'],
-  },
+const SCOPE_OPTION_CONFIGS: Array<{ value: ScopeType; keywords: string[] }> = [
+  { value: 'CUSTOMER', keywords: ['customer', '700'] },
+  { value: 'CUSTOMER_GROUP', keywords: ['group', 'segment', '600'] },
+  { value: 'POS_TERMINAL', keywords: ['pos', 'terminal', '500'] },
+  { value: 'STORE', keywords: ['store', 'outlet', '400'] },
+  { value: 'BRANCH', keywords: ['branch', '300'] },
+  { value: 'SALES_CHANNEL', keywords: ['channel', 'sales', '200'] },
+  { value: 'COMPANY', keywords: ['company', 'universal', 'default', '100'] },
 ]
-
-const SCOPE_TARGET_LABELS: Record<ScopeType, string> = {
-  CUSTOMER: 'Customer',
-  CUSTOMER_GROUP: 'Customer Group',
-  POS_TERMINAL: 'POS Terminal',
-  STORE: 'Store',
-  BRANCH: 'Branch',
-  SALES_CHANNEL: 'Sales Channel',
-  COMPANY: 'Company',
-}
 
 function getDefaultLocalDateTime(): string {
   const now = new Date()
@@ -172,7 +121,7 @@ export function AssignmentsManager({
   onDeactivateAssignment,
   onCheckConflict,
 }: AssignmentsManagerProps) {
-  const { t } = useTranslation('pricing')
+  const { t, i18n } = useTranslation('pricing')
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [conflictData, setConflictData] = useState<CheckAssignmentConflictResult | null>(null)
   const [deactivateTarget, setDeactivateTarget] = useState<PriceListAssignmentDTO | null>(null)
@@ -209,16 +158,30 @@ export function AssignmentsManager({
     }
   }, [isCreateOpen, activePriceLists, priceListId])
 
+  const scopeOptions: ComboboxOption[] = useMemo(
+    () =>
+      SCOPE_OPTION_CONFIGS.map((cfg) => ({
+        value: cfg.value,
+        label: t(`assignmentsUi.scopeOptions.${cfg.value}.label`),
+        subLabel: t(`assignmentsUi.scopeOptions.${cfg.value}.subLabel`),
+        badge: t(`assignmentsUi.scopeOptions.${cfg.value}.badge`),
+        keywords: cfg.keywords,
+      })),
+    [t],
+  )
+
+  const currentScopeLabel = t(`scopes.${scopeType}`)
+
   const priceListOptions: ComboboxOption[] = useMemo(
     () =>
       activePriceLists.map((pl) => ({
         value: pl.id,
         label: pl.name,
-        subLabel: `${pl.type} • ${pl.status}`,
+        subLabel: `${t(`types.${pl.type}`, pl.type)} • ${t(`status.${pl.status}`, pl.status)}`,
         badge: pl.code,
         keywords: [pl.code, pl.name, pl.type],
       })),
-    [activePriceLists],
+    [activePriceLists, t],
   )
 
   const { data: targetOptions = [], isLoading: isLoadingTargets } = useQuery({
@@ -265,22 +228,22 @@ export function AssignmentsManager({
     setFormError(null)
 
     if (!priceListId) {
-      setFormError('Please select a price list.')
+      setFormError(t('assignmentsUi.errSelectList'))
       return
     }
     if (scopeType !== 'COMPANY' && !targetId.trim()) {
-      setFormError(`Please select a target ${SCOPE_TARGET_LABELS[scopeType].toLowerCase()}.`)
+      setFormError(t('assignmentsUi.errSelectTarget', { scope: currentScopeLabel }))
       return
     }
     if (!validFrom) {
-      setFormError('Please specify a valid start date/time.')
+      setFormError(t('assignmentsUi.errValidFrom'))
       return
     }
 
     const fromDate = new Date(validFrom)
     const toDate = validTo.trim() ? new Date(validTo) : null
     if (toDate && toDate.getTime() < fromDate.getTime()) {
-      setFormError('Valid To must be later than or equal to Valid From.')
+      setFormError(t('assignmentsUi.errValidRange'))
       return
     }
 
@@ -313,10 +276,10 @@ export function AssignmentsManager({
         validTo: toIso,
       })
 
-      toast.success('Scope assignment created successfully.')
+      toast.success(t('assignmentsUi.toastCreated'))
       setIsCreateOpen(false)
     } catch (err: any) {
-      setFormError(err.message || 'Failed to create assignment')
+      setFormError(err.message || t('assignmentsUi.errCreate'))
     } finally {
       setIsSubmitting(false)
     }
@@ -327,10 +290,10 @@ export function AssignmentsManager({
     setIsDeactivating(true)
     try {
       await onDeactivateAssignment(deactivateTarget.id)
-      toast.success('Scope assignment deactivated.')
+      toast.success(t('assignmentsUi.toastDeactivated'))
       setDeactivateTarget(null)
     } catch (err: any) {
-      toast.error(err?.message || 'Failed to deactivate assignment.')
+      toast.error(err?.message || t('assignmentsUi.errDeactivate'))
     } finally {
       setIsDeactivating(false)
     }
@@ -343,18 +306,15 @@ export function AssignmentsManager({
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight flex items-center gap-2">
             <GitBranch className="h-6 w-6 text-primary shrink-0" />
-            {t('assignments.title', 'Scope Assignments & Specificity Hierarchy')}
+            {t('assignments.title')}
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
-            {t(
-              'subtitle',
-              'Assign price lists to commercial scopes. The engine strictly resolves highest Specificity Rank (Customer 700 → Company 100).',
-            )}
+            {t('subtitle')}
           </p>
         </div>
         <PermissionGate permission="products.price_list.assign">
           <Button onClick={() => setIsCreateOpen(true)} className="gap-2 h-9 w-full sm:w-auto">
-            <Plus className="h-4 w-4" /> {t('assignments.assignToList', 'New Scope Assignment')}
+            <Plus className="h-4 w-4" /> {t('assignments.assignToList')}
           </Button>
         </PermissionGate>
       </div>
@@ -364,24 +324,24 @@ export function AssignmentsManager({
         <CardHeader className="py-3 px-4">
           <CardTitle className="text-xs font-semibold flex items-center gap-2 text-primary">
             <ShieldCheck className="h-4 w-4" />
-            Resolution Priority Hierarchy (Specific to General)
+            {t('assignmentsUi.hierarchyTitle')}
           </CardTitle>
         </CardHeader>
         <CardContent className="py-2 px-4 pb-3">
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <Badge className="bg-blue-600 text-white gap-1">1. Customer (700)</Badge>
-            <span className="text-muted-foreground">→</span>
-            <Badge className="bg-indigo-600 text-white gap-1">2. Customer Group (600)</Badge>
-            <span className="text-muted-foreground">→</span>
-            <Badge className="bg-purple-600 text-white gap-1">3. POS Terminal (500)</Badge>
-            <span className="text-muted-foreground">→</span>
-            <Badge className="bg-emerald-600 text-white gap-1">4. Store (400)</Badge>
-            <span className="text-muted-foreground">→</span>
-            <Badge className="bg-amber-600 text-white gap-1">5. Branch (300)</Badge>
-            <span className="text-muted-foreground">→</span>
-            <Badge className="bg-cyan-600 text-white gap-1">6. Channel (200)</Badge>
-            <span className="text-muted-foreground">→</span>
-            <Badge variant="outline" className="gap-1">7. Company Default (100)</Badge>
+            <Badge className="bg-blue-600 text-white gap-1">{t('assignmentsUi.tierBadges.customer')}</Badge>
+            <span className="text-muted-foreground rtl:rotate-180">→</span>
+            <Badge className="bg-indigo-600 text-white gap-1">{t('assignmentsUi.tierBadges.customerGroup')}</Badge>
+            <span className="text-muted-foreground rtl:rotate-180">→</span>
+            <Badge className="bg-purple-600 text-white gap-1">{t('assignmentsUi.tierBadges.posTerminal')}</Badge>
+            <span className="text-muted-foreground rtl:rotate-180">→</span>
+            <Badge className="bg-emerald-600 text-white gap-1">{t('assignmentsUi.tierBadges.store')}</Badge>
+            <span className="text-muted-foreground rtl:rotate-180">→</span>
+            <Badge className="bg-amber-600 text-white gap-1">{t('assignmentsUi.tierBadges.branch')}</Badge>
+            <span className="text-muted-foreground rtl:rotate-180">→</span>
+            <Badge className="bg-cyan-600 text-white gap-1">{t('assignmentsUi.tierBadges.channel')}</Badge>
+            <span className="text-muted-foreground rtl:rotate-180">→</span>
+            <Badge variant="outline" className="gap-1">{t('assignmentsUi.tierBadges.company')}</Badge>
           </div>
         </CardContent>
       </Card>
@@ -392,27 +352,27 @@ export function AssignmentsManager({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Scope Type</TableHead>
-                <TableHead>Target Entity</TableHead>
-                <TableHead>Rank</TableHead>
-                <TableHead>Priority</TableHead>
-                <TableHead>Assigned Price List</TableHead>
-                <TableHead>Validity Window</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Action</TableHead>
+                <TableHead>{t('assignmentsUi.colScopeType')}</TableHead>
+                <TableHead>{t('assignmentsUi.colTargetEntity')}</TableHead>
+                <TableHead>{t('assignmentsUi.colRank')}</TableHead>
+                <TableHead>{t('assignmentsUi.colPriority')}</TableHead>
+                <TableHead>{t('assignmentsUi.colAssignedPriceList')}</TableHead>
+                <TableHead>{t('assignmentsUi.colValidityWindow')}</TableHead>
+                <TableHead>{t('assignmentsUi.colStatus')}</TableHead>
+                <TableHead className="text-end">{t('assignmentsUi.colAction')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 <TableRow>
                   <TableCell colSpan={8} className="h-32 text-center text-xs text-muted-foreground">
-                    Loading assignments...
+                    {t('assignmentsUi.loading')}
                   </TableCell>
                 </TableRow>
               ) : assignments.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={8} className="h-32 text-center text-xs text-muted-foreground">
-                    No active scope assignments configured.
+                    {t('assignmentsUi.empty')}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -421,19 +381,19 @@ export function AssignmentsManager({
                     <TableCell>
                       <div className="flex items-center gap-1.5 font-semibold text-xs">
                         {getScopeIcon(a.scopeType)}
-                        {a.scopeType}
+                        {t(`scopes.${a.scopeType}`, a.scopeType)}
                       </div>
                     </TableCell>
                     <TableCell className="font-mono text-xs">
                       {a.targetId ? (
                         a.targetId
                       ) : (
-                        <span className="text-muted-foreground italic">Entire Enterprise</span>
+                        <span className="text-muted-foreground italic">{t('assignmentsUi.entireEnterprise')}</span>
                       )}
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className="font-mono text-[10px]">
-                        Rank {a.specificityRank}
+                        {t('assignmentsUi.rankBadge', { rank: a.specificityRank })}
                       </Badge>
                     </TableCell>
                     <TableCell className="font-mono font-bold text-xs text-primary">
@@ -441,13 +401,15 @@ export function AssignmentsManager({
                     </TableCell>
                     <TableCell>
                       <div className="font-semibold text-xs text-foreground flex items-center gap-1.5 flex-wrap">
-                        <span>{a.priceListName || a.priceListCode || `List #${a.priceListId}`}</span>
+                        <span>{a.priceListName || a.priceListCode || t('assignmentsUi.listFallback', { id: a.priceListId })}</span>
                         {a.priceListStatus && a.priceListStatus !== 'ACTIVE' && (
                           <Badge
                             variant="outline"
                             className="text-[10px] border-rose-400/60 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300"
                           >
-                            Master {a.priceListStatus}
+                            {t('assignmentsUi.masterStatusBadge', {
+                              status: t(`status.${a.priceListStatus}`, a.priceListStatus),
+                            })}
                           </Badge>
                         )}
                       </div>
@@ -458,23 +420,23 @@ export function AssignmentsManager({
                     <TableCell className="text-[11px] text-muted-foreground whitespace-nowrap">
                       <div className="flex items-center gap-1">
                         <Calendar className="h-3 w-3" />
-                        {new Date(a.validFrom).toLocaleDateString()}
-                        {' → '}
-                        {a.validTo ? new Date(a.validTo).toLocaleDateString() : 'Forever'}
+                        {formatLocaleDate(a.validFrom, i18n.language)}
+                        <span className="inline-block rtl:rotate-180">→</span>
+                        {a.validTo ? formatLocaleDate(a.validTo, i18n.language) : t('assignmentsUi.forever')}
                       </div>
                     </TableCell>
                     <TableCell>
                       {a.isActive ? (
                         <Badge variant="success" className="text-[10px]">
-                          Active
+                          {t('common.active')}
                         </Badge>
                       ) : (
                         <Badge variant="secondary" className="text-[10px]">
-                          Inactive
+                          {t('common.inactive')}
                         </Badge>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       {a.isActive && (
                         <PermissionGate permission="products.price_list.assign">
                           <Button
@@ -482,7 +444,7 @@ export function AssignmentsManager({
                             size="icon"
                             className="h-7 w-7 text-destructive hover:bg-destructive/10"
                             onClick={() => setDeactivateTarget(a)}
-                            title="Deactivate assignment"
+                            title={t('assignmentsUi.deactivateTooltip')}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
@@ -501,14 +463,14 @@ export function AssignmentsManager({
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
         <DialogContent className="sm:max-w-[560px] max-h-[92vh] flex flex-col p-0 gap-0 overflow-hidden">
           <DialogHeader className="px-4 sm:px-6 pt-5 pb-4 border-b border-border shrink-0">
-            <div className="flex items-center gap-2.5 pr-6">
+            <div className="flex items-center gap-2.5 pe-6">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 text-primary shrink-0">
                 <GitBranch className="w-4 h-4" />
               </div>
               <div>
-                <DialogTitle>New Scope Assignment</DialogTitle>
+                <DialogTitle>{t('assignmentsUi.dialogTitle')}</DialogTitle>
                 <DialogDescription className="mt-0.5">
-                  Direct a Price List to a customer, branch, store, terminal, channel, or company-wide scope.
+                  {t('assignmentsUi.dialogDesc')}
                 </DialogDescription>
               </div>
             </div>
@@ -525,7 +487,7 @@ export function AssignmentsManager({
 
               <div className="space-y-1.5">
                 <Label htmlFor="assign-price-list" className="text-xs font-medium">
-                  Price List <span className="text-destructive">*</span>
+                  {t('assignmentsUi.priceListRequired')} <span className="text-destructive">*</span>
                 </Label>
                 <Combobox
                   id="assign-price-list"
@@ -535,9 +497,9 @@ export function AssignmentsManager({
                     setPriceListId(val)
                     setFormError(null)
                   }}
-                  placeholder="Select price list..."
-                  searchPlaceholder="Search price list name or code..."
-                  emptyText="No price lists found."
+                  placeholder={t('assignmentsUi.selectPriceListPlaceholder')}
+                  searchPlaceholder={t('assignmentsUi.searchPriceListPlaceholder')}
+                  emptyText={t('assignmentsUi.noPriceListsFound')}
                   triggerClassName="h-9 text-xs"
                 />
               </div>
@@ -545,22 +507,22 @@ export function AssignmentsManager({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="space-y-1.5">
                   <Label htmlFor="assign-scope-type" className="text-xs font-medium">
-                    Scope Level <span className="text-destructive">*</span>
+                    {t('assignmentsUi.scopeLevelRequired')} <span className="text-destructive">*</span>
                   </Label>
                   <Combobox
                     id="assign-scope-type"
-                    options={SCOPE_OPTIONS}
+                    options={scopeOptions}
                     value={scopeType}
                     onChange={handleScopeChange}
-                    placeholder="Select scope level..."
-                    searchPlaceholder="Search scope level..."
+                    placeholder={t('assignmentsUi.selectScopePlaceholder')}
+                    searchPlaceholder={t('assignmentsUi.searchScopePlaceholder')}
                     triggerClassName="h-9 text-xs"
                   />
                 </div>
 
                 <div className="space-y-1.5">
                   <Label htmlFor="assign-priority" className="text-xs font-medium">
-                    Priority Tie-Breaker <span className="text-destructive">*</span>
+                    {t('assignmentsUi.priorityTieBreakerRequired')} <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="assign-priority"
@@ -572,7 +534,7 @@ export function AssignmentsManager({
                     required
                   />
                   <p className="text-[11px] text-muted-foreground">
-                    Higher integer wins ties within the same scope.
+                    {t('assignmentsUi.priorityTieBreakerHint')}
                   </p>
                 </div>
               </div>
@@ -581,14 +543,14 @@ export function AssignmentsManager({
                 <Alert>
                   <Info className="h-4 w-4" />
                   <AlertDescription>
-                    <strong>Company Universal (Rank 100)</strong> applies across the entire
-                    enterprise whenever no more specific scope assignment matches.
+                    <strong>{t('assignmentsUi.companyNoticeBold')}</strong>{' '}
+                    {t('assignmentsUi.companyNoticeBody')}
                   </AlertDescription>
                 </Alert>
               ) : (
                 <div className="space-y-1.5">
                   <Label htmlFor="assign-target-entity" className="text-xs font-medium">
-                    Target {SCOPE_TARGET_LABELS[scopeType]}{' '}
+                    {t('assignmentsUi.targetEntityLabel', { scope: currentScopeLabel })}{' '}
                     <span className="text-destructive">*</span>
                   </Label>
                   <Combobox
@@ -602,11 +564,11 @@ export function AssignmentsManager({
                     disabled={isLoadingTargets}
                     placeholder={
                       isLoadingTargets
-                        ? `Loading ${SCOPE_TARGET_LABELS[scopeType].toLowerCase()}s...`
-                        : `Search and select ${SCOPE_TARGET_LABELS[scopeType].toLowerCase()}...`
+                        ? t('assignmentsUi.loadingTargets', { scope: currentScopeLabel })
+                        : t('assignmentsUi.searchSelectTarget', { scope: currentScopeLabel })
                     }
-                    searchPlaceholder={`Search ${SCOPE_TARGET_LABELS[scopeType].toLowerCase()} by name or code...`}
-                    emptyText={`No active ${SCOPE_TARGET_LABELS[scopeType].toLowerCase()} records found.`}
+                    searchPlaceholder={t('assignmentsUi.searchTargetByName', { scope: currentScopeLabel })}
+                    emptyText={t('assignmentsUi.noTargetsFound', { scope: currentScopeLabel })}
                     triggerClassName="h-9 text-xs"
                   />
                 </div>
@@ -615,7 +577,7 @@ export function AssignmentsManager({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 rounded-lg border border-border bg-muted/20 p-3.5">
                 <div className="space-y-1.5">
                   <Label htmlFor="validFrom" className="text-xs font-medium">
-                    Valid From <span className="text-destructive">*</span>
+                    {t('assignmentsUi.validFromRequired')} <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="validFrom"
@@ -628,7 +590,7 @@ export function AssignmentsManager({
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="validTo" className="text-xs font-medium">
-                    Valid To (Optional)
+                    {t('assignmentsUi.validToOptional')}
                   </Label>
                   <Input
                     id="validTo"
@@ -638,7 +600,7 @@ export function AssignmentsManager({
                     className="h-9 text-xs"
                   />
                   <p className="text-[11px] text-muted-foreground">
-                    Leave empty for perpetual validity.
+                    {t('assignmentsUi.validToHint')}
                   </p>
                 </div>
               </div>
@@ -651,11 +613,11 @@ export function AssignmentsManager({
                 onClick={() => setIsCreateOpen(false)}
                 disabled={isSubmitting}
               >
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
-                {isSubmitting ? 'Validating...' : 'Assign Price List'}
+                {isSubmitting && <Loader2 className="w-3.5 h-3.5 me-1.5 animate-spin" />}
+                {isSubmitting ? t('assignmentsUi.validating') : t('assignmentsUi.assignBtn')}
               </Button>
             </DialogFooter>
           </form>
@@ -671,20 +633,22 @@ export function AssignmentsManager({
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2 text-destructive">
               <AlertTriangle className="w-4 h-4" />
-              Deactivate Scope Assignment?
+              {t('assignmentsUi.deactivateDialogTitle')}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              This will deactivate the{' '}
-              <strong className="text-foreground">{deactivateTarget?.scopeType}</strong>{' '}
-              assignment for{' '}
+              {t('assignmentsUi.deactivateDialogPrefix')}{' '}
+              <strong className="text-foreground">
+                {deactivateTarget ? t(`scopes.${deactivateTarget.scopeType}`, deactivateTarget.scopeType) : ''}
+              </strong>{' '}
+              {t('assignmentsUi.deactivateDialogMiddle')}{' '}
               <span className="font-mono font-semibold text-foreground">
                 {deactivateTarget?.priceListName || deactivateTarget?.priceListCode}
               </span>
-              . Active transactions will immediately fall back to lower-specificity price lists.
+              {t('assignmentsUi.deactivateDialogSuffix')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeactivating}>Keep Active</AlertDialogCancel>
+            <AlertDialogCancel disabled={isDeactivating}>{t('assignmentsUi.keepActiveBtn')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => {
                 e.preventDefault()
@@ -693,8 +657,8 @@ export function AssignmentsManager({
               disabled={isDeactivating}
               className="bg-rose-600 text-white hover:bg-rose-500"
             >
-              {isDeactivating && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
-              Deactivate
+              {isDeactivating && <Loader2 className="w-3.5 h-3.5 me-1.5 animate-spin" />}
+              {t('assignmentsUi.deactivateBtn')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -713,15 +677,15 @@ export function AssignmentsManager({
         <CardHeader className="pb-2">
           <CardTitle className="text-sm flex items-center gap-2">
             <Info className="h-4 w-4 text-primary" />
-            Unified Pricing Precedence &amp; Customer-Specific Rules
+            {t('assignmentsUi.calloutTitle')}
           </CardTitle>
         </CardHeader>
         <CardContent className="text-xs text-muted-foreground space-y-1">
           <p>
-            Customer &amp; Customer-Group negotiated rules (manageable in Customer Details → Pricing or Customer Group Details) are evaluated before Price List Assignments inside the centralized Pricing Engine.
+            {t('assignmentsUi.calloutP1')}
           </p>
           <p>
-            If a higher-specificity Price List does not price an item, resolution automatically cascades down eligible Channel, Branch, Store, and Company Default Price Lists.
+            {t('assignmentsUi.calloutP2')}
           </p>
         </CardContent>
       </Card>

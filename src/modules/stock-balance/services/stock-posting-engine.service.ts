@@ -9,6 +9,7 @@ import { Prisma } from '@/generated/prisma/client';
 import {
   PostInventoryTransactionRequestSchema,
   ReverseTransactionRequestSchema,
+  TransferReturnToSourceRequestSchema,
 } from '../schemas/stock-posting.schema';
 import type {
   IStockPostingEngine,
@@ -17,6 +18,7 @@ import type {
   ReverseTransactionRequest,
   TransferDispatchRequest,
   TransferReceiptRequest,
+  TransferReturnToSourceRequest,
   RelocateStockRequest,
   PostTransactionLineInput,
   StockStatus,
@@ -418,6 +420,9 @@ export class StockPostingEngine implements IStockPostingEngine {
           : { companyId: companyIdBigInt, transactionNumber: rawDispatchRef },
         include: {
           lines: true,
+          transferDispatches: {
+            select: { id: true, dispatchNumber: true },
+          },
         },
       });
 
@@ -434,6 +439,15 @@ export class StockPostingEngine implements IStockPostingEngine {
       if (dispatchTx.status !== 'POSTED') {
         throw new Error(
           `Dispatch ${dispatchTx.transactionNumber} is in ${dispatchTx.status} status and cannot be received.`
+        );
+      }
+
+      if (
+        dispatchTx.referenceType === 'INVENTORY_TRANSFER_DISPATCH' ||
+        dispatchTx.transferDispatches.length > 0
+      ) {
+        throw new Error(
+          `FORMAL_TRANSFER_RECEIPT_REQUIRED: Dispatch ${dispatchTx.transactionNumber} belongs to a formal Inventory Transfer. Receive it through /inventory/transfers.`
         );
       }
 
@@ -463,13 +477,13 @@ export class StockPostingEngine implements IStockPostingEngine {
         }
       }
 
-      // Sum previously cleared IN_TRANSIT quantities from active POSTED receipts (ignoring REVERSED/CANCELLED)
+      // Sum previously cleared IN_TRANSIT quantities from active POSTED receipts or recalls (ignoring REVERSED/CANCELLED)
       const priorReceipts = await tx.inventoryTransaction.findMany({
         where: {
           companyId: companyIdBigInt,
           transactionType: 'TRANSFER_RECEIPT',
           status: 'POSTED',
-          referenceType: 'TRANSFER_DISPATCH',
+          referenceType: { in: ['TRANSFER_DISPATCH', 'TRANSFER_DISPATCH_RECALL'] },
           referenceId: dispatchTx.transactionNumber,
         },
         include: {
@@ -638,6 +652,294 @@ export class StockPostingEngine implements IStockPostingEngine {
               receiptTransactionNumber: result.transactionNumber,
               destinationWarehouseId: request.destinationWarehouseId,
               shortages: shortageAuditItems,
+            },
+          },
+        });
+      }
+
+      return result;
+    });
+  }
+
+  /**
+   * Recall 100% of remaining IN_TRANSIT stock from a standalone (007) TRANSFER_DISPATCH back to origin AVAILABLE bins.
+   * Preserves FR-029 immutability on original dispatch while creating an auditable TRANSFER_RECEIPT (TRANSFER_DISPATCH_RECALL).
+   */
+  async postTransferReturnToSource(
+    request: TransferReturnToSourceRequest,
+    actorEmployeeId?: string
+  ): Promise<PostInventoryTransactionResult> {
+    const validated = TransferReturnToSourceRequestSchema.parse(request);
+    const companyIdBigInt = BigInt(validated.companyId);
+    const rawDispatchRef = validated.dispatchTransactionId.trim();
+    const isNumericId = /^\d+$/.test(rawDispatchRef);
+
+    return await prisma.$transaction(async (tx) => {
+      // Idempotency check before remaining-in-transit calculation so retries succeed cleanly
+      const existingByKey = await tx.inventoryTransaction.findUnique({
+        where: { idempotencyKey: validated.idempotencyKey },
+        include: {
+          lines: true,
+          ledgerEntries: true,
+        },
+      });
+
+      if (existingByKey) {
+        if (existingByKey.status === 'POSTED') {
+          return {
+            success: true,
+            transactionId: existingByKey.id.toString(),
+            transactionNumber: existingByKey.transactionNumber,
+            status: existingByKey.status as any,
+            postedAt: existingByKey.postedAt
+              ? existingByKey.postedAt.toISOString()
+              : existingByKey.createdAt.toISOString(),
+            idempotentReplay: true,
+            affectedBalancesCount: existingByKey.lines.length,
+            ledgerEntriesCount: existingByKey.ledgerEntries.length,
+            ledgerEntryIds: existingByKey.ledgerEntries.map((e) => e.id.toString()),
+          };
+        }
+        throw new Error(
+          `Transaction with idempotency key ${validated.idempotencyKey} already exists in ${existingByKey.status} state.`
+        );
+      }
+
+      const dispatchTx = await tx.inventoryTransaction.findFirst({
+        where: isNumericId
+          ? { companyId: companyIdBigInt, id: BigInt(rawDispatchRef) }
+          : { companyId: companyIdBigInt, transactionNumber: rawDispatchRef },
+        include: {
+          lines: true,
+          transferDispatches: {
+            select: { id: true, transferId: true, dispatchNumber: true },
+          },
+        },
+      });
+
+      if (!dispatchTx) {
+        throw new Error(`Dispatch transaction "${rawDispatchRef}" was not found.`);
+      }
+
+      if (dispatchTx.transactionType !== 'TRANSFER_DISPATCH') {
+        throw new Error(
+          `Transaction ${dispatchTx.transactionNumber} is type ${dispatchTx.transactionType}, expected TRANSFER_DISPATCH.`
+        );
+      }
+
+      if (dispatchTx.status !== 'POSTED') {
+        throw new Error(
+          `Dispatch ${dispatchTx.transactionNumber} is in ${dispatchTx.status} status and cannot be recalled.`
+        );
+      }
+
+      if (!dispatchTx.destinationWarehouseId) {
+        throw new Error(
+          `Dispatch ${dispatchTx.transactionNumber} has no destination warehouse configured.`
+        );
+      }
+
+      // FR-029: Formal 011 Inventory Transfers must use the formal Transfer Exception Reconciliation workflow
+      if (
+        dispatchTx.referenceType === 'INVENTORY_TRANSFER_DISPATCH' ||
+        dispatchTx.transferDispatches.length > 0
+      ) {
+        throw new Error(
+          `FORMAL_TRANSFER_RECALL_FORBIDDEN: Posted formal transfer dispatch (${dispatchTx.transactionNumber}) is managed by the Inventory Transfers workflow. Use formal receiving or transfer exception reconciliation (/inventory/transfers).`
+        );
+      }
+
+      // Lock dispatch header row to serialize concurrent receipts / recalls
+      await tx.$queryRaw`
+        SELECT id FROM public.inventory_transactions
+        WHERE id = ${dispatchTx.id}
+        FOR UPDATE
+      `;
+
+      // Sum dispatched IN_TRANSIT quantities per (inventoryItemId, batchId)
+      const dispatchedByKey = new Map<
+        string,
+        { inventoryItemId: string; batchId: string | null; qty: Decimal }
+      >();
+      for (const dl of dispatchTx.lines) {
+        if (dl.stockStatus === 'IN_TRANSIT' && dl.direction === 'IN') {
+          const key = `${dl.inventoryItemId.toString()}::${dl.batchId?.toString() ?? 'NONE'}`;
+          const prev = dispatchedByKey.get(key);
+          const lineQty = new Decimal(dl.quantity.toString());
+          if (prev) {
+            prev.qty = prev.qty.plus(lineQty);
+          } else {
+            dispatchedByKey.set(key, {
+              inventoryItemId: dl.inventoryItemId.toString(),
+              batchId: dl.batchId?.toString() ?? null,
+              qty: lineQty,
+            });
+          }
+        }
+      }
+
+      // Sum previously cleared IN_TRANSIT quantities (prior receipts + any prior recall)
+      const priorReceipts = await tx.inventoryTransaction.findMany({
+        where: {
+          companyId: companyIdBigInt,
+          transactionType: 'TRANSFER_RECEIPT',
+          status: 'POSTED',
+          referenceType: { in: ['TRANSFER_DISPATCH', 'TRANSFER_DISPATCH_RECALL'] },
+          referenceId: dispatchTx.transactionNumber,
+        },
+        include: {
+          lines: true,
+        },
+      });
+
+      const clearedByKey = new Map<string, Decimal>();
+      for (const rcv of priorReceipts) {
+        for (const rl of rcv.lines) {
+          if (rl.stockStatus === 'IN_TRANSIT' && rl.direction === 'OUT') {
+            const key = `${rl.inventoryItemId.toString()}::${rl.batchId?.toString() ?? 'NONE'}`;
+            const prev = clearedByKey.get(key) ?? new Decimal(0);
+            clearedByKey.set(key, prev.plus(new Decimal(rl.quantity.toString())));
+          }
+        }
+      }
+
+      // Collect origin AVAILABLE OUT lines per (inventoryItemId, batchId) to restore original source bins
+      const originLinesByKey = new Map<
+        string,
+        Array<{ locationId: string | null; qty: Decimal; unitCost: string | null }>
+      >();
+      for (const dl of dispatchTx.lines) {
+        if (
+          dl.warehouseId === dispatchTx.warehouseId &&
+          dl.stockStatus === 'AVAILABLE' &&
+          dl.direction === 'OUT'
+        ) {
+          const key = `${dl.inventoryItemId.toString()}::${dl.batchId?.toString() ?? 'NONE'}`;
+          const arr = originLinesByKey.get(key) ?? [];
+          arr.push({
+            locationId: dl.locationId ? dl.locationId.toString() : null,
+            qty: new Decimal(dl.quantity.toString()),
+            unitCost: dl.unitCost ? dl.unitCost.toString() : null,
+          });
+          originLinesByKey.set(key, arr);
+        }
+      }
+
+      const lines: PostTransactionLineInput[] = [];
+      const recalledLines: Array<{
+        inventoryItemId: string;
+        batchId: string | null;
+        originLocationId: string | null;
+        quantity: string;
+      }> = [];
+
+      for (const [key, disp] of dispatchedByKey.entries()) {
+        const previouslyCleared = clearedByKey.get(key) ?? new Decimal(0);
+        const remainingInTransit = Decimal.max(0, disp.qty.minus(previouslyCleared));
+        if (remainingInTransit.lte(0)) continue;
+
+        // Clear remaining IN_TRANSIT at destination
+        lines.push({
+          inventoryItemId: disp.inventoryItemId,
+          warehouseId: dispatchTx.destinationWarehouseId.toString(),
+          locationId: null,
+          batchId: disp.batchId,
+          stockStatus: 'IN_TRANSIT',
+          quantity: remainingInTransit.toFixed(4),
+          direction: 'OUT',
+          notes: `Recalled to origin warehouse (#${dispatchTx.warehouseId.toString()}): ${validated.recallReason}`,
+        });
+
+        // Allocate remaining quantity back across original source bins deterministically
+        let toAllocate = remainingInTransit;
+        const originLines = originLinesByKey.get(key) ?? [];
+
+        for (const orig of originLines) {
+          if (toAllocate.lte(0)) break;
+          const allocQty = Decimal.min(toAllocate, orig.qty);
+          if (allocQty.lte(0)) continue;
+
+          lines.push({
+            inventoryItemId: disp.inventoryItemId,
+            warehouseId: dispatchTx.warehouseId.toString(),
+            locationId: orig.locationId,
+            batchId: disp.batchId,
+            stockStatus: 'AVAILABLE',
+            quantity: allocQty.toFixed(4),
+            direction: 'IN',
+            unitCost: orig.unitCost,
+            notes: `Returned to source from ${dispatchTx.transactionNumber}: ${validated.recallReason}`,
+          });
+
+          recalledLines.push({
+            inventoryItemId: disp.inventoryItemId,
+            batchId: disp.batchId,
+            originLocationId: orig.locationId,
+            quantity: allocQty.toFixed(4),
+          });
+
+          toAllocate = toAllocate.minus(allocQty);
+        }
+
+        // Fallback if any legacy dispatch lacked matching origin AVAILABLE OUT lines
+        if (toAllocate.gt(0)) {
+          lines.push({
+            inventoryItemId: disp.inventoryItemId,
+            warehouseId: dispatchTx.warehouseId.toString(),
+            locationId: null,
+            batchId: disp.batchId,
+            stockStatus: 'AVAILABLE',
+            quantity: toAllocate.toFixed(4),
+            direction: 'IN',
+            notes: `Returned to source from ${dispatchTx.transactionNumber}: ${validated.recallReason}`,
+          });
+
+          recalledLines.push({
+            inventoryItemId: disp.inventoryItemId,
+            batchId: disp.batchId,
+            originLocationId: null,
+            quantity: toAllocate.toFixed(4),
+          });
+        }
+      }
+
+      if (lines.length === 0) {
+        throw new Error(
+          `Dispatch ${dispatchTx.transactionNumber} has no remaining in-transit stock to recall.`
+        );
+      }
+
+      const result = await this.postTransaction(
+        {
+          companyId: validated.companyId,
+          warehouseId: dispatchTx.warehouseId.toString(),
+          destinationWarehouseId: dispatchTx.destinationWarehouseId.toString(),
+          transactionType: 'TRANSFER_RECEIPT',
+          referenceType: 'TRANSFER_DISPATCH_RECALL',
+          referenceId: dispatchTx.transactionNumber,
+          notes: `[RECALL TO SOURCE] ${validated.recallReason}`,
+          idempotencyKey: validated.idempotencyKey,
+          lines,
+        },
+        actorEmployeeId,
+        tx
+      );
+
+      if (!result.idempotentReplay) {
+        await tx.securityAuditLog.create({
+          data: {
+            actorEmployeeId: actorEmployeeId ? BigInt(actorEmployeeId) : null,
+            eventType: 'TRANSFER_DISPATCH_RECALLED_TO_SOURCE',
+            targetEntityType: 'INVENTORY_TRANSACTION',
+            targetEntityId: result.transactionId,
+            reason: validated.recallReason,
+            newValues: {
+              dispatchTransactionId: dispatchTx.id.toString(),
+              dispatchTransactionNumber: dispatchTx.transactionNumber,
+              recallTransactionNumber: result.transactionNumber,
+              originWarehouseId: dispatchTx.warehouseId.toString(),
+              destinationWarehouseId: dispatchTx.destinationWarehouseId.toString(),
+              recalledLines,
             },
           },
         });

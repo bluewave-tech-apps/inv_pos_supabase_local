@@ -79,7 +79,7 @@ function CompanyProfilePage() {
           })
         }
       } catch (err: any) {
-        setErrorMessage(err?.message || 'Failed to load enterprise profile')
+        setErrorMessage(err?.message || t('lookups.pages.company.errLoad'))
       } finally {
         setIsLoading(false)
       }
@@ -112,7 +112,7 @@ function CompanyProfilePage() {
       setSaveSuccess(true)
       setTimeout(() => setSaveSuccess(false), 4000)
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Failed to update company profile')
+      setErrorMessage(err?.message || t('lookups.pages.company.errUpdate'))
     } finally {
       setIsSaving(false)
     }

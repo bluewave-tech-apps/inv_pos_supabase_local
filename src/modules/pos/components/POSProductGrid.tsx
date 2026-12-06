@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Search,
   Barcode,
@@ -114,16 +115,6 @@ interface POSProductGridProps {
   disabled?: boolean;
 }
 
-const SCOPE_LABELS: Record<string, string> = {
-  CUSTOMER: 'Customer',
-  CUSTOMER_GROUP: 'Customer Group',
-  POS_TERMINAL: 'Terminal Default',
-  STORE: 'Store',
-  BRANCH: 'Branch',
-  SALES_CHANNEL: 'Channel',
-  COMPANY: 'Company',
-};
-
 export function POSProductGrid({
   products,
   isLoading,
@@ -142,6 +133,7 @@ export function POSProductGrid({
   onInStockOnlyChange,
   disabled = false,
 }: POSProductGridProps) {
+  const { t } = useTranslation('pos');
   const [searchInput, setSearchInput] = useState('');
   const [localInStockOnly, setLocalInStockOnly] = useState(false);
   const [pricedOnly, setPricedOnly] = useState(false);
@@ -205,7 +197,10 @@ export function POSProductGrid({
         type: 'error',
         message:
           product.pricingError ||
-          `Pricing conflict detected for "${product.name} (${product.variantName})". Resolve overlapping Price List assignments first.`,
+          t('cartOps.productGrid.pricingConflictError', {
+            name: product.name,
+            variant: product.variantName,
+          }),
       });
       return;
     }
@@ -213,7 +208,10 @@ export function POSProductGrid({
     if (product.hasPublishedPrice === false && (requirePriceList || !allowPriceOverride)) {
       setScanNotice({
         type: 'error',
-        message: `"${product.name} (${product.variantName})" is unpriced in the active Price List and cannot be added without a published price.`,
+        message: t('cartOps.productGrid.unpricedBlockedError', {
+          name: product.name,
+          variant: product.variantName,
+        }),
       });
       return;
     }
@@ -221,7 +219,13 @@ export function POSProductGrid({
     if (stockCheckMode === 'STRICT' && avail <= inCartQty) {
       setScanNotice({
         type: 'error',
-        message: `Insufficient sellable stock for "${product.name} (${product.variantName})": ${avail.toFixed(0)} ${product.unitSymbol} available (${inCartQty} in cart).`,
+        message: t('cartOps.productGrid.insufficientStockError', {
+          name: product.name,
+          variant: product.variantName,
+          avail: avail.toFixed(0),
+          unit: product.unitSymbol,
+          inCart: inCartQty,
+        }),
       });
       return;
     }
@@ -250,12 +254,20 @@ export function POSProductGrid({
     if (product.hasPublishedPrice === false) {
       setScanNotice({
         type: 'warning',
-        message: `Added "${product.name} (${product.variantName})" as unpriced — set a manual override price in the cart before checkout.`,
+        message: t('cartOps.productGrid.addedUnpricedWarning', {
+          name: product.name,
+          variant: product.variantName,
+        }),
       });
     } else if (avail <= inCartQty && stockCheckMode === 'WARN') {
       setScanNotice({
         type: 'warning',
-        message: `Added "${product.name} (${product.variantName})" with low/zero stock warning (Available: ${avail.toFixed(0)} ${product.unitSymbol}).`,
+        message: t('cartOps.productGrid.addedLowStockWarning', {
+          name: product.name,
+          variant: product.variantName,
+          avail: avail.toFixed(0),
+          unit: product.unitSymbol,
+        }),
       });
     } else {
       setScanNotice(null);
@@ -331,13 +343,13 @@ export function POSProductGrid({
       } else {
         setScanNotice({
           type: 'error',
-          message: `No product barcode, QR code, or SKU matched "${query}".`,
+          message: t('cartOps.productGrid.noBarcodeMatch', { query }),
         });
       }
     } catch (err: any) {
       setScanNotice({
         type: 'error',
-        message: err?.message || 'Barcode lookup failed.',
+        message: err?.message || t('cartOps.productGrid.lookupFailed'),
       });
     } finally {
       setIsScanningEnter(false);
@@ -364,16 +376,16 @@ export function POSProductGrid({
       {/* Search & Barcode/QR Reader Bar */}
       <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
         <div className="relative flex-1 min-w-0 sm:min-w-[240px]">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Search className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={searchInput}
             onChange={handleSearch}
             onKeyDown={handleBarcodeEnter}
             disabled={disabled}
-            placeholder="Scan barcode / QR or search by SKU, code, variant, or product name..."
-            className="pl-9 pr-20 h-9"
+            placeholder={t('cartOps.productGrid.searchPlaceholder')}
+            className="ps-9 pe-20 h-9"
           />
-          <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+          <div className="absolute end-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
             {isScanningEnter && <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />}
             <PermissionGate anyOf={['pos.product.lookup', 'pos.sale.create']}>
               <Button
@@ -381,7 +393,7 @@ export function POSProductGrid({
                 variant="ghost"
                 size="sm"
                 disabled={disabled}
-                title="Open Camera / Hardware QR & Barcode Scanner"
+                title={t('cartOps.productGrid.openScannerTitle')}
                 onClick={() => {
                   if (disabled) return;
                   setPreviewItem(products[0] ?? null);
@@ -413,7 +425,7 @@ export function POSProductGrid({
               className="h-9 text-xs gap-1.5 flex-1 sm:flex-none"
             >
               <QrCode className="w-3.5 h-3.5 text-primary" />
-              <span>Scan / Show QR</span>
+              <span>{t('cartOps.productGrid.scanShowQrBtn')}</span>
             </Button>
           </PermissionGate>
 
@@ -426,7 +438,11 @@ export function POSProductGrid({
             className="h-9 text-xs gap-1.5 flex-1 sm:flex-none"
           >
             <Filter className="w-3.5 h-3.5" />
-            <span>{effectiveInStockOnly ? 'In-Stock Only' : 'All Variants'}</span>
+            <span>
+              {effectiveInStockOnly
+                ? t('cartOps.productGrid.inStockOnly')
+                : t('cartOps.productGrid.allVariants')}
+            </span>
           </Button>
 
           <Button
@@ -438,7 +454,11 @@ export function POSProductGrid({
             className="h-9 text-xs gap-1.5 flex-1 sm:flex-none"
           >
             <Tag className="w-3.5 h-3.5" />
-            <span>{pricedOnly ? 'Priced Only' : 'All Prices'}</span>
+            <span>
+              {pricedOnly
+                ? t('cartOps.productGrid.pricedOnly')
+                : t('cartOps.productGrid.allPrices')}
+            </span>
           </Button>
         </div>
       </div>
@@ -456,7 +476,9 @@ export function POSProductGrid({
             </Badge>
             {resolvedBannerPriceList.scope && (
               <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
-                {SCOPE_LABELS[resolvedBannerPriceList.scope] ?? resolvedBannerPriceList.scope}
+                {t(`cartOps.productGrid.scopes.${resolvedBannerPriceList.scope}`, {
+                  defaultValue: resolvedBannerPriceList.scope,
+                })}
               </Badge>
             )}
           </div>
@@ -467,7 +489,9 @@ export function POSProductGrid({
               </span>
             )}
             <Badge variant="outline" className="text-[10px] px-1.5 py-0">
-              {resolvedBannerPriceList.taxInclusive ? 'Tax Incl.' : 'Tax Excl.'}
+              {resolvedBannerPriceList.taxInclusive
+                ? t('cartOps.productGrid.taxIncl')
+                : t('cartOps.productGrid.taxExcl')}
             </Badge>
           </div>
         </div>
@@ -498,7 +522,7 @@ export function POSProductGrid({
             className="h-6 px-2 text-[11px]"
             onClick={() => setScanNotice(null)}
           >
-            Dismiss
+            {t('cartOps.productGrid.dismiss')}
           </Button>
         </div>
       )}
@@ -514,8 +538,8 @@ export function POSProductGrid({
           <Package className="w-8 h-8 mx-auto mb-2 opacity-50" />
           <p className="text-sm">
             {effectiveInStockOnly
-              ? 'No in-stock product variants in the selected warehouse. Toggle "All Variants" or switch terminal warehouse.'
-              : 'No matching products found in assigned warehouse.'}
+              ? t('cartOps.productGrid.emptyInStock')
+              : t('cartOps.productGrid.emptyDefault')}
           </p>
         </Card>
       ) : (
@@ -562,7 +586,14 @@ export function POSProductGrid({
                     <div className="flex items-center justify-between gap-1">
                       <span
                         className="text-[11px] font-mono text-muted-foreground truncate"
-                        title={product.barcode ? `SKU: ${product.sku} | Barcode: ${product.barcode}` : product.sku}
+                        title={
+                          product.barcode
+                            ? t('cartOps.productGrid.skuBarcodeTitle', {
+                                sku: product.sku,
+                                barcode: product.barcode,
+                              })
+                            : product.sku
+                        }
                       >
                         {product.sku}
                       </span>
@@ -570,7 +601,7 @@ export function POSProductGrid({
                         <button
                           type="button"
                           disabled={disabled}
-                          title="Show QR Code & Barcode"
+                          title={t('cartOps.productGrid.showQrTitle')}
                           onClick={(e) => {
                             e.stopPropagation();
                             if (disabled) return;
@@ -606,7 +637,9 @@ export function POSProductGrid({
                       className="text-[11px] text-muted-foreground line-clamp-1 font-medium"
                       title={product.variantName}
                     >
-                      Variant: {product.variantName || 'Default'}
+                      {t('cartOps.productGrid.variantLabel', {
+                        variant: product.variantName || t('cartOps.productGrid.defaultVariant'),
+                      })}
                     </p>
 
                     {product.variantAttributes && product.variantAttributes.length > 0 && (
@@ -626,12 +659,12 @@ export function POSProductGrid({
                     {/* Real Stock Balance Check Breakdown */}
                     <div className="text-[10px] text-muted-foreground flex items-center justify-between pt-0.5">
                       <span>
-                        OnHand: <strong>{onHand.toFixed(0)}</strong> • Res:{' '}
-                        <strong>{reserved.toFixed(0)}</strong>
+                        {t('cartOps.productGrid.onHand')} <strong>{onHand.toFixed(0)}</strong> •{' '}
+                        {t('cartOps.productGrid.reserved')} <strong>{reserved.toFixed(0)}</strong>
                       </span>
                       {inCartQty > 0 && (
                         <Badge variant="secondary" className="text-[9px] px-1 py-0 h-4">
-                          In Cart: {inCartQty}
+                          {t('cartOps.productGrid.inCartBadge', { qty: inCartQty })}
                         </Badge>
                       )}
                     </div>
@@ -645,8 +678,11 @@ export function POSProductGrid({
                       >
                         <Warehouse className="w-3 h-3 shrink-0" />
                         <span>
-                          +{otherWhTotal.toFixed(0)} {product.unitSymbol} in{' '}
-                          {product.otherWarehousesStock?.[0]?.warehouseName}
+                          {t('cartOps.productGrid.otherWarehouseStock', {
+                            qty: otherWhTotal.toFixed(0),
+                            unit: product.unitSymbol,
+                            warehouse: product.otherWarehousesStock?.[0]?.warehouseName ?? '',
+                          })}
                         </span>
                       </div>
                     )}
@@ -660,10 +696,14 @@ export function POSProductGrid({
                             variant="outline"
                             className="w-fit text-[10px] px-1.5 py-0 border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300"
                           >
-                            {product.pricingStatus === 'CONFLICT' ? 'Price Conflict' : 'Unpriced'}
+                            {product.pricingStatus === 'CONFLICT'
+                              ? t('cartOps.productGrid.priceConflictBadge')
+                              : t('cartOps.productGrid.unpricedBadge')}
                           </Badge>
                           <span className="text-[9px] text-muted-foreground truncate">
-                            {isBlockedByUnpriced ? 'Not in active list' : 'Manual price req.'}
+                            {isBlockedByUnpriced
+                              ? t('cartOps.productGrid.notInActiveList')
+                              : t('cartOps.productGrid.manualPriceReq')}
                           </span>
                         </div>
                       ) : (
@@ -674,7 +714,9 @@ export function POSProductGrid({
                               {Number(product.unitPrice).toFixed(2)}
                             </span>
                             {product.taxInclusive && (
-                              <span className="text-[9px] text-muted-foreground">incl.</span>
+                              <span className="text-[9px] text-muted-foreground">
+                                {t('cartOps.productGrid.inclSuffix')}
+                              </span>
                             )}
                           </div>
                           <div className="flex flex-wrap items-center gap-1">
@@ -686,7 +728,11 @@ export function POSProductGrid({
                             {nextTier && (
                               <span
                                 className="inline-flex items-center gap-0.5 text-[9px] text-emerald-600 dark:text-emerald-400 font-medium"
-                                title={`Volume discount: ${Number(nextTier.minQuantity)}+ @ ${itemCurrency}${Number(nextTier.unitPrice).toFixed(2)}`}
+                                title={t('cartOps.productGrid.volumeDiscountTitle', {
+                                  qty: Number(nextTier.minQuantity),
+                                  currency: itemCurrency,
+                                  price: Number(nextTier.unitPrice).toFixed(2),
+                                })}
                               >
                                 <Layers className="w-2.5 h-2.5" />
                                 {Number(nextTier.minQuantity)}+: {itemCurrency}
@@ -707,8 +753,8 @@ export function POSProductGrid({
                       }}
                       className="h-7 px-2 shrink-0"
                     >
-                      <Plus className="w-3.5 h-3.5 mr-1" />
-                      Add
+                      <Plus className="w-3.5 h-3.5 me-1" />
+                      {t('cartOps.productGrid.addBtn')}
                     </Button>
                   </div>
                 </CardContent>

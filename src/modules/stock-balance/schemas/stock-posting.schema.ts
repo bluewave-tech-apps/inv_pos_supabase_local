@@ -207,6 +207,38 @@ export const TransferReceiptFormSchema = z.object({
 
 export type TransferReceiptFormInput = z.infer<typeof TransferReceiptFormSchema>;
 
+export const TransferReturnToSourceRequestSchema = z.object({
+  companyId: z.union([z.string(), z.bigint(), z.number()]).transform(String),
+  dispatchTransactionId: z
+    .union([z.string(), z.bigint(), z.number()])
+    .transform(String)
+    .refine((v) => v.trim().length > 0, 'Dispatch transaction ID or number is required'),
+  recallReason: z
+    .string()
+    .trim()
+    .min(5, 'Recall reason is mandatory (minimum 5 characters)')
+    .max(500),
+  idempotencyKey: z.string().min(8).max(128),
+});
+
+export type TransferReturnToSourceRequestDTO = z.infer<
+  typeof TransferReturnToSourceRequestSchema
+>;
+
+export const TransferReturnToSourceFormSchema = z.object({
+  dispatchTransactionId: z.string().min(1, 'Dispatch transaction ID or number is required'),
+  recallReason: z
+    .string()
+    .trim()
+    .min(5, 'Recall reason is mandatory (minimum 5 characters)')
+    .max(500),
+  idempotencyKey: z.string().min(8).max(128).optional(),
+});
+
+export type TransferReturnToSourceFormInput = z.infer<
+  typeof TransferReturnToSourceFormSchema
+>;
+
 /**
  * Manual Stock Adjustment Modal Schema (from Stock Ledger & Movements)
  */

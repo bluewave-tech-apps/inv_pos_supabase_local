@@ -186,6 +186,941 @@
     "noLocations": "No branches or warehouses are linked for channel fulfillment.",
     "noApprovals": "No pending channel approval requests.",
     "noAuditLogs": "No audit trail events match the selected filters."
+  },
+  "seo": {
+    "indexTitle": "Sales Channels Directory",
+    "indexDesc": "Enterprise omnichannel governance directory, channel types, dual-control lifecycle approvals, and commercial policy overview.",
+    "createTitle": "Create Sales Channel",
+    "createDesc": "Register a new internal or external sales channel in the omnichannel registry.",
+    "reportsTitle": "Channel Analytics & Reports",
+    "reportsDesc": "Omnichannel business intelligence, multi-warehouse revenue breakdown, return rates, margin profitability, and marketplace sync health.",
+    "auditLogsTitle": "Sales Channels Audit Logs",
+    "auditLogsDesc": "Immutable, secret-redacted compliance audit trail for sales channel configurations, lifecycle approvals, and security events.",
+    "detailTitle": "Sales Channel Command Hub",
+    "detailDesc": "Operational detail hub for channel settings, listings, pricing, inventory, fulfillment, payments, and integrations.",
+    "editTitle": "Edit Sales Channel",
+    "editDesc": "Update sales channel identity, localization labels, and default currency.",
+    "fulfillmentTitle": "Channel Fulfillment Warehouses & Branches",
+    "fulfillmentDesc": "Configure priority-ordered warehouse and branch fulfillment locations, service relationships, and default dispatch sources.",
+    "integrationsTitle": "Channel Marketplace Integrations",
+    "integrationsDesc": "Manage external marketplace connectors, write-only encrypted secrets, external entity SKU mappings, and sync retry logs.",
+    "inventoryTitle": "Channel Inventory Policy & Allocations",
+    "inventoryDesc": "Configure SHARED, ALLOCATED, or PRIORITY_BASED inventory pooling, safety buffers, soft caps, and real-time availability preview.",
+    "listingsTitle": "Channel Product Listings",
+    "listingsDesc": "Manage published products and variants, overrides, external SKUs, and bulk publishing workflows.",
+    "paymentsTitle": "Channel Payment Methods",
+    "paymentsDesc": "Enable, order, and govern canonical tender types allowed on this sales channel checkout and order import.",
+    "pricingTitle": "Channel Price Lists",
+    "pricingDesc": "Manage priority-ordered price list assignments, default pricing windows, and currency alignment per channel."
+  },
+  "routes": {
+    "errorBoundary": {
+      "title": "Sales Channel Module Error",
+      "fallbackMessage": "An unexpected error occurred while rendering this sales channel view.",
+      "retry": "Retry"
+    },
+    "index": {
+      "channelTypes": "Channel Types",
+      "pendingApprovals": "Pending Approvals ({{count}})",
+      "reports": "Reports",
+      "auditLogs": "Audit Logs",
+      "approvalHeldBanner": "Transition held under ApprovalPolicy and queued for secondary dual-control approval.",
+      "actionFailed": "Action failed",
+      "createTypeFailed": "Failed to create channel type",
+      "approvalDecisionFailed": "Approval decision failed",
+      "dismiss": "Dismiss"
+    },
+    "create": {
+      "toastSuccessTitle": "Sales channel created",
+      "toastSuccessDesc": "{{name}} ({{code}}) has been registered.",
+      "errorFallback": "Failed to create sales channel",
+      "toastErrorTitle": "Channel creation failed"
+    },
+    "reports": {
+      "heading": "Omnichannel Analytics & Reports",
+      "subheading": "Cross-channel sales metrics, return impact, warehouse fulfillment performance, and sync diagnostics"
+    },
+    "auditLogs": {
+      "heading": "Sales Channels Compliance & Audit Logs",
+      "subheading": "Tamper-evident chronological compliance trail tracking commercial mutations, approvals, and security denials"
+    },
+    "detail": {
+      "saveSettingsError": "Failed to save commercial settings",
+      "saveOrderSettingsError": "Failed to save order settings",
+      "backToChannels": "Back to Sales Channels",
+      "editIdentity": "Edit Identity",
+      "loading": "Loading channel details...",
+      "overview": {
+        "identityTitle": "Identity & Classification",
+        "code": "Code:",
+        "type": "Type:",
+        "ownership": "Ownership:",
+        "internal": "Internal",
+        "external": "External",
+        "currency": "Currency:",
+        "footprintTitle": "Channel Footprint",
+        "publishedListings": "Published Listings: {{count}}",
+        "totalListings": "Total Listings: {{count}}",
+        "warehouses": "Warehouses: {{count}}",
+        "priceLists": "Price Lists: {{count}}",
+        "paymentMethods": "Payment Methods: {{count}}",
+        "integrations": "Integrations: {{count}}",
+        "rulesTitle": "Commercial Rules Snapshot",
+        "guestCheckout": "Guest Checkout:",
+        "allowed": "Allowed",
+        "disabled": "Disabled",
+        "reservationPolicy": "Reservation Policy:",
+        "shipmentTrigger": "Shipment Trigger:",
+        "negativeStock": "Negative Stock: Strictly Forbidden"
+      },
+      "openListingsView": "Open Dedicated Full-Screen Listings View",
+      "openPricingView": "Open Dedicated Full-Screen Pricing View",
+      "openInventoryView": "Open Dedicated Full-Screen Inventory View",
+      "openFulfillmentView": "Open Dedicated Full-Screen Fulfillment View",
+      "openPaymentsView": "Open Dedicated Full-Screen Payments View",
+      "openIntegrationsView": "Open Dedicated Full-Screen Integrations View",
+      "fallbackWorkspace": "Dedicated {{tab}} workspace view will load in its module route / tab."
+    },
+    "edit": {
+      "errorFallback": "Failed to update sales channel",
+      "loading": "Loading channel configuration..."
+    },
+    "subpage": {
+      "backTo": "Back to {{name}}"
+    },
+    "fulfillment": {
+      "titleWithChannel": "{{name}} — Fulfillment Locations"
+    },
+    "integrations": {
+      "titleWithChannel": "{{name}} — Marketplace Integrations",
+      "titleFallback": "Marketplace Integrations",
+      "subtitle": "Configure connectors for Shopify, Amazon, Noon, Salla, Zid, or custom webhooks with encrypted credential vaulting."
+    },
+    "inventory": {
+      "titleWithChannel": "{{name}} — Inventory Pooling & Allocations",
+      "titleFallback": "Channel Inventory Pooling & Allocations"
+    },
+    "listings": {
+      "titleWithChannel": "{{name}} — Product & Variant Listings",
+      "titleFallback": "Channel Product Listings"
+    },
+    "payments": {
+      "titleWithChannel": "{{name}} — Payment Methods"
+    },
+    "pricing": {
+      "titleWithChannel": "{{name}} — Price List Assignments",
+      "titleFallback": "Channel Price List Assignments"
+    }
+  },
+  "rbacConfig": {
+    "role": {
+      "saveSuccess": "Role sales channel configuration saved",
+      "saveError": "Failed to update role sales channels",
+      "title": "Default Sales Channel, Priority & Allowed Channels",
+      "description": "When an employee holds multiple roles, higher Channel Priority resolves the default channel. Equal priorities with different defaults prompt manual selection.",
+      "loading": "Loading role sales channel settings...",
+      "defaultChannelLabel": "Role Default Sales Channel",
+      "defaultChannelPlaceholder": "No role default",
+      "noneFallback": "None (Fallback to Company Default)",
+      "priorityLabel": "Role Channel Priority (higher wins)",
+      "allowedChannelsLabel": "Allowed Sales Channels",
+      "saveButton": "Save Role Channel Policy"
+    },
+    "user": {
+      "saveSuccess": "User sales channel configuration updated",
+      "saveError": "Failed to update user sales channels",
+      "title": "Sales Configuration & Default Sales Channel",
+      "description": "User Default overrides Role Default by Priority and Company Default.",
+      "effectiveBadge": "Effective: {{value}}",
+      "loading": "Loading sales channel assignments...",
+      "defaultChannelLabel": "User Default Sales Channel",
+      "defaultChannelPlaceholder": "Inherit from role or company",
+      "inheritOption": "Inherit (Role Priority / Company Default)",
+      "effectivePreviewLabel": "Effective Channel Preview",
+      "manualSelectionRequired": "Manual Selection Required",
+      "allowedChannelsLabel": "Explicitly Allowed Sales Channels (leave empty to inherit from roles)",
+      "inheritedRolesLabel": "Inherited Role Channel Defaults",
+      "inheritedRoleItem": "{{roleName}} (priority {{priority}}): {{channelName}}",
+      "noneValue": "None",
+      "saveButton": "Save Channel Assignment"
+    }
+  },
+  "audit": {
+    "title": "Immutable Audit Trail & Compliance Explorer",
+    "description": "Tamper-evident, secret-redacted compliance log tracking configuration changes, security denials, and state transitions",
+    "filters": {
+      "actionPlaceholder": "Action",
+      "allActions": "All Actions",
+      "entityPlaceholder": "Entity",
+      "allEntities": "All Entities"
+    },
+    "actions": {
+      "CREATED": "Created",
+      "UPDATED": "Updated",
+      "ACTIVATED": "Activated",
+      "SUSPENDED": "Suspended",
+      "SETTINGS_UPDATED": "Settings",
+      "ACCESS_DENIED": "Access Denied"
+    },
+    "entities": {
+      "SALES_CHANNEL": "Channel",
+      "SALES_CHANNEL_LISTING": "Listing",
+      "SALES_CHANNEL_INTEGRATION": "Integration",
+      "SALES_CHANNEL_RBAC": "RBAC / Security"
+    },
+    "export": {
+      "csv": "CSV",
+      "json": "JSON"
+    },
+    "columns": {
+      "timestamp": "Timestamp",
+      "actor": "Actor",
+      "action": "Action",
+      "entityType": "Entity Type",
+      "targetId": "Target ID",
+      "ipAddress": "IP Address",
+      "details": "Details"
+    },
+    "systemAnonymous": "System / Anonymous",
+    "pagination": {
+      "showing": "Showing {{from}} - {{to}} of {{total}} records",
+      "pageOf": "Page {{page}} of {{totalPages}}"
+    },
+    "modal": {
+      "title": "Audit Record Details",
+      "description": "{{action}} on {{entityType}} ({{entityId}})",
+      "timestamp": "Timestamp:",
+      "actor": "Actor:",
+      "systemActor": "System",
+      "ipAddress": "IP Address:",
+      "userAgent": "User Agent:",
+      "notAvailable": "N/A",
+      "previousState": "Previous State (Redacted):",
+      "newState": "New State (Redacted):",
+      "metadata": "Metadata:"
+    }
+  },
+  "reports": {
+    "actions": {
+      "refresh": "Refresh"
+    },
+    "groupBy": {
+      "CHANNEL": "Channel",
+      "BRANCH": "Branch",
+      "WAREHOUSE": "Warehouse",
+      "DAY": "Date (Day)",
+      "PRODUCT": "Product"
+    },
+    "kpis": {
+      "netRevenue": "Net Revenue",
+      "grossSubtext": "Gross: ${{amount}}",
+      "activeChannels": "Active Channels",
+      "channelsSubtext": "{{draft}} draft, {{suspended}} suspended",
+      "orderVolume": "Order Volume",
+      "ordersValue": "{{count}} Orders",
+      "ordersSubtext": "{{invoices}} Invoices | AOV: ${{aov}}",
+      "returnsSyncHealth": "Returns & Sync Health",
+      "returnRateValue": "{{rate}}% Return Rate",
+      "syncSubtext": "{{connected}}/{{total}} Integrations Connected ({{rate}}% sync)"
+    },
+    "charts": {
+      "revenueBreakdownTitle": "Revenue Breakdown by {{groupBy}}",
+      "revenueBreakdownDesc": "Net revenue and order volume comparison",
+      "noSales": "No sales recorded for the selected filter range.",
+      "ordersCount": "({{count}} orders)",
+      "topProductsTitle": "Top Products",
+      "topProductsDesc": "Best selling items across channels",
+      "noTopProducts": "No item sales data found.",
+      "allChannels": "All Channels",
+      "unitsSold": "{{count}} units"
+    },
+    "workspace": {
+      "title": "Omnichannel Analytical Reports",
+      "description": "Multi-location financial performance, margin analysis, and sync monitoring",
+      "groupByLabel": "Group By:"
+    },
+    "tabs": {
+      "sales": "Sales & Volume Breakdown",
+      "profitability": "Channel Profitability & Margins",
+      "sync": "Sync Health Explorer"
+    },
+    "salesTable": {
+      "dimension": "Dimension",
+      "orders": "Orders",
+      "invoices": "Invoices",
+      "returns": "Returns",
+      "grossSales": "Gross Sales",
+      "discounts": "Discounts",
+      "tax": "Tax",
+      "refunds": "Refunds",
+      "netRevenue": "Net Revenue",
+      "total": "Total",
+      "empty": "No sales data found for the selected period."
+    },
+    "profitabilityTable": {
+      "channelName": "Channel Name",
+      "code": "Code",
+      "grossSales": "Gross Sales",
+      "netRevenue": "Net Revenue",
+      "estimatedCogs": "Est. COGS",
+      "estimatedGrossProfit": "Est. Gross Profit",
+      "grossMarginPercent": "Gross Margin %",
+      "empty": "No channel profitability data found."
+    },
+    "syncTable": {
+      "channel": "Channel",
+      "provider": "Provider",
+      "status": "Status",
+      "totalSyncs": "Total Syncs",
+      "success": "Success",
+      "failed": "Failed",
+      "lastSync": "Last Sync",
+      "recentError": "Recent Error",
+      "never": "Never",
+      "empty": "No marketplace integrations configured."
+    }
+  },
+  "core": {
+    "actions": {
+      "cancel": "Cancel",
+      "next": "Next",
+      "previous": "Previous",
+      "saving": "Saving..."
+    },
+    "approvals": {
+      "description": "Requests held under ApprovalPolicy. Separation of Duties enforces that requesters cannot approve or reject their own requests.",
+      "loading": "Loading approval queue...",
+      "notesPlaceholder": "Reviewer decision notes...",
+      "reason": "Reason: {{reason}}",
+      "requestedBy": "Requested by:",
+      "title": "Dual-Control Channel Approval Queue"
+    },
+    "directory": {
+      "empty": "No sales channels match the active filters.",
+      "loading": "Loading channels...",
+      "title": "Registered Sales Channels"
+    },
+    "filters": {
+      "allOwnership": "All Channels",
+      "allStatuses": "All Statuses",
+      "allTypes": "All Types",
+      "reset": "Reset",
+      "searchPlaceholder": "Search code or name..."
+    },
+    "labels": {
+      "external": "External",
+      "internal": "Internal",
+      "na": "N/A"
+    },
+    "orderSettings": {
+      "description": "Define reservation timing, confirmation rules, partial fulfillment, and outbound shipment trigger stage.",
+      "saveButton": "Save Order Workflow Rules",
+      "title": "Order Workflow & Reservation Rules",
+      "toggles": {
+        "allowOrderCancellation": {
+          "description": "Enables operator or webhook order cancellation workflows.",
+          "title": "Allow Order Cancellation"
+        },
+        "allowPartialFulfillment": {
+          "description": "Permits split shipments across multiple warehouses or batches.",
+          "title": "Allow Partial Fulfillment"
+        },
+        "autoConfirmOrders": {
+          "description": "Automatically confirm valid orders on creation when stock and payment pass.",
+          "title": "Auto-Confirm Validated Orders"
+        },
+        "requirePaymentBeforeConfirmation": {
+          "description": "Reject order confirmation until payment is settled.",
+          "title": "Require Payment Before Order Confirmation"
+        }
+      }
+    },
+    "orders": {
+      "columns": {
+        "customer": "Customer",
+        "date": "Date",
+        "orderNumber": "Order Number",
+        "reservationExpiry": "Reservation Expiry",
+        "shipmentTrigger": "Shipment Trigger",
+        "total": "Total"
+      },
+      "empty": "No orders found for this channel yet.",
+      "loadError": "Failed to load orders: {{message}}",
+      "loading": "Loading channel orders...",
+      "minutes": "{{count}} mins",
+      "subtitle": "Orders routed and attributed to this sales channel",
+      "title": "Channel Orders ({{count}})"
+    },
+    "pagination": {
+      "pageOf": "Page {{page}} of {{totalPages}}"
+    },
+    "promotionMaps": {
+      "ALL": "ALL",
+      "B2B_WHOLESALE": "B2B Wholesale",
+      "DIRECT_SALES": "Direct Sales",
+      "MOBILE_APP": "Mobile App",
+      "ONLINE_STORE": "Online Store",
+      "POS": "POS"
+    },
+    "settings": {
+      "description": "Control customer requirements, discounts, returns, backorders, and order value thresholds for this channel.",
+      "saveButton": "Save Commercial Settings",
+      "title": "General Commercial Policies",
+      "toggles": {
+        "allowBackorders": {
+          "description": "Allows confirming orders pending incoming replenishment (Central negative stock stays forbidden).",
+          "title": "Allow Backorders"
+        },
+        "allowDiscount": {
+          "description": "Enables promotional rules and coupon application on this channel.",
+          "title": "Allow Discounts & Coupons"
+        },
+        "allowGuestCheckout": {
+          "description": "Permits anonymous orders without a registered customer record."
+        },
+        "allowReturns": {
+          "description": "Enables SalesReturn creation attributed to this channel."
+        },
+        "requireCustomer": {
+          "description": "Mandatory Customer Master link at checkout (mutually exclusive with guest checkout).",
+          "title": "Require Identified Customer"
+        }
+      },
+      "unlimitedPlaceholder": "Unlimited"
+    },
+    "statusModal": {
+      "confirm": "Confirm",
+      "descriptions": {
+        "activate": "Activating makes this channel eligible for live catalog publishing and checkouts. If an ApprovalPolicy is configured, a pending approval hold will be created.",
+        "deactivate": "Historical orders, invoices, returns, and audit records remain intact, while new transactions on this channel are blocked.",
+        "delete": "Only unused DRAFT/INACTIVE channels with zero orders, invoices, payments, POS terminals, or mappings can be deleted."
+      },
+      "processing": "Processing...",
+      "reasonLabel": "Operational Reason",
+      "reasonPlaceholder": "Enter documented justification (min 3 chars)...",
+      "titles": {
+        "activate": "Activate Channel {{code}}",
+        "deactivate": "Deactivate Channel {{code}}",
+        "delete": "Delete Unused Channel {{code}}",
+        "suspend": "Suspend Channel {{code}}"
+      }
+    },
+    "table": {
+      "actions": "Actions",
+      "activate": "Activate",
+      "code": "Code",
+      "currency": "Currency",
+      "deactivateOrSuspend": "Deactivate / Suspend",
+      "deleteUnused": "Delete unused channel",
+      "edit": "Edit",
+      "viewHub": "View Hub"
+    },
+    "typesModal": {
+      "addType": "Add Type",
+      "adding": "Adding...",
+      "customBadge": "Custom",
+      "description": "System types are immutable. Register custom channel classifications without database schema changes.",
+      "fields": {
+        "code": "Code",
+        "defaultIsInternal": "Default as Internal Enterprise Channel",
+        "nameAr": "Name (AR)",
+        "nameEn": "Name (EN)",
+        "promotionMap": "Promotions Channel Mapping"
+      },
+      "registerHeading": "Register Custom Channel Type",
+      "systemBadge": "System",
+      "title": "Extensible Sales Channel Types"
+    },
+    "wizard": {
+      "baseCurrencyTag": "Base",
+      "codeLabel": "Channel Code (Uppercase)",
+      "createButton": "Create Channel",
+      "currencyMismatchTag": "Currency Mismatch",
+      "defaultCurrencyLabel": "Default Settlement Currency",
+      "descriptionLabel": "Commercial Description",
+      "descriptionPlaceholder": "Describe channel operational scope, customer segment, or storefront...",
+      "draftOnlyTag": "Draft Only",
+      "initialStatusLabel": "Initial Lifecycle Status",
+      "internalDescription": "Enable for POS/B2B/Direct Sales channels; disable for public storefronts & marketplaces.",
+      "internalTitle": "Internal Enterprise Channel",
+      "nameArLabel": "Channel Name (AR)",
+      "nameEnLabel": "Channel Name (EN)",
+      "noPriceListPermission": "You do not have {{permission}} permission. Continue to Review & Save and ask a Pricing Manager to assign a price list after creation.",
+      "openPriceListsGovernance": "Open Price Lists Governance",
+      "priceListCompatibilityCount": "{{matching}} currency-compatible of {{total}} active",
+      "publishedVersionBadge": "Published v{{version}}",
+      "review": {
+        "channelType": "Channel Type:",
+        "code": "Code:",
+        "defaultCurrency": "Default Currency:",
+        "defaultPriceList": "Default Price List:",
+        "initialStatus": "Initial Status:",
+        "name": "Name:",
+        "nameAr": "Name (AR):",
+        "noPriceList": "None (configure later in Pricing tab)",
+        "ownership": "Ownership:"
+      },
+      "saveChangesButton": "Save Changes",
+      "selectChannelTypePlaceholder": "Select channel type...",
+      "selectCurrencyPlaceholder": "Select settlement currency...",
+      "selectPriceListLabel": "Select Active Price List",
+      "selectPriceListPlaceholder": "Choose an active price list or skip...",
+      "skipPriceListOption": "Skip for now — configure later in Pricing tab",
+      "statusActiveOption": "ACTIVE (Immediate or pending ApprovalPolicy review)",
+      "statusDraftOption": "DRAFT (Configure listings & pricing before activation)",
+      "stepOf": "Step {{current}} of {{total}}"
+    }
+  },
+  "fulfillment": {
+    "actions": {
+      "link": "Link",
+      "setDefault": "Set Default"
+    },
+    "columns": {
+      "actions": "Actions",
+      "central": "Central?"
+    },
+    "errors": {
+      "assignFailed": "Failed to assign fulfillment location",
+      "removeFailed": "Remove failed",
+      "updateFailed": "Update failed"
+    },
+    "fields": {
+      "branch": "Branch",
+      "warehouse": "Warehouse"
+    },
+    "labels": {
+      "branchOwned": "Branch-Owned",
+      "central": "Central",
+      "no": "No",
+      "yesCentral": "Yes (Central)"
+    },
+    "linkTitle": "Link Authorized Branch & Warehouse",
+    "networkTitle": "Assigned Fulfillment Network",
+    "placeholders": {
+      "selectBranch": "Select branch...",
+      "selectWarehouse": "Select warehouse..."
+    }
+  },
+  "payments": {
+    "actions": {
+      "saveConfig": "Save Payment Configuration",
+      "saving": "Saving..."
+    },
+    "addCatalog": {
+      "codePlaceholder": "CODE (e.g. TAMARA_BNPL)",
+      "namePlaceholder": "Display Name (e.g. Tamara Split-Pay)",
+      "submitButton": "Register Method",
+      "title": "Add Custom Payment Method to Catalog"
+    },
+    "columns": {
+      "code": "Code",
+      "enabled": "Enabled",
+      "legacyEnum": "Legacy Enum",
+      "name": "Name"
+    },
+    "description": "Backed by canonical payment_methods catalog (Q2 Option A). Only enabled tenders can process orders or POS checkouts on this channel.",
+    "errors": {
+      "createFailed": "Failed to create payment method",
+      "saveFailed": "Failed to save payment methods"
+    },
+    "title": "Canonical Channel Payment Methods"
+  },
+  "integrations": {
+    "common": {
+      "never": "Never",
+      "cancel": "Cancel"
+    },
+    "mappings": {
+      "title": "External SKU & Order Mappings Queue",
+      "subtitle": "Map external marketplace identifiers (Amazon ASIN, Shopify Variant ID, Salla SKU) to central ERP records.",
+      "empty": "No external entity mappings configured for this channel.",
+      "filters": {
+        "allEntities": "All Entities"
+      },
+      "entityTypes": {
+        "VARIANT": "Variant / SKU",
+        "PRODUCT": "Product",
+        "ORDER": "Order"
+      },
+      "table": {
+        "entityType": "Entity Type",
+        "internalId": "Internal ID",
+        "externalId": "External Identifier / SKU",
+        "externalReference": "External Reference",
+        "lastSynced": "Last Synced",
+        "actions": "Actions"
+      },
+      "errors": {
+        "saveFailed": "Failed to save mapping."
+      },
+      "modal": {
+        "title": "Add External Entity Mapping",
+        "description": "Map an external marketplace entity to an internal ERP record.",
+        "entityTypeLabel": "Entity Type",
+        "entityTypeOptions": {
+          "VARIANT": "Product Variant (SKU)",
+          "PRODUCT": "Product",
+          "ORDER": "Sales Order"
+        },
+        "internalIdLabel": "Internal ERP ID (numeric ID)",
+        "internalIdPlaceholder": "e.g. 104",
+        "externalIdLabel": "External Marketplace Identifier",
+        "externalIdPlaceholder": "e.g. AMZN-SKU-100 or 8492019",
+        "externalReferenceLabel": "External Reference Note (Optional)",
+        "externalReferencePlaceholder": "e.g. Amazon ASIN B00XXXXX",
+        "saving": "Saving...",
+        "save": "Save Mapping"
+      }
+    },
+    "credentialsModal": {
+      "titleConfigure": "Configure {{provider}} Integration",
+      "titleAdd": "Add Marketplace Integration",
+      "description": "Credentials are encrypted with AES-256-GCM at rest. Masked key hints ensure secrets are write-only.",
+      "sensitiveSectionTitle": "Sensitive Credentials (Write-Only)",
+      "testing": "Testing...",
+      "saving": "Saving...",
+      "saveCredentials": "Save Credentials",
+      "fields": {
+        "externalStoreOptional": "External Store / Domain (Optional)",
+        "apiKey": "API Key",
+        "apiSecret": "API Secret",
+        "accessToken": "Access Token",
+        "webhookSecret": "Webhook Signing Secret"
+      },
+      "placeholders": {
+        "provider": "SHOPIFY, AMAZON, NOON...",
+        "externalAccountId": "Store handle / Seller ID",
+        "externalStore": "e.g. brand-name.myshopify.com",
+        "leaveBlank": "•••••••• (Leave blank to keep)",
+        "apiKey": "Enter API Key",
+        "apiSecret": "Enter API Secret",
+        "accessToken": "Enter Access Token",
+        "webhookSecret": "Enter HMAC Webhook Secret"
+      },
+      "vault": {
+        "activeSecretVault": "Active Secret Vault:",
+        "storedMask": "•••• (Stored)",
+        "encryptedNote": "Encrypted at rest (Key Version {{version}}). Blank credential inputs will preserve current secrets.",
+        "rotateKey": "Rotate Key"
+      },
+      "messages": {
+        "keyRotated": "Encryption secret key rotated successfully."
+      },
+      "errors": {
+        "saveFailed": "Failed to save integration credentials.",
+        "rotateFailed": "Failed to rotate secret.",
+        "testFailed": "Connection test failed."
+      }
+    },
+    "list": {
+      "title": "Marketplace Integrations & Webhook Adapters",
+      "subtitle": "Connect Shopify, Amazon, Noon, Salla, Zid or custom webhooks with write-only AES-256-GCM vaulting.",
+      "addIntegration": "Add Integration",
+      "empty": "No marketplace integrations configured for this sales channel.",
+      "noCredentials": "None",
+      "table": {
+        "provider": "Provider",
+        "accountStore": "Account / Store",
+        "credentialsVault": "Credentials Vault",
+        "lastSync": "Last Sync",
+        "actions": "Actions"
+      },
+      "actions": {
+        "test": "Test",
+        "sync": "Sync",
+        "pushCatalog": "Push Catalog Listings",
+        "pushInventory": "Push Stock Inventory"
+      },
+      "messages": {
+        "deleted": "Integration deleted successfully.",
+        "connectionTestResult": "Connection test: {{message}} ({{latencyMs}}ms)",
+        "syncTriggered": "Sync triggered: {{status}} ({{succeeded}} succeeded, {{failed}} failed)."
+      },
+      "errors": {
+        "deleteFailed": "Failed to delete integration.",
+        "testFailed": "Connection test failed.",
+        "syncFailed": "Sync failed to trigger."
+      }
+    },
+    "logs": {
+      "title": "Integration Sync Logs & Webhook History",
+      "subtitle": "Audit trail of outbound catalog/inventory pushes and inbound webhook order ingestion.",
+      "refresh": "Refresh",
+      "empty": "No sync logs recorded yet.",
+      "ofTotal": "of {{total}}",
+      "retry": "Retry",
+      "table": {
+        "time": "Time",
+        "jobType": "Job Type",
+        "direction": "Direction",
+        "items": "Items (OK / Fail)",
+        "errorMessage": "Error Message",
+        "action": "Action"
+      },
+      "jobTypes": {
+        "CATALOG_PUSH": "Catalog Push",
+        "PRICE_PUSH": "Price Push",
+        "INVENTORY_PUSH": "Inventory Push",
+        "ORDER_IMPORT": "Order Import",
+        "WEBHOOK_ORDER": "Webhook Order",
+        "CONNECTION_TEST": "Connection Test"
+      },
+      "directions": {
+        "INBOUND": "Inbound",
+        "OUTBOUND": "Outbound",
+        "BIDIRECTIONAL": "Bidirectional"
+      }
+    }
+  },
+  "inventory": {
+    "allocations": {
+      "title": "Soft Warehouse Allocations (ALLOCATED Mode)",
+      "save": "Save",
+      "empty": "No soft allocations defined for this channel.",
+      "statusActive": "ACTIVE",
+      "statusInactive": "INACTIVE",
+      "fields": {
+        "warehouse": "Warehouse",
+        "productVariant": "Product Variant",
+        "allocatedCap": "Allocated Cap"
+      },
+      "placeholders": {
+        "selectWarehouse": "Select warehouse...",
+        "selectVariant": "Select variant..."
+      },
+      "table": {
+        "variant": "Variant"
+      }
+    },
+    "availability": {
+      "title": "Real-Time Sellable Availability Simulator",
+      "selectVariant": "Select variant to inspect...",
+      "checking": "Checking...",
+      "calculate": "Calculate Live Availability",
+      "onHandShort": "OnHand",
+      "reservedShort": "Res",
+      "sellableShort": "Sellable",
+      "metrics": {
+        "centralOnHand": "Central On Hand",
+        "centralReserved": "Central Reserved",
+        "safetyAndBuffer": "Safety + Buffer",
+        "allocatedCap": "Allocated Cap",
+        "netSellable": "Net Sellable"
+      }
+    },
+    "policy": {
+      "title": "Channel Inventory Pooling & Safety Policy",
+      "subtitle": "Computes live sellable quantities directly from central warehouse StockBalance.",
+      "negativeStockLocked": "allowNegativeStock: FALSE (Locked)",
+      "saving": "Saving Policy...",
+      "fields": {
+        "poolingMode": "Pooling Mode",
+        "maxSellableOptional": "Max Sellable Cap (Optional)"
+      },
+      "placeholders": {
+        "noCap": "No cap"
+      }
+    },
+    "workspace": {
+      "loading": "Loading channel inventory policy and warehouse allocations...",
+      "messages": {
+        "policySaved": "Inventory policy saved successfully.",
+        "allocationPendingApproval": "Allocation request placed on ApprovalPolicy hold pending dual-control sign-off.",
+        "allocationUpdated": "Warehouse allocation updated."
+      },
+      "errors": {
+        "policySaveFailed": "Failed to update inventory policy",
+        "allocationSaveFailed": "Failed to save warehouse allocation",
+        "loadFailed": "Unable to load channel inventory workspace."
+      }
+    }
+  },
+  "listings": {
+    "common": {
+      "unknown": "UNKNOWN",
+      "previous": "Previous",
+      "next": "Next",
+      "cancel": "Cancel"
+    },
+    "bulkBar": {
+      "selectedCount": "{{count}} listing(s) selected (max 500 per batch)",
+      "clear": "Clear"
+    },
+    "table": {
+      "selectAllAria": "Select all visible listings",
+      "selectRowAria": "Select listing {{identifier}}",
+      "variantLine": "Variant: {{sku}} ({{name}})",
+      "productLevel": "Product-level listing",
+      "skuPrefix": "SKU",
+      "idPrefix": "ID",
+      "searchPlaceholder": "Filter listings by SKU, product, display name...",
+      "allStatuses": "All Listing Statuses",
+      "loading": "Loading channel listings...",
+      "empty": "No product or variant listings match your filters.",
+      "paginationSummary": "Total: {{total}} listings • Page {{page}} of {{totalPages}}",
+      "columns": {
+        "productVariant": "Product / Variant",
+        "externalRefs": "External Refs",
+        "centralStatus": "Central Status",
+        "channelStatus": "Channel Status",
+        "actions": "Actions"
+      },
+      "actions": {
+        "publish": "Publish listing",
+        "unpublish": "Unpublish listing",
+        "suspend": "Suspend listing"
+      }
+    },
+    "workspace": {
+      "title": "Channel Catalog Listings",
+      "subtitle": "Manage channel-specific display overrides, external SKUs, and publish states for centralized ACTIVE products and variants.",
+      "dismiss": "Dismiss",
+      "messages": {
+        "bulkPendingApproval": "Bulk action queued under ApprovalPolicy (Request ID: {{requestId}}).",
+        "bulkProcessed": "Batch processed: {{succeeded}} succeeded, {{failed}} failed."
+      },
+      "errors": {
+        "updateOverridesFailed": "Failed to update overrides",
+        "transitionFailed": "Status transition failed",
+        "bulkFailed": "Bulk action failed"
+      }
+    },
+    "overridesForm": {
+      "saving": "Saving...",
+      "save": "Save Overrides",
+      "fields": {
+        "displayName": "Channel Display Name Override",
+        "description": "Channel Description Override",
+        "externalProductId": "External Product ID",
+        "externalSku": "External SKU"
+      },
+      "placeholders": {
+        "displayName": "Leave blank to use centralized product name",
+        "description": "Channel-specific merchandising copy...",
+        "externalProductId": "e.g. amz-asin-123",
+        "externalSku": "e.g. EXT-SKU-001"
+      }
+    },
+    "publishModal": {
+      "title": "Publish Products & Variants to Channel",
+      "description": "Select ACTIVE central catalog items (up to 500 per batch). Unapproved DRAFT/INACTIVE products are automatically excluded here.",
+      "searchPlaceholder": "Search SKU or name...",
+      "allCategories": "All Categories",
+      "allBrands": "All Brands",
+      "loading": "Loading ACTIVE central catalog...",
+      "empty": "No ACTIVE products match your filter criteria.",
+      "listedBadge": "Listed",
+      "paginationSummary": "Selected: {{selected}} / 500 • Page {{page}} of {{totalPages}}",
+      "prev": "Prev",
+      "publishing": "Publishing...",
+      "publishSelected": "Publish Selected ({{count}})"
+    },
+    "drawer": {
+      "title": "Listing Inspector & Overrides",
+      "subtitle": "{{code}} — {{name}}",
+      "subtitleWithVariant": "{{code}} — {{name}} • Variant {{sku}}",
+      "centralStatusLabel": "Central Product Status:",
+      "lastPublishedLabel": "Last Published:",
+      "neverPublished": "Never",
+      "actions": {
+        "publish": "Publish",
+        "unpublish": "Unpublish (Keep External IDs)",
+        "suspend": "Suspend"
+      }
+    }
+  },
+  "pricing": {
+    "common": {
+      "notAvailable": "N/A",
+      "dismiss": "Dismiss",
+      "cancel": "Cancel"
+    },
+    "toasts": {
+      "assignedTitle": "Price list assigned",
+      "assignedDescription": "{{name}} ({{code}}) is now linked to this channel.",
+      "assignFailedTitle": "Assignment failed",
+      "updatedTitle": "Channel pricing updated",
+      "updatedDescription": "Price list assignment settings were saved.",
+      "updateFailedTitle": "Update failed",
+      "removedTitle": "Assignment deactivated",
+      "removedDescription": "The price list assignment has been deactivated for this channel.",
+      "removeFailedTitle": "Removal failed"
+    },
+    "errors": {
+      "assignFailed": "Failed to assign price list",
+      "updateFailed": "Failed to update assignment",
+      "removeFailed": "Failed to remove assignment"
+    },
+    "summary": {
+      "settlementCurrency": "Channel Settlement Currency",
+      "settlementCurrencyHint": "Only active lists matching this currency can be attached.",
+      "effectiveLists": "Effective Channel Lists",
+      "ofTotal": "/ {{total}} total",
+      "eligibleCount": "{{count}} active company list(s) eligible to attach.",
+      "activeDefault": "Active Channel Default",
+      "noDefault": "No active default set",
+      "masterStatusWarning": "Warning: Master price list is {{status}}.",
+      "defaultFallbackHint": "Fallback when no higher-priority channel list matches."
+    },
+    "attach": {
+      "title": "Attach Channel Price List",
+      "subtitle": "Only ACTIVE, non-archived master price lists are available for selection.",
+      "manageMasterLists": "Manage Master Price Lists",
+      "noAvailableLists": "No active master price lists exist yet. Enable or create an active price list in Price Lists Governance first.",
+      "currencyMismatchTag": "Currency Mismatch",
+      "draftOnlyTag": "Draft Only",
+      "draftOnlyNotice": "has no published version yet (Draft Only). You can attach it now, but a version must be published before prices resolve in live orders.",
+      "assigning": "Assigning...",
+      "fields": {
+        "activePriceList": "Active Price List",
+        "priorityHint": "Priority (Lower = Higher)",
+        "setDefault": "Set as Channel Default",
+        "effectiveFromOptional": "Effective From (optional)",
+        "effectiveToOptional": "Effective To (optional)"
+      },
+      "placeholders": {
+        "selectPriceList": "Select an active centralized price list..."
+      }
+    },
+    "table": {
+      "title": "Assigned Channel Price Lists",
+      "subtitle": "If a master price list is disabled or archived, it is flagged below and automatically skipped by the pricing engine.",
+      "loading": "Loading price list assignments...",
+      "empty": "No channel price lists assigned yet. Attach an active price list above to configure channel pricing.",
+      "masterStatusBadge": "Master {{status}}",
+      "draftOnlyBadge": "Draft Only",
+      "now": "Now",
+      "open": "Open",
+      "statusActive": "ACTIVE",
+      "statusInactive": "INACTIVE",
+      "columns": {
+        "priceList": "Price List",
+        "currency": "Currency",
+        "validityWindow": "Validity Window",
+        "assignment": "Assignment",
+        "actions": "Actions"
+      },
+      "actions": {
+        "editPriority": "Edit priority",
+        "makeDefault": "Make Default",
+        "pause": "Pause",
+        "resume": "Resume"
+      },
+      "tooltips": {
+        "enableMasterFirst": "Enable the master price list first",
+        "pauseAssignment": "Pause assignment",
+        "resumeAssignment": "Resume assignment",
+        "deactivateUnset": "Deactivate & unset default"
+      }
+    },
+    "removeDialog": {
+      "title": "Remove Channel Price List Assignment",
+      "confirmPrefix": "Deactivate",
+      "confirmSuffix": "from this sales channel?",
+      "defaultWarning": "This is currently the channel default price list — make sure to assign another default if required.",
+      "removing": "Removing...",
+      "confirm": "Deactivate Assignment"
+    }
   }
 }
-

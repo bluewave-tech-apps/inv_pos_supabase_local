@@ -133,11 +133,11 @@ function ExchangeRatesPage() {
     setFormError(null)
     try {
       if (formData.fromCurrencyId === formData.toCurrencyId) {
-        throw new Error('From currency and To currency must be distinct')
+        throw new Error(t('lookups.pages.exchangeRates.errDistinct'))
       }
       const numRate = Number(formData.rate)
       if (isNaN(numRate) || numRate <= 0) {
-        throw new Error('Rate must be a strictly positive numeric factor')
+        throw new Error(t('lookups.pages.exchangeRates.errPositiveRate'))
       }
 
       await recordCurrencyRateServerFn({
@@ -154,7 +154,7 @@ function ExchangeRatesPage() {
       setIsDialogOpen(false)
       loadData()
     } catch (err: any) {
-      setFormError(err?.message || 'Failed to record currency rate')
+      setFormError(err?.message || t('lookups.pages.exchangeRates.errCreate'))
     } finally {
       setIsSubmitting(false)
     }
@@ -312,7 +312,9 @@ function ExchangeRatesPage() {
 
         {lookupResult && (
           <div className="flex items-center gap-3 p-3 rounded bg-white border border-amber-500/30 text-xs">
-            <span className="text-muted-foreground">Effective Rate for {lookupResult.documentDate}:</span>
+            <span className="text-muted-foreground">
+              {t('lookups.pages.exchangeRates.effectiveRateForDate', { date: lookupResult.documentDate })}
+            </span>
             <span className="font-mono text-base font-bold text-amber-600 dark:text-amber-400">
               1 {lookupResult.fromCurrency.code} = {lookupResult.rate} {lookupResult.toCurrency.code}
             </span>
@@ -398,7 +400,7 @@ function ExchangeRatesPage() {
               </label>
               <Input
                 type="text"
-                placeholder="e.g. 50.250000000000"
+                placeholder={t('lookups.pages.exchangeRates.placeholderRate')}
                 value={formData.rate}
                 onChange={(e) => setFormData({ ...formData, rate: e.target.value })}
                 required
@@ -454,7 +456,7 @@ function ExchangeRatesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. Central Bank Official Fixing"
+              placeholder={t('lookups.pages.exchangeRates.placeholderSource')}
               value={formData.source}
               onChange={(e) => setFormData({ ...formData, source: e.target.value })}
               className="text-xs"

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Layers, Receipt, Save } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -26,8 +27,8 @@ import type { PosSettingGroup, PosSettingScope } from '../../types/pos.types'
 
 export interface SettingFieldDef {
   key: string
-  label: string
-  description: string
+  labelKey: string
+  descriptionKey: string
   type: 'boolean' | 'number' | 'string' | 'textarea' | 'select'
   options?: string[]
 }
@@ -36,244 +37,244 @@ export const GROUP_FIELD_DEFINITIONS: Record<PosSettingGroup, SettingFieldDef[]>
   GENERAL: [
     {
       key: 'default_currency_code',
-      label: 'Default POS Currency',
-      description: 'Fallback ISO currency code for new registers and display.',
+      labelKey: 'adminExt.settingsFields.default_currency_code.label',
+      descriptionKey: 'adminExt.settingsFields.default_currency_code.description',
       type: 'string',
     },
     {
       key: 'require_customer_on_sale',
-      label: 'Require Customer on Checkout',
-      description: 'Block anonymous walk-in checkouts unless a customer profile is linked.',
+      labelKey: 'adminExt.settingsFields.require_customer_on_sale.label',
+      descriptionKey: 'adminExt.settingsFields.require_customer_on_sale.description',
       type: 'boolean',
     },
     {
       key: 'auto_logout_minutes',
-      label: 'Inactivity Auto-Lock (Minutes)',
-      description: 'Automatically lock cashier terminal screen after inactivity (0 disables).',
+      labelKey: 'adminExt.settingsFields.auto_logout_minutes.label',
+      descriptionKey: 'adminExt.settingsFields.auto_logout_minutes.description',
       type: 'number',
     },
     {
       key: 'pin_max_attempts',
-      label: 'Max PIN Attempts Before Lockout',
-      description: 'Lockout threshold for consecutive failed employee POS PIN entries.',
+      labelKey: 'adminExt.settingsFields.pin_max_attempts.label',
+      descriptionKey: 'adminExt.settingsFields.pin_max_attempts.description',
       type: 'number',
     },
     {
       key: 'pin_lockout_minutes',
-      label: 'PIN Lockout Duration (Minutes)',
-      description: 'Cooldown window after exceeding failed POS PIN attempts.',
+      labelKey: 'adminExt.settingsFields.pin_lockout_minutes.label',
+      descriptionKey: 'adminExt.settingsFields.pin_lockout_minutes.description',
       type: 'number',
     },
     {
       key: 'max_cashier_refund_amount',
-      label: 'Max Cashier Refund Amount',
-      description: 'Refund ceiling above which cashiers require supervisor REFUND_OVERRIDE.',
+      labelKey: 'adminExt.settingsFields.max_cashier_refund_amount.label',
+      descriptionKey: 'adminExt.settingsFields.max_cashier_refund_amount.description',
       type: 'number',
     },
     {
       key: 'max_refund_without_approval',
-      label: 'Max Refund Without Approval',
-      description: 'Global threshold forcing supervisor approval regardless of role.',
+      labelKey: 'adminExt.settingsFields.max_refund_without_approval.label',
+      descriptionKey: 'adminExt.settingsFields.max_refund_without_approval.description',
       type: 'number',
     },
   ],
   REGISTER: [
     {
       key: 'cash_variance_tolerance_amount',
-      label: 'Cash Variance Tolerance Amount',
-      description: 'Absolute variance allowed at register close without triggering variance approval.',
+      labelKey: 'adminExt.settingsFields.cash_variance_tolerance_amount.label',
+      descriptionKey: 'adminExt.settingsFields.cash_variance_tolerance_amount.description',
       type: 'number',
     },
     {
       key: 'require_blind_cash_count',
-      label: 'Require Blind Cash Count',
-      description: 'Hide expected cash balance from cashier during shift close counting.',
+      labelKey: 'adminExt.settingsFields.require_blind_cash_count.label',
+      descriptionKey: 'adminExt.settingsFields.require_blind_cash_count.description',
       type: 'boolean',
     },
     {
       key: 'require_denomination_breakdown',
-      label: 'Require Denomination Breakdown',
-      description: 'Force bill and coin quantity breakdown when closing cash registers.',
+      labelKey: 'adminExt.settingsFields.require_denomination_breakdown.label',
+      descriptionKey: 'adminExt.settingsFields.require_denomination_breakdown.description',
       type: 'boolean',
     },
     {
       key: 'allow_shared_store_registers',
-      label: 'Allow Shared Store Registers',
-      description: 'Allow pairing a single physical cash register with multiple terminals in the store.',
+      labelKey: 'adminExt.settingsFields.allow_shared_store_registers.label',
+      descriptionKey: 'adminExt.settingsFields.allow_shared_store_registers.description',
       type: 'boolean',
     },
   ],
   CHECKOUT: [
     {
       key: 'max_cashier_discount_percent',
-      label: 'Max Cashier Discount (%)',
-      description: 'Maximum line/cart discount % before requiring MANUAL_DISCOUNT approval.',
+      labelKey: 'adminExt.settingsFields.max_cashier_discount_percent.label',
+      descriptionKey: 'adminExt.settingsFields.max_cashier_discount_percent.description',
       type: 'number',
     },
     {
       key: 'require_price_list',
-      label: 'Require Published Price List',
-      description: 'Reject checkout items lacking an active published price list match.',
+      labelKey: 'adminExt.settingsFields.require_price_list.label',
+      descriptionKey: 'adminExt.settingsFields.require_price_list.description',
       type: 'boolean',
     },
     {
       key: 'allow_price_override',
-      label: 'Allow Manual Price Override',
-      description: 'Permit authorized supervisors to override unit prices at the till.',
+      labelKey: 'adminExt.settingsFields.allow_price_override.label',
+      descriptionKey: 'adminExt.settingsFields.allow_price_override.description',
       type: 'boolean',
     },
     {
       key: 'require_reason_on_discount',
-      label: 'Require Reason for Manual Discounts',
-      description: 'Enforce reason notes whenever a cashier applies a manual discount.',
+      labelKey: 'adminExt.settingsFields.require_reason_on_discount.label',
+      descriptionKey: 'adminExt.settingsFields.require_reason_on_discount.description',
       type: 'boolean',
     },
     {
       key: 'allow_suspended_carts',
-      label: 'Enable Park / Suspend Cart',
-      description: 'Allow holding open transactions and resuming across cashier shifts.',
+      labelKey: 'adminExt.settingsFields.allow_suspended_carts.label',
+      descriptionKey: 'adminExt.settingsFields.allow_suspended_carts.description',
       type: 'boolean',
     },
     {
       key: 'enable_barcode_auto_add',
-      label: 'Barcode Auto-Add on Scan',
-      description: 'Automatically increment line quantity when scanning an exact SKU/barcode.',
+      labelKey: 'adminExt.settingsFields.enable_barcode_auto_add.label',
+      descriptionKey: 'adminExt.settingsFields.enable_barcode_auto_add.description',
       type: 'boolean',
     },
     {
       key: 'rounding_increment',
-      label: 'Cash Rounding Increment',
-      description: 'Smallest denomination increment applied during cash settlement (0 = disabled).',
+      labelKey: 'adminExt.settingsFields.rounding_increment.label',
+      descriptionKey: 'adminExt.settingsFields.rounding_increment.description',
       type: 'number',
     },
   ],
   PAYMENT: [
     {
       key: 'allow_split_payments',
-      label: 'Allow Split Tenders',
-      description: 'Permit settling a single checkout across multiple payment methods.',
+      labelKey: 'adminExt.settingsFields.allow_split_payments.label',
+      descriptionKey: 'adminExt.settingsFields.allow_split_payments.description',
       type: 'boolean',
     },
     {
       key: 'max_payment_methods_per_sale',
-      label: 'Max Payment Lines Per Checkout',
-      description: 'Upper bound on distinct tender legs attached to a single checkout.',
+      labelKey: 'adminExt.settingsFields.max_payment_methods_per_sale.label',
+      descriptionKey: 'adminExt.settingsFields.max_payment_methods_per_sale.description',
       type: 'number',
     },
     {
       key: 'allow_over_tender_cash_only',
-      label: 'Restrict Over-Tender Change to Cash',
-      description: 'Block card/mobile wallet payments exceeding invoice balance.',
+      labelKey: 'adminExt.settingsFields.allow_over_tender_cash_only.label',
+      descriptionKey: 'adminExt.settingsFields.allow_over_tender_cash_only.description',
       type: 'boolean',
     },
     {
       key: 'require_reference_for_card',
-      label: 'Require Auth Reference on Card',
-      description: 'Enforce card authorization/RRN code entry before posting card payments.',
+      labelKey: 'adminExt.settingsFields.require_reference_for_card.label',
+      descriptionKey: 'adminExt.settingsFields.require_reference_for_card.description',
       type: 'boolean',
     },
     {
       key: 'gift_card_provider',
-      label: 'Active Gift Card Adapter',
-      description: 'Adapter key handling gift card balance inquiry, capture, and refunds.',
+      labelKey: 'adminExt.settingsFields.gift_card_provider.label',
+      descriptionKey: 'adminExt.settingsFields.gift_card_provider.description',
       type: 'string',
     },
   ],
   OFFLINE: [
     {
       key: 'max_offline_sale_amount',
-      label: 'Max Offline Sale Amount',
-      description: 'Single-ticket cap permitted while queued offline.',
+      labelKey: 'adminExt.settingsFields.max_offline_sale_amount.label',
+      descriptionKey: 'adminExt.settingsFields.max_offline_sale_amount.description',
       type: 'number',
     },
     {
       key: 'max_offline_queue_count',
-      label: 'Max Queued Offline Operations',
-      description: 'Maximum queued sales permitted per terminal before requiring sync.',
+      labelKey: 'adminExt.settingsFields.max_offline_queue_count.label',
+      descriptionKey: 'adminExt.settingsFields.max_offline_queue_count.description',
       type: 'number',
     },
     {
       key: 'max_offline_hours',
-      label: 'Max Offline Window (Hours)',
-      description: 'Duration threshold before offline queue flags stale sync warning.',
+      labelKey: 'adminExt.settingsFields.max_offline_hours.label',
+      descriptionKey: 'adminExt.settingsFields.max_offline_hours.description',
       type: 'number',
     },
     {
       key: 'sync_batch_size',
-      label: 'Sync Replay Batch Size',
-      description: 'Number of queued operations replayed per background batch.',
+      labelKey: 'adminExt.settingsFields.sync_batch_size.label',
+      descriptionKey: 'adminExt.settingsFields.sync_batch_size.description',
       type: 'number',
     },
   ],
   INVENTORY: [
     {
       key: 'return_window_days',
-      label: 'Standard Return Window (Days)',
-      description: 'Days from original invoice date allowed without REFUND_OVERRIDE approval.',
+      labelKey: 'adminExt.settingsFields.return_window_days.label',
+      descriptionKey: 'adminExt.settingsFields.return_window_days.description',
       type: 'number',
     },
     {
       key: 'quarantine_warehouse_id',
-      label: 'Default Quarantine Warehouse ID',
-      description: 'Target warehouse ID when terminal return policy is QUARANTINE_WAREHOUSE.',
+      labelKey: 'adminExt.settingsFields.quarantine_warehouse_id.label',
+      descriptionKey: 'adminExt.settingsFields.quarantine_warehouse_id.description',
       type: 'string',
     },
     {
       key: 'default_stock_check_mode',
-      label: 'Stock Check Mode',
-      description: 'Strict blocks insufficient sellable stock; Warn flags cashier prompt.',
+      labelKey: 'adminExt.settingsFields.default_stock_check_mode.label',
+      descriptionKey: 'adminExt.settingsFields.default_stock_check_mode.description',
       type: 'select',
       options: ['STRICT', 'WARN'],
     },
     {
       key: 'allow_cross_branch_warehouse_view',
-      label: 'View Stock Across Sister Branches',
-      description: 'Show read-only inventory availability from other branches during checkout.',
+      labelKey: 'adminExt.settingsFields.allow_cross_branch_warehouse_view.label',
+      descriptionKey: 'adminExt.settingsFields.allow_cross_branch_warehouse_view.description',
       type: 'boolean',
     },
   ],
   RECEIPT: [
     {
       key: 'receipt_header',
-      label: 'Receipt Header Text',
-      description: 'Printed at the top of thermal & A4 customer receipts.',
+      labelKey: 'adminExt.settingsFields.receipt_header.label',
+      descriptionKey: 'adminExt.settingsFields.receipt_header.description',
       type: 'textarea',
     },
     {
       key: 'receipt_footer',
-      label: 'Receipt Footer & Return Policy Text',
-      description: 'Printed below payment breakdown and barcode on receipts.',
+      labelKey: 'adminExt.settingsFields.receipt_footer.label',
+      descriptionKey: 'adminExt.settingsFields.receipt_footer.description',
       type: 'textarea',
     },
     {
       key: 'default_paper_size',
-      label: 'Default Receipt Paper Size',
-      description: 'Format selected for browser print preview and printer dispatch.',
+      labelKey: 'adminExt.settingsFields.default_paper_size.label',
+      descriptionKey: 'adminExt.settingsFields.default_paper_size.description',
       type: 'select',
       options: ['THERMAL_80MM', 'THERMAL_58MM', 'A4', 'A5'],
     },
     {
       key: 'show_cashier_name',
-      label: 'Show Cashier Name on Receipt',
-      description: 'Include active cashier employee name on printed receipts.',
+      labelKey: 'adminExt.settingsFields.show_cashier_name.label',
+      descriptionKey: 'adminExt.settingsFields.show_cashier_name.description',
       type: 'boolean',
     },
     {
       key: 'show_tax_breakdown',
-      label: 'Show Tax Summary Breakdown',
-      description: 'Print item-level and invoice-level tax totals explicitly.',
+      labelKey: 'adminExt.settingsFields.show_tax_breakdown.label',
+      descriptionKey: 'adminExt.settingsFields.show_tax_breakdown.description',
       type: 'boolean',
     },
     {
       key: 'auto_print_after_checkout',
-      label: 'Auto-Print After Checkout',
-      description: 'Trigger receipt print dialog automatically upon payment completion.',
+      labelKey: 'adminExt.settingsFields.auto_print_after_checkout.label',
+      descriptionKey: 'adminExt.settingsFields.auto_print_after_checkout.description',
       type: 'boolean',
     },
     {
       key: 'reprint_requires_manager',
-      label: 'Require Manager Role for Reprint',
-      description: 'Restrict duplicate receipt reprinting to supervisor permissions.',
+      labelKey: 'adminExt.settingsFields.reprint_requires_manager.label',
+      descriptionKey: 'adminExt.settingsFields.reprint_requires_manager.description',
       type: 'boolean',
     },
   ],
@@ -292,6 +293,7 @@ export const PosSettingsGroupPanel: React.FC<PosSettingsGroupPanelProps> = ({
   subtitle,
   showReceiptPreview = false,
 }) => {
+  const { t } = useTranslation('pos')
   const qc = useQueryClient()
   const [scopeType, setScopeType] = useState<PosSettingScope>('COMPANY')
   const [branchId, setBranchId] = useState<string>('')
@@ -364,10 +366,15 @@ export const PosSettingsGroupPanel: React.FC<PosSettingsGroupPanelProps> = ({
     },
     onSuccess: (_, grp) => {
       setErrorMsg(null)
-      setSavedMsg(`Saved ${grp} settings at ${scopeType} level.`)
+      setSavedMsg(
+        t('adminExt.settingsPanel.savedMsg', {
+          group: t(`adminExt.settingsPanel.groups.${grp}`, { defaultValue: grp }),
+          scope: t(`adminExt.settingsPanel.scopes.${scopeType}`, { defaultValue: scopeType }),
+        })
+      )
       qc.invalidateQueries({ queryKey: ['pos-effective-settings'] })
     },
-    onError: (err) => setErrorMsg(err instanceof Error ? err.message : 'Failed to save settings.'),
+    onError: (err) => setErrorMsg(err instanceof Error ? err.message : t('adminExt.settingsPanel.saveFailed')),
   })
 
   return (
@@ -388,15 +395,15 @@ export const PosSettingsGroupPanel: React.FC<PosSettingsGroupPanelProps> = ({
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Layers className="h-4 w-4 text-primary" />
-            {title} — Inheritance Scope
+            {t('adminExt.settingsPanel.scopeTitle', { title })}
           </CardTitle>
           <CardDescription>
-            {subtitle} Hierarchy resolves Company → Branch → Store → Terminal.
+            {t('adminExt.settingsPanel.scopeDescription', { subtitle })}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <div className="space-y-1.5">
-            <Label>Override Level</Label>
+            <Label>{t('adminExt.settingsPanel.overrideLevel')}</Label>
             <Select
               value={scopeType}
               onValueChange={(v) => {
@@ -408,17 +415,17 @@ export const PosSettingsGroupPanel: React.FC<PosSettingsGroupPanelProps> = ({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="COMPANY">Company Default (Root)</SelectItem>
-                <SelectItem value="BRANCH">Branch Override</SelectItem>
-                <SelectItem value="STORE">Store Override</SelectItem>
-                <SelectItem value="TERMINAL">Terminal Override</SelectItem>
+                <SelectItem value="COMPANY">{t('adminExt.settingsPanel.scopeCompany')}</SelectItem>
+                <SelectItem value="BRANCH">{t('adminExt.settingsPanel.scopeBranch')}</SelectItem>
+                <SelectItem value="STORE">{t('adminExt.settingsPanel.scopeStore')}</SelectItem>
+                <SelectItem value="TERMINAL">{t('adminExt.settingsPanel.scopeTerminal')}</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
           {scopeType === 'BRANCH' && (
             <div className="space-y-1.5">
-              <Label>Target Branch</Label>
+              <Label>{t('adminExt.settingsPanel.targetBranch')}</Label>
               <Select
                 value={activeBranchId ?? ''}
                 onValueChange={(v) => {
@@ -427,7 +434,7 @@ export const PosSettingsGroupPanel: React.FC<PosSettingsGroupPanelProps> = ({
                 }}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select branch" />
+                  <SelectValue placeholder={t('adminExt.settingsPanel.selectBranch')} />
                 </SelectTrigger>
                 <SelectContent>
                   {(hierarchy?.branches ?? []).map((b) => (
@@ -442,7 +449,7 @@ export const PosSettingsGroupPanel: React.FC<PosSettingsGroupPanelProps> = ({
 
           {scopeType === 'STORE' && (
             <div className="space-y-1.5">
-              <Label>Target Store</Label>
+              <Label>{t('adminExt.settingsPanel.targetStore')}</Label>
               <Select
                 value={activeStoreId ?? ''}
                 onValueChange={(v) => {
@@ -451,7 +458,7 @@ export const PosSettingsGroupPanel: React.FC<PosSettingsGroupPanelProps> = ({
                 }}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select store" />
+                  <SelectValue placeholder={t('adminExt.settingsPanel.selectStore')} />
                 </SelectTrigger>
                 <SelectContent>
                   {(hierarchy?.stores ?? []).map((s) => (
@@ -466,7 +473,7 @@ export const PosSettingsGroupPanel: React.FC<PosSettingsGroupPanelProps> = ({
 
           {scopeType === 'TERMINAL' && (
             <div className="space-y-1.5">
-              <Label>Target POS Terminal</Label>
+              <Label>{t('adminExt.settingsPanel.targetTerminal')}</Label>
               <Select
                 value={activeTerminalId ?? ''}
                 onValueChange={(v) => {
@@ -475,12 +482,12 @@ export const PosSettingsGroupPanel: React.FC<PosSettingsGroupPanelProps> = ({
                 }}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select terminal" />
+                  <SelectValue placeholder={t('adminExt.settingsPanel.selectTerminal')} />
                 </SelectTrigger>
                 <SelectContent>
-                  {(hierarchy?.terminals ?? []).map((t) => (
-                    <SelectItem key={t.id} value={t.id}>
-                      {t.code} - {t.name}
+                  {(hierarchy?.terminals ?? []).map((term) => (
+                    <SelectItem key={term.id} value={term.id}>
+                      {term.code} - {term.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -493,21 +500,28 @@ export const PosSettingsGroupPanel: React.FC<PosSettingsGroupPanelProps> = ({
       {/* Group Settings Editors */}
       {groups.map((grp) => {
         const fields = GROUP_FIELD_DEFINITIONS[grp] ?? []
+        const groupLabel = t(`adminExt.settingsPanel.groups.${grp}`, { defaultValue: grp })
+        const scopeLabel = t(`adminExt.settingsPanel.scopes.${scopeType}`, { defaultValue: scopeType })
         return (
           <Card key={grp}>
             <CardHeader className="flex flex-row items-center justify-between gap-4">
               <div>
-                <CardTitle className="text-base">{grp} Policies</CardTitle>
+                <CardTitle className="text-base">
+                  {t('adminExt.settingsPanel.groupPoliciesTitle', { group: groupLabel })}
+                </CardTitle>
                 <CardDescription>
-                  Effective resolved values at {scopeType} scope {isFetching ? '(Refreshing...)' : ''}
+                  {t('adminExt.settingsPanel.resolvedAtScope', {
+                    scope: scopeLabel,
+                    refreshing: isFetching ? ` ${t('adminExt.settingsPanel.refreshingSuffix')}` : '',
+                  })}
                 </CardDescription>
               </div>
               <Button
                 disabled={saveGroupMutation.isPending}
                 onClick={() => saveGroupMutation.mutate(grp)}
               >
-                <Save className="mr-1.5 h-4 w-4" />
-                Save {grp} at {scopeType}
+                <Save className="me-1.5 h-4 w-4" />
+                {t('adminExt.settingsPanel.saveGroupBtn', { group: groupLabel, scope: scopeLabel })}
               </Button>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -523,15 +537,19 @@ export const PosSettingsGroupPanel: React.FC<PosSettingsGroupPanelProps> = ({
                   >
                     <div className="space-y-1 md:col-span-7">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium">{field.label}</span>
+                        <span className="text-sm font-medium">{t(field.labelKey)}</span>
                         <Badge
                           variant={origin === scopeType ? 'default' : 'outline'}
                           className="text-[10px]"
                         >
-                          {origin === 'SYSTEM_DEFAULT' ? 'System Default' : `From ${origin}`}
+                          {origin === 'SYSTEM_DEFAULT'
+                            ? t('adminExt.settingsPanel.systemDefault')
+                            : t('adminExt.settingsPanel.fromScope', {
+                                scope: t(`adminExt.settingsPanel.scopes.${origin}`, { defaultValue: origin }),
+                              })}
                         </Badge>
                       </div>
-                      <p className="text-xs text-muted-foreground">{field.description}</p>
+                      <p className="text-xs text-muted-foreground">{t(field.descriptionKey)}</p>
                     </div>
                     <div className="md:col-span-5">
                       {field.type === 'boolean' && (
@@ -542,7 +560,9 @@ export const PosSettingsGroupPanel: React.FC<PosSettingsGroupPanelProps> = ({
                               setDraftValues((prev) => ({ ...prev, [flatKey]: checked }))
                             }
                           />
-                          <span className="text-xs font-mono">{val ? 'ON' : 'OFF'}</span>
+                          <span className="text-xs font-mono">
+                            {val ? t('adminExt.settingsPanel.toggleOn') : t('adminExt.settingsPanel.toggleOff')}
+                          </span>
                         </div>
                       )}
                       {field.type === 'number' && (
@@ -584,7 +604,7 @@ export const PosSettingsGroupPanel: React.FC<PosSettingsGroupPanelProps> = ({
                           <SelectContent>
                             {(field.options ?? []).map((opt) => (
                               <SelectItem key={opt} value={opt}>
-                                {opt}
+                                {t(`adminExt.settingsPanel.selectOptions.${opt}`, { defaultValue: opt })}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -604,10 +624,10 @@ export const PosSettingsGroupPanel: React.FC<PosSettingsGroupPanelProps> = ({
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Receipt className="h-4 w-4 text-primary" />
-              Live Receipt Layout Preview
+              {t('adminExt.settingsPanel.receiptPreviewTitle')}
             </CardTitle>
             <CardDescription>
-              Reflects live draft paper format, header/footer text, cashier visibility, and tax breakdown.
+              {t('adminExt.settingsPanel.receiptPreviewDescription')}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex justify-center overflow-x-auto bg-muted/70 p-6 rounded-b-lg">

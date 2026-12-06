@@ -72,7 +72,7 @@ export function RefundApprovalPage({ refundId }: { refundId: string }) {
       })
       void navigate({ to: '/refunds/$refundId', params: { refundId } })
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : 'Approval failed')
+      setErrorMsg(e instanceof Error ? e.message : t('errors.approvalFailed', 'Approval failed'))
     }
   }
 
@@ -86,7 +86,7 @@ export function RefundApprovalPage({ refundId }: { refundId: string }) {
       await rejectMutation.mutateAsync({ reason: comments.trim() })
       void navigate({ to: '/refunds/$refundId', params: { refundId } })
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : 'Rejection failed')
+      setErrorMsg(e instanceof Error ? e.message : t('errors.rejectionFailed', 'Rejection failed'))
     }
   }
 
@@ -185,7 +185,7 @@ export function RefundApprovalPage({ refundId }: { refundId: string }) {
                         : 'warning'
                   }
                 >
-                  {ap.decision}
+                  {t(`approvalDecisions.${ap.decision}`, ap.decision)}
                 </Badge>
               </div>
             ))}

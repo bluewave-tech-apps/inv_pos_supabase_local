@@ -273,7 +273,7 @@ function BranchesPage() {
     setFormError(null)
     try {
       if (!formData.companyId) {
-        setFormError('Please select a company.')
+        setFormError(t('lookups.pages.branches.errSelectCompany'))
         setIsSubmitting(false)
         return
       }
@@ -300,7 +300,7 @@ function BranchesPage() {
         await loadBranchesForCompany(companyId)
       }
     } catch (err: any) {
-      setFormError(err?.message || 'Failed to create branch')
+      setFormError(err?.message || t('lookups.pages.branches.errCreate'))
     } finally {
       setIsSubmitting(false)
     }
@@ -421,7 +421,7 @@ function BranchesPage() {
       sortable: true,
     },
     {
-      header: t('common.actions', 'Actions'),
+      header: t('common.actions.actions', 'Actions'),
       cell: (item) => (
         <div className="flex items-center justify-end gap-1">
           <Button
@@ -915,7 +915,7 @@ function BranchesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. BR-ALEX-01"
+              placeholder={t('lookups.pages.branches.placeholderCode')}
               value={formData.branchCode}
               onChange={(e) => setFormData({ ...formData, branchCode: e.target.value.toUpperCase() })}
               required
@@ -929,7 +929,7 @@ function BranchesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. Alexandria Distribution Hub"
+              placeholder={t('lookups.pages.branches.placeholderName')}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required
@@ -981,7 +981,7 @@ function BranchesPage() {
             </label>
             <Input
               type="email"
-              placeholder="branch@acmeglobal.com"
+              placeholder={t('lookups.pages.branches.placeholderEmail')}
               value={formData.email}
               onChange={(e) => setFormData({ ...formData, email: e.target.value })}
               className="text-xs"
@@ -994,7 +994,7 @@ function BranchesPage() {
             </label>
             <Input
               type="text"
-              placeholder="+20 3 555 1234"
+              placeholder={t('lookups.pages.branches.placeholderPhone')}
               value={formData.phone}
               onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
               className="text-xs"

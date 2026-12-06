@@ -90,7 +90,7 @@ function BusinessActivitiesPage() {
       setIsDialogOpen(false)
       loadData()
     } catch (err: any) {
-      setFormError(err?.message || 'Failed to create business activity')
+      setFormError(err?.message || t('lookups.pages.businessActivities.errCreate'))
     } finally {
       setIsSubmitting(false)
     }
@@ -107,7 +107,7 @@ function BusinessActivitiesPage() {
       })
       loadData()
     } catch (err: any) {
-      alert(err?.message || 'Failed to set primary activity')
+      alert(err?.message || t('lookups.pages.businessActivities.errSetPrimary'))
     }
   }
 
@@ -206,7 +206,7 @@ function BusinessActivitiesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. WHOLESALE_FOOD"
+              placeholder={t('lookups.pages.businessActivities.placeholderCode')}
               value={formData.code}
               onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
               required
@@ -220,7 +220,7 @@ function BusinessActivitiesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. Wholesale of Food, Beverages and Tobacco"
+              placeholder={t('lookups.pages.businessActivities.placeholderName')}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required
@@ -234,7 +234,7 @@ function BusinessActivitiesPage() {
             </label>
             <Input
               type="text"
-              placeholder="Operational description or license terms..."
+              placeholder={t('lookups.pages.businessActivities.placeholderDesc')}
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               className="text-xs"

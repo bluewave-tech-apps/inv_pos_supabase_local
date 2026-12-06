@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   CreditCard,
   Banknote,
@@ -44,14 +45,14 @@ export interface SplitPaymentWorkbenchProps {
   errorMessage?: string | null;
 }
 
-const TENDER_LABELS: Record<PaymentMethod, { label: string; icon: React.ReactNode }> = {
-  CASH: { label: 'Cash', icon: <Banknote className="h-3.5 w-3.5" /> },
-  CARD: { label: 'Card', icon: <CreditCard className="h-3.5 w-3.5" /> },
-  BANK_TRANSFER: { label: 'Bank Transfer', icon: <Building2 className="h-3.5 w-3.5" /> },
-  MOBILE_WALLET: { label: 'Mobile Wallet', icon: <Wallet className="h-3.5 w-3.5" /> },
-  STORE_CREDIT: { label: 'Store Credit', icon: <Coins className="h-3.5 w-3.5" /> },
-  GIFT_CARD: { label: 'Gift Card', icon: <Gift className="h-3.5 w-3.5" /> },
-  OTHER: { label: 'Other', icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
+const TENDER_ICONS: Record<PaymentMethod, React.ReactNode> = {
+  CASH: <Banknote className="h-3.5 w-3.5" />,
+  CARD: <CreditCard className="h-3.5 w-3.5" />,
+  BANK_TRANSFER: <Building2 className="h-3.5 w-3.5" />,
+  MOBILE_WALLET: <Wallet className="h-3.5 w-3.5" />,
+  STORE_CREDIT: <Coins className="h-3.5 w-3.5" />,
+  GIFT_CARD: <Gift className="h-3.5 w-3.5" />,
+  OTHER: <CheckCircle2 className="h-3.5 w-3.5" />,
 };
 
 export function SplitPaymentWorkbench({
@@ -64,6 +65,7 @@ export function SplitPaymentWorkbench({
   isSubmitting = false,
   errorMessage,
 }: SplitPaymentWorkbenchProps) {
+  const { t } = useTranslation('pos');
   const [rows, setRows] = useState<SplitPaymentRow[]>([
     { paymentMethod: 'CASH', amount: Number(grandTotal).toFixed(2), paymentReference: '' },
   ]);
@@ -97,13 +99,15 @@ export function SplitPaymentWorkbench({
       setGiftCardCheckStatus((prev) => ({
         ...prev,
         [index]: res.isValid
-          ? `Active · Balance $${Number(res.availableBalance).toFixed(2)}`
-          : res.message || `Invalid (${res.status})`,
+          ? t('cartOps.splitPayment.giftCardActiveBalance', {
+              balance: Number(res.availableBalance).toFixed(2),
+            })
+          : res.message || t('cartOps.splitPayment.giftCardInvalid', { status: res.status }),
       }));
     } catch (err) {
       setGiftCardCheckStatus((prev) => ({
         ...prev,
-        [index]: err instanceof Error ? err.message : 'Check failed',
+        [index]: err instanceof Error ? err.message : t('cartOps.splitPayment.giftCardCheckFailed'),
       }));
     }
   };
@@ -118,16 +122,22 @@ export function SplitPaymentWorkbench({
     <div className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-lg border bg-muted/30 p-3">
         <div>
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Invoice Total</p>
+          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
+            {t('cartOps.splitPayment.invoiceTotal')}
+          </p>
           <p className="text-lg font-bold tabular-nums">${summary.grandTotal.toFixed(2)}</p>
         </div>
         <div>
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Tendered</p>
+          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
+            {t('cartOps.splitPayment.tendered')}
+          </p>
           <p className="text-lg font-semibold tabular-nums">${summary.totalTendered.toFixed(2)}</p>
         </div>
         <div>
           <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
-            {summary.changeDue.gt(0) ? 'Change Due' : 'Remaining'}
+            {summary.changeDue.gt(0)
+              ? t('cartOps.splitPayment.changeDue')
+              : t('cartOps.splitPayment.remaining')}
           </p>
           <p
             className={`text-lg font-bold tabular-nums ${
@@ -145,7 +155,11 @@ export function SplitPaymentWorkbench({
 
       {customerId && Number(availableStoreCredit) > 0 && (
         <div className="flex items-center justify-between rounded-md border border-blue-500/30 bg-blue-500/5 px-3 py-2 text-xs">
-          <span>Customer Store Credit Available: ${Number(availableStoreCredit).toFixed(2)}</span>
+          <span>
+            {t('cartOps.splitPayment.storeCreditAvailable', {
+              amount: Number(availableStoreCredit).toFixed(2),
+            })}
+          </span>
           <Button
             type="button"
             variant="outline"
@@ -161,7 +175,7 @@ export function SplitPaymentWorkbench({
               }
             }}
           >
-            Apply Credit
+            {t('cartOps.splitPayment.applyCredit')}
           </Button>
         </div>
       )}
@@ -169,7 +183,7 @@ export function SplitPaymentWorkbench({
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Split Payment Tenders
+            {t('cartOps.splitPayment.splitTendersTitle')}
           </Label>
           <div className="flex flex-wrap gap-1.5">
             {(['CASH', 'CARD', 'GIFT_CARD', 'MOBILE_WALLET'] as PaymentMethod[]).map((m) => (
@@ -182,7 +196,7 @@ export function SplitPaymentWorkbench({
                 onClick={() => addTenderRow(m)}
               >
                 <Plus className="h-3 w-3" />
-                {TENDER_LABELS[m].label}
+                {t(`cartOps.splitPayment.tenders.${m}`)}
               </Button>
             ))}
           </div>
@@ -198,16 +212,18 @@ export function SplitPaymentWorkbench({
                 >
                   <SelectTrigger className="h-9">
                     <span className="flex items-center gap-2 truncate">
-                      {TENDER_LABELS[row.paymentMethod].icon}
-                      <span className="truncate">{TENDER_LABELS[row.paymentMethod].label}</span>
+                      {TENDER_ICONS[row.paymentMethod]}
+                      <span className="truncate">
+                        {t(`cartOps.splitPayment.tenders.${row.paymentMethod}`)}
+                      </span>
                     </span>
                   </SelectTrigger>
                   <SelectContent>
-                    {(Object.keys(TENDER_LABELS) as PaymentMethod[]).map((m) => (
+                    {(Object.keys(TENDER_ICONS) as PaymentMethod[]).map((m) => (
                       <SelectItem key={m} value={m}>
                         <span className="flex items-center gap-2">
-                          {TENDER_LABELS[m].icon}
-                          {TENDER_LABELS[m].label}
+                          {TENDER_ICONS[m]}
+                          {t(`cartOps.splitPayment.tenders.${m}`)}
                         </span>
                       </SelectItem>
                     ))}
@@ -220,7 +236,7 @@ export function SplitPaymentWorkbench({
                   step={1}
                   precision={2}
                   value={row.amount}
-                  ariaLabel={`Split tender amount ${idx + 1}`}
+                  ariaLabel={t('cartOps.splitPayment.splitAmountAria', { index: idx + 1 })}
                   onChange={(val) => updateRow(idx, { amount: val })}
                   placeholder="0.00"
                 />
@@ -232,8 +248,8 @@ export function SplitPaymentWorkbench({
                   className="h-9 text-xs"
                   placeholder={
                     row.paymentMethod === 'GIFT_CARD'
-                      ? 'Card # (GC-...) *'
-                      : 'Ref / Auth #'
+                      ? t('cartOps.splitPayment.giftCardPlaceholder')
+                      : t('cartOps.splitPayment.refPlaceholder')
                   }
                 />
               </div>
@@ -254,7 +270,7 @@ export function SplitPaymentWorkbench({
             {row.paymentMethod === 'GIFT_CARD' && (
               <div className="flex items-center justify-between text-xs pt-1">
                 <span className="text-muted-foreground">
-                  {giftCardCheckStatus[idx] || 'Enter gift card reference and verify balance.'}
+                  {giftCardCheckStatus[idx] || t('cartOps.splitPayment.giftCardPrompt')}
                 </span>
                 <Button
                   type="button"
@@ -263,7 +279,7 @@ export function SplitPaymentWorkbench({
                   className="h-6 text-[11px]"
                   onClick={() => handleCheckGiftCard(idx)}
                 >
-                  Verify Card
+                  {t('cartOps.splitPayment.verifyCard')}
                 </Button>
               </div>
             )}
@@ -279,7 +295,7 @@ export function SplitPaymentWorkbench({
             onChange={(e) => onAllowPartialChange(e.target.checked)}
             className="rounded border-input"
           />
-          Allow partial payment (post remaining balance to customer account receivable)
+          {t('cartOps.splitPayment.allowPartialPayment')}
         </label>
       )}
 
@@ -298,13 +314,13 @@ export function SplitPaymentWorkbench({
       >
         {isSubmitting ? (
           <>
-            <Loader2 className="h-4 w-4 animate-spin mr-2" />
-            Processing Atomic Checkout...
+            <Loader2 className="h-4 w-4 animate-spin me-2" />
+            {t('cartOps.splitPayment.processing')}
           </>
         ) : (
           <span className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4" />
-            Complete Sale (${summary.grandTotal.toFixed(2)})
+            {t('cartOps.splitPayment.completeSale', { total: summary.grandTotal.toFixed(2) })}
           </span>
         )}
       </Button>

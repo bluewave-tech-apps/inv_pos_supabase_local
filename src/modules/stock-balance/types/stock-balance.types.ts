@@ -343,10 +343,18 @@ export interface TransferReceiptRequest {
   lines: TransferReceiptLineInput[];
 }
 
+export interface TransferReturnToSourceRequest {
+  companyId: string;
+  dispatchTransactionId: string;
+  recallReason: string;
+  idempotencyKey: string;
+}
+
 export type TransferDispatchReceiptStatus =
   | 'PENDING'
   | 'PARTIALLY_RECEIVED'
-  | 'FULLY_RECEIVED';
+  | 'FULLY_RECEIVED'
+  | 'RETURNED_TO_SOURCE';
 
 export interface TransferDispatchReceiptLineSummaryDTO {
   inventoryItemId: string;
@@ -361,6 +369,7 @@ export interface TransferDispatchReceiptLineSummaryDTO {
   quantityReceivedIntact: string;
   quantityReceivedDamaged: string;
   quantityShortage: string;
+  quantityReturnedToSource: string;
   quantityRemainingInTransit: string;
 }
 
@@ -373,6 +382,7 @@ export interface TransferReceiptHistoryLineDTO {
   quantityIntact: string;
   quantityDamaged: string;
   quantityShortage: string;
+  quantityReturned?: string;
   notes: string | null;
 }
 
@@ -384,9 +394,11 @@ export interface TransferReceiptHistoryEntryDTO {
   postedAt: string | null;
   postedByEmployeeName: string | null;
   notes: string | null;
+  isRecall?: boolean;
   totalIntact: string;
   totalDamaged: string;
   totalShortage: string;
+  totalReturned?: string;
   lines: TransferReceiptHistoryLineDTO[];
 }
 
@@ -446,6 +458,10 @@ export interface IStockPostingEngine {
   ): Promise<PostInventoryTransactionResult>;
   postTransferReceipt(
     request: TransferReceiptRequest,
+    actorEmployeeId?: string
+  ): Promise<PostInventoryTransactionResult>;
+  postTransferReturnToSource(
+    request: TransferReturnToSourceRequest,
     actorEmployeeId?: string
   ): Promise<PostInventoryTransactionResult>;
   postRelocation(

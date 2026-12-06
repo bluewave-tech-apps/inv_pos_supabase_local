@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   useMutation,
   useQuery,
@@ -73,6 +74,7 @@ export function PosApprovalsQueuePanel({
   showInlinePinGrant = true,
   onApprovalGranted,
 }: PosApprovalsQueuePanelProps) {
+  const { t } = useTranslation('pos');
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<'ALL' | PosApprovalStatus>('PENDING');
   const [searchFilter, setSearchFilter] = useState('');
@@ -117,20 +119,29 @@ export function PosApprovalsQueuePanel({
       }),
     onSuccess: (updated) => {
       setErrorMsg(null);
-      setSuccessMsg(`Approval ${updated.operationType} marked ${updated.status}.`);
+      setSuccessMsg(
+        t('cartOps.approvals.approvalMarked', {
+          operation: t(`cartOps.approvals.opTypes.${updated.operationType}`, {
+            defaultValue: updated.operationType,
+          }),
+          status: t(`cartOps.approvals.statuses.${updated.status}`, {
+            defaultValue: updated.status,
+          }),
+        })
+      );
       queryClient.invalidateQueries({ queryKey: ['pos-approvals-queue'] });
       if (updated.status === 'APPROVED') onApprovalGranted?.(updated);
     },
     onError: (err) => {
       setSuccessMsg(null);
-      setErrorMsg(err instanceof Error ? err.message : 'Approval decision failed.');
+      setErrorMsg(err instanceof Error ? err.message : t('cartOps.approvals.decisionFailed'));
     },
   });
 
   const pinGrantMutation = useMutation({
     mutationFn: () => {
       if (!terminalId) {
-        throw new Error('Select a POS terminal before issuing an inline PIN override.');
+        throw new Error(t('cartOps.approvals.selectTerminalError'));
       }
       return grantInlinePinOverrideServerFn({
         data: {
@@ -147,7 +158,7 @@ export function PosApprovalsQueuePanel({
     },
     onSuccess: (granted) => {
       setErrorMsg(null);
-      setSuccessMsg(`Inline supervisor PIN override approved (${granted.id}).`);
+      setSuccessMsg(t('cartOps.approvals.pinOverrideApproved', { id: granted.id }));
       setSupervisorPin('');
       setInlineReason('');
       queryClient.invalidateQueries({ queryKey: ['pos-approvals-queue'] });
@@ -155,7 +166,7 @@ export function PosApprovalsQueuePanel({
     },
     onError: (err) => {
       setSuccessMsg(null);
-      setErrorMsg(err instanceof Error ? err.message : 'Supervisor PIN override rejected.');
+      setErrorMsg(err instanceof Error ? err.message : t('cartOps.approvals.pinOverrideRejected'));
     },
   });
 
@@ -163,10 +174,14 @@ export function PosApprovalsQueuePanel({
     () => [
       {
         accessorKey: 'operationType',
-        header: 'Operation',
+        header: t('cartOps.approvals.colOperation'),
         cell: ({ row }) => (
           <div className="space-y-0.5">
-            <Badge variant="outline">{row.original.operationType}</Badge>
+            <Badge variant="outline">
+              {t(`cartOps.approvals.opTypes.${row.original.operationType}`, {
+                defaultValue: row.original.operationType,
+              })}
+            </Badge>
             <p className="text-[11px] text-muted-foreground font-mono">
               {row.original.referenceEntityType}: {row.original.referenceEntityId}
             </p>
@@ -175,11 +190,12 @@ export function PosApprovalsQueuePanel({
       },
       {
         accessorKey: 'requestedByName',
-        header: 'Requester',
+        header: t('cartOps.approvals.colRequester'),
         cell: ({ row }) => (
           <div className="text-xs">
             <p className="font-medium">
-              {row.original.requestedByName || `Employee #${row.original.requestedByEmployeeId}`}
+              {row.original.requestedByName ||
+                t('cartOps.approvals.employeeNumber', { id: row.original.requestedByEmployeeId })}
             </p>
             <p className="text-muted-foreground">{row.original.reason}</p>
           </div>
@@ -187,7 +203,7 @@ export function PosApprovalsQueuePanel({
       },
       {
         id: 'threshold',
-        header: 'Amount / %',
+        header: t('cartOps.approvals.colThreshold'),
         cell: ({ row }) => (
           <span className="font-mono text-xs">
             {row.original.requestedAmount !== null && row.original.requestedAmount !== undefined
@@ -200,7 +216,7 @@ export function PosApprovalsQueuePanel({
       },
       {
         accessorKey: 'status',
-        header: 'Status',
+        header: t('cartOps.approvals.colStatus'),
         cell: ({ row }) => {
           const st = row.original.status;
           const variant =
@@ -211,10 +227,12 @@ export function PosApprovalsQueuePanel({
                 : 'destructive';
           return (
             <div className="space-y-0.5">
-              <Badge variant={variant}>{st}</Badge>
+              <Badge variant={variant}>
+                {t(`cartOps.approvals.statuses.${st}`, { defaultValue: st })}
+              </Badge>
               {row.original.approverName && (
                 <p className="text-[11px] text-muted-foreground">
-                  by {row.original.approverName}
+                  {t('cartOps.approvals.approvedBy', { name: row.original.approverName })}
                 </p>
               )}
             </div>
@@ -223,12 +241,12 @@ export function PosApprovalsQueuePanel({
       },
       {
         id: 'actions',
-        header: 'Decision',
+        header: t('cartOps.approvals.colDecision'),
         cell: ({ row }) =>
           row.original.status === 'PENDING' ? (
             <div className="flex flex-wrap items-center gap-2">
               <Input
-                placeholder="Notes..."
+                placeholder={t('cartOps.approvals.notesPlaceholder')}
                 className="h-8 w-36 text-xs"
                 value={decisionNotes[row.original.id] ?? ''}
                 onChange={(e) =>
@@ -249,8 +267,8 @@ export function PosApprovalsQueuePanel({
                   })
                 }
               >
-                <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
-                Approve
+                <CheckCircle2 className="me-1 h-3.5 w-3.5" />
+                {t('cartOps.approvals.approve')}
               </Button>
               <Button
                 size="sm"
@@ -264,18 +282,18 @@ export function PosApprovalsQueuePanel({
                   })
                 }
               >
-                <XCircle className="mr-1 h-3.5 w-3.5" />
-                Reject
+                <XCircle className="me-1 h-3.5 w-3.5" />
+                {t('cartOps.approvals.reject')}
               </Button>
             </div>
           ) : (
             <span className="text-xs text-muted-foreground">
-              {row.original.decisionNotes || 'Decided'}
+              {row.original.decisionNotes || t('cartOps.approvals.decided')}
             </span>
           ),
       },
     ],
-    [decisionNotes, decideMutation]
+    [decisionNotes, decideMutation, t]
   );
 
   const table = useReactTable({
@@ -307,12 +325,12 @@ export function PosApprovalsQueuePanel({
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base">
               <KeyRound className="h-4 w-4 text-primary" />
-              Inline Supervisor PIN Override
+              {t('cartOps.approvals.inlineTitle')}
             </CardTitle>
           </CardHeader>
           <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-6">
             <div>
-              <Label className="text-xs">Operation</Label>
+              <Label className="text-xs">{t('cartOps.approvals.operationLabel')}</Label>
               <Select
                 value={inlineOp}
                 onValueChange={(v) => setInlineOp(v as PosApprovalOperationType)}
@@ -323,23 +341,23 @@ export function PosApprovalsQueuePanel({
                 <SelectContent>
                   {OP_TYPES.map((op) => (
                     <SelectItem key={op} value={op}>
-                      {op}
+                      {t(`cartOps.approvals.opTypes.${op}`, { defaultValue: op })}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div>
-              <Label className="text-xs">Reference ID</Label>
+              <Label className="text-xs">{t('cartOps.approvals.referenceIdLabel')}</Label>
               <Input
                 className="h-9 text-xs"
-                placeholder="Invoice / Cart ID"
+                placeholder={t('cartOps.approvals.referenceIdPlaceholder')}
                 value={inlineRefId}
                 onChange={(e) => setInlineRefId(e.target.value)}
               />
             </div>
             <div>
-              <Label className="text-xs">Amount ($)</Label>
+              <Label className="text-xs">{t('cartOps.approvals.amountLabel')}</Label>
               <Input
                 className="h-9 text-xs"
                 type="number"
@@ -350,21 +368,21 @@ export function PosApprovalsQueuePanel({
               />
             </div>
             <div>
-              <Label className="text-xs">Supervisor Employee ID</Label>
+              <Label className="text-xs">{t('cartOps.approvals.supervisorEmpIdLabel')}</Label>
               <Input
                 className="h-9 text-xs"
-                placeholder="e.g. 2"
+                placeholder={t('cartOps.approvals.supervisorEmpIdPlaceholder')}
                 value={supervisorEmpId}
                 onChange={(e) => setSupervisorEmpId(e.target.value)}
               />
             </div>
             <div>
-              <Label className="text-xs">Supervisor PIN</Label>
+              <Label className="text-xs">{t('cartOps.approvals.supervisorPinLabel')}</Label>
               <Input
                 className="h-9 text-xs"
                 type="password"
                 inputMode="numeric"
-                placeholder="4-12 digits"
+                placeholder={t('cartOps.approvals.supervisorPinPlaceholder')}
                 value={supervisorPin}
                 onChange={(e) => setSupervisorPin(e.target.value)}
               />
@@ -381,13 +399,13 @@ export function PosApprovalsQueuePanel({
                 }
                 onClick={() => pinGrantMutation.mutate()}
               >
-                Verify & Approve
+                {t('cartOps.approvals.verifyAndApprove')}
               </Button>
             </div>
             <div className="md:col-span-6">
               <Input
                 className="h-9 text-xs"
-                placeholder="Override justification reason (required, min 3 characters)..."
+                placeholder={t('cartOps.approvals.reasonPlaceholder')}
                 value={inlineReason}
                 onChange={(e) => setInlineReason(e.target.value)}
               />
@@ -400,11 +418,11 @@ export function PosApprovalsQueuePanel({
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
             <Clock className="h-4 w-4 text-primary" />
-            POS Approval Queue ({approvals.length})
+            {t('cartOps.approvals.queueTitle', { count: approvals.length })}
           </CardTitle>
           <div className="flex flex-wrap items-center gap-2">
             <Input
-              placeholder="Filter approvals..."
+              placeholder={t('cartOps.approvals.filterPlaceholder')}
               className="h-8 w-44 text-xs"
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
@@ -412,7 +430,7 @@ export function PosApprovalsQueuePanel({
             <Input
               type="password"
               inputMode="numeric"
-              placeholder="Optional PIN for decision"
+              placeholder={t('cartOps.approvals.optionalPinPlaceholder')}
               className="h-8 w-40 text-xs"
               value={approverPinInput}
               onChange={(e) => setApproverPinInput(e.target.value)}
@@ -425,14 +443,20 @@ export function PosApprovalsQueuePanel({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="PENDING">PENDING</SelectItem>
-                <SelectItem value="APPROVED">APPROVED</SelectItem>
-                <SelectItem value="REJECTED">REJECTED</SelectItem>
-                <SelectItem value="EXPIRED">EXPIRED</SelectItem>
-                <SelectItem value="ALL">All Statuses</SelectItem>
+                <SelectItem value="PENDING">{t('cartOps.approvals.statuses.PENDING')}</SelectItem>
+                <SelectItem value="APPROVED">{t('cartOps.approvals.statuses.APPROVED')}</SelectItem>
+                <SelectItem value="REJECTED">{t('cartOps.approvals.statuses.REJECTED')}</SelectItem>
+                <SelectItem value="EXPIRED">{t('cartOps.approvals.statuses.EXPIRED')}</SelectItem>
+                <SelectItem value="ALL">{t('cartOps.approvals.allStatuses')}</SelectItem>
               </SelectContent>
             </Select>
-            <Button variant="outline" size="sm" className="h-8" onClick={() => refetch()}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8"
+              aria-label={t('cartOps.approvals.refreshAria')}
+              onClick={() => refetch()}
+            >
               <RefreshCw className="h-3.5 w-3.5" />
             </Button>
           </div>
@@ -457,13 +481,20 @@ export function PosApprovalsQueuePanel({
                 {isLoading ? (
                   <TableRow>
                     <TableCell colSpan={columns.length} className="h-24 text-center text-sm text-muted-foreground">
-                      Loading approval queue...
+                      {t('cartOps.approvals.loading')}
                     </TableCell>
                   </TableRow>
                 ) : table.getRowModel().rows.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={columns.length} className="h-24 text-center text-sm text-muted-foreground">
-                      No POS approval requests found for filter {statusFilter}.
+                      {t('cartOps.approvals.empty', {
+                        status:
+                          statusFilter === 'ALL'
+                            ? t('cartOps.approvals.allStatuses')
+                            : t(`cartOps.approvals.statuses.${statusFilter}`, {
+                                defaultValue: statusFilter,
+                              }),
+                      })}
                     </TableCell>
                   </TableRow>
                 ) : (

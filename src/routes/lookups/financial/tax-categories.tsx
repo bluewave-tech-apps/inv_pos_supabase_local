@@ -74,7 +74,7 @@ function TaxCategoriesPage() {
       setIsDialogOpen(false)
       loadData()
     } catch (err: any) {
-      setFormError(err?.message || 'Failed to create tax category')
+      setFormError(err?.message || t('lookups.pages.taxCategories.errCreate'))
     } finally {
       setIsSubmitting(false)
     }
@@ -150,7 +150,7 @@ function TaxCategoriesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. REVERSE_CHARGE"
+              placeholder={t('lookups.pages.taxCategories.placeholderCode')}
               value={formData.code}
               onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
               required
@@ -164,7 +164,7 @@ function TaxCategoriesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. Reverse Charge Mechanism (B2B Import)"
+              placeholder={t('lookups.pages.taxCategories.placeholderName')}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required
@@ -178,7 +178,7 @@ function TaxCategoriesPage() {
             </label>
             <Input
               type="text"
-              placeholder="Rules governing application on invoice line items..."
+              placeholder={t('lookups.pages.taxCategories.placeholderDesc')}
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               className="text-xs"

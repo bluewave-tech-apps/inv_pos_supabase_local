@@ -518,7 +518,7 @@ function StorageConditionsPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. ULTRA_LOW_FREEZER"
+              placeholder={t("lookups.pages.storageConditions.placeholderCode")}
               value={formData.code}
               onChange={(e) =>
                 setFormData({ ...formData, code: e.target.value.toUpperCase() })
@@ -535,7 +535,7 @@ function StorageConditionsPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. Ultra-Low Deep Freeze (-80°C)"
+              placeholder={t("lookups.pages.storageConditions.placeholderName")}
               value={formData.name}
               onChange={(e) =>
                 setFormData({ ...formData, name: e.target.value })
@@ -551,7 +551,7 @@ function StorageConditionsPage() {
             </label>
             <Input
               type="text"
-              placeholder="Pharmaceutical, vaccine, or cryogenic requirements..."
+              placeholder={t("lookups.pages.storageConditions.placeholderDesc")}
               value={formData.description}
               onChange={(e) =>
                 setFormData({ ...formData, description: e.target.value })
@@ -646,7 +646,7 @@ function StorageConditionsPage() {
               <Input
                 type="number"
                 step="0.1"
-                placeholder="e.g. 2.0"
+                placeholder={t("lookups.pages.storageConditions.placeholderMinTemp")}
                 value={configForm.minTemperature}
                 onChange={(e) =>
                   setConfigForm({
@@ -667,7 +667,7 @@ function StorageConditionsPage() {
               <Input
                 type="number"
                 step="0.1"
-                placeholder="e.g. 8.0"
+                placeholder={t("lookups.pages.storageConditions.placeholderMaxTemp")}
                 value={configForm.maxTemperature}
                 onChange={(e) =>
                   setConfigForm({
@@ -693,7 +693,7 @@ function StorageConditionsPage() {
                 step="1"
                 min="0"
                 max="100"
-                placeholder="e.g. 35"
+                placeholder={t("lookups.pages.storageConditions.placeholderMinHum")}
                 value={configForm.minHumidity}
                 onChange={(e) =>
                   setConfigForm({ ...configForm, minHumidity: e.target.value })
@@ -713,7 +713,7 @@ function StorageConditionsPage() {
                 step="1"
                 min="0"
                 max="100"
-                placeholder="e.g. 65"
+                placeholder={t("lookups.pages.storageConditions.placeholderMaxHum")}
                 value={configForm.maxHumidity}
                 onChange={(e) =>
                   setConfigForm({ ...configForm, maxHumidity: e.target.value })
@@ -732,7 +732,7 @@ function StorageConditionsPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. Calibrated cold-chain sensors log telemetry every 5 minutes"
+              placeholder={t("lookups.pages.storageConditions.placeholderNotes")}
               value={configForm.notes}
               onChange={(e) =>
                 setConfigForm({ ...configForm, notes: e.target.value })

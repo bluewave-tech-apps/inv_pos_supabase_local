@@ -75,7 +75,7 @@ function UnitCategoriesPage() {
       setIsDialogOpen(false)
       loadData()
     } catch (err: any) {
-      setFormError(err?.message || 'Failed to create unit category')
+      setFormError(err?.message || t('lookups.pages.unitCategories.errCreate'))
     } finally {
       setIsSubmitting(false)
     }
@@ -97,7 +97,7 @@ function UnitCategoriesPage() {
       header: 'Units Count',
       cell: (item) => (
         <span className="font-mono text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground">
-          {item.units ? item.units.length : 0} units
+          {item.units ? t('lookups.pages.unitCategories.unitsCount', { count: item.units.length }) : t('lookups.pages.unitCategories.unitsCount', { count: 0 })}
         </span>
       ),
     },
@@ -155,11 +155,11 @@ function UnitCategoriesPage() {
         <div className="space-y-3.5">
           <div>
             <label className="block text-xs font-medium text-muted-foreground mb-1">
-              Dimension Code <span className="text-rose-500">*</span>
+              {t('lookups.pages.unitCategories.dimensionCodeLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
-              placeholder="e.g. TIME_DURATION"
+              placeholder={t('lookups.pages.unitCategories.placeholderCode')}
               value={formData.code}
               onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
               required
@@ -169,11 +169,11 @@ function UnitCategoriesPage() {
 
           <div>
             <label className="block text-xs font-medium text-muted-foreground mb-1">
-              Category Name <span className="text-rose-500">*</span>
+              {t('lookups.pages.unitCategories.categoryNameLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
-              placeholder="e.g. Time & Duration"
+              placeholder={t('lookups.pages.unitCategories.placeholderName')}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required
@@ -183,11 +183,11 @@ function UnitCategoriesPage() {
 
           <div>
             <label className="block text-xs font-medium text-muted-foreground mb-1">
-              Description
+              {t('lookups.pages.unitCategories.descriptionLabel')}
             </label>
             <Input
               type="text"
-              placeholder="e.g. Standard temporal intervals for shift durations and batch aging"
+              placeholder={t('lookups.pages.unitCategories.placeholderDesc')}
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               className="text-xs"
@@ -203,7 +203,7 @@ function UnitCategoriesPage() {
               className="rounded border-slate-300 text-amber-500 focus:ring-ring"
             />
             <label htmlFor="uc-active" className="text-xs text-muted-foreground">
-              Active measurement dimension
+              {t('lookups.pages.unitCategories.activeLabel')}
             </label>
           </div>
         </div>

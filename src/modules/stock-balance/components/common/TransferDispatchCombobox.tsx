@@ -143,11 +143,15 @@ export function TransferDispatchCombobox({
                         ? 'warning'
                         : selectedDispatch.receiptStatus === 'FULLY_RECEIVED'
                           ? 'success'
-                          : 'info'
+                          : selectedDispatch.receiptStatus === 'RETURNED_TO_SOURCE'
+                            ? 'secondary'
+                            : 'info'
                     }
                     className="h-4 px-1.5 text-[10px] font-mono shrink-0"
                   >
-                    {formatQty(selectedDispatch.totalRemainingInTransitQty)} in transit
+                    {selectedDispatch.receiptStatus === 'RETURNED_TO_SOURCE'
+                      ? 'Returned to Source'
+                      : `${formatQty(selectedDispatch.totalRemainingInTransitQty)} in transit`}
                   </Badge>
                 </span>
               ) : (
@@ -233,7 +237,9 @@ export function TransferDispatchCombobox({
                             ? 'warning'
                             : d.receiptStatus === 'FULLY_RECEIVED'
                               ? 'success'
-                              : 'info'
+                              : d.receiptStatus === 'RETURNED_TO_SOURCE'
+                                ? 'secondary'
+                                : 'info'
                         }
                         className="h-4 px-1.5 text-[10px] font-mono shrink-0"
                       >
@@ -241,7 +247,9 @@ export function TransferDispatchCombobox({
                           ? 'Partial'
                           : d.receiptStatus === 'FULLY_RECEIVED'
                             ? 'Received'
-                            : 'Pending'}
+                            : d.receiptStatus === 'RETURNED_TO_SOURCE'
+                              ? 'Returned'
+                              : 'Pending'}
                       </Badge>
                     </div>
 

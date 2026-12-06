@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, CheckCircle2, Lock, ReceiptText } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -53,6 +54,8 @@ export function RegisterSessionsList({
   canReconcile = true,
   canForceClose = true,
 }: RegisterSessionsListProps) {
+  const { t, i18n } = useTranslation('pos')
+  const locale = i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US'
   const queryClient = useQueryClient()
   const [reconcileTarget, setReconcileTarget] = useState<RegisterSessionRow | null>(null)
   const [forceCloseTarget, setForceCloseTarget] = useState<RegisterSessionRow | null>(null)
@@ -67,7 +70,7 @@ export function RegisterSessionsList({
 
   const reconcileMutation = useMutation({
     mutationFn: () => {
-      if (!reconcileTarget) throw new Error('No register session selected.')
+      if (!reconcileTarget) throw new Error(t('adminExt.registerSessions.noSessionSelected'))
       return reconcileRegisterSessionServerFn({
         data: {
           registerSessionId: reconcileTarget.id,
@@ -83,12 +86,12 @@ export function RegisterSessionsList({
       setNotes('')
       await refresh()
     },
-    onError: (err) => setErrorMessage(err instanceof Error ? err.message : 'Reconciliation failed.'),
+    onError: (err) => setErrorMessage(err instanceof Error ? err.message : t('adminExt.registerSessions.reconcileFailed')),
   })
 
   const forceCloseMutation = useMutation({
     mutationFn: () => {
-      if (!forceCloseTarget) throw new Error('No register session selected.')
+      if (!forceCloseTarget) throw new Error(t('adminExt.registerSessions.noSessionSelected'))
       return forceCloseRegisterSessionServerFn({
         data: {
           registerSessionId: forceCloseTarget.id,
@@ -102,7 +105,7 @@ export function RegisterSessionsList({
       setNotes('')
       await refresh()
     },
-    onError: (err) => setErrorMessage(err instanceof Error ? err.message : 'Force close failed.'),
+    onError: (err) => setErrorMessage(err instanceof Error ? err.message : t('adminExt.registerSessions.forceCloseFailed')),
   })
 
   return (
@@ -115,26 +118,28 @@ export function RegisterSessionsList({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Register Sessions ({sessions.length})</CardTitle>
+          <CardTitle className="text-base">
+            {t('adminExt.registerSessions.title', { count: sessions.length })}
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Session / Register</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Opening</TableHead>
-                <TableHead className="text-right">Expected Cash</TableHead>
-                <TableHead className="text-right">Actual / Variance</TableHead>
-                <TableHead>Operators</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>{t('adminExt.registerSessions.colSessionRegister')}</TableHead>
+                <TableHead>{t('adminExt.registerSessions.colStatus')}</TableHead>
+                <TableHead className="text-end">{t('adminExt.registerSessions.colOpening')}</TableHead>
+                <TableHead className="text-end">{t('adminExt.registerSessions.colExpectedCash')}</TableHead>
+                <TableHead className="text-end">{t('adminExt.registerSessions.colActualVariance')}</TableHead>
+                <TableHead>{t('adminExt.registerSessions.colOperators')}</TableHead>
+                <TableHead className="text-end">{t('adminExt.registerSessions.colActions')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {sessions.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
-                    No register sessions found.
+                    {t('adminExt.registerSessions.empty')}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -147,7 +152,9 @@ export function RegisterSessionsList({
                           #{s.id} · {s.registerCode ?? s.cashRegisterId}
                         </div>
                         <div className="text-[11px] text-muted-foreground">
-                          Opened {new Date(s.openedAt).toLocaleString()}
+                          {t('adminExt.registerSessions.openedAt', {
+                            time: new Date(s.openedAt).toLocaleString(locale),
+                          })}
                         </div>
                       </TableCell>
                       <TableCell>
@@ -156,16 +163,16 @@ export function RegisterSessionsList({
                             STATUS_BADGE[s.status] ?? STATUS_BADGE.CLOSED
                           }`}
                         >
-                          {s.status}
+                          {t(`adminExt.registerSessions.statuses.${s.status}`, { defaultValue: s.status })}
                         </span>
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs">
+                      <TableCell className="text-end font-mono text-xs">
                         {s.openingBalance.toFixed(2)}
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs">
+                      <TableCell className="text-end font-mono text-xs">
                         {s.expectedCash.toFixed(2)}
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs">
+                      <TableCell className="text-end font-mono text-xs">
                         {s.actualCash !== null && s.actualCash !== undefined ? (
                           <div>
                             <div>{s.actualCash.toFixed(2)}</div>
@@ -182,22 +189,30 @@ export function RegisterSessionsList({
                         )}
                       </TableCell>
                       <TableCell className="text-xs">
-                        <div>Opened: {s.openedByName ?? s.openedByEmployeeId}</div>
+                        <div>
+                          {t('adminExt.registerSessions.openedBy', {
+                            name: s.openedByName ?? s.openedByEmployeeId,
+                          })}
+                        </div>
                         {s.closedByEmployeeId && (
                           <div className="text-muted-foreground">
-                            Closed: {s.closedByName ?? s.closedByEmployeeId}
+                            {t('adminExt.registerSessions.closedBy', {
+                              name: s.closedByName ?? s.closedByEmployeeId,
+                            })}
                           </div>
                         )}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">
                         <div className="flex justify-end gap-1.5">
                           <Button
                             size="sm"
                             variant="outline"
                             onClick={() => setXzSessionId(s.id)}
                           >
-                            <ReceiptText className="mr-1 h-3.5 w-3.5" />
-                            {s.status === 'OPEN' ? 'X-Report' : 'Z-Report'}
+                            <ReceiptText className="me-1 h-3.5 w-3.5" />
+                            {s.status === 'OPEN'
+                              ? t('adminExt.registerSessions.xReport')
+                              : t('adminExt.registerSessions.zReport')}
                           </Button>
                           {canReconcile &&
                             ['CLOSED', 'PENDING_VARIANCE_APPROVAL', 'FORCE_CLOSED'].includes(
@@ -212,8 +227,8 @@ export function RegisterSessionsList({
                                   setNotes('')
                                 }}
                               >
-                                <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
-                                Reconcile
+                                <CheckCircle2 className="me-1 h-3.5 w-3.5" />
+                                {t('adminExt.registerSessions.reconcileBtn')}
                               </Button>
                             )}
                           {canForceClose &&
@@ -226,8 +241,8 @@ export function RegisterSessionsList({
                                   setNotes('')
                                 }}
                               >
-                                <Lock className="mr-1 h-3.5 w-3.5" />
-                                Force Close
+                                <Lock className="me-1 h-3.5 w-3.5" />
+                                {t('adminExt.registerSessions.forceCloseBtn')}
                               </Button>
                             )}
                         </div>
@@ -249,44 +264,57 @@ export function RegisterSessionsList({
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Reconcile Register Session #{reconcileTarget?.id}</DialogTitle>
+            <DialogTitle>
+              {t('adminExt.registerSessions.reconcileTitle', { id: reconcileTarget?.id })}
+            </DialogTitle>
             <DialogDescription>
-              Sign off on closed drawer totals. Separation of duties blocks self-approval of
-              cash variances.
+              {t('adminExt.registerSessions.reconcileDescription')}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">
             <div className="rounded-md border border-border bg-muted/20 p-3 text-xs space-y-1">
-              <div>Expected: {reconcileTarget?.expectedCash.toFixed(2)}</div>
-              <div>Actual Counted: {reconcileTarget?.actualCash?.toFixed(2) ?? '—'}</div>
+              <div>
+                {t('adminExt.registerSessions.expectedLabel', {
+                  amount: reconcileTarget?.expectedCash.toFixed(2),
+                })}
+              </div>
+              <div>
+                {t('adminExt.registerSessions.actualCountedLabel', {
+                  amount: reconcileTarget?.actualCash?.toFixed(2) ?? '—',
+                })}
+              </div>
               <div className="font-semibold text-amber-300">
-                Variance: {reconcileTarget?.cashVariance?.toFixed(2) ?? '0.00'}
+                {t('adminExt.registerSessions.varianceLabel', {
+                  amount: reconcileTarget?.cashVariance?.toFixed(2) ?? '0.00',
+                })}
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label>Optional Adjusting Entry</Label>
+              <Label>{t('adminExt.registerSessions.adjustingEntryLabel')}</Label>
               <Input
                 value={adjustmentAmount}
                 onChange={(e) => setAdjustmentAmount(e.target.value)}
-                placeholder="0.00 (positive or negative)"
+                placeholder={t('adminExt.registerSessions.adjustingEntryPlaceholder')}
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Manager Sign-Off Notes</Label>
+              <Label>{t('adminExt.registerSessions.managerSignOffLabel')}</Label>
               <Textarea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Document variance verification reason..."
+                placeholder={t('adminExt.registerSessions.managerSignOffPlaceholder')}
                 rows={3}
               />
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setReconcileTarget(null)}>
-              Cancel
+              {t('adminExt.registerSessions.cancel')}
             </Button>
             <Button disabled={reconcileMutation.isPending} onClick={() => reconcileMutation.mutate()}>
-              {reconcileMutation.isPending ? 'Reconciling...' : 'Confirm Reconciliation'}
+              {reconcileMutation.isPending
+                ? t('adminExt.registerSessions.reconciling')
+                : t('adminExt.registerSessions.confirmReconcile')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -302,31 +330,33 @@ export function RegisterSessionsList({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-red-400">
               <AlertTriangle className="h-5 w-5" />
-              Force Close Register Session #{forceCloseTarget?.id}
+              {t('adminExt.registerSessions.forceCloseTitle', { id: forceCloseTarget?.id })}
             </DialogTitle>
             <DialogDescription>
-              Override open drawer session immediately. A mandatory audit reason is required.
+              {t('adminExt.registerSessions.forceCloseDescription')}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">
-            <Label>Force Close Reason</Label>
+            <Label>{t('adminExt.registerSessions.forceCloseReasonLabel')}</Label>
             <Textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Abandoned drawer / shift emergency / hardware failure..."
+              placeholder={t('adminExt.registerSessions.forceCloseReasonPlaceholder')}
               rows={3}
             />
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setForceCloseTarget(null)}>
-              Cancel
+              {t('adminExt.registerSessions.cancel')}
             </Button>
             <Button
               variant="destructive"
               disabled={forceCloseMutation.isPending || notes.trim().length < 3}
               onClick={() => forceCloseMutation.mutate()}
             >
-              {forceCloseMutation.isPending ? 'Closing...' : 'Force Close Drawer'}
+              {forceCloseMutation.isPending
+                ? t('adminExt.registerSessions.closing')
+                : t('adminExt.registerSessions.forceCloseConfirm')}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -7,6 +7,7 @@
 import React, { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import {
   FileSpreadsheet,
   Users,
@@ -31,6 +32,7 @@ export const Route = createFileRoute('/purchasing/reports/')({
 });
 
 function PurchasingReportsHubPage() {
+  const { t } = useTranslation('purchasing');
   const [activeTab, setActiveTab] = useState<'SUPPLIERS' | 'DAMAGED'>('SUPPLIERS');
 
   const {
@@ -58,16 +60,16 @@ function PurchasingReportsHubPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
             <FileSpreadsheet className="h-6 w-6 text-primary" />
-            Purchasing Analytics & Operational Reports
+            {t('reports.hubTitle')}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Comprehensive audit reports on vendor fulfillment, damaged shipments, and price variance
+            {t('reports.hubSubtitle')}
           </p>
         </div>
 
         <Link to="/purchasing/reports/price-variance">
           <Button variant="outline" className="gap-1.5">
-            <DollarSign className="h-4 w-4" /> View Price Variance (PPV)
+            <DollarSign className="h-4 w-4" /> {t('reports.viewPpvBtn')}
           </Button>
         </Link>
       </div>
@@ -80,7 +82,7 @@ function PurchasingReportsHubPage() {
           onClick={() => setActiveTab('SUPPLIERS')}
           className="gap-2"
         >
-          <Users className="h-4 w-4" /> Supplier Performance Scorecards
+          <Users className="h-4 w-4" /> {t('reports.tabSuppliers')}
         </Button>
         <Button
           variant={activeTab === 'DAMAGED' ? 'default' : 'ghost'}
@@ -88,7 +90,7 @@ function PurchasingReportsHubPage() {
           onClick={() => setActiveTab('DAMAGED')}
           className="gap-2"
         >
-          <ShieldAlert className="h-4 w-4" /> Damaged & Defective Goods Breakdown
+          <ShieldAlert className="h-4 w-4" /> {t('reports.tabDamaged')}
         </Button>
       </div>
 
@@ -98,10 +100,10 @@ function PurchasingReportsHubPage() {
           <CardHeader className="pb-3 flex flex-row items-center justify-between">
             <div>
               <CardTitle className="text-base font-semibold">
-                Vendor Delivery & Quality Performance
+                {t('reports.suppliersCardTitle')}
               </CardTitle>
               <p className="text-xs text-muted-foreground">
-                Punctuality, damage ratios, and net purchase price variances per supplier
+                {t('reports.suppliersCardSubtitle')}
               </p>
             </div>
             <Button
@@ -127,10 +129,10 @@ function PurchasingReportsHubPage() {
           <CardHeader className="pb-3 flex flex-row items-center justify-between">
             <div>
               <CardTitle className="text-base font-semibold">
-                Damaged & Rejected Goods Breakdown
+                {t('reports.damagedCardTitle')}
               </CardTitle>
               <p className="text-xs text-muted-foreground">
-                Defective units categorized into damaged stock, scrap, commercial return, and quarantine hold
+                {t('reports.damagedCardSubtitle')}
               </p>
             </div>
             <Button

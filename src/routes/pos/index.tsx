@@ -7,6 +7,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import {
   Monitor,
   Clock,
@@ -22,6 +23,8 @@ import {
   ShoppingCart,
   Tag,
 } from 'lucide-react';
+import i18nInstance from '@/lib/i18n';
+import { generateSeoMeta } from '@/lib/seo/meta';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -71,6 +74,12 @@ import { PermissionGate, ScreenGuard } from '@/modules/rbac/components/Permissio
 import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
 
 export const Route = createFileRoute('/pos/')({
+  head: () => ({
+    meta: generateSeoMeta({
+      title: i18nInstance.t('pos:opsSeo.indexTitle'),
+      description: i18nInstance.t('pos:opsSeo.indexDesc'),
+    }),
+  }),
   component: POSTerminalCashierPage,
 });
 
@@ -84,6 +93,7 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
 };
 
 function POSTerminalCashierPage() {
+  const { t, i18n } = useTranslation('pos');
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
   const [inStockOnly, setInStockOnly] = useState(false);
@@ -148,11 +158,11 @@ function POSTerminalCashierPage() {
 
   const terminalOptions = useMemo<ComboboxOption[]>(
     () =>
-      terminals.map((t) => ({
-        value: t.id,
-        label: `${t.code} — ${t.name}`,
-        subLabel: t.defaultWarehouseName || undefined,
-        keywords: [t.code, t.name, t.defaultWarehouseName || ''],
+      terminals.map((term) => ({
+        value: term.id,
+        label: `${term.code} — ${term.name}`,
+        subLabel: term.defaultWarehouseName || undefined,
+        keywords: [term.code, term.name, term.defaultWarehouseName || ''],
       })),
     [terminals]
   );
@@ -352,7 +362,7 @@ function POSTerminalCashierPage() {
   const checkoutMutation = useMutation({
     mutationFn: (payments: SplitPaymentLine[]) => {
       if (!effectiveTerminalId || !effectiveSessionId) {
-        throw new Error('Please select a terminal with an active OPEN session before checkout.');
+        throw new Error(t('opsRoutes.index.sessionRequiredError'));
       }
       return executePOSCheckoutServerFn({
         data: {
@@ -409,7 +419,7 @@ function POSTerminalCashierPage() {
       queryClient.invalidateQueries({ queryKey: ['pos-suspended-carts'] });
     },
     onError: (err: any) => {
-      setCheckoutError(err?.message || 'Checkout failed.');
+      setCheckoutError(err?.message || t('opsRoutes.index.checkoutFailed'));
       void refetchTerminals();
     },
   });
@@ -422,16 +432,16 @@ function POSTerminalCashierPage() {
   );
 
   const roleCheckItems = [
-    { label: 'POS Sale Checkout', perm: 'pos.sale.create' },
-    { label: 'Product / Barcode Lookup', perm: 'pos.product.lookup' },
-    { label: 'Customer Select', perm: 'pos.customer.select' },
-    { label: 'Customer Quick-Create', perm: 'pos.customer.quick_create' },
-    { label: 'Hold / Suspend Order', perm: 'pos.cart.suspend' },
-    { label: 'Resume Held Order', perm: 'pos.cart.resume' },
-    { label: 'Manual Discounts', perm: 'pos.discount.apply' },
-    { label: 'Price Override', perm: 'pos.price.override' },
-    { label: 'POS Returns & Refunds', perm: 'pos.return.create' },
-    { label: 'Approve / Override Returns', perm: 'pos.return.override' },
+    { label: t('opsRoutes.index.permChecks.saleCreate'), perm: 'pos.sale.create' },
+    { label: t('opsRoutes.index.permChecks.productLookup'), perm: 'pos.product.lookup' },
+    { label: t('opsRoutes.index.permChecks.customerSelect'), perm: 'pos.customer.select' },
+    { label: t('opsRoutes.index.permChecks.customerQuickCreate'), perm: 'pos.customer.quick_create' },
+    { label: t('opsRoutes.index.permChecks.cartSuspend'), perm: 'pos.cart.suspend' },
+    { label: t('opsRoutes.index.permChecks.cartResume'), perm: 'pos.cart.resume' },
+    { label: t('opsRoutes.index.permChecks.discountApply'), perm: 'pos.discount.apply' },
+    { label: t('opsRoutes.index.permChecks.priceOverride'), perm: 'pos.price.override' },
+    { label: t('opsRoutes.index.permChecks.returnCreate'), perm: 'pos.return.create' },
+    { label: t('opsRoutes.index.permChecks.returnOverride'), perm: 'pos.return.override' },
   ];
 
   return (
@@ -447,16 +457,15 @@ function POSTerminalCashierPage() {
             <DialogHeader>
               <DialogTitle className="flex items-center justify-center gap-2">
                 <Lock className="w-5 h-5 text-amber-500" />
-                POS Terminal Auto-Locked
+                {t('opsRoutes.index.autoLockedTitle')}
               </DialogTitle>
               <DialogDescription>
-                Locked due to {autoLogoutMinutes} minute(s) of cashier inactivity per POS security
-                settings.
+                {t('opsRoutes.index.autoLockedDesc', { minutes: autoLogoutMinutes })}
               </DialogDescription>
             </DialogHeader>
             <div className="flex justify-center gap-2 pt-2">
               <Button asChild>
-                <Link to="/pos/pin">Verify Operator PIN</Link>
+                <Link to="/pos/pin">{t('opsRoutes.index.verifyOperatorPin')}</Link>
               </Button>
             </div>
           </DialogContent>
@@ -465,14 +474,15 @@ function POSTerminalCashierPage() {
         {/* Returns & Refunds Modal (Permission + Terminal Capability + Session Gated) */}
         <Dialog open={isRefundModalOpen && hasOpenSession} onOpenChange={setIsRefundModalOpen}>
           <DialogContent className="w-[95vw] max-w-6xl sm:max-w-6xl max-h-[92vh] flex flex-col gap-0 p-0 overflow-hidden">
-            <DialogHeader className="shrink-0 border-b border-border px-6 py-4 pr-12">
+            <DialogHeader className="shrink-0 border-b border-border px-6 py-4 pe-12">
               <DialogTitle className="flex items-center gap-2">
                 <RotateCcw className="w-5 h-5 text-primary" />
-                POS Returns, Refunds &amp; Exchanges
+                {t('opsRoutes.index.returnsModalTitle')}
               </DialogTitle>
               <DialogDescription>
-                Look up a posted POS invoice, inspect returned items, and issue a refund or
-                exchange on Terminal {activeTerminal?.code || selectedTerminalId || ''}.
+                {t('opsRoutes.index.returnsModalDesc', {
+                  terminal: activeTerminal?.code || selectedTerminalId || '',
+                })}
               </DialogDescription>
             </DialogHeader>
             <div className="flex-1 overflow-y-auto px-6 py-5">
@@ -497,11 +507,10 @@ function POSTerminalCashierPage() {
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight flex items-center gap-2">
               <Monitor className="w-5 h-5 sm:w-6 sm:h-6 text-primary shrink-0" />
-              <span className="truncate">POS Terminal Cashier</span>
+              <span className="truncate">{t('opsRoutes.index.headerTitle')}</span>
             </h1>
             <p className="text-xs text-muted-foreground">
-              Live warehouse stock verification, QR/barcode camera &amp; device scanning, split-tender
-              checkout, and thermal receipt generation.
+              {t('opsRoutes.index.headerSubtitle')}
             </p>
           </div>
 
@@ -515,10 +524,12 @@ function POSTerminalCashierPage() {
                     selectTerminal(val);
                   }}
                   placeholder={
-                    terminals.length === 0 ? 'No Active POS Terminals' : 'Select POS Terminal...'
+                    terminals.length === 0
+                      ? t('opsRoutes.index.noActiveTerminals')
+                      : t('opsRoutes.index.selectTerminalPlaceholder')
                   }
-                  searchPlaceholder="Search terminal or warehouse..."
-                  emptyText="No matching active terminals."
+                  searchPlaceholder={t('opsRoutes.index.searchTerminalPlaceholder')}
+                  emptyText={t('opsRoutes.index.emptyTerminals')}
                   triggerClassName="h-9 text-xs font-medium"
                 />
               </div>
@@ -529,14 +540,19 @@ function POSTerminalCashierPage() {
               className="flex items-center gap-1 py-1"
             >
               <Clock className="w-3.5 h-3.5" />
-              {hasOpenSession ? `Session #${effectiveSessionId} OPEN` : 'No Open Session'}
+              {hasOpenSession
+                ? t('opsRoutes.index.sessionOpenBadge', { id: effectiveSessionId })
+                : t('opsRoutes.index.noOpenSessionBadge')}
             </Badge>
 
             {activePriceList && (
               <Badge
                 variant="outline"
                 className="flex items-center gap-1 py-1 border-primary/30 bg-primary/5 text-xs"
-                title={`Active Price List: ${activePriceList.name} (${activePriceList.code})`}
+                title={t('opsRoutes.index.activePriceListTitle', {
+                  name: activePriceList.name,
+                  code: activePriceList.code,
+                })}
               >
                 <Tag className="w-3 h-3 text-primary" />
                 <span className="font-mono">{activePriceList.code}</span>
@@ -556,7 +572,7 @@ function POSTerminalCashierPage() {
                   disabled={!hasOpenSession}
                   title={
                     !hasOpenSession
-                      ? 'Open a terminal session before processing returns & refunds'
+                      ? t('opsRoutes.index.openSessionBeforeReturns')
                       : undefined
                   }
                   onClick={() => {
@@ -567,7 +583,7 @@ function POSTerminalCashierPage() {
                   className="gap-1.5 text-xs"
                 >
                   <RotateCcw className="w-3.5 h-3.5 text-primary" />
-                  Returns &amp; Refunds
+                  {t('opsRoutes.index.returnsRefundsButton')}
                 </Button>
               </PermissionGate>
             )}
@@ -575,7 +591,7 @@ function POSTerminalCashierPage() {
             <PermissionGate anyOf={['pos.session.view', 'pos.session.open', 'pos.sale.create']}>
               <Link to="/pos/sessions">
                 <Button variant="outline" size="sm" className="text-xs">
-                  Manage Drawer Session
+                  {t('opsRoutes.index.manageDrawerSession')}
                 </Button>
               </Link>
             </PermissionGate>
@@ -588,10 +604,10 @@ function POSTerminalCashierPage() {
                   variant="outline"
                   size="sm"
                   className="gap-1.5 text-xs"
-                  title="Inspect Active POS Roles, Permissions & Terminal Settings"
+                  title={t('opsRoutes.index.inspectRolesTitle')}
                 >
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                  Roles &amp; POS Policy
+                  {t('opsRoutes.index.rolesPolicyButton')}
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-80 p-3 space-y-3 text-xs" align="end">
@@ -599,15 +615,17 @@ function POSTerminalCashierPage() {
                   <div className="font-semibold flex items-center justify-between">
                     <span className="flex items-center gap-1.5">
                       <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                      Active Operator Roles
+                      {t('opsRoutes.index.activeOperatorRoles')}
                     </span>
                     <Badge variant="secondary" className="text-[10px]">
-                      {roles.length} Role(s)
+                      {t('opsRoutes.index.rolesCount', { count: roles.length })}
                     </Badge>
                   </div>
                   <div className="flex flex-wrap gap-1 pt-1">
                     {roles.length === 0 ? (
-                      <span className="text-muted-foreground">No roles assigned</span>
+                      <span className="text-muted-foreground">
+                        {t('opsRoutes.index.noRolesAssigned')}
+                      </span>
                     ) : (
                       roles.map((r) => (
                         <Badge key={r.roleKey} variant="outline" className="text-[10px]">
@@ -620,7 +638,7 @@ function POSTerminalCashierPage() {
 
                 <div className="space-y-1 border-b pb-2">
                   <div className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground">
-                    POS Permission Checks
+                    {t('opsRoutes.index.permissionChecksTitle')}
                   </div>
                   <div className="grid grid-cols-1 gap-1 pt-1">
                     {roleCheckItems.map((rc) => {
@@ -632,7 +650,7 @@ function POSTerminalCashierPage() {
                             variant={allowed ? 'default' : 'destructive'}
                             className="text-[9px] px-1.5 py-0 h-4"
                           >
-                            {allowed ? 'Allowed' : 'Denied'}
+                            {allowed ? t('opsRoutes.index.allowed') : t('opsRoutes.index.denied')}
                           </Badge>
                         </div>
                       );
@@ -644,36 +662,38 @@ function POSTerminalCashierPage() {
                   <div className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground flex items-center justify-between">
                     <span className="flex items-center gap-1">
                       <Settings2 className="w-3.5 h-3.5" />
-                      Applied POS Settings
+                      {t('opsRoutes.index.appliedSettingsTitle')}
                     </span>
                     <PermissionGate anyOf={['pos.settings.view', 'pos.settings.manage']}>
                       <Link
                         to="/pos/admin/settings/general"
                         className="text-[10px] text-primary hover:underline"
                       >
-                        Configure
+                        {t('opsRoutes.index.configure')}
                       </Link>
                     </PermissionGate>
                   </div>
                   <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] pt-1">
-                    <span className="text-muted-foreground">Currency:</span>
-                    <span className="font-mono font-medium text-right">{currencyCode}</span>
-                    <span className="text-muted-foreground">Stock Check:</span>
-                    <span className="font-mono font-medium text-right">{stockCheckMode}</span>
-                    <span className="text-muted-foreground">Barcode Auto-Add:</span>
-                    <span className="font-mono font-medium text-right">
-                      {enableBarcodeAutoAdd ? 'ON' : 'OFF'}
+                    <span className="text-muted-foreground">{t('opsRoutes.index.settingCurrency')}</span>
+                    <span className="font-mono font-medium text-end">{currencyCode}</span>
+                    <span className="text-muted-foreground">{t('opsRoutes.index.settingStockCheck')}</span>
+                    <span className="font-mono font-medium text-end">{stockCheckMode}</span>
+                    <span className="text-muted-foreground">{t('opsRoutes.index.settingBarcodeAutoAdd')}</span>
+                    <span className="font-mono font-medium text-end">
+                      {enableBarcodeAutoAdd ? t('opsRoutes.index.on') : t('opsRoutes.index.off')}
                     </span>
-                    <span className="text-muted-foreground">Require Customer:</span>
-                    <span className="font-mono font-medium text-right">
-                      {requireCustomerOnSale ? 'YES' : 'NO'}
+                    <span className="text-muted-foreground">{t('opsRoutes.index.settingRequireCustomer')}</span>
+                    <span className="font-mono font-medium text-end">
+                      {requireCustomerOnSale ? t('opsRoutes.common.yes') : t('opsRoutes.common.no')}
                     </span>
-                    <span className="text-muted-foreground">Max Cashier Disc:</span>
-                    <span className="font-mono font-medium text-right">
+                    <span className="text-muted-foreground">{t('opsRoutes.index.settingMaxCashierDisc')}</span>
+                    <span className="font-mono font-medium text-end">
                       {maxCashierDiscountPercent}%
                     </span>
-                    <span className="text-muted-foreground">Return Window:</span>
-                    <span className="font-mono font-medium text-right">{returnWindowDays}d</span>
+                    <span className="text-muted-foreground">{t('opsRoutes.index.settingReturnWindow')}</span>
+                    <span className="font-mono font-medium text-end">
+                      {t('opsRoutes.index.daysShort', { days: returnWindowDays })}
+                    </span>
                   </div>
                 </div>
               </PopoverContent>
@@ -704,15 +724,16 @@ function POSTerminalCashierPage() {
             <CardContent className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                <span>
-                  Posted Invoice <strong>{lastReceipt.invoiceNumber}</strong> — Total:{' '}
+                <span className="flex flex-wrap items-center gap-x-1.5">
+                  {t('opsRoutes.index.postedInvoice')}{' '}
+                  <strong>{lastReceipt.invoiceNumber}</strong> — {t('opsRoutes.index.totalLabel')}{' '}
                   <strong className="font-mono-numbers">
                     {formatPosMoney(
                       lastReceipt.totalAmount,
                       lastReceipt.printPayload?.currency ?? { code: currencyCode, symbol: currencySymbol.trim() }
                     )}
                   </strong>{' '}
-                  | Change Due:{' '}
+                  | {t('opsRoutes.index.changeDueLabel')}{' '}
                   <strong className="font-mono-numbers">
                     {formatPosMoney(
                       lastReceipt.changeDue,
@@ -727,8 +748,8 @@ function POSTerminalCashierPage() {
                   size="sm"
                   onClick={() => setIsReceiptModalOpen(true)}
                 >
-                  <Receipt className="w-3.5 h-3.5 mr-1" />
-                  View Receipt
+                  <Receipt className="w-3.5 h-3.5 me-1" />
+                  {t('opsRoutes.index.viewReceipt')}
                 </Button>
                 <PermissionGate anyOf={['pos.receipt.print', 'pos.sale.create']}>
                   <Button
@@ -736,13 +757,13 @@ function POSTerminalCashierPage() {
                     size="sm"
                     onClick={() => setPrintRequestNonce((n) => n + 1)}
                   >
-                    <Printer className="w-3.5 h-3.5 mr-1" />
-                    Print Receipt
+                    <Printer className="w-3.5 h-3.5 me-1" />
+                    {t('opsRoutes.index.printReceipt')}
                   </Button>
                 </PermissionGate>
                 <Button variant="outline" size="sm" asChild>
                   <Link to="/pos/receipt/$invoiceId" params={{ invoiceId: lastReceipt.invoiceId }}>
-                    Full Receipt
+                    {t('opsRoutes.index.fullReceipt')}
                   </Link>
                 </Button>
                 <Button
@@ -753,7 +774,7 @@ function POSTerminalCashierPage() {
                     setIsReceiptModalOpen(false);
                   }}
                 >
-                  Dismiss
+                  {t('opsRoutes.index.dismiss')}
                 </Button>
               </div>
             </CardContent>
@@ -830,12 +851,14 @@ function POSTerminalCashierPage() {
                 {!hasOpenSession ? (
                   <Badge variant="destructive" className="text-xs font-semibold gap-1">
                     <Lock className="w-3 h-3" />
-                    No Open Session
+                    {t('opsRoutes.index.noOpenSessionBadge')}
                   </Badge>
                 ) : (
                   <Badge variant="secondary" className="text-xs font-semibold tabular-nums">
-                    {items.length} {items.length === 1 ? 'line' : 'lines'} ·{' '}
-                    {Number.isInteger(totalItemUnits) ? totalItemUnits : totalItemUnits.toFixed(2)} qty
+                    {t('opsRoutes.index.mobileCartSummary', {
+                      count: items.length,
+                      qty: Number.isInteger(totalItemUnits) ? totalItemUnits : totalItemUnits.toFixed(2),
+                    })}
                   </Badge>
                 )}
               </div>
@@ -847,7 +870,7 @@ function POSTerminalCashierPage() {
                   </>
                 ) : (
                   <span className="text-xs font-normal text-muted-foreground">
-                    Open a session to enable checkout
+                    {t('opsRoutes.index.openSessionEnableCheckout')}
                   </span>
                 )}
               </div>
@@ -866,12 +889,12 @@ function POSTerminalCashierPage() {
               {hasOpenSession ? (
                 <>
                   <ShoppingCart className="w-4 h-4" />
-                  <span>View Cart &amp; Pay</span>
+                  <span>{t('opsRoutes.index.viewCartAndPay')}</span>
                 </>
               ) : (
                 <>
                   <Lock className="w-4 h-4" />
-                  <span>Session Locked</span>
+                  <span>{t('opsRoutes.index.sessionLocked')}</span>
                 </>
               )}
             </Button>
@@ -881,12 +904,12 @@ function POSTerminalCashierPage() {
         {/* Mobile / Tablet Slide-Over Cart Sheet (< lg) */}
         <Sheet open={isMobileCartOpen} onOpenChange={setIsMobileCartOpen}>
           <SheetContent
-            side="right"
+            side={i18n.language.startsWith('ar') ? 'left' : 'right'}
             className="w-full sm:max-w-md p-0 flex flex-col overflow-hidden"
           >
-            <SheetTitle className="sr-only">Active Register Cart</SheetTitle>
+            <SheetTitle className="sr-only">{t('opsRoutes.index.sheetTitle')}</SheetTitle>
             <SheetDescription className="sr-only">
-              Review cart items, adjust quantities and discounts, apply promotions, and proceed to payment.
+              {t('opsRoutes.index.sheetDescription')}
             </SheetDescription>
             <div className="flex-1 min-h-0 flex flex-col pt-8">
               <POSCart

@@ -1,4 +1,5 @@
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { CheckCircle2, Ban } from 'lucide-react'
 import type { PromotionChannelType } from '../types/promotions.types'
@@ -39,10 +40,11 @@ export function ScopeChannelSelector({
   onToggleExcludedSalesChannel,
   readOnly,
 }: ScopeChannelSelectorProps) {
+  const { t } = useTranslation('promotions')
   return (
     <div className="space-y-5">
       <div>
-        <div className="text-sm font-medium mb-2">Eligible Promotion Channel Types</div>
+        <div className="text-sm font-medium mb-2">{t('scope.eligibleChannelsTitle')}</div>
         <div className="flex flex-wrap gap-2">
           {ALL_CHANNELS.map((ch) => {
             const active = selectedChannels.includes(ch)
@@ -55,7 +57,7 @@ export function ScopeChannelSelector({
                 className="focus:outline-none"
               >
                 <Badge variant={active ? 'default' : 'outline'} className="cursor-pointer px-3 py-1">
-                  {ch.replace(/_/g, ' ')}
+                  {t(`channels.${ch}`, { defaultValue: ch.replace(/_/g, ' ') })}
                 </Badge>
               </button>
             )
@@ -69,7 +71,7 @@ export function ScopeChannelSelector({
             <div className="space-y-2">
               <div className="text-xs font-semibold flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                Allow Only Specific Sales Channels (Optional)
+                {t('scope.allowSpecificTitle')}
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {salesChannels.map((sc) => {
@@ -99,7 +101,7 @@ export function ScopeChannelSelector({
             <div className="space-y-2">
               <div className="text-xs font-semibold flex items-center gap-1.5 text-destructive">
                 <Ban className="h-3.5 w-3.5" />
-                Exclude Specific Sales Channels
+                {t('scope.excludeSpecificTitle')}
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {salesChannels.map((sc) => {
@@ -128,21 +130,25 @@ export function ScopeChannelSelector({
       )}
 
       <div className="rounded-md border bg-muted/20 p-3 text-xs space-y-1">
-        <div className="font-semibold text-foreground">Channel Eligibility Preview</div>
+        <div className="font-semibold text-foreground">{t('scope.previewTitle')}</div>
         <div className="text-muted-foreground">
-          Channel Types:{' '}
+          {t('scope.channelTypesLabel')}{' '}
           <span className="font-medium text-foreground">
-            {selectedChannels.length > 0 ? selectedChannels.join(', ') : 'ALL (Unrestricted)'}
+            {selectedChannels.length > 0
+              ? selectedChannels
+                  .map((ch) => t(`channels.${ch}`, { defaultValue: ch }))
+                  .join(', ')
+              : t('scope.allUnrestricted')}
           </span>
         </div>
         {includedSalesChannelIds.length > 0 && (
           <div className="text-emerald-700 dark:text-emerald-400">
-            Restricted to {includedSalesChannelIds.length} selected channel instance(s).
+            {t('scope.restrictedCount', { count: includedSalesChannelIds.length })}
           </div>
         )}
         {excludedSalesChannelIds.length > 0 && (
           <div className="text-destructive">
-            Excluded from {excludedSalesChannelIds.length} selected channel instance(s).
+            {t('scope.excludedCount', { count: excludedSalesChannelIds.length })}
           </div>
         )}
       </div>

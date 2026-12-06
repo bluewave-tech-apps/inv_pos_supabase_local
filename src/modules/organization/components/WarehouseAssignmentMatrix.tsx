@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Warehouse,
   Plus,
@@ -69,6 +70,7 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
   onUpdateCapabilities,
   onDeactivate,
 }) => {
+  const { t } = useTranslation('stores')
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false)
   const [editingAssignment, setEditingAssignment] = useState<StoreWarehouseAssignmentDTO | null>(null)
   const [selectedWarehouseId, setSelectedWarehouseId] = useState('')
@@ -159,21 +161,21 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
         return (
           <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
             <CheckCircle2 className="h-3 w-3" />
-            Approved
+            {t('status.approved')}
           </span>
         )
       case 'PENDING':
         return (
           <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
             <Clock className="h-3 w-3" />
-            Pending Review
+            {t('status.pending')}
           </span>
         )
       case 'REJECTED':
         return (
           <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300">
             <XCircle className="h-3 w-3" />
-            Rejected
+            {t('status.rejected')}
           </span>
         )
       default:
@@ -188,16 +190,16 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
         <div>
           <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
             <Layers className="h-4 w-4 text-purple-600" />
-            Assigned Storage Facilities ({assignments.length})
+            {t('matrix.assignedFacilities', { count: assignments.length })}
           </h3>
           <p className="text-xs text-zinc-500 mt-0.5">
-            Decoupled multi-warehouse fulfillment topology with independent capability routing.
+            {t('matrix.subtitle')}
           </p>
         </div>
 
         <Button onClick={handleOpenAssign} size="sm" className="gap-1.5">
           <Plus className="h-4 w-4" />
-          Link Warehouse
+          {t('matrix.linkWarehouse')}
         </Button>
       </div>
 
@@ -207,34 +209,34 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
           <TableHeader>
             <TableRow className="bg-zinc-50 dark:bg-zinc-800/50">
               <TableHead className="font-semibold text-xs text-zinc-600 dark:text-zinc-400">
-                Facility
+                {t('matrix.colFacility')}
               </TableHead>
               <TableHead className="font-semibold text-xs text-zinc-600 dark:text-zinc-400">
-                Branch / Scope
+                {t('matrix.colBranchScope')}
               </TableHead>
               <TableHead className="font-semibold text-xs text-zinc-600 dark:text-zinc-400 text-center">
-                Priority
+                {t('matrix.colPriority')}
               </TableHead>
               <TableHead className="font-semibold text-xs text-zinc-600 dark:text-zinc-400 text-center">
-                Can Sell
+                {t('matrix.colCanSell')}
               </TableHead>
               <TableHead className="font-semibold text-xs text-zinc-600 dark:text-zinc-400 text-center">
-                Can Fulfill
+                {t('matrix.colCanFulfill')}
               </TableHead>
               <TableHead className="font-semibold text-xs text-zinc-600 dark:text-zinc-400 text-center">
-                Can Replenish
+                {t('matrix.colCanReplenish')}
               </TableHead>
               <TableHead className="font-semibold text-xs text-zinc-600 dark:text-zinc-400 text-center">
-                Returns
+                {t('matrix.colReturns')}
               </TableHead>
               <TableHead className="font-semibold text-xs text-zinc-600 dark:text-zinc-400">
-                Default Source
+                {t('matrix.colDefaultSource')}
               </TableHead>
               <TableHead className="font-semibold text-xs text-zinc-600 dark:text-zinc-400 text-center">
-                Approval
+                {t('matrix.colApproval')}
               </TableHead>
-              <TableHead className="font-semibold text-xs text-zinc-600 dark:text-zinc-400 text-right pr-4">
-                Actions
+              <TableHead className="font-semibold text-xs text-zinc-600 dark:text-zinc-400 text-end pe-4">
+                {t('matrix.colActions')}
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -242,16 +244,16 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
             {isLoading ? (
               <TableRow>
                 <TableCell colSpan={10} className="text-center py-10 text-xs text-zinc-500">
-                  Loading warehouse linkages...
+                  {t('matrix.loading')}
                 </TableCell>
               </TableRow>
             ) : assignments.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={10} className="text-center py-10 text-zinc-500">
                   <Warehouse className="h-8 w-8 mx-auto text-zinc-300 dark:text-zinc-600 mb-2" />
-                  <p className="text-sm font-medium">No warehouses linked to this store</p>
+                  <p className="text-sm font-medium">{t('matrix.emptyTitle')}</p>
                   <p className="text-xs text-zinc-400 mt-1">
-                    Stores must be linked to at least one warehouse to sell and fulfill stock.
+                    {t('matrix.emptySubtitle')}
                   </p>
                 </TableCell>
               </TableRow>
@@ -271,7 +273,7 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
                       <span>- {a.warehouseName}</span>
                       {a.isCentral && (
                         <span className="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                          Central Hub
+                          {t('matrix.centralHub')}
                         </span>
                       )}
                     </div>
@@ -326,34 +328,34 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
                     <div className="flex flex-col gap-0.5 text-[10px]">
                       {a.isDefaultSalesSource && (
                         <span className="text-blue-700 dark:text-blue-300 font-semibold">
-                          ★ Default Sales
+                          {t('matrix.defaultSalesBadge')}
                         </span>
                       )}
                       {a.isDefaultFulfillmentSource && (
                         <span className="text-purple-700 dark:text-purple-300 font-semibold">
-                          ★ Default Fulfillment
+                          {t('matrix.defaultFulfillmentBadge')}
                         </span>
                       )}
                       {a.isDefaultReplenishmentSource && (
                         <span className="text-amber-700 dark:text-amber-300 font-semibold">
-                          ★ Default Restock
+                          {t('matrix.defaultRestockBadge')}
                         </span>
                       )}
                       {!a.isDefaultSalesSource &&
                         !a.isDefaultFulfillmentSource &&
                         !a.isDefaultReplenishmentSource && (
-                          <span className="text-zinc-400 italic">Standard Source</span>
+                          <span className="text-zinc-400 italic">{t('matrix.standardSource')}</span>
                         )}
                     </div>
                   </TableCell>
                   <TableCell className="text-center">{getStatusBadge(a.approvalStatus)}</TableCell>
-                  <TableCell className="text-right pr-4">
+                  <TableCell className="text-end pe-4">
                     <div className="flex items-center justify-end gap-1">
                       <Button
                         variant="ghost"
                         size="sm"
                         className="h-7 w-7 p-0 text-zinc-500 hover:text-primary-text"
-                        title="Edit Capabilities & Priority"
+                        title={t('matrix.editCapabilitiesTooltip')}
                         onClick={() => handleOpenEdit(a)}
                       >
                         <Edit2 className="h-3.5 w-3.5" />
@@ -363,7 +365,7 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
                           variant="ghost"
                           size="sm"
                           className="h-7 w-7 p-0 text-zinc-500 hover:text-red-600"
-                          title="Deactivate Link"
+                          title={t('matrix.deactivateLinkTooltip')}
                           onClick={() => onDeactivate(a.id)}
                         >
                           <Power className="h-3.5 w-3.5" />
@@ -382,13 +384,13 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
       <Dialog open={isAssignDialogOpen} onOpenChange={setIsAssignDialogOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Link Warehouse to {storeName}</DialogTitle>
+            <DialogTitle>{t('matrix.linkModalTitle', { storeName })}</DialogTitle>
           </DialogHeader>
 
           <form onSubmit={handleSaveAssign} className="space-y-4 py-2">
             <div>
               <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                Select Warehouse Facility *
+                {t('matrix.selectFacilityLabel')} *
               </label>
               <select
                 value={selectedWarehouseId}
@@ -396,10 +398,10 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
                 className="w-full h-9 px-3 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-sm"
                 required
               >
-                <option value="">Select Warehouse</option>
+                <option value="">{t('matrix.selectWarehouseOption')}</option>
                 {unassignedWarehouses.map((w) => (
                   <option key={w.id} value={w.id}>
-                    {w.warehouseCode} - {w.name} ({w.branchName}) {w.isCentral ? '[Central]' : ''}
+                    {w.warehouseCode} - {w.name} ({w.branchName}) {w.isCentral ? t('matrix.centralTag') : ''}
                   </option>
                 ))}
               </select>
@@ -408,7 +410,7 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  Routing Priority *
+                  {t('matrix.routingPriority')} *
                 </label>
                 <Input
                   type="number"
@@ -418,12 +420,12 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
                   className="h-9 text-sm"
                   required
                 />
-                <span className="text-[10px] text-zinc-400">1 = highest order routing</span>
+                <span className="text-[10px] text-zinc-400">{t('matrix.priorityHint')}</span>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  Effective From
+                  {t('matrix.effectiveFrom')}
                 </label>
                 <DatePicker
                   value={effectiveFrom}
@@ -436,7 +438,7 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
             {/* Capability Checklist */}
             <div className="p-3 bg-zinc-50 dark:bg-zinc-800/50 rounded-lg border border-zinc-200 dark:border-zinc-700 space-y-2 text-xs">
               <h4 className="font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                Operational Capabilities
+                {t('routing.capabilities')}
               </h4>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -445,7 +447,7 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
                   onChange={(e) => setCanSell(e.target.checked)}
                   className="rounded text-blue-600"
                 />
-                <span>Can Sell (Inventory available for POS sales)</span>
+                <span>{t('matrix.canSellFull')}</span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -454,7 +456,7 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
                   onChange={(e) => setCanFulfill(e.target.checked)}
                   className="rounded text-purple-600"
                 />
-                <span>Can Fulfill (Pick, pack, and dispatch sales orders)</span>
+                <span>{t('matrix.canFulfillFull')}</span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -463,7 +465,7 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
                   onChange={(e) => setCanReplenish(e.target.checked)}
                   className="rounded text-amber-600"
                 />
-                <span>Can Replenish (Accept stock transfers to replenish store)</span>
+                <span>{t('matrix.canReplenishFull')}</span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -472,7 +474,7 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
                   onChange={(e) => setCanReceiveReturns(e.target.checked)}
                   className="rounded text-emerald-600"
                 />
-                <span>Can Receive Returns (Accept customer returned goods)</span>
+                <span>{t('matrix.canReceiveReturnsFull')}</span>
               </label>
             </div>
 
@@ -483,10 +485,10 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
                 onClick={() => setIsAssignDialogOpen(false)}
                 disabled={isSubmitting}
               >
-                Cancel
+                {t('matrix.cancel')}
               </Button>
               <Button type="submit" disabled={isSubmitting || !selectedWarehouseId}>
-                {isSubmitting ? 'Linking...' : 'Link Warehouse'}
+                {isSubmitting ? t('matrix.linking') : t('matrix.linkWarehouse')}
               </Button>
             </DialogFooter>
           </form>
@@ -499,7 +501,7 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
           <DialogContent className="max-w-md">
             <DialogHeader>
               <DialogTitle>
-                Edit Capabilities: {editingAssignment.warehouseName}
+                {t('matrix.editModalTitle', { warehouseName: editingAssignment.warehouseName })}
               </DialogTitle>
             </DialogHeader>
 
@@ -507,7 +509,7 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                    Routing Priority *
+                    {t('matrix.routingPriority')} *
                   </label>
                   <Input
                     type="number"
@@ -521,7 +523,7 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
 
                 <div>
                   <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                    Effective To (Optional)
+                    {t('matrix.effectiveToOptional')}
                   </label>
                   <DatePicker
                     value={effectiveTo}
@@ -541,7 +543,7 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
                     onChange={(e) => setCanSell(e.target.checked)}
                     className="rounded text-blue-600"
                   />
-                  <span>Can Sell (POS checkout)</span>
+                  <span>{t('matrix.canSellShort')}</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -550,7 +552,7 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
                     onChange={(e) => setCanFulfill(e.target.checked)}
                     className="rounded text-purple-600"
                   />
-                  <span>Can Fulfill</span>
+                  <span>{t('matrix.canFulfillShort')}</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -559,7 +561,7 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
                     onChange={(e) => setCanReplenish(e.target.checked)}
                     className="rounded text-amber-600"
                   />
-                  <span>Can Replenish</span>
+                  <span>{t('matrix.canReplenishShort')}</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -568,7 +570,7 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
                     onChange={(e) => setCanReceiveReturns(e.target.checked)}
                     className="rounded text-emerald-600"
                   />
-                  <span>Can Receive Returns</span>
+                  <span>{t('matrix.canReceiveReturnsShort')}</span>
                 </label>
               </div>
 
@@ -579,10 +581,10 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
                   onClick={() => setEditingAssignment(null)}
                   disabled={isSubmitting}
                 >
-                  Cancel
+                  {t('matrix.cancel')}
                 </Button>
                 <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? 'Updating...' : 'Save Capabilities'}
+                  {isSubmitting ? t('matrix.updating') : t('matrix.saveCapabilities')}
                 </Button>
               </DialogFooter>
             </form>

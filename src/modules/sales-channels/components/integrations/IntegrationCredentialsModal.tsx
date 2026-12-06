@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { KeyRound, ShieldCheck, RefreshCw } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -33,6 +34,7 @@ export function IntegrationCredentialsModal({
   isOpen,
   onClose,
 }: IntegrationCredentialsModalProps) {
+  const { t } = useTranslation('sales-channels')
   const queryClient = useQueryClient()
 
   const [provider, setProvider] = useState(integration?.provider ?? 'CUSTOM_WEBHOOK')
@@ -93,7 +95,7 @@ export function IntegrationCredentialsModal({
       onClose()
     },
     onError: (err: any) => {
-      setErrorMessage(err?.message || 'Failed to save integration credentials.')
+      setErrorMessage(err?.message || t('integrations.credentialsModal.errors.saveFailed'))
     },
   })
 
@@ -110,10 +112,13 @@ export function IntegrationCredentialsModal({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['sales-channels', 'integrations', channelId] })
-      setTestResult({ success: true, message: 'Encryption secret key rotated successfully.' })
+      setTestResult({
+        success: true,
+        message: t('integrations.credentialsModal.messages.keyRotated'),
+      })
     },
     onError: (err: any) => {
-      setErrorMessage(err?.message || 'Failed to rotate secret.')
+      setErrorMessage(err?.message || t('integrations.credentialsModal.errors.rotateFailed'))
     },
   })
 
@@ -132,7 +137,10 @@ export function IntegrationCredentialsModal({
       queryClient.invalidateQueries({ queryKey: ['sales-channels', 'integrations', channelId] })
     },
     onError: (err: any) => {
-      setTestResult({ success: false, message: err?.message || 'Connection test failed.' })
+      setTestResult({
+        success: false,
+        message: err?.message || t('integrations.credentialsModal.errors.testFailed'),
+      })
     },
   })
 
@@ -142,10 +150,14 @@ export function IntegrationCredentialsModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <KeyRound className="h-5 w-5 text-indigo-500" />
-            {integration ? `Configure ${integration.provider} Integration` : 'Add Marketplace Integration'}
+            {integration
+              ? t('integrations.credentialsModal.titleConfigure', {
+                  provider: integration.provider,
+                })
+              : t('integrations.credentialsModal.titleAdd')}
           </DialogTitle>
           <DialogDescription>
-            Credentials are encrypted with AES-256-GCM at rest. Masked key hints ensure secrets are write-only.
+            {t('integrations.credentialsModal.description')}
           </DialogDescription>
         </DialogHeader>
 
@@ -167,30 +179,30 @@ export function IntegrationCredentialsModal({
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <Label>Provider</Label>
+              <Label>{t('fields.provider')}</Label>
               <Input
                 value={provider}
                 onChange={(e) => setProvider(e.target.value)}
                 disabled={Boolean(integration)}
-                placeholder="SHOPIFY, AMAZON, NOON..."
+                placeholder={t('integrations.credentialsModal.placeholders.provider')}
               />
             </div>
             <div>
-              <Label>External Account ID</Label>
+              <Label>{t('fields.externalAccountId')}</Label>
               <Input
                 value={externalAccountId}
                 onChange={(e) => setExternalAccountId(e.target.value)}
-                placeholder="Store handle / Seller ID"
+                placeholder={t('integrations.credentialsModal.placeholders.externalAccountId')}
               />
             </div>
           </div>
 
           <div>
-            <Label>External Store / Domain (Optional)</Label>
+            <Label>{t('integrations.credentialsModal.fields.externalStoreOptional')}</Label>
             <Input
               value={externalStoreId}
               onChange={(e) => setExternalStoreId(e.target.value)}
-              placeholder="e.g. brand-name.myshopify.com"
+              placeholder={t('integrations.credentialsModal.placeholders.externalStore')}
             />
           </div>
 
@@ -199,11 +211,17 @@ export function IntegrationCredentialsModal({
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="h-4 w-4 text-emerald-500" />
-                  <span className="font-medium">Active Secret Vault:</span>
-                  <Badge variant="outline">{integration.keyHint ?? '•••• (Stored)'}</Badge>
+                  <span className="font-medium">
+                    {t('integrations.credentialsModal.vault.activeSecretVault')}
+                  </span>
+                  <Badge variant="outline">
+                    {integration.keyHint ?? t('integrations.credentialsModal.vault.storedMask')}
+                  </Badge>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Encrypted at rest (Key Version {integration.encryptionKeyVersion}). Blank credential inputs will preserve current secrets.
+                  {t('integrations.credentialsModal.vault.encryptedNote', {
+                    version: integration.encryptionKeyVersion,
+                  })}
                 </p>
               </div>
               <Button
@@ -212,52 +230,70 @@ export function IntegrationCredentialsModal({
                 onClick={() => rotateMutation.mutate()}
                 disabled={rotateMutation.isPending}
               >
-                <RefreshCw className="mr-1 h-3.5 w-3.5" />
-                Rotate Key
+                <RefreshCw className="me-1 h-3.5 w-3.5" />
+                {t('integrations.credentialsModal.vault.rotateKey')}
               </Button>
             </div>
           )}
 
           <div className="space-y-3 pt-2 border-t">
-            <h4 className="text-sm font-semibold">Sensitive Credentials (Write-Only)</h4>
+            <h4 className="text-sm font-semibold">
+              {t('integrations.credentialsModal.sensitiveSectionTitle')}
+            </h4>
 
             <div>
-              <Label>API Key</Label>
+              <Label>{t('integrations.credentialsModal.fields.apiKey')}</Label>
               <Input
                 type="password"
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
-                placeholder={integration?.hasCredentials ? '•••••••• (Leave blank to keep)' : 'Enter API Key'}
+                placeholder={
+                  integration?.hasCredentials
+                    ? t('integrations.credentialsModal.placeholders.leaveBlank')
+                    : t('integrations.credentialsModal.placeholders.apiKey')
+                }
               />
             </div>
 
             <div>
-              <Label>API Secret</Label>
+              <Label>{t('integrations.credentialsModal.fields.apiSecret')}</Label>
               <Input
                 type="password"
                 value={apiSecret}
                 onChange={(e) => setApiSecret(e.target.value)}
-                placeholder={integration?.hasCredentials ? '•••••••• (Leave blank to keep)' : 'Enter API Secret'}
+                placeholder={
+                  integration?.hasCredentials
+                    ? t('integrations.credentialsModal.placeholders.leaveBlank')
+                    : t('integrations.credentialsModal.placeholders.apiSecret')
+                }
               />
             </div>
 
             <div>
-              <Label>Access Token</Label>
+              <Label>{t('integrations.credentialsModal.fields.accessToken')}</Label>
               <Input
                 type="password"
                 value={accessToken}
                 onChange={(e) => setAccessToken(e.target.value)}
-                placeholder={integration?.hasCredentials ? '•••••••• (Leave blank to keep)' : 'Enter Access Token'}
+                placeholder={
+                  integration?.hasCredentials
+                    ? t('integrations.credentialsModal.placeholders.leaveBlank')
+                    : t('integrations.credentialsModal.placeholders.accessToken')
+                }
               />
             </div>
 
             <div>
-              <Label>Webhook Signing Secret</Label>
+              <Label>{t('integrations.credentialsModal.fields.webhookSecret')}</Label>
               <Input
                 type="password"
                 value={webhookSecret}
                 onChange={(e) => setWebhookSecret(e.target.value)}
-                placeholder={integration?.hasCredentials ? '•••••••• (Leave blank to keep)' : 'Enter HMAC Webhook Secret'}
+                placeholder={
+                  integration?.hasCredentials
+                    ? t('integrations.credentialsModal.placeholders.leaveBlank')
+                    : t('integrations.credentialsModal.placeholders.webhookSecret')
+                }
               />
             </div>
           </div>
@@ -272,16 +308,20 @@ export function IntegrationCredentialsModal({
                 onClick={() => testMutation.mutate()}
                 disabled={testMutation.isPending}
               >
-                {testMutation.isPending ? 'Testing...' : 'Test Connection'}
+                {testMutation.isPending
+                  ? t('integrations.credentialsModal.testing')
+                  : t('actions.testConnection')}
               </Button>
             )}
           </div>
           <div className="flex gap-2">
             <Button variant="outline" onClick={onClose}>
-              Cancel
+              {t('integrations.common.cancel')}
             </Button>
             <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
-              {saveMutation.isPending ? 'Saving...' : 'Save Credentials'}
+              {saveMutation.isPending
+                ? t('integrations.credentialsModal.saving')
+                : t('integrations.credentialsModal.saveCredentials')}
             </Button>
           </div>
         </DialogFooter>

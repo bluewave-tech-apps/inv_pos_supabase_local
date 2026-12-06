@@ -1,4 +1,6 @@
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { formatLocaleDateTime } from '@/lib/i18n/format'
 import {
   CheckCircle2,
   Send,
@@ -58,6 +60,7 @@ export function PromotionDetailsTabs({
   renderScopeTab,
   renderStackingTab,
 }: PromotionDetailsTabsProps) {
+  const { t, i18n } = useTranslation('promotions')
   const [activeTab, setActiveTab] = useState<
     'overview' | 'conditions' | 'rewards' | 'scope' | 'stacking' | 'versions'
   >('overview')
@@ -92,7 +95,7 @@ export function PromotionDetailsTabs({
       await fn()
     } catch (err) {
       setActionError(
-        err instanceof Error ? err.message : 'Failed to complete promotion action.'
+        err instanceof Error ? err.message : t('details.errActionFailed')
       )
     } finally {
       setBusyAction(false)
@@ -100,12 +103,12 @@ export function PromotionDetailsTabs({
   }
 
   const tabs = [
-    { id: 'overview', label: 'Overview' },
-    { id: 'conditions', label: 'Conditions' },
-    { id: 'rewards', label: 'Rewards' },
-    { id: 'scope', label: 'Scope & Channels' },
-    { id: 'stacking', label: 'Stacking & Exclusions' },
-    { id: 'versions', label: `Versions (${versions.length})` },
+    { id: 'overview', label: t('details.tabOverview') },
+    { id: 'conditions', label: t('details.tabConditions') },
+    { id: 'rewards', label: t('details.tabRewards') },
+    { id: 'scope', label: t('details.tabScope') },
+    { id: 'stacking', label: t('details.tabStacking') },
+    { id: 'versions', label: t('details.tabVersions', { count: versions.length }) },
   ] as const
 
   return (
@@ -145,7 +148,7 @@ export function PromotionDetailsTabs({
                     className="gap-1.5"
                   >
                     <Send className="h-4 w-4" />
-                    Submit for Approval
+                    {t('details.submitForApproval')}
                   </Button>
                 </PermissionGate>
               )}
@@ -157,14 +160,14 @@ export function PromotionDetailsTabs({
                   disabled={busyAction || isBlockedBySod}
                   title={
                     isBlockedBySod
-                      ? 'Segregation of Duties: submitter cannot self-approve this promotion'
+                      ? t('details.sodSelfApproveTooltip')
                       : undefined
                   }
                   onClick={() => runAction(() => onApprove(String(currentVersion.id)))}
                   className="gap-1.5"
                 >
                   <CheckCircle2 className="h-4 w-4" />
-                  Approve
+                  {t('details.approve')}
                 </Button>
               </PermissionGate>
             )}
@@ -177,7 +180,7 @@ export function PromotionDetailsTabs({
                   className="gap-1.5"
                 >
                   <Rocket className="h-4 w-4" />
-                  Publish & Lock
+                  {t('details.publishAndLock')}
                 </Button>
               </PermissionGate>
             )}
@@ -191,7 +194,7 @@ export function PromotionDetailsTabs({
                   className="gap-1.5"
                 >
                   <Pause className="h-4 w-4" />
-                  Pause
+                  {t('details.pause')}
                 </Button>
               </PermissionGate>
             )}
@@ -205,7 +208,7 @@ export function PromotionDetailsTabs({
                   className="gap-1.5"
                 >
                   <Play className="h-4 w-4" />
-                  Resume
+                  {t('details.resume')}
                 </Button>
               </PermissionGate>
             )}
@@ -219,7 +222,7 @@ export function PromotionDetailsTabs({
                   className="gap-1.5"
                 >
                   <GitBranch className="h-4 w-4" />
-                  Fork New Draft Version
+                  {t('details.forkNewVersion')}
                 </Button>
               </PermissionGate>
             )}
@@ -233,7 +236,7 @@ export function PromotionDetailsTabs({
                   className="gap-1.5"
                 >
                   <Archive className="h-4 w-4" />
-                  Archive
+                  {t('details.archive')}
                 </Button>
               </PermissionGate>
             )}
@@ -246,7 +249,7 @@ export function PromotionDetailsTabs({
           <div className="flex items-start gap-2">
             <ShieldAlert className="h-4 w-4 mt-0.5 shrink-0" />
             <div>
-              <AlertTitle>Action Failed</AlertTitle>
+              <AlertTitle>{t('details.actionFailedTitle')}</AlertTitle>
               <AlertDescription>{actionError}</AlertDescription>
             </div>
           </div>
@@ -256,7 +259,7 @@ export function PromotionDetailsTabs({
             size="sm"
             className="h-6 w-6 p-0 shrink-0"
             onClick={() => setActionError(null)}
-            aria-label="Dismiss error"
+            aria-label={t('common.dismissError')}
           >
             <X className="h-3.5 w-3.5" />
           </Button>
@@ -266,10 +269,9 @@ export function PromotionDetailsTabs({
       {isBlockedBySod && (
         <Alert variant="warning">
           <ShieldAlert className="h-4 w-4" />
-          <AlertTitle>Segregation of Duties Notice</AlertTitle>
+          <AlertTitle>{t('details.sodTitle')}</AlertTitle>
           <AlertDescription>
-            You submitted this promotion version for approval. To preserve governance integrity,
-            another authorized approver must review and approve it.
+            {t('details.sodDesc')}
           </AlertDescription>
         </Alert>
       )}
@@ -277,11 +279,9 @@ export function PromotionDetailsTabs({
       {currentVersion?.status === 'PENDING_APPROVAL' && isSubmitter && canBypassSod && (
         <Alert className="border-blue-500/30 bg-blue-500/10 text-blue-800 dark:text-blue-200 [&>svg]:text-blue-600 dark:[&>svg]:text-blue-400">
           <ShieldCheck className="h-4 w-4" />
-          <AlertTitle>Segregation of Duties Bypass Authorized</AlertTitle>
+          <AlertTitle>{t('details.sodBypassTitle')}</AlertTitle>
           <AlertDescription>
-            You submitted this promotion version. Your role holds{' '}
-            <code>promotions.promotion.bypass_sod</code>; self-approval will be explicitly recorded
-            in the audit trail.
+            {t('details.sodBypassDesc')}
           </AlertDescription>
         </Alert>
       )}
@@ -292,7 +292,7 @@ export function PromotionDetailsTabs({
             <CardContent className="pt-4 flex flex-col sm:flex-row gap-2">
               <input
                 className="flex-1 h-9 rounded-md border border-input bg-background px-3 text-sm"
-                placeholder="Rejection reason if declining approval..."
+                placeholder={t('details.rejectPlaceholder')}
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
               />
@@ -303,7 +303,7 @@ export function PromotionDetailsTabs({
                   runAction(() => onReject(String(currentVersion.id), rejectReason.trim()))
                 }
               >
-                Reject Promotion
+                {t('details.rejectBtn')}
               </Button>
             </CardContent>
           </Card>
@@ -327,41 +327,41 @@ export function PromotionDetailsTabs({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-sm text-muted-foreground">Configuration</CardTitle>
+              <CardTitle className="text-sm text-muted-foreground">{t('details.cardConfiguration')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
-              <div>Type: <strong>{promotion.promotionType}</strong></div>
-              <div>Priority: <strong>{promotion.priority}</strong></div>
-              <div>Stackable: <strong>{promotion.isStackable ? 'Yes' : 'No'}</strong></div>
-              <div>Exclusive: <strong>{promotion.isExclusive ? 'Yes' : 'No'}</strong></div>
-              <div>Return Policy: <strong>{promotion.returnPolicy}</strong></div>
+              <div>{t('details.typeLabel')} <strong>{t(`types.${promotion.promotionType}`, { defaultValue: promotion.promotionType })}</strong></div>
+              <div>{t('details.priorityLabel')} <strong>{promotion.priority}</strong></div>
+              <div>{t('details.stackableLabel')} <strong>{promotion.isStackable ? t('common.yes') : t('common.no')}</strong></div>
+              <div>{t('details.exclusiveLabel')} <strong>{promotion.isExclusive ? t('common.yes') : t('common.no')}</strong></div>
+              <div>{t('details.returnPolicyLabel')} <strong>{t(`returnPolicies.${promotion.returnPolicy}`, { defaultValue: promotion.returnPolicy })}</strong></div>
             </CardContent>
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle className="text-sm text-muted-foreground">Schedule</CardTitle>
+              <CardTitle className="text-sm text-muted-foreground">{t('details.cardSchedule')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
-              <div>Valid From: <strong>{new Date(promotion.validFrom).toLocaleString()}</strong></div>
-              <div>Valid To: <strong>{new Date(promotion.validTo).toLocaleString()}</strong></div>
-              <div>Timezone: <strong>{promotion.timezone}</strong></div>
+              <div>{t('details.validFromLabel')} <strong>{formatLocaleDateTime(promotion.validFrom, i18n.language)}</strong></div>
+              <div>{t('details.validToLabel')} <strong>{formatLocaleDateTime(promotion.validTo, i18n.language)}</strong></div>
+              <div>{t('details.timezoneLabel')} <strong>{promotion.timezone}</strong></div>
             </CardContent>
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle className="text-sm text-muted-foreground">Budgets & Usage</CardTitle>
+              <CardTitle className="text-sm text-muted-foreground">{t('details.cardBudgets')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
               <div>
-                Uses: <strong>{promotion.currentTotalUses}</strong> /{' '}
-                {promotion.maxTotalUses ?? 'Unlimited'}
+                {t('details.usesLabel')} <strong>{promotion.currentTotalUses}</strong> /{' '}
+                {promotion.maxTotalUses ?? t('common.unlimited')}
               </div>
               <div>
-                Per Customer Limit: <strong>{promotion.maxUsesPerCustomer ?? 'Unlimited'}</strong>
+                {t('details.perCustomerLimitLabel')} <strong>{promotion.maxUsesPerCustomer ?? t('common.unlimited')}</strong>
               </div>
               <div>
-                Discount Spent: <strong>${String(promotion.currentDiscountSpent)}</strong> /{' '}
-                {promotion.maxTotalDiscountBudget ? `$${promotion.maxTotalDiscountBudget}` : 'Unlimited'}
+                {t('details.discountSpentLabel')} <strong>${String(promotion.currentDiscountSpent)}</strong> /{' '}
+                {promotion.maxTotalDiscountBudget ? `$${promotion.maxTotalDiscountBudget}` : t('common.unlimited')}
               </div>
             </CardContent>
           </Card>
@@ -452,15 +452,15 @@ export function PromotionDetailsTabs({
                   <div className="flex items-center gap-2">
                     <span className="font-mono font-bold">v{v.versionNumber}</span>
                     <PromotionStatusBadge status={v.status} />
-                    <Badge variant="outline">{v.isLocked ? 'Locked Snapshot' : 'Editable'}</Badge>
+                    <Badge variant="outline">{v.isLocked ? t('details.lockedSnapshot') : t('details.editable')}</Badge>
                   </div>
                   {v.notes && <p className="text-xs text-muted-foreground">{v.notes}</p>}
                   {v.rejectionReason && (
-                    <p className="text-xs text-destructive">Rejected: {v.rejectionReason}</p>
+                    <p className="text-xs text-destructive">{t('details.rejectedReasonPrefix', { reason: v.rejectionReason })}</p>
                   )}
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  {new Date(v.createdAt).toLocaleString()}
+                  {formatLocaleDateTime(v.createdAt, i18n.language)}
                 </div>
               </CardContent>
             </Card>

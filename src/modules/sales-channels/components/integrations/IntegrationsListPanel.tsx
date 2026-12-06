@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import {
   Boxes,
   CheckCircle2,
@@ -43,6 +44,8 @@ interface IntegrationsListPanelProps {
 }
 
 export function IntegrationsListPanel({ channelId }: IntegrationsListPanelProps) {
+  const { t, i18n } = useTranslation('sales-channels')
+  const locale = i18n.language?.startsWith('ar') ? 'ar-EG' : 'en-US'
   const queryClient = useQueryClient()
   const [selectedIntegration, setSelectedIntegration] = useState<MaskedIntegrationDto | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -62,11 +65,11 @@ export function IntegrationsListPanel({ channelId }: IntegrationsListPanelProps)
     mutationFn: (integrationId: string) =>
       deleteIntegrationServerFn({ data: { channelId, integrationId } }),
     onSuccess: () => {
-      setMessage({ type: 'success', text: 'Integration deleted successfully.' })
+      setMessage({ type: 'success', text: t('integrations.list.messages.deleted') })
       invalidate()
     },
     onError: (err: any) => {
-      setMessage({ type: 'error', text: err?.message || 'Failed to delete integration.' })
+      setMessage({ type: 'error', text: err?.message || t('integrations.list.errors.deleteFailed') })
     },
   })
 
@@ -76,12 +79,15 @@ export function IntegrationsListPanel({ channelId }: IntegrationsListPanelProps)
     onSuccess: (res: any) => {
       setMessage({
         type: res.success ? 'success' : 'error',
-        text: `Connection test: ${res.message} (${res.latencyMs}ms)`,
+        text: t('integrations.list.messages.connectionTestResult', {
+          message: res.message,
+          latencyMs: res.latencyMs,
+        }),
       })
       invalidate()
     },
     onError: (err: any) => {
-      setMessage({ type: 'error', text: err?.message || 'Connection test failed.' })
+      setMessage({ type: 'error', text: err?.message || t('integrations.list.errors.testFailed') })
     },
   })
 
@@ -96,12 +102,16 @@ export function IntegrationsListPanel({ channelId }: IntegrationsListPanelProps)
     onSuccess: (res: any) => {
       setMessage({
         type: 'success',
-        text: `Sync triggered: ${res.status} (${res.itemsSucceeded} succeeded, ${res.itemsFailed} failed).`,
+        text: t('integrations.list.messages.syncTriggered', {
+          status: t(`syncStatuses.${res.status}`, { defaultValue: res.status }),
+          succeeded: res.itemsSucceeded,
+          failed: res.itemsFailed,
+        }),
       })
       invalidate()
     },
     onError: (err: any) => {
-      setMessage({ type: 'error', text: err?.message || 'Sync failed to trigger.' })
+      setMessage({ type: 'error', text: err?.message || t('integrations.list.errors.syncFailed') })
     },
   })
 
@@ -113,10 +123,10 @@ export function IntegrationsListPanel({ channelId }: IntegrationsListPanelProps)
         <div className="space-y-1">
           <CardTitle className="flex items-center gap-2 text-base">
             <Zap className="h-5 w-5 text-indigo-500" />
-            Marketplace Integrations & Webhook Adapters
+            {t('integrations.list.title')}
           </CardTitle>
           <p className="text-sm text-muted-foreground">
-            Connect Shopify, Amazon, Noon, Salla, Zid or custom webhooks with write-only AES-256-GCM vaulting.
+            {t('integrations.list.subtitle')}
           </p>
         </div>
         <Button
@@ -126,8 +136,8 @@ export function IntegrationsListPanel({ channelId }: IntegrationsListPanelProps)
             setIsModalOpen(true)
           }}
         >
-          <Plus className="mr-1.5 h-4 w-4" />
-          Add Integration
+          <Plus className="me-1.5 h-4 w-4" />
+          {t('integrations.list.addIntegration')}
         </Button>
       </CardHeader>
 
@@ -148,19 +158,19 @@ export function IntegrationsListPanel({ channelId }: IntegrationsListPanelProps)
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Provider</TableHead>
-                <TableHead>Account / Store</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Credentials Vault</TableHead>
-                <TableHead>Last Sync</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>{t('integrations.list.table.provider')}</TableHead>
+                <TableHead>{t('integrations.list.table.accountStore')}</TableHead>
+                <TableHead>{t('fields.status')}</TableHead>
+                <TableHead>{t('integrations.list.table.credentialsVault')}</TableHead>
+                <TableHead>{t('integrations.list.table.lastSync')}</TableHead>
+                <TableHead className="text-end">{t('integrations.list.table.actions')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {integrations.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
-                    No marketplace integrations configured for this sales channel.
+                    {t('integrations.list.empty')}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -176,16 +186,20 @@ export function IntegrationsListPanel({ channelId }: IntegrationsListPanelProps)
                     <TableCell>
                       {item.connectionStatus === 'CONNECTED' ? (
                         <Badge className="bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/25">
-                          <CheckCircle2 className="mr-1 h-3 w-3" />
-                          Connected
+                          <CheckCircle2 className="me-1 h-3 w-3" />
+                          {t('integrationStatuses.CONNECTED')}
                         </Badge>
                       ) : item.connectionStatus === 'ERROR' ? (
                         <Badge variant="destructive">
-                          <XCircle className="mr-1 h-3 w-3" />
-                          Error
+                          <XCircle className="me-1 h-3 w-3" />
+                          {t('integrationStatuses.ERROR')}
                         </Badge>
                       ) : (
-                        <Badge variant="secondary">Disconnected</Badge>
+                        <Badge variant="secondary">
+                          {t(`integrationStatuses.${item.connectionStatus}`, {
+                            defaultValue: item.connectionStatus,
+                          })}
+                        </Badge>
                       )}
                     </TableCell>
                     <TableCell>
@@ -195,22 +209,28 @@ export function IntegrationsListPanel({ channelId }: IntegrationsListPanelProps)
                           <span className="text-muted-foreground">v{item.encryptionKeyVersion}</span>
                         </div>
                       ) : (
-                        <span className="text-xs text-muted-foreground">None</span>
+                        <span className="text-xs text-muted-foreground">
+                          {t('integrations.list.noCredentials')}
+                        </span>
                       )}
                     </TableCell>
                     <TableCell>
                       {item.lastSyncAt ? (
                         <div className="text-xs">
-                          <div>{new Date(item.lastSyncAt).toLocaleString()}</div>
+                          <div>{new Date(item.lastSyncAt).toLocaleString(locale)}</div>
                           <Badge variant="outline" className="mt-0.5 text-[10px]">
-                            {item.lastSyncStatus}
+                            {t(`syncStatuses.${item.lastSyncStatus}`, {
+                              defaultValue: item.lastSyncStatus,
+                            })}
                           </Badge>
                         </div>
                       ) : (
-                        <span className="text-xs text-muted-foreground">Never</span>
+                        <span className="text-xs text-muted-foreground">
+                          {t('integrations.common.never')}
+                        </span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       <div className="flex items-center justify-end gap-1.5">
                         <Button
                           size="sm"
@@ -218,14 +238,14 @@ export function IntegrationsListPanel({ channelId }: IntegrationsListPanelProps)
                           onClick={() => testMutation.mutate(item.id)}
                           disabled={testMutation.isPending}
                         >
-                          <RefreshCw className="mr-1 h-3 w-3" />
-                          Test
+                          <RefreshCw className="me-1 h-3 w-3" />
+                          {t('integrations.list.actions.test')}
                         </Button>
 
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button size="sm" variant="secondary">
-                              Sync
+                              {t('integrations.list.actions.sync')}
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
@@ -237,8 +257,8 @@ export function IntegrationsListPanel({ channelId }: IntegrationsListPanelProps)
                                 })
                               }
                             >
-                              <Layers className="mr-2 h-4 w-4" />
-                              Push Catalog Listings
+                              <Layers className="me-2 h-4 w-4" />
+                              {t('integrations.list.actions.pushCatalog')}
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() =>
@@ -248,8 +268,8 @@ export function IntegrationsListPanel({ channelId }: IntegrationsListPanelProps)
                                 })
                               }
                             >
-                              <Boxes className="mr-2 h-4 w-4" />
-                              Push Stock Inventory
+                              <Boxes className="me-2 h-4 w-4" />
+                              {t('integrations.list.actions.pushInventory')}
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>

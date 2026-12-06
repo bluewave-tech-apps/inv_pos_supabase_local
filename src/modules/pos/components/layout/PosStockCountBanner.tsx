@@ -5,6 +5,7 @@
  */
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ShieldAlert, AlertTriangle, Info, Lock } from 'lucide-react';
@@ -21,6 +22,8 @@ export const PosStockCountBanner: React.FC<PosStockCountBannerProps> = ({
   onDismiss,
   onRequestOverride,
 }) => {
+  const { t } = useTranslation('pos');
+
   if (!notifications || notifications.length === 0) {
     return null;
   }
@@ -30,6 +33,9 @@ export const PosStockCountBanner: React.FC<PosStockCountBannerProps> = ({
       {notifications.map((notif) => {
         const isHard = notif.lockMode === 'HARD_FREEZE';
         const isSoft = notif.lockMode === 'SOFT_LOCK';
+        const lockModeLabel = t(`stockBanner.lockModes.${notif.lockMode}`, {
+          defaultValue: notif.lockMode,
+        });
 
         return (
           <div
@@ -56,14 +62,14 @@ export const PosStockCountBanner: React.FC<PosStockCountBannerProps> = ({
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold text-foreground">
-                    Physical Stock Count Active: {notif.warehouseName}
+                    {t('stockBanner.activeTitle', { warehouseName: notif.warehouseName })}
                   </span>
                   <Badge
                     variant={isHard ? 'destructive' : 'secondary'}
                     className="text-xs uppercase font-mono tracking-wider"
                   >
-                    <Lock className="w-3 h-3 mr-1" />
-                    {notif.lockMode}
+                    <Lock className="w-3 h-3 me-1" />
+                    {lockModeLabel}
                   </Badge>
                   <span className="text-xs text-muted-foreground font-mono">
                     ({notif.sessionNumber})
@@ -72,11 +78,12 @@ export const PosStockCountBanner: React.FC<PosStockCountBannerProps> = ({
 
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {isHard
-                    ? 'Sales checkout and stock deduction from this warehouse are strictly blocked until count completion.'
+                    ? t('stockBanner.hardDesc')
                     : isSoft
-                    ? 'Sales checkout requires supervisor authorization for items in this warehouse.'
-                    : 'Counting in progress with dynamic cutoff reconciliation. Normal checkout permitted.'}
-                  {' '}(Cash operations & shift handovers remain fully active).
+                    ? t('stockBanner.softDesc')
+                    : t('stockBanner.defaultDesc')}
+                  {' '}
+                  {t('stockBanner.cashOpsNote')}
                 </p>
               </div>
             </div>
@@ -89,7 +96,7 @@ export const PosStockCountBanner: React.FC<PosStockCountBannerProps> = ({
                   onClick={() => onRequestOverride(notif.sessionId)}
                   className="h-7 text-xs bg-background/80"
                 >
-                  Request Override
+                  {t('stockBanner.requestOverride')}
                 </Button>
               )}
               {onDismiss && (
@@ -99,7 +106,7 @@ export const PosStockCountBanner: React.FC<PosStockCountBannerProps> = ({
                   onClick={() => onDismiss(notif.sessionId)}
                   className="h-7 px-2 text-xs text-muted-foreground"
                 >
-                  Dismiss
+                  {t('stockBanner.dismiss')}
                 </Button>
               )}
             </div>

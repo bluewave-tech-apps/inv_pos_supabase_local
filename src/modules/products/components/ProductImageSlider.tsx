@@ -197,7 +197,10 @@ export function ProductImageSlider({
         errors.push(res.message)
       } else if (validFiles.length >= remainingSlots) {
         errors.push(
-          `${file.name}: skipped because a product can have at most ${MAX_PRODUCT_IMAGES} images.`
+          t('products.mediaExtra.skippedMaxFiles', {
+            fileName: file.name,
+            max: MAX_PRODUCT_IMAGES,
+          })
         )
       } else {
         validFiles.push(file)
@@ -216,7 +219,9 @@ export function ProductImageSlider({
           isPrimary: images.length === 0,
         })
       } catch (err: any) {
-        errors.push(err?.message || `Failed to upload ${file.name}.`)
+        errors.push(
+          err?.message || t('products.mediaExtra.uploadFailed', { fileName: file.name })
+        )
       }
     }
 
@@ -239,7 +244,7 @@ export function ProductImageSlider({
       setDeleteTarget(null)
       onChanged?.()
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Failed to delete product image.')
+      setErrorMsg(err?.message || t('products.mediaExtra.deleteFailed'))
       setDeleteTarget(null)
     }
   }
@@ -251,7 +256,7 @@ export function ProductImageSlider({
       setSlide([0, -1])
       onChanged?.()
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Failed to set cover image.')
+      setErrorMsg(err?.message || t('products.mediaExtra.coverUpdateFailed'))
     }
   }
 
@@ -274,7 +279,7 @@ export function ProductImageSlider({
       setSlide([targetIdx, delta])
       onChanged?.()
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Failed to reorder images.')
+      setErrorMsg(err?.message || t('products.mediaExtra.reorderFailed'))
     }
   }
 
@@ -358,7 +363,11 @@ export function ProductImageSlider({
                     else goPrev()
                   }}
                   className="hidden sm:flex opacity-0 group-hover:opacity-100 transition-opacity absolute left-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-black/65 hover:bg-black/85 text-foreground items-center justify-center"
-                  aria-label={t('products.media.prevSlide', 'Previous image')}
+                  aria-label={
+                    isRtl
+                      ? t('products.media.nextSlide', 'Next image')
+                      : t('products.media.prevSlide', 'Previous image')
+                  }
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -370,7 +379,11 @@ export function ProductImageSlider({
                     else goNext()
                   }}
                   className="hidden sm:flex opacity-0 group-hover:opacity-100 transition-opacity absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-black/65 hover:bg-black/85 text-foreground items-center justify-center"
-                  aria-label={t('products.media.nextSlide', 'Next image')}
+                  aria-label={
+                    isRtl
+                      ? t('products.media.prevSlide', 'Previous image')
+                      : t('products.media.nextSlide', 'Next image')
+                  }
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -438,7 +451,7 @@ export function ProductImageSlider({
       {/* Quick Actions (RBAC-gated) */}
       <PermissionGate anyOf={['products.product.update', 'products.product.create']}>
         {isLocked ? (
-          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground bg-muted/60 rounded-md px-2.5 py-1.5 text-left">
+          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground bg-muted/60 rounded-md px-2.5 py-1.5 text-start">
             <Lock className="h-3.5 w-3.5 shrink-0" />
             <span>
               {t(
@@ -504,7 +517,7 @@ export function ProductImageSlider({
                         className="h-8 w-8 p-0"
                         title={t('products.media.moveEarlier', 'Move earlier')}
                       >
-                        <ChevronLeft className="h-3.5 w-3.5" />
+                        <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" />
                       </Button>
                       <Button
                         type="button"
@@ -515,7 +528,7 @@ export function ProductImageSlider({
                         className="h-8 w-8 p-0"
                         title={t('products.media.moveLater', 'Move later')}
                       >
-                        <ChevronRight className="h-3.5 w-3.5" />
+                        <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
                       </Button>
                     </>
                   )}
@@ -535,7 +548,7 @@ export function ProductImageSlider({
               )}
             </div>
 
-            <div className="text-[11px] text-muted-foreground text-left">
+            <div className="text-[11px] text-muted-foreground text-start">
               {t('products.media.limitsHint', 'JPG, PNG, WebP • Max 1 MB each • Up to 5 photos')}
             </div>
           </div>
@@ -543,7 +556,7 @@ export function ProductImageSlider({
       </PermissionGate>
 
       {errorMsg && (
-        <div className="rounded-md bg-destructive/10 border border-destructive/30 px-2.5 py-2 text-xs text-destructive flex items-start gap-2 text-left">
+        <div className="rounded-md bg-destructive/10 border border-destructive/30 px-2.5 py-2 text-xs text-destructive flex items-start gap-2 text-start">
           <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
           <span className="flex-1">{errorMsg}</span>
         </div>

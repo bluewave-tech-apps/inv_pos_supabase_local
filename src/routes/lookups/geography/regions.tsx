@@ -137,7 +137,7 @@ function RegionsPage() {
       setIsDialogOpen(false)
       loadData(formData.countryId)
     } catch (err: any) {
-      setFormError(err?.message || 'Failed to create region')
+      setFormError(err?.message || t('lookups.pages.regions.errCreate'))
     } finally {
       setIsSubmitting(false)
     }
@@ -156,7 +156,7 @@ function RegionsPage() {
       sortable: true,
     },
     {
-      header: 'Type',
+      header: t('lookups.pages.regions.regionTypeLabel'),
       accessorKey: 'regionType',
       sortable: true,
     },
@@ -169,7 +169,7 @@ function RegionsPage() {
           {item.parentRegionName}
         </span>
       ) : (
-        <span className="text-muted-foreground italic">None (Top-Level)</span>
+        <span className="text-muted-foreground italic">{t('lookups.pages.regions.noneTopLevel')}</span>
       ),
     },
     {
@@ -235,7 +235,7 @@ function RegionsPage() {
             }`}
           >
             <TableIcon className="h-3.5 w-3.5" />
-            Table
+            {t('lookups.pages.regions.viewTable')}
           </button>
           <button
             type="button"
@@ -247,7 +247,7 @@ function RegionsPage() {
             }`}
           >
             <ListTree className="h-3.5 w-3.5" />
-            Hierarchy Tree
+            {t('lookups.pages.regions.viewTree')}
           </button>
         </div>
       </LookupPageHeader>
@@ -269,7 +269,7 @@ function RegionsPage() {
           ))}
         </select>
         <span className="text-[11px] text-muted-foreground italic">
-          (Regions enforce same-country parent validation with zero circular loops)
+          {t('lookups.pages.regions.validationHint')}
         </span>
       </div>
 
@@ -287,10 +287,10 @@ function RegionsPage() {
         <div className="rounded-xl border border-border bg-surface-subtle/50 p-4">
           <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-1.5">
             <ListTree className="h-4 w-4 text-amber-500" />
-            Administrative Hierarchy Tree
+            {t('lookups.pages.regions.treeTitle')}
           </h3>
           {treeData.length === 0 ? (
-            <p className="text-xs text-muted-foreground py-6 text-center">No regional divisions defined for this country</p>
+            <p className="text-xs text-muted-foreground py-6 text-center">{t('lookups.pages.regions.noDivisions')}</p>
           ) : (
             renderTreeNodes(treeData)
           )}
@@ -339,7 +339,7 @@ function RegionsPage() {
               onChange={(e) => setFormData({ ...formData, parentRegionId: e.target.value })}
               className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
             >
-              <option value="">None (Top-Level Province / Governorate)</option>
+              <option value="">{t('lookups.pages.regions.noneTopLevelProvince')}</option>
               {flatData.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.name} ({r.code})
@@ -355,7 +355,7 @@ function RegionsPage() {
               </label>
               <Input
                 type="text"
-                placeholder="e.g. EG-C"
+                placeholder={t('lookups.pages.regions.placeholderCode')}
                 value={formData.code}
                 onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
                 required
@@ -365,11 +365,11 @@ function RegionsPage() {
 
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">
-                Region Type <span className="text-rose-500">*</span>
+                {t('lookups.pages.regions.regionTypeLabel')} <span className="text-rose-500">*</span>
               </label>
               <Input
                 type="text"
-                placeholder="e.g. Governorate / State"
+                placeholder={t('lookups.pages.regions.placeholderType')}
                 value={formData.regionType}
                 onChange={(e) => setFormData({ ...formData, regionType: e.target.value })}
                 required
@@ -384,7 +384,7 @@ function RegionsPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. Cairo"
+              placeholder={t('lookups.pages.regions.placeholderName')}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required

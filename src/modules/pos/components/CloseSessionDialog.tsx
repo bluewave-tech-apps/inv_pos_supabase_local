@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import Decimal from 'decimal.js';
 import { Calculator, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -36,6 +37,7 @@ export function CloseSessionDialog({
   onClose,
   onConfirmClose,
 }: CloseSessionDialogProps) {
+  const { t } = useTranslation('pos');
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [manualActualCash, setManualActualCash] = useState('');
   const [closingNotes, setClosingNotes] = useState('');
@@ -61,7 +63,10 @@ export function CloseSessionDialog({
         <CardHeader className="border-b">
           <CardTitle className="text-base flex items-center gap-2">
             <Calculator className="w-5 h-5 text-primary" />
-            Close Drawer Session #{session.id} ({session.terminalCode})
+            {t('registerOps.closeSession.title', {
+              sessionId: session.id,
+              terminalCode: session.terminalCode,
+            })}
           </CardTitle>
         </CardHeader>
 
@@ -91,7 +96,7 @@ export function CloseSessionDialog({
 
           <div>
             <label className="text-xs font-medium block mb-1">
-              Or Override Total Counted Cash ($)
+              {t('registerOps.closeSession.overrideLabel')}
             </label>
             <Input
               type="number"
@@ -106,11 +111,11 @@ export function CloseSessionDialog({
 
           <div className="p-3 rounded-lg bg-muted/40 space-y-1 text-xs">
             <div className="flex justify-between">
-              <span>Expected Drawer Cash:</span>
+              <span>{t('registerOps.closeSession.expectedDrawerCash')}</span>
               <span className="font-mono font-semibold">${expected.toFixed(2)}</span>
             </div>
             <div className="flex justify-between">
-              <span>Actual Counted Cash:</span>
+              <span>{t('registerOps.closeSession.actualCountedCash')}</span>
               <span className="font-mono font-semibold">${effectiveActual.toFixed(2)}</span>
             </div>
             <div
@@ -122,15 +127,17 @@ export function CloseSessionDialog({
                     : 'text-emerald-600'
               }`}
             >
-              <span>Cash Variance (Actual - Expected):</span>
+              <span>{t('registerOps.closeSession.varianceLabel')}</span>
               <span className="font-mono">${variance.toFixed(2)}</span>
             </div>
           </div>
 
           <div>
-            <label className="text-xs font-medium block mb-1">Closing Notes</label>
+            <label className="text-xs font-medium block mb-1">
+              {t('registerOps.closeSession.closingNotesLabel')}
+            </label>
             <Input
-              placeholder="Explain any shortage or overage..."
+              placeholder={t('registerOps.closeSession.closingNotesPlaceholder')}
               value={closingNotes}
               onChange={(e) => setClosingNotes(e.target.value)}
               className="h-9 text-xs"
@@ -139,7 +146,7 @@ export function CloseSessionDialog({
 
           <div className="flex justify-end gap-2 pt-2 border-t">
             <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
-              Cancel
+              {t('registerOps.closeSession.cancel')}
             </Button>
             <Button
               disabled={isSubmitting}
@@ -155,8 +162,10 @@ export function CloseSessionDialog({
                 })
               }
             >
-              <Lock className="w-4 h-4 mr-1.5" />
-              {isSubmitting ? 'Closing Shift...' : 'Submit Count & Close Session'}
+              <Lock className="w-4 h-4 me-1.5" />
+              {isSubmitting
+                ? t('registerOps.closeSession.closingShift')
+                : t('registerOps.closeSession.submitButton')}
             </Button>
           </div>
         </CardContent>

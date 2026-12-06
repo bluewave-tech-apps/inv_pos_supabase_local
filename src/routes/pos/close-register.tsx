@@ -1,10 +1,12 @@
 import React, { useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { ArrowLeft, CheckCircle2, Lock, ReceiptText } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import i18nInstance from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
@@ -18,8 +20,8 @@ import type { PosRegisterSessionDto } from '@/modules/pos/types/pos.types'
 export const Route = createFileRoute('/pos/close-register')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Close Cash Register',
-      description: 'Submit end-of-drawer counted cash and calculate cash variance.',
+      title: i18nInstance.t('pos:opsSeo.closeRegisterTitle'),
+      description: i18nInstance.t('pos:opsSeo.closeRegisterDesc'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -29,6 +31,7 @@ export const Route = createFileRoute('/pos/close-register')({
 })
 
 function CloseCashRegisterPage() {
+  const { t } = useTranslation('pos')
   const { hasPermission } = useAuthorization()
   const { activeRegisterSessionId, setSessionIds } = usePosOperatorStore()
   const [selectedId, setSelectedId] = useState<string>(activeRegisterSessionId ?? '')
@@ -51,17 +54,17 @@ function CloseCashRegisterPage() {
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" asChild>
             <Link to="/pos">
-              <ArrowLeft className="mr-1.5 h-4 w-4" />
-              Back to POS
+              <ArrowLeft className="me-1.5 h-4 w-4 rtl:rotate-180" />
+              {t('opsRoutes.nav.backToPos')}
             </Link>
           </Button>
           <div>
             <h1 className="flex items-center gap-2 text-2xl font-bold">
               <Lock className="h-5 w-5 text-amber-400" />
-              Close Cash Register
+              {t('opsRoutes.closeRegister.title')}
             </h1>
             <p className="text-sm text-muted-foreground">
-              Submit physical drawer count and detect any over/short cash discrepancy.
+              {t('opsRoutes.closeRegister.subtitle')}
             </p>
           </div>
         </div>
@@ -71,22 +74,39 @@ function CloseCashRegisterPage() {
             <CardContent className="space-y-2 py-4 text-sm">
               <div className="flex items-center gap-2 font-semibold text-emerald-300">
                 <CheckCircle2 className="h-4 w-4" />
-                Register Session #{closedSummary.id} Submitted ({closedSummary.status})
+                {t('opsRoutes.closeRegister.submittedSummary', {
+                  id: closedSummary.id,
+                  status: t(`errorBoundary.statuses.${closedSummary.status}`, {
+                    defaultValue: closedSummary.status,
+                  }),
+                })}
               </div>
               <div className="grid grid-cols-3 gap-4 text-xs">
-                <div>Expected: {closedSummary.expectedCash.toFixed(2)}</div>
-                <div>Actual: {closedSummary.actualCash?.toFixed(2) ?? '0.00'}</div>
-                <div>Variance: {closedSummary.cashVariance?.toFixed(2) ?? '0.00'}</div>
+                <div>
+                  {t('opsRoutes.closeRegister.expectedAmount', {
+                    amount: closedSummary.expectedCash.toFixed(2),
+                  })}
+                </div>
+                <div>
+                  {t('opsRoutes.closeRegister.actualAmount', {
+                    amount: closedSummary.actualCash?.toFixed(2) ?? '0.00',
+                  })}
+                </div>
+                <div>
+                  {t('opsRoutes.closeRegister.varianceAmount', {
+                    amount: closedSummary.cashVariance?.toFixed(2) ?? '0.00',
+                  })}
+                </div>
               </div>
               {closedSummary.status === 'PENDING_VARIANCE_APPROVAL' && (
                 <Badge variant="outline" className="border-amber-500/40 text-amber-300">
-                  Supervisor reconciliation approval queued due to non-zero variance
+                  {t('opsRoutes.closeRegister.varianceApprovalQueued')}
                 </Badge>
               )}
               <div className="pt-2">
                 <Button size="sm" variant="outline" onClick={() => setXzOpen(true)}>
-                  <ReceiptText className="h-4 w-4 mr-1.5" />
-                  Print Z-Report (Shift Closure Slip)
+                  <ReceiptText className="h-4 w-4 me-1.5" />
+                  {t('opsRoutes.closeRegister.printZReport')}
                 </Button>
               </div>
             </CardContent>
@@ -101,14 +121,16 @@ function CloseCashRegisterPage() {
 
         {isLoading ? (
           <div className="rounded-lg border border-border p-10 text-center text-sm text-muted-foreground">
-            Loading open register sessions...
+            {t('opsRoutes.closeRegister.loading')}
           </div>
         ) : !currentSession ? (
           <Card>
             <CardContent className="space-y-3 py-10 text-center text-sm">
-              <p className="text-muted-foreground">No OPEN cash register sessions found to close.</p>
+              <p className="text-muted-foreground">
+                {t('opsRoutes.closeRegister.emptyOpenSessions')}
+              </p>
               <Button variant="outline" size="sm" asChild>
-                <Link to="/pos/open-register">Open a Register Session</Link>
+                <Link to="/pos/open-register">{t('opsRoutes.closeRegister.openRegisterCta')}</Link>
               </Button>
             </CardContent>
           </Card>
@@ -116,7 +138,9 @@ function CloseCashRegisterPage() {
           <div className="space-y-4">
             {openSessions.length > 1 && (
               <div className="space-y-1.5">
-                <label className="text-xs font-medium">Select Open Register Session</label>
+                <label className="text-xs font-medium">
+                  {t('opsRoutes.closeRegister.selectSessionLabel')}
+                </label>
                 <select
                   value={currentSession.id}
                   onChange={(e) => setSelectedId(e.target.value)}
@@ -124,8 +148,11 @@ function CloseCashRegisterPage() {
                 >
                   {openSessions.map((s) => (
                     <option key={s.id} value={s.id}>
-                      #{s.id} · {s.registerCode ?? s.cashRegisterId} (Opened by{' '}
-                      {s.openedByName ?? s.openedByEmployeeId})
+                      {t('opsRoutes.closeRegister.sessionOption', {
+                        id: s.id,
+                        code: s.registerCode ?? s.cashRegisterId,
+                        openedBy: s.openedByName ?? s.openedByEmployeeId,
+                      })}
                     </option>
                   ))}
                 </select>

@@ -64,8 +64,7 @@ export function RefundApproverSelector({
   error,
   disabled = false,
 }: RefundApproverSelectorProps) {
-  const { t, i18n } = useTranslation('refunds')
-  const isAr = i18n.language === 'ar'
+  const { t } = useTranslation('refunds')
   const levelsCount = Math.max(1, approvalLevelsRequired)
 
   const {
@@ -127,9 +126,7 @@ export function RefundApproverSelector({
             <ul className="list-disc ps-4 space-y-0.5 mt-1">
               {reasonsRequiringApproval.map((code) => (
                 <li key={code}>
-                  {isAr
-                    ? (APPROVAL_REASON_TEXT[code]?.ar ?? code)
-                    : (APPROVAL_REASON_TEXT[code]?.en ?? code)}
+                  {t(`approvalReasonCodes.${code}`, APPROVAL_REASON_TEXT[code]?.en ?? code)}
                 </li>
               ))}
             </ul>
@@ -183,7 +180,7 @@ export function RefundApproverSelector({
               return {
                 value: emp.employeeId,
                 label: `${emp.fullName} (${emp.employeeNumber})`,
-                subLabel: `${emp.jobTitle || roleLabel || 'Approver'} • ${emp.email}`,
+                subLabel: `${emp.jobTitle || roleLabel || t('labels.approverFallback', 'Approver')} • ${emp.email}`,
                 badge: isUsedElsewhere
                   ? t('approvalAssignment.assignedOtherLevel', 'Selected in another level')
                   : limitLabel,

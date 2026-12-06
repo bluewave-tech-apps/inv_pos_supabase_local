@@ -116,7 +116,7 @@ function TaxRatesPage() {
     try {
       const r = Number(formData.rate)
       if (isNaN(r) || r < 0.0 || r > 100.0) {
-        throw new Error('Tax rate percentage must be between 0.0% and 100.0%')
+        throw new Error(t('lookups.pages.taxRates.errRateRange'))
       }
 
       await recordTaxRateServerFn({
@@ -130,7 +130,7 @@ function TaxRatesPage() {
       setIsDialogOpen(false)
       loadData()
     } catch (err: any) {
-      setFormError(err?.message || 'Failed to record tax rate schedule')
+      setFormError(err?.message || t('lookups.pages.taxRates.errCreate'))
     } finally {
       setIsSubmitting(false)
     }
@@ -250,7 +250,9 @@ function TaxRatesPage() {
 
         {lookupResult && (
           <div className="flex items-center gap-3 p-3 rounded bg-white border border-amber-500/30 text-xs">
-            <span className="text-muted-foreground">Effective Tax Rate on {lookupResult.documentDate}:</span>
+            <span className="text-muted-foreground">
+              {t('lookups.pages.taxRates.effectiveTaxRateOnDate', { date: lookupResult.documentDate })}
+            </span>
             <span className="font-mono text-base font-bold text-amber-600 dark:text-amber-400">
               {lookupResult.rate}%
             </span>
@@ -319,7 +321,7 @@ function TaxRatesPage() {
               step="0.000001"
               min="0"
               max="100"
-              placeholder="e.g. 14.000000"
+              placeholder={t('lookups.pages.taxRates.placeholderRate')}
               value={formData.rate}
               onChange={(e) => setFormData({ ...formData, rate: e.target.value })}
               required

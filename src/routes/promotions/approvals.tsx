@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { useAuth } from '@/modules/auth/hooks/useAuth'
@@ -15,8 +16,8 @@ import {
 export const Route = createFileRoute('/promotions/approvals')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Promotion Approvals Queue',
-      description: 'Review and approve or reject submitted promotion drafts.',
+      title: i18n.t('promotions:meta.approvalsTitle'),
+      description: i18n.t('promotions:meta.approvalsDescription'),
     }),
   }),
   errorComponent: ({ error, reset }) => (

@@ -71,7 +71,7 @@ export const BranchDetailsDialog: React.FC<BranchDetailsDialogProps> = ({
       })
       .catch((err: any) => {
         console.error('Failed to fetch branch details:', err)
-        setError(err?.message || 'Failed to load branch details')
+        setError(err?.message || t('lookups.pages.branches.errLoadDetails'))
       })
       .finally(() => {
         setIsLoading(false)
@@ -179,7 +179,7 @@ export const BranchDetailsDialog: React.FC<BranchDetailsDialogProps> = ({
                         </span>
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        {branch.manager.jobTitle || 'Branch Executive'}
+                        {branch.manager.jobTitle || t('lookups.pages.branches.executiveFallback')}
                       </p>
                     </div>
 
@@ -236,7 +236,7 @@ export const BranchDetailsDialog: React.FC<BranchDetailsDialogProps> = ({
                 <span className="text-muted-foreground font-medium">Parent Branch</span>
                 <p className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                   <GitBranch className="h-3.5 w-3.5 text-amber-500" />
-                  {branch.parentBranchName || 'None (Root Level Branch)'}
+                  {branch.parentBranchName || t('lookups.pages.branches.rootLevelFallback')}
                 </p>
               </div>
 

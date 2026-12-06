@@ -134,7 +134,7 @@ export const BranchEditDialog: React.FC<BranchEditDialogProps> = ({
       onClose()
     } catch (err: any) {
       console.error('Failed to update branch:', err)
-      setFormError(err?.message || 'Failed to update branch')
+      setFormError(err?.message || t('lookups.pages.branches.errUpdate'))
     } finally {
       setIsSubmitting(false)
     }
@@ -174,7 +174,7 @@ export const BranchEditDialog: React.FC<BranchEditDialogProps> = ({
             <div className="flex items-center gap-2 px-3 py-2 rounded-md bg-muted border border-border text-xs text-muted-foreground">
               <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
               <span className="font-medium">
-                {companies.find((c) => c.id?.toString() === formData.companyId)?.legalName || 'Enterprise'}
+                {companies.find((c) => c.id?.toString() === formData.companyId)?.legalName || t('lookups.pages.branches.enterpriseFallback')}
               </span>
             </div>
           </div>
@@ -191,7 +191,7 @@ export const BranchEditDialog: React.FC<BranchEditDialogProps> = ({
                 onChange={(e) =>
                   setFormData((prev) => ({ ...prev, branchCode: e.target.value.toUpperCase() }))
                 }
-                placeholder="BR-001"
+                placeholder={t('lookups.pages.branches.placeholderEditCode')}
                 className="font-mono text-xs uppercase"
                 required
               />
@@ -226,7 +226,7 @@ export const BranchEditDialog: React.FC<BranchEditDialogProps> = ({
               id="branchName"
               value={formData.name}
               onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
-              placeholder="e.g. Cairo Main Branch"
+              placeholder={t('lookups.pages.branches.placeholderEditName')}
               className="text-xs"
               required
             />
@@ -294,7 +294,7 @@ export const BranchEditDialog: React.FC<BranchEditDialogProps> = ({
                 id="phone"
                 value={formData.phone}
                 onChange={(e) => setFormData((prev) => ({ ...prev, phone: e.target.value }))}
-                placeholder="+20 100 123 4567"
+                placeholder={t('lookups.pages.branches.placeholderPhone')}
                 className="text-xs"
               />
             </div>
@@ -308,7 +308,7 @@ export const BranchEditDialog: React.FC<BranchEditDialogProps> = ({
                 type="email"
                 value={formData.email}
                 onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
-                placeholder="branch@company.com"
+                placeholder={t('lookups.pages.branches.placeholderEmail')}
                 className="text-xs"
               />
             </div>

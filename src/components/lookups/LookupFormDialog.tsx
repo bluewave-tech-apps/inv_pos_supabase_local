@@ -1,4 +1,5 @@
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Dialog,
   DialogContent,
@@ -38,11 +39,14 @@ export function LookupFormDialog({
   description,
   onSubmit,
   isSubmitting = false,
-  submitLabel = 'Save Record',
-  cancelLabel = 'Cancel',
+  submitLabel,
+  cancelLabel,
   children,
   maxWidth = 'md',
 }: LookupFormDialogProps) {
+  const { t } = useTranslation()
+  const resolvedSubmitLabel = submitLabel ?? t('lookups.dialog.saveRecord', 'Save Record')
+  const resolvedCancelLabel = cancelLabel ?? t('lookups.dialog.cancel', 'Cancel')
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     await onSubmit(e)
@@ -76,7 +80,7 @@ export function LookupFormDialog({
               disabled={isSubmitting}
               className="text-xs"
             >
-              {cancelLabel}
+              {resolvedCancelLabel}
             </Button>
             <Button
               type="submit"
@@ -85,7 +89,7 @@ export function LookupFormDialog({
               className="text-xs gap-1.5"
             >
               {isSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              <span>{submitLabel}</span>
+              <span>{resolvedSubmitLabel}</span>
             </Button>
           </DialogFooter>
         </form>

@@ -5,6 +5,8 @@
  */
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
+import { formatLocaleDateTime } from '@/lib/i18n/format';
 import {
   Dialog,
   DialogContent,
@@ -38,24 +40,24 @@ export const PORevisionHistoryModal: React.FC<PORevisionHistoryModalProps> = ({
   revisions,
   poNumber,
 }) => {
+  const { t, i18n } = useTranslation('purchasing');
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
             <History className="h-5 w-5 text-primary" />
-            Revision Audit Trail: {poNumber}
+            {t('orders.revisionModalTitle', { poNumber })}
           </DialogTitle>
           <DialogDescription>
-            Historical version snapshots archived whenever terms of this Purchase Order were
-            modified post-approval.
+            {t('orders.revisionModalDesc')}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
           {revisions.length === 0 ? (
             <div className="p-8 text-center text-muted-foreground border rounded-lg">
-              No previous revisions archived. This is the initial approved version (Rev 1).
+              {t('orders.revisionEmpty')}
             </div>
           ) : (
             revisions.map((rev) => {
@@ -70,34 +72,34 @@ export const PORevisionHistoryModal: React.FC<PORevisionHistoryModalProps> = ({
                   <div className="flex justify-between items-start">
                     <div className="flex items-center gap-2">
                       <Badge variant="outline" className="font-mono text-xs">
-                        Revision #{rev.revisionNumber} Snapshot
+                        {t('orders.revisionBadge', { rev: rev.revisionNumber })}
                       </Badge>
                       <span className="text-xs text-muted-foreground flex items-center gap-1">
                         <Calendar className="h-3 w-3" />
-                        {new Date(rev.createdAt).toLocaleString()}
+                        {formatLocaleDateTime(rev.createdAt, i18n.language)}
                       </span>
                     </div>
 
                     <div className="text-xs font-mono font-bold text-foreground">
-                      Grand Total: {Number(snap.grandTotal || 0).toFixed(2)} EGP
+                      {t('orders.revisionGrandTotal', { amount: Number(snap.grandTotal || 0).toFixed(2) })}
                     </div>
                   </div>
 
                   <div className="text-xs text-muted-foreground">
-                    <span className="font-semibold text-foreground">Reason for change:</span>{' '}
+                    <span className="font-semibold text-foreground">{t('orders.revisionReasonLabel')}</span>{' '}
                     <span className="italic">"{rev.revisionReason}"</span>
                   </div>
 
                   {rev.revisedByName && (
                     <div className="text-xs text-muted-foreground flex items-center gap-1">
-                      <User className="h-3 w-3" /> Revised By: {rev.revisedByName}
+                      <User className="h-3 w-3" /> {t('orders.revisedBy', { name: rev.revisedByName })}
                     </div>
                   )}
 
                   {/* Lines Snapshot Summary */}
                   <div className="pt-2 border-t">
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                      Lines Snapshot ({snapLines.length} items)
+                      {t('orders.linesSnapshotTitle', { count: snapLines.length })}
                     </div>
                     <div className="max-h-32 overflow-y-auto rounded border divide-y text-xs font-mono">
                       {snapLines.map((l: any, idx: number) => (
@@ -105,9 +107,12 @@ export const PORevisionHistoryModal: React.FC<PORevisionHistoryModalProps> = ({
                           key={idx}
                           className="p-1.5 px-2 flex justify-between items-center bg-muted/20"
                         >
-                          <span>Line #{l.lineNumber}</span>
+                          <span>{t('orders.lineNumberLabel', { num: l.lineNumber })}</span>
                           <span>
-                            Qty: {l.orderedQuantity} @ {Number(l.unitPrice).toFixed(2)}
+                            {t('orders.qtyAtPrice', {
+                              qty: l.orderedQuantity,
+                              price: Number(l.unitPrice).toFixed(2),
+                            })}
                           </span>
                           <span className="font-semibold">
                             {Number(l.lineTotal).toFixed(2)} EGP

@@ -545,7 +545,7 @@ function StorageLocationsPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. A01-R02-S03-B04"
+              placeholder={t("lookups.pages.locations.placeholderCode")}
               value={formData.locationCode}
               onChange={(e) =>
                 setFormData({
@@ -590,7 +590,7 @@ function StorageLocationsPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. Row 1 Cold Rack Top Shelf Bin 4"
+              placeholder={t("lookups.pages.locations.placeholderName")}
               value={formData.name}
               onChange={(e) =>
                 setFormData({ ...formData, name: e.target.value })
@@ -610,7 +610,7 @@ function StorageLocationsPage() {
               type="number"
               step="0.001"
               min="0"
-              placeholder="e.g. 1500.000"
+              placeholder={t("lookups.pages.locations.placeholderWeight")}
               value={formData.maxWeight}
               onChange={(e) =>
                 setFormData({ ...formData, maxWeight: e.target.value })
@@ -630,7 +630,7 @@ function StorageLocationsPage() {
               type="number"
               step="0.001"
               min="0"
-              placeholder="e.g. 4.250"
+              placeholder={t("lookups.pages.locations.placeholderVolume")}
               value={formData.maxVolume}
               onChange={(e) =>
                 setFormData({ ...formData, maxVolume: e.target.value })

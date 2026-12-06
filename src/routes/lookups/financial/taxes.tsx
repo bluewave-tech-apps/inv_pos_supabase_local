@@ -118,7 +118,7 @@ function TaxesPage() {
       setIsDialogOpen(false)
       loadData()
     } catch (err: any) {
-      setFormError(err?.message || 'Failed to create statutory tax')
+      setFormError(err?.message || t('lookups.pages.taxes.errCreate'))
     } finally {
       setIsSubmitting(false)
     }
@@ -271,7 +271,7 @@ function TaxesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. VAT_STANDARD"
+              placeholder={t('lookups.pages.taxes.placeholderCode')}
               value={formData.code}
               onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
               required
@@ -285,7 +285,7 @@ function TaxesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. Value Added Tax (Standard 14%)"
+              placeholder={t('lookups.pages.taxes.placeholderName')}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required

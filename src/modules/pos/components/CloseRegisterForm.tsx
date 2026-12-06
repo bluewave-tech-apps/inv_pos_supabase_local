@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { Calculator, Lock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -23,6 +24,7 @@ export function CloseRegisterForm({
   allowViewExpectedCash = false,
   onClosed,
 }: CloseRegisterFormProps) {
+  const { t } = useTranslation('pos')
   const queryClient = useQueryClient()
   const [useDenominations, setUseDenominations] = useState(false)
   const [actualCash, setActualCash] = useState('')
@@ -56,7 +58,7 @@ export function CloseRegisterForm({
       await queryClient.invalidateQueries({ queryKey: ['pos-register-sessions'] })
       onClosed?.(closed)
     },
-    onError: (err) => setErrorMessage(err instanceof Error ? err.message : 'Unable to close register.'),
+    onError: (err) => setErrorMessage(err instanceof Error ? err.message : t('registerOps.closeRegister.closeFailed')),
   })
 
   return (
@@ -64,7 +66,10 @@ export function CloseRegisterForm({
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <Lock className="h-4 w-4 text-amber-400" />
-          Close Cash Register #{session.id} ({session.registerCode ?? session.cashRegisterId})
+          {t('registerOps.closeRegister.title', {
+            sessionId: session.id,
+            register: session.registerCode ?? session.cashRegisterId,
+          })}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -77,17 +82,17 @@ export function CloseRegisterForm({
         {allowViewExpectedCash ? (
           <div className="grid grid-cols-3 gap-3 rounded-md border border-border bg-muted/20 p-3 text-xs">
             <div>
-              <div className="text-muted-foreground">Opening Float</div>
+              <div className="text-muted-foreground">{t('registerOps.closeRegister.openingFloat')}</div>
               <div className="font-mono font-semibold">{session.openingBalance.toFixed(2)}</div>
             </div>
             <div>
-              <div className="text-muted-foreground">Cash Sales / In</div>
+              <div className="text-muted-foreground">{t('registerOps.closeRegister.cashSalesIn')}</div>
               <div className="font-mono font-semibold">
                 +{(session.cashSalesTotal + session.cashInTotal).toFixed(2)}
               </div>
             </div>
             <div>
-              <div className="text-muted-foreground">Expected Cash</div>
+              <div className="text-muted-foreground">{t('registerOps.closeRegister.expectedCash')}</div>
               <div className="font-mono font-semibold text-amber-300">
                 {session.expectedCash.toFixed(2)}
               </div>
@@ -95,14 +100,14 @@ export function CloseRegisterForm({
           </div>
         ) : (
           <div className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-            Blind Cash Count Active: Enter counted cash directly without viewing expected drawer total.
+            {t('registerOps.closeRegister.blindCountNotice')}
           </div>
         )}
 
         <div className="flex items-center justify-between rounded-md border border-border p-3">
           <div className="flex items-center gap-2 text-xs font-medium">
             <Calculator className="h-4 w-4 text-muted-foreground" />
-            Count by Bill / Coin Denominations
+            {t('registerOps.closeRegister.countByDenominations')}
           </div>
           <Switch checked={useDenominations} onCheckedChange={setUseDenominations} />
         </div>
@@ -129,13 +134,14 @@ export function CloseRegisterForm({
                 </div>
               ))}
             </div>
-            <div className="text-right text-sm font-semibold">
-              Counted Total: <span className="font-mono text-amber-300">{denominationTotal}</span>
+            <div className="text-end text-sm font-semibold">
+              {t('registerOps.closeRegister.countedTotal')}{' '}
+              <span className="font-mono text-amber-300">{denominationTotal}</span>
             </div>
           </div>
         ) : (
           <div className="space-y-1.5">
-            <Label htmlFor="actual-cash-input">Actual Counted Cash</Label>
+            <Label htmlFor="actual-cash-input">{t('registerOps.closeRegister.actualCashLabel')}</Label>
             <Input
               id="actual-cash-input"
               type="number"
@@ -150,12 +156,12 @@ export function CloseRegisterForm({
         )}
 
         <div className="space-y-1.5">
-          <Label htmlFor="close-reg-notes">Closing Notes</Label>
+          <Label htmlFor="close-reg-notes">{t('registerOps.closeRegister.closingNotesLabel')}</Label>
           <Textarea
             id="close-reg-notes"
             value={closingNotes}
             onChange={(e) => setClosingNotes(e.target.value)}
-            placeholder="End-of-shift drawer count notes..."
+            placeholder={t('registerOps.closeRegister.closingNotesPlaceholder')}
             rows={2}
           />
         </div>
@@ -166,7 +172,9 @@ export function CloseRegisterForm({
           disabled={closeMutation.isPending || (!useDenominations && actualCash.trim() === '')}
           onClick={() => closeMutation.mutate()}
         >
-          {closeMutation.isPending ? 'Closing Drawer...' : 'Close & Reconcile Cash'}
+          {closeMutation.isPending
+            ? t('registerOps.closeRegister.closingButton')
+            : t('registerOps.closeRegister.closeButton')}
         </Button>
       </CardContent>
     </Card>

@@ -1,4 +1,6 @@
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { formatLocaleDate } from '@/lib/i18n/format'
 import {
   Layers,
   Power,
@@ -34,6 +36,7 @@ export function VariantDetailDrawer({
   open,
   onOpenChange,
 }: VariantDetailDrawerProps) {
+  const { t, i18n } = useTranslation()
   const toggleStatusMutation = useToggleVariantStatus()
   const [error, setError] = useState<string | null>(null)
 
@@ -47,7 +50,7 @@ export function VariantDetailDrawer({
         isActive: !variant.isActive,
       })
     } catch (err: any) {
-      setError(err?.message || 'Failed to update variant status')
+      setError(err?.message || t('products.variantDetail.errUpdateStatus'))
     }
   }
 
@@ -55,7 +58,7 @@ export function VariantDetailDrawer({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <div className="flex items-center justify-between pr-6">
+          <div className="flex items-center justify-between pe-6">
             <div className="flex items-center gap-2">
               <Layers className="h-5 w-5 text-primary" />
               <DialogTitle className="text-lg font-bold">{variant.variantName}</DialogTitle>
@@ -69,11 +72,11 @@ export function VariantDetailDrawer({
             >
               {variant.isActive ? (
                 <>
-                  <CheckCircle2 className="h-3 w-3" /> Active
+                  <CheckCircle2 className="h-3 w-3" /> {t('products.common.active')}
                 </>
               ) : (
                 <>
-                  <XCircle className="h-3 w-3" /> Inactive
+                  <XCircle className="h-3 w-3" /> {t('products.common.inactive')}
                 </>
               )}
             </span>
@@ -96,7 +99,7 @@ export function VariantDetailDrawer({
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-lg border bg-muted/20 p-3">
               <span className="text-xs text-muted-foreground flex items-center gap-1">
-                <Tag className="h-3 w-3" /> Variant Code
+                <Tag className="h-3 w-3" /> {t('products.variantDetail.variantCodeLabel')}
               </span>
               <p className="mt-1 font-mono text-sm font-semibold text-foreground">
                 {variant.variantCode}
@@ -105,7 +108,7 @@ export function VariantDetailDrawer({
 
             <div className="rounded-lg border bg-muted/20 p-3">
               <span className="text-xs text-muted-foreground flex items-center gap-1">
-                <Barcode className="h-3 w-3" /> Primary SKU
+                <Barcode className="h-3 w-3" /> {t('products.variantDetail.primarySkuLabel')}
               </span>
               <p className="mt-1 font-mono text-sm font-semibold text-foreground">
                 {variant.sku}
@@ -116,7 +119,7 @@ export function VariantDetailDrawer({
           {/* Attributes */}
           <div className="rounded-lg border p-3">
             <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-              Attribute Configuration
+              {t('products.variantDetail.attributeConfigTitle')}
             </h4>
             <div className="flex flex-wrap gap-2">
               {variant.attributeValues.map((av) => (
@@ -141,21 +144,21 @@ export function VariantDetailDrawer({
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-lg border p-3">
               <span className="text-xs text-muted-foreground flex items-center gap-1">
-                <Package className="h-3 w-3" /> Base UOM
+                <Package className="h-3 w-3" /> {t('products.variantDetail.baseUomLabel')}
               </span>
               <p className="mt-1 text-sm font-medium">
-                {variant.baseUomName || 'Inherited from Master'}
+                {variant.baseUomName || t('products.variantDetail.inheritedFromMaster')}
               </p>
             </div>
 
             <div className="rounded-lg border p-3">
               <span className="text-xs text-muted-foreground flex items-center gap-1">
-                <DollarSign className="h-3 w-3" /> Tax Override
+                <DollarSign className="h-3 w-3" /> {t('products.variantDetail.taxOverrideLabel')}
               </span>
               <p className="mt-1 text-sm font-medium">
                 {variant.taxName
                   ? `${variant.taxName} (${variant.taxRate}%)`
-                  : 'Inherited from Master'}
+                  : t('products.variantDetail.inheritedFromMaster')}
               </p>
             </div>
           </div>
@@ -163,11 +166,12 @@ export function VariantDetailDrawer({
           {/* Timestamps */}
           <div className="rounded-lg border bg-muted/10 p-3 text-xs text-muted-foreground flex items-center justify-between">
             <span className="flex items-center gap-1">
-              <Calendar className="h-3 w-3" /> Created:{' '}
-              {new Date(variant.createdAt).toLocaleDateString()}
+              <Calendar className="h-3 w-3" /> {t('products.variantDetail.createdLabel')}{' '}
+              {formatLocaleDate(variant.createdAt, i18n.language)}
             </span>
             <span>
-              Updated: {new Date(variant.updatedAt).toLocaleDateString()}
+              {t('products.variantDetail.updatedLabel')}{' '}
+              {formatLocaleDate(variant.updatedAt, i18n.language)}
             </span>
           </div>
 
@@ -190,14 +194,14 @@ export function VariantDetailDrawer({
           >
             <Power className="h-3.5 w-3.5" />
             {toggleStatusMutation.isPending
-              ? 'Updating...'
+              ? t('products.variantDetail.updating')
               : variant.isActive
-              ? 'Deactivate Variant'
-              : 'Activate Variant'}
+              ? t('products.variantDetail.deactivateVariant')
+              : t('products.variantDetail.activateVariant')}
           </Button>
 
           <Button type="button" variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
-            Close
+            {t('products.common.close')}
           </Button>
         </DialogFooter>
       </DialogContent>

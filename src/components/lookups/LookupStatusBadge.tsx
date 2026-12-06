@@ -1,4 +1,5 @@
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 import { CheckCircle2, XCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -12,11 +13,14 @@ export interface LookupStatusBadgeProps {
 
 export function LookupStatusBadge({
   isActive,
-  activeLabel = 'Active',
-  inactiveLabel = 'Inactive',
+  activeLabel,
+  inactiveLabel,
   className,
   showIcon = true,
 }: LookupStatusBadgeProps) {
+  const { t } = useTranslation()
+  const resolvedActive = activeLabel ?? t('lookups.status.active', 'Active')
+  const resolvedInactive = inactiveLabel ?? t('lookups.status.inactive', 'Inactive')
   return (
     <span
       className={cn(
@@ -34,7 +38,7 @@ export function LookupStatusBadge({
           <XCircle className="h-3 w-3 text-[var(--status-slate-text)] shrink-0" />
         )
       )}
-      <span>{isActive ? activeLabel : inactiveLabel}</span>
+      <span>{isActive ? resolvedActive : resolvedInactive}</span>
     </span>
   )
 }

@@ -196,7 +196,7 @@ function WarehouseStatusesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. UNDER_MAINTENANCE"
+              placeholder={t("lookups.pages.warehouseStatuses.placeholderCode")}
               value={formData.code}
               onChange={(e) =>
                 setFormData({ ...formData, code: e.target.value.toUpperCase() })
@@ -213,7 +213,7 @@ function WarehouseStatusesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. Under Maintenance"
+              placeholder={t("lookups.pages.warehouseStatuses.placeholderName")}
               value={formData.name}
               onChange={(e) =>
                 setFormData({ ...formData, name: e.target.value })

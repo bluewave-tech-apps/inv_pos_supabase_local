@@ -21,13 +21,14 @@ import { MultiBarcodeManager } from "@/modules/products/components/MultiBarcodeM
 import { UnitConversionTable } from "@/modules/products/components/UnitConversionTable";
 import { StorageComplianceCard } from "@/modules/products/components/StorageComplianceCard";
 import { ProductImageSlider } from "@/modules/products/components/ProductImageSlider";
+import { formatLocaleDate } from "@/lib/i18n/format";
 
 export const Route = createFileRoute("/products/$productId/")({
   component: ProductDetailPage,
 });
 
 function ProductDetailPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { productId } = useParams({ from: "/products/$productId/" });
   const { data: product, isLoading, error, refetch } = useProduct(productId);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
@@ -65,7 +66,7 @@ function ProductDetailPage() {
         <div className="flex items-center gap-3">
           <Link to="/products">
             <Button variant="ghost" size="sm" className="h-9 w-9 p-0">
-              <ArrowLeft className="h-5 w-5" />
+              <ArrowLeft className="h-5 w-5 rtl:rotate-180" />
             </Button>
           </Link>
           <div>
@@ -121,7 +122,9 @@ function ProductDetailPage() {
           <div className="text-sm font-medium mt-0.5">
             {t("products.detailPage.currentStatus")}{" "}
             <span className="font-bold">
-              {product.status.replace("_", " ")}
+              {t(`products.statusCodes.${product.status}`, {
+                defaultValue: product.status.replace("_", " "),
+              })}
             </span>
           </div>
         </div>
@@ -180,7 +183,11 @@ function ProductDetailPage() {
                 <span className="text-xs text-muted-foreground block">
                   {t("products.detailPage.productType")}
                 </span>
-                <span className="font-medium">{product.productType}</span>
+                <span className="font-medium">
+                  {t(`products.productTypes.${product.productType}`, {
+                    defaultValue: product.productType,
+                  })}
+                </span>
               </div>
               <div>
                 <span className="text-xs text-muted-foreground block">
@@ -238,14 +245,14 @@ function ProductDetailPage() {
               legacyImageUrl={product.imageUrl}
               onChanged={() => refetch()}
             />
-            <div className="text-xs text-muted-foreground text-left space-y-1 pt-2 border-t">
+            <div className="text-xs text-muted-foreground text-start space-y-1 pt-2 border-t">
               <div>
                 {t("products.detailPage.created")}{" "}
-                {new Date(product.createdAt).toLocaleDateString()}
+                {formatLocaleDate(product.createdAt, i18n.language)}
               </div>
               <div>
                 {t("products.detailPage.lastUpdated")}{" "}
-                {new Date(product.updatedAt).toLocaleDateString()}
+                {formatLocaleDate(product.updatedAt, i18n.language)}
               </div>
               {product.createdByName && (
                 <div>

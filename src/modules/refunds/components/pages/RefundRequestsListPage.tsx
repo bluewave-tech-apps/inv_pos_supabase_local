@@ -238,7 +238,7 @@ export function RefundRequestsListPage() {
               ] as RefundStatus[]
             ).map((st) => (
               <option key={st} value={st}>
-                {t(`status.${st}`, st)}
+                {t(`statuses.${st}`, st)}
               </option>
             ))}
           </select>

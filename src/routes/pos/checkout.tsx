@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { ArrowLeft, CreditCard, PauseCircle, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import i18nInstance from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { PosRouteErrorFallback } from '@/modules/pos/components/PosErrorBoundary'
@@ -24,8 +26,8 @@ import { usePOSCartStore, type POSCartItem } from '@/modules/pos/stores/pos-cart
 export const Route = createFileRoute('/pos/checkout')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'POS Checkout & Split Settlement',
-      description: 'Review cart items, switch warehouses, attach customer, and complete multi-tender checkout.',
+      title: i18nInstance.t('pos:opsSeo.checkoutTitle'),
+      description: i18nInstance.t('pos:opsSeo.checkoutDesc'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -35,6 +37,7 @@ export const Route = createFileRoute('/pos/checkout')({
 })
 
 function PosCheckoutWorkbenchPage() {
+  const { t } = useTranslation('pos')
   const navigate = useNavigate()
   const [customerOpen, setCustomerOpen] = useState(false)
   const [allowPartial, setAllowPartial] = useState(false)
@@ -97,7 +100,7 @@ function PosCheckoutWorkbenchPage() {
   const checkoutMutation = useMutation({
     mutationFn: (payments: SplitPaymentRow[]) => {
       if (!terminalId || !sessionId) {
-        throw new Error('Active POS terminal and OPEN operating session are required before checkout.')
+        throw new Error(t('opsRoutes.checkout.sessionRequiredError'))
       }
       return executePOSCheckoutServerFn({
         data: {
@@ -153,7 +156,7 @@ function PosCheckoutWorkbenchPage() {
   const warehouseOptions =
     (terminalDetail?.warehouses ?? []).map((w) => ({
       warehouseId: w.warehouseId,
-      warehouseName: w.warehouseName ?? `Warehouse #${w.warehouseId}`,
+      warehouseName: w.warehouseName ?? t('opsRoutes.checkout.warehouseFallback', { id: w.warehouseId }),
       warehouseCode: w.warehouseCode ?? undefined,
     }))
 
@@ -164,18 +167,23 @@ function PosCheckoutWorkbenchPage() {
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="sm" asChild>
               <Link to="/pos">
-                <ArrowLeft className="mr-1.5 h-4 w-4" />
-                Terminal
+                <ArrowLeft className="me-1.5 h-4 w-4 rtl:rotate-180" />
+                {t('opsRoutes.nav.terminal')}
               </Link>
             </Button>
             <div>
               <h1 className="flex items-center gap-2 text-2xl font-bold">
                 <CreditCard className="h-5 w-5 text-primary" />
-                POS Checkout & Settlement
+                {t('opsRoutes.checkout.title')}
               </h1>
               <p className="text-sm text-muted-foreground">
-                Terminal {activeTerminal?.code || terminalId || 'Unselected'} ·{' '}
-                {sessionId ? `Session #${sessionId}` : 'No OPEN session'}
+                {t('opsRoutes.checkout.terminalPrefix', {
+                  terminal: activeTerminal?.code || terminalId || t('opsRoutes.checkout.unselected'),
+                })}{' '}
+                ·{' '}
+                {sessionId
+                  ? t('opsRoutes.checkout.sessionId', { id: sessionId })
+                  : t('opsRoutes.checkout.noOpenSession')}
               </p>
             </div>
           </div>
@@ -189,20 +197,20 @@ function PosCheckoutWorkbenchPage() {
                 if (hasOpenSession) setCustomerOpen(true)
               }}
             >
-              <Users className="h-4 w-4 mr-1.5" />
-              {customerName || 'Walk-in Customer'}
+              <Users className="h-4 w-4 me-1.5" />
+              {customerName || t('opsRoutes.checkout.walkInCustomer')}
             </Button>
             {hasOpenSession ? (
               <Button variant="outline" size="sm" asChild>
                 <Link to="/pos/hold-cart">
-                  <PauseCircle className="h-4 w-4 mr-1.5" />
-                  Hold Cart
+                  <PauseCircle className="h-4 w-4 me-1.5" />
+                  {t('opsRoutes.checkout.holdCart')}
                 </Link>
               </Button>
             ) : (
               <Button variant="outline" size="sm" disabled>
-                <PauseCircle className="h-4 w-4 mr-1.5" />
-                Hold Cart
+                <PauseCircle className="h-4 w-4 me-1.5" />
+                {t('opsRoutes.checkout.holdCart')}
               </Button>
             )}
           </div>
@@ -225,22 +233,24 @@ function PosCheckoutWorkbenchPage() {
             <div className="lg:col-span-7 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-                  Cart Lines ({items.length})
+                  {t('opsRoutes.checkout.cartLines', { count: items.length })}
                 </h2>
                 {resumedFromSuspendedCartId && (
-                  <Badge variant="secondary">Resumed Held Cart</Badge>
+                  <Badge variant="secondary">{t('opsRoutes.checkout.resumedHeldCart')}</Badge>
                 )}
               </div>
 
               {items.length === 0 ? (
                 <div className="rounded-lg border border-dashed p-10 text-center space-y-3">
-                  <p className="text-sm text-muted-foreground">Your cart is empty.</p>
+                  <p className="text-sm text-muted-foreground">
+                    {t('opsRoutes.checkout.emptyCart')}
+                  </p>
                   <div className="flex justify-center gap-2">
                     <Button size="sm" variant="outline" asChild>
-                      <Link to="/pos/catalog">Browse Catalog</Link>
+                      <Link to="/pos/catalog">{t('opsRoutes.checkout.browseCatalog')}</Link>
                     </Button>
                     <Button size="sm" variant="outline" asChild>
-                      <Link to="/pos/barcode">Open Scanner</Link>
+                      <Link to="/pos/barcode">{t('opsRoutes.checkout.openScanner')}</Link>
                     </Button>
                   </div>
                 </div>
@@ -263,7 +273,9 @@ function PosCheckoutWorkbenchPage() {
             <div className="lg:col-span-5">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">Payment & Settlement</CardTitle>
+                  <CardTitle className="text-base">
+                    {t('opsRoutes.checkout.paymentAndSettlement')}
+                  </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <SplitPaymentWorkbench
@@ -274,8 +286,10 @@ function PosCheckoutWorkbenchPage() {
                     onAllowPartialChange={setAllowPartial}
                     isSubmitting={checkoutMutation.isPending}
                     errorMessage={
-                      checkoutMutation.error instanceof Error
-                        ? checkoutMutation.error.message
+                      checkoutMutation.error
+                        ? checkoutMutation.error instanceof Error
+                          ? checkoutMutation.error.message
+                          : t('opsRoutes.common.unexpectedError')
                         : null
                     }
                     onConfirmCheckout={(payments) => {

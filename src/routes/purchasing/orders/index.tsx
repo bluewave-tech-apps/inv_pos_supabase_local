@@ -7,6 +7,8 @@
 import React, { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber } from '@/lib/i18n/format';
 import {
   Plus,
   Search,
@@ -40,6 +42,7 @@ export const Route = createFileRoute('/purchasing/orders/')({
 });
 
 function PurchaseOrdersListPage() {
+  const { t, i18n } = useTranslation('purchasing');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [page, setPage] = useState(1);
@@ -61,21 +64,21 @@ function PurchaseOrdersListPage() {
   const getStatusBadge = (status: PurchaseOrderStatus) => {
     switch (status) {
       case 'DRAFT':
-        return <Badge variant="outline" className="bg-muted text-muted-foreground">Draft</Badge>;
+        return <Badge variant="outline" className="bg-muted text-muted-foreground">{t('status.DRAFT')}</Badge>;
       case 'PENDING_APPROVAL':
-        return <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-200">Pending Approval</Badge>;
+        return <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-200">{t('status.PENDING_APPROVAL')}</Badge>;
       case 'APPROVED':
-        return <Badge variant="outline" className="bg-blue-500/10 text-blue-600 border-blue-200">Approved</Badge>;
+        return <Badge variant="outline" className="bg-blue-500/10 text-blue-600 border-blue-200">{t('status.APPROVED')}</Badge>;
       case 'PARTIALLY_RECEIVED':
-        return <Badge variant="outline" className="bg-purple-500/10 text-purple-600 border-purple-200">Partially Received</Badge>;
+        return <Badge variant="outline" className="bg-purple-500/10 text-purple-600 border-purple-200">{t('status.PARTIALLY_RECEIVED')}</Badge>;
       case 'FULLY_RECEIVED':
-        return <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-200">Fully Received</Badge>;
+        return <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-200">{t('status.FULLY_RECEIVED')}</Badge>;
       case 'REJECTED':
-        return <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/20">Rejected</Badge>;
+        return <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/20">{t('status.REJECTED')}</Badge>;
       case 'CLOSED':
-        return <Badge variant="outline" className="bg-gray-500/10 text-gray-600 border-gray-200">Closed</Badge>;
+        return <Badge variant="outline" className="bg-gray-500/10 text-gray-600 border-gray-200">{t('status.CLOSED')}</Badge>;
       default:
-        return <Badge variant="outline">{status}</Badge>;
+        return <Badge variant="outline">{t(`status.${status}`, { defaultValue: status })}</Badge>;
     }
   };
 
@@ -88,10 +91,10 @@ function PurchaseOrdersListPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
             <ShoppingBag className="w-6 h-6 text-primary" />
-            Purchase Orders
+            {t('orders.listTitle')}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Manage multi-line commercial commitments, approval workflows, and supplier fulfillments.
+            {t('orders.listSubtitle')}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -103,12 +106,12 @@ function PurchaseOrdersListPage() {
             className="flex items-center gap-1.5"
           >
             <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
-            Refresh
+            {t('common.refresh')}
           </Button>
           <Link to="/purchasing/orders/create">
             <Button size="sm" className="flex items-center gap-1.5">
               <Plus className="w-4 h-4" />
-              Create Purchase Order
+              {t('orders.createButton')}
             </Button>
           </Link>
         </div>
@@ -119,15 +122,15 @@ function PurchaseOrdersListPage() {
         <CardContent className="pt-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
             <div className="relative">
-              <Search className="w-4 h-4 absolute left-3 top-2.5 text-muted-foreground" />
+              <Search className="w-4 h-4 absolute start-3 top-2.5 text-muted-foreground" />
               <Input
-                placeholder="Search PO#, Supplier, Ref#..."
+                placeholder={t('orders.searchPlaceholder')}
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
                   setPage(1);
                 }}
-                className="pl-9"
+                className="ps-9"
               />
             </div>
             <div>
@@ -139,14 +142,14 @@ function PurchaseOrdersListPage() {
                   setPage(1);
                 }}
               >
-                <option value="">All Statuses</option>
-                <option value="DRAFT">Draft</option>
-                <option value="PENDING_APPROVAL">Pending Approval</option>
-                <option value="APPROVED">Approved</option>
-                <option value="PARTIALLY_RECEIVED">Partially Received</option>
-                <option value="FULLY_RECEIVED">Fully Received</option>
-                <option value="REJECTED">Rejected</option>
-                <option value="CLOSED">Closed</option>
+                <option value="">{t('common.allStatuses')}</option>
+                <option value="DRAFT">{t('status.DRAFT')}</option>
+                <option value="PENDING_APPROVAL">{t('status.PENDING_APPROVAL')}</option>
+                <option value="APPROVED">{t('status.APPROVED')}</option>
+                <option value="PARTIALLY_RECEIVED">{t('status.PARTIALLY_RECEIVED')}</option>
+                <option value="FULLY_RECEIVED">{t('status.FULLY_RECEIVED')}</option>
+                <option value="REJECTED">{t('status.REJECTED')}</option>
+                <option value="CLOSED">{t('status.CLOSED')}</option>
               </select>
             </div>
           </div>
@@ -159,14 +162,14 @@ function PurchaseOrdersListPage() {
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/50">
-                <TableHead>PO Number</TableHead>
-                <TableHead>Supplier</TableHead>
-                <TableHead>Warehouse / Branch</TableHead>
-                <TableHead>Order Date</TableHead>
-                <TableHead>Expected Delivery</TableHead>
-                <TableHead className="text-right">Grand Total</TableHead>
-                <TableHead className="text-center">Status</TableHead>
-                <TableHead className="w-20 text-center">Action</TableHead>
+                <TableHead>{t('orders.colPoNumber')}</TableHead>
+                <TableHead>{t('orders.colSupplier')}</TableHead>
+                <TableHead>{t('orders.colWarehouseBranch')}</TableHead>
+                <TableHead>{t('orders.colOrderDate')}</TableHead>
+                <TableHead>{t('orders.colExpectedDelivery')}</TableHead>
+                <TableHead className="text-end">{t('orders.colGrandTotal')}</TableHead>
+                <TableHead className="text-center">{t('orders.colStatus')}</TableHead>
+                <TableHead className="w-20 text-center">{t('orders.colAction')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -174,13 +177,13 @@ function PurchaseOrdersListPage() {
                 <TableRow>
                   <TableCell colSpan={8} className="h-32 text-center text-muted-foreground">
                     <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-primary" />
-                    Loading purchase orders...
+                    {t('orders.loadingList')}
                   </TableCell>
                 </TableRow>
               ) : !data || data.items.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={8} className="h-32 text-center text-muted-foreground">
-                    No purchase orders found matching your criteria.
+                    {t('orders.emptyList')}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -195,8 +198,8 @@ function PurchaseOrdersListPage() {
                         {po.poNumber}
                       </Link>
                       {po.revisionNumber > 1 && (
-                        <span className="ml-1 text-xs text-muted-foreground font-mono">
-                          (Rev {po.revisionNumber})
+                        <span className="ms-1 text-xs text-muted-foreground font-mono">
+                          {t('orders.revTag', { rev: po.revisionNumber })}
                         </span>
                       )}
                     </TableCell>
@@ -214,8 +217,8 @@ function PurchaseOrdersListPage() {
                     <TableCell className="text-sm font-mono text-muted-foreground">
                       {po.expectedDeliveryDate || '-'}
                     </TableCell>
-                    <TableCell className="text-right font-mono font-semibold text-foreground">
-                      {Number(po.grandTotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{' '}
+                    <TableCell className="text-end font-mono font-semibold text-foreground">
+                      {formatLocaleNumber(po.grandTotal, i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{' '}
                       {po.currencyCode || 'EGP'}
                     </TableCell>
                     <TableCell className="text-center">
@@ -239,8 +242,11 @@ function PurchaseOrdersListPage() {
         {data && data.total > 0 && (
           <div className="flex items-center justify-between px-4 py-3 border-t">
             <div className="text-xs text-muted-foreground">
-              Showing {(page - 1) * pageSize + 1} to {Math.min(page * pageSize, data.total)} of{' '}
-              {data.total} orders
+              {t('orders.showingRange', {
+                from: (page - 1) * pageSize + 1,
+                to: Math.min(page * pageSize, data.total),
+                total: data.total,
+              })}
             </div>
             <div className="flex items-center gap-1.5">
               <Button
@@ -249,7 +255,7 @@ function PurchaseOrdersListPage() {
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page <= 1}
               >
-                <ChevronLeft className="w-4 h-4" />
+                <ChevronLeft className="w-4 h-4 rtl:rotate-180" />
               </Button>
               <span className="text-xs text-muted-foreground px-2 font-mono">
                 {page} / {totalPages}
@@ -260,7 +266,7 @@ function PurchaseOrdersListPage() {
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page >= totalPages}
               >
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="w-4 h-4 rtl:rotate-180" />
               </Button>
             </div>
           </div>

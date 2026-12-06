@@ -132,7 +132,7 @@ function DepartmentsPage() {
       setIsDialogOpen(false);
       loadData(formData.branchId);
     } catch (err: any) {
-      setFormError(err?.message || "Failed to create department");
+      setFormError(err?.message || t("lookups.pages.departments.errCreate"));
     } finally {
       setIsSubmitting(false);
     }
@@ -363,7 +363,7 @@ function DepartmentsPage() {
               </label>
               <Input
                 type="text"
-                placeholder="e.g. DEPT-LOG-01"
+                placeholder={t("lookups.pages.departments.placeholderCode")}
                 value={formData.code}
                 onChange={(e) =>
                   setFormData({
@@ -383,7 +383,7 @@ function DepartmentsPage() {
               </label>
               <Input
                 type="text"
-                placeholder="e.g. Inbound Receiving & QA"
+                placeholder={t("lookups.pages.departments.placeholderName")}
                 value={formData.name}
                 onChange={(e) =>
                   setFormData({ ...formData, name: e.target.value })

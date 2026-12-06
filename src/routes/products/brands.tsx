@@ -18,7 +18,7 @@ function BrandsPage() {
         <div className="flex items-center gap-3">
           <Link to="/products">
             <Button variant="ghost" size="sm" className="h-9 w-9 p-0">
-              <ArrowLeft className="h-5 w-5" />
+              <ArrowLeft className="h-5 w-5 rtl:rotate-180" />
             </Button>
           </Link>
           <div>

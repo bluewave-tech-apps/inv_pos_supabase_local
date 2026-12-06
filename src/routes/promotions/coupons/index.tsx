@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { CouponCodesTable } from '@/modules/promotions/components/CouponCodesTable'
@@ -12,8 +13,8 @@ import {
 export const Route = createFileRoute('/promotions/coupons/')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Coupon Codes Registry',
-      description: 'Search, inspect, reserve, release, or disable issued coupon codes.',
+      title: i18n.t('promotions:meta.couponsTitle'),
+      description: i18n.t('promotions:meta.couponsDescription'),
     }),
   }),
   errorComponent: ({ error, reset }) => (

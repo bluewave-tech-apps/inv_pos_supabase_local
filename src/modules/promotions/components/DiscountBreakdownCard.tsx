@@ -1,4 +1,5 @@
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 import { Gift, Sparkles, Tag, AlertTriangle } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 
@@ -34,6 +35,7 @@ export function DiscountBreakdownCard({
   fallbackUsed = false,
   currencySymbol = '$',
 }: DiscountBreakdownCardProps) {
+  const { t } = useTranslation('promotions')
   if (
     !fallbackUsed &&
     appliedPromotions.length === 0 &&
@@ -48,7 +50,7 @@ export function DiscountBreakdownCard({
       {fallbackUsed && (
         <div className="flex items-center gap-1.5 text-amber-700 font-medium">
           <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-          <span>Promotion fallback active — base pricing applied safely.</span>
+          <span>{t('breakdown.fallbackActive')}</span>
         </div>
       )}
 
@@ -56,7 +58,7 @@ export function DiscountBreakdownCard({
         <div className="space-y-1">
           <div className="flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Applied Promotions</span>
+            <span>{t('breakdown.appliedTitle')}</span>
           </div>
           {appliedPromotions.map((p) => (
             <div key={p.promotionId} className="flex items-center justify-between gap-2">
@@ -84,15 +86,20 @@ export function DiscountBreakdownCard({
         <div className="space-y-1 pt-1 border-t border-emerald-200/60">
           <div className="flex items-center gap-1 font-semibold text-sky-700 dark:text-sky-400">
             <Gift className="w-3.5 h-3.5" />
-            <span>Free Promotional Gifts</span>
+            <span>{t('breakdown.giftsTitle')}</span>
           </div>
           {giftLines.map((g, idx) => (
             <div key={`${g.promotionId}-${idx}`} className="flex items-center justify-between">
               <span className="text-muted-foreground">
-                Item #{g.giftInventoryItemId ?? 'Gift'} x {Number(g.giftQuantity)}
+                {t('breakdown.giftLabel', {
+                  id: g.giftInventoryItemId ?? t('breakdown.giftFallback'),
+                  qty: Number(g.giftQuantity),
+                })}
               </span>
               <Badge variant={g.stockSufficient ? 'default' : 'destructive'} className="text-[10px]">
-                {g.stockSufficient ? 'In Stock' : g.giftPolicyApplied}
+                {g.stockSufficient
+                  ? t('breakdown.inStock')
+                  : t(`giftPolicies.${g.giftPolicyApplied}`, { defaultValue: g.giftPolicyApplied })}
               </Badge>
             </div>
           ))}
@@ -102,9 +109,9 @@ export function DiscountBreakdownCard({
       {rejectedPromotions.length > 0 && (
         <details className="text-[10px] text-muted-foreground pt-1 border-t border-emerald-200/40">
           <summary className="cursor-pointer hover:text-foreground">
-            {rejectedPromotions.length} non-applicable offer(s)
+            {t('breakdown.nonApplicableCount', { count: rejectedPromotions.length })}
           </summary>
-          <ul className="mt-1 space-y-0.5 pl-2">
+          <ul className="mt-1 space-y-0.5 ps-2">
             {rejectedPromotions.map((r) => (
               <li key={r.promotionId}>
                 <span className="font-medium">{r.code}:</span> {r.reason}

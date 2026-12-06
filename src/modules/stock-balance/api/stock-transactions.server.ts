@@ -30,6 +30,7 @@ import {
   OpeningStockFormSchema,
   TransferDispatchFormSchema,
   TransferReceiptFormSchema,
+  TransferReturnToSourceFormSchema,
   ManualStockAdjustmentFormSchema,
 } from '../schemas/stock-posting.schema';
 
@@ -141,6 +142,54 @@ export const postTransferReceiptServerFn = createServerFn({ method: 'POST' })
       {
         ...data,
         companyId: ctx.companyId.toString(),
+        idempotencyKey,
+      },
+      ctx.employeeId?.toString()
+    );
+  });
+
+/**
+ * Recall 100% of remaining IN_TRANSIT stock for a standalone (007) TRANSFER_DISPATCH back to origin AVAILABLE bins.
+ * Enforces inventory.adjustments.approve + origin-warehouse ABAC scope.
+ */
+export const postTransferReturnToSourceServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => TransferReturnToSourceFormSchema.parse(data))
+  .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
+    const rawRef = data.dispatchTransactionId.trim();
+    const isNumeric = /^\d+$/.test(rawRef);
+
+    const targetTx = await prisma.inventoryTransaction.findFirst({
+      where: isNumeric
+        ? { companyId: ctx.companyId, id: BigInt(rawRef) }
+        : { companyId: ctx.companyId, transactionNumber: rawRef },
+      select: {
+        id: true,
+        warehouseId: true,
+        transactionNumber: true,
+        transactionType: true,
+      },
+    });
+
+    if (!targetTx) {
+      throw new Error(`Dispatch transaction "${rawRef}" not found.`);
+    }
+
+    await authorizeOperation({
+      requiredPermission: 'inventory.adjustments.approve',
+      warehouseId: targetTx.warehouseId.toString(),
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
+    });
+
+    const idempotencyKey =
+      data.idempotencyKey ?? `idemp-td-recall-${ctx.companyId}-${randomUUID()}`;
+
+    return await postingEngine.postTransferReturnToSource(
+      {
+        companyId: ctx.companyId.toString(),
+        dispatchTransactionId: targetTx.id.toString(),
+        recallReason: data.recallReason,
         idempotencyKey,
       },
       ctx.employeeId?.toString()
@@ -406,7 +455,7 @@ async function buildTransferDispatchDetails(
       companyId,
       transactionType: 'TRANSFER_RECEIPT',
       status: 'POSTED',
-      referenceType: 'TRANSFER_DISPATCH',
+      referenceType: { in: ['TRANSFER_DISPATCH', 'TRANSFER_DISPATCH_RECALL'] },
       referenceId: { in: txNumbers },
     },
     include: {
@@ -467,6 +516,7 @@ async function buildTransferDispatchDetails(
         intact: Decimal;
         damaged: Decimal;
         shortage: Decimal;
+        returned: Decimal;
       }
     >();
 
@@ -491,13 +541,15 @@ async function buildTransferDispatchDetails(
           intact: new Decimal(0),
           damaged: new Decimal(0),
           shortage: new Decimal(0),
+          returned: new Decimal(0),
         });
       }
     }
 
-    // Aggregate prior receipt lines
+    // Aggregate prior receipt & recall lines
     const matchingReceipts = receiptsByDispatchNumber.get(dispatch.transactionNumber) ?? [];
     const receiptHistory: TransferReceiptHistoryEntryDTO[] = matchingReceipts.map((r) => {
+      const isRecall = r.referenceType === 'TRANSFER_DISPATCH_RECALL';
       const rLineMap = new Map<
         string,
         {
@@ -509,6 +561,7 @@ async function buildTransferDispatchDetails(
           cleared: Decimal;
           intact: Decimal;
           damaged: Decimal;
+          returned: Decimal;
           notes: string[];
         }
       >();
@@ -526,6 +579,7 @@ async function buildTransferDispatchDetails(
             cleared: new Decimal(0),
             intact: new Decimal(0),
             damaged: new Decimal(0),
+            returned: new Decimal(0),
             notes: [],
           };
           rLineMap.set(key, entry);
@@ -538,7 +592,11 @@ async function buildTransferDispatchDetails(
             entry.notes.push(rl.notes);
           }
         } else if (rl.stockStatus === 'AVAILABLE' && rl.direction === 'IN') {
-          entry.intact = entry.intact.plus(q);
+          if (isRecall) {
+            entry.returned = entry.returned.plus(q);
+          } else {
+            entry.intact = entry.intact.plus(q);
+          }
           if (rl.location?.locationCode) {
             entry.locationCode = rl.location.locationCode;
           }
@@ -556,19 +614,25 @@ async function buildTransferDispatchDetails(
       let totalIntact = new Decimal(0);
       let totalDamaged = new Decimal(0);
       let totalShortage = new Decimal(0);
+      let totalReturned = new Decimal(0);
       const historyLines: TransferReceiptHistoryLineDTO[] = [];
 
       for (const [key, entry] of rLineMap.entries()) {
-        const shortage = Decimal.max(0, entry.cleared.minus(entry.intact).minus(entry.damaged));
+        const shortage = Decimal.max(
+          0,
+          entry.cleared.minus(entry.intact).minus(entry.damaged).minus(entry.returned)
+        );
         totalIntact = totalIntact.plus(entry.intact);
         totalDamaged = totalDamaged.plus(entry.damaged);
         totalShortage = totalShortage.plus(shortage);
+        totalReturned = totalReturned.plus(entry.returned);
 
         const dispMeta = lineMetaMap.get(key);
         if (dispMeta) {
           dispMeta.intact = dispMeta.intact.plus(entry.intact);
           dispMeta.damaged = dispMeta.damaged.plus(entry.damaged);
           dispMeta.shortage = dispMeta.shortage.plus(shortage);
+          dispMeta.returned = dispMeta.returned.plus(entry.returned);
         }
 
         historyLines.push({
@@ -580,6 +644,7 @@ async function buildTransferDispatchDetails(
           quantityIntact: entry.intact.toFixed(4),
           quantityDamaged: entry.damaged.toFixed(4),
           quantityShortage: shortage.toFixed(4),
+          quantityReturned: entry.returned.toFixed(4),
           notes: entry.notes.length > 0 ? entry.notes.join(' | ') : null,
         });
       }
@@ -596,9 +661,11 @@ async function buildTransferDispatchDetails(
         postedAt: r.postedAt?.toISOString() ?? null,
         postedByEmployeeName: empName,
         notes: r.notes,
+        isRecall,
         totalIntact: totalIntact.toFixed(4),
         totalDamaged: totalDamaged.toFixed(4),
         totalShortage: totalShortage.toFixed(4),
+        totalReturned: totalReturned.toFixed(4),
         lines: historyLines,
       };
     });
@@ -606,14 +673,16 @@ async function buildTransferDispatchDetails(
     let totalDispatched = new Decimal(0);
     let totalCleared = new Decimal(0);
     let totalRemaining = new Decimal(0);
+    let totalReturnedAll = new Decimal(0);
     const lineSummaries: TransferDispatchReceiptLineSummaryDTO[] = [];
 
     for (const meta of lineMetaMap.values()) {
-      const cleared = meta.intact.plus(meta.damaged).plus(meta.shortage);
+      const cleared = meta.intact.plus(meta.damaged).plus(meta.shortage).plus(meta.returned);
       const remaining = Decimal.max(0, meta.dispatched.minus(cleared));
       totalDispatched = totalDispatched.plus(meta.dispatched);
       totalCleared = totalCleared.plus(cleared);
       totalRemaining = totalRemaining.plus(remaining);
+      totalReturnedAll = totalReturnedAll.plus(meta.returned);
 
       lineSummaries.push({
         inventoryItemId: meta.inventoryItemId,
@@ -628,13 +697,14 @@ async function buildTransferDispatchDetails(
         quantityReceivedIntact: meta.intact.toFixed(4),
         quantityReceivedDamaged: meta.damaged.toFixed(4),
         quantityShortage: meta.shortage.toFixed(4),
+        quantityReturnedToSource: meta.returned.toFixed(4),
         quantityRemainingInTransit: remaining.toFixed(4),
       });
     }
 
     let receiptStatus: TransferDispatchReceiptStatus = 'PENDING';
     if (totalRemaining.lte(0) && totalDispatched.gt(0)) {
-      receiptStatus = 'FULLY_RECEIVED';
+      receiptStatus = totalReturnedAll.gt(0) ? 'RETURNED_TO_SOURCE' : 'FULLY_RECEIVED';
     } else if (totalCleared.gt(0)) {
       receiptStatus = 'PARTIALLY_RECEIVED';
     }
@@ -705,6 +775,15 @@ export const listPendingTransferDispatchesServerFn = createServerFn({ method: 'G
       transactionType: 'TRANSFER_DISPATCH',
       status: 'POSTED',
       destinationWarehouseId: { not: null },
+      AND: [
+        {
+          OR: [
+            { referenceType: null },
+            { referenceType: { not: 'INVENTORY_TRANSFER_DISPATCH' } },
+          ],
+        },
+        { transferDispatches: { none: {} } },
+      ],
     };
 
     if (data?.destinationWarehouseId) {
@@ -742,7 +821,9 @@ export const listPendingTransferDispatchesServerFn = createServerFn({ method: 'G
     if (data?.includeCompleted) {
       return detailed;
     }
-    return detailed.filter((d) => d.receiptStatus !== 'FULLY_RECEIVED');
+    return detailed.filter(
+      (d) => d.receiptStatus !== 'FULLY_RECEIVED' && d.receiptStatus !== 'RETURNED_TO_SOURCE'
+    );
   });
 
 /**
@@ -824,6 +905,24 @@ export const listStockTransactionsServerFn = createServerFn({ method: 'GET' })
               inventoryItem: { select: { inventoryCode: true } },
             },
           },
+          transferDispatches: {
+            select: {
+              id: true,
+              dispatchNumber: true,
+              status: true,
+              transfer: { select: { id: true, transferNumber: true, status: true } },
+            },
+            take: 1,
+          },
+          transferReceipts: {
+            select: {
+              id: true,
+              receiptNumber: true,
+              status: true,
+              transfer: { select: { id: true, transferNumber: true, status: true } },
+            },
+            take: 1,
+          },
         },
         orderBy: { transactionDate: 'desc' },
         skip,
@@ -832,14 +931,20 @@ export const listStockTransactionsServerFn = createServerFn({ method: 'GET' })
       prisma.inventoryTransaction.count({ where }),
     ]);
 
-    // Compute receipt status summary for visible POSTED TRANSFER_DISPATCH rows
+    // Compute receipt/recall status summary for visible POSTED standalone TRANSFER_DISPATCH rows
     const postedDispatchNumbers = transactions
-      .filter((t) => t.transactionType === 'TRANSFER_DISPATCH' && t.status === 'POSTED')
+      .filter(
+        (t) =>
+          t.transactionType === 'TRANSFER_DISPATCH' &&
+          t.status === 'POSTED' &&
+          t.referenceType !== 'INVENTORY_TRANSFER_DISPATCH' &&
+          t.transferDispatches.length === 0
+      )
       .map((t) => t.transactionNumber);
 
     const receiptTotalsByDispatch = new Map<
       string,
-      { cleared: Decimal; count: number }
+      { cleared: Decimal; recalled: Decimal; count: number }
     >();
 
     if (postedDispatchNumbers.length > 0) {
@@ -848,7 +953,7 @@ export const listStockTransactionsServerFn = createServerFn({ method: 'GET' })
           companyId: ctx.companyId,
           transactionType: 'TRANSFER_RECEIPT',
           status: 'POSTED',
-          referenceType: 'TRANSFER_DISPATCH',
+          referenceType: { in: ['TRANSFER_DISPATCH', 'TRANSFER_DISPATCH_RECALL'] },
           referenceId: { in: postedDispatchNumbers },
         },
         include: {
@@ -866,11 +971,17 @@ export const listStockTransactionsServerFn = createServerFn({ method: 'GET' })
         if (!lr.referenceId) continue;
         const curr = receiptTotalsByDispatch.get(lr.referenceId) ?? {
           cleared: new Decimal(0),
+          recalled: new Decimal(0),
           count: 0,
         };
         curr.count += 1;
+        const isRecall = lr.referenceType === 'TRANSFER_DISPATCH_RECALL';
         for (const l of lr.lines) {
-          curr.cleared = curr.cleared.plus(new Decimal(l.quantity.toString()));
+          const qty = new Decimal(l.quantity.toString());
+          curr.cleared = curr.cleared.plus(qty);
+          if (isRecall) {
+            curr.recalled = curr.recalled.plus(qty);
+          }
         }
         receiptTotalsByDispatch.set(lr.referenceId, curr);
       }
@@ -878,12 +989,23 @@ export const listStockTransactionsServerFn = createServerFn({ method: 'GET' })
 
     return {
       data: transactions.map((t) => {
+        const linkedDispatch = t.transferDispatches[0];
+        const linkedReceipt = t.transferReceipts[0];
+        const isFormalTransfer = Boolean(
+          linkedDispatch ||
+            linkedReceipt ||
+            t.referenceType === 'INVENTORY_TRANSFER_DISPATCH' ||
+            t.referenceType === 'INVENTORY_TRANSFER_RECEIPT'
+        );
+        const formalTransfer = linkedDispatch?.transfer ?? linkedReceipt?.transfer ?? null;
+
         let receiptStatus: TransferDispatchReceiptStatus | null = null;
         let totalDispatchedQty: string | null = null;
         let totalRemainingInTransitQty: string | null = null;
         let receiptsCount = 0;
+        let canRecallToSource = false;
 
-        if (t.transactionType === 'TRANSFER_DISPATCH' && t.status === 'POSTED') {
+        if (t.transactionType === 'TRANSFER_DISPATCH' && t.status === 'POSTED' && !isFormalTransfer) {
           let dispQty = new Decimal(0);
           for (const l of t.lines) {
             if (l.stockStatus === 'IN_TRANSIT' && l.direction === 'IN') {
@@ -892,17 +1014,26 @@ export const listStockTransactionsServerFn = createServerFn({ method: 'GET' })
           }
           const recSummary = receiptTotalsByDispatch.get(t.transactionNumber);
           const cleared = recSummary?.cleared ?? new Decimal(0);
+          const recalled = recSummary?.recalled ?? new Decimal(0);
           const remaining = Decimal.max(0, dispQty.minus(cleared));
           receiptsCount = recSummary?.count ?? 0;
           totalDispatchedQty = dispQty.toFixed(4);
           totalRemainingInTransitQty = remaining.toFixed(4);
-          receiptStatus =
-            remaining.lte(0) && dispQty.gt(0)
-              ? 'FULLY_RECEIVED'
-              : cleared.gt(0)
-                ? 'PARTIALLY_RECEIVED'
-                : 'PENDING';
+          canRecallToSource = remaining.gt(0);
+          if (remaining.lte(0) && dispQty.gt(0)) {
+            receiptStatus = recalled.gt(0) ? 'RETURNED_TO_SOURCE' : 'FULLY_RECEIVED';
+          } else if (cleared.gt(0)) {
+            receiptStatus = 'PARTIALLY_RECEIVED';
+          } else {
+            receiptStatus = 'PENDING';
+          }
         }
+
+        const canReverse =
+          t.status === 'POSTED' &&
+          t.transactionType !== 'INVENTORY_REVERSAL' &&
+          t.transactionType !== 'TRANSFER_DISPATCH' &&
+          t.transactionType !== 'TRANSFER_RECEIPT';
 
         return {
           id: t.id.toString(),
@@ -913,7 +1044,14 @@ export const listStockTransactionsServerFn = createServerFn({ method: 'GET' })
           warehouseCode: t.warehouse.warehouseCode,
           destinationWarehouseId: t.destinationWarehouseId?.toString() ?? null,
           destinationWarehouseName: t.destinationWarehouse?.name ?? null,
+          referenceType: t.referenceType ?? null,
           referenceId: t.referenceId ?? null,
+          isFormalTransfer,
+          formalTransferId: formalTransfer?.id.toString() ?? null,
+          formalTransferNumber: formalTransfer?.transferNumber ?? null,
+          formalTransferStatus: formalTransfer?.status ?? null,
+          formalDocumentNumber:
+            linkedDispatch?.dispatchNumber ?? linkedReceipt?.receiptNumber ?? null,
           transactionDate: t.transactionDate.toISOString(),
           postedAt: t.postedAt?.toISOString() ?? null,
           notes: t.notes,
@@ -922,6 +1060,8 @@ export const listStockTransactionsServerFn = createServerFn({ method: 'GET' })
           totalDispatchedQty,
           totalRemainingInTransitQty,
           receiptsCount,
+          canReverse,
+          canRecallToSource,
         };
       }),
       total,

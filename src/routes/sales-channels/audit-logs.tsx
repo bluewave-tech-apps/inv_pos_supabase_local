@@ -2,7 +2,9 @@ import React, { useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ShieldCheck } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { SalesChannelErrorFallback } from '@/modules/sales-channels/components/SalesChannelErrorBoundary'
@@ -12,9 +14,8 @@ import { getSalesChannelAuditLogsServerFn } from '@/modules/sales-channels/api/s
 export const Route = createFileRoute('/sales-channels/audit-logs')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Sales Channels Audit Logs',
-      description:
-        'Immutable, secret-redacted compliance audit trail for sales channel configurations, lifecycle approvals, and security events.',
+      title: i18n.t('sales-channels:seo.auditLogsTitle'),
+      description: i18n.t('sales-channels:seo.auditLogsDesc'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -24,6 +25,7 @@ export const Route = createFileRoute('/sales-channels/audit-logs')({
 })
 
 function SalesChannelsAuditLogsRoute() {
+  const { t } = useTranslation('sales-channels')
   const [page, setPage] = useState(1)
   const pageSize = 50
   const [filters, setFilters] = useState<{ action?: string; entityType?: string }>({})
@@ -48,16 +50,16 @@ function SalesChannelsAuditLogsRoute() {
           <div className="flex items-center gap-3">
             <Link to="/sales-channels">
               <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                <ArrowLeft className="h-4 w-4" />
+                <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
               </Button>
             </Link>
             <div>
               <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
                 <ShieldCheck className="w-6 h-6 text-primary" />
-                Sales Channels Compliance & Audit Logs
+                {t('routes.auditLogs.heading')}
               </h1>
               <p className="text-sm text-muted-foreground">
-                Tamper-evident chronological compliance trail tracking commercial mutations, approvals, and security denials
+                {t('routes.auditLogs.subheading')}
               </p>
             </div>
           </div>

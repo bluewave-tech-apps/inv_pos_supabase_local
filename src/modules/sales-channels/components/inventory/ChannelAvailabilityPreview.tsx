@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Eye } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { queryChannelAvailabilityServerFn } from '../../api/sales-channels-inventory.api'
@@ -15,6 +16,7 @@ export function ChannelAvailabilityPreview({
   channelId,
   variants,
 }: ChannelAvailabilityPreviewProps) {
+  const { t } = useTranslation('sales-channels')
   const [selectedVariantId, setSelectedVariantId] = useState(variants[0]?.id ?? '')
   const [preview, setPreview] = useState<ChannelAvailabilityItemDto | null>(null)
 
@@ -33,7 +35,7 @@ export function ChannelAvailabilityPreview({
       <CardHeader className="pb-3">
         <CardTitle className="text-base flex items-center gap-2">
           <Eye className="h-4 w-4 text-amber-500" />
-          Real-Time Sellable Availability Simulator
+          {t('inventory.availability.title')}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-xs">
@@ -43,7 +45,7 @@ export function ChannelAvailabilityPreview({
             onChange={(e) => setSelectedVariantId(e.target.value)}
             className="h-9 min-w-[260px] rounded-md border border-border bg-card px-2.5 text-xs"
           >
-            <option value="">Select variant to inspect...</option>
+            <option value="">{t('inventory.availability.selectVariant')}</option>
             {variants.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.sku} — {v.variantName}
@@ -55,7 +57,9 @@ export function ChannelAvailabilityPreview({
             disabled={!selectedVariantId || checkMutation.isPending}
             onClick={() => checkMutation.mutate(selectedVariantId)}
           >
-            {checkMutation.isPending ? 'Checking...' : 'Calculate Live Availability'}
+            {checkMutation.isPending
+              ? t('inventory.availability.checking')
+              : t('inventory.availability.calculate')}
           </Button>
         </div>
 
@@ -63,23 +67,33 @@ export function ChannelAvailabilityPreview({
           <div className="rounded-lg border border-border p-3 space-y-2">
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               <div>
-                <div className="text-muted-foreground">Central On Hand</div>
+                <div className="text-muted-foreground">
+                  {t('inventory.availability.metrics.centralOnHand')}
+                </div>
                 <div className="font-mono font-semibold">{preview.centralOnHand}</div>
               </div>
               <div>
-                <div className="text-muted-foreground">Central Reserved</div>
+                <div className="text-muted-foreground">
+                  {t('inventory.availability.metrics.centralReserved')}
+                </div>
                 <div className="font-mono font-semibold">{preview.centralReserved}</div>
               </div>
               <div>
-                <div className="text-muted-foreground">Safety + Buffer</div>
+                <div className="text-muted-foreground">
+                  {t('inventory.availability.metrics.safetyAndBuffer')}
+                </div>
                 <div className="font-mono font-semibold">{preview.effectiveSafetyAndBuffer}</div>
               </div>
               <div>
-                <div className="text-muted-foreground">Allocated Cap</div>
+                <div className="text-muted-foreground">
+                  {t('inventory.availability.metrics.allocatedCap')}
+                </div>
                 <div className="font-mono font-semibold">{preview.channelAllocatedCap ?? '—'}</div>
               </div>
               <div>
-                <div className="text-muted-foreground">Net Sellable</div>
+                <div className="text-muted-foreground">
+                  {t('inventory.availability.metrics.netSellable')}
+                </div>
                 <div className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
                   {preview.sellableQuantity}
                 </div>
@@ -94,7 +108,10 @@ export function ChannelAvailabilityPreview({
                       P{wb.priority} • {wb.warehouseCode}
                     </span>
                     <span>
-                      OnHand {wb.onHand} / Res {wb.reserved} → Sellable {wb.sellable}
+                      {t('inventory.availability.onHandShort')} {wb.onHand} /{' '}
+                      {t('inventory.availability.reservedShort')} {wb.reserved}{' '}
+                      <span className="inline-block rtl:rotate-180">→</span>{' '}
+                      {t('inventory.availability.sellableShort')} {wb.sellable}
                     </span>
                   </div>
                 ))}

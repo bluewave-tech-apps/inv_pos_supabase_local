@@ -5,6 +5,7 @@
  */
 
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 import { useLanguage } from '@/lib/i18n/useLanguage'
 import type { PosReportHeaderContext } from '../../types/pos.types'
 import { formatPosDateTime } from '../../utils/pos-format'
@@ -26,8 +27,9 @@ export const PosPrintableReportLayout: React.FC<PosPrintableReportLayoutProps> =
   showSignatures = true,
   children,
 }) => {
+  const { t, i18n } = useTranslation('pos')
   const { language, isRtl } = useLanguage()
-  const isAr = language === 'ar' || isRtl
+  const isAr = language === 'ar' || isRtl || i18n.language.startsWith('ar')
   const locale = isAr ? 'ar-EG' : 'en-US'
 
   return (
@@ -40,11 +42,11 @@ export const PosPrintableReportLayout: React.FC<PosPrintableReportLayoutProps> =
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-0.5">
             <div className="text-lg font-extrabold uppercase tracking-tight text-slate-950">
-              {reportContext?.companyName || 'POS Operations'}
+              {reportContext?.companyName || t('adminExt.printableReport.defaultCompanyName')}
             </div>
             {reportContext?.companyTaxNumber && (
               <div className="text-xs text-slate-600">
-                {isAr ? 'الرقم الضريبي' : 'Tax / VAT #'}:{' '}
+                {t('adminExt.printableReport.taxVatNumber')}:{' '}
                 <span className="font-mono-numbers font-semibold">
                   {reportContext.companyTaxNumber}
                 </span>
@@ -52,7 +54,7 @@ export const PosPrintableReportLayout: React.FC<PosPrintableReportLayoutProps> =
             )}
             {reportContext?.branchName && (
               <div className="text-xs font-medium text-slate-700">
-                {isAr ? 'الفرع' : 'Branch'}: {reportContext.branchName}
+                {t('adminExt.printableReport.branch')}: {reportContext.branchName}
               </div>
             )}
           </div>
@@ -60,7 +62,7 @@ export const PosPrintableReportLayout: React.FC<PosPrintableReportLayoutProps> =
             <h2 className="text-base font-bold text-slate-950">{reportTitle}</h2>
             {reportSubtitle && <p className="text-xs text-slate-600">{reportSubtitle}</p>}
             <p className="font-mono-numbers text-[11px] text-muted-foreground">
-              {isAr ? 'تاريخ الإصدار' : 'Generated'}:{' '}
+              {t('adminExt.printableReport.generated')}:{' '}
               {formatPosDateTime(reportContext?.generatedAt ?? new Date().toISOString(), locale)}
             </p>
           </div>
@@ -88,15 +90,15 @@ export const PosPrintableReportLayout: React.FC<PosPrintableReportLayoutProps> =
         <footer className="hidden print:block pt-6 mt-6 border-t border-slate-300 print-break-inside-avoid">
           <div className="grid grid-cols-3 gap-6 text-xs text-slate-700">
             <div className="space-y-6">
-              <div className="font-semibold">{isAr ? 'إعداد' : 'Prepared By'}</div>
+              <div className="font-semibold">{t('adminExt.printableReport.preparedBy')}</div>
               <div className="border-b border-slate-400" />
             </div>
             <div className="space-y-6">
-              <div className="font-semibold">{isAr ? 'مراجعة / اعتماد' : 'Reviewed / Approved By'}</div>
+              <div className="font-semibold">{t('adminExt.printableReport.reviewedApprovedBy')}</div>
               <div className="border-b border-slate-400" />
             </div>
             <div className="space-y-6">
-              <div className="font-semibold">{isAr ? 'التاريخ والختم' : 'Date & Stamp'}</div>
+              <div className="font-semibold">{t('adminExt.printableReport.dateAndStamp')}</div>
               <div className="border-b border-slate-400" />
             </div>
           </div>

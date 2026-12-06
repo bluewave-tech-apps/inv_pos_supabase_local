@@ -77,7 +77,7 @@ function CurrenciesPage() {
     try {
       const code = formData.code.trim().toUpperCase()
       if (!/^[A-Z]{3}$/.test(code)) {
-        throw new Error('Currency code must be exactly 3 uppercase letters (ISO 4217)')
+        throw new Error(t('lookups.pages.currencies.errIsoCode'))
       }
 
       await createCurrencyServerFn({
@@ -92,7 +92,7 @@ function CurrenciesPage() {
       setIsDialogOpen(false)
       loadData()
     } catch (err: any) {
-      setFormError(err?.message || 'Failed to create currency')
+      setFormError(err?.message || t('lookups.pages.currencies.errCreate'))
     } finally {
       setIsSubmitting(false)
     }
@@ -196,7 +196,7 @@ function CurrenciesPage() {
               <Input
                 type="text"
                 maxLength={3}
-                placeholder="e.g. USD / EUR / SAR"
+                placeholder={t('lookups.pages.currencies.placeholderCode')}
                 value={formData.code}
                 onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
                 required
@@ -210,7 +210,7 @@ function CurrenciesPage() {
               </label>
               <Input
                 type="text"
-                placeholder="e.g. $ / € / ﷼"
+                placeholder={t('lookups.pages.currencies.placeholderSymbol')}
                 value={formData.symbol}
                 onChange={(e) => setFormData({ ...formData, symbol: e.target.value })}
                 className="font-mono text-xs"
@@ -224,7 +224,7 @@ function CurrenciesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. United States Dollar"
+              placeholder={t('lookups.pages.currencies.placeholderName')}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required

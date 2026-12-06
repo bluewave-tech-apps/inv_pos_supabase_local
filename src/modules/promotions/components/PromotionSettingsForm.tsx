@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react'
 import { RotateCcw, Save, Settings } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { PermissionGate } from '@/modules/rbac/components/PermissionGate'
+import { formatLocaleDateTime } from '@/lib/i18n/format'
 import type { PromotionSettingsDto } from '../types/promotions.types'
 
 interface PromotionSettingsFormProps {
@@ -19,6 +21,7 @@ export function PromotionSettingsForm({
   onSave,
   onResetDefaults,
 }: PromotionSettingsFormProps) {
+  const { t, i18n } = useTranslation('promotions')
   const [form, setForm] = useState<Record<string, any>>({})
   const [saving, setSaving] = useState(false)
   const [savedMsg, setSavedMsg] = useState<string | null>(null)
@@ -43,7 +46,7 @@ export function PromotionSettingsForm({
   }, [settings])
 
   if (!settings) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading settings...</div>
+    return <div className="p-6 text-sm text-muted-foreground">{t('settings.loading')}</div>
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -52,7 +55,7 @@ export function PromotionSettingsForm({
     setSavedMsg(null)
     try {
       await onSave(form)
-      setSavedMsg('Governance policies saved and audited.')
+      setSavedMsg(t('settings.savedMsg'))
     } finally {
       setSaving(false)
     }
@@ -64,12 +67,12 @@ export function PromotionSettingsForm({
         <Card>
           <CardHeader>
             <CardTitle className="text-sm flex items-center gap-2">
-              <Settings className="w-4 h-4" /> General & Approval Governance
+              <Settings className="w-4 h-4" /> {t('settings.generalCardTitle')}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             <label className="flex items-center justify-between gap-2">
-              <span>Require Promotion Approval Workflow</span>
+              <span>{t('settings.requireApprovalLabel')}</span>
               <input
                 type="checkbox"
                 checked={Boolean(form.requirePromotionApproval)}
@@ -77,7 +80,7 @@ export function PromotionSettingsForm({
               />
             </label>
             <label className="flex items-center justify-between gap-2">
-              <span>Auto-Expire Ended Promotions</span>
+              <span>{t('settings.autoExpireLabel')}</span>
               <input
                 type="checkbox"
                 checked={Boolean(form.autoExpireEnabled)}
@@ -85,15 +88,15 @@ export function PromotionSettingsForm({
               />
             </label>
             <div>
-              <label className="text-xs font-medium block mb-1">Engine Outage Fallback Policy</label>
+              <label className="text-xs font-medium block mb-1">{t('settings.fallbackPolicyLabel')}</label>
               <select
                 value={form.fallbackCalculationBehavior}
                 onChange={(e) => setForm({ ...form, fallbackCalculationBehavior: e.target.value })}
                 className="w-full h-9 rounded-md border bg-background px-2 text-xs"
               >
-                <option value="USE_LAST_SYNCED_SNAPSHOT">USE_LAST_SYNCED_SNAPSHOT</option>
-                <option value="ALLOW_MANUAL_SUPERVISOR">ALLOW_MANUAL_SUPERVISOR</option>
-                <option value="BLOCK_PROMOTION">BLOCK_PROMOTION</option>
+                <option value="USE_LAST_SYNCED_SNAPSHOT">{t('offlinePolicies.USE_LAST_SYNCED_SNAPSHOT')}</option>
+                <option value="ALLOW_MANUAL_SUPERVISOR">{t('offlinePolicies.ALLOW_MANUAL_SUPERVISOR')}</option>
+                <option value="BLOCK_PROMOTION">{t('offlinePolicies.BLOCK_PROMOTION')}</option>
               </select>
             </div>
           </CardContent>
@@ -101,12 +104,12 @@ export function PromotionSettingsForm({
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Discount & Stacking Limits</CardTitle>
+            <CardTitle className="text-sm">{t('settings.stackingCardTitle')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-medium block mb-1">Max Stacking Depth</label>
+                <label className="text-xs font-medium block mb-1">{t('settings.maxStackingDepthLabel')}</label>
                 <Input
                   type="number"
                   min={1}
@@ -116,7 +119,7 @@ export function PromotionSettingsForm({
                 />
               </div>
               <div>
-                <label className="text-xs font-medium block mb-1">Max Combined Discount (%)</label>
+                <label className="text-xs font-medium block mb-1">{t('settings.maxCombinedDiscountLabel')}</label>
                 <Input
                   type="number"
                   min={0}
@@ -130,7 +133,7 @@ export function PromotionSettingsForm({
             </div>
 
             <div>
-              <label className="text-xs font-medium block mb-1">Max Unapproved Manual Discount (%)</label>
+              <label className="text-xs font-medium block mb-1">{t('settings.maxManualDiscountLabel')}</label>
               <Input
                 type="number"
                 min={0}
@@ -143,7 +146,7 @@ export function PromotionSettingsForm({
             </div>
 
             <label className="flex items-center justify-between gap-2">
-              <span>Allow Manual Discount With Promotions</span>
+              <span>{t('settings.allowManualWithPromoLabel')}</span>
               <input
                 type="checkbox"
                 checked={Boolean(form.allowManualDiscountWithPromo)}
@@ -157,11 +160,11 @@ export function PromotionSettingsForm({
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Coupon Policies</CardTitle>
+            <CardTitle className="text-sm">{t('settings.couponCardTitle')}</CardTitle>
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-3 text-sm">
             <div>
-              <label className="text-xs font-medium block mb-1">Reservation TTL (minutes)</label>
+              <label className="text-xs font-medium block mb-1">{t('settings.reservationTtlLabel')}</label>
               <Input
                 type="number"
                 min={1}
@@ -172,7 +175,7 @@ export function PromotionSettingsForm({
               />
             </div>
             <div>
-              <label className="text-xs font-medium block mb-1">Rate Limit / Minute</label>
+              <label className="text-xs font-medium block mb-1">{t('settings.rateLimitLabel')}</label>
               <Input
                 type="number"
                 min={1}
@@ -187,33 +190,33 @@ export function PromotionSettingsForm({
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Gift & Return Policies</CardTitle>
+            <CardTitle className="text-sm">{t('settings.giftReturnCardTitle')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             <div>
-              <label className="text-xs font-medium block mb-1">Gift Out-of-Stock Behavior</label>
+              <label className="text-xs font-medium block mb-1">{t('settings.giftOutOfStockLabel')}</label>
               <select
                 value={form.giftOutOfStockBehavior}
                 onChange={(e) => setForm({ ...form, giftOutOfStockBehavior: e.target.value })}
                 className="w-full h-9 rounded-md border bg-background px-2 text-xs"
               >
-                <option value="SKIP_GIFT">SKIP_GIFT</option>
-                <option value="BLOCK_PROMOTION">BLOCK_PROMOTION</option>
-                <option value="SUBSTITUTE">SUBSTITUTE</option>
-                <option value="ASK_CASHIER">ASK_CASHIER</option>
+                <option value="SKIP_GIFT">{t('giftPolicies.SKIP_GIFT')}</option>
+                <option value="BLOCK_PROMOTION">{t('giftPolicies.BLOCK_PROMOTION')}</option>
+                <option value="SUBSTITUTE">{t('giftPolicies.SUBSTITUTE')}</option>
+                <option value="ASK_CASHIER">{t('giftPolicies.ASK_CASHIER')}</option>
               </select>
             </div>
             <div>
-              <label className="text-xs font-medium block mb-1">Default Return Policy</label>
+              <label className="text-xs font-medium block mb-1">{t('settings.defaultReturnPolicyLabel')}</label>
               <select
                 value={form.defaultReturnPolicy}
                 onChange={(e) => setForm({ ...form, defaultReturnPolicy: e.target.value })}
                 className="w-full h-9 rounded-md border bg-background px-2 text-xs"
               >
-                <option value="RETURN_ALL">RETURN_ALL</option>
-                <option value="RECALCULATE_ELIGIBILITY">RECALCULATE_ELIGIBILITY</option>
-                <option value="KEEP_GIFT">KEEP_GIFT</option>
-                <option value="DEDUCT_GIFT_VALUE">DEDUCT_GIFT_VALUE</option>
+                <option value="RETURN_ALL">{t('returnPolicies.RETURN_ALL')}</option>
+                <option value="RECALCULATE_ELIGIBILITY">{t('returnPolicies.RECALCULATE_ELIGIBILITY')}</option>
+                <option value="KEEP_GIFT">{t('returnPolicies.KEEP_GIFT')}</option>
+                <option value="DEDUCT_GIFT_VALUE">{t('returnPolicies.DEDUCT_GIFT_VALUE')}</option>
               </select>
             </div>
           </CardContent>
@@ -225,10 +228,10 @@ export function PromotionSettingsForm({
       <PermissionGate permission="promotions.settings.manage">
         <div className="flex items-center justify-between">
           <Button type="button" variant="outline" onClick={onResetDefaults} disabled={saving}>
-            <RotateCcw className="w-4 h-4 mr-1.5" /> Reset to Factory Defaults
+            <RotateCcw className="w-4 h-4 me-1.5" /> {t('settings.resetDefaultsBtn')}
           </Button>
           <Button type="submit" disabled={saving}>
-            <Save className="w-4 h-4 mr-1.5" /> Save Governance Settings
+            <Save className="w-4 h-4 me-1.5" /> {t('settings.saveSettingsBtn')}
           </Button>
         </div>
       </PermissionGate>
@@ -236,13 +239,13 @@ export function PromotionSettingsForm({
       {history.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Settings Change History</CardTitle>
+            <CardTitle className="text-sm">{t('settings.historyCardTitle')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-1 text-xs font-mono">
             {history.map((h) => (
               <div key={String(h.id)} className="border-b py-1 flex justify-between">
                 <span>{h.action}</span>
-                <span>{new Date(h.createdAt).toLocaleString()}</span>
+                <span>{formatLocaleDateTime(h.createdAt, i18n.language)}</span>
               </div>
             ))}
           </CardContent>

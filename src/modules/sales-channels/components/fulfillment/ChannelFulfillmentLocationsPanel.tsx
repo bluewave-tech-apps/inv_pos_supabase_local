@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { Plus, Star, Trash2, Warehouse as WarehouseIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -30,6 +31,7 @@ interface ChannelFulfillmentLocationsPanelProps {
 export function ChannelFulfillmentLocationsPanel({
   channelId,
 }: ChannelFulfillmentLocationsPanelProps) {
+  const { t } = useTranslation('sales-channels')
   const queryClient = useQueryClient()
   const [branchId, setBranchId] = useState('')
   const [warehouseId, setWarehouseId] = useState('')
@@ -68,7 +70,7 @@ export function ChannelFulfillmentLocationsPanel({
     },
     onError: (err) =>
       setErrorMessage(
-        err instanceof Error ? err.message : 'Failed to assign fulfillment location'
+        err instanceof Error ? err.message : t('fulfillment.errors.assignFailed')
       ),
   })
 
@@ -87,7 +89,7 @@ export function ChannelFulfillmentLocationsPanel({
       invalidate()
     },
     onError: (err) =>
-      setErrorMessage(err instanceof Error ? err.message : 'Update failed'),
+      setErrorMessage(err instanceof Error ? err.message : t('fulfillment.errors.updateFailed')),
   })
 
   const removeMutation = useMutation({
@@ -98,7 +100,7 @@ export function ChannelFulfillmentLocationsPanel({
       invalidate()
     },
     onError: (err) =>
-      setErrorMessage(err instanceof Error ? err.message : 'Remove failed'),
+      setErrorMessage(err instanceof Error ? err.message : t('fulfillment.errors.removeFailed')),
   })
 
   const branches = fulfillmentQuery.data?.branches ?? []
@@ -112,18 +114,18 @@ export function ChannelFulfillmentLocationsPanel({
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <WarehouseIcon className="h-4 w-4 text-amber-500" />
-              Link Authorized Branch & Warehouse
+              {t('fulfillment.linkTitle')}
             </CardTitle>
           </CardHeader>
           <CardContent className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end text-xs">
             <div className="space-y-1">
-              <Label>Branch</Label>
+              <Label>{t('fulfillment.fields.branch')}</Label>
               <select
                 value={branchId}
                 onChange={(e) => setBranchId(e.target.value)}
                 className="h-9 w-full rounded-md border border-border bg-card px-2 text-xs"
               >
-                <option value="">Select branch...</option>
+                <option value="">{t('fulfillment.placeholders.selectBranch')}</option>
                 {branches.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.code} — {b.name}
@@ -133,23 +135,23 @@ export function ChannelFulfillmentLocationsPanel({
             </div>
 
             <div className="md:col-span-2 space-y-1">
-              <Label>Warehouse</Label>
+              <Label>{t('fulfillment.fields.warehouse')}</Label>
               <select
                 value={warehouseId}
                 onChange={(e) => setWarehouseId(e.target.value)}
                 className="h-9 w-full rounded-md border border-border bg-card px-2 text-xs"
               >
-                <option value="">Select warehouse...</option>
+                <option value="">{t('fulfillment.placeholders.selectWarehouse')}</option>
                 {warehouses.map((w) => (
                   <option key={w.warehouseId} value={w.warehouseId}>
-                    {w.warehouseCode} — {w.warehouseName} ({w.isCentral ? 'Central' : w.ownerBranchName})
+                    {w.warehouseCode} — {w.warehouseName} ({w.isCentral ? t('fulfillment.labels.central') : w.ownerBranchName})
                   </option>
                 ))}
               </select>
             </div>
 
             <div className="space-y-1">
-              <Label>Priority</Label>
+              <Label>{t('fields.priority')}</Label>
               <Input
                 type="number"
                 min={1}
@@ -162,7 +164,7 @@ export function ChannelFulfillmentLocationsPanel({
             <div className="flex items-center justify-between gap-2">
               <label className="flex items-center gap-1.5">
                 <Switch checked={isDefault} onCheckedChange={setIsDefault} />
-                <span>Default</span>
+                <span>{t('fields.isDefault')}</span>
               </label>
               <Button
                 size="sm"
@@ -171,7 +173,7 @@ export function ChannelFulfillmentLocationsPanel({
                 onClick={() => assignMutation.mutate()}
               >
                 <Plus className="h-3.5 w-3.5" />
-                Link
+                {t('fulfillment.actions.link')}
               </Button>
             </div>
           </CardContent>
@@ -186,27 +188,27 @@ export function ChannelFulfillmentLocationsPanel({
 
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Assigned Fulfillment Network</CardTitle>
+          <CardTitle className="text-base">{t('fulfillment.networkTitle')}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="rounded-md border border-border overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="text-xs">Branch</TableHead>
-                  <TableHead className="text-xs">Warehouse</TableHead>
-                  <TableHead className="text-xs">Central?</TableHead>
-                  <TableHead className="text-xs">Priority</TableHead>
-                  <TableHead className="text-xs">Default</TableHead>
-                  <TableHead className="text-xs">Status</TableHead>
-                  <TableHead className="text-xs">Actions</TableHead>
+                  <TableHead className="text-xs">{t('fulfillment.fields.branch')}</TableHead>
+                  <TableHead className="text-xs">{t('fulfillment.fields.warehouse')}</TableHead>
+                  <TableHead className="text-xs">{t('fulfillment.columns.central')}</TableHead>
+                  <TableHead className="text-xs">{t('fields.priority')}</TableHead>
+                  <TableHead className="text-xs">{t('fields.isDefault')}</TableHead>
+                  <TableHead className="text-xs">{t('fields.status')}</TableHead>
+                  <TableHead className="text-xs">{t('fulfillment.columns.actions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {locations.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={7} className="text-center py-6 text-xs text-muted-foreground">
-                      No fulfillment locations linked yet.
+                      {t('emptyStates.noLocations')}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -219,21 +221,23 @@ export function ChannelFulfillmentLocationsPanel({
                         {loc.warehouseCode} — {loc.warehouseName}
                       </TableCell>
                       <TableCell className="text-xs">
-                        {loc.warehouseIsCentral ? 'Yes (Central)' : 'Branch-Owned'}
+                        {loc.warehouseIsCentral
+                          ? t('fulfillment.labels.yesCentral')
+                          : t('fulfillment.labels.branchOwned')}
                       </TableCell>
                       <TableCell className="text-xs">{loc.priority}</TableCell>
                       <TableCell className="text-xs">
                         {loc.isDefault ? (
                           <Badge className="gap-1">
-                            <Star className="h-3 w-3" /> Default
+                            <Star className="h-3 w-3" /> {t('fields.isDefault')}
                           </Badge>
                         ) : (
-                          'No'
+                          t('fulfillment.labels.no')
                         )}
                       </TableCell>
                       <TableCell className="text-xs">
                         <Badge variant={loc.isActive ? 'default' : 'secondary'}>
-                          {loc.isActive ? 'ACTIVE' : 'INACTIVE'}
+                          {loc.isActive ? t('statuses.ACTIVE') : t('statuses.INACTIVE')}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-xs">
@@ -248,7 +252,7 @@ export function ChannelFulfillmentLocationsPanel({
                                   updateMutation.mutate({ locationId: loc.id, isDefault: true })
                                 }
                               >
-                                Set Default
+                                {t('fulfillment.actions.setDefault')}
                               </Button>
                             )}
                             <Button

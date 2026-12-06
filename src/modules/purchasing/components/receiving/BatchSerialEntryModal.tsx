@@ -6,6 +6,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { format } from 'date-fns';
+import { useTranslation } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
@@ -62,6 +63,7 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
   line,
   onSave,
 }) => {
+  const { t } = useTranslation('purchasing');
   const [trackingType, setTrackingType] = useState<'BATCH' | 'SERIAL'>('BATCH');
 
   // Batch Form State
@@ -204,7 +206,7 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
   const handleAddSerial = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (requiredQty === null) {
-      setError('Serial number tracking requires a whole number Received Qty greater than 0.');
+      setError(t('tracking.errSerialWholeNumber'));
       return;
     }
 
@@ -212,17 +214,17 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
     if (!trimmed) return;
 
     if (trimmed.length > MAX_SERIAL_NUMBER_LENGTH) {
-      setError(`Serial number cannot exceed ${MAX_SERIAL_NUMBER_LENGTH} characters.`);
+      setError(t('tracking.errSerialMaxLen', { max: MAX_SERIAL_NUMBER_LENGTH }));
       return;
     }
 
     if (serialList.some((s) => s.trim().toUpperCase() === trimmed)) {
-      setError(`Serial number ${trimmed} has already been entered.`);
+      setError(t('tracking.errSerialDuplicateSingle', { serial: trimmed }));
       return;
     }
 
     if (serialList.length >= requiredQty) {
-      setError(`All ${requiredQty} required serial numbers have already been registered.`);
+      setError(t('tracking.errAllSerialsRegistered', { count: requiredQty }));
       return;
     }
 
@@ -232,26 +234,26 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
 
     const conflicts = await runDbConflictCheck([trimmed]);
     if (conflicts.length > 0) {
-      setError(`Serial number ${trimmed} already exists in company inventory.`);
+      setError(t('tracking.errSerialExistsInDb', { serial: trimmed }));
     }
   };
 
   const handleGenerateSerials = async () => {
     setError(null);
     if (requiredQty === null) {
-      setError('Serial number tracking requires a whole number Received Qty greater than 0.');
+      setError(t('tracking.errSerialWholeNumber'));
       return;
     }
     if (!normalizeSerialPrefix(serialPrefix)) {
-      setError('Please enter a serial prefix before generating.');
+      setError(t('tracking.errPrefixRequired'));
       return;
     }
     if (parsedStartNumber === null) {
-      setError('Start number must be a whole number (0 or greater).');
+      setError(t('tracking.errStartNumberInvalid'));
       return;
     }
     if (remainingCount <= 0) {
-      setError(`All ${requiredQty} required serial numbers are already registered.`);
+      setError(t('tracking.errAllSerialsRegistered', { count: requiredQty }));
       return;
     }
 
@@ -270,12 +272,10 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
 
       const conflicts = await runDbConflictCheck(generated);
       if (conflicts.length > 0) {
-        setError(
-          `${conflicts.length} generated serial(s) already exist in company inventory. Click "Skip & Regenerate Conflicts" or edit them below.`
-        );
+        setError(t('tracking.errGeneratedConflicts', { count: conflicts.length }));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to generate serial numbers.');
+      setError(err instanceof Error ? err.message : t('tracking.errGenerateFailed'));
     }
   };
 
@@ -304,12 +304,10 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
 
       const newConflicts = await runDbConflictCheck(generated);
       if (newConflicts.length > 0) {
-        setError(
-          `${newConflicts.length} replacement serial(s) also exist in DB. Click "Skip & Regenerate Conflicts" again to advance past them.`
-        );
+        setError(t('tracking.errReplacementConflicts', { count: newConflicts.length }));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to regenerate conflict-free serials.');
+      setError(err instanceof Error ? err.message : t('tracking.errRegenerateFailed'));
     }
   };
 
@@ -343,25 +341,25 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
   const handleSave = async () => {
     setError(null);
     if (!line.inventoryItemId) {
-      setError('Inventory Item ID missing for this line.');
+      setError(t('tracking.errMissingInventoryItemId'));
       return;
     }
 
     if (trackingType === 'BATCH') {
       if (!batchNumber.trim()) {
-        setError('Batch number is required.');
+        setError(t('tracking.errBatchRequired'));
         return;
       }
       if (manufactureDate && manufactureDate > todayStr) {
-        setError('Manufacture date cannot be in the future.');
+        setError(t('tracking.errMfgFuture'));
         return;
       }
       if (expiryDate && expiryDate < todayStr) {
-        setError('Batch expiry date cannot be in the past.');
+        setError(t('tracking.errExpiryPast'));
         return;
       }
       if (expiryDate && manufactureDate && expiryDate < manufactureDate) {
-        setError('Expiry date must be on or after manufacture date.');
+        setError(t('tracking.errExpiryBeforeMfg'));
         return;
       }
 
@@ -380,7 +378,7 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
     }
 
     if (requiredQty === null) {
-      setError('Serial number tracking requires a whole number Received Qty greater than 0.');
+      setError(t('tracking.errSerialWholeNumber'));
       return;
     }
 
@@ -388,32 +386,39 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
     setSerialList(normalizedList);
 
     if (normalizedList.some((s) => !s)) {
-      setError('Empty serial number rows are not allowed. Fill or remove empty rows.');
+      setError(t('tracking.errEmptyRows'));
       return;
     }
 
     if (normalizedList.some((s) => s.length > MAX_SERIAL_NUMBER_LENGTH)) {
-      setError(`Each serial number must be ${MAX_SERIAL_NUMBER_LENGTH} characters or fewer.`);
+      setError(t('tracking.errEachSerialMaxLen', { max: MAX_SERIAL_NUMBER_LENGTH }));
       return;
     }
 
     if (normalizedList.length !== requiredQty) {
       setError(
-        `Registered serial numbers (${normalizedList.length}) must strictly equal received quantity (${requiredQty}).`
+        t('tracking.errSerialCountMismatch', {
+          actual: normalizedList.length,
+          expected: requiredQty,
+        })
       );
       return;
     }
 
     const dupes = findDuplicateSerialIndices(normalizedList);
     if (dupes.size > 0) {
-      setError('Duplicate serial numbers detected in list. Every serial number must be unique.');
+      setError(t('tracking.errDuplicateSerials'));
       return;
     }
 
     const conflicts = await runDbConflictCheck(normalizedList);
     if (conflicts.length > 0) {
+      const sample = `${conflicts.slice(0, 3).join(', ')}${conflicts.length > 3 ? '...' : ''}`;
       setError(
-        `${conflicts.length} serial number(s) already exist in company inventory (${conflicts.slice(0, 3).join(', ')}${conflicts.length > 3 ? '...' : ''}).`
+        t('tracking.errDbConflictsSave', {
+          count: conflicts.length,
+          sample,
+        })
       );
       return;
     }
@@ -435,10 +440,10 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
             <Barcode className="h-5 w-5 text-primary" />
-            Batch & Serial Number Tracking
+            {t('tracking.batchSerialTitle')}
           </DialogTitle>
           <DialogDescription>
-            Register manufacturer batch lots or unique serial numbers for inbound inventory.
+            {t('tracking.batchSerialDesc')}
           </DialogDescription>
         </DialogHeader>
 
@@ -446,10 +451,10 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
         <div className="p-3 bg-muted/40 rounded-lg flex justify-between items-center text-sm border">
           <div>
             <div className="font-semibold text-foreground">{line.productName}</div>
-            <div className="text-xs text-muted-foreground">SKU: {line.sku}</div>
+            <div className="text-xs text-muted-foreground">{t('common.sku')}: {line.sku}</div>
           </div>
-          <div className="text-right">
-            <div className="text-xs text-muted-foreground">Received Qty</div>
+          <div className="text-end">
+            <div className="text-xs text-muted-foreground">{t('tracking.receivedQtyLabel')}</div>
             <div className="font-mono font-bold text-foreground">{line.receivedQuantity}</div>
           </div>
         </div>
@@ -473,7 +478,7 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
             }}
             className="flex-1"
           >
-            Batch / Lot Tracking
+            {t('tracking.modeBatch')}
           </Button>
           <Button
             type="button"
@@ -485,7 +490,7 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
             }}
             className="flex-1"
           >
-            Unique Serial Numbers
+            {t('tracking.modeSerial')}
           </Button>
         </div>
 
@@ -494,10 +499,10 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
           <div className="space-y-3 pt-2">
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1 block">
-                Batch / Lot Number *
+                {t('tracking.batchNumberRequired')}
               </label>
               <Input
-                placeholder="e.g. BATCH-2026-A1"
+                placeholder={t('tracking.batchNumberPlaceholder')}
                 value={batchNumber}
                 onChange={(e) => setBatchNumber(e.target.value)}
                 className="h-9 font-mono text-sm"
@@ -507,7 +512,7 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1">
-                  <Calendar className="h-3 w-3" /> Manufacture Date
+                  <Calendar className="h-3 w-3" /> {t('tracking.manufactureDate')}
                 </label>
                 <DatePicker
                   value={manufactureDate}
@@ -525,7 +530,7 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
 
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1">
-                  <Calendar className="h-3 w-3" /> Expiry Date
+                  <Calendar className="h-3 w-3" /> {t('tracking.expiryDate')}
                 </label>
                 <DatePicker
                   value={expiryDate}
@@ -546,8 +551,7 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
               <div className="p-3 bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 rounded-md text-xs flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 <span>
-                  Serial tracking requires a whole number Received Qty greater than 0 (current:{' '}
-                  <span className="font-mono font-semibold">{line.receivedQuantity}</span>).
+                  {t('tracking.serialWholeNumberWarn', { qty: line.receivedQuantity })}
                 </span>
               </div>
             )}
@@ -556,14 +560,14 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
             <div className="flex justify-between items-center text-xs">
               <div className="flex items-center gap-2">
                 <span className="text-muted-foreground">
-                  Registered Serials:{' '}
+                  {t('tracking.registeredSerials')}{' '}
                   <span className="font-mono font-semibold text-foreground">
                     {serialList.length} / {requiredQty ?? line.receivedQuantity}
                   </span>
                 </span>
                 {isCheckingConflicts && (
                   <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                    <Loader2 className="h-3 w-3 animate-spin" /> Checking DB...
+                    <Loader2 className="h-3 w-3 animate-spin" /> {t('tracking.checkingDb')}
                   </span>
                 )}
               </div>
@@ -577,16 +581,16 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
                     onClick={handleClearAllSerials}
                     className="h-6 px-2 text-[11px] text-muted-foreground hover:text-destructive gap-1"
                   >
-                    <RotateCcw className="h-3 w-3" /> Clear All
+                    <RotateCcw className="h-3 w-3" /> {t('tracking.clearAll')}
                   </Button>
                 )}
                 {requiredQty !== null && serialList.length === requiredQty ? (
                   <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 gap-1 text-[11px]">
-                    <CheckCircle2 className="h-3 w-3" /> Complete
+                    <CheckCircle2 className="h-3 w-3" /> {t('tracking.completeBadge')}
                   </Badge>
                 ) : requiredQty !== null ? (
                   <Badge variant="outline" className="bg-amber-500/10 text-amber-600 gap-1 text-[11px]">
-                    Pending {remainingCount} more
+                    {t('tracking.pendingMoreBadge', { count: remainingCount })}
                   </Badge>
                 ) : null}
               </div>
@@ -597,14 +601,15 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                   <Wand2 className="h-3.5 w-3.5 text-primary" />
-                  Auto-Generate by Prefix
+                  {t('tracking.autoGenerateTitle')}
                 </span>
                 {previewInfo && (
                   <span className="text-[11px] font-mono text-muted-foreground">
-                    Preview: <span className="text-foreground">{previewInfo.first}</span>
+                    {t('tracking.previewLabel')} <span className="text-foreground">{previewInfo.first}</span>
                     {previewInfo.count > 1 && (
                       <>
-                        {' → '}
+                        {' '}
+                        <span className="inline-block rtl:rotate-180">→</span>{' '}
                         <span className="text-foreground">{previewInfo.last}</span>
                       </>
                     )}
@@ -615,10 +620,10 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
                 <div className="sm:col-span-5">
                   <label className="text-[11px] text-muted-foreground mb-1 block">
-                    Serial Prefix
+                    {t('tracking.serialPrefixLabel')}
                   </label>
                   <Input
-                    placeholder="e.g. SN- or CHOC-"
+                    placeholder={t('tracking.serialPrefixPlaceholder')}
                     value={serialPrefix}
                     onChange={(e) => {
                       setSerialPrefix(e.target.value.toUpperCase());
@@ -631,7 +636,7 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
 
                 <div className="sm:col-span-2">
                   <label className="text-[11px] text-muted-foreground mb-1 block">
-                    Start #
+                    {t('tracking.startNumberLabel')}
                   </label>
                   <Input
                     type="number"
@@ -646,7 +651,7 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
 
                 <div className="sm:col-span-2">
                   <label className="text-[11px] text-muted-foreground mb-1 block">
-                    Digits
+                    {t('tracking.digitsLabel')}
                   </label>
                   <select
                     value={paddingWidth}
@@ -676,7 +681,9 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
                     className="w-full h-8 text-xs gap-1"
                   >
                     <Wand2 className="h-3.5 w-3.5" />
-                    Generate {remainingCount > 0 ? remainingCount : ''}
+                    {remainingCount > 0
+                      ? t('tracking.generateCountBtn', { count: remainingCount })
+                      : t('tracking.generateBtn')}
                   </Button>
                 </div>
               </div>
@@ -686,7 +693,7 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
             {activeDbConflictIndices.size > 0 && (
               <div className="p-2.5 bg-amber-500/10 border border-amber-500/30 rounded-md text-xs flex items-center justify-between gap-2">
                 <span className="text-amber-600 dark:text-amber-400">
-                  {activeDbConflictIndices.size} serial(s) already exist in company inventory.
+                  {t('tracking.dbConflictCount', { count: activeDbConflictIndices.size })}
                 </span>
                 {normalizeSerialPrefix(serialPrefix) && (
                   <Button
@@ -697,7 +704,7 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
                     disabled={isCheckingConflicts}
                     className="h-7 text-[11px] shrink-0"
                   >
-                    Skip &amp; Regenerate Conflicts
+                    {t('tracking.skipRegenerateBtn')}
                   </Button>
                 )}
               </div>
@@ -706,7 +713,7 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
             {/* Single Manual Scan / Add */}
             <form onSubmit={handleAddSerial} className="flex gap-2">
               <Input
-                placeholder="Scan barcode or type single serial number..."
+                placeholder={t('tracking.scanPlaceholder')}
                 value={serialInput}
                 onChange={(e) => setSerialInput(e.target.value)}
                 className="h-9 font-mono text-sm"
@@ -719,7 +726,7 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
                 disabled={requiredQty === null || !serialInput.trim() || remainingCount === 0}
                 className="gap-1 h-9"
               >
-                <Plus className="h-4 w-4" /> Add
+                <Plus className="h-4 w-4" /> {t('tracking.addSerialBtn')}
               </Button>
             </form>
 
@@ -727,7 +734,7 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
             <div className="max-h-60 overflow-y-auto border rounded-md divide-y text-xs">
               {serialList.length === 0 ? (
                 <div className="p-4 text-center text-muted-foreground">
-                  No serial numbers registered yet. Enter a prefix to generate or scan above.
+                  {t('tracking.emptySerials')}
                 </div>
               ) : (
                 serialList.map((sn, idx) => {
@@ -745,7 +752,7 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
                         hasRowIssue ? 'bg-destructive/5' : ''
                       }`}
                     >
-                      <span className="font-mono text-muted-foreground w-8 text-right shrink-0">
+                      <span className="font-mono text-muted-foreground w-8 text-end shrink-0">
                         {idx + 1}.
                       </span>
                       <Input
@@ -753,19 +760,19 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
                         maxLength={MAX_SERIAL_NUMBER_LENGTH}
                         onChange={(e) => handleUpdateSerial(idx, e.target.value)}
                         onBlur={() => handleBlurSerial(idx)}
-                        aria-label={`Serial number ${idx + 1}`}
+                        aria-label={t('tracking.serialInputAria', { num: idx + 1 })}
                         className={`h-7 font-mono text-xs flex-1 ${
                           hasRowIssue ? 'border-destructive focus-visible:ring-destructive' : ''
                         }`}
                       />
                       {isEmpty && (
                         <Badge variant="destructive" className="text-[10px] shrink-0">
-                          Empty
+                          {t('tracking.badgeEmpty')}
                         </Badge>
                       )}
                       {isDup && (
                         <Badge variant="destructive" className="text-[10px] shrink-0">
-                          Duplicate
+                          {t('tracking.badgeDuplicate')}
                         </Badge>
                       )}
                       {!isDup && isDbConflict && (
@@ -773,7 +780,7 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
                           variant="outline"
                           className="text-[10px] shrink-0 border-amber-500 text-amber-600 dark:text-amber-400"
                         >
-                          Exists in DB
+                          {t('tracking.badgeExistsInDb')}
                         </Badge>
                       )}
                       <Button
@@ -782,7 +789,7 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
                         size="icon"
                         className="h-7 w-7 text-muted-foreground hover:text-destructive shrink-0"
                         onClick={() => handleRemoveSerial(idx)}
-                        aria-label={`Remove serial ${idx + 1}`}
+                        aria-label={t('tracking.removeSerialAria', { num: idx + 1 })}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
@@ -796,10 +803,10 @@ export const BatchSerialEntryModal: React.FC<BatchSerialEntryModalProps> = ({
 
         <DialogFooter className="pt-2">
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button type="button" size="sm" onClick={handleSave} disabled={isCheckingConflicts}>
-            Save Tracking Info
+            {t('tracking.saveTrackingBtn')}
           </Button>
         </DialogFooter>
       </DialogContent>

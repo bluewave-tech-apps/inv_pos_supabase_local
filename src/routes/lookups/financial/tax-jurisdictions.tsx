@@ -94,7 +94,7 @@ function TaxJurisdictionsPage() {
       setIsDialogOpen(false)
       loadData()
     } catch (err: any) {
-      setFormError(err?.message || 'Failed to create tax jurisdiction')
+      setFormError(err?.message || t('lookups.pages.taxJurisdictions.errCreate'))
     } finally {
       setIsSubmitting(false)
     }
@@ -119,7 +119,9 @@ function TaxJurisdictionsPage() {
           {item.country.name} ({item.country.iso2})
         </span>
       ) : (
-        <span className="text-muted-foreground">Country ID {item.countryId}</span>
+        <span className="text-muted-foreground">
+          {t('lookups.pages.taxJurisdictions.countryIdLabel', { id: item.countryId })}
+        </span>
       ),
     },
     {
@@ -192,7 +194,7 @@ function TaxJurisdictionsPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. ETA_EGYPT"
+              placeholder={t('lookups.pages.taxJurisdictions.placeholderCode')}
               value={formData.code}
               onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
               required
@@ -206,7 +208,7 @@ function TaxJurisdictionsPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. Egyptian Tax Authority (ETA)"
+              placeholder={t('lookups.pages.taxJurisdictions.placeholderName')}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required

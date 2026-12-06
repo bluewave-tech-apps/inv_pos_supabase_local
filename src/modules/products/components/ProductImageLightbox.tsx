@@ -198,7 +198,7 @@ export function ProductImageLightbox({
           >
             <img
               src={currentSlide.url}
-              alt={currentSlide.fileName || productName || 'Product photo'}
+              alt={currentSlide.fileName || productName || t('products.mediaExtra.defaultAlt')}
               draggable={false}
               className="max-h-[72vh] max-w-full object-contain rounded-lg pointer-events-none"
             />
@@ -213,7 +213,11 @@ export function ProductImageLightbox({
               size="sm"
               onClick={isRtl ? goNext : goPrev}
               className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 h-10 w-10 p-0 rounded-full bg-black/60 hover:bg-black/80 text-foreground border border-white/15"
-              aria-label={t('products.media.prevSlide', 'Previous image')}
+              aria-label={
+                isRtl
+                  ? t('products.media.nextSlide', 'Next image')
+                  : t('products.media.prevSlide', 'Previous image')
+              }
             >
               <ChevronLeft className="h-5 w-5" />
             </Button>
@@ -223,7 +227,11 @@ export function ProductImageLightbox({
               size="sm"
               onClick={isRtl ? goPrev : goNext}
               className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 h-10 w-10 p-0 rounded-full bg-black/60 hover:bg-black/80 text-foreground border border-white/15"
-              aria-label={t('products.media.nextSlide', 'Next image')}
+              aria-label={
+                isRtl
+                  ? t('products.media.prevSlide', 'Previous image')
+                  : t('products.media.nextSlide', 'Next image')
+              }
             >
               <ChevronRight className="h-5 w-5" />
             </Button>
@@ -264,7 +272,7 @@ export function ProductImageLightbox({
               >
                 <img
                   src={s.url}
-                  alt={s.fileName || `Photo ${idx + 1}`}
+                  alt={s.fileName || t('products.mediaExtra.photoNumberAlt', { number: idx + 1 })}
                   className="h-full w-full object-cover"
                 />
               </button>

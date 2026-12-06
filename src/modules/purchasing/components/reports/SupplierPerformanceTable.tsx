@@ -5,6 +5,7 @@
  */
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Table,
   TableBody,
@@ -29,24 +30,25 @@ export const SupplierPerformanceTable: React.FC<SupplierPerformanceTableProps> =
   scorecards,
   isLoading = false,
 }) => {
+  const { t } = useTranslation('purchasing');
   return (
     <div className="rounded-md border bg-card shadow-sm overflow-x-auto">
       <Table>
         <TableHeader>
           <TableRow className="bg-muted/50">
-            <TableHead className="min-w-[200px]">Supplier</TableHead>
-            <TableHead className="w-28 text-center">Orders</TableHead>
-            <TableHead className="w-28 text-center">Receipts</TableHead>
-            <TableHead className="w-36 text-center">On-Time Rate</TableHead>
-            <TableHead className="w-36 text-center">Damage Rate</TableHead>
-            <TableHead className="w-36 text-right">Net Price Variance</TableHead>
+            <TableHead className="min-w-[200px]">{t('reports.colSupplier')}</TableHead>
+            <TableHead className="w-28 text-center">{t('reports.colOrders')}</TableHead>
+            <TableHead className="w-28 text-center">{t('reports.colReceipts')}</TableHead>
+            <TableHead className="w-36 text-center">{t('reports.colOnTimeRate')}</TableHead>
+            <TableHead className="w-36 text-center">{t('reports.colDamageRate')}</TableHead>
+            <TableHead className="w-36 text-end">{t('reports.colNetPriceVariance')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {isLoading ? (
             <TableRow>
               <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
-                Loading supplier scorecards...
+                {t('reports.loadingScorecards')}
               </TableCell>
             </TableRow>
           ) : scorecards.length === 0 ? (
@@ -54,7 +56,7 @@ export const SupplierPerformanceTable: React.FC<SupplierPerformanceTableProps> =
               <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
                 <div className="flex flex-col items-center justify-center gap-2">
                   <Users className="h-8 w-8 text-muted-foreground/60" />
-                  <p>No supplier performance data recorded.</p>
+                  <p>{t('reports.emptyScorecards')}</p>
                 </div>
               </TableCell>
             </TableRow>
@@ -69,7 +71,7 @@ export const SupplierPerformanceTable: React.FC<SupplierPerformanceTableProps> =
                   <TableCell>
                     <div className="font-semibold text-foreground">{sup.supplierName}</div>
                     <div className="text-xs text-muted-foreground font-mono">
-                      Code: {sup.supplierCode}
+                      {t('common.code')}: {sup.supplierCode}
                     </div>
                   </TableCell>
                   <TableCell className="text-center font-mono text-sm">
@@ -107,7 +109,7 @@ export const SupplierPerformanceTable: React.FC<SupplierPerformanceTableProps> =
                     </Badge>
                   </TableCell>
                   <TableCell
-                    className={`text-right font-mono text-sm font-semibold ${
+                    className={`text-end font-mono text-sm font-semibold ${
                       variance > 0
                         ? 'text-red-600'
                         : variance < 0
@@ -132,24 +134,25 @@ export const DamagedGoodsReportTable: React.FC<{
   items: DamagedGoodsItemDTO[];
   isLoading?: boolean;
 }> = ({ items, isLoading = false }) => {
+  const { t } = useTranslation('purchasing');
   return (
     <div className="rounded-md border bg-card shadow-sm overflow-x-auto">
       <Table>
         <TableHeader>
           <TableRow className="bg-muted/50">
-            <TableHead className="min-w-[200px]">Product / SKU</TableHead>
-            <TableHead className="w-32 text-right text-amber-600">Damaged Stock</TableHead>
-            <TableHead className="w-32 text-right text-red-600">Scrap / Rejected</TableHead>
-            <TableHead className="w-32 text-right text-rose-600">Commercial Return</TableHead>
-            <TableHead className="w-32 text-right text-purple-600">Quarantine Hold</TableHead>
-            <TableHead className="w-36 text-right font-bold">Total Defective</TableHead>
+            <TableHead className="min-w-[200px]">{t('reports.colProductSku')}</TableHead>
+            <TableHead className="w-32 text-end text-amber-600">{t('reports.colDamagedStock')}</TableHead>
+            <TableHead className="w-32 text-end text-red-600">{t('reports.colScrapRejected')}</TableHead>
+            <TableHead className="w-32 text-end text-rose-600">{t('reports.colCommercialReturn')}</TableHead>
+            <TableHead className="w-32 text-end text-purple-600">{t('reports.colQuarantineHold')}</TableHead>
+            <TableHead className="w-36 text-end font-bold">{t('reports.colTotalDefective')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {isLoading ? (
             <TableRow>
               <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
-                Loading damaged goods report...
+                {t('reports.loadingDamaged')}
               </TableCell>
             </TableRow>
           ) : items.length === 0 ? (
@@ -157,7 +160,7 @@ export const DamagedGoodsReportTable: React.FC<{
               <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
                 <div className="flex flex-col items-center justify-center gap-2">
                   <ShieldCheck className="h-8 w-8 text-emerald-600/60" />
-                  <p>Zero defective or damaged goods reported across receipts.</p>
+                  <p>{t('reports.emptyDamaged')}</p>
                 </div>
               </TableCell>
             </TableRow>
@@ -166,21 +169,21 @@ export const DamagedGoodsReportTable: React.FC<{
               <TableRow key={item.productId} className="hover:bg-muted/30 transition-colors">
                 <TableCell>
                   <div className="font-semibold text-foreground">{item.productName}</div>
-                  <div className="text-xs text-muted-foreground font-mono">SKU: {item.sku}</div>
+                  <div className="text-xs text-muted-foreground font-mono">{t('common.sku')}: {item.sku}</div>
                 </TableCell>
-                <TableCell className="text-right font-mono text-sm text-amber-600">
+                <TableCell className="text-end font-mono text-sm text-amber-600">
                   {Number(item.damagedStockQuantity).toFixed(4)}
                 </TableCell>
-                <TableCell className="text-right font-mono text-sm text-red-600">
+                <TableCell className="text-end font-mono text-sm text-red-600">
                   {Number(item.damagedRejectedQuantity).toFixed(4)}
                 </TableCell>
-                <TableCell className="text-right font-mono text-sm text-rose-600">
+                <TableCell className="text-end font-mono text-sm text-rose-600">
                   {Number(item.rejectedQuantity).toFixed(4)}
                 </TableCell>
-                <TableCell className="text-right font-mono text-sm text-purple-600">
+                <TableCell className="text-end font-mono text-sm text-purple-600">
                   {Number(item.quarantineQuantity).toFixed(4)}
                 </TableCell>
-                <TableCell className="text-right font-mono text-sm font-bold text-foreground">
+                <TableCell className="text-end font-mono text-sm font-bold text-foreground">
                   {Number(item.totalDefectiveQuantity).toFixed(4)}
                 </TableCell>
               </TableRow>

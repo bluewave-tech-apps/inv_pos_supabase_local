@@ -1,4 +1,5 @@
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 
 export interface SelectOption {
@@ -32,12 +33,16 @@ export function DependentSelect({
   onChange,
   disabled = false,
   parentValue,
-  parentRequiredMessage = 'Please select a parent option first',
-  placeholder = 'Select an option...',
+  parentRequiredMessage,
+  placeholder,
   error,
   required = false,
   className,
 }: DependentSelectProps) {
+  const { t } = useTranslation()
+  const resolvedParentRequiredMessage =
+    parentRequiredMessage ?? t('lookups.select.parentRequired', 'Please select a parent option first')
+  const resolvedPlaceholder = placeholder ?? t('lookups.select.placeholder', 'Select an option...')
   // If parentValue is provided (or expected), filter options that match parentId
   const isParentMissing = parentValue === undefined || parentValue === null || parentValue === ''
   const isSelectDisabled = disabled || (parentValue !== undefined && isParentMissing)
@@ -77,8 +82,8 @@ export function DependentSelect({
         >
           <option value="">
             {parentValue !== undefined && isParentMissing
-              ? parentRequiredMessage
-              : placeholder}
+              ? resolvedParentRequiredMessage
+              : resolvedPlaceholder}
           </option>
           {filteredOptions.map((opt) => (
             <option key={String(opt.value)} value={String(opt.value)}>
@@ -91,7 +96,7 @@ export function DependentSelect({
       {error ? (
         <p className="text-[11px] text-[var(--status-rose-text)] font-medium">{error}</p>
       ) : parentValue !== undefined && isParentMissing ? (
-        <p className="text-[11px] text-muted-foreground">{parentRequiredMessage}</p>
+        <p className="text-[11px] text-muted-foreground">{resolvedParentRequiredMessage}</p>
       ) : null}
     </div>
   )

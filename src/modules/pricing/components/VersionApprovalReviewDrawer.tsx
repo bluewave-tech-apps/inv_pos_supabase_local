@@ -7,6 +7,8 @@
  */
 
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { formatLocaleDate, formatLocaleDateTime } from '@/lib/i18n/format'
 import {
   Sheet,
   SheetContent,
@@ -50,6 +52,7 @@ export const VersionApprovalReviewDrawer: React.FC<VersionApprovalReviewDrawerPr
   onOpenChange,
   onActionComplete,
 }) => {
+  const { t, i18n } = useTranslation('pricing')
   const [approvalNotes, setApprovalNotes] = useState('')
   const [rejectionReason, setRejectionReason] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -66,7 +69,7 @@ export const VersionApprovalReviewDrawer: React.FC<VersionApprovalReviewDrawerPr
 
   const handleApprove = async () => {
     if (isBlockedBySod) {
-      setError('Separation of Duties violation: Submitter cannot self-approve a price list version.')
+      setError(t('versionReview.errSodViolation'))
       return
     }
 
@@ -76,14 +79,14 @@ export const VersionApprovalReviewDrawer: React.FC<VersionApprovalReviewDrawerPr
       await approveVersionServerFn({
         data: {
           versionId: version.id,
-          approvalNotes: approvalNotes || 'Approved version for publishing',
+          approvalNotes: approvalNotes || t('versionReview.defaultApprovalNote'),
           actorEmployeeId: currentEmployeeId,
         },
       })
       onOpenChange(false)
       if (onActionComplete) onActionComplete()
     } catch (err: any) {
-      setError(err?.message || 'Failed to approve version.')
+      setError(err?.message || t('versionReview.errApproveFailed'))
     } finally {
       setIsSubmitting(false)
     }
@@ -91,7 +94,7 @@ export const VersionApprovalReviewDrawer: React.FC<VersionApprovalReviewDrawerPr
 
   const handleReject = async () => {
     if (!rejectionReason || rejectionReason.trim().length < 5) {
-      setError('A rejection reason of at least 5 characters is required.')
+      setError(t('versionReview.errRejectionMinLength'))
       return
     }
 
@@ -108,7 +111,7 @@ export const VersionApprovalReviewDrawer: React.FC<VersionApprovalReviewDrawerPr
       onOpenChange(false)
       if (onActionComplete) onActionComplete()
     } catch (err: any) {
-      setError(err?.message || 'Failed to reject version.')
+      setError(err?.message || t('versionReview.errRejectFailed'))
     } finally {
       setIsSubmitting(false)
     }
@@ -120,10 +123,10 @@ export const VersionApprovalReviewDrawer: React.FC<VersionApprovalReviewDrawerPr
         <SheetHeader>
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-primary" />
-            <SheetTitle>Managerial Version Review</SheetTitle>
+            <SheetTitle>{t('versionReview.title')}</SheetTitle>
           </div>
           <SheetDescription>
-            Review submission metadata and approve or reject Price List Version v{version.versionNumber}.
+            {t('versionReview.description', { version: version.versionNumber })}
           </SheetDescription>
         </SheetHeader>
 
@@ -139,11 +142,10 @@ export const VersionApprovalReviewDrawer: React.FC<VersionApprovalReviewDrawerPr
             <div className="p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 text-amber-800 dark:text-amber-200 rounded-lg space-y-1">
               <div className="font-semibold flex items-center gap-1.5">
                 <AlertTriangle className="h-4 w-4 text-amber-600" />
-                Separation of Duties Notice
+                {t('versionReview.sodNoticeTitle')}
               </div>
               <p>
-                You submitted this version for review. To ensure governance integrity, another
-                authorized employee must review and approve it.
+                {t('versionReview.sodNoticeDesc')}
               </p>
             </div>
           )}
@@ -152,11 +154,10 @@ export const VersionApprovalReviewDrawer: React.FC<VersionApprovalReviewDrawerPr
             <div className="p-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 text-blue-800 dark:text-blue-200 rounded-lg space-y-1">
               <div className="font-semibold flex items-center gap-1.5">
                 <ShieldCheck className="h-4 w-4 text-blue-600" />
-                Separation of Duties Bypass Authorized
+                {t('versionReview.sodBypassTitle')}
               </div>
               <p>
-                You submitted this version. Your role includes SoD bypass permission; self-approval
-                will be explicitly logged in the audit trail.
+                {t('versionReview.sodBypassDesc')}
               </p>
             </div>
           )}
@@ -164,28 +165,35 @@ export const VersionApprovalReviewDrawer: React.FC<VersionApprovalReviewDrawerPr
           {/* Version Metadata Card */}
           <div className="border rounded-lg p-3 bg-muted/20 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-sm">Version #{version.versionNumber}</span>
-              <Badge variant="outline">{version.status}</Badge>
+              <span className="font-semibold text-sm">
+                {t('versionReview.versionTitle', { version: version.versionNumber })}
+              </span>
+              <Badge variant="outline">
+                {t(`versionStatus.${version.status}`, { defaultValue: version.status })}
+              </Badge>
             </div>
 
             <div className="space-y-1 text-muted-foreground pt-1">
               <div className="flex items-center gap-1.5">
-                <Clock className="h-3.5 w-3.5" /> Effective From:{' '}
+                <Clock className="h-3.5 w-3.5" /> {t('versionReview.effectiveFromLabel')}{' '}
                 <span className="text-foreground">
-                  {new Date(version.effectiveFrom).toLocaleDateString()}
+                  {formatLocaleDate(version.effectiveFrom, i18n.language)}
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
-                <User className="h-3.5 w-3.5" /> Submitted By:{' '}
+                <User className="h-3.5 w-3.5" /> {t('versionReview.submittedByLabel')}{' '}
                 <span className="text-foreground">
-                  {version.submittedByEmployeeName || `Employee #${version.submittedByEmployeeId || 'N/A'}`}
+                  {version.submittedByEmployeeName ||
+                    t('versionReview.employeeFallback', {
+                      id: version.submittedByEmployeeId || t('common.notAvailable'),
+                    })}
                 </span>
               </div>
               {version.submittedAt && (
                 <div className="flex items-center gap-1.5">
-                  <Clock className="h-3.5 w-3.5" /> Submitted At:{' '}
+                  <Clock className="h-3.5 w-3.5" /> {t('versionReview.submittedAtLabel')}{' '}
                   <span className="text-foreground">
-                    {new Date(version.submittedAt).toLocaleString()}
+                    {formatLocaleDateTime(version.submittedAt, i18n.language)}
                   </span>
                 </div>
               )}
@@ -193,7 +201,9 @@ export const VersionApprovalReviewDrawer: React.FC<VersionApprovalReviewDrawerPr
 
             {version.notes && (
               <div className="pt-2 border-t text-[11px]">
-                <span className="text-muted-foreground block font-medium">Submission Notes:</span>
+                <span className="text-muted-foreground block font-medium">
+                  {t('versionReview.submissionNotesLabel')}
+                </span>
                 <p className="text-foreground mt-0.5">{version.notes}</p>
               </div>
             )}
@@ -202,11 +212,11 @@ export const VersionApprovalReviewDrawer: React.FC<VersionApprovalReviewDrawerPr
           {/* Approval Input */}
           <div className="space-y-2 pt-2">
             <Label htmlFor="approval-notes" className="text-xs">
-              Approval Justification / Notes
+              {t('versionReview.approvalNotesLabel')}
             </Label>
             <Input
               id="approval-notes"
-              placeholder="e.g. Reviewed pricing changes against supplier catalogue"
+              placeholder={t('versionReview.approvalNotesPlaceholder')}
               value={approvalNotes}
               onChange={(e) => setApprovalNotes(e.target.value)}
               disabled={isBlockedBySod}
@@ -217,11 +227,11 @@ export const VersionApprovalReviewDrawer: React.FC<VersionApprovalReviewDrawerPr
           {/* Rejection Input */}
           <div className="space-y-2 pt-2 border-t">
             <Label htmlFor="rejection-reason" className="text-xs text-destructive">
-              Rejection Reason (Required if Rejecting)
+              {t('versionReview.rejectionReasonLabel')}
             </Label>
             <Input
               id="rejection-reason"
-              placeholder="e.g. Margin below acceptable threshold for Item X"
+              placeholder={t('versionReview.rejectionPlaceholder')}
               value={rejectionReason}
               onChange={(e) => setRejectionReason(e.target.value)}
               className="h-8 text-xs"
@@ -237,7 +247,7 @@ export const VersionApprovalReviewDrawer: React.FC<VersionApprovalReviewDrawerPr
             disabled={isSubmitting || !rejectionReason.trim()}
             className="gap-1"
           >
-            <XCircle className="h-3.5 w-3.5" /> Reject Version
+            <XCircle className="h-3.5 w-3.5" /> {t('versionReview.rejectBtn')}
           </Button>
           <Button
             size="sm"
@@ -245,7 +255,7 @@ export const VersionApprovalReviewDrawer: React.FC<VersionApprovalReviewDrawerPr
             disabled={isSubmitting || isBlockedBySod}
             className="gap-1 bg-emerald-600 hover:bg-emerald-700"
           >
-            <CheckCircle2 className="h-3.5 w-3.5" /> Approve Version
+            <CheckCircle2 className="h-3.5 w-3.5" /> {t('versionReview.approveBtn')}
           </Button>
         </div>
       </SheetContent>

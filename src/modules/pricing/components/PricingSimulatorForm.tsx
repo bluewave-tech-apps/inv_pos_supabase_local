@@ -7,6 +7,7 @@
  */
 
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -30,6 +31,7 @@ export const PricingSimulatorForm: React.FC<PricingSimulatorFormProps> = ({
   onSimulate,
   isLoading,
 }) => {
+  const { t } = useTranslation('pricing')
   const [productId, setProductId] = useState('1')
   const [productVariantId, setProductVariantId] = useState('')
   const [unitOfMeasureId, setUnitOfMeasureId] = useState('1')
@@ -82,14 +84,14 @@ export const PricingSimulatorForm: React.FC<PricingSimulatorFormProps> = ({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Sliders className="h-5 w-5 text-primary" />
-            <CardTitle className="text-base">Pricing Simulation Parameters</CardTitle>
+            <CardTitle className="text-base">{t('simulator.title')}</CardTitle>
           </div>
           <Button variant="ghost" size="sm" onClick={handleReset} className="h-7 text-xs">
-            <RotateCcw className="h-3.5 w-3.5 mr-1" /> Reset
+            <RotateCcw className="h-3.5 w-3.5 me-1" /> {t('common.reset')}
           </Button>
         </div>
         <CardDescription className="text-xs">
-          Configure transaction variables to preview real-time price resolution decisions.
+          {t('simulator.description')}
         </CardDescription>
       </CardHeader>
 
@@ -99,45 +101,45 @@ export const PricingSimulatorForm: React.FC<PricingSimulatorFormProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
               <Label htmlFor="sim-product" className="text-xs">
-                Product ID *
+                {t('simulator.productIdLabel')}
               </Label>
               <Input
                 id="sim-product"
                 value={productId}
                 onChange={(e) => setProductId(e.target.value)}
-                placeholder="Product ID (e.g. 1)"
+                placeholder={t('simulator.productIdPlaceholder')}
                 required
                 className="mt-1 h-8 text-xs"
               />
             </div>
             <div>
               <Label htmlFor="sim-variant" className="text-xs">
-                Variant ID (Optional)
+                {t('simulator.variantIdLabel')}
               </Label>
               <Input
                 id="sim-variant"
                 value={productVariantId}
                 onChange={(e) => setProductVariantId(e.target.value)}
-                placeholder="Variant ID (e.g. 10)"
+                placeholder={t('simulator.variantIdPlaceholder')}
                 className="mt-1 h-8 text-xs"
               />
             </div>
             <div>
               <Label htmlFor="sim-uom" className="text-xs">
-                Unit of Measure ID *
+                {t('simulator.uomIdLabel')}
               </Label>
               <Input
                 id="sim-uom"
                 value={unitOfMeasureId}
                 onChange={(e) => setUnitOfMeasureId(e.target.value)}
-                placeholder="UOM ID (e.g. 1)"
+                placeholder={t('simulator.uomIdPlaceholder')}
                 required
                 className="mt-1 h-8 text-xs"
               />
             </div>
             <div>
               <Label htmlFor="sim-qty" className="text-xs">
-                Quantity *
+                {t('simulator.quantityLabel')}
               </Label>
               <Input
                 id="sim-qty"
@@ -146,7 +148,7 @@ export const PricingSimulatorForm: React.FC<PricingSimulatorFormProps> = ({
                 min="0.0001"
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
-                placeholder="Quantity"
+                placeholder={t('simulator.quantityPlaceholder')}
                 required
                 className="mt-1 h-8 text-xs"
               />
@@ -157,49 +159,49 @@ export const PricingSimulatorForm: React.FC<PricingSimulatorFormProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
               <Label htmlFor="sim-customer" className="text-xs">
-                Customer ID (Rank 700)
+                {t('simulator.customerIdLabel')}
               </Label>
               <Input
                 id="sim-customer"
                 value={customerId}
                 onChange={(e) => setCustomerId(e.target.value)}
-                placeholder="Customer ID (Optional)"
+                placeholder={t('simulator.customerIdPlaceholder')}
                 className="mt-1 h-8 text-xs"
               />
             </div>
             <div>
               <Label htmlFor="sim-terminal" className="text-xs">
-                POS Terminal (Rank 500)
+                {t('simulator.posTerminalLabel')}
               </Label>
               <Input
                 id="sim-terminal"
                 value={posTerminalId}
                 onChange={(e) => setPosTerminalId(e.target.value)}
-                placeholder="Terminal ID (Optional)"
+                placeholder={t('simulator.posTerminalPlaceholder')}
                 className="mt-1 h-8 text-xs"
               />
             </div>
             <div>
               <Label htmlFor="sim-store" className="text-xs">
-                Store ID (Rank 400)
+                {t('simulator.storeIdLabel')}
               </Label>
               <Input
                 id="sim-store"
                 value={storeId}
                 onChange={(e) => setStoreId(e.target.value)}
-                placeholder="Store ID (Optional)"
+                placeholder={t('simulator.storeIdPlaceholder')}
                 className="mt-1 h-8 text-xs"
               />
             </div>
             <div>
               <Label htmlFor="sim-branch" className="text-xs">
-                Branch ID (Rank 300)
+                {t('simulator.branchIdLabel')}
               </Label>
               <Input
                 id="sim-branch"
                 value={branchId}
                 onChange={(e) => setBranchId(e.target.value)}
-                placeholder="Branch ID (Optional)"
+                placeholder={t('simulator.branchIdPlaceholder')}
                 className="mt-1 h-8 text-xs"
               />
             </div>
@@ -208,23 +210,23 @@ export const PricingSimulatorForm: React.FC<PricingSimulatorFormProps> = ({
           {/* Channel & Timestamp */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
-              <Label className="text-xs">Sales Channel (Rank 200)</Label>
+              <Label className="text-xs">{t('simulator.salesChannelLabel')}</Label>
               <Select value={salesChannelId} onValueChange={setSalesChannelId}>
                 <SelectTrigger className="mt-1 h-8 text-xs">
-                  <SelectValue placeholder="All Channels" />
+                  <SelectValue placeholder={t('channels.ALL')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">All Channels (Company Default)</SelectItem>
-                  <SelectItem value="POS">Point of Sale (POS)</SelectItem>
-                  <SelectItem value="ECOMMERCE">Online / Ecommerce</SelectItem>
-                  <SelectItem value="WHOLESALE">B2B Wholesale</SelectItem>
-                  <SelectItem value="DIRECT_SALES">Direct Sales</SelectItem>
+                  <SelectItem value="ALL">{t('channels.ALL')}</SelectItem>
+                  <SelectItem value="POS">{t('channels.POS')}</SelectItem>
+                  <SelectItem value="ECOMMERCE">{t('channels.ECOMMERCE')}</SelectItem>
+                  <SelectItem value="WHOLESALE">{t('channels.WHOLESALE')}</SelectItem>
+                  <SelectItem value="DIRECT_SALES">{t('channels.DIRECT_SALES')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div>
               <Label htmlFor="sim-time" className="text-xs">
-                Effective Transaction Timestamp
+                {t('simulator.timestampLabel')}
               </Label>
               <Input
                 id="sim-time"
@@ -239,7 +241,7 @@ export const PricingSimulatorForm: React.FC<PricingSimulatorFormProps> = ({
           <div className="flex justify-end pt-2">
             <Button type="submit" disabled={isLoading} className="gap-1.5 h-8 text-xs">
               <Play className="h-3.5 w-3.5" />
-              {isLoading ? 'Simulating Engine...' : 'Run Pricing Simulation'}
+              {isLoading ? t('simulator.simulatingBtn') : t('simulator.runBtn')}
             </Button>
           </div>
         </form>

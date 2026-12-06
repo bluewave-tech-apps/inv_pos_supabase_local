@@ -6,6 +6,8 @@
 
 import React from 'react';
 import { Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
+import { formatLocaleDateTime } from '@/lib/i18n/format';
 import { RotateCcw, FileEdit, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type {
@@ -26,6 +28,7 @@ export const POReturnedFeedbackBanner: React.FC<POReturnedFeedbackBannerProps> =
   orderId,
   showEditLink = false,
 }) => {
+  const { t, i18n } = useTranslation('purchasing');
   if (status !== 'DRAFT' || approvals.length === 0) {
     return null;
   }
@@ -40,11 +43,11 @@ export const POReturnedFeedbackBanner: React.FC<POReturnedFeedbackBannerProps> =
       <div className="space-y-1.5">
         <div className="flex items-center gap-2 font-semibold text-sm text-amber-700 dark:text-amber-300">
           <RotateCcw className="w-4 h-4 shrink-0" />
-          <span>Returned for Correction</span>
-          <span className="text-xs font-normal text-muted-foreground flex items-center gap-1 ml-1">
+          <span>{t('orders.returnedBannerTitle')}</span>
+          <span className="text-xs font-normal text-muted-foreground flex items-center gap-1 ms-1">
             <User className="w-3 h-3" />
-            {latestEvent.approverName || 'Approver'} ·{' '}
-            {new Date(latestEvent.decidedAt).toLocaleString()}
+            {latestEvent.approverName || t('common.approver')} ·{' '}
+            {formatLocaleDateTime(latestEvent.decidedAt, i18n.language)}
           </span>
         </div>
         {latestEvent.comments && (
@@ -61,7 +64,7 @@ export const POReturnedFeedbackBanner: React.FC<POReturnedFeedbackBannerProps> =
             className="bg-amber-600 hover:bg-amber-700 text-white flex items-center gap-1.5"
           >
             <FileEdit className="w-4 h-4" />
-            Edit Draft PO
+            {t('orders.editDraftPo')}
           </Button>
         </Link>
       )}

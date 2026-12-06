@@ -171,7 +171,10 @@ export function ProductImageManager(props: ProductImageManagerProps) {
         errors.push(check.message)
       } else if (validFiles.length >= remainingSlots) {
         errors.push(
-          `${file.name}: skipped because a product can have at most ${MAX_PRODUCT_IMAGES} images.`
+          t('products.mediaExtra.skippedMaxFiles', {
+            fileName: file.name,
+            max: MAX_PRODUCT_IMAGES,
+          })
         )
       } else {
         validFiles.push(file)
@@ -204,7 +207,9 @@ export function ProductImageManager(props: ProductImageManagerProps) {
             isPrimary: props.images.length === 0 && idx === 0,
           })
         } catch (err: any) {
-          errors.push(err?.message || `Failed to upload ${file.name}.`)
+          errors.push(
+            err?.message || t('products.mediaExtra.uploadFailed', { fileName: file.name })
+          )
         }
       }
     }
@@ -272,7 +277,7 @@ export function ProductImageManager(props: ProductImageManagerProps) {
         imageId,
       })
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Failed to update cover photo.')
+      setErrorMsg(err?.message || t('products.mediaExtra.coverUpdateFailed'))
     }
   }
 
@@ -291,7 +296,7 @@ export function ProductImageManager(props: ProductImageManagerProps) {
         orderedImageIds: nextIds,
       })
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Failed to reorder product images.')
+      setErrorMsg(err?.message || t('products.mediaExtra.reorderFailed'))
     }
   }
 
@@ -305,7 +310,7 @@ export function ProductImageManager(props: ProductImageManagerProps) {
       })
       setDeleteTarget(null)
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Failed to delete product image.')
+      setErrorMsg(err?.message || t('products.mediaExtra.deleteFailed'))
       setDeleteTarget(null)
     }
   }
@@ -477,7 +482,7 @@ export function ProductImageManager(props: ProductImageManagerProps) {
                     className="h-7 w-7 p-0"
                     title={t('products.media.moveEarlier', 'Move earlier')}
                   >
-                    <ChevronLeft className="h-3.5 w-3.5" />
+                    <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" />
                   </Button>
                   <Button
                     type="button"
@@ -488,7 +493,7 @@ export function ProductImageManager(props: ProductImageManagerProps) {
                     className="h-7 w-7 p-0"
                     title={t('products.media.moveLater', 'Move later')}
                   >
-                    <ChevronRight className="h-3.5 w-3.5" />
+                    <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
                   </Button>
                 </div>
 
@@ -568,7 +573,7 @@ export function ProductImageManager(props: ProductImageManagerProps) {
                       className="h-7 w-7 p-0"
                       title={t('products.media.moveEarlier', 'Move earlier')}
                     >
-                      <ChevronLeft className="h-3.5 w-3.5" />
+                      <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" />
                     </Button>
                     <Button
                       type="button"
@@ -579,7 +584,7 @@ export function ProductImageManager(props: ProductImageManagerProps) {
                       className="h-7 w-7 p-0"
                       title={t('products.media.moveLater', 'Move later')}
                     >
-                      <ChevronRight className="h-3.5 w-3.5" />
+                      <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
                     </Button>
                   </div>
 
@@ -628,7 +633,7 @@ export function ProductImageManager(props: ProductImageManagerProps) {
             >
               <img
                 src={props.legacyImageUrl}
-                alt={props.productName || 'Legacy product photo'}
+                alt={props.productName || t('products.media.legacyTitle', 'Legacy External Image')}
                 className="h-full w-full object-cover"
               />
             </button>

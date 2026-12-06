@@ -87,7 +87,7 @@ function CountriesPage() {
       setIsDialogOpen(false)
       loadData()
     } catch (err: any) {
-      setFormError(err?.message || 'Failed to create country')
+      setFormError(err?.message || t('lookups.pages.countries.errCreate'))
     } finally {
       setIsSubmitting(false)
     }
@@ -178,7 +178,7 @@ function CountriesPage() {
               <Input
                 type="text"
                 maxLength={2}
-                placeholder="e.g. EG"
+                placeholder={t('lookups.pages.countries.placeholderCode2')}
                 value={formData.iso2}
                 onChange={(e) => setFormData({ ...formData, iso2: e.target.value.toUpperCase() })}
                 required
@@ -193,7 +193,7 @@ function CountriesPage() {
               <Input
                 type="text"
                 maxLength={3}
-                placeholder="e.g. EGY"
+                placeholder={t('lookups.pages.countries.placeholderCode3')}
                 value={formData.iso3}
                 onChange={(e) => setFormData({ ...formData, iso3: e.target.value.toUpperCase() })}
                 required
@@ -208,7 +208,7 @@ function CountriesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. Egypt"
+              placeholder={t('lookups.pages.countries.placeholderName')}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required
@@ -222,7 +222,7 @@ function CountriesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. +20"
+              placeholder={t('lookups.pages.countries.placeholderPhone')}
               value={formData.phoneCode}
               onChange={(e) => setFormData({ ...formData, phoneCode: e.target.value })}
               className="font-mono text-xs"

@@ -186,6 +186,941 @@
     "noLocations": "لا توجد فروع أو مستودعات مرتبطة لتنفيذ طلبات القناة.",
     "noApprovals": "لا توجد طلبات اعتماد معلقة للقناة.",
     "noAuditLogs": "لا توجد أحداث تدقيق مطابقة لمعايير التصفية."
+  },
+  "seo": {
+    "indexTitle": "دليل قنوات البيع",
+    "indexDesc": "دليل الحوكمة المؤسسية لقنوات البيع، أنواع القنوات، اعتمادات دورة الحياة بالرقابة الثنائية، ونظرة عامة على السياسات التجارية.",
+    "createTitle": "إنشاء قناة بيع",
+    "createDesc": "تسجيل قناة بيع داخلية أو خارجية جديدة في سجل قنوات البيع.",
+    "reportsTitle": "تحليلات وتقارير القنوات",
+    "reportsDesc": "ذكاء الأعمال متعدد القنوات، تفصيل الإيرادات عبر المستودعات، معدلات المرتجعات، هوامش الربحية، وحالة مزامنة الأسواق الخارجية.",
+    "auditLogsTitle": "سجلات تدقيق قنوات البيع",
+    "auditLogsDesc": "سجل تدقيق امتثال غير قابل للتعديل مع حجب الأسرار لتتبع إعدادات قنوات البيع واعتمادات دورة الحياة والأحداث الأمنية.",
+    "detailTitle": "مركز إدارة قناة البيع",
+    "detailDesc": "مركز التفاصيل التشغيلية لإعدادات القناة، المنتجات المدرجة، التسعير، المخزون، التجهيز، المدفوعات، والتكاملات.",
+    "editTitle": "تعديل قناة البيع",
+    "editDesc": "تحديث هوية قناة البيع، التسميات المحلية، والعملة الافتراضية.",
+    "fulfillmentTitle": "مستودعات وفروع تجهيز القناة",
+    "fulfillmentDesc": "تهيئة مواقع تجهيز المستودعات والفروع المرتبة حسب الأولوية، علاقات الخدمة، ومصادر الشحن الافتراضية.",
+    "integrationsTitle": "تكاملات الأسواق الخارجية للقناة",
+    "integrationsDesc": "إدارة روابط الأسواق الخارجية، بيانات الاعتماد المشفرة للكتابة فقط، ربط رموز المنتجات الخارجية، وسجلات إعادة محاولة المزامنة.",
+    "inventoryTitle": "سياسة المخزون وتخصيصات القناة",
+    "inventoryDesc": "تهيئة تجميع المخزون المشترك أو المخصص أو القائم على الأولوية، احتياطيات الأمان، السقوف المرنة، ومعاينة التوفر الفوري.",
+    "listingsTitle": "قوائم منتجات القناة",
+    "listingsDesc": "إدارة المنتجات والمتغيرات المنشورة، التعديلات المخصصة، الرموز الخارجية، وعمليات النشر الجماعي.",
+    "paymentsTitle": "وسائل دفع القناة",
+    "paymentsDesc": "تفعيل وترتيب وحوكمة وسائل الدفع المعتمدة المسموح بها عند إتمام الشراء واستيراد الطلبات في هذه القناة.",
+    "pricingTitle": "قوائم أسعار القناة",
+    "pricingDesc": "إدارة تعيينات قوائم الأسعار المرتبة حسب الأولوية، فترات التسعير الافتراضية، ومطابقة العملات لكل قناة."
+  },
+  "routes": {
+    "errorBoundary": {
+      "title": "خطأ في وحدة قنوات البيع",
+      "fallbackMessage": "حدث خطأ غير متوقع أثناء عرض صفحة قناة البيع.",
+      "retry": "إعادة المحاولة"
+    },
+    "index": {
+      "channelTypes": "أنواع القنوات",
+      "pendingApprovals": "الاعتمادات المعلقة ({{count}})",
+      "reports": "التقارير",
+      "auditLogs": "سجلات التدقيق",
+      "approvalHeldBanner": "تم تعليق التحول وفق سياسة الاعتماد وإدراجه في قائمة انتظار الاعتماد الثنائي.",
+      "actionFailed": "فشل تنفيذ الإجراء",
+      "createTypeFailed": "فشل إنشاء نوع القناة",
+      "approvalDecisionFailed": "فشل تسجيل قرار الاعتماد",
+      "dismiss": "إغلاق"
+    },
+    "create": {
+      "toastSuccessTitle": "تم إنشاء قناة البيع",
+      "toastSuccessDesc": "تم تسجيل {{name}} ({{code}}) بنجاح.",
+      "errorFallback": "فشل إنشاء قناة البيع",
+      "toastErrorTitle": "فشل إنشاء القناة"
+    },
+    "reports": {
+      "heading": "تحليلات وتقارير قنوات البيع",
+      "subheading": "مؤشرات المبيعات عبر القنوات، أثر المرتجعات، أداء التجهيز بالمستودعات، وتشخيص المزامنة"
+    },
+    "auditLogs": {
+      "heading": "الامتثال وسجلات تدقيق قنوات البيع",
+      "subheading": "سجل امتثال زمني غير قابل للتلاعب لتتبع التغييرات التجارية والاعتمادات وحالات الرفض الأمني"
+    },
+    "detail": {
+      "saveSettingsError": "فشل حفظ الإعدادات التجارية",
+      "saveOrderSettingsError": "فشل حفظ إعدادات الطلبات",
+      "backToChannels": "العودة إلى قنوات البيع",
+      "editIdentity": "تعديل الهوية",
+      "loading": "جاري تحميل تفاصيل القناة...",
+      "overview": {
+        "identityTitle": "الهوية والتصنيف",
+        "code": "الرمز:",
+        "type": "النوع:",
+        "ownership": "الملكية:",
+        "internal": "داخلية",
+        "external": "خارجية",
+        "currency": "العملة:",
+        "footprintTitle": "بصمة القناة",
+        "publishedListings": "المنتجات المنشورة: {{count}}",
+        "totalListings": "إجمالي المنتجات المدرجة: {{count}}",
+        "warehouses": "المستودعات: {{count}}",
+        "priceLists": "قوائم الأسعار: {{count}}",
+        "paymentMethods": "وسائل الدفع: {{count}}",
+        "integrations": "التكاملات: {{count}}",
+        "rulesTitle": "ملخص القواعد التجارية",
+        "guestCheckout": "الشراء كضيف:",
+        "allowed": "مسموح",
+        "disabled": "معطل",
+        "reservationPolicy": "سياسة الحجز:",
+        "shipmentTrigger": "مرحلة الشحن:",
+        "negativeStock": "المخزون السالب: ممنوع كلياً"
+      },
+      "openListingsView": "فتح عرض المنتجات بملء الشاشة",
+      "openPricingView": "فتح عرض التسعير بملء الشاشة",
+      "openInventoryView": "فتح عرض المخزون بملء الشاشة",
+      "openFulfillmentView": "فتح عرض مواقع التنفيذ بملء الشاشة",
+      "openPaymentsView": "فتح عرض وسائل الدفع بملء الشاشة",
+      "openIntegrationsView": "فتح عرض التكاملات بملء الشاشة",
+      "fallbackWorkspace": "سيتم تحميل مساحة العمل المخصصة لـ {{tab}} في المسار أو التبويب الخاص بها."
+    },
+    "edit": {
+      "errorFallback": "فشل تحديث قناة البيع",
+      "loading": "جاري تحميل إعدادات القناة..."
+    },
+    "subpage": {
+      "backTo": "العودة إلى {{name}}"
+    },
+    "fulfillment": {
+      "titleWithChannel": "{{name}} — مواقع التجهيز والتنفيذ"
+    },
+    "integrations": {
+      "titleWithChannel": "{{name}} — تكاملات الأسواق الخارجية",
+      "titleFallback": "تكاملات الأسواق الخارجية",
+      "subtitle": "تهيئة روابط الربط مع Shopify وAmazon وNoon وSalla وZid أو الويب هوك المخصص مع حفظ بيانات الاعتماد بشكل مشفر."
+    },
+    "inventory": {
+      "titleWithChannel": "{{name}} — تجميع وتخصيص المخزون",
+      "titleFallback": "تجميع وتخصيص مخزون القناة"
+    },
+    "listings": {
+      "titleWithChannel": "{{name}} — قوائم المنتجات والمتغيرات",
+      "titleFallback": "قوائم منتجات القناة"
+    },
+    "payments": {
+      "titleWithChannel": "{{name}} — وسائل الدفع"
+    },
+    "pricing": {
+      "titleWithChannel": "{{name}} — تعيينات قوائم الأسعار",
+      "titleFallback": "تعيينات قوائم أسعار القناة"
+    }
+  },
+  "rbacConfig": {
+    "role": {
+      "saveSuccess": "تم حفظ إعدادات قنوات البيع للدور",
+      "saveError": "فشل تحديث قنوات البيع للدور",
+      "title": "قناة البيع الافتراضية، الأولوية، والقنوات المسموح بها",
+      "description": "عندما يحمل الموظف عدة أدوار، تحدد الأولوية الأعلى قناة البيع الافتراضية. وفي حال تساوي الأولويات مع اختلاف القنوات الافتراضية يُطلب الاختيار يدوياً.",
+      "loading": "جاري تحميل إعدادات قنوات البيع للدور...",
+      "defaultChannelLabel": "قناة البيع الافتراضية للدور",
+      "defaultChannelPlaceholder": "بدون قناة افتراضية للدور",
+      "noneFallback": "لا يوجد (الرجوع إلى افتراضي الشركة)",
+      "priorityLabel": "أولوية القناة للدور (الأعلى يغلب)",
+      "allowedChannelsLabel": "قنوات البيع المسموح بها",
+      "saveButton": "حفظ سياسة قنوات الدور"
+    },
+    "user": {
+      "saveSuccess": "تم تحديث إعدادات قنوات البيع للمستخدم",
+      "saveError": "فشل تحديث قنوات البيع للمستخدم",
+      "title": "إعدادات المبيعات وقناة البيع الافتراضية",
+      "description": "افتراضي المستخدم يتجاوز افتراضي الدور حسب الأولوية وافتراضي الشركة.",
+      "effectiveBadge": "الفعالة: {{value}}",
+      "loading": "جاري تحميل تعيينات قنوات البيع...",
+      "defaultChannelLabel": "قناة البيع الافتراضية للمستخدم",
+      "defaultChannelPlaceholder": "توريث من الدور أو الشركة",
+      "inheritOption": "توريث (أولوية الدور / افتراضي الشركة)",
+      "effectivePreviewLabel": "معاينة القناة الفعالة",
+      "manualSelectionRequired": "يتطلب اختياراً يدوياً",
+      "allowedChannelsLabel": "قنوات البيع المسموح بها صراحةً (اتركها فارغة للتوريث من الأدوار)",
+      "inheritedRolesLabel": "قنوات الأدوار الموروثة الافتراضية",
+      "inheritedRoleItem": "{{roleName}} (الأولوية {{priority}}): {{channelName}}",
+      "noneValue": "لا يوجد",
+      "saveButton": "حفظ تعيين القناة"
+    }
+  },
+  "audit": {
+    "title": "سجل التدقيق غير القابل للتعديل ومستكشف الامتثال",
+    "description": "سجل امتثال محمي من التلاعب مع حجب الأسرار لتتبع تغييرات الإعدادات وحالات الرفض الأمني وتحولات الحالة",
+    "filters": {
+      "actionPlaceholder": "الإجراء",
+      "allActions": "جميع الإجراءات",
+      "entityPlaceholder": "الكيان",
+      "allEntities": "جميع الكيانات"
+    },
+    "actions": {
+      "CREATED": "إنشاء",
+      "UPDATED": "تحديث",
+      "ACTIVATED": "تفعيل",
+      "SUSPENDED": "تعليق",
+      "SETTINGS_UPDATED": "الإعدادات",
+      "ACCESS_DENIED": "تم رفض الوصول"
+    },
+    "entities": {
+      "SALES_CHANNEL": "قناة بيع",
+      "SALES_CHANNEL_LISTING": "قائمة منتج",
+      "SALES_CHANNEL_INTEGRATION": "تكامل",
+      "SALES_CHANNEL_RBAC": "الصلاحيات والأمان"
+    },
+    "export": {
+      "csv": "CSV",
+      "json": "JSON"
+    },
+    "columns": {
+      "timestamp": "الطابع الزمني",
+      "actor": "المنفذ",
+      "action": "الإجراء",
+      "entityType": "نوع الكيان",
+      "targetId": "معرف الهدف",
+      "ipAddress": "عنوان IP",
+      "details": "التفاصيل"
+    },
+    "systemAnonymous": "النظام / مجهول",
+    "pagination": {
+      "showing": "عرض {{from}} - {{to}} من أصل {{total}} سجل",
+      "pageOf": "صفحة {{page}} من {{totalPages}}"
+    },
+    "modal": {
+      "title": "تفاصيل سجل التدقيق",
+      "description": "{{action}} على {{entityType}} ({{entityId}})",
+      "timestamp": "الطابع الزمني:",
+      "actor": "المنفذ:",
+      "systemActor": "النظام",
+      "ipAddress": "عنوان IP:",
+      "userAgent": "وكيل المستخدم:",
+      "notAvailable": "غير متوفر",
+      "previousState": "الحالة السابقة (بعد حجب الأسرار):",
+      "newState": "الحالة الجديدة (بعد حجب الأسرار):",
+      "metadata": "البيانات الوصفية:"
+    }
+  },
+  "reports": {
+    "actions": {
+      "refresh": "تحديث"
+    },
+    "groupBy": {
+      "CHANNEL": "القناة",
+      "BRANCH": "الفرع",
+      "WAREHOUSE": "المستودع",
+      "DAY": "التاريخ (اليوم)",
+      "PRODUCT": "المنتج"
+    },
+    "kpis": {
+      "netRevenue": "صافي الإيرادات",
+      "grossSubtext": "الإجمالي: ${{amount}}",
+      "activeChannels": "القنوات النشطة",
+      "channelsSubtext": "{{draft}} مسودة، {{suspended}} معلقة",
+      "orderVolume": "حجم الطلبات",
+      "ordersValue": "{{count}} طلب",
+      "ordersSubtext": "{{invoices}} فاتورة | متوسط الطلب: ${{aov}}",
+      "returnsSyncHealth": "المرتجعات وصحة المزامنة",
+      "returnRateValue": "{{rate}}% معدل المرتجعات",
+      "syncSubtext": "{{connected}}/{{total}} تكامل متصل ({{rate}}% مزامنة)"
+    },
+    "charts": {
+      "revenueBreakdownTitle": "تفصيل الإيرادات حسب {{groupBy}}",
+      "revenueBreakdownDesc": "مقارنة صافي الإيرادات وحجم الطلبات",
+      "noSales": "لا توجد مبيعات مسجلة للنطاق المحدد.",
+      "ordersCount": "({{count}} طلب)",
+      "topProductsTitle": "أفضل المنتجات مبيعاً",
+      "topProductsDesc": "الأصناف الأكثر مبيعاً عبر القنوات",
+      "noTopProducts": "لا توجد بيانات مبيعات للأصناف.",
+      "allChannels": "جميع القنوات",
+      "unitsSold": "{{count}} وحدة"
+    },
+    "workspace": {
+      "title": "التقارير التحليلية متعددة القنوات",
+      "description": "الأداء المالي متعدد المواقع، تحليل الهوامش، ومراقبة المزامنة",
+      "groupByLabel": "تجميع حسب:"
+    },
+    "tabs": {
+      "sales": "تفصيل المبيعات والحجم",
+      "profitability": "ربحية القنوات والهوامش",
+      "sync": "مستكشف صحة المزامنة"
+    },
+    "salesTable": {
+      "dimension": "البُعد",
+      "orders": "الطلبات",
+      "invoices": "الفواتير",
+      "returns": "المرتجعات",
+      "grossSales": "إجمالي المبيعات",
+      "discounts": "الخصومات",
+      "tax": "الضريبة",
+      "refunds": "الاستردادات",
+      "netRevenue": "صافي الإيرادات",
+      "total": "الإجمالي",
+      "empty": "لا توجد بيانات مبيعات للفترة المحددة."
+    },
+    "profitabilityTable": {
+      "channelName": "اسم القناة",
+      "code": "الرمز",
+      "grossSales": "إجمالي المبيعات",
+      "netRevenue": "صافي الإيرادات",
+      "estimatedCogs": "تكلفة البضاعة التقديرية",
+      "estimatedGrossProfit": "مجمل الربح التقديري",
+      "grossMarginPercent": "هامش الربح الإجمالي %",
+      "empty": "لا توجد بيانات ربحية للقنوات."
+    },
+    "syncTable": {
+      "channel": "القناة",
+      "provider": "المزود",
+      "status": "الحالة",
+      "totalSyncs": "إجمالي المزامنات",
+      "success": "الناجحة",
+      "failed": "الفاشلة",
+      "lastSync": "آخر مزامنة",
+      "recentError": "آخر خطأ",
+      "never": "لم تتم مطلقاً",
+      "empty": "لا توجد تكاملات أسواق خارجية مهيأة."
+    }
+  },
+  "core": {
+    "actions": {
+      "cancel": "إلغاء",
+      "next": "التالي",
+      "previous": "السابق",
+      "saving": "جاري الحفظ..."
+    },
+    "approvals": {
+      "description": "الطلبات المعلقة بموجب سياسة الاعتماد. يفرض مبدأ فصل المهام عدم قدرة مقدم الطلب على اعتماد أو رفض طلبه بنفسه.",
+      "loading": "جاري تحميل قائمة الاعتمادات...",
+      "notesPlaceholder": "ملاحظات قرار المراجع...",
+      "reason": "السبب: {{reason}}",
+      "requestedBy": "مقدم الطلب:",
+      "title": "قائمة اعتمادات القنوات بالرقابة الثنائية"
+    },
+    "directory": {
+      "empty": "لا توجد قنوات بيع تطابق معايير التصفية الحالية.",
+      "loading": "جاري تحميل القنوات...",
+      "title": "قنوات البيع المسجلة"
+    },
+    "filters": {
+      "allOwnership": "جميع القنوات",
+      "allStatuses": "جميع الحالات",
+      "allTypes": "جميع الأنواع",
+      "reset": "إعادة تعيين",
+      "searchPlaceholder": "ابحث بالرمز أو الاسم..."
+    },
+    "labels": {
+      "external": "خارجية",
+      "internal": "داخلية",
+      "na": "غير متاح"
+    },
+    "orderSettings": {
+      "description": "تحديد توقيت الحجز، وقواعد التأكيد، والتجهيز الجزئي، ومرحلة تفعيل الشحن الصادر.",
+      "saveButton": "حفظ قواعد سير عمل الطلبات",
+      "title": "قواعد سير عمل الطلبات والحجز",
+      "toggles": {
+        "allowOrderCancellation": {
+          "description": "تفعيل إجراءات إلغاء الطلبات من قبل المشغل أو عبر الويب هوك.",
+          "title": "السماح بإلغاء الطلبات"
+        },
+        "allowPartialFulfillment": {
+          "description": "يتيح تقسيم الشحنات عبر عدة مستودعات أو دفعات.",
+          "title": "السماح بالتجهيز الجزئي"
+        },
+        "autoConfirmOrders": {
+          "description": "تأكيد الطلبات الصالحة تلقائياً عند إنشائها بعد التحقق من المخزون والدفع.",
+          "title": "تأكيد الطلبات المتحقق منها تلقائياً"
+        },
+        "requirePaymentBeforeConfirmation": {
+          "description": "رفض تأكيد الطلب حتى يتم سداد الدفع.",
+          "title": "اشتراط الدفع قبل تأكيد الطلب"
+        }
+      }
+    },
+    "orders": {
+      "columns": {
+        "customer": "العميل",
+        "date": "التاريخ",
+        "orderNumber": "رقم الطلب",
+        "reservationExpiry": "انتهاء صلاحية الحجز",
+        "shipmentTrigger": "محفز الشحن",
+        "total": "الإجمالي"
+      },
+      "empty": "لا توجد طلبات مسجلة لهذه القناة بعد.",
+      "loadError": "تعذر تحميل الطلبات: {{message}}",
+      "loading": "جاري تحميل طلبات القناة...",
+      "minutes": "{{count}} دقيقة",
+      "subtitle": "الطلبات الموجهة والمنسوبة إلى قناة البيع هذه",
+      "title": "طلبات القناة ({{count}})"
+    },
+    "pagination": {
+      "pageOf": "صفحة {{page}} من {{totalPages}}"
+    },
+    "promotionMaps": {
+      "ALL": "الكل",
+      "B2B_WHOLESALE": "مبيعات الجملة (B2B)",
+      "DIRECT_SALES": "المبيعات المباشرة",
+      "MOBILE_APP": "تطبيق الجوال",
+      "ONLINE_STORE": "المتجر الإلكتروني",
+      "POS": "نقاط البيع"
+    },
+    "settings": {
+      "description": "التحكم في متطلبات العملاء، والخصومات، والمرتجعات، والطلبات المسبقة، وحدود قيمة الطلب لهذه القناة.",
+      "saveButton": "حفظ الإعدادات التجارية",
+      "title": "السياسات التجارية العامة",
+      "toggles": {
+        "allowBackorders": {
+          "description": "يتيح تأكيد الطلبات بانتظار التوريد القادم (يظل المخزون السالب المركزي ممنوعاً).",
+          "title": "السماح بالطلبات المسبقة"
+        },
+        "allowDiscount": {
+          "description": "تفعيل القواعد الترويجية وتطبيق القسائم على هذه القناة.",
+          "title": "السماح بالخصومات والقسائم"
+        },
+        "allowGuestCheckout": {
+          "description": "يتيح الطلبات المجهولة دون سجل عميل مسجل."
+        },
+        "allowReturns": {
+          "description": "يتيح إنشاء مرتجعات المبيعات المنسوبة لهذه القناة."
+        },
+        "requireCustomer": {
+          "description": "ربط إلزامي بسجل العميل الرئيسي عند إتمام الدفع (يتعارض مع الشراء كضيف).",
+          "title": "اشتراط تحديد العميل"
+        }
+      },
+      "unlimitedPlaceholder": "غير محدود"
+    },
+    "statusModal": {
+      "confirm": "تأكيد",
+      "descriptions": {
+        "activate": "التفعيل يجعل القناة مؤهلة لنشر الكتالوج المباشر وإتمام عمليات الدفع. إذا كانت سياسة الاعتماد مفعلة، فسيتم إنشاء طلب اعتماد معلق.",
+        "deactivate": "تبقى الطلبات التاريخية والفواتير والمرتجعات وسجلات التدقيق محفوظة، بينما يتم حظر المعاملات الجديدة على هذه القناة.",
+        "delete": "يمكن حذف القنوات غير المستخدمة ذات الحالة مسودة أو غير نشطة فقط التي لا ترتبط بأي طلبات أو فواتير أو دفعات أو نقاط بيع أو ربط خارجي."
+      },
+      "processing": "جاري التنفيذ...",
+      "reasonLabel": "السبب التشغيلي",
+      "reasonPlaceholder": "أدخل المبرر الموثق (3 أحرف على الأقل)...",
+      "titles": {
+        "activate": "تفعيل القناة {{code}}",
+        "deactivate": "إيقاف القناة {{code}}",
+        "delete": "حذف القناة غير المستخدمة {{code}}",
+        "suspend": "تعليق القناة {{code}}"
+      }
+    },
+    "table": {
+      "actions": "الإجراءات",
+      "activate": "تفعيل",
+      "code": "الرمز",
+      "currency": "العملة",
+      "deactivateOrSuspend": "إيقاف / تعليق",
+      "deleteUnused": "حذف القناة غير المستخدمة",
+      "edit": "تعديل",
+      "viewHub": "عرض المركز"
+    },
+    "typesModal": {
+      "addType": "إضافة النوع",
+      "adding": "جاري الإضافة...",
+      "customBadge": "مخصص",
+      "description": "أنواع النظام ثابتة غير قابلة للتعديل. سجل تصنيفات قنوات مخصصة دون تعديل بنية قاعدة البيانات.",
+      "fields": {
+        "code": "الرمز",
+        "defaultIsInternal": "تعيين كقناة داخلية للمؤسسة افتراضياً",
+        "nameAr": "الاسم (بالعربية)",
+        "nameEn": "الاسم (بالإنجليزية)",
+        "promotionMap": "ربط قناة العروض الترويجية"
+      },
+      "registerHeading": "تسجيل نوع قناة مخصص",
+      "systemBadge": "نظام",
+      "title": "أنواع قنوات البيع القابلة للتوسيع"
+    },
+    "wizard": {
+      "baseCurrencyTag": "أساسية",
+      "codeLabel": "رمز القناة (أحرف كبيرة)",
+      "createButton": "إنشاء القناة",
+      "currencyMismatchTag": "عدم تطابق العملة",
+      "defaultCurrencyLabel": "عملة التسوية الافتراضية",
+      "descriptionLabel": "الوصف التجاري",
+      "descriptionPlaceholder": "صف النطاق التشغيلي للقناة أو شريحة العملاء أو الواجهة...",
+      "draftOnlyTag": "مسودة فقط",
+      "initialStatusLabel": "حالة دورة الحياة الأولية",
+      "internalDescription": "فعّل لقنوات نقاط البيع أو الجملة أو المبيعات المباشرة؛ وعطّل للمتاجر والأسواق العامة.",
+      "internalTitle": "قناة داخلية للمؤسسة",
+      "nameArLabel": "اسم القناة (بالعربية)",
+      "nameEnLabel": "اسم القناة (بالإنجليزية)",
+      "noPriceListPermission": "ليست لديك صلاحية {{permission}}. تابع إلى المراجعة والحفظ واطلب من مدير التسعير ربط قائمة أسعار بعد الإنشاء.",
+      "openPriceListsGovernance": "فتح حوكمة قوائم الأسعار",
+      "priceListCompatibilityCount": "{{matching}} متوافقة بالعملة من أصل {{total}} نشطة",
+      "publishedVersionBadge": "منشور v{{version}}",
+      "review": {
+        "channelType": "نوع القناة:",
+        "code": "الرمز:",
+        "defaultCurrency": "العملة الافتراضية:",
+        "defaultPriceList": "قائمة الأسعار الافتراضية:",
+        "initialStatus": "الحالة الأولية:",
+        "name": "الاسم:",
+        "nameAr": "الاسم (بالعربية):",
+        "noPriceList": "لا يوجد (يمكن التهيئة لاحقاً في تبويب التسعير)",
+        "ownership": "الملكية:"
+      },
+      "saveChangesButton": "حفظ التغييرات",
+      "selectChannelTypePlaceholder": "اختر نوع القناة...",
+      "selectCurrencyPlaceholder": "اختر عملة التسوية...",
+      "selectPriceListLabel": "اختر قائمة أسعار نشطة",
+      "selectPriceListPlaceholder": "اختر قائمة أسعار نشطة أو تخطَّ...",
+      "skipPriceListOption": "تخطٍ مؤقت — التهيئة لاحقاً في تبويب التسعير",
+      "statusActiveOption": "نشطة (فوري أو بانتظار مراجعة سياسة الاعتماد)",
+      "statusDraftOption": "مسودة (تهيئة المنتجات والتسعير قبل التفعيل)",
+      "stepOf": "الخطوة {{current}} من {{total}}"
+    }
+  },
+  "fulfillment": {
+    "actions": {
+      "link": "ربط",
+      "setDefault": "تعيين كافتراضي"
+    },
+    "columns": {
+      "actions": "الإجراءات",
+      "central": "مركزي؟"
+    },
+    "errors": {
+      "assignFailed": "فشل ربط موقع التنفيذ",
+      "removeFailed": "فشل الإزالة",
+      "updateFailed": "فشل التحديث"
+    },
+    "fields": {
+      "branch": "الفرع",
+      "warehouse": "المستودع"
+    },
+    "labels": {
+      "branchOwned": "تابع لفرع",
+      "central": "مركزي",
+      "no": "لا",
+      "yesCentral": "نعم (مركزي)"
+    },
+    "linkTitle": "ربط فرع ومستودع مصرح به",
+    "networkTitle": "شبكة التنفيذ المربوطة",
+    "placeholders": {
+      "selectBranch": "اختر الفرع...",
+      "selectWarehouse": "اختر المستودع..."
+    }
+  },
+  "payments": {
+    "actions": {
+      "saveConfig": "حفظ تهيئة وسائل الدفع",
+      "saving": "جاري الحفظ..."
+    },
+    "addCatalog": {
+      "codePlaceholder": "الرمز (مثال: TAMARA_BNPL)",
+      "namePlaceholder": "اسم العرض (مثال: تمارا للدفع المقسم)",
+      "submitButton": "تسجيل الوسيلة",
+      "title": "إضافة وسيلة دفع مخصصة إلى الدليل"
+    },
+    "columns": {
+      "code": "الرمز",
+      "enabled": "مفعل",
+      "legacyEnum": "التصنيف التراثي",
+      "name": "الاسم"
+    },
+    "description": "مرتبط بدليل وسائل الدفع المعتمد (payment_methods). يمكن لوسائل الدفع المفعلة فقط معالجة الطلبات أو عمليات نقاط البيع على هذه القناة.",
+    "errors": {
+      "createFailed": "فشل إنشاء وسيلة الدفع",
+      "saveFailed": "فشل حفظ وسائل الدفع"
+    },
+    "title": "وسائل الدفع المعتمدة للقناة"
+  },
+  "integrations": {
+    "common": {
+      "never": "أبداً",
+      "cancel": "إلغاء"
+    },
+    "mappings": {
+      "title": "قائمة انتظار ربط الرموز والطلبات الخارجية",
+      "subtitle": "ربط المعرفات الخارجية للأسواق (Amazon ASIN وShopify Variant ID وSalla SKU) بسجلات النظام المركزية.",
+      "empty": "لم يتم تهيئة أي ارتباطات خارجية لهذه القناة.",
+      "filters": {
+        "allEntities": "جميع الكيانات"
+      },
+      "entityTypes": {
+        "VARIANT": "المتغير / SKU",
+        "PRODUCT": "المنتج",
+        "ORDER": "الطلب"
+      },
+      "table": {
+        "entityType": "نوع الكيان",
+        "internalId": "المعرف الداخلي",
+        "externalId": "المعرف الخارجي / SKU",
+        "externalReference": "المرجع الخارجي",
+        "lastSynced": "آخر مزامنة",
+        "actions": "الإجراءات"
+      },
+      "errors": {
+        "saveFailed": "تعذر حفظ الربط الخارجي."
+      },
+      "modal": {
+        "title": "إضافة ربط كيان خارجي",
+        "description": "اربط كياناً خارجياً في السوق الإلكتروني بسجل داخلي في النظام.",
+        "entityTypeLabel": "نوع الكيان",
+        "entityTypeOptions": {
+          "VARIANT": "متغير المنتج (SKU)",
+          "PRODUCT": "المنتج",
+          "ORDER": "طلب بيع"
+        },
+        "internalIdLabel": "المعرف الداخلي في النظام (رقم)",
+        "internalIdPlaceholder": "مثال: 104",
+        "externalIdLabel": "المعرف الخارجي في السوق",
+        "externalIdPlaceholder": "مثال: AMZN-SKU-100 أو 8492019",
+        "externalReferenceLabel": "ملاحظة مرجعية خارجية (اختياري)",
+        "externalReferencePlaceholder": "مثال: Amazon ASIN B00XXXXX",
+        "saving": "جاري الحفظ...",
+        "save": "حفظ الربط"
+      }
+    },
+    "credentialsModal": {
+      "titleConfigure": "إعداد تكامل {{provider}}",
+      "titleAdd": "إضافة تكامل سوق إلكتروني",
+      "description": "يتم تشفير بيانات الاعتماد بمعيار AES-256-GCM أثناء التخزين، وتضمن تلميحات المفاتيح المقنعة بقاء الأسرار للكتابة فقط.",
+      "sensitiveSectionTitle": "بيانات الاعتماد الحساسة (للكتابة فقط)",
+      "testing": "جاري الاختبار...",
+      "saving": "جاري الحفظ...",
+      "saveCredentials": "حفظ بيانات الاعتماد",
+      "fields": {
+        "externalStoreOptional": "المتجر الخارجي / النطاق (اختياري)",
+        "apiKey": "مفتاح API",
+        "apiSecret": "السر الخاص بـ API",
+        "accessToken": "رمز الوصول (Access Token)",
+        "webhookSecret": "سر توقيع الويب هوك"
+      },
+      "placeholders": {
+        "provider": "SHOPIFY، AMAZON، NOON...",
+        "externalAccountId": "معرف المتجر / معرف البائع",
+        "externalStore": "مثال: brand-name.myshopify.com",
+        "leaveBlank": "•••••••• (اتركه فارغاً للإبقاء على الحالي)",
+        "apiKey": "أدخل مفتاح API",
+        "apiSecret": "أدخل سر API",
+        "accessToken": "أدخل رمز الوصول",
+        "webhookSecret": "أدخل سر توقيع HMAC للويب هوك"
+      },
+      "vault": {
+        "activeSecretVault": "خزنة الأسرار النشطة:",
+        "storedMask": "•••• (محفوظ)",
+        "encryptedNote": "مشفر أثناء التخزين (إصدار المفتاح {{version}}). الحقول الفارغة تحافظ على الأسرار الحالية.",
+        "rotateKey": "تدوير المفتاح"
+      },
+      "messages": {
+        "keyRotated": "تم تدوير مفتاح التشفير السري بنجاح."
+      },
+      "errors": {
+        "saveFailed": "تعذر حفظ بيانات اعتماد التكامل.",
+        "rotateFailed": "تعذر تدوير المفتاح السري.",
+        "testFailed": "فشل اختبار الاتصال."
+      }
+    },
+    "list": {
+      "title": "تكاملات الأسواق ومحولات الويب هوك",
+      "subtitle": "اربط Shopify أو Amazon أو Noon أو Salla أو Zid أو روابط الويب هوك المخصصة مع خزنة AES-256-GCM للكتابة فقط.",
+      "addIntegration": "إضافة تكامل",
+      "empty": "لا توجد تكاملات أسواق مهيأة لقناة البيع هذه.",
+      "noCredentials": "لا يوجد",
+      "table": {
+        "provider": "المزود",
+        "accountStore": "الحساب / المتجر",
+        "credentialsVault": "خزنة الاعتماد",
+        "lastSync": "آخر مزامنة",
+        "actions": "الإجراءات"
+      },
+      "actions": {
+        "test": "اختبار",
+        "sync": "مزامنة",
+        "pushCatalog": "دفع إدراجات الكتالوج",
+        "pushInventory": "دفع أرصدة المخزون"
+      },
+      "messages": {
+        "deleted": "تم حذف التكامل بنجاح.",
+        "connectionTestResult": "اختبار الاتصال: {{message}} ({{latencyMs}} مللي ثانية)",
+        "syncTriggered": "تم تشغيل المزامنة: {{status}} ({{succeeded}} ناجح، {{failed}} فاشل)."
+      },
+      "errors": {
+        "deleteFailed": "تعذر حذف التكامل.",
+        "testFailed": "فشل اختبار الاتصال.",
+        "syncFailed": "تعذر تشغيل المزامنة."
+      }
+    },
+    "logs": {
+      "title": "سجلات مزامنة التكامل وتاريخ الويب هوك",
+      "subtitle": "سجل تدقيق لعمليات دفع الكتالوج والمخزون الصادرة واستقبال طلبات الويب هوك الواردة.",
+      "refresh": "تحديث",
+      "empty": "لم يتم تسجيل أي عمليات مزامنة بعد.",
+      "ofTotal": "من {{total}}",
+      "retry": "إعادة المحاولة",
+      "table": {
+        "time": "الوقت",
+        "jobType": "نوع المهمة",
+        "direction": "الاتجاه",
+        "items": "العناصر (ناجح / فاشل)",
+        "errorMessage": "رسالة الخطأ",
+        "action": "الإجراء"
+      },
+      "jobTypes": {
+        "CATALOG_PUSH": "دفع الكتالوج",
+        "PRICE_PUSH": "دفع الأسعار",
+        "INVENTORY_PUSH": "دفع المخزون",
+        "ORDER_IMPORT": "استيراد الطلبات",
+        "WEBHOOK_ORDER": "طلب ويب هوك",
+        "CONNECTION_TEST": "اختبار الاتصال"
+      },
+      "directions": {
+        "INBOUND": "وارد",
+        "OUTBOUND": "صادر",
+        "BIDIRECTIONAL": "ثنائي الاتجاه"
+      }
+    }
+  },
+  "inventory": {
+    "allocations": {
+      "title": "تخصيصات المستودعات المرنة (وضع التخصيص)",
+      "save": "حفظ",
+      "empty": "لا توجد تخصيصات مرنة محددة لهذه القناة.",
+      "statusActive": "نشط",
+      "statusInactive": "غير نشط",
+      "fields": {
+        "warehouse": "المستودع",
+        "productVariant": "متغير المنتج",
+        "allocatedCap": "السقف المخصص"
+      },
+      "placeholders": {
+        "selectWarehouse": "اختر المستودع...",
+        "selectVariant": "اختر المتغير..."
+      },
+      "table": {
+        "variant": "المتغير"
+      }
+    },
+    "availability": {
+      "title": "محاكي التوفر الفوري القابل للبيع",
+      "selectVariant": "اختر متغيراً للفحص...",
+      "checking": "جاري الفحص...",
+      "calculate": "حساب التوفر الفوري",
+      "onHandShort": "الفعلي",
+      "reservedShort": "المحجوز",
+      "sellableShort": "القابل للبيع",
+      "metrics": {
+        "centralOnHand": "الرصيد الفعلي المركزي",
+        "centralReserved": "المحجوز المركزي",
+        "safetyAndBuffer": "الأمان + الاحتياطي",
+        "allocatedCap": "السقف المخصص",
+        "netSellable": "صافي القابل للبيع"
+      }
+    },
+    "policy": {
+      "title": "سياسة تجميع المخزون ومخزون الأمان للقناة",
+      "subtitle": "يحسب الكميات الفورية القابلة للبيع مباشرة من أرصدة المستودعات المركزية.",
+      "negativeStockLocked": "المخزون السالب: معطل (مقفل)",
+      "saving": "جاري حفظ السياسة...",
+      "fields": {
+        "poolingMode": "وضع التجميع",
+        "maxSellableOptional": "الحد الأقصى القابل للبيع (اختياري)"
+      },
+      "placeholders": {
+        "noCap": "بدون حد"
+      }
+    },
+    "workspace": {
+      "loading": "جاري تحميل سياسة مخزون القناة وتخصيصات المستودعات...",
+      "messages": {
+        "policySaved": "تم حفظ سياسة المخزون بنجاح.",
+        "allocationPendingApproval": "تم وضع طلب التخصيص قيد الانتظار وفق سياسة الاعتماد بانتظار المراجعة الثنائية.",
+        "allocationUpdated": "تم تحديث تخصيص المستودع."
+      },
+      "errors": {
+        "policySaveFailed": "تعذر تحديث سياسة المخزون",
+        "allocationSaveFailed": "تعذر حفظ تخصيص المستودع",
+        "loadFailed": "تعذر تحميل مساحة عمل مخزون القناة."
+      }
+    }
+  },
+  "listings": {
+    "common": {
+      "unknown": "غير معروف",
+      "previous": "السابق",
+      "next": "التالي",
+      "cancel": "إلغاء"
+    },
+    "bulkBar": {
+      "selectedCount": "تم تحديد {{count}} من الإدراجات (الحد الأقصى 500 لكل دفعة)",
+      "clear": "مسح"
+    },
+    "table": {
+      "selectAllAria": "تحديد جميع الإدراجات الظاهرة",
+      "selectRowAria": "تحديد الإدراج {{identifier}}",
+      "variantLine": "المتغير: {{sku}} ({{name}})",
+      "productLevel": "إدراج على مستوى المنتج",
+      "skuPrefix": "SKU",
+      "idPrefix": "المعرف",
+      "searchPlaceholder": "تصفية الإدراجات حسب SKU أو المنتج أو اسم العرض...",
+      "allStatuses": "جميع حالات الإدراج",
+      "loading": "جاري تحميل إدراجات القناة...",
+      "empty": "لا توجد إدراجات منتجات أو متغيرات مطابقة للتصفية.",
+      "paginationSummary": "الإجمالي: {{total}} إدراج • صفحة {{page}} من {{totalPages}}",
+      "columns": {
+        "productVariant": "المنتج / المتغير",
+        "externalRefs": "المراجع الخارجية",
+        "centralStatus": "الحالة المركزية",
+        "channelStatus": "حالة القناة",
+        "actions": "الإجراءات"
+      },
+      "actions": {
+        "publish": "نشر الإدراج",
+        "unpublish": "إلغاء نشر الإدراج",
+        "suspend": "تعليق الإدراج"
+      }
+    },
+    "workspace": {
+      "title": "إدراجات كتالوج القناة",
+      "subtitle": "إدارة تخصيصات العرض الخاصة بالقناة، ورموز SKU الخارجية، وحالات النشر للمنتجات والمتغيرات النشطة المركزية.",
+      "dismiss": "إغلاق",
+      "messages": {
+        "bulkPendingApproval": "تمت جدولة الإجراء الجماعي وفق سياسة الاعتماد (رقم الطلب: {{requestId}}).",
+        "bulkProcessed": "تمت معالجة الدفعة: {{succeeded}} ناجح، {{failed}} فاشل."
+      },
+      "errors": {
+        "updateOverridesFailed": "تعذر تحديث التخصيصات",
+        "transitionFailed": "فشل تغيير الحالة",
+        "bulkFailed": "فشل الإجراء الجماعي"
+      }
+    },
+    "overridesForm": {
+      "saving": "جاري الحفظ...",
+      "save": "حفظ التخصيصات",
+      "fields": {
+        "displayName": "تخصيص اسم العرض في القناة",
+        "description": "تخصيص الوصف في القناة",
+        "externalProductId": "معرف المنتج الخارجي",
+        "externalSku": "رمز SKU الخارجي"
+      },
+      "placeholders": {
+        "displayName": "اتركه فارغاً لاستخدام اسم المنتج المركزي",
+        "description": "نص تسويقي مخصص لهذه القناة...",
+        "externalProductId": "مثال: amz-asin-123",
+        "externalSku": "مثال: EXT-SKU-001"
+      }
+    },
+    "publishModal": {
+      "title": "نشر المنتجات والمتغيرات إلى القناة",
+      "description": "اختر عناصر الكتالوج المركزي النشطة (حتى 500 في الدفعة الواحدة). يتم استبعاد المنتجات المسودة وغير النشطة تلقائياً.",
+      "searchPlaceholder": "ابحث برمز SKU أو الاسم...",
+      "allCategories": "جميع التصنيفات",
+      "allBrands": "جميع العلامات التجارية",
+      "loading": "جاري تحميل الكتالوج المركزي النشط...",
+      "empty": "لا توجد منتجات نشطة مطابقة لمعايير التصفية.",
+      "listedBadge": "مدرج",
+      "paginationSummary": "المحدد: {{selected}} / 500 • صفحة {{page}} من {{totalPages}}",
+      "prev": "السابق",
+      "publishing": "جاري النشر...",
+      "publishSelected": "نشر المحدد ({{count}})"
+    },
+    "drawer": {
+      "title": "فاحص الإدراج والتخصيصات",
+      "subtitle": "{{code}} — {{name}}",
+      "subtitleWithVariant": "{{code}} — {{name}} • المتغير {{sku}}",
+      "centralStatusLabel": "حالة المنتج المركزية:",
+      "lastPublishedLabel": "آخر نشر:",
+      "neverPublished": "أبداً",
+      "actions": {
+        "publish": "نشر",
+        "unpublish": "إلغاء النشر (الاحتفاظ بالمعرفات الخارجية)",
+        "suspend": "تعليق"
+      }
+    }
+  },
+  "pricing": {
+    "common": {
+      "notAvailable": "غير متوفر",
+      "dismiss": "إغلاق",
+      "cancel": "إلغاء"
+    },
+    "toasts": {
+      "assignedTitle": "تم ربط قائمة الأسعار",
+      "assignedDescription": "تم ربط {{name}} ({{code}}) بهذه القناة الآن.",
+      "assignFailedTitle": "فشل الربط",
+      "updatedTitle": "تم تحديث تسعير القناة",
+      "updatedDescription": "تم حفظ إعدادات ربط قائمة الأسعار.",
+      "updateFailedTitle": "فشل التحديث",
+      "removedTitle": "تم إيقاف الربط",
+      "removedDescription": "تم إيقاف تفعيل ربط قائمة الأسعار لهذه القناة.",
+      "removeFailedTitle": "فشل الإزالة"
+    },
+    "errors": {
+      "assignFailed": "تعذر ربط قائمة الأسعار",
+      "updateFailed": "تعذر تحديث الربط",
+      "removeFailed": "تعذر إزالة الربط"
+    },
+    "summary": {
+      "settlementCurrency": "عملة تسوية القناة",
+      "settlementCurrencyHint": "يمكن ربط القوائم النشطة المطابقة لهذه العملة فقط.",
+      "effectiveLists": "قوائم القناة الفعالة",
+      "ofTotal": "/ {{total}} إجمالي",
+      "eligibleCount": "{{count}} قائمة أسعار نشطة للشركة مؤهلة للربط.",
+      "activeDefault": "القائمة الافتراضية النشطة للقناة",
+      "noDefault": "لا توجد قائمة افتراضية نشطة",
+      "masterStatusWarning": "تحذير: قائمة الأسعار الرئيسية في حالة {{status}}.",
+      "defaultFallbackHint": "القائمة الاحتياطية عندما لا تطابق أي قائمة أعلى أولوية."
+    },
+    "attach": {
+      "title": "ربط قائمة أسعار بالقناة",
+      "subtitle": "تتوفر للاختيار قوائم الأسعار الرئيسية النشطة وغير المؤرشفة فقط.",
+      "manageMasterLists": "إدارة قوائم الأسعار الرئيسية",
+      "noAvailableLists": "لا توجد قوائم أسعار رئيسية نشطة بعد. فعّل أو أنشئ قائمة أسعار نشطة في حوكمة قوائم الأسعار أولاً.",
+      "currencyMismatchTag": "عدم تطابق العملة",
+      "draftOnlyTag": "مسودة فقط",
+      "draftOnlyNotice": "لا تحتوي على نسخة منشورة بعد (مسودة فقط). يمكنك ربطها الآن، ولكن يجب نشر نسخة قبل احتساب الأسعار في الطلبات الفعلية.",
+      "assigning": "جاري الربط...",
+      "fields": {
+        "activePriceList": "قائمة الأسعار النشطة",
+        "priorityHint": "الأولوية (الأقل = الأعلى)",
+        "setDefault": "تعيين كقائمة افتراضية للقناة",
+        "effectiveFromOptional": "ساري من (اختياري)",
+        "effectiveToOptional": "ساري حتى (اختياري)"
+      },
+      "placeholders": {
+        "selectPriceList": "اختر قائمة أسعار مركزية نشطة..."
+      }
+    },
+    "table": {
+      "title": "قوائم الأسعار المرتبطة بالقناة",
+      "subtitle": "إذا تم تعطيل قائمة أسعار رئيسية أو أرشفتها، فسيتم تمييزها أدناه وتجاوزها تلقائياً بواسطة محرك التسعير.",
+      "loading": "جاري تحميل ارتباطات قوائم الأسعار...",
+      "empty": "لم يتم ربط أي قوائم أسعار بالقناة بعد. اربط قائمة أسعار نشطة أعلاه لتهيئة تسعير القناة.",
+      "masterStatusBadge": "الرئيسية: {{status}}",
+      "draftOnlyBadge": "مسودة فقط",
+      "now": "الآن",
+      "open": "مفتوح",
+      "statusActive": "نشط",
+      "statusInactive": "غير نشط",
+      "columns": {
+        "priceList": "قائمة الأسعار",
+        "currency": "العملة",
+        "validityWindow": "فترة الصلاحية",
+        "assignment": "الربط",
+        "actions": "الإجراءات"
+      },
+      "actions": {
+        "editPriority": "تعديل الأولوية",
+        "makeDefault": "تعيين كافتراضية",
+        "pause": "إيقاف مؤقت",
+        "resume": "استئناف"
+      },
+      "tooltips": {
+        "enableMasterFirst": "فعّل قائمة الأسعار الرئيسية أولاً",
+        "pauseAssignment": "إيقاف الربط مؤقتاً",
+        "resumeAssignment": "استئناف الربط",
+        "deactivateUnset": "إيقاف التفعيل وإلغاء الافتراضي"
+      }
+    },
+    "removeDialog": {
+      "title": "إزالة ربط قائمة أسعار القناة",
+      "confirmPrefix": "إيقاف تفعيل",
+      "confirmSuffix": "من قناة البيع هذه؟",
+      "defaultWarning": "هذه القائمة هي الافتراضية الحالية للقناة — تأكد من تعيين قائمة افتراضية أخرى عند الحاجة.",
+      "removing": "جاري الإزالة...",
+      "confirm": "إيقاف تفعيل الربط"
+    }
   }
 }
-

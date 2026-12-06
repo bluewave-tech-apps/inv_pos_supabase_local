@@ -7,6 +7,8 @@
 import React, { useEffect, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { formatLocaleDateTime } from '@/lib/i18n/format'
 import {
   Archive,
   ArrowLeft,
@@ -68,6 +70,7 @@ function PriceListDetailsRouteComponent() {
 }
 
 function PriceListDetailsContent() {
+  const { t, i18n } = useTranslation('pricing')
   const { priceListId } = Route.useParams()
   const queryClient = useQueryClient()
   const { toast } = useToast()
@@ -173,20 +176,29 @@ function PriceListDetailsContent() {
       if (lifecycleAction === 'enable') {
         await activatePriceListServerFn({ data: { id: priceList.id } })
         toast({
-          title: 'Price list enabled',
-          description: `${priceList.name} (${priceList.code}) is now ACTIVE.`,
+          title: t('routes.details.enabledToastTitle'),
+          description: t('routes.details.enabledToastDesc', {
+            name: priceList.name,
+            code: priceList.code,
+          }),
         })
       } else if (lifecycleAction === 'disable') {
         await deactivatePriceListServerFn({ data: { id: priceList.id } })
         toast({
-          title: 'Price list disabled',
-          description: `${priceList.name} (${priceList.code}) is now INACTIVE.`,
+          title: t('routes.details.disabledToastTitle'),
+          description: t('routes.details.disabledToastDesc', {
+            name: priceList.name,
+            code: priceList.code,
+          }),
         })
       } else {
         await archivePriceListServerFn({ data: { id: priceList.id } })
         toast({
-          title: 'Price list archived',
-          description: `${priceList.name} (${priceList.code}) has been archived.`,
+          title: t('routes.details.archivedToastTitle'),
+          description: t('routes.details.archivedToastDesc', {
+            name: priceList.name,
+            code: priceList.code,
+          }),
         })
       }
       queryClient.invalidateQueries({ queryKey: ['pricing'] })
@@ -194,10 +206,10 @@ function PriceListDetailsContent() {
       setLifecycleAction(null)
       await loadData()
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Operation failed'
+      const msg = err instanceof Error ? err.message : t('routes.details.operationFailed')
       setLifecycleError(msg)
       toast({
-        title: 'Status update failed',
+        title: t('routes.details.updateFailedTitle'),
         description: msg,
         variant: 'destructive',
       })
@@ -209,7 +221,7 @@ function PriceListDetailsContent() {
   if (isLoading || !priceList) {
     return (
       <div className="p-8 text-center text-muted-foreground">
-        Loading price list details...
+        {t('routes.details.loading')}
       </div>
     )
   }
@@ -220,7 +232,7 @@ function PriceListDetailsContent() {
       <div className="flex items-center gap-3">
         <Link to="/products/price-lists">
           <Button variant="ghost" size="sm" className="gap-1.5 text-xs">
-            <ArrowLeft className="h-4 w-4" /> Back to Price Lists
+            <ArrowLeft className="h-4 w-4 rtl:rotate-180" /> {t('routes.details.backToLists')}
           </Button>
         </Link>
       </div>
@@ -239,20 +251,22 @@ function PriceListDetailsContent() {
                   {priceList.code}
                 </Badge>
                 <Badge variant="secondary" className="text-xs">
-                  {priceList.type}
+                  {t(`types.${priceList.type}`, { defaultValue: priceList.type })}
                 </Badge>
                 {priceList.status === 'ACTIVE' ? (
-                  <Badge className="bg-emerald-600 text-white text-xs">Active</Badge>
+                  <Badge className="bg-emerald-600 text-white text-xs">
+                    {t('routes.details.statusActive')}
+                  </Badge>
                 ) : priceList.status === 'ARCHIVED' ? (
                   <Badge variant="secondary" className="text-xs">
-                    Archived
+                    {t('routes.details.statusArchived')}
                   </Badge>
                 ) : (
                   <Badge
                     variant="outline"
                     className="text-xs border-amber-400/70 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300"
                   >
-                    Disabled (Inactive)
+                    {t('routes.details.statusDisabled')}
                   </Badge>
                 )}
                 {priceList.currencyCode && (
@@ -279,7 +293,7 @@ function PriceListDetailsContent() {
                     }}
                   >
                     <PowerOff className="h-4 w-4" />
-                    Disable
+                    {t('routes.details.disableBtn')}
                   </Button>
                 </PermissionGate>
               ) : (
@@ -294,7 +308,7 @@ function PriceListDetailsContent() {
                     }}
                   >
                     <Power className="h-4 w-4" />
-                    Enable
+                    {t('routes.details.enableBtn')}
                   </Button>
                 </PermissionGate>
               )}
@@ -311,7 +325,7 @@ function PriceListDetailsContent() {
                     }}
                   >
                     <Archive className="h-4 w-4" />
-                    Archive
+                    {t('routes.details.archiveBtn')}
                   </Button>
                 </PermissionGate>
               )}
@@ -323,7 +337,7 @@ function PriceListDetailsContent() {
                 >
                   <Button className="gap-1.5">
                     <FileSpreadsheet className="h-4 w-4" />
-                    Manage Items &amp; Tiers
+                    {t('routes.details.manageItemsBtn')}
                   </Button>
                 </Link>
               </PermissionGate>
@@ -340,7 +354,7 @@ function PriceListDetailsContent() {
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              <Layers className="h-4 w-4" /> Versions ({versions.length})
+              <Layers className="h-4 w-4" /> {t('routes.details.tabVersions', { count: versions.length })}
             </button>
             <button
               onClick={() => setActiveTab('HISTORY')}
@@ -350,7 +364,7 @@ function PriceListDetailsContent() {
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              <History className="h-4 w-4" /> Audit History ({history.length})
+              <History className="h-4 w-4" /> {t('routes.details.tabHistory', { count: history.length })}
             </button>
           </div>
         </CardContent>
@@ -377,13 +391,13 @@ function PriceListDetailsContent() {
           <CardHeader>
             <CardTitle className="text-base font-bold flex items-center gap-2">
               <History className="h-4 w-4 text-primary" />
-              Complete Version History & Audit Trail
+              {t('routes.details.historyTitle')}
             </CardTitle>
           </CardHeader>
           <CardContent>
             {history.length === 0 ? (
               <p className="text-xs text-muted-foreground py-6 text-center">
-                No audit logs recorded for this price list yet.
+                {t('routes.details.historyEmpty')}
               </p>
             ) : (
               <div className="space-y-3">
@@ -395,18 +409,18 @@ function PriceListDetailsContent() {
                     <div>
                       <div className="flex items-center gap-2 font-semibold">
                         <Badge variant="outline" className="text-[10px]">
-                          {h.action}
+                          {t(`auditActions.${h.action}`, { defaultValue: h.action })}
                         </Badge>
-                        {h.notes || 'Action recorded'}
+                        {h.notes || t('common.actionRecorded')}
                       </div>
                       {h.actorEmployeeName && (
                         <p className="text-muted-foreground text-[11px] mt-0.5">
-                          By: {h.actorEmployeeName}
+                          {t('common.byPrefix', { name: h.actorEmployeeName })}
                         </p>
                       )}
                     </div>
                     <div className="text-muted-foreground font-mono text-[11px] shrink-0">
-                      {new Date(h.createdAt).toLocaleString()}
+                      {formatLocaleDateTime(h.createdAt, i18n.language)}
                     </div>
                   </div>
                 ))}

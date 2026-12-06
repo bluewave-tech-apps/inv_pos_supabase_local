@@ -160,7 +160,7 @@ function UnitsOfMeasurePage() {
       setIsDialogOpen(false)
       loadData(selectedCategoryId)
     } catch (err: any) {
-      setFormError(err?.message || 'Failed to create unit of measure')
+      setFormError(err?.message || t('lookups.pages.units.errCreate'))
     } finally {
       setIsSubmitting(false)
     }
@@ -412,7 +412,7 @@ function UnitsOfMeasurePage() {
               </label>
               <Input
                 type="text"
-                placeholder="e.g. KG / LTR / PCS"
+                placeholder={t('lookups.pages.units.placeholderCode')}
                 value={formData.code}
                 onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
                 required
@@ -426,7 +426,7 @@ function UnitsOfMeasurePage() {
               </label>
               <Input
                 type="text"
-                placeholder="e.g. kg / L / pcs"
+                placeholder={t('lookups.pages.units.placeholderSymbol')}
                 value={formData.symbol}
                 onChange={(e) => setFormData({ ...formData, symbol: e.target.value })}
                 className="font-mono text-xs"
@@ -440,7 +440,7 @@ function UnitsOfMeasurePage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. Kilogram / Liter / Box of 24"
+              placeholder={t('lookups.pages.units.placeholderName')}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required
@@ -482,7 +482,7 @@ function UnitsOfMeasurePage() {
               <Input
                 type="text"
                 disabled={formData.isBaseUnit}
-                placeholder="e.g. 0.001 (for Gram -> KG)"
+                placeholder={t('lookups.pages.units.placeholderFactor')}
                 value={formData.isBaseUnit ? '1.0' : formData.factorToBase}
                 onChange={(e) => setFormData({ ...formData, factorToBase: e.target.value })}
                 required

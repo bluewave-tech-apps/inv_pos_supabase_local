@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Delete, KeyRound, Lock, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -53,6 +54,7 @@ export function PinSwitchModal({
   description,
   onVerified,
 }: PinSwitchModalProps) {
+  const { t } = useTranslation('pos')
   const [employeeId, setEmployeeId] = useState(
     defaultEmployeeId || operators[0]?.employeeId || ''
   )
@@ -78,11 +80,11 @@ export function PinSwitchModal({
   const handleVerify = async (e?: React.FormEvent) => {
     e?.preventDefault()
     if (!effectiveEmployeeId) {
-      setErrorMessage('Select or enter an operator employee ID.')
+      setErrorMessage(t('adminCore.pinSwitch.employeeRequired'))
       return
     }
     if (!/^\d{4,12}$/.test(pin)) {
-      setErrorMessage('Enter a numeric 4 to 12 digit PIN.')
+      setErrorMessage(t('adminCore.pinSwitch.pinFormatError'))
       return
     }
 
@@ -102,7 +104,7 @@ export function PinSwitchModal({
       onOpenChange(false)
     } catch (err) {
       setPin('')
-      setErrorMessage(err instanceof Error ? err.message : 'PIN verification failed.')
+      setErrorMessage(err instanceof Error ? err.message : t('adminCore.pinSwitch.verifyFailed'))
     } finally {
       setIsSubmitting(false)
     }
@@ -121,18 +123,22 @@ export function PinSwitchModal({
               <KeyRound className="h-5 w-5 text-amber-400" />
             )}
             {title ??
-              (isSupervisor ? 'Supervisor PIN Override' : 'Operator PIN Verification')}
+              (isSupervisor
+                ? t('adminCore.pinSwitch.supervisorTitle')
+                : t('adminCore.pinSwitch.operatorTitle'))}
           </DialogTitle>
           <DialogDescription>
             {description ??
-              `Verify operator PIN for ${terminalLabel ? `terminal ${terminalLabel}` : 'this terminal'}. Five invalid attempts trigger automatic 15-minute PIN lockout.`}
+              (terminalLabel
+                ? t('adminCore.pinSwitch.descriptionForTerminal', { terminal: terminalLabel })
+                : t('adminCore.pinSwitch.descriptionDefault'))}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={(e) => void handleVerify(e)} className="space-y-4">
           {operators.length > 0 ? (
             <div className="space-y-1.5">
-              <Label htmlFor="pin-operator-select">Operator</Label>
+              <Label htmlFor="pin-operator-select">{t('adminCore.pinSwitch.operatorLabel')}</Label>
               <select
                 id="pin-operator-select"
                 value={effectiveEmployeeId}
@@ -148,12 +154,12 @@ export function PinSwitchModal({
             </div>
           ) : (
             <div className="space-y-1.5">
-              <Label htmlFor="pin-employee-id">Employee ID</Label>
+              <Label htmlFor="pin-employee-id">{t('adminCore.pinSwitch.employeeIdLabel')}</Label>
               <Input
                 id="pin-employee-id"
                 value={effectiveEmployeeId}
                 onChange={(e) => setEmployeeId(e.target.value)}
-                placeholder="Enter Employee ID"
+                placeholder={t('adminCore.pinSwitch.employeeIdPlaceholder')}
                 required
               />
             </div>
@@ -162,7 +168,7 @@ export function PinSwitchModal({
           <div className="space-y-1.5">
             <Label htmlFor="pin-code-input" className="flex items-center gap-1.5">
               <Lock className="h-3.5 w-3.5 text-muted-foreground" />
-              PIN Code (4–12 digits)
+              {t('adminCore.pinSwitch.pinCodeLabel')}
             </Label>
             <Input
               id="pin-code-input"
@@ -190,7 +196,13 @@ export function PinSwitchModal({
                 onClick={() => handleKeyPress(key)}
                 disabled={isSubmitting}
               >
-                {key === 'BACK' ? <Delete className="h-4 w-4" /> : key}
+                {key === 'BACK' ? (
+                  <Delete className="h-4 w-4" />
+                ) : key === 'CLEAR' ? (
+                  t('adminCore.pinSwitch.clearKey')
+                ) : (
+                  key
+                )}
               </Button>
             ))}
           </div>
@@ -208,10 +220,10 @@ export function PinSwitchModal({
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
             >
-              Cancel
+              {t('adminCore.pinSwitch.cancel')}
             </Button>
             <Button type="submit" disabled={isSubmitting || pin.length < 4}>
-              {isSubmitting ? 'Verifying...' : 'Verify PIN'}
+              {isSubmitting ? t('adminCore.pinSwitch.verifying') : t('adminCore.pinSwitch.verifyPin')}
             </Button>
           </DialogFooter>
         </form>

@@ -7,6 +7,8 @@
 import React, { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { formatLocaleDate } from '@/lib/i18n/format';
 import {
   ArrowLeft,
   Warehouse as WarehouseIcon,
@@ -60,6 +62,7 @@ export const Route = createFileRoute('/purchasing/orders/$orderId/')({
 });
 
 function PurchaseOrderDetailPage() {
+  const { t, i18n } = useTranslation('purchasing');
   const { orderId } = Route.useParams();
   const queryClient = useQueryClient();
 
@@ -92,7 +95,7 @@ function PurchaseOrderDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
     },
     onError: (err: unknown) =>
-      setActionError(formatPurchasingError(err, 'Failed to submit Purchase Order.')),
+      setActionError(formatPurchasingError(err, t('orders.errSubmitFailed'))),
   });
 
   const reassignWarehouseMutation = useMutation({
@@ -111,7 +114,7 @@ function PurchaseOrderDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['purchase-receipts'] });
     },
     onError: (err: unknown) =>
-      setActionError(formatPurchasingError(err, 'Failed to reassign warehouse.')),
+      setActionError(formatPurchasingError(err, t('orders.errReassignFailed'))),
   });
 
   const approveMutation = useMutation({
@@ -127,7 +130,7 @@ function PurchaseOrderDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
     },
     onError: (err: unknown) =>
-      setActionError(formatPurchasingError(err, 'Failed to approve Purchase Order.')),
+      setActionError(formatPurchasingError(err, t('orders.errApproveFailed'))),
   });
 
   const rejectMutation = useMutation({
@@ -143,7 +146,7 @@ function PurchaseOrderDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
     },
     onError: (err: unknown) =>
-      setActionError(formatPurchasingError(err, 'Failed to reject Purchase Order.')),
+      setActionError(formatPurchasingError(err, t('orders.errRejectFailed'))),
   });
 
   const returnMutation = useMutation({
@@ -159,13 +162,13 @@ function PurchaseOrderDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
     },
     onError: (err: unknown) =>
-      setActionError(formatPurchasingError(err, 'Failed to return Purchase Order for correction.')),
+      setActionError(formatPurchasingError(err, t('orders.errReturnFailed'))),
   });
 
   if (isLoading || !po) {
     return (
       <div className="p-8 text-center text-muted-foreground">
-        Loading purchase order details...
+        {t('orders.loadingDetails')}
       </div>
     );
   }
@@ -173,21 +176,21 @@ function PurchaseOrderDetailPage() {
   const getStatusBadge = (status: PurchaseOrderStatus) => {
     switch (status) {
       case 'DRAFT':
-        return <Badge variant="outline" className="bg-muted text-muted-foreground">Draft</Badge>;
+        return <Badge variant="outline" className="bg-muted text-muted-foreground">{t('status.DRAFT')}</Badge>;
       case 'PENDING_APPROVAL':
-        return <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-200">Pending Approval</Badge>;
+        return <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-200">{t('status.PENDING_APPROVAL')}</Badge>;
       case 'APPROVED':
-        return <Badge variant="outline" className="bg-blue-500/10 text-blue-600 border-blue-200">Approved</Badge>;
+        return <Badge variant="outline" className="bg-blue-500/10 text-blue-600 border-blue-200">{t('status.APPROVED')}</Badge>;
       case 'PARTIALLY_RECEIVED':
-        return <Badge variant="outline" className="bg-purple-500/10 text-purple-600 border-purple-200">Partially Received</Badge>;
+        return <Badge variant="outline" className="bg-purple-500/10 text-purple-600 border-purple-200">{t('status.PARTIALLY_RECEIVED')}</Badge>;
       case 'FULLY_RECEIVED':
-        return <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-200">Fully Received</Badge>;
+        return <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-200">{t('status.FULLY_RECEIVED')}</Badge>;
       case 'REJECTED':
-        return <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/20">Rejected</Badge>;
+        return <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/20">{t('status.REJECTED')}</Badge>;
       case 'CLOSED':
-        return <Badge variant="outline" className="bg-gray-500/10 text-gray-600 border-gray-200">Closed</Badge>;
+        return <Badge variant="outline" className="bg-gray-500/10 text-gray-600 border-gray-200">{t('status.CLOSED')}</Badge>;
       default:
-        return <Badge variant="outline">{status}</Badge>;
+        return <Badge variant="outline">{t(`status.${status}`, { defaultValue: status })}</Badge>;
     }
   };
 
@@ -198,7 +201,7 @@ function PurchaseOrderDetailPage() {
         <div className="flex items-center gap-3">
           <Link to="/purchasing/orders">
             <Button variant="ghost" size="icon" className="h-8 w-8">
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
             </Button>
           </Link>
           <div>
@@ -213,13 +216,16 @@ function PurchaseOrderDetailPage() {
                   className="h-6 text-xs gap-1 py-0 px-2 text-primary"
                   onClick={() => setIsRevisionHistoryOpen(true)}
                 >
-                  Revision {po.revisionNumber} (View History)
+                  {t('orders.revisionHistoryBtn', { rev: po.revisionNumber })}
                 </Button>
               ) : null}
               {getStatusBadge(po.status)}
             </div>
             <p className="text-sm text-muted-foreground">
-              Created on {po.orderDate} by {po.createdByName || 'System'}
+              {t('orders.createdOnBy', {
+                date: formatLocaleDate(po.orderDate, i18n.language),
+                author: po.createdByName || t('common.system'),
+              })}
             </p>
           </div>
         </div>
@@ -235,7 +241,7 @@ function PurchaseOrderDetailPage() {
                   className="flex items-center gap-1.5"
                 >
                   <FileEdit className="w-4 h-4" />
-                  Edit Draft
+                  {t('orders.editDraft')}
                 </Button>
               </Link>
               <Button
@@ -245,7 +251,7 @@ function PurchaseOrderDetailPage() {
                 className="flex items-center gap-1.5"
               >
                 <Send className="w-4 h-4" />
-                {submitMutation.isPending ? 'Submitting...' : 'Submit for Approval'}
+                {submitMutation.isPending ? t('orders.submitting') : t('orders.submitForApproval')}
               </Button>
             </>
           )}
@@ -259,7 +265,7 @@ function PurchaseOrderDetailPage() {
                 className="flex items-center gap-1.5 text-amber-600 border-amber-300"
               >
                 <RotateCcw className="w-4 h-4" />
-                Return for Correction
+                {t('orders.returnForCorrection')}
               </Button>
               <Button
                 variant="outline"
@@ -268,7 +274,7 @@ function PurchaseOrderDetailPage() {
                 className="flex items-center gap-1.5 text-destructive border-destructive/30"
               >
                 <XCircle className="w-4 h-4" />
-                Reject Order
+                {t('orders.rejectOrder')}
               </Button>
               <Button
                 size="sm"
@@ -276,7 +282,7 @@ function PurchaseOrderDetailPage() {
                 className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                Approve Order
+                {t('orders.approveOrder')}
               </Button>
             </>
           )}
@@ -286,17 +292,17 @@ function PurchaseOrderDetailPage() {
               <Button
                 size="sm"
                 disabled
-                title="Switch from Virtual Transit Warehouse to a physical warehouse before receiving"
+                title={t('orders.virtualTransitReceiveDisabled')}
                 className="flex items-center gap-1.5"
               >
                 <Truck className="w-4 h-4" />
-                Receive Goods at Dock
+                {t('orders.receiveGoodsAtDock')}
               </Button>
             ) : (
               <Link to="/purchasing/receipts/create" search={{ orderId: po.id }}>
                 <Button size="sm" className="flex items-center gap-1.5 bg-primary text-primary-foreground">
                   <Truck className="w-4 h-4" />
-                  Receive Goods at Dock
+                  {t('orders.receiveGoodsAtDock')}
                 </Button>
               </Link>
             ))}
@@ -323,7 +329,7 @@ function PurchaseOrderDetailPage() {
             branchId={po.branchId}
             branchName={po.branchName}
             currentWarehouseName={po.warehouseName}
-            entityLabel="Purchase Order"
+            entityLabel="ORDER"
             onReassignWarehouse={async (newWhId) => {
               await reassignWarehouseMutation.mutateAsync(newWhId);
             }}
@@ -336,7 +342,7 @@ function PurchaseOrderDetailPage() {
         <Card className="bg-card">
           <CardContent className="pt-4 space-y-1">
             <span className="text-xs text-muted-foreground flex items-center gap-1">
-              <Users className="w-3.5 h-3.5" /> Supplier
+              <Users className="w-3.5 h-3.5" /> {t('orders.cardSupplier')}
             </span>
             <Link
               to="/suppliers/$supplierId"
@@ -344,7 +350,7 @@ function PurchaseOrderDetailPage() {
               className="font-semibold text-foreground hover:text-primary transition-colors inline-flex items-center gap-1.5 group"
             >
               <span>{po.supplierName}</span>
-              <ExternalLink className="w-3 h-3 text-muted-foreground group-hover:text-primary transition-colors" />
+              <ExternalLink className="w-3 h-3 text-muted-foreground group-hover:text-primary transition-colors rtl:scale-x-[-1]" />
             </Link>
             <div className="text-xs font-mono text-muted-foreground">{po.supplierCode}</div>
           </CardContent>
@@ -353,7 +359,7 @@ function PurchaseOrderDetailPage() {
         <Card className="bg-card">
           <CardContent className="pt-4 space-y-1">
             <span className="text-xs text-muted-foreground flex items-center gap-1">
-              <WarehouseIcon className="w-3.5 h-3.5" /> Warehouse & Branch
+              <WarehouseIcon className="w-3.5 h-3.5" /> {t('orders.cardWarehouseBranch')}
             </span>
             <div className="font-semibold text-foreground">{po.warehouseName}</div>
             <div className="text-xs text-muted-foreground">{po.branchName}</div>
@@ -363,23 +369,25 @@ function PurchaseOrderDetailPage() {
         <Card className="bg-card">
           <CardContent className="pt-4 space-y-1">
             <span className="text-xs text-muted-foreground flex items-center gap-1">
-              <Calendar className="w-3.5 h-3.5" /> Delivery Date
+              <Calendar className="w-3.5 h-3.5" /> {t('orders.cardDeliveryDate')}
             </span>
             <div className="font-semibold text-foreground font-mono">
-              {po.expectedDeliveryDate || 'Not specified'}
+              {po.expectedDeliveryDate ? formatLocaleDate(po.expectedDeliveryDate, i18n.language) : t('orders.notSpecified')}
             </div>
-            <div className="text-xs text-muted-foreground">Order Date: {po.orderDate}</div>
+            <div className="text-xs text-muted-foreground">
+              {t('orders.orderDateMeta', { date: formatLocaleDate(po.orderDate, i18n.language) })}
+            </div>
           </CardContent>
         </Card>
 
         <Card className="bg-card">
           <CardContent className="pt-4 space-y-1">
             <span className="text-xs text-muted-foreground flex items-center gap-1">
-              <CreditCard className="w-3.5 h-3.5" /> Payment & Terms
+              <CreditCard className="w-3.5 h-3.5" /> {t('orders.cardPaymentTerms')}
             </span>
-            <div className="font-semibold text-foreground">{po.paymentTerms || 'Standard'}</div>
+            <div className="font-semibold text-foreground">{po.paymentTerms || t('orders.standardTerms')}</div>
             <div className="text-xs text-muted-foreground">
-              {po.referenceNumber ? `Ref: ${po.referenceNumber}` : 'No ref #'}
+              {po.referenceNumber ? t('orders.refMeta', { ref: po.referenceNumber }) : t('orders.noRef')}
             </div>
           </CardContent>
         </Card>
@@ -388,21 +396,21 @@ function PurchaseOrderDetailPage() {
       {/* Order Lines Table */}
       <Card className="overflow-hidden">
         <CardHeader className="pb-3 border-b">
-          <CardTitle className="text-base font-semibold">Ordered Line Items & Fulfillment</CardTitle>
+          <CardTitle className="text-base font-semibold">{t('orders.orderedLinesTitle')}</CardTitle>
         </CardHeader>
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/50">
                 <TableHead className="w-12 text-center">#</TableHead>
-                <TableHead>Product / Description</TableHead>
-                <TableHead>UOM</TableHead>
-                <TableHead className="text-right">Ordered</TableHead>
-                <TableHead className="text-right">Ordered (Base)</TableHead>
-                <TableHead className="text-right">Received (Base)</TableHead>
-                <TableHead className="text-right">Remaining (Base)</TableHead>
-                <TableHead className="text-right">Unit Price</TableHead>
-                <TableHead className="text-right">Total</TableHead>
+                <TableHead>{t('orders.colProductDesc')}</TableHead>
+                <TableHead>{t('orders.colUom')}</TableHead>
+                <TableHead className="text-end">{t('orders.colOrdered')}</TableHead>
+                <TableHead className="text-end">{t('orders.colOrderedBase')}</TableHead>
+                <TableHead className="text-end">{t('orders.colReceivedBase')}</TableHead>
+                <TableHead className="text-end">{t('orders.colRemainingBase')}</TableHead>
+                <TableHead className="text-end">{t('orders.colUnitPrice')}</TableHead>
+                <TableHead className="text-end">{t('orders.colTotal')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -419,26 +427,26 @@ function PurchaseOrderDetailPage() {
                     <div className="text-sm">{line.purchaseUomName}</div>
                     {Number(line.conversionFactor) !== 1 && (
                       <div className="text-xs text-muted-foreground font-mono">
-                        (x{line.conversionFactor} Base)
+                        {t('orders.factorBaseTag', { factor: line.conversionFactor })}
                       </div>
                     )}
                   </TableCell>
-                  <TableCell className="text-right font-mono font-medium">
+                  <TableCell className="text-end font-mono font-medium">
                     {Number(line.orderedQuantity).toFixed(2)}
                   </TableCell>
-                  <TableCell className="text-right font-mono text-muted-foreground text-xs">
+                  <TableCell className="text-end font-mono text-muted-foreground text-xs">
                     {Number(line.orderedBaseQuantity).toFixed(2)}
                   </TableCell>
-                  <TableCell className="text-right font-mono font-semibold text-emerald-600">
+                  <TableCell className="text-end font-mono font-semibold text-emerald-600">
                     {Number(line.receivedBaseQuantity).toFixed(2)}
                   </TableCell>
-                  <TableCell className="text-right font-mono font-bold text-primary">
+                  <TableCell className="text-end font-mono font-bold text-primary">
                     {Number(line.remainingBaseQuantity).toFixed(2)}
                   </TableCell>
-                  <TableCell className="text-right font-mono">
+                  <TableCell className="text-end font-mono">
                     {Number(line.unitPrice).toFixed(2)}
                   </TableCell>
-                  <TableCell className="text-right font-mono font-semibold text-foreground">
+                  <TableCell className="text-end font-mono font-semibold text-foreground">
                     {Number(line.lineTotal).toFixed(2)}
                   </TableCell>
                 </TableRow>

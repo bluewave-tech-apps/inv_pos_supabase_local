@@ -209,7 +209,7 @@ export function SalesChannelFormWizard({
               : t('wizard.editTitle', { defaultValue: 'Edit Sales Channel' })}
           </CardTitle>
           <span className="text-xs text-muted-foreground">
-            Step {currentStep + 1} of {steps.length}
+            {t('core.wizard.stepOf', { current: currentStep + 1, total: steps.length })}
           </span>
         </div>
 
@@ -223,7 +223,7 @@ export function SalesChannelFormWizard({
                 type="button"
                 disabled={idx > currentStep}
                 onClick={() => idx <= currentStep && setWizardStep(idx)}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-left transition-colors ${
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-start transition-colors ${
                   isCurrent
                     ? 'border-amber-500 bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 font-medium'
                     : isCompleted
@@ -267,7 +267,7 @@ export function SalesChannelFormWizard({
             >
               {mode === 'create' && (
                 <div className="space-y-1.5">
-                  <Label htmlFor="channel-code">Channel Code (Uppercase)</Label>
+                  <Label htmlFor="channel-code">{t('core.wizard.codeLabel')}</Label>
                   <Input
                     id="channel-code"
                     placeholder="ECOM_EG_MAIN"
@@ -286,7 +286,7 @@ export function SalesChannelFormWizard({
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="channel-name">Channel Name (EN)</Label>
+                  <Label htmlFor="channel-name">{t('core.wizard.nameEnLabel')}</Label>
                   <Input
                     id="channel-name"
                     placeholder="Official Online Store"
@@ -300,7 +300,7 @@ export function SalesChannelFormWizard({
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="channel-name-ar">Channel Name (AR)</Label>
+                  <Label htmlFor="channel-name-ar">{t('core.wizard.nameArLabel')}</Label>
                   <Input
                     id="channel-name-ar"
                     dir="rtl"
@@ -311,11 +311,11 @@ export function SalesChannelFormWizard({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="channel-desc">Commercial Description</Label>
+                <Label htmlFor="channel-desc">{t('core.wizard.descriptionLabel')}</Label>
                 <Textarea
                   id="channel-desc"
                   rows={3}
-                  placeholder="Describe channel operational scope, customer segment, or storefront..."
+                  placeholder={t('core.wizard.descriptionPlaceholder')}
                   {...form.register('description')}
                 />
               </div>
@@ -330,18 +330,19 @@ export function SalesChannelFormWizard({
             >
               {mode === 'create' && (
                 <div className="space-y-1.5">
-                  <Label htmlFor="channel-type">Channel Type</Label>
+                  <Label htmlFor="channel-type">{t('fields.channelType')}</Label>
                   <Select
                     value={String(values.channelTypeCode ?? '')}
                     onValueChange={handleChannelTypeSelect}
                   >
                     <SelectTrigger id="channel-type">
-                      <SelectValue placeholder="Select channel type..." />
+                      <SelectValue placeholder={t('core.wizard.selectChannelTypePlaceholder')} />
                     </SelectTrigger>
                     <SelectContent>
                       {channelTypes.map((ct) => (
                         <SelectItem key={ct.id} value={ct.code}>
-                          {ct.name} ({ct.code}){ct.isSystem ? '' : ' • Custom'}
+                          {ct.name} ({ct.code})
+                          {ct.isSystem ? '' : ` • ${t('core.typesModal.customBadge')}`}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -350,20 +351,22 @@ export function SalesChannelFormWizard({
               )}
 
               <div className="space-y-1.5">
-                <Label htmlFor="channel-currency">Default Settlement Currency</Label>
+                <Label htmlFor="channel-currency">
+                  {t('core.wizard.defaultCurrencyLabel')}
+                </Label>
                 <Select
                   value={String(values.defaultCurrencyId ?? baseCurrencyId)}
                   onValueChange={handleCurrencyChange}
                 >
                   <SelectTrigger id="channel-currency">
-                    <SelectValue placeholder="Select settlement currency..." />
+                    <SelectValue placeholder={t('core.wizard.selectCurrencyPlaceholder')} />
                   </SelectTrigger>
                   <SelectContent>
                     {currencies.map((cur) => (
                       <SelectItem key={cur.id} value={String(cur.id)}>
                         {cur.code} — {cur.name}
                         {cur.symbol ? ` (${cur.symbol})` : ''}
-                        {cur.isBase ? ' • Base' : ''}
+                        {cur.isBase ? ` • ${t('core.wizard.baseCurrencyTag')}` : ''}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -372,9 +375,9 @@ export function SalesChannelFormWizard({
 
               <div className="flex items-center justify-between rounded-lg border border-border p-3">
                 <div>
-                  <div className="text-sm font-medium">Internal Enterprise Channel</div>
+                  <div className="text-sm font-medium">{t('core.wizard.internalTitle')}</div>
                   <div className="text-xs text-muted-foreground">
-                    Enable for POS/B2B/Direct Sales channels; disable for public storefronts &amp; marketplaces.
+                    {t('core.wizard.internalDescription')}
                   </div>
                 </div>
                 <Switch
@@ -385,7 +388,9 @@ export function SalesChannelFormWizard({
 
               {mode === 'create' && (
                 <div className="space-y-1.5">
-                  <Label htmlFor="initial-status">Initial Lifecycle Status</Label>
+                  <Label htmlFor="initial-status">
+                    {t('core.wizard.initialStatusLabel')}
+                  </Label>
                   <Select
                     value={String(values.status ?? 'DRAFT')}
                     onValueChange={(val) =>
@@ -397,10 +402,10 @@ export function SalesChannelFormWizard({
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="DRAFT">
-                        DRAFT (Configure listings &amp; pricing before activation)
+                        {t('core.wizard.statusDraftOption')}
                       </SelectItem>
                       <SelectItem value="ACTIVE">
-                        ACTIVE (Immediate or pending ApprovalPolicy review)
+                        {t('core.wizard.statusActiveOption')}
                       </SelectItem>
                     </SelectContent>
                   </Select>
@@ -441,8 +446,9 @@ export function SalesChannelFormWizard({
                 <div className="rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 p-3 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
                   <Info className="h-4 w-4 shrink-0 mt-0.5" />
                   <span>
-                    You do not have <code className="font-mono">sales_channels.pricing.assign</code>{' '}
-                    permission. Continue to Review &amp; Save and ask a Pricing Manager to assign a price list after creation.
+                    {t('core.wizard.noPriceListPermission', {
+                      permission: 'sales_channels.pricing.assign',
+                    })}
                   </span>
                 </div>
               ) : activePriceLists.length === 0 ? (
@@ -458,7 +464,10 @@ export function SalesChannelFormWizard({
                       to="/products/price-lists"
                       className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 hover:underline font-medium"
                     >
-                      Open Price Lists Governance →
+                      <span>{t('core.wizard.openPriceListsGovernance')}</span>
+                      <span aria-hidden="true" className="inline-block rtl:rotate-180">
+                        →
+                      </span>
                     </Link>
                   )}
                 </div>
@@ -467,11 +476,13 @@ export function SalesChannelFormWizard({
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
                       <Label htmlFor="channel-default-price-list">
-                        Select Active Price List
+                        {t('core.wizard.selectPriceListLabel')}
                       </Label>
                       <span className="text-[11px] text-muted-foreground">
-                        {matchingActivePriceListsCount} currency-compatible of{' '}
-                        {activePriceLists.length} active
+                        {t('core.wizard.priceListCompatibilityCount', {
+                          matching: matchingActivePriceListsCount,
+                          total: activePriceLists.length,
+                        })}
                       </span>
                     </div>
 
@@ -489,11 +500,11 @@ export function SalesChannelFormWizard({
                       }
                     >
                       <SelectTrigger id="channel-default-price-list">
-                        <SelectValue placeholder="Choose an active price list or skip..." />
+                        <SelectValue placeholder={t('core.wizard.selectPriceListPlaceholder')} />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value={SKIP_PRICE_LIST_VALUE}>
-                          Skip for now — configure later in Pricing tab
+                          {t('core.wizard.skipPriceListOption')}
                         </SelectItem>
                         {activePriceLists.map((pl) => {
                           const currencyMatches =
@@ -505,10 +516,12 @@ export function SalesChannelFormWizard({
                               value={pl.id}
                               disabled={!currencyMatches}
                             >
-                              {pl.code} — {pl.name} ({pl.currencyCode ?? 'N/A'})
-                              {!currencyMatches ? ' • Currency Mismatch' : ''}
+                              {pl.code} — {pl.name} ({pl.currencyCode ?? t('core.labels.na')})
+                              {!currencyMatches
+                                ? ` • ${t('core.wizard.currencyMismatchTag')}`
+                                : ''}
                               {currencyMatches && !pl.hasPublishedVersion
-                                ? ' • Draft Only'
+                                ? ` • ${t('core.wizard.draftOnlyTag')}`
                                 : ''}
                             </SelectItem>
                           )
@@ -531,15 +544,17 @@ export function SalesChannelFormWizard({
                             {selectedPriceList.type}
                           </Badge>
                           <Badge className="bg-emerald-600 text-white text-[10px]">
-                            ACTIVE
+                            {t('statuses.ACTIVE')}
                           </Badge>
                           {selectedPriceList.hasPublishedVersion ? (
                             <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-700 dark:text-emerald-300">
-                              Published v{selectedPriceList.publishedVersionNumber}
+                              {t('core.wizard.publishedVersionBadge', {
+                                version: selectedPriceList.publishedVersionNumber,
+                              })}
                             </Badge>
                           ) : (
                             <Badge variant="outline" className="text-[10px] border-amber-500/50 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300">
-                              Draft Only
+                              {t('core.wizard.draftOnlyTag')}
                             </Badge>
                           )}
                         </div>
@@ -570,23 +585,23 @@ export function SalesChannelFormWizard({
               className="rounded-lg border border-border p-4 space-y-2.5 text-sm"
             >
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Code:</span>
+                <span className="text-muted-foreground">{t('core.wizard.review.code')}</span>
                 <span className="font-mono font-semibold">
                   {mode === 'create' ? String(values.code ?? '') : initialChannel?.code}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Name:</span>
+                <span className="text-muted-foreground">{t('core.wizard.review.name')}</span>
                 <span>{String(values.name ?? '')}</span>
               </div>
               {values.nameAr && (
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Name (AR):</span>
+                  <span className="text-muted-foreground">{t('core.wizard.review.nameAr')}</span>
                   <span dir="rtl">{String(values.nameAr)}</span>
                 </div>
               )}
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Channel Type:</span>
+                <span className="text-muted-foreground">{t('core.wizard.review.channelType')}</span>
                 <span>
                   {mode === 'create'
                     ? String(values.channelTypeCode ?? '')
@@ -594,23 +609,29 @@ export function SalesChannelFormWizard({
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Default Currency:</span>
+                <span className="text-muted-foreground">{t('core.wizard.review.defaultCurrency')}</span>
                 <span className="font-mono">
                   {selectedCurrency?.code ?? String(values.defaultCurrencyId)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Ownership:</span>
-                <span>{values.isInternal ? 'Internal' : 'External'}</span>
+                <span className="text-muted-foreground">{t('core.wizard.review.ownership')}</span>
+                <span>
+                  {values.isInternal ? t('core.labels.internal') : t('core.labels.external')}
+                </span>
               </div>
               {mode === 'create' && (
                 <>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Initial Status:</span>
-                    <Badge variant="outline">{String(values.status ?? 'DRAFT')}</Badge>
+                    <span className="text-muted-foreground">{t('core.wizard.review.initialStatus')}</span>
+                    <Badge variant="outline">
+                      {t(`statuses.${String(values.status ?? 'DRAFT')}`, {
+                        defaultValue: String(values.status ?? 'DRAFT'),
+                      })}
+                    </Badge>
                   </div>
                   <div className="flex justify-between items-center pt-1 border-t border-border">
-                    <span className="text-muted-foreground">Default Price List:</span>
+                    <span className="text-muted-foreground">{t('core.wizard.review.defaultPriceList')}</span>
                     {selectedPriceList ? (
                       <span className="font-medium text-xs flex items-center gap-1.5">
                         <span className="font-mono text-amber-600 dark:text-amber-400">
@@ -620,7 +641,7 @@ export function SalesChannelFormWizard({
                       </span>
                     ) : (
                       <span className="text-xs text-muted-foreground italic">
-                        None (configure later in Pricing tab)
+                        {t('core.wizard.review.noPriceList')}
                       </span>
                     )}
                   </div>
@@ -637,23 +658,23 @@ export function SalesChannelFormWizard({
                 currentStep > 0 ? setWizardStep(currentStep - 1) : onCancel()
               }
             >
-              <ArrowLeft className="h-4 w-4 mr-1.5" />
-              {currentStep > 0 ? 'Previous' : 'Cancel'}
+              <ArrowLeft className="h-4 w-4 me-1.5 rtl:rotate-180" />
+              {currentStep > 0 ? t('core.actions.previous') : t('core.actions.cancel')}
             </Button>
 
             {currentStep < steps.length - 1 ? (
               <Button type="button" onClick={handleNextStep}>
-                Next
-                <ArrowRight className="h-4 w-4 ml-1.5" />
+                {t('core.actions.next')}
+                <ArrowRight className="h-4 w-4 ms-1.5 rtl:rotate-180" />
               </Button>
             ) : (
               <Button type="submit" disabled={isSubmitting}>
-                <Check className="h-4 w-4 mr-1.5" />
+                <Check className="h-4 w-4 me-1.5" />
                 {isSubmitting
-                  ? 'Saving...'
+                  ? t('core.actions.saving')
                   : mode === 'create'
-                    ? 'Create Channel'
-                    : 'Save Changes'}
+                    ? t('core.wizard.createButton')
+                    : t('core.wizard.saveChangesButton')}
               </Button>
             )}
           </div>

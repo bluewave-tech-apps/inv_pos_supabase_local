@@ -28,11 +28,11 @@ export interface InvoiceReceiptPreviewProps {
 
 type ReceiptPaperFormat = Exclude<PosPaperSize, 'A4_LANDSCAPE'>
 
-const PAPER_FORMATS: Array<{ value: ReceiptPaperFormat; label: string }> = [
-  { value: 'THERMAL_80MM', label: '80mm Thermal' },
-  { value: 'THERMAL_58MM', label: '58mm Thermal' },
-  { value: 'A4', label: 'A4 Tax Invoice' },
-  { value: 'A5', label: 'A5 Tax Invoice' },
+const PAPER_FORMATS: Array<{ value: ReceiptPaperFormat; labelKey: string }> = [
+  { value: 'THERMAL_80MM', labelKey: 'existingAudit.paperFormats.THERMAL_80MM' },
+  { value: 'THERMAL_58MM', labelKey: 'existingAudit.paperFormats.THERMAL_58MM' },
+  { value: 'A4', labelKey: 'existingAudit.paperFormats.A4' },
+  { value: 'A5', labelKey: 'existingAudit.paperFormats.A5' },
 ]
 
 export function InvoiceReceiptPreview({
@@ -41,7 +41,8 @@ export function InvoiceReceiptPreview({
   printLogs = [],
   onReprinted,
 }: InvoiceReceiptPreviewProps) {
-  const { t } = useTranslation('pos')
+  const { t, i18n } = useTranslation('pos')
+  const isAr = i18n.language.startsWith('ar')
   const defaultFmt: ReceiptPaperFormat =
     receiptPayload.receiptSettings?.defaultPaperSize ?? 'THERMAL_80MM'
 
@@ -72,14 +73,19 @@ export function InvoiceReceiptPreview({
       })
       setForceReprintWatermark(true)
       setReprintMessage(
-        `Logged reprint #${log.printLogId} at ${new Date(log.printedAt).toLocaleTimeString()}`
+        t('existingAudit.receiptPreview.loggedReprint', {
+          id: log.printLogId,
+          time: new Date(log.printedAt).toLocaleTimeString(isAr ? 'ar-EG' : 'en-US'),
+        })
       )
       onReprinted?.()
       window.requestAnimationFrame(() => {
         printWithPageSize(paperSize, `Receipt-${receiptPayload.receiptNumber}-COPY`)
       })
     } catch (err) {
-      setReprintMessage(err instanceof Error ? err.message : 'Reprint failed')
+      setReprintMessage(
+        err instanceof Error ? err.message : t('existingAudit.receiptPreview.reprintFailed')
+      )
     } finally {
       setReprinting(false)
     }
@@ -130,7 +136,7 @@ export function InvoiceReceiptPreview({
                     className="h-8 text-xs justify-start"
                     onClick={() => setPaperSize(fmt.value)}
                   >
-                    {fmt.label}
+                    {t(fmt.labelKey)}
                   </Button>
                 ))}
               </div>
@@ -146,7 +152,7 @@ export function InvoiceReceiptPreview({
 
             <div className="space-y-2 pt-1">
               <Button className="w-full" onClick={handleBrowserPrint}>
-                <Printer className="h-4 w-4 mr-2" />
+                <Printer className="h-4 w-4 me-2" />
                 {t('receipt.printReceipt', 'Print / Save PDF')}
               </Button>
               <Button
@@ -155,7 +161,7 @@ export function InvoiceReceiptPreview({
                 disabled={reprinting}
                 onClick={handleAuditReprint}
               >
-                <RotateCcw className="h-4 w-4 mr-2" />
+                <RotateCcw className="h-4 w-4 me-2" />
                 {reprinting
                   ? t('receipt.loggingReprint', 'Logging Reprint...')
                   : t('receipt.reprintAudited', 'Reprint (Audited Copy)')}
@@ -192,8 +198,10 @@ export function InvoiceReceiptPreview({
                     </Badge>
                   </div>
                   <p className="text-muted-foreground">
-                    By {log.printedByName || 'Cashier'} ·{' '}
-                    {new Date(log.printedAt).toLocaleString()}
+                    {t('existingAudit.receiptPreview.printedBy', {
+                      name: log.printedByName || t('existingAudit.receiptPreview.cashierFallback'),
+                      date: new Date(log.printedAt).toLocaleString(isAr ? 'ar-EG' : 'en-US'),
+                    })}
                   </p>
                 </div>
               ))

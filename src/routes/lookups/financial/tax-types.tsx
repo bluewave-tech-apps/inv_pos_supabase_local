@@ -74,7 +74,7 @@ function TaxTypesPage() {
       setIsDialogOpen(false)
       loadData()
     } catch (err: any) {
-      setFormError(err?.message || 'Failed to create tax type')
+      setFormError(err?.message || t('lookups.pages.taxTypes.errCreate'))
     } finally {
       setIsSubmitting(false)
     }
@@ -150,7 +150,7 @@ function TaxTypesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. EXCISE"
+              placeholder={t('lookups.pages.taxTypes.placeholderCode')}
               value={formData.code}
               onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
               required
@@ -164,7 +164,7 @@ function TaxTypesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. Special Excise Duty"
+              placeholder={t('lookups.pages.taxTypes.placeholderName')}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required
@@ -178,7 +178,7 @@ function TaxTypesPage() {
             </label>
             <Input
               type="text"
-              placeholder="Statutory law reference, taxable basis, or applicability..."
+              placeholder={t('lookups.pages.taxTypes.placeholderDesc')}
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               className="text-xs"

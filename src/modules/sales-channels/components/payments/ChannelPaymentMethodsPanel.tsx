@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { CreditCard, Plus, Save } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -29,6 +30,7 @@ interface ChannelPaymentMethodsPanelProps {
 export function ChannelPaymentMethodsPanel({
   channelId,
 }: ChannelPaymentMethodsPanelProps) {
+  const { t } = useTranslation('sales-channels')
   const queryClient = useQueryClient()
   const { hasPermission } = useAuthorization()
   const canManage = hasPermission('sales_channels.payments.manage')
@@ -76,7 +78,7 @@ export function ChannelPaymentMethodsPanel({
     },
     onError: (err) =>
       setErrorMessage(
-        err instanceof Error ? err.message : 'Failed to save payment methods'
+        err instanceof Error ? err.message : t('payments.errors.saveFailed')
       ),
   })
 
@@ -99,7 +101,7 @@ export function ChannelPaymentMethodsPanel({
     },
     onError: (err) =>
       setErrorMessage(
-        err instanceof Error ? err.message : 'Failed to create payment method'
+        err instanceof Error ? err.message : t('payments.errors.createFailed')
       ),
   })
 
@@ -115,11 +117,10 @@ export function ChannelPaymentMethodsPanel({
           <div>
             <CardTitle className="text-base flex items-center gap-2">
               <CreditCard className="h-4 w-4 text-amber-500" />
-              Canonical Channel Payment Methods
+              {t('payments.title')}
             </CardTitle>
             <p className="text-xs text-muted-foreground">
-              Backed by canonical `payment_methods` catalog (Q2 Option A). Only enabled tenders
-              can process orders or POS checkouts on this channel.
+              {t('payments.description')}
             </p>
           </div>
           {canManage && (
@@ -130,7 +131,9 @@ export function ChannelPaymentMethodsPanel({
               onClick={() => saveMutation.mutate()}
             >
               <Save className="h-3.5 w-3.5" />
-              {saveMutation.isPending ? 'Saving...' : 'Save Payment Configuration'}
+              {saveMutation.isPending
+                ? t('payments.actions.saving')
+                : t('payments.actions.saveConfig')}
             </Button>
           )}
         </CardHeader>
@@ -146,11 +149,11 @@ export function ChannelPaymentMethodsPanel({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="text-xs">Code</TableHead>
-                  <TableHead className="text-xs">Name</TableHead>
-                  <TableHead className="text-xs">Legacy Enum</TableHead>
-                  <TableHead className="text-xs">Priority</TableHead>
-                  <TableHead className="text-xs">Enabled</TableHead>
+                  <TableHead className="text-xs">{t('payments.columns.code')}</TableHead>
+                  <TableHead className="text-xs">{t('payments.columns.name')}</TableHead>
+                  <TableHead className="text-xs">{t('payments.columns.legacyEnum')}</TableHead>
+                  <TableHead className="text-xs">{t('fields.priority')}</TableHead>
+                  <TableHead className="text-xs">{t('payments.columns.enabled')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -217,19 +220,19 @@ export function ChannelPaymentMethodsPanel({
       <PermissionGate permission="sales_channels.settings.update">
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Add Custom Payment Method to Catalog</CardTitle>
+            <CardTitle className="text-sm">{t('payments.addCatalog.title')}</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-wrap items-center gap-2 text-xs">
             <Input
               value={newCode}
               onChange={(e) => setNewCode(e.target.value.toUpperCase())}
-              placeholder="CODE (e.g. TAMARA_BNPL)"
+              placeholder={t('payments.addCatalog.codePlaceholder')}
               className="w-48 h-8 text-xs"
             />
             <Input
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              placeholder="Display Name (e.g. Tamara Split-Pay)"
+              placeholder={t('payments.addCatalog.namePlaceholder')}
               className="w-64 h-8 text-xs"
             />
             <Button
@@ -239,7 +242,7 @@ export function ChannelPaymentMethodsPanel({
               onClick={() => createCatalogMutation.mutate()}
             >
               <Plus className="h-3.5 w-3.5" />
-              Register Method
+              {t('payments.addCatalog.submitButton')}
             </Button>
           </CardContent>
         </Card>

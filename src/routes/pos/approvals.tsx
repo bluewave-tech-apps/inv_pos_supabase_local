@@ -1,8 +1,10 @@
 import React from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import i18nInstance from '@/lib/i18n';
 import { generateSeoMeta } from '@/lib/seo/meta';
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate';
 import { PosRouteErrorFallback } from '@/modules/pos/components/PosErrorBoundary';
@@ -13,8 +15,8 @@ import { usePOSCartStore } from '@/modules/pos/stores/pos-cart.store';
 export const Route = createFileRoute('/pos/approvals')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'POS Supervisor Overrides & Approvals',
-      description: 'Issue inline supervisor PIN overrides and manage terminal approval requests.',
+      title: i18nInstance.t('pos:opsSeo.approvalsTitle'),
+      description: i18nInstance.t('pos:opsSeo.approvalsDesc'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -24,6 +26,7 @@ export const Route = createFileRoute('/pos/approvals')({
 });
 
 function PosOperationalApprovalsPage() {
+  const { t } = useTranslation('pos');
   const { selectedTerminalId } = usePOSCartStore();
 
   const { data: terminals = [] } = useQuery({
@@ -32,7 +35,7 @@ function PosOperationalApprovalsPage() {
   });
 
   const activeTerminal =
-    terminals.find((t) => t.id === selectedTerminalId) ?? terminals[0] ?? null;
+    terminals.find((term) => term.id === selectedTerminalId) ?? terminals[0] ?? null;
 
   return (
     <ScreenGuard screenKey="pos.ops.approvals">
@@ -41,22 +44,24 @@ function PosOperationalApprovalsPage() {
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="sm" asChild>
               <Link to="/pos">
-                <ArrowLeft className="mr-1.5 h-4 w-4" />
-                POS Home
+                <ArrowLeft className="me-1.5 h-4 w-4 rtl:rotate-180" />
+                {t('opsRoutes.nav.posHome')}
               </Link>
             </Button>
             <div>
               <h1 className="flex items-center gap-2 text-2xl font-bold">
                 <ShieldCheck className="h-5 w-5 text-primary" />
-                Supervisor Override & Approvals
+                {t('opsRoutes.approvals.title')}
               </h1>
               <p className="text-sm text-muted-foreground">
-                Active Terminal: {activeTerminal?.name || 'None selected'}
+                {t('opsRoutes.approvals.activeTerminal', {
+                  name: activeTerminal?.name || t('opsRoutes.approvals.noneSelected'),
+                })}
               </p>
             </div>
           </div>
           <Button size="sm" variant="outline" asChild>
-            <Link to="/pos/returns">Returns & Exchanges</Link>
+            <Link to="/pos/returns">{t('opsRoutes.nav.returnsExchanges')}</Link>
           </Button>
         </div>
 

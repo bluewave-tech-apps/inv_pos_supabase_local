@@ -1,12 +1,14 @@
 import React, { useState } from 'react'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { ArrowLeft, CheckCircle2, KeyRound, Lock, RefreshCw } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import i18nInstance from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import {
@@ -21,8 +23,8 @@ import { usePosOperatorStore } from '@/modules/pos/stores/pos-operator.store'
 export const Route = createFileRoute('/pos/pin')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Operator PIN Lock & Switch',
-      description: 'Lock terminal, switch active cashier with PIN, or update your personal POS PIN.',
+      title: i18nInstance.t('pos:opsSeo.pinTitle'),
+      description: i18nInstance.t('pos:opsSeo.pinDesc'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -32,6 +34,8 @@ export const Route = createFileRoute('/pos/pin')({
 })
 
 function PosPinOperationsPage() {
+  const { t, i18n } = useTranslation('pos')
+  const locale = i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US'
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const {
@@ -68,20 +72,20 @@ function PosPinOperationsPage() {
 
   const setOwnPinMutation = useMutation({
     mutationFn: () => {
-      if (!myData?.employeeId) throw new Error('Employee context not loaded.')
+      if (!myData?.employeeId) throw new Error(t('opsRoutes.pin.employeeNotLoaded'))
       return setEmployeePinServerFn({
         data: { employeeId: myData.employeeId, pin: newPin },
       })
     },
     onSuccess: async () => {
       setPinError(null)
-      setPinNotice('Your POS operator PIN has been updated.')
+      setPinNotice(t('opsRoutes.pin.pinUpdated'))
       setNewPin('')
       await queryClient.invalidateQueries({ queryKey: ['pos-my-assigned-terminals'] })
     },
     onError: (err) => {
       setPinNotice(null)
-      setPinError(err instanceof Error ? err.message : 'Unable to save PIN.')
+      setPinError(err instanceof Error ? err.message : t('opsRoutes.pin.pinSaveError'))
     },
   })
 
@@ -98,25 +102,25 @@ function PosPinOperationsPage() {
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="sm" asChild>
               <Link to="/pos">
-                <ArrowLeft className="mr-1.5 h-4 w-4" />
-                Back to POS
+                <ArrowLeft className="me-1.5 h-4 w-4 rtl:rotate-180" />
+                {t('opsRoutes.nav.backToPos')}
               </Link>
             </Button>
             <div>
               <h1 className="flex items-center gap-2 text-2xl font-bold">
                 <KeyRound className="h-5 w-5 text-amber-400" />
-                Operator PIN &amp; Fast Cashier Switch
+                {t('opsRoutes.pin.title')}
               </h1>
               <p className="text-sm text-muted-foreground">
-                Quick-switch cashier on shared terminals or configure your personal numeric PIN.
+                {t('opsRoutes.pin.subtitle')}
               </p>
             </div>
           </div>
           {isLocked ? (
-            <Badge variant="destructive">TERMINAL LOCKED</Badge>
+            <Badge variant="destructive">{t('opsRoutes.pin.terminalLockedBadge')}</Badge>
           ) : (
             <Badge variant="outline" className="border-emerald-500/40 text-emerald-300">
-              UNLOCKED
+              {t('opsRoutes.pin.unlockedBadge')}
             </Badge>
           )}
         </div>
@@ -124,29 +128,29 @@ function PosPinOperationsPage() {
         <div className="grid gap-6 md:grid-cols-2">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Active Terminal Operator</CardTitle>
+              <CardTitle className="text-base">{t('opsRoutes.pin.activeOperatorTitle')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
               <div className="rounded-md border border-border bg-muted/20 p-3 text-xs space-y-1">
                 <div>
-                  <span className="text-muted-foreground">Terminal:</span>{' '}
+                  <span className="text-muted-foreground">{t('opsRoutes.pin.terminalLabel')}</span>{' '}
                   <span className="font-medium">
                     {activeTerminal
                       ? `${activeTerminal.terminalCode} — ${activeTerminal.name}`
-                      : 'Not selected (go to Terminal Login)'}
+                      : t('opsRoutes.pin.terminalNotSelected')}
                   </span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground">Current Operator:</span>{' '}
+                  <span className="text-muted-foreground">{t('opsRoutes.pin.currentOperatorLabel')}</span>{' '}
                   <span className="font-medium">
-                    {operatorName ?? 'Authenticated Session User'}
+                    {operatorName ?? t('opsRoutes.pin.authenticatedUser')}
                     {operatorNumber ? ` (${operatorNumber})` : ''}
                   </span>
                 </div>
                 {pinVerifiedAt && (
                   <div>
-                    <span className="text-muted-foreground">PIN Verified:</span>{' '}
-                    {new Date(pinVerifiedAt).toLocaleString()}
+                    <span className="text-muted-foreground">{t('opsRoutes.pin.pinVerifiedLabel')}</span>{' '}
+                    {new Date(pinVerifiedAt).toLocaleString(locale)}
                   </div>
                 )}
               </div>
@@ -157,8 +161,8 @@ function PosPinOperationsPage() {
                   onClick={() => setSwitchModalOpen(true)}
                   disabled={!effectiveTerminalId}
                 >
-                  <RefreshCw className="mr-1.5 h-4 w-4" />
-                  Switch / Verify Operator PIN
+                  <RefreshCw className="me-1.5 h-4 w-4" />
+                  {t('opsRoutes.pin.switchVerifyButton')}
                 </Button>
                 <Button
                   type="button"
@@ -169,8 +173,8 @@ function PosPinOperationsPage() {
                   }}
                   disabled={!effectiveTerminalId}
                 >
-                  <Lock className="mr-1.5 h-4 w-4" />
-                  Lock Screen
+                  <Lock className="me-1.5 h-4 w-4" />
+                  {t('opsRoutes.pin.lockScreenButton')}
                 </Button>
               </div>
             </CardContent>
@@ -178,12 +182,11 @@ function PosPinOperationsPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Set / Update My Operator PIN</CardTitle>
+              <CardTitle className="text-base">{t('opsRoutes.pin.updatePinTitle')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <p className="text-xs text-muted-foreground">
-                Choose a 4–12 digit PIN for shared terminal switching and sensitive confirmations.
-                Trivial sequences (e.g. 1234, 1111) are rejected.
+                {t('opsRoutes.pin.pinPolicyHelp')}
               </p>
 
               {pinNotice && (
@@ -199,7 +202,7 @@ function PosPinOperationsPage() {
               )}
 
               <div className="space-y-1.5">
-                <Label htmlFor="own-pin-input">New Personal PIN</Label>
+                <Label htmlFor="own-pin-input">{t('opsRoutes.pin.newPinLabel')}</Label>
                 <Input
                   id="own-pin-input"
                   type="password"
@@ -210,7 +213,7 @@ function PosPinOperationsPage() {
                     setPinError(null)
                     setNewPin(e.target.value.replace(/\D/g, '').slice(0, 12))
                   }}
-                  placeholder="Enter 4–12 numeric digits"
+                  placeholder={t('opsRoutes.pin.newPinPlaceholder')}
                 />
               </div>
 
@@ -219,7 +222,9 @@ function PosPinOperationsPage() {
                 onClick={() => setOwnPinMutation.mutate()}
                 disabled={newPin.length < 4 || setOwnPinMutation.isPending || !myData?.employeeId}
               >
-                {setOwnPinMutation.isPending ? 'Saving PIN...' : 'Update My PIN'}
+                {setOwnPinMutation.isPending
+                  ? t('opsRoutes.pin.savingPin')
+                  : t('opsRoutes.pin.updatePinButton')}
               </Button>
             </CardContent>
           </Card>

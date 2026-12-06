@@ -334,7 +334,10 @@ export function TransferReceiptModal({
     return Math.min(100, Math.round((cleared / dispatched) * 100));
   }, [dispatchDetail]);
 
-  const isFullyReceived = dispatchDetail?.receiptStatus === 'FULLY_RECEIVED';
+  const isSettled =
+    dispatchDetail?.receiptStatus === 'FULLY_RECEIVED' ||
+    dispatchDetail?.receiptStatus === 'RETURNED_TO_SOURCE';
+  const isReturnedToSource = dispatchDetail?.receiptStatus === 'RETURNED_TO_SOURCE';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -345,8 +348,12 @@ export function TransferReceiptModal({
       setErrorMessage('Please select a valid Transfer Dispatch order first.');
       return;
     }
-    if (isFullyReceived) {
-      setErrorMessage('This dispatch order has already been fully received.');
+    if (isSettled) {
+      setErrorMessage(
+        isReturnedToSource
+          ? 'This dispatch order has already been recalled back to the source warehouse.'
+          : 'This dispatch order has already been fully received.'
+      );
       return;
     }
     if (!effectiveDestinationWarehouseId) {
@@ -588,7 +595,9 @@ export function TransferReceiptModal({
                               ? 'success'
                               : dispatchDetail.receiptStatus === 'PARTIALLY_RECEIVED'
                                 ? 'warning'
-                                : 'info'
+                                : dispatchDetail.receiptStatus === 'RETURNED_TO_SOURCE'
+                                  ? 'secondary'
+                                  : 'info'
                           }
                           className="text-[11px] font-semibold"
                         >
@@ -596,7 +605,9 @@ export function TransferReceiptModal({
                             ? 'Fully Received'
                             : dispatchDetail.receiptStatus === 'PARTIALLY_RECEIVED'
                               ? 'Partially Received'
-                              : 'Pending Receipt'}
+                              : dispatchDetail.receiptStatus === 'RETURNED_TO_SOURCE'
+                                ? 'Returned to Source'
+                                : 'Pending Receipt'}
                         </Badge>
                       </div>
 
@@ -673,13 +684,25 @@ export function TransferReceiptModal({
                     </CardContent>
                   </Card>
 
-                  {isFullyReceived && (
-                    <Alert variant="success">
+                  {isSettled && (
+                    <Alert variant={isReturnedToSource ? 'warning' : 'success'}>
                       <CheckCircle2 className="h-4 w-4" />
                       <AlertDescription>
-                        All dispatched units on <strong>{dispatchDetail.transactionNumber}</strong>{' '}
-                        have already been received or reconciled. Review the{' '}
-                        <strong>Receipt History</strong> tab for prior Transfer Receipt details.
+                        {isReturnedToSource ? (
+                          <>
+                            Remaining transit stock on{' '}
+                            <strong>{dispatchDetail.transactionNumber}</strong> was recalled back to
+                            the source warehouse. Review the <strong>Receipt History</strong> tab for
+                            full recall and prior receipt details.
+                          </>
+                        ) : (
+                          <>
+                            All dispatched units on{' '}
+                            <strong>{dispatchDetail.transactionNumber}</strong> have already been
+                            received or reconciled. Review the <strong>Receipt History</strong> tab
+                            for prior Transfer Receipt details.
+                          </>
+                        )}
                       </AlertDescription>
                     </Alert>
                   )}
@@ -704,7 +727,7 @@ export function TransferReceiptModal({
                         </TabsTrigger>
                       </TabsList>
 
-                      {activeTab === 'receive' && !isFullyReceived && (
+                      {activeTab === 'receive' && !isSettled && (
                         <div className="flex items-center gap-2">
                           <Button
                             type="button"
@@ -1085,9 +1108,15 @@ export function TransferReceiptModal({
                                   </div>
 
                                   <div className="flex items-center gap-1.5 font-mono text-[10px]">
-                                    <Badge variant="success">
-                                      Intact: {formatQty(rec.totalIntact)}
-                                    </Badge>
+                                    {rec.isRecall ? (
+                                      <Badge variant="warning">
+                                        Recalled to Source: {formatQty(rec.totalReturned ?? '0')}
+                                      </Badge>
+                                    ) : (
+                                      <Badge variant="success">
+                                        Intact: {formatQty(rec.totalIntact)}
+                                      </Badge>
+                                    )}
                                     {toNum(rec.totalDamaged) > 0 && (
                                       <Badge variant="destructive">
                                         Damaged: {formatQty(rec.totalDamaged)}
@@ -1114,7 +1143,7 @@ export function TransferReceiptModal({
                                         <TableHead className="h-8 text-[11px]">Item</TableHead>
                                         <TableHead className="h-8 text-[11px]">Bin</TableHead>
                                         <TableHead className="h-8 text-[11px] text-right">
-                                          Intact
+                                          {rec.isRecall ? 'Recalled' : 'Intact'}
                                         </TableHead>
                                         <TableHead className="h-8 text-[11px] text-right">
                                           Damaged
@@ -1139,7 +1168,9 @@ export function TransferReceiptModal({
                                             {rl.locationCode || '—'}
                                           </TableCell>
                                           <TableCell className="py-1.5 text-xs font-mono text-right text-emerald-600 dark:text-emerald-400">
-                                            {formatQty(rl.quantityIntact)}
+                                            {rec.isRecall
+                                              ? formatQty(rl.quantityReturned ?? '0')
+                                              : formatQty(rl.quantityIntact)}
                                           </TableCell>
                                           <TableCell className="py-1.5 text-xs font-mono text-right text-rose-600 dark:text-rose-400">
                                             {formatQty(rl.quantityDamaged)}
@@ -1214,7 +1245,7 @@ export function TransferReceiptModal({
                     isSubmitting ||
                     isLoadingDetail ||
                     !dispatchDetail ||
-                    isFullyReceived ||
+                    isSettled ||
                     totals.totalCleared <= 0 ||
                     totals.hasValidationError
                   }

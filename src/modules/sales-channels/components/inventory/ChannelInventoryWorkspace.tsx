@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import {
   getChannelInventoryWorkspaceServerFn,
   updateChannelInventoryPolicyServerFn,
@@ -16,6 +17,7 @@ interface ChannelInventoryWorkspaceProps {
 }
 
 export function ChannelInventoryWorkspace({ channelId }: ChannelInventoryWorkspaceProps) {
+  const { t } = useTranslation('sales-channels')
   const queryClient = useQueryClient()
   const { hasPermission } = useAuthorization()
   const canManagePolicy = hasPermission('sales_channels.inventory.manage')
@@ -40,12 +42,14 @@ export function ChannelInventoryWorkspace({ channelId }: ChannelInventoryWorkspa
       }),
     onSuccess: () => {
       setPolicyError(null)
-      setStatusNotice('Inventory policy saved successfully.')
+      setStatusNotice(t('inventory.workspace.messages.policySaved'))
       invalidate()
     },
     onError: (err) => {
       setStatusNotice(null)
-      setPolicyError(err instanceof Error ? err.message : 'Failed to update inventory policy')
+      setPolicyError(
+        err instanceof Error ? err.message : t('inventory.workspace.errors.policySaveFailed')
+      )
     },
   })
 
@@ -65,22 +69,24 @@ export function ChannelInventoryWorkspace({ channelId }: ChannelInventoryWorkspa
     onSuccess: (result) => {
       setAllocationError(null)
       if (result && typeof result === 'object' && 'status' in result && result.status === 'PENDING_APPROVAL') {
-        setStatusNotice('Allocation request placed on ApprovalPolicy hold pending dual-control sign-off.')
+        setStatusNotice(t('inventory.workspace.messages.allocationPendingApproval'))
       } else {
-        setStatusNotice('Warehouse allocation updated.')
+        setStatusNotice(t('inventory.workspace.messages.allocationUpdated'))
       }
       invalidate()
     },
     onError: (err) => {
       setStatusNotice(null)
-      setAllocationError(err instanceof Error ? err.message : 'Failed to save warehouse allocation')
+      setAllocationError(
+        err instanceof Error ? err.message : t('inventory.workspace.errors.allocationSaveFailed')
+      )
     },
   })
 
   if (workspaceQuery.isLoading) {
     return (
       <div className="rounded-xl border border-border p-8 text-center text-xs text-muted-foreground">
-        Loading channel inventory policy and warehouse allocations...
+        {t('inventory.workspace.loading')}
       </div>
     )
   }
@@ -90,7 +96,7 @@ export function ChannelInventoryWorkspace({ channelId }: ChannelInventoryWorkspa
       <div className="rounded-xl border border-red-300 dark:border-red-900/50 bg-red-50/50 dark:bg-red-950/20 p-6 text-xs text-red-700 dark:text-red-300">
         {workspaceQuery.error instanceof Error
           ? workspaceQuery.error.message
-          : 'Unable to load channel inventory workspace.'}
+          : t('inventory.workspace.errors.loadFailed')}
       </div>
     )
   }

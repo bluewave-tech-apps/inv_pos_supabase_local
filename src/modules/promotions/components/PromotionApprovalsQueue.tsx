@@ -1,5 +1,7 @@
 import React, { useState } from 'react'
 import { Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
+import { formatLocaleDate } from '@/lib/i18n/format'
 import { CheckCircle2, XCircle, Eye, ShieldAlert, ShieldCheck, X } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -26,6 +28,7 @@ export function PromotionApprovalsQueue({
   onApprove,
   onReject,
 }: PromotionApprovalsQueueProps) {
+  const { t, i18n } = useTranslation('promotions')
   const [reasons, setReasons] = useState<Record<string, string>>({})
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -39,7 +42,7 @@ export function PromotionApprovalsQueue({
       await fn()
     } catch (err) {
       setActionError(
-        err instanceof Error ? err.message : 'Failed to process promotion approval decision.'
+        err instanceof Error ? err.message : t('approvals.errDecisionFailed')
       )
     } finally {
       setBusyKey(null)
@@ -49,9 +52,9 @@ export function PromotionApprovalsQueue({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-xl">Pending Promotion Approvals</CardTitle>
+        <CardTitle className="text-xl">{t('approvals.title')}</CardTitle>
         <p className="text-sm text-muted-foreground">
-          Review submitted promotion rules before they can be published and locked. Submitters cannot self-approve unless authorized with SoD bypass privilege.
+          {t('approvals.subtitle')}
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -67,7 +70,7 @@ export function PromotionApprovalsQueue({
               size="sm"
               className="h-6 w-6 p-0 shrink-0"
               onClick={() => setActionError(null)}
-              aria-label="Dismiss error"
+              aria-label={t('common.dismissError')}
             >
               <X className="h-3.5 w-3.5" />
             </Button>
@@ -75,10 +78,10 @@ export function PromotionApprovalsQueue({
         )}
 
         {isLoading ? (
-          <p className="text-sm text-muted-foreground py-6 text-center">Loading queue...</p>
+          <p className="text-sm text-muted-foreground py-6 text-center">{t('approvals.loading')}</p>
         ) : pendingItems.length === 0 ? (
           <p className="text-sm text-muted-foreground py-6 text-center">
-            No promotions are waiting for approval.
+            {t('approvals.empty')}
           </p>
         ) : (
           pendingItems.map((promo) => {
@@ -112,7 +115,7 @@ export function PromotionApprovalsQueue({
                         variant="outline"
                         className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
                       >
-                        Submitted by you — requires another approver
+                        {t('approvals.submittedByYouBadge')}
                       </Badge>
                     )}
                     {isSubmitter && canBypassSod && (
@@ -121,15 +124,19 @@ export function PromotionApprovalsQueue({
                         className="gap-1 border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300"
                       >
                         <ShieldCheck className="h-3 w-3" />
-                        SoD Bypass
+                        {t('approvals.sodBypassBadge')}
                       </Badge>
                     )}
                   </div>
                   <div className="font-medium">{promo.name}</div>
                   <div className="text-xs text-muted-foreground">
-                    Type: {promo.promotionType} • Priority: {promo.priority} • Valid{' '}
-                    {new Date(promo.validFrom).toLocaleDateString()} →{' '}
-                    {new Date(promo.validTo).toLocaleDateString()}
+                    {t('approvals.metaLine', {
+                      type: t(`types.${promo.promotionType}`, { defaultValue: promo.promotionType }),
+                      priority: promo.priority,
+                    })}{' '}
+                    {formatLocaleDate(promo.validFrom, i18n.language)}{' '}
+                    <span className="inline-block rtl:rotate-180">→</span>{' '}
+                    {formatLocaleDate(promo.validTo, i18n.language)}
                   </div>
                 </div>
 
@@ -137,7 +144,7 @@ export function PromotionApprovalsQueue({
                   <Link to="/promotions/$promotionId" params={{ promotionId: key }}>
                     <Button variant="outline" size="sm" className="gap-1">
                       <Eye className="h-4 w-4" />
-                      Inspect
+                      {t('approvals.inspectBtn')}
                     </Button>
                   </Link>
                   {latest && (
@@ -149,7 +156,7 @@ export function PromotionApprovalsQueue({
                           disabled={isRowBusy || isBlockedBySod}
                           title={
                             isBlockedBySod
-                              ? 'Segregation of Duties: submitter cannot self-approve this promotion'
+                              ? t('details.sodSelfApproveTooltip')
                               : undefined
                           }
                           onClick={() =>
@@ -157,14 +164,14 @@ export function PromotionApprovalsQueue({
                           }
                         >
                           <CheckCircle2 className="h-4 w-4" />
-                          Approve
+                          {t('approvals.approveBtn')}
                         </Button>
                       </PermissionGate>
                       <PermissionGate permission="promotions.promotion.reject">
                         <div className="flex items-center gap-1">
                           <Input
                             className="h-8 w-44 text-xs"
-                            placeholder="Rejection reason..."
+                            placeholder={t('approvals.rejectionPlaceholder')}
                             value={reasons[key] ?? ''}
                             onChange={(e) =>
                               setReasons((prev) => ({ ...prev, [key]: e.target.value }))
@@ -182,7 +189,7 @@ export function PromotionApprovalsQueue({
                             className="gap-1"
                           >
                             <XCircle className="h-4 w-4" />
-                            Reject
+                            {t('approvals.rejectBtn')}
                           </Button>
                         </div>
                       </PermissionGate>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { PackagePlus, Search } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -39,6 +40,7 @@ export function PublishProductsModal({
   onClose,
   onSubmitBatch,
 }: PublishProductsModalProps) {
+  const { t } = useTranslation('sales-channels')
   const [search, setSearch] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [brandId, setBrandId] = useState('')
@@ -92,25 +94,24 @@ export function PublishProductsModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <PackagePlus className="h-5 w-5 text-amber-500" />
-            Publish Products & Variants to Channel
+            {t('listings.publishModal.title')}
           </DialogTitle>
           <DialogDescription>
-            Select ACTIVE central catalog items (up to 500 per batch). Unapproved DRAFT/INACTIVE
-            products are automatically excluded here.
+            {t('listings.publishModal.description')}
           </DialogDescription>
         </DialogHeader>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <div className="relative">
-            <Search className="h-3.5 w-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
+            <Search className="h-3.5 w-3.5 absolute start-2.5 top-2.5 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value)
                 setPage(1)
               }}
-              placeholder="Search SKU or name..."
-              className="pl-8 h-8 text-xs"
+              placeholder={t('listings.publishModal.searchPlaceholder')}
+              className="ps-8 h-8 text-xs"
             />
           </div>
           <select
@@ -121,7 +122,7 @@ export function PublishProductsModal({
             }}
             className="h-8 rounded-md border border-border bg-card px-2 text-xs"
           >
-            <option value="">All Categories</option>
+            <option value="">{t('listings.publishModal.allCategories')}</option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -136,7 +137,7 @@ export function PublishProductsModal({
             }}
             className="h-8 rounded-md border border-border bg-card px-2 text-xs"
           >
-            <option value="">All Brands</option>
+            <option value="">{t('listings.publishModal.allBrands')}</option>
             {brands.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}
@@ -148,11 +149,11 @@ export function PublishProductsModal({
         <div className="flex-1 overflow-y-auto border border-border rounded-md divide-y divide-slate-200 dark:divide-border">
           {catalogQuery.isLoading ? (
             <div className="p-6 text-center text-xs text-muted-foreground">
-              Loading ACTIVE central catalog...
+              {t('listings.publishModal.loading')}
             </div>
           ) : !catalogQuery.data?.items.length ? (
             <div className="p-6 text-center text-xs text-muted-foreground">
-              No ACTIVE products match your filter criteria.
+              {t('listings.publishModal.empty')}
             </div>
           ) : (
             catalogQuery.data.items.map((product) => {
@@ -177,14 +178,14 @@ export function PublishProductsModal({
                       )}
                       {product.alreadyListedProductLevel && (
                         <Badge variant="secondary" className="text-[10px]">
-                          Listed
+                          {t('listings.publishModal.listedBadge')}
                         </Badge>
                       )}
                     </div>
                   </label>
 
                   {product.variants.length > 0 && (
-                    <div className="pl-6 space-y-1 border-l border-border">
+                    <div className="ps-6 space-y-1 border-s border-border">
                       {product.variants.map((v) => {
                         const vKey = `${product.productId}:${v.variantId}`
                         return (
@@ -203,7 +204,7 @@ export function PublishProductsModal({
                             </div>
                             {v.alreadyListed && (
                               <Badge variant="secondary" className="text-[10px]">
-                                Listed
+                                {t('listings.publishModal.listedBadge')}
                               </Badge>
                             )}
                           </label>
@@ -219,8 +220,11 @@ export function PublishProductsModal({
 
         <div className="flex items-center justify-between text-xs text-muted-foreground">
           <span>
-            Selected: {selectedList.length} / 500 • Page {catalogQuery.data?.page ?? 1} of{' '}
-            {catalogQuery.data?.totalPages ?? 1}
+            {t('listings.publishModal.paginationSummary', {
+              selected: selectedList.length,
+              page: catalogQuery.data?.page ?? 1,
+              totalPages: catalogQuery.data?.totalPages ?? 1,
+            })}
           </span>
           <div className="flex items-center gap-1">
             <Button
@@ -230,7 +234,7 @@ export function PublishProductsModal({
               disabled={(catalogQuery.data?.page ?? 1) <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
             >
-              Prev
+              {t('listings.publishModal.prev')}
             </Button>
             <Button
               size="sm"
@@ -241,7 +245,7 @@ export function PublishProductsModal({
               }
               onClick={() => setPage((p) => p + 1)}
             >
-              Next
+              {t('listings.common.next')}
             </Button>
           </div>
         </div>
@@ -254,7 +258,7 @@ export function PublishProductsModal({
 
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={onClose} disabled={isSubmitting}>
-            Cancel
+            {t('listings.common.cancel')}
           </Button>
           <Button
             size="sm"
@@ -269,8 +273,8 @@ export function PublishProductsModal({
             }}
           >
             {isSubmitting
-              ? 'Publishing...'
-              : `Publish Selected (${selectedList.length})`}
+              ? t('listings.publishModal.publishing')
+              : t('listings.publishModal.publishSelected', { count: selectedList.length })}
           </Button>
         </DialogFooter>
       </DialogContent>

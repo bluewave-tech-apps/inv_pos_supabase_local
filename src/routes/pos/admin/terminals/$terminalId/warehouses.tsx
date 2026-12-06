@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Warehouse } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { Button } from '@/components/ui/button'
@@ -16,8 +18,8 @@ import { PosWarehouseAssignmentPanel } from '@/modules/pos/components/admin/PosW
 export const Route = createFileRoute('/pos/admin/terminals/$terminalId/warehouses')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Terminal Warehouse Allowlist',
-      description: 'Assign default and allowed sales/return warehouses for this POS terminal.',
+      title: i18n.t('pos:adminSeo.terminalWarehousesTitle'),
+      description: i18n.t('pos:adminSeo.terminalWarehousesDescription'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -27,6 +29,7 @@ export const Route = createFileRoute('/pos/admin/terminals/$terminalId/warehouse
 })
 
 function TerminalWarehousesPage() {
+  const { t } = useTranslation('pos')
   const { terminalId } = Route.useParams()
   const queryClient = useQueryClient()
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -82,7 +85,11 @@ function TerminalWarehousesPage() {
     },
     onError: (err) => {
       setSavedNotice(false)
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to save warehouse rules.')
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : t('adminRoutes.terminals.warehousesSaveErrorFallback')
+      )
     },
   })
 
@@ -92,30 +99,34 @@ function TerminalWarehousesPage() {
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" asChild>
             <Link to="/pos/admin/terminals/$terminalId" params={{ terminalId }}>
-              <ArrowLeft className="mr-1.5 h-4 w-4" />
-              Terminal Detail
+              <ArrowLeft className="me-1.5 h-4 w-4 rtl:rotate-180" />
+              {t('adminRoutes.common.terminalDetail')}
             </Link>
           </Button>
           <div>
             <h1 className="flex items-center gap-2 text-2xl font-bold">
               <Warehouse className="h-5 w-5 text-amber-400" />
-              Terminal Warehouses {terminal ? `— ${terminal.terminalCode}` : ''}
+              {terminal
+                ? t('adminRoutes.terminals.warehousesTitleWithCode', {
+                    code: terminal.terminalCode,
+                  })
+                : t('adminRoutes.terminals.warehousesTitle')}
             </h1>
             <p className="text-sm text-muted-foreground">
-              Manage authorized fulfillment and return warehouses within the store scope.
+              {t('adminRoutes.terminals.warehousesSubtitle')}
             </p>
           </div>
         </div>
 
         {savedNotice && (
           <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-300">
-            Terminal warehouse allowlist and default warehouse saved.
+            {t('adminRoutes.terminals.warehousesSaved')}
           </div>
         )}
 
         {loadingTerminal || loadingLookups || !terminal ? (
           <div className="rounded-lg border border-border p-10 text-center text-sm text-muted-foreground">
-            Loading warehouses...
+            {t('adminRoutes.terminals.loadingWarehouses')}
           </div>
         ) : (
           <PosWarehouseAssignmentPanel

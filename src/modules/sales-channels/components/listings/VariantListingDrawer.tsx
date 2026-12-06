@@ -1,5 +1,6 @@
 import React from 'react'
 import { PauseCircle, PlayCircle, StopCircle } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -37,23 +38,35 @@ export function VariantListingDrawer({
   onSaveOverrides,
   onTransition,
 }: VariantListingDrawerProps) {
+  const { t, i18n } = useTranslation('sales-channels')
+  const locale = i18n.language?.startsWith('ar') ? 'ar-EG' : 'en-US'
+
   return (
     <Dialog open={listing !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <span>Listing Inspector & Overrides</span>
+            <span>{t('listings.drawer.title')}</span>
             {listing && (
               <Badge variant="outline" className="text-[11px]">
-                {listing.listingStatus}
+                {t(`listingStatuses.${listing.listingStatus}`, {
+                  defaultValue: listing.listingStatus,
+                })}
               </Badge>
             )}
           </DialogTitle>
           <DialogDescription>
             {listing
-              ? `${listing.productCode ?? listing.productId} — ${listing.productName ?? ''}${
-                  listing.variantSku ? ` • Variant ${listing.variantSku}` : ''
-                }`
+              ? listing.variantSku
+                ? t('listings.drawer.subtitleWithVariant', {
+                    code: listing.productCode ?? listing.productId,
+                    name: listing.productName ?? '',
+                    sku: listing.variantSku,
+                  })
+                : t('listings.drawer.subtitle', {
+                    code: listing.productCode ?? listing.productId,
+                    name: listing.productName ?? '',
+                  })
               : ''}
           </DialogDescription>
         </DialogHeader>
@@ -62,15 +75,25 @@ export function VariantListingDrawer({
           <div className="space-y-5">
             <div className="rounded-lg border border-border p-3 text-xs space-y-1.5">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Central Product Status:</span>
-                <span className="font-medium">{listing.productStatus ?? 'UNKNOWN'}</span>
+                <span className="text-muted-foreground">
+                  {t('listings.drawer.centralStatusLabel')}
+                </span>
+                <span className="font-medium">
+                  {listing.productStatus
+                    ? t(`statuses.${listing.productStatus}`, {
+                        defaultValue: listing.productStatus,
+                      })
+                    : t('listings.common.unknown')}
+                </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Last Published:</span>
+                <span className="text-muted-foreground">
+                  {t('listings.drawer.lastPublishedLabel')}
+                </span>
                 <span>
                   {listing.publishedAt
-                    ? new Date(listing.publishedAt).toLocaleString()
-                    : 'Never'}
+                    ? new Date(listing.publishedAt).toLocaleString(locale)
+                    : t('listings.drawer.neverPublished')}
                 </span>
               </div>
               <div className="flex flex-wrap gap-2 pt-2">
@@ -84,7 +107,7 @@ export function VariantListingDrawer({
                       onClick={() => onTransition(listing, 'publish')}
                     >
                       <PlayCircle className="h-3.5 w-3.5 text-emerald-500" />
-                      Publish
+                      {t('listings.drawer.actions.publish')}
                     </Button>
                   </PermissionGate>
                 )}
@@ -98,7 +121,7 @@ export function VariantListingDrawer({
                       onClick={() => onTransition(listing, 'unpublish')}
                     >
                       <PauseCircle className="h-3.5 w-3.5 text-amber-500" />
-                      Unpublish (Keep External IDs)
+                      {t('listings.drawer.actions.unpublish')}
                     </Button>
                   </PermissionGate>
                 )}
@@ -112,7 +135,7 @@ export function VariantListingDrawer({
                       onClick={() => onTransition(listing, 'suspend')}
                     >
                       <StopCircle className="h-3.5 w-3.5 text-rose-500" />
-                      Suspend
+                      {t('listings.drawer.actions.suspend')}
                     </Button>
                   </PermissionGate>
                 )}

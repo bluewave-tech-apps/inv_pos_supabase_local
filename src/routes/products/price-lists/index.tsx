@@ -7,6 +7,7 @@
 import React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { Layers, Sliders, Settings } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/hooks/use-toast'
@@ -35,6 +36,7 @@ function PriceListsRouteComponent() {
 }
 
 function PriceListsPageContent() {
+  const { t } = useTranslation('pricing')
   const queryClient = useQueryClient()
   const { toast } = useToast()
 
@@ -77,8 +79,11 @@ function PriceListsPageContent() {
     onSuccess: (created) => {
       invalidateAll()
       toast({
-        title: 'Price list created',
-        description: `${created.name} (${created.code}) created with Draft Version 1.`,
+        title: t('routes.index.createdToastTitle'),
+        description: t('routes.index.createdToastDesc', {
+          name: created.name,
+          code: created.code,
+        }),
       })
     },
   })
@@ -88,14 +93,17 @@ function PriceListsPageContent() {
     onSuccess: (updated) => {
       invalidateAll()
       toast({
-        title: 'Price list enabled',
-        description: `${updated.name} (${updated.code}) is now ACTIVE.`,
+        title: t('routes.index.enabledToastTitle'),
+        description: t('routes.index.enabledToastDesc', {
+          name: updated.name,
+          code: updated.code,
+        }),
       })
     },
     onError: (err) => {
       toast({
-        title: 'Failed to enable price list',
-        description: err instanceof Error ? err.message : 'Operation failed',
+        title: t('routes.index.enableErrorTitle'),
+        description: err instanceof Error ? err.message : t('routes.index.operationFailed'),
         variant: 'destructive',
       })
     },
@@ -106,14 +114,17 @@ function PriceListsPageContent() {
     onSuccess: (updated) => {
       invalidateAll()
       toast({
-        title: 'Price list disabled',
-        description: `${updated.name} (${updated.code}) is now INACTIVE.`,
+        title: t('routes.index.disabledToastTitle'),
+        description: t('routes.index.disabledToastDesc', {
+          name: updated.name,
+          code: updated.code,
+        }),
       })
     },
     onError: (err) => {
       toast({
-        title: 'Cannot disable price list',
-        description: err instanceof Error ? err.message : 'Operation failed',
+        title: t('routes.index.disableErrorTitle'),
+        description: err instanceof Error ? err.message : t('routes.index.operationFailed'),
         variant: 'destructive',
       })
     },
@@ -124,14 +135,17 @@ function PriceListsPageContent() {
     onSuccess: (updated) => {
       invalidateAll()
       toast({
-        title: 'Price list archived',
-        description: `${updated.name} (${updated.code}) has been archived.`,
+        title: t('routes.index.archivedToastTitle'),
+        description: t('routes.index.archivedToastDesc', {
+          name: updated.name,
+          code: updated.code,
+        }),
       })
     },
     onError: (err) => {
       toast({
-        title: 'Cannot archive price list',
-        description: err instanceof Error ? err.message : 'Operation failed',
+        title: t('routes.index.archiveErrorTitle'),
+        description: err instanceof Error ? err.message : t('routes.index.operationFailed'),
         variant: 'destructive',
       })
     },
@@ -144,7 +158,7 @@ function PriceListsPageContent() {
           <Link to="/products/price-lists/assignments">
             <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
               <Layers className="h-3.5 w-3.5" />
-              Scope Assignments
+              {t('routes.index.scopeAssignmentsBtn')}
             </Button>
           </Link>
         </PermissionGate>
@@ -152,7 +166,7 @@ function PriceListsPageContent() {
           <Link to="/products/price-lists/preview">
             <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
               <Sliders className="h-3.5 w-3.5" />
-              Pricing Simulator
+              {t('routes.index.pricingSimulatorBtn')}
             </Button>
           </Link>
         </PermissionGate>
@@ -160,7 +174,7 @@ function PriceListsPageContent() {
           <Link to="/products/price-lists/settings">
             <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
               <Settings className="h-3.5 w-3.5" />
-              Pricing Settings
+              {t('routes.index.pricingSettingsBtn')}
             </Button>
           </Link>
         </PermissionGate>

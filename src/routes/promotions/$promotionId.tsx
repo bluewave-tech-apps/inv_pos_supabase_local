@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { useAuth } from '@/modules/auth/hooks/useAuth'
@@ -21,8 +23,8 @@ import {
 export const Route = createFileRoute('/promotions/$promotionId')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Promotion Detail & Versions',
-      description: 'Inspect promotion versions, conditions, rewards, scope, and approval history.',
+      title: i18n.t('promotions:meta.detailTitle'),
+      description: i18n.t('promotions:meta.detailDescription'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -32,6 +34,7 @@ export const Route = createFileRoute('/promotions/$promotionId')({
 })
 
 function PromotionDetailRoute() {
+  const { t } = useTranslation('promotions')
   const { promotionId } = Route.useParams()
   const { employeeProfile } = useAuth()
   const { profile: authProfile, hasPermission } = useAuthorization()
@@ -66,7 +69,7 @@ function PromotionDetailRoute() {
     <ScreenGuard screenKey="promotions.catalog.detail">
       <div className="p-6 max-w-7xl mx-auto">
         {loading ? (
-          <div className="text-sm text-muted-foreground">Loading promotion details...</div>
+          <div className="text-sm text-muted-foreground">{t('details.loading')}</div>
         ) : promotion ? (
           <PromotionDetailsTabs
             promotion={promotion}
@@ -116,7 +119,7 @@ function PromotionDetailRoute() {
             }}
           />
         ) : (
-          <div className="text-sm text-destructive">Promotion not found.</div>
+          <div className="text-sm text-destructive">{t('details.notFound')}</div>
         )}
       </div>
     </ScreenGuard>

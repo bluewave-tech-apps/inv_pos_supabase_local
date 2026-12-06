@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { useTranslation } from 'react-i18next'
 import { Check, ChevronsUpDown, Search, X, Loader2 } from 'lucide-react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { cn } from '@/lib/utils'
@@ -43,13 +44,13 @@ export function VirtualCombobox({
   options,
   value,
   onChange,
-  placeholder = 'Select an option...',
-  searchPlaceholder = 'Type to search...',
-  emptyText = 'No matching results found.',
+  placeholder,
+  searchPlaceholder,
+  emptyText,
   disabled = false,
   isLoading = false,
   allowClear = true,
-  clearLabel = 'None (Clear selection)',
+  clearLabel,
   className,
   triggerClassName,
   popoverWidth,
@@ -57,6 +58,11 @@ export function VirtualCombobox({
   error = false,
   id,
 }: VirtualComboboxProps) {
+  const { t } = useTranslation()
+  const resolvedPlaceholder = placeholder ?? t('common.combobox.placeholder')
+  const resolvedSearchPlaceholder = searchPlaceholder ?? t('common.combobox.searchPlaceholder')
+  const resolvedEmptyText = emptyText ?? t('common.combobox.emptyText')
+  const resolvedClearLabel = clearLabel ?? t('common.combobox.noneOption')
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState('')
   const [focusedIndex, setFocusedIndex] = React.useState(0)
@@ -173,11 +179,11 @@ export function VirtualCombobox({
               triggerClassName
             )}
           >
-            <span className="truncate flex-1 pr-2">
+            <span className="truncate flex-1 pe-2">
               {isLoading ? (
                 <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Loading...
+                  {t('common.combobox.loading')}
                 </span>
               ) : selectedOption ? (
                 <span className="inline-flex items-center gap-2 truncate">
@@ -191,7 +197,7 @@ export function VirtualCombobox({
                   )}
                 </span>
               ) : (
-                placeholder
+                resolvedPlaceholder
               )}
             </span>
 
@@ -208,7 +214,7 @@ export function VirtualCombobox({
                     }
                   }}
                   className="p-0.5 rounded-full hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
-                  title="Clear selection"
+                  title={t('common.combobox.clearSelection')}
                 >
                   <X className="h-3.5 w-3.5" />
                 </span>
@@ -225,11 +231,11 @@ export function VirtualCombobox({
         >
           {/* Search Input Header */}
           <div className="flex items-center border-b border-border/60 px-3 py-2 bg-muted/20">
-            <Search className="h-4 w-4 text-muted-foreground shrink-0 mr-2" />
+            <Search className="h-4 w-4 text-muted-foreground shrink-0 me-2" />
             <input
               type="text"
               className="w-full bg-transparent text-sm placeholder:text-muted-foreground focus:outline-none"
-              placeholder={searchPlaceholder}
+              placeholder={resolvedSearchPlaceholder}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value)
@@ -270,13 +276,13 @@ export function VirtualCombobox({
                     !value ? 'opacity-100 text-primary' : 'opacity-0'
                   )}
                 />
-                <span className="italic">{clearLabel}</span>
+                <span className="italic">{resolvedClearLabel}</span>
               </div>
             )}
 
             {filteredOptions.length === 0 ? (
               <div className="py-6 text-center text-xs text-muted-foreground">
-                {emptyText}
+                {resolvedEmptyText}
               </div>
             ) : (
               <div

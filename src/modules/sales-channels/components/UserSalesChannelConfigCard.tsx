@@ -6,6 +6,7 @@
 import React, { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, AlertTriangle, Loader2, Store, Save } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -30,6 +31,7 @@ interface UserSalesChannelConfigCardProps {
 }
 
 export function UserSalesChannelConfigCard({ employeeId }: UserSalesChannelConfigCardProps) {
+  const { t } = useTranslation('sales-channels')
   const queryClient = useQueryClient()
   const { data, isLoading } = useQuery({
     queryKey: ['sales-channels', 'user-preview', employeeId],
@@ -55,13 +57,13 @@ export function UserSalesChannelConfigCard({ employeeId }: UserSalesChannelConfi
         },
       }),
     onSuccess: async () => {
-      toast.success('User sales channel configuration updated')
+      toast.success(t('rbacConfig.user.saveSuccess'))
       await queryClient.invalidateQueries({
         queryKey: ['sales-channels', 'user-preview', employeeId],
       })
     },
     onError: (err) => {
-      toast.error(err instanceof Error ? err.message : 'Failed to update user sales channels')
+      toast.error(err instanceof Error ? err.message : t('rbacConfig.user.saveError'))
     },
   })
 
@@ -80,10 +82,10 @@ export function UserSalesChannelConfigCard({ employeeId }: UserSalesChannelConfi
           <div>
             <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
               <Store className="h-4 w-4 text-amber-400" />
-              Sales Configuration & Default Sales Channel
+              {t('rbacConfig.user.title')}
             </CardTitle>
             <CardDescription className="text-xs text-muted-foreground mt-0.5">
-              User Default overrides Role Default by Priority and Company Default.
+              {t('rbacConfig.user.description')}
             </CardDescription>
           </div>
           {data?.effective && (
@@ -95,10 +97,11 @@ export function UserSalesChannelConfigCard({ employeeId }: UserSalesChannelConfi
                   : 'border-emerald-500/40 text-emerald-300 bg-emerald-500/10'
               }
             >
-              Effective:{' '}
-              {data.effective.resolvedChannelName
-                ? `${data.effective.resolvedChannelName} (${data.effective.resolutionSource})`
-                : data.effective.status}
+              {t('rbacConfig.user.effectiveBadge', {
+                value: data.effective.resolvedChannelName
+                  ? `${data.effective.resolvedChannelName} (${data.effective.resolutionSource})`
+                  : data.effective.status,
+              })}
             </Badge>
           )}
         </div>
@@ -107,19 +110,19 @@ export function UserSalesChannelConfigCard({ employeeId }: UserSalesChannelConfi
         {isLoading ? (
           <div className="flex items-center gap-2 text-muted-foreground py-4">
             <Loader2 className="h-4 w-4 animate-spin text-primary-text" />
-            Loading sales channel assignments...
+            {t('rbacConfig.user.loading')}
           </div>
         ) : !data ? null : (
           <>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label className="text-xs text-foreground/85">User Default Sales Channel</Label>
+                <Label className="text-xs text-foreground/85">{t('rbacConfig.user.defaultChannelLabel')}</Label>
                 <Select value={defaultChannelId} onValueChange={setDefaultChannelId}>
                   <SelectTrigger className="bg-card border-border text-foreground h-9">
-                    <SelectValue placeholder="Inherit from role or company" />
+                    <SelectValue placeholder={t('rbacConfig.user.defaultChannelPlaceholder')} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="NONE">Inherit (Role Priority / Company Default)</SelectItem>
+                    <SelectItem value="NONE">{t('rbacConfig.user.inheritOption')}</SelectItem>
                     {data.availableChannels.map((ch) => (
                       <SelectItem key={ch.id} value={ch.id}>
                         {ch.name} ({ch.code})
@@ -130,7 +133,7 @@ export function UserSalesChannelConfigCard({ employeeId }: UserSalesChannelConfi
               </div>
 
               <div className="space-y-2">
-                <Label className="text-xs text-foreground/85">Effective Channel Preview</Label>
+                <Label className="text-xs text-foreground/85">{t('rbacConfig.user.effectivePreviewLabel')}</Label>
                 <div className="rounded-lg border border-border bg-card/70 p-2.5 space-y-1">
                   <div className="flex items-center gap-1.5 font-medium text-foreground">
                     {data.effective.status === 'CONFLICT_REQUIRES_SELECTION' ? (
@@ -139,7 +142,7 @@ export function UserSalesChannelConfigCard({ employeeId }: UserSalesChannelConfi
                       <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
                     )}
                     <span>
-                      {data.effective.resolvedChannelName ?? 'Manual Selection Required'}
+                      {data.effective.resolvedChannelName ?? t('rbacConfig.user.manualSelectionRequired')}
                     </span>
                   </div>
                   <p className="text-[11px] text-muted-foreground">{data.effective.explanation}</p>
@@ -149,7 +152,7 @@ export function UserSalesChannelConfigCard({ employeeId }: UserSalesChannelConfi
 
             <div className="space-y-2">
               <Label className="text-xs text-foreground/85">
-                Explicitly Allowed Sales Channels (leave empty to inherit from roles)
+                {t('rbacConfig.user.allowedChannelsLabel')}
               </Label>
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                 {data.availableChannels.map((ch) => {
@@ -164,7 +167,7 @@ export function UserSalesChannelConfigCard({ employeeId }: UserSalesChannelConfi
                         onCheckedChange={(val) => toggleAllowed(ch.id, Boolean(val))}
                       />
                       <span className="text-foreground truncate">{ch.name}</span>
-                      <span className="ml-auto font-mono text-[10px] text-muted-foreground">
+                      <span className="ms-auto font-mono text-[10px] text-muted-foreground">
                         {ch.code}
                       </span>
                     </label>
@@ -175,15 +178,18 @@ export function UserSalesChannelConfigCard({ employeeId }: UserSalesChannelConfi
 
             {data.inheritedRoles.length > 0 && (
               <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">Inherited Role Channel Defaults</Label>
+                <Label className="text-xs text-muted-foreground">{t('rbacConfig.user.inheritedRolesLabel')}</Label>
                 <div className="flex flex-wrap gap-2">
                   {data.inheritedRoles.map((r) => (
                     <Badge key={r.roleId} variant="secondary" className="text-[11px] font-normal">
-                      {r.roleName} (priority {r.channelPriority}):{' '}
-                      {r.defaultSalesChannelId
-                        ? data.availableChannels.find((c) => c.id === r.defaultSalesChannelId)
-                            ?.name ?? r.defaultSalesChannelId
-                        : 'None'}
+                      {t('rbacConfig.user.inheritedRoleItem', {
+                        roleName: r.roleName,
+                        priority: r.channelPriority,
+                        channelName: r.defaultSalesChannelId
+                          ? (data.availableChannels.find((c) => c.id === r.defaultSalesChannelId)
+                              ?.name ?? r.defaultSalesChannelId)
+                          : t('rbacConfig.user.noneValue'),
+                      })}
                     </Badge>
                   ))}
                 </div>
@@ -204,7 +210,7 @@ export function UserSalesChannelConfigCard({ employeeId }: UserSalesChannelConfi
                   ) : (
                     <Save className="h-3.5 w-3.5" />
                   )}
-                  Save Channel Assignment
+                  {t('rbacConfig.user.saveButton')}
                 </Button>
               </div>
             </PermissionGate>

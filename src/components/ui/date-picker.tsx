@@ -1,5 +1,7 @@
 import * as React from 'react'
 import { format, parse, isValid, startOfDay } from 'date-fns'
+import { arEG } from 'date-fns/locale'
+import { useTranslation } from 'react-i18next'
 import { Calendar as CalendarIcon, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -26,7 +28,7 @@ export interface DatePickerProps {
 export function DatePicker({
   value,
   onChange,
-  placeholder = 'Pick a date',
+  placeholder,
   minDate,
   maxDate,
   disabled = false,
@@ -35,6 +37,9 @@ export function DatePicker({
   className,
   id,
 }: DatePickerProps) {
+  const { t, i18n } = useTranslation()
+  const resolvedPlaceholder = placeholder ?? t('common.datePicker.placeholder')
+  const dateLocale = i18n.language?.startsWith('ar') ? arEG : undefined
   const [open, setOpen] = React.useState(false)
   const containerRef = React.useRef<HTMLDivElement>(null)
   const [isInDialog, setIsInDialog] = React.useState(false)
@@ -107,7 +112,7 @@ export function DatePicker({
             <div className="flex items-center gap-2 truncate">
               <CalendarIcon className="h-4 w-4 shrink-0 opacity-60" />
               <span className="truncate">
-                {selectedDate ? format(selectedDate, 'PPP') : placeholder}
+                {selectedDate ? format(selectedDate, 'PPP', { locale: dateLocale }) : resolvedPlaceholder}
               </span>
             </div>
           </Button>
@@ -135,8 +140,8 @@ export function DatePicker({
           onPointerDown={(e) => e.stopPropagation()}
           onClick={handleClear}
           className="absolute end-2 top-1/2 -translate-y-1/2 p-0.5 rounded-full hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-          title="Clear date"
-          aria-label="Clear date"
+          title={t('common.datePicker.clearDate')}
+          aria-label={t('common.datePicker.clearDate')}
         >
           <X className="h-3.5 w-3.5" />
         </button>

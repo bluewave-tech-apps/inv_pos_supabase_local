@@ -7,6 +7,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { createFileRoute, useNavigate, Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
   ShoppingBag,
@@ -45,6 +46,7 @@ export const Route = createFileRoute('/purchasing/orders/$orderId/edit')({
 });
 
 function EditPurchaseOrderPage() {
+  const { t } = useTranslation('purchasing');
   const { orderId } = Route.useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -126,30 +128,30 @@ function EditPurchaseOrderPage() {
       value: b.id,
       label: `[${b.branchCode}] ${b.name}`,
       code: b.branchCode,
-      subLabel: b.branchTypeName ? `Type: ${b.branchTypeName}` : (b.email ?? undefined),
-      badge: 'Active',
+      subLabel: b.branchTypeName ? t('orders.typePrefix', { type: b.branchTypeName }) : (b.email ?? undefined),
+      badge: t('common.active'),
       keywords: [b.branchCode, b.name, b.branchTypeName],
     }));
     if (po && branchId === po.branchId && !mapped.some((b) => b.value === po.branchId)) {
       mapped.unshift({
         value: po.branchId,
-        label: po.branchName || `Branch #${po.branchId}`,
+        label: po.branchName || t('orders.branchFallback', { id: po.branchId }),
         code: '',
-        subLabel: 'Saved on Draft PO',
-        badge: 'Current',
+        subLabel: t('orders.savedOnDraftPo'),
+        badge: t('orders.currentBadge'),
         keywords: [po.branchName],
       });
     }
     return mapped;
-  }, [branches, po, branchId]);
+  }, [branches, po, branchId, t]);
 
   const warehouseOptions: VirtualComboboxOption[] = useMemo(() => {
     const mapped: VirtualComboboxOption[] = warehouses.map((w) => ({
       value: w.id,
       label: `[${w.warehouseCode}] ${w.name}`,
       code: w.warehouseCode,
-      subLabel: `${w.warehouseTypeName}${w.isCentral ? ' • Central' : ''}`,
-      badge: w.isCentral ? 'Central' : w.warehouseStatusName,
+      subLabel: `${w.warehouseTypeName}${w.isCentral ? ` • ${t('common.central')}` : ''}`,
+      badge: w.isCentral ? t('common.central') : w.warehouseStatusName,
       keywords: [w.warehouseCode, w.name, w.warehouseTypeName],
     }));
     if (
@@ -160,15 +162,15 @@ function EditPurchaseOrderPage() {
     ) {
       mapped.unshift({
         value: po.warehouseId,
-        label: po.warehouseCode ? `[${po.warehouseCode}] ${po.warehouseName}` : (po.warehouseName || `Warehouse #${po.warehouseId}`),
+        label: po.warehouseCode ? `[${po.warehouseCode}] ${po.warehouseName}` : (po.warehouseName || t('orders.warehouseFallback', { id: po.warehouseId })),
         code: po.warehouseCode || undefined,
-        subLabel: po.isVirtualTransitWarehouse ? 'Virtual Transit Warehouse' : 'Saved on Draft PO',
-        badge: po.isVirtualTransitWarehouse ? 'Virtual Transit' : 'Current',
+        subLabel: po.isVirtualTransitWarehouse ? t('orders.virtualTransitWarehouse') : t('orders.savedOnDraftPo'),
+        badge: po.isVirtualTransitWarehouse ? t('orders.virtualTransit') : t('orders.currentBadge'),
         keywords: [po.warehouseCode || '', po.warehouseName],
       });
     }
     return mapped;
-  }, [warehouses, po, branchId, warehouseId]);
+  }, [warehouses, po, branchId, warehouseId, t]);
 
   const supplierOptions: VirtualComboboxOption[] = useMemo(() => {
     const mapped: VirtualComboboxOption[] = suppliers.map((s) => ({
@@ -176,26 +178,26 @@ function EditPurchaseOrderPage() {
       label: `[${s.code}] ${s.name}`,
       code: s.code,
       subLabel: [
-        s.taxNumber ? `Tax: ${s.taxNumber}` : null,
-        s.paymentTerms ? `Terms: ${s.paymentTerms}` : null,
+        s.taxNumber ? t('orders.taxPrefix', { tax: s.taxNumber }) : null,
+        s.paymentTerms ? t('orders.termsPrefix', { terms: s.paymentTerms }) : null,
       ]
         .filter(Boolean)
         .join(' • '),
-      badge: s.complianceStatus || 'Active',
+      badge: s.complianceStatus || t('common.active'),
       keywords: [s.code, s.name, s.taxNumber || ''],
     }));
     if (po && supplierId === po.supplierId && !mapped.some((s) => s.value === po.supplierId)) {
       mapped.unshift({
         value: po.supplierId,
-        label: po.supplierCode ? `[${po.supplierCode}] ${po.supplierName}` : (po.supplierName || `Supplier #${po.supplierId}`),
+        label: po.supplierCode ? `[${po.supplierCode}] ${po.supplierName}` : (po.supplierName || t('orders.supplierFallback', { id: po.supplierId })),
         code: po.supplierCode || undefined,
-        subLabel: 'Saved on Draft PO',
-        badge: 'Current',
+        subLabel: t('orders.savedOnDraftPo'),
+        badge: t('orders.currentBadge'),
         keywords: [po.supplierCode, po.supplierName],
       });
     }
     return mapped;
-  }, [suppliers, po, supplierId]);
+  }, [suppliers, po, supplierId, t]);
 
   const handleBranchChange = (newBranchId: string) => {
     if (newBranchId === branchId) return;
@@ -215,10 +217,10 @@ function EditPurchaseOrderPage() {
 
   const buildUpdatePayload = () => {
     if (!branchId || !warehouseId || !supplierId) {
-      throw new Error('Branch, Warehouse, and Supplier are required.');
+      throw new Error(t('orders.errMissingScoping'));
     }
     if (lines.length === 0) {
-      throw new Error('At least one order line item is required.');
+      throw new Error(t('orders.errMissingLines'));
     }
 
     return {
@@ -274,14 +276,14 @@ function EditPurchaseOrderPage() {
       navigate({ to: '/purchasing/orders/$orderId', params: { orderId } });
     },
     onError: (err: unknown) => {
-      setErrorMessage(formatPurchasingError(err, 'Failed to update Draft Purchase Order.'));
+      setErrorMessage(formatPurchasingError(err, t('orders.errUpdateFailed')));
     },
   });
 
   if (isLoadingPO) {
     return (
       <div className="p-8 text-center text-muted-foreground">
-        Loading purchase order for editing...
+        {t('orders.loadingForEdit')}
       </div>
     );
   }
@@ -291,10 +293,10 @@ function EditPurchaseOrderPage() {
       <div className="p-6 max-w-3xl mx-auto">
         <Card>
           <CardContent className="pt-6 space-y-4 text-center">
-            <p className="text-muted-foreground">Purchase Order not found.</p>
+            <p className="text-muted-foreground">{t('orders.notFound')}</p>
             <Link to="/purchasing/orders">
               <Button variant="outline" size="sm">
-                Back to Purchase Orders
+                {t('orders.backToOrders')}
               </Button>
             </Link>
           </CardContent>
@@ -310,17 +312,18 @@ function EditPurchaseOrderPage() {
           <CardContent className="pt-6 space-y-4">
             <div className="flex items-center gap-2 text-amber-600 font-semibold">
               <AlertCircle className="w-5 h-5" />
-              <span>Purchase Order Cannot Be Edited</span>
+              <span>{t('orders.cannotEditTitle')}</span>
             </div>
             <p className="text-sm text-muted-foreground">
-              Only Purchase Orders in <strong>DRAFT</strong> status can be edited. Order{' '}
-              <span className="font-mono font-medium text-foreground">{po.poNumber}</span> is currently{' '}
-              <strong>{po.status}</strong>.
+              {t('orders.cannotEditDesc', {
+                poNumber: po.poNumber,
+                status: t(`status.${po.status}`, { defaultValue: po.status }),
+              })}
             </p>
             <Link to="/purchasing/orders/$orderId" params={{ orderId: po.id }}>
               <Button variant="outline" size="sm" className="flex items-center gap-1.5">
-                <ArrowLeft className="w-4 h-4" />
-                Back to Order Details
+                <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+                {t('orders.backToOrderDetails')}
               </Button>
             </Link>
           </CardContent>
@@ -336,16 +339,16 @@ function EditPurchaseOrderPage() {
         <div className="flex items-center gap-3">
           <Link to="/purchasing/orders/$orderId" params={{ orderId: po.id }}>
             <Button variant="ghost" size="icon" className="h-8 w-8">
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
             </Button>
           </Link>
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
               <ShoppingBag className="w-6 h-6 text-primary" />
-              Edit Draft <span className="font-mono">{po.poNumber}</span>
+              {t('orders.editDraftTitle')} <span className="font-mono">{po.poNumber}</span>
             </h1>
             <p className="text-sm text-muted-foreground">
-              Update commercial header details or line items, then save or resubmit for approval.
+              {t('orders.editDraftSubtitle')}
             </p>
           </div>
         </div>
@@ -361,7 +364,7 @@ function EditPurchaseOrderPage() {
               navigate({ to: '/purchasing/orders/$orderId', params: { orderId } });
             }}
           >
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button
             type="button"
@@ -372,7 +375,7 @@ function EditPurchaseOrderPage() {
             className="flex items-center gap-1.5"
           >
             <Save className="w-4 h-4" />
-            {saveDraftMutation.isPending ? 'Saving...' : 'Save Draft'}
+            {saveDraftMutation.isPending ? t('orders.saving') : t('orders.saveDraft')}
           </Button>
           <Button
             type="button"
@@ -382,7 +385,7 @@ function EditPurchaseOrderPage() {
             className="flex items-center gap-1.5"
           >
             <Send className="w-4 h-4" />
-            {saveDraftMutation.isPending ? 'Submitting...' : 'Save & Resubmit for Approval'}
+            {saveDraftMutation.isPending ? t('orders.submitting') : t('orders.saveAndResubmit')}
           </Button>
         </div>
       </div>
@@ -399,7 +402,7 @@ function EditPurchaseOrderPage() {
           <div className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 flex-shrink-0 text-amber-600 dark:text-amber-400" />
             <span>
-              A newer version of this draft PO was loaded from the server. Your unsaved edits are preserved.
+              {t('orders.staleVersionBanner')}
             </span>
           </div>
           <Button
@@ -410,7 +413,7 @@ function EditPurchaseOrderPage() {
             className="shrink-0 flex items-center gap-1.5 border-amber-500/40 hover:bg-amber-500/20"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            Reload Latest
+            {t('orders.reloadLatest')}
           </Button>
         </div>
       )}
@@ -420,29 +423,29 @@ function EditPurchaseOrderPage() {
       {/* Header Fields Form */}
       <Card>
         <CardHeader className="pb-3 border-b border-border/50">
-          <CardTitle className="text-base font-semibold">Commercial & Scoping Details</CardTitle>
+          <CardTitle className="text-base font-semibold">{t('orders.scopingCardTitle')}</CardTitle>
         </CardHeader>
         <CardContent className="pt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
               <Building className="w-3.5 h-3.5" />
-              Branch *
+              {t('orders.branchRequired')}
             </label>
             <VirtualCombobox
               options={branchOptions}
               value={branchId}
               onChange={handleBranchChange}
               isLoading={isLoadingBranches}
-              placeholder="Select Branch..."
-              searchPlaceholder="Search by branch code or name..."
-              emptyText="No matching branches found."
+              placeholder={t('orders.selectBranchPlaceholder')}
+              searchPlaceholder={t('orders.searchBranchPlaceholder')}
+              emptyText={t('orders.emptyBranchText')}
             />
           </div>
 
           <div>
             <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
               <WarehouseIcon className="w-3.5 h-3.5" />
-              Receiving Warehouse *
+              {t('orders.receivingWarehouseRequired')}
             </label>
             <VirtualCombobox
               options={warehouseOptions}
@@ -450,50 +453,50 @@ function EditPurchaseOrderPage() {
               onChange={(val) => setHeader({ warehouseId: val })}
               isLoading={isLoadingWarehouses}
               disabled={!branchId}
-              placeholder={branchId ? 'Select Receiving Warehouse...' : 'Select a Branch first'}
-              searchPlaceholder="Search warehouse code or name..."
-              emptyText={branchId ? 'No warehouses in this branch.' : 'Please select a branch first.'}
+              placeholder={branchId ? t('orders.selectWarehousePlaceholder') : t('orders.selectBranchFirst')}
+              searchPlaceholder={t('orders.searchWarehousePlaceholder')}
+              emptyText={branchId ? t('orders.emptyWarehouseBranch') : t('orders.emptyWarehouseNoBranch')}
             />
           </div>
 
           <div>
             <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
               <Users className="w-3.5 h-3.5" />
-              Supplier *
+              {t('orders.supplierRequired')}
             </label>
             <VirtualCombobox
               options={supplierOptions}
               value={supplierId}
               onChange={handleSupplierChange}
               isLoading={isLoadingSuppliers}
-              placeholder="Select Supplier..."
-              searchPlaceholder="Search by supplier code, name, tax #..."
-              emptyText="No active suppliers found."
+              placeholder={t('orders.selectSupplierPlaceholder')}
+              searchPlaceholder={t('orders.searchSupplierPlaceholder')}
+              emptyText={t('orders.emptySupplierText')}
             />
           </div>
 
           <div>
             <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
               <Calendar className="w-3.5 h-3.5" />
-              Order Date *
+              {t('orders.orderDateRequired')}
             </label>
             <DatePicker
               value={orderDate}
               onChange={(val) => setHeader({ orderDate: val })}
-              placeholder="Pick Order Date"
+              placeholder={t('orders.pickOrderDate')}
             />
           </div>
 
           <div>
             <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
               <Calendar className="w-3.5 h-3.5" />
-              Expected Delivery Date
+              {t('orders.expectedDeliveryDate')}
             </label>
             <DatePicker
               value={expectedDeliveryDate}
               minDate={orderDate}
               onChange={(val) => setHeader({ expectedDeliveryDate: val })}
-              placeholder="Pick Delivery Date"
+              placeholder={t('orders.pickDeliveryDate')}
               allowClear
             />
           </div>
@@ -501,10 +504,10 @@ function EditPurchaseOrderPage() {
           <div>
             <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
               <CreditCard className="w-3.5 h-3.5" />
-              Payment Terms
+              {t('orders.paymentTerms')}
             </label>
             <Input
-              placeholder="e.g. NET 30, Cash on Delivery"
+              placeholder={t('orders.paymentTermsPlaceholder')}
               value={paymentTerms}
               onChange={(e) => setHeader({ paymentTerms: e.target.value })}
             />
@@ -513,10 +516,10 @@ function EditPurchaseOrderPage() {
           <div className="md:col-span-2">
             <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
               <FileText className="w-3.5 h-3.5" />
-              Supplier Quotation / Reference #
+              {t('orders.referenceNumber')}
             </label>
             <Input
-              placeholder="External quote / quotation reference"
+              placeholder={t('orders.referencePlaceholder')}
               value={referenceNumber}
               onChange={(e) => setHeader({ referenceNumber: e.target.value })}
             />
@@ -524,10 +527,10 @@ function EditPurchaseOrderPage() {
 
           <div>
             <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-              Notes / Instructions
+              {t('orders.notesLabel')}
             </label>
             <Input
-              placeholder="Delivery instructions..."
+              placeholder={t('orders.notesPlaceholder')}
               value={notes}
               onChange={(e) => setHeader({ notes: e.target.value })}
             />

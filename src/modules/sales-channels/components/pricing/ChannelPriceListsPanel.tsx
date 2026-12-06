@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import {
   AlertTriangle,
   ArrowUpDown,
@@ -62,6 +63,8 @@ interface ChannelPriceListsPanelProps {
 }
 
 export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProps) {
+  const { t, i18n } = useTranslation('sales-channels')
+  const locale = i18n.language?.startsWith('ar') ? 'ar-EG' : 'en-US'
   const queryClient = useQueryClient()
   const { toast } = useToast()
   const { hasPermission } = useAuthorization()
@@ -110,14 +113,17 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
       setEffectiveTo('')
       invalidate()
       toast({
-        title: 'Price list assigned',
-        description: `${created.priceListName} (${created.priceListCode}) is now linked to this channel.`,
+        title: t('pricing.toasts.assignedTitle'),
+        description: t('pricing.toasts.assignedDescription', {
+          name: created.priceListName,
+          code: created.priceListCode,
+        }),
       })
     },
     onError: (err) => {
-      const msg = err instanceof Error ? err.message : 'Failed to assign price list'
+      const msg = err instanceof Error ? err.message : t('pricing.errors.assignFailed')
       setErrorMessage(msg)
-      toast({ title: 'Assignment failed', description: msg, variant: 'destructive' })
+      toast({ title: t('pricing.toasts.assignFailedTitle'), description: msg, variant: 'destructive' })
     },
   })
 
@@ -136,14 +142,14 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
       setEditingPriorityId(null)
       invalidate()
       toast({
-        title: 'Channel pricing updated',
-        description: 'Price list assignment settings were saved.',
+        title: t('pricing.toasts.updatedTitle'),
+        description: t('pricing.toasts.updatedDescription'),
       })
     },
     onError: (err) => {
-      const msg = err instanceof Error ? err.message : 'Failed to update assignment'
+      const msg = err instanceof Error ? err.message : t('pricing.errors.updateFailed')
       setErrorMessage(msg)
-      toast({ title: 'Update failed', description: msg, variant: 'destructive' })
+      toast({ title: t('pricing.toasts.updateFailedTitle'), description: msg, variant: 'destructive' })
     },
   })
 
@@ -155,14 +161,14 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
       setRemoveTarget(null)
       invalidate()
       toast({
-        title: 'Assignment deactivated',
-        description: 'The price list assignment has been deactivated for this channel.',
+        title: t('pricing.toasts.removedTitle'),
+        description: t('pricing.toasts.removedDescription'),
       })
     },
     onError: (err) => {
-      const msg = err instanceof Error ? err.message : 'Failed to remove assignment'
+      const msg = err instanceof Error ? err.message : t('pricing.errors.removeFailed')
       setErrorMessage(msg)
-      toast({ title: 'Removal failed', description: msg, variant: 'destructive' })
+      toast({ title: t('pricing.toasts.removeFailedTitle'), description: msg, variant: 'destructive' })
     },
   })
 
@@ -198,14 +204,14 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
           <CardHeader className="pb-1.5 pt-3.5 px-4">
             <CardDescription className="text-[11px] flex items-center gap-1.5">
               <Coins className="h-3.5 w-3.5 text-amber-500" />
-              Channel Settlement Currency
+              {t('pricing.summary.settlementCurrency')}
             </CardDescription>
             <CardTitle className="text-lg font-mono">
               {channelCurrencyCode ?? '—'}
             </CardTitle>
           </CardHeader>
           <CardContent className="px-4 pb-3 text-[11px] text-muted-foreground">
-            Only active lists matching this currency can be attached.
+            {t('pricing.summary.settlementCurrencyHint')}
           </CardContent>
         </Card>
 
@@ -213,17 +219,17 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
           <CardHeader className="pb-1.5 pt-3.5 px-4">
             <CardDescription className="text-[11px] flex items-center gap-1.5">
               <BadgePercent className="h-3.5 w-3.5 text-emerald-500" />
-              Effective Channel Lists
+              {t('pricing.summary.effectiveLists')}
             </CardDescription>
             <CardTitle className="text-lg">
               {activeAssignments.length}{' '}
               <span className="text-xs font-normal text-muted-foreground">
-                / {assignments.length} total
+                {t('pricing.summary.ofTotal', { total: assignments.length })}
               </span>
             </CardTitle>
           </CardHeader>
           <CardContent className="px-4 pb-3 text-[11px] text-muted-foreground">
-            {matchingAvailableCount} active company list(s) eligible to attach.
+            {t('pricing.summary.eligibleCount', { count: matchingAvailableCount })}
           </CardContent>
         </Card>
 
@@ -231,21 +237,25 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
           <CardHeader className="pb-1.5 pt-3.5 px-4">
             <CardDescription className="text-[11px] flex items-center gap-1.5">
               <Star className="h-3.5 w-3.5 text-amber-500" />
-              Active Channel Default
+              {t('pricing.summary.activeDefault')}
             </CardDescription>
             <CardTitle className="text-sm font-semibold truncate">
               {currentDefault
                 ? `${currentDefault.priceListName} (${currentDefault.priceListCode})`
-                : 'No active default set'}
+                : t('pricing.summary.noDefault')}
             </CardTitle>
           </CardHeader>
           <CardContent className="px-4 pb-3 text-[11px] text-muted-foreground">
             {currentDefault && currentDefault.priceListStatus !== 'ACTIVE' ? (
               <span className="text-rose-600 dark:text-rose-400 font-medium">
-                Warning: Master price list is {currentDefault.priceListStatus}.
+                {t('pricing.summary.masterStatusWarning', {
+                  status: t(`statuses.${currentDefault.priceListStatus}`, {
+                    defaultValue: currentDefault.priceListStatus,
+                  }),
+                })}
               </span>
             ) : (
-              'Fallback when no higher-priority channel list matches.'
+              t('pricing.summary.defaultFallbackHint')
             )}
           </CardContent>
         </Card>
@@ -258,10 +268,10 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
               <div>
                 <CardTitle className="text-base flex items-center gap-2">
                   <Tag className="h-4 w-4 text-amber-500" />
-                  Attach Channel Price List
+                  {t('pricing.attach.title')}
                 </CardTitle>
                 <CardDescription className="text-xs mt-0.5">
-                  Only ACTIVE, non-archived master price lists are available for selection.
+                  {t('pricing.attach.subtitle')}
                 </CardDescription>
               </div>
               {canViewMasterPriceLists && (
@@ -269,7 +279,7 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
                   to="/products/price-lists"
                   className="inline-flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400 hover:underline"
                 >
-                  Manage Master Price Lists
+                  {t('pricing.attach.manageMasterLists')}
                   <ExternalLink className="h-3 w-3" />
                 </Link>
               )}
@@ -278,16 +288,20 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
           <CardContent className="space-y-4">
             {available.length === 0 && !pricingQuery.isLoading ? (
               <div className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
-                No active master price lists exist yet. Enable or create an active price list in Price Lists Governance first.
+                {t('pricing.attach.noAvailableLists')}
               </div>
             ) : (
               <>
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
                   <div className="md:col-span-2 space-y-1.5">
-                    <Label htmlFor="channel-price-list">Active Price List</Label>
+                    <Label htmlFor="channel-price-list">
+                      {t('pricing.attach.fields.activePriceList')}
+                    </Label>
                     <Select value={priceListId} onValueChange={setPriceListId}>
                       <SelectTrigger id="channel-price-list" className="text-xs">
-                        <SelectValue placeholder="Select an active centralized price list..." />
+                        <SelectValue
+                          placeholder={t('pricing.attach.placeholders.selectPriceList')}
+                        />
                       </SelectTrigger>
                       <SelectContent>
                         {available.map((pl) => (
@@ -296,10 +310,12 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
                             value={pl.id}
                             disabled={!pl.currencyMatchesChannel}
                           >
-                            {pl.code} — {pl.name} ({pl.currencyCode ?? 'N/A'})
-                            {!pl.currencyMatchesChannel ? ' • Currency Mismatch' : ''}
+                            {pl.code} — {pl.name} ({pl.currencyCode ?? t('pricing.common.notAvailable')})
+                            {!pl.currencyMatchesChannel
+                              ? ` • ${t('pricing.attach.currencyMismatchTag')}`
+                              : ''}
                             {pl.currencyMatchesChannel && !pl.hasPublishedVersion
-                              ? ' • Draft Only'
+                              ? ` • ${t('pricing.attach.draftOnlyTag')}`
                               : ''}
                           </SelectItem>
                         ))}
@@ -310,7 +326,7 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
                   <div className="space-y-1.5">
                     <Label htmlFor="channel-pl-priority" className="flex items-center gap-1">
                       <ArrowUpDown className="h-3 w-3 text-muted-foreground" />
-                      Priority (Lower = Higher)
+                      {t('pricing.attach.fields.priorityHint')}
                     </Label>
                     <Input
                       id="channel-pl-priority"
@@ -329,7 +345,7 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
                       onCheckedChange={setIsDefault}
                     />
                     <Label htmlFor="channel-pl-default" className="text-xs font-medium cursor-pointer">
-                      Set as Channel Default
+                      {t('pricing.attach.fields.setDefault')}
                     </Label>
                   </div>
                 </div>
@@ -338,15 +354,17 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
                   <div className="rounded-md border border-amber-300/70 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2">
                     <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                     <span>
-                      <strong>{selectedOption.name}</strong> has no published version yet (Draft Only).
-                      You can attach it now, but a version must be published before prices resolve in live orders.
+                      <strong>{selectedOption.name}</strong>{' '}
+                      {t('pricing.attach.draftOnlyNotice')}
                     </span>
                   </div>
                 )}
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
                   <div className="space-y-1.5">
-                    <Label htmlFor="channel-pl-from">Effective From (optional)</Label>
+                    <Label htmlFor="channel-pl-from">
+                      {t('pricing.attach.fields.effectiveFromOptional')}
+                    </Label>
                     <Input
                       id="channel-pl-from"
                       type="datetime-local"
@@ -355,7 +373,9 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="channel-pl-to">Effective To (optional)</Label>
+                    <Label htmlFor="channel-pl-to">
+                      {t('pricing.attach.fields.effectiveToOptional')}
+                    </Label>
                     <Input
                       id="channel-pl-to"
                       type="datetime-local"
@@ -371,7 +391,9 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
                       onClick={() => assignMutation.mutate()}
                     >
                       <Plus className="h-4 w-4" />
-                      {assignMutation.isPending ? 'Assigning...' : 'Assign Price List'}
+                      {assignMutation.isPending
+                        ? t('pricing.attach.assigning')
+                        : t('actions.assignPriceList')}
                     </Button>
                   </div>
                 </div>
@@ -390,16 +412,16 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
             className="h-6 px-2 text-xs"
             onClick={() => setErrorMessage(null)}
           >
-            Dismiss
+            {t('pricing.common.dismiss')}
           </Button>
         </div>
       )}
 
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Assigned Channel Price Lists</CardTitle>
+          <CardTitle className="text-base">{t('pricing.table.title')}</CardTitle>
           <CardDescription className="text-xs">
-            If a master price list is disabled or archived, it is flagged below and automatically skipped by the pricing engine.
+            {t('pricing.table.subtitle')}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -407,26 +429,26 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="text-xs">Price List</TableHead>
-                  <TableHead className="text-xs">Currency</TableHead>
-                  <TableHead className="text-xs">Priority</TableHead>
-                  <TableHead className="text-xs">Default</TableHead>
-                  <TableHead className="text-xs">Validity Window</TableHead>
-                  <TableHead className="text-xs">Assignment</TableHead>
-                  <TableHead className="text-xs text-right">Actions</TableHead>
+                  <TableHead className="text-xs">{t('pricing.table.columns.priceList')}</TableHead>
+                  <TableHead className="text-xs">{t('pricing.table.columns.currency')}</TableHead>
+                  <TableHead className="text-xs">{t('fields.priority')}</TableHead>
+                  <TableHead className="text-xs">{t('fields.isDefault')}</TableHead>
+                  <TableHead className="text-xs">{t('pricing.table.columns.validityWindow')}</TableHead>
+                  <TableHead className="text-xs">{t('pricing.table.columns.assignment')}</TableHead>
+                  <TableHead className="text-xs text-end">{t('pricing.table.columns.actions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {pricingQuery.isLoading ? (
                   <TableRow>
                     <TableCell colSpan={7} className="text-center py-8 text-xs text-muted-foreground">
-                      Loading price list assignments...
+                      {t('pricing.table.loading')}
                     </TableCell>
                   </TableRow>
                 ) : assignments.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={7} className="text-center py-8 text-xs text-muted-foreground">
-                      No channel price lists assigned yet. Attach an active price list above to configure channel pricing.
+                      {t('pricing.table.empty')}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -453,7 +475,11 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
                                 variant="outline"
                                 className="text-[10px] border-rose-400/60 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300"
                               >
-                                Master {a.priceListStatus}
+                                {t('pricing.table.masterStatusBadge', {
+                                  status: t(`statuses.${a.priceListStatus}`, {
+                                    defaultValue: a.priceListStatus,
+                                  }),
+                                })}
                               </Badge>
                             )}
                             {masterActive && !a.hasPublishedVersion && (
@@ -461,7 +487,7 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
                                 variant="outline"
                                 className="text-[10px] border-amber-400/60 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300"
                               >
-                                Draft Only
+                                {t('pricing.table.draftOnlyBadge')}
                               </Badge>
                             )}
                           </div>
@@ -518,7 +544,7 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
                                   size="icon"
                                   variant="ghost"
                                   className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                                  title="Edit priority"
+                                  title={t('pricing.table.actions.editPriority')}
                                   onClick={() => {
                                     setEditingPriorityId(a.id)
                                     setEditingPriorityValue(a.priority)
@@ -533,7 +559,7 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
                         <TableCell className="text-xs">
                           {a.isDefault ? (
                             <Badge className="gap-1 bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                              <Star className="h-3 w-3" /> Default
+                              <Star className="h-3 w-3" /> {t('fields.isDefault')}
                             </Badge>
                           ) : (
                             <span className="text-muted-foreground">—</span>
@@ -541,19 +567,21 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
                         </TableCell>
                         <TableCell className="text-[11px] text-muted-foreground">
                           {a.effectiveFrom
-                            ? new Date(a.effectiveFrom).toLocaleDateString()
-                            : 'Now'}{' '}
-                          →{' '}
+                            ? new Date(a.effectiveFrom).toLocaleDateString(locale)
+                            : t('pricing.table.now')}{' '}
+                          <span className="inline-block rtl:rotate-180">→</span>{' '}
                           {a.effectiveTo
-                            ? new Date(a.effectiveTo).toLocaleDateString()
-                            : 'Open'}
+                            ? new Date(a.effectiveTo).toLocaleDateString(locale)
+                            : t('pricing.table.open')}
                         </TableCell>
                         <TableCell className="text-xs">
                           <Badge variant={a.isActive ? 'default' : 'secondary'}>
-                            {a.isActive ? 'ACTIVE' : 'INACTIVE'}
+                            {a.isActive
+                              ? t('pricing.table.statusActive')
+                              : t('pricing.table.statusInactive')}
                           </Badge>
                         </TableCell>
-                        <TableCell className="text-xs text-right">
+                        <TableCell className="text-xs text-end">
                           <div className="flex items-center justify-end gap-1.5">
                             <PermissionGate permission="sales_channels.pricing.manage">
                               {!a.isDefault && a.isActive && masterActive && (
@@ -566,7 +594,7 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
                                     updateMutation.mutate({ assignmentId: a.id, isDefault: true })
                                   }
                                 >
-                                  Make Default
+                                  {t('pricing.table.actions.makeDefault')}
                                 </Button>
                               )}
                               <Button
@@ -578,10 +606,10 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
                                 }
                                 title={
                                   !a.isActive && !masterActive
-                                    ? 'Enable the master price list first'
+                                    ? t('pricing.table.tooltips.enableMasterFirst')
                                     : a.isActive
-                                      ? 'Pause assignment'
-                                      : 'Resume assignment'
+                                      ? t('pricing.table.tooltips.pauseAssignment')
+                                      : t('pricing.table.tooltips.resumeAssignment')
                                 }
                                 onClick={() =>
                                   updateMutation.mutate({
@@ -592,11 +620,11 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
                               >
                                 {a.isActive ? (
                                   <>
-                                    <PowerOff className="h-3 w-3" /> Pause
+                                    <PowerOff className="h-3 w-3" /> {t('pricing.table.actions.pause')}
                                   </>
                                 ) : (
                                   <>
-                                    <Power className="h-3 w-3" /> Resume
+                                    <Power className="h-3 w-3" /> {t('pricing.table.actions.resume')}
                                   </>
                                 )}
                               </Button>
@@ -608,7 +636,7 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
                                   variant="ghost"
                                   className="h-7 px-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
                                   disabled={removeMutation.isPending}
-                                  title="Deactivate & unset default"
+                                  title={t('pricing.table.tooltips.deactivateUnset')}
                                   onClick={() => setRemoveTarget(a)}
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
@@ -634,15 +662,15 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
       >
         <DialogContent className="sm:max-w-[440px]">
           <DialogHeader>
-            <DialogTitle>Remove Channel Price List Assignment</DialogTitle>
+            <DialogTitle>{t('pricing.removeDialog.title')}</DialogTitle>
             <DialogDescription>
-              Deactivate{' '}
+              {t('pricing.removeDialog.confirmPrefix')}{' '}
               <span className="font-semibold text-foreground">
                 {removeTarget?.priceListName} ({removeTarget?.priceListCode})
               </span>{' '}
-              from this sales channel?
+              {t('pricing.removeDialog.confirmSuffix')}
               {removeTarget?.isDefault
-                ? ' This is currently the channel default price list — make sure to assign another default if required.'
+                ? ` ${t('pricing.removeDialog.defaultWarning')}`
                 : ''}
             </DialogDescription>
           </DialogHeader>
@@ -652,14 +680,16 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
               onClick={() => setRemoveTarget(null)}
               disabled={removeMutation.isPending}
             >
-              Cancel
+              {t('pricing.common.cancel')}
             </Button>
             <Button
               variant="destructive"
               disabled={removeMutation.isPending}
               onClick={() => removeTarget && removeMutation.mutate(removeTarget.id)}
             >
-              {removeMutation.isPending ? 'Removing...' : 'Deactivate Assignment'}
+              {removeMutation.isPending
+                ? t('pricing.removeDialog.removing')
+                : t('pricing.removeDialog.confirm')}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,4 +1,5 @@
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 import { BarChart3, Clock, Gift, Percent, Sparkles, Ticket } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -20,22 +21,23 @@ export interface DashboardKpisProps {
 }
 
 export function PromotionDashboardView({ kpis, loading }: DashboardKpisProps) {
+  const { t } = useTranslation('promotions')
   if (loading && !kpis) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading promotion analytics...</div>
+    return <div className="p-6 text-sm text-muted-foreground">{t('dashboard.loading')}</div>
   }
   if (!kpis) {
-    return <div className="p-6 text-sm text-muted-foreground">No analytics data available.</div>
+    return <div className="p-6 text-sm text-muted-foreground">{t('dashboard.empty')}</div>
   }
 
   const cards = [
-    { label: 'Active Promotions', value: kpis.activePromotionsCount, icon: Sparkles, accent: 'text-emerald-600' },
-    { label: 'Pending Approvals', value: kpis.pendingApprovalsCount, icon: Clock, accent: 'text-amber-600' },
-    { label: 'Expiring in 7 Days', value: kpis.expiringSoonCount, icon: Clock, accent: 'text-rose-600' },
-    { label: 'Active Coupons', value: kpis.activeCouponsCount, icon: Ticket, accent: 'text-sky-600' },
-    { label: 'Total Discount Granted', value: `$${kpis.totalDiscountGranted}`, icon: Percent, accent: 'text-indigo-600' },
-    { label: 'Attributed Net Revenue', value: `$${kpis.totalAttributedNetRevenue}`, icon: BarChart3, accent: 'text-emerald-700' },
-    { label: 'Coupon Redemptions', value: kpis.redemptionsCount, icon: Ticket, accent: 'text-violet-600' },
-    { label: 'Promotional Gift Value', value: `$${kpis.totalGiftValue}`, icon: Gift, accent: 'text-pink-600' },
+    { label: t('dashboard.kpiActivePromotions'), value: kpis.activePromotionsCount, icon: Sparkles, accent: 'text-emerald-600' },
+    { label: t('dashboard.kpiPendingApprovals'), value: kpis.pendingApprovalsCount, icon: Clock, accent: 'text-amber-600' },
+    { label: t('dashboard.kpiExpiringSoon'), value: kpis.expiringSoonCount, icon: Clock, accent: 'text-rose-600' },
+    { label: t('dashboard.kpiActiveCoupons'), value: kpis.activeCouponsCount, icon: Ticket, accent: 'text-sky-600' },
+    { label: t('dashboard.kpiTotalDiscount'), value: `$${kpis.totalDiscountGranted}`, icon: Percent, accent: 'text-indigo-600' },
+    { label: t('dashboard.kpiAttributedRevenue'), value: `$${kpis.totalAttributedNetRevenue}`, icon: BarChart3, accent: 'text-emerald-700' },
+    { label: t('dashboard.kpiCouponRedemptions'), value: kpis.redemptionsCount, icon: Ticket, accent: 'text-violet-600' },
+    { label: t('dashboard.kpiGiftValue'), value: `$${kpis.totalGiftValue}`, icon: Gift, accent: 'text-pink-600' },
   ]
 
   return (
@@ -56,16 +58,18 @@ export function PromotionDashboardView({ kpis, loading }: DashboardKpisProps) {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm font-semibold">Discount Distribution by Channel</CardTitle>
+          <CardTitle className="text-sm font-semibold">{t('dashboard.channelBreakdownTitle')}</CardTitle>
         </CardHeader>
         <CardContent>
           {kpis.channelBreakdown.length === 0 ? (
-            <p className="text-xs text-muted-foreground">No channel redemptions recorded yet.</p>
+            <p className="text-xs text-muted-foreground">{t('dashboard.noChannelRedemptions')}</p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {kpis.channelBreakdown.map((ch) => (
                 <div key={ch.channel} className="rounded-md border p-3 flex items-center justify-between">
-                  <Badge variant="outline">{ch.channel}</Badge>
+                  <Badge variant="outline">
+                    {t(`channels.${ch.channel}`, { defaultValue: ch.channel })}
+                  </Badge>
                   <span className="font-mono font-semibold text-sm">${ch.discountAmount}</span>
                 </div>
               ))}

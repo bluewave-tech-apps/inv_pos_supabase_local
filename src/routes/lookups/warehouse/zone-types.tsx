@@ -181,7 +181,7 @@ function WarehouseZoneTypesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. CROSS_DOCK"
+              placeholder={t("lookups.pages.zoneTypes.placeholderCode")}
               value={formData.code}
               onChange={(e) =>
                 setFormData({ ...formData, code: e.target.value.toUpperCase() })
@@ -198,7 +198,7 @@ function WarehouseZoneTypesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. Cross-Docking Transshipment Area"
+              placeholder={t("lookups.pages.zoneTypes.placeholderName")}
               value={formData.name}
               onChange={(e) =>
                 setFormData({ ...formData, name: e.target.value })
@@ -214,7 +214,7 @@ function WarehouseZoneTypesPage() {
             </label>
             <Input
               type="text"
-              placeholder="Operational description or material handling rules..."
+              placeholder={t("lookups.pages.zoneTypes.placeholderDesc")}
               value={formData.description}
               onChange={(e) =>
                 setFormData({ ...formData, description: e.target.value })

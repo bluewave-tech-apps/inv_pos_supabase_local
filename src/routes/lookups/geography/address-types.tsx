@@ -74,7 +74,7 @@ function AddressTypesPage() {
       setIsDialogOpen(false)
       loadData()
     } catch (err: any) {
-      setFormError(err?.message || 'Failed to create address type')
+      setFormError(err?.message || t('lookups.pages.addressTypes.errCreate'))
     } finally {
       setIsSubmitting(false)
     }
@@ -150,7 +150,7 @@ function AddressTypesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. FACTORY"
+              placeholder={t('lookups.pages.addressTypes.placeholderCode')}
               value={formData.code}
               onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
               required
@@ -164,7 +164,7 @@ function AddressTypesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. Manufacturing Plant Facility"
+              placeholder={t('lookups.pages.addressTypes.placeholderName')}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required
@@ -178,7 +178,7 @@ function AddressTypesPage() {
             </label>
             <Input
               type="text"
-              placeholder="Role in logistics, billing, or physical operations..."
+              placeholder={t('lookups.pages.addressTypes.placeholderDesc')}
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               className="text-xs"

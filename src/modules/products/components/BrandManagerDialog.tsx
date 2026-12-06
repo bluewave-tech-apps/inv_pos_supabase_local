@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Plus, Edit2, Trash2, Globe, Search, Tag, Building2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -40,6 +41,7 @@ const initialForm: BrandFormData = {
 }
 
 export function BrandManagerDialog() {
+  const { t } = useTranslation()
   const [companies, setCompanies] = useState<Array<{ id: string | number; legalName: string; code: string }>>([])
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>('')
 
@@ -94,11 +96,11 @@ export function BrandManagerDialog() {
   }
 
   const handleDelete = async (brand: BrandDto) => {
-    if (confirm(`Are you sure you want to delete brand "${brand.name}"?`)) {
+    if (confirm(t('products.brandsManager.confirmDelete', { name: brand.name }))) {
       try {
         await deleteMutation.mutateAsync(brand.id)
       } catch (err: any) {
-        alert(err.message || 'Failed to delete brand')
+        alert(err.message || t('products.brandsManager.errDelete'))
       }
     }
   }
@@ -131,7 +133,7 @@ export function BrandManagerDialog() {
       }
       setIsDialogOpen(false)
     } catch (err: any) {
-      setErrorMessage(err.message || 'An error occurred while saving brand')
+      setErrorMessage(err.message || t('products.brandsManager.errSave'))
     }
   }
 
@@ -150,7 +152,7 @@ export function BrandManagerDialog() {
           {companies.length > 0 && (
             <div className="flex items-center gap-1.5 rounded-md border border-border bg-white px-2.5 py-1.5 text-xs shadow-xs shrink-0">
               <Building2 className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-              <span className="text-muted-foreground font-medium">Company:</span>
+              <span className="text-muted-foreground font-medium">{t('products.common.companyLabel')}</span>
               <select
                 value={selectedCompanyId}
                 onChange={(e) => setSelectedCompanyId(e.target.value)}
@@ -166,48 +168,53 @@ export function BrandManagerDialog() {
           )}
 
           <div className="relative flex-1 min-w-[200px]">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute start-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search brands..."
+              placeholder={t('products.brandsManager.searchPlaceholder')}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-9"
+              className="ps-9"
             />
           </div>
         </div>
 
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground font-mono">
-            {filteredBrands.length} brand{filteredBrands.length === 1 ? '' : 's'}
+            {t(
+              filteredBrands.length === 1
+                ? 'products.brandsManager.countOne'
+                : 'products.brandsManager.countOther',
+              { count: filteredBrands.length }
+            )}
           </span>
           <Button onClick={handleOpenCreate} className="gap-2">
             <Plus className="h-4 w-4" />
-            New Brand
+            {t('products.brandsManager.newBrandBtn')}
           </Button>
         </div>
       </div>
 
       <div className="rounded-xl border border-border bg-card overflow-hidden">
         {isLoading ? (
-          <div className="py-12 text-center text-muted-foreground">Loading brand registry...</div>
+          <div className="py-12 text-center text-muted-foreground">{t('products.brandsManager.loading')}</div>
         ) : filteredBrands.length === 0 ? (
           <div className="py-12 text-center text-muted-foreground space-y-2">
             <Tag className="h-8 w-8 mx-auto opacity-40" />
-            <p>No brands found for this company.</p>
+            <p>{t('products.brandsManager.empty')}</p>
             <Button variant="outline" size="sm" onClick={handleOpenCreate}>
-              Register First Brand
+              {t('products.brandsManager.registerFirst')}
             </Button>
           </div>
         ) : (
-          <table className="w-full text-sm text-left">
+          <table className="w-full text-sm text-start">
             <thead className="bg-muted/50 text-muted-foreground font-medium text-xs border-b">
               <tr>
-                <th className="py-3 px-4">Brand</th>
-                <th className="py-3 px-4">Code</th>
-                <th className="py-3 px-4">Website</th>
-                <th className="py-3 px-4">Products</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-4">{t('products.brandsManager.colBrand')}</th>
+                <th className="py-3 px-4">{t('products.brandsManager.colCode')}</th>
+                <th className="py-3 px-4">{t('products.brandsManager.colWebsite')}</th>
+                <th className="py-3 px-4">{t('products.brandsManager.colProducts')}</th>
+                <th className="py-3 px-4">{t('products.brandsManager.colStatus')}</th>
+                <th className="py-3 px-4 text-end">{t('products.brandsManager.colActions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -229,7 +236,7 @@ export function BrandManagerDialog() {
                         className="text-primary text-xs inline-flex items-center gap-1 hover:underline"
                       >
                         <Globe className="h-3 w-3" />
-                        Website
+                        {t('products.brandsManager.websiteLink')}
                       </a>
                     ) : (
                       <span className="text-muted-foreground text-xs">—</span>
@@ -239,15 +246,15 @@ export function BrandManagerDialog() {
                   <td className="py-3 px-4">
                     {brand.isActive ? (
                       <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
-                        Active
+                        {t('products.common.active')}
                       </span>
                     ) : (
                       <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-amber-500/10 text-amber-500 border border-amber-500/20">
-                        Inactive
+                        {t('products.common.inactive')}
                       </span>
                     )}
                   </td>
-                  <td className="py-3 px-4 text-right">
+                  <td className="py-3 px-4 text-end">
                     <div className="inline-flex items-center gap-1">
                       <Button
                         variant="ghost"
@@ -278,7 +285,11 @@ export function BrandManagerDialog() {
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{formData.id ? 'Edit Brand' : 'Register New Brand'}</DialogTitle>
+            <DialogTitle>
+              {formData.id
+                ? t('products.brandsManager.editDialogTitle')
+                : t('products.brandsManager.createDialogTitle')}
+            </DialogTitle>
           </DialogHeader>
 
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -289,10 +300,12 @@ export function BrandManagerDialog() {
             )}
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-muted-foreground">Brand Code *</label>
+              <label className="text-xs font-semibold text-muted-foreground">
+                {t('products.brandsManager.brandCodeRequired')}
+              </label>
               <Input
                 required
-                placeholder="e.g. BRD-APPLE"
+                placeholder={t('products.brandsManager.brandCodePlaceholder')}
                 value={formData.code}
                 onChange={(e) => setFormData({ ...formData, code: e.target.value })}
               />
@@ -300,20 +313,24 @@ export function BrandManagerDialog() {
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Name (English) *</label>
+                <label className="text-xs font-semibold text-muted-foreground">
+                  {t('products.brandsManager.nameEnRequired')}
+                </label>
                 <Input
                   required
-                  placeholder="e.g. Apple"
+                  placeholder={t('products.brandsManager.nameEnPlaceholder')}
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 />
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Name (Arabic)</label>
+                <label className="text-xs font-semibold text-muted-foreground">
+                  {t('products.brandsManager.nameArLabel')}
+                </label>
                 <Input
                   dir="rtl"
-                  placeholder="أبل"
+                  placeholder={t('products.brandsManager.nameArPlaceholder')}
                   value={formData.nameAr}
                   onChange={(e) => setFormData({ ...formData, nameAr: e.target.value })}
                 />
@@ -321,18 +338,22 @@ export function BrandManagerDialog() {
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-muted-foreground">Website URL</label>
+              <label className="text-xs font-semibold text-muted-foreground">
+                {t('products.brandsManager.websiteUrlLabel')}
+              </label>
               <Input
-                placeholder="https://example.com"
+                placeholder={t('products.brandsManager.websiteUrlPlaceholder')}
                 value={formData.website}
                 onChange={(e) => setFormData({ ...formData, website: e.target.value })}
               />
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-muted-foreground">Logo URL</label>
+              <label className="text-xs font-semibold text-muted-foreground">
+                {t('products.brandsManager.logoUrlLabel')}
+              </label>
               <Input
-                placeholder="https://example.com/logo.png"
+                placeholder={t('products.brandsManager.logoUrlPlaceholder')}
                 value={formData.logoUrl}
                 onChange={(e) => setFormData({ ...formData, logoUrl: e.target.value })}
               />
@@ -347,19 +368,21 @@ export function BrandManagerDialog() {
                 className="h-4 w-4 rounded border-gray-300 text-primary"
               />
               <label htmlFor="brandActiveCheck" className="text-sm font-medium">
-                Active in catalog
+                {t('products.brandsManager.activeInCatalog')}
               </label>
             </div>
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
-                Cancel
+                {t('products.common.cancel')}
               </Button>
               <Button
                 type="submit"
                 disabled={createMutation.isPending || updateMutation.isPending}
               >
-                {formData.id ? 'Save Changes' : 'Register Brand'}
+                {formData.id
+                  ? t('products.common.saveChanges')
+                  : t('products.brandsManager.registerBtn')}
               </Button>
             </DialogFooter>
           </form>

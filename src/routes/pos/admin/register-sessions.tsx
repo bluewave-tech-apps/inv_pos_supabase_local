@@ -2,7 +2,9 @@ import React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ClipboardList } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
@@ -13,8 +15,8 @@ import { RegisterSessionsList } from '@/modules/pos/components/admin/RegisterSes
 export const Route = createFileRoute('/pos/admin/register-sessions')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Register Sessions & Cash Reconciliation',
-      description: 'Inspect open drawers, expected cash calculations, variances, and reconciliations.',
+      title: i18n.t('pos:adminSeo.registerSessionsTitle'),
+      description: i18n.t('pos:adminSeo.registerSessionsDescription'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -24,6 +26,7 @@ export const Route = createFileRoute('/pos/admin/register-sessions')({
 })
 
 function RegisterSessionsAdminPage() {
+  const { t } = useTranslation('pos')
   const { hasPermission } = useAuthorization()
 
   const { data: sessions = [], isLoading } = useQuery({
@@ -38,17 +41,17 @@ function RegisterSessionsAdminPage() {
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="sm" asChild>
               <Link to="/pos/admin/registers">
-                <ArrowLeft className="mr-1.5 h-4 w-4" />
-                Cash Registers
+                <ArrowLeft className="me-1.5 h-4 w-4 rtl:rotate-180" />
+                {t('adminRoutes.common.cashRegisters')}
               </Link>
             </Button>
             <div>
               <h1 className="flex items-center gap-2 text-2xl font-bold">
                 <ClipboardList className="h-5 w-5 text-amber-400" />
-                Register Sessions &amp; Variance Governance
+                {t('adminRoutes.registerSessions.title')}
               </h1>
               <p className="text-sm text-muted-foreground">
-                Monitor drawer balances, review variance approvals, and reconcile closed sessions.
+                {t('adminRoutes.registerSessions.subtitle')}
               </p>
             </div>
           </div>
@@ -56,7 +59,7 @@ function RegisterSessionsAdminPage() {
 
         {isLoading ? (
           <div className="rounded-lg border border-border p-10 text-center text-sm text-muted-foreground">
-            Loading cash register sessions...
+            {t('adminRoutes.registerSessions.loading')}
           </div>
         ) : (
           <RegisterSessionsList

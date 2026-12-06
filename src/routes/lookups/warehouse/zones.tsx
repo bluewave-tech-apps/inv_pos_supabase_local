@@ -274,7 +274,7 @@ function WarehouseZonesPage() {
               </label>
               <Input
                 type="text"
-                placeholder="e.g. ZN-RECEIVE-01"
+                placeholder={t("lookups.pages.zones.placeholderCode")}
                 value={formData.code}
                 onChange={(e) =>
                   setFormData({
@@ -318,7 +318,7 @@ function WarehouseZonesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. Inbound Dock & QA Receiving Bay"
+              placeholder={t("lookups.pages.zones.placeholderName")}
               value={formData.name}
               onChange={(e) =>
                 setFormData({ ...formData, name: e.target.value })
@@ -334,7 +334,7 @@ function WarehouseZonesPage() {
             </label>
             <Input
               type="text"
-              placeholder="Operational capacity, temperature range, or staging limits..."
+              placeholder={t("lookups.pages.zones.placeholderDesc")}
               value={formData.description}
               onChange={(e) =>
                 setFormData({ ...formData, description: e.target.value })

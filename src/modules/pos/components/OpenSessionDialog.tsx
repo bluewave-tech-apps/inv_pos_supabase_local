@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AlertCircle, Banknote, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -36,6 +37,7 @@ export function OpenSessionDialog({
   currencySymbol = '$',
   errorMessage = null,
 }: OpenSessionDialogProps) {
+  const { t } = useTranslation('pos');
   const [terminalId, setTerminalId] = useState(
     defaultTerminalId || terminals[0]?.id || ''
   );
@@ -71,7 +73,7 @@ export function OpenSessionDialog({
             className="text-base flex items-center gap-2"
           >
             <Banknote className="w-5 h-5 text-primary" />
-            Open Cash Drawer Session
+            {t('registerOps.openSession.title')}
           </CardTitle>
         </CardHeader>
         <CardContent className="p-4 space-y-4">
@@ -83,17 +85,19 @@ export function OpenSessionDialog({
           )}
 
           <div>
-            <label className="text-xs font-medium block mb-1">POS Terminal *</label>
+            <label className="text-xs font-medium block mb-1">
+              {t('registerOps.openSession.terminalLabel')}
+            </label>
             <select
               value={terminalId}
               disabled={lockTerminalSelection || isSubmitting}
               onChange={(e) => setTerminalId(e.target.value)}
               className="w-full h-9 rounded-md border bg-background px-3 text-xs disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              <option value="">Select Terminal</option>
-              {terminals.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.code} — {t.name}
+              <option value="">{t('registerOps.openSession.selectTerminal')}</option>
+              {terminals.map((term) => (
+                <option key={term.id} value={term.id}>
+                  {term.code} — {term.name}
                 </option>
               ))}
             </select>
@@ -101,7 +105,9 @@ export function OpenSessionDialog({
 
           <div>
             <label className="text-xs font-medium block mb-1">
-              Opening Float ({currencySymbol.trim() || '$'}) *
+              {t('registerOps.openSession.openingFloatLabel', {
+                currency: currencySymbol.trim() || '$',
+              })}
             </label>
             <Input
               type="number"
@@ -114,9 +120,11 @@ export function OpenSessionDialog({
           </div>
 
           <div>
-            <label className="text-xs font-medium block mb-1">Notes</label>
+            <label className="text-xs font-medium block mb-1">
+              {t('registerOps.openSession.notesLabel')}
+            </label>
             <Input
-              placeholder="Shift notes..."
+              placeholder={t('registerOps.openSession.notesPlaceholder')}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               className="h-9 text-xs"
@@ -125,7 +133,7 @@ export function OpenSessionDialog({
 
           <div className="flex justify-end gap-2 pt-2 border-t">
             <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
-              Cancel
+              {t('registerOps.openSession.cancel')}
             </Button>
             <Button
               disabled={isSubmitting || !terminalId || !isValidFloat}
@@ -137,8 +145,10 @@ export function OpenSessionDialog({
                 })
               }
             >
-              <Play className="w-4 h-4 mr-1.5" />
-              {isSubmitting ? 'Opening...' : 'Open Session'}
+              <Play className="w-4 h-4 me-1.5" />
+              {isSubmitting
+                ? t('registerOps.openSession.openingButton')
+                : t('registerOps.openSession.openButton')}
             </Button>
           </div>
         </CardContent>

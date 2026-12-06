@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Decimal from 'decimal.js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -135,6 +136,8 @@ export function PosReturnExchangeWorkbench({
   maxRefundWithoutApproval = 500,
   currencySymbol = '$',
 }: PosReturnExchangeWorkbenchProps) {
+  const { t, i18n } = useTranslation('pos');
+  const isAr = i18n.language.startsWith('ar');
   const queryClient = useQueryClient();
   const { hasAnyPermission } = useAuthorization();
   const canCashRefund = hasAnyPermission(['pos.refund.cash', 'refunds.payment.process_cash']);
@@ -148,7 +151,7 @@ export function PosReturnExchangeWorkbench({
     canCashRefund ? 'CASH' : 'CARD'
   );
   const [giftCardNumber, setGiftCardNumber] = useState('');
-  const [returnReason, setReturnReason] = useState('Customer POS return');
+  const [returnReason, setReturnReason] = useState('');
 
   // Exchange mode state
   const [isExchangeMode, setIsExchangeMode] = useState(false);
@@ -205,7 +208,7 @@ export function PosReturnExchangeWorkbench({
       }
     },
     onError: (err) => {
-      setStatusError(err instanceof Error ? err.message : 'Invoice lookup failed.');
+      setStatusError(err instanceof Error ? err.message : t('cartOps.returnWorkbench.lookupFailed'));
     },
   });
 
@@ -403,16 +406,16 @@ export function PosReturnExchangeWorkbench({
 
   const submitReturnMutation = useMutation({
     mutationFn: (submitOnlyForApproval: boolean) => {
-      if (!invoice) throw new Error('Look up an invoice first.');
+      if (!invoice) throw new Error(t('cartOps.returnWorkbench.errors.lookupFirst'));
       if (!terminalId || !posSessionId) {
-        throw new Error('Active POS terminal and OPEN operating session required.');
+        throw new Error(t('cartOps.returnWorkbench.errors.sessionRequired'));
       }
 
       const selectedLines = invoice.lines.filter(
         (l) => lineStates[l.salesInvoiceLineId]?.selected
       );
       if (selectedLines.length === 0) {
-        throw new Error('Select at least one invoice line to return.');
+        throw new Error(t('cartOps.returnWorkbench.errors.selectAtLeastOneLine'));
       }
 
       const chosenLines = selectedLines.map((l) => {
@@ -420,7 +423,7 @@ export function PosReturnExchangeWorkbench({
         const validation = validateReturnQuantity(st.quantityReturned, l.remainingQuantity);
         if (!validation.valid || !validation.decimalValue) {
           throw new Error(
-            `${l.itemName}: ${validation.error ?? 'Invalid return quantity.'}`
+            `${l.itemName}: ${validation.error ?? t('cartOps.returnWorkbench.errors.invalidReturnQty')}`
           );
         }
         return {
@@ -429,27 +432,32 @@ export function PosReturnExchangeWorkbench({
           condition: st.condition,
           disposition: st.disposition,
           destinationWarehouseId: defaultWarehouseId || l.warehouseId,
-          reasonNotes: st.reasonNotes.trim() || returnReason.trim() || 'Customer POS return',
+          reasonNotes:
+            st.reasonNotes.trim() ||
+            returnReason.trim() ||
+            t('cartOps.returnWorkbench.defaultReason'),
         };
       });
 
       if (isExchangeMode) {
         if (!invoice.customerId) {
-          throw new Error('POS Product Exchange requires a customer linked to the original invoice.');
+          throw new Error(t('cartOps.returnWorkbench.errors.exchangeCustomerRequired'));
         }
         if (exchangeCart.length === 0) {
-          throw new Error('Add at least one replacement item or disable Product Exchange.');
+          throw new Error(t('cartOps.returnWorkbench.errors.exchangeEmpty'));
         }
         for (const ex of exchangeCart) {
           const exVal = validateExchangeQuantity(ex.quantity, ex.maxAvailable);
           if (!exVal.valid) {
-            throw new Error(`${ex.name}: ${exVal.error ?? 'Invalid exchange quantity.'}`);
+            throw new Error(
+              `${ex.name}: ${exVal.error ?? t('cartOps.returnWorkbench.errors.invalidExchangeQty')}`
+            );
           }
         }
       }
 
       if (refundMethod === 'GIFT_CARD' && !giftCardNumber.trim()) {
-        throw new Error('Gift card number is required for Gift Card refunds.');
+        throw new Error(t('cartOps.returnWorkbench.errors.giftCardRequired'));
       }
 
       return executePosReturnServerFn({
@@ -462,7 +470,7 @@ export function PosReturnExchangeWorkbench({
           refundMethod,
           giftCardNumber: refundMethod === 'GIFT_CARD' ? giftCardNumber.trim() : null,
           idempotencyKey: `POS-RET-${invoice.id}-${Date.now()}`,
-          returnReason: returnReason.trim() || 'Customer POS return',
+          returnReason: returnReason.trim() || t('cartOps.returnWorkbench.defaultReason'),
           supervisorEmployeeId:
             usePinOverride && supervisorEmpId.trim() ? supervisorEmpId.trim() : null,
           supervisorPin: usePinOverride && supervisorPin.trim() ? supervisorPin.trim() : null,
@@ -488,10 +496,20 @@ export function PosReturnExchangeWorkbench({
       if (unifiedRefund) {
         setLastRefundReceipt(unifiedRefund);
       }
+      const refNum = unifiedRefund ? ` (${unifiedRefund.refundNumber})` : '';
       setStatusSuccess(
         res.status === 'SUBMITTED'
-          ? `Return ${res.returnNumber}${unifiedRefund ? ` (${unifiedRefund.refundNumber})` : ''} submitted for approval (#${res.approvalId}).`
-          : `Return ${res.returnNumber}${unifiedRefund ? ` (${unifiedRefund.refundNumber})` : ''} posted (${currencySymbol}${res.totalRefundAmount}).`
+          ? t('cartOps.returnWorkbench.submittedSuccess', {
+              returnNumber: res.returnNumber,
+              refNum,
+              approvalId: res.approvalId ?? '',
+            })
+          : t('cartOps.returnWorkbench.postedSuccess', {
+              returnNumber: res.returnNumber,
+              refNum,
+              currency: currencySymbol,
+              amount: res.totalRefundAmount,
+            })
       );
       setExchangeCart([]);
       setIsExchangeMode(false);
@@ -500,7 +518,7 @@ export function PosReturnExchangeWorkbench({
     },
     onError: (err) => {
       setStatusSuccess(null);
-      setStatusError(err instanceof Error ? err.message : 'Return failed.');
+      setStatusError(err instanceof Error ? err.message : t('cartOps.returnWorkbench.returnFailed'));
     },
   });
 
@@ -519,7 +537,9 @@ export function PosReturnExchangeWorkbench({
   }) => {
     setStatusError(null);
     setStatusSuccess(
-      `Notification for ${ret.refundNumber ?? ret.returnNumber} will be implemented soon.`
+      t('cartOps.returnWorkbench.notifyPending', {
+        ref: ret.refundNumber ?? ret.returnNumber,
+      })
     );
   };
 
@@ -546,24 +566,28 @@ export function PosReturnExchangeWorkbench({
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface-subtle/70 px-3.5 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline" className="text-[11px] font-medium">
-            Return Window: {returnWindowDays} days
+            {t('cartOps.returnWorkbench.returnWindowBadge', { days: returnWindowDays })}
           </Badge>
           <Badge variant="outline" className="text-[11px] font-medium">
-            Max Cashier Refund: {currencySymbol}
-            {maxCashierRefundAmount}
+            {t('cartOps.returnWorkbench.maxCashierRefundBadge', {
+              currency: currencySymbol,
+              amount: maxCashierRefundAmount,
+            })}
           </Badge>
           <Badge variant="outline" className="text-[11px] font-medium">
-            Unapproved Cap: {currencySymbol}
-            {maxRefundWithoutApproval}
+            {t('cartOps.returnWorkbench.unapprovedCapBadge', {
+              currency: currencySymbol,
+              amount: maxRefundWithoutApproval,
+            })}
           </Badge>
         </div>
         {!terminalId || !posSessionId ? (
           <Badge variant="destructive" className="text-[11px]">
-            Open Terminal &amp; Session Required
+            {t('cartOps.returnWorkbench.sessionRequiredBadge')}
           </Badge>
         ) : (
           <Badge variant="secondary" className="text-[11px]">
-            Session Active
+            {t('cartOps.returnWorkbench.sessionActiveBadge')}
           </Badge>
         )}
       </div>
@@ -572,7 +596,7 @@ export function PosReturnExchangeWorkbench({
       {statusError && (
         <Alert variant="destructive">
           <ShieldAlert />
-          <AlertTitle>Return Action Blocked</AlertTitle>
+          <AlertTitle>{t('cartOps.returnWorkbench.actionBlockedTitle')}</AlertTitle>
           <AlertDescription>{statusError}</AlertDescription>
         </Alert>
       )}
@@ -583,7 +607,7 @@ export function PosReturnExchangeWorkbench({
             <CheckCircle2 />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <AlertTitle>Return Processed</AlertTitle>
+                <AlertTitle>{t('cartOps.returnWorkbench.returnProcessedTitle')}</AlertTitle>
                 <AlertDescription>{statusSuccess}</AlertDescription>
               </div>
               {lastRefundReceipt && (
@@ -637,11 +661,11 @@ export function PosReturnExchangeWorkbench({
         <TabsList className="grid w-full max-w-md grid-cols-2">
           <TabsTrigger value="return" className="gap-2 text-xs">
             <RotateCcw className="h-3.5 w-3.5" />
-            Return &amp; Exchange
+            {t('cartOps.returnWorkbench.tabReturnExchange')}
           </TabsTrigger>
           <TabsTrigger value="history" className="gap-2 text-xs">
             <History className="h-3.5 w-3.5" />
-            Recent Returns
+            {t('cartOps.returnWorkbench.tabRecentReturns')}
             <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
               {recentReturns.length}
             </Badge>
@@ -653,19 +677,19 @@ export function PosReturnExchangeWorkbench({
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-semibold">
-                1. Find Original POS Invoice
+                {t('cartOps.returnWorkbench.step1Title')}
               </CardTitle>
               <CardDescription>
-                Search by invoice number or numeric ID to load returnable line items.
+                {t('cartOps.returnWorkbench.step1Desc')}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <div className="relative flex-1 max-w-lg">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                   <Input
-                    placeholder="Enter Invoice Number or ID (e.g. POS-10C14D-2026-000001)"
-                    className="h-9 pl-8 pr-8 text-xs"
+                    placeholder={t('cartOps.returnWorkbench.invoicePlaceholder')}
+                    className="h-9 ps-8 pe-8 text-xs"
                     value={invoiceQuery}
                     onChange={(e) => setInvoiceQuery(e.target.value)}
                     onKeyDown={(e) => {
@@ -677,9 +701,9 @@ export function PosReturnExchangeWorkbench({
                   {invoiceQuery && (
                     <button
                       type="button"
-                      aria-label="Clear invoice search"
+                      aria-label={t('cartOps.returnWorkbench.clearSearchAria')}
                       onClick={() => setInvoiceQuery('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                      className="absolute end-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -691,8 +715,10 @@ export function PosReturnExchangeWorkbench({
                   disabled={!invoiceQuery.trim() || lookupMutation.isPending}
                   onClick={() => lookupMutation.mutate(invoiceQuery.trim())}
                 >
-                  <Search className="mr-1.5 h-3.5 w-3.5" />
-                  {lookupMutation.isPending ? 'Searching...' : 'Find Invoice'}
+                  <Search className="me-1.5 h-3.5 w-3.5" />
+                  {lookupMutation.isPending
+                    ? t('cartOps.returnWorkbench.searching')
+                    : t('cartOps.returnWorkbench.findInvoice')}
                 </Button>
               </div>
 
@@ -708,25 +734,31 @@ export function PosReturnExchangeWorkbench({
                     </span>
                     {policyWarnings.isWalkInCustomer && (
                       <Badge variant="secondary" className="text-[10px]">
-                        Walk-In
+                        {t('cartOps.returnWorkbench.walkInBadge')}
                       </Badge>
                     )}
                     <span className="inline-flex items-center gap-1 text-muted-foreground">
                       <CalendarClock className="h-3.5 w-3.5" />
-                      {new Date(invoice.invoiceDate).toLocaleDateString()}
+                      {new Date(invoice.invoiceDate).toLocaleDateString(isAr ? 'ar-EG' : 'en-US')}
                     </span>
                     <Badge
                       variant={policyWarnings.isWindowExpired ? 'destructive' : 'secondary'}
                       className="text-[10px]"
                     >
                       {policyWarnings.isWindowExpired
-                        ? `Window Expired (${policyWarnings.invoiceAgeDays}d)`
-                        : `Within Window (${policyWarnings.invoiceAgeDays}d)`}
+                        ? t('cartOps.returnWorkbench.windowExpiredBadge', {
+                            days: policyWarnings.invoiceAgeDays,
+                          })
+                        : t('cartOps.returnWorkbench.withinWindowBadge', {
+                            days: policyWarnings.invoiceAgeDays,
+                          })}
                     </Badge>
                   </div>
                   <div className="font-mono font-semibold tabular-nums">
-                    Original Total: {currencySymbol}
-                    {Number(invoice.grandTotal).toFixed(2)}
+                    {t('cartOps.returnWorkbench.originalTotal', {
+                      currency: currencySymbol,
+                      total: Number(invoice.grandTotal).toFixed(2),
+                    })}
                   </div>
                 </div>
               )}
@@ -742,11 +774,13 @@ export function PosReturnExchangeWorkbench({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <CardTitle className="text-sm font-semibold">
-                          2. Inspect Return Quantities &amp; Disposition
+                          {t('cartOps.returnWorkbench.step2Title')}
                         </CardTitle>
                         <CardDescription>
-                          {creditSummary.selectedCount} of {invoice.lines.length} item(s) selected
-                          for return
+                          {t('cartOps.returnWorkbench.selectedCountSummary', {
+                            selected: creditSummary.selectedCount,
+                            total: invoice.lines.length,
+                          })}
                         </CardDescription>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
@@ -758,7 +792,9 @@ export function PosReturnExchangeWorkbench({
                           disabled={returnableLinesCount === 0}
                           onClick={toggleSelectAllReturnable}
                         >
-                          {allReturnableSelected ? 'Clear Selection' : 'Select All'}
+                          {allReturnableSelected
+                            ? t('cartOps.returnWorkbench.clearSelection')
+                            : t('cartOps.returnWorkbench.selectAll')}
                         </Button>
                         <Button
                           type="button"
@@ -768,8 +804,8 @@ export function PosReturnExchangeWorkbench({
                           disabled={returnableLinesCount === 0}
                           onClick={handleReturnFullInvoice}
                         >
-                          <CheckCheck className="mr-1 h-3.5 w-3.5" />
-                          Return Full Invoice
+                          <CheckCheck className="me-1 h-3.5 w-3.5" />
+                          {t('cartOps.returnWorkbench.returnFullInvoice')}
                         </Button>
                       </div>
                     </div>
@@ -811,7 +847,9 @@ export function PosReturnExchangeWorkbench({
                                 className="mt-0.5"
                                 checked={st.selected}
                                 disabled={remaining <= 0}
-                                aria-label={`Select ${line.itemName} for return`}
+                                aria-label={t('cartOps.returnWorkbench.selectItemAria', {
+                                  name: line.itemName,
+                                })}
                                 onCheckedChange={(checked) => {
                                   const nextValid = validateReturnQuantity(
                                     st.quantityReturned,
@@ -840,11 +878,13 @@ export function PosReturnExchangeWorkbench({
                                   {line.itemName}
                                 </Label>
                                 <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-muted-foreground">
-                                  <span>SKU: {line.sku}</span>
+                                  <span>{t('cartOps.returnWorkbench.skuLabel', { sku: line.sku })}</span>
                                   <span>·</span>
                                   <span>
-                                    Unit: {currencySymbol}
-                                    {Number(line.unitPrice).toFixed(2)}
+                                    {t('cartOps.returnWorkbench.unitLabel', {
+                                      currency: currencySymbol,
+                                      price: Number(line.unitPrice).toFixed(2),
+                                    })}
                                   </span>
                                 </div>
                               </div>
@@ -853,34 +893,40 @@ export function PosReturnExchangeWorkbench({
                             <div className="flex flex-wrap items-center gap-2 shrink-0">
                               {remaining <= 0 ? (
                                 <Badge variant="secondary" className="text-[11px]">
-                                  Fully Returned
+                                  {t('cartOps.returnWorkbench.fullyReturnedBadge')}
                                 </Badge>
                               ) : (
                                 <Badge
                                   variant="outline"
                                   className="font-mono text-[11px] tabular-nums whitespace-nowrap"
                                 >
-                                  Returnable: {formatCleanQuantity(remaining)} /{' '}
-                                  {formatCleanQuantity(sold)}
+                                  {t('cartOps.returnWorkbench.returnableBadge', {
+                                    remaining: formatCleanQuantity(remaining),
+                                    sold: formatCleanQuantity(sold),
+                                  })}
                                 </Badge>
                               )}
                               {alreadyReturned > 0 && remaining > 0 && (
                                 <Badge variant="secondary" className="font-mono text-[10px]">
-                                  Prior Returned: {formatCleanQuantity(alreadyReturned)}
+                                  {t('cartOps.returnWorkbench.priorReturnedBadge', {
+                                    qty: formatCleanQuantity(alreadyReturned),
+                                  })}
                                 </Badge>
                               )}
                               {st.selected &&
                                 (lineError ? (
                                   <Badge variant="destructive" className="text-[11px]">
-                                    Invalid Qty
+                                    {t('cartOps.returnWorkbench.invalidQtyBadge')}
                                   </Badge>
                                 ) : (
                                   <Badge
                                     variant="secondary"
                                     className="font-mono text-[11px] tabular-nums"
                                   >
-                                    Credit: {currencySymbol}
-                                    {lineCredit.toFixed(2)}
+                                    {t('cartOps.returnWorkbench.creditBadge', {
+                                      currency: currencySymbol,
+                                      amount: lineCredit.toFixed(2),
+                                    })}
                                   </Badge>
                                 ))}
                             </div>
@@ -891,7 +937,7 @@ export function PosReturnExchangeWorkbench({
                             <div className="space-y-1 sm:col-span-4">
                               <div className="flex items-center justify-between">
                                 <Label className="text-[11px] font-medium text-muted-foreground">
-                                  Return Qty
+                                  {t('cartOps.returnWorkbench.returnQtyLabel')}
                                 </Label>
                                 {remaining > 0 && (
                                   <Button
@@ -912,7 +958,9 @@ export function PosReturnExchangeWorkbench({
                                       }))
                                     }
                                   >
-                                    Max ({formatCleanQuantity(remaining)})
+                                    {t('cartOps.returnWorkbench.maxQtyButton', {
+                                      max: formatCleanQuantity(remaining),
+                                    })}
                                   </Button>
                                 )}
                               </div>
@@ -927,7 +975,9 @@ export function PosReturnExchangeWorkbench({
                                 invalid={st.selected && Boolean(lineError)}
                                 value={st.quantityReturned}
                                 disabled={!st.selected || remaining <= 0}
-                                ariaLabel={`Return quantity for ${line.itemName}`}
+                                ariaLabel={t('cartOps.returnWorkbench.returnQtyAria', {
+                                  name: line.itemName,
+                                })}
                                 onChange={(val) =>
                                   setLineStates((prev) => ({
                                     ...prev,
@@ -947,7 +997,7 @@ export function PosReturnExchangeWorkbench({
 
                             <div className="space-y-1 sm:col-span-4">
                               <Label className="text-[11px] font-medium text-muted-foreground">
-                                Item Condition
+                                {t('cartOps.returnWorkbench.itemConditionLabel')}
                               </Label>
                               <Select
                                 value={st.condition}
@@ -972,13 +1022,17 @@ export function PosReturnExchangeWorkbench({
                                   className="h-8 text-xs"
                                 >
                                   <span className="truncate">
-                                    {RETURN_CONDITION_META[st.condition].label}
+                                    {t(`cartOps.returnWorkbench.conditions.${st.condition}`, {
+                                      defaultValue: RETURN_CONDITION_META[st.condition].label,
+                                    })}
                                   </span>
                                 </SelectTrigger>
                                 <SelectContent>
                                   {ALL_CONDITIONS.map((cond) => (
                                     <SelectItem key={cond} value={cond}>
-                                      {RETURN_CONDITION_META[cond].label}
+                                      {t(`cartOps.returnWorkbench.conditions.${cond}`, {
+                                        defaultValue: RETURN_CONDITION_META[cond].label,
+                                      })}
                                     </SelectItem>
                                   ))}
                                 </SelectContent>
@@ -987,7 +1041,7 @@ export function PosReturnExchangeWorkbench({
 
                             <div className="space-y-1 sm:col-span-4">
                               <Label className="text-[11px] font-medium text-muted-foreground">
-                                Warehouse Disposition
+                                {t('cartOps.returnWorkbench.dispositionLabel')}
                               </Label>
                               <Select
                                 value={st.disposition}
@@ -1006,13 +1060,17 @@ export function PosReturnExchangeWorkbench({
                                   className="h-8 text-xs"
                                 >
                                   <span className="truncate">
-                                    {RETURN_DISPOSITION_META[st.disposition].label}
+                                    {t(`cartOps.returnWorkbench.dispositions.${st.disposition}`, {
+                                      defaultValue: RETURN_DISPOSITION_META[st.disposition].label,
+                                    })}
                                   </span>
                                 </SelectTrigger>
                                 <SelectContent>
                                   {allowedDispositions.map((disp) => (
                                     <SelectItem key={disp} value={disp}>
-                                      {RETURN_DISPOSITION_META[disp].label}
+                                      {t(`cartOps.returnWorkbench.dispositions.${disp}`, {
+                                        defaultValue: RETURN_DISPOSITION_META[disp].label,
+                                      })}
                                     </SelectItem>
                                   ))}
                                 </SelectContent>
@@ -1026,7 +1084,7 @@ export function PosReturnExchangeWorkbench({
                               <Input
                                 className="h-7 text-[11px]"
                                 maxLength={300}
-                                placeholder="Optional inspection or damage note for this item..."
+                                placeholder={t('cartOps.returnWorkbench.lineNotePlaceholder')}
                                 value={st.reasonNotes}
                                 onChange={(e) =>
                                   setLineStates((prev) => ({
@@ -1053,15 +1111,15 @@ export function PosReturnExchangeWorkbench({
                       <div className="space-y-0.5">
                         <CardTitle className="flex items-center gap-2 text-sm font-semibold">
                           <ArrowLeftRight className="h-4 w-4 text-primary" />
-                          Product Exchange (Optional)
+                          {t('cartOps.returnWorkbench.exchangeTitle')}
                         </CardTitle>
                         <CardDescription>
-                          Swap returned items for replacement inventory in a single transaction.
+                          {t('cartOps.returnWorkbench.exchangeDesc')}
                         </CardDescription>
                       </div>
                       <div className="flex items-center gap-2">
                         <Label htmlFor="toggle-exchange" className="text-xs">
-                          Enable Exchange
+                          {t('cartOps.returnWorkbench.enableExchange')}
                         </Label>
                         <Switch
                           id="toggle-exchange"
@@ -1080,8 +1138,7 @@ export function PosReturnExchangeWorkbench({
                         <Alert variant="warning">
                           <AlertTriangle />
                           <AlertDescription>
-                            Product exchanges require a customer linked to the original invoice
-                            (unavailable for Walk-In invoices).
+                            {t('cartOps.returnWorkbench.walkInExchangeBlocked')}
                           </AlertDescription>
                         </Alert>
                       </CardContent>
@@ -1090,10 +1147,10 @@ export function PosReturnExchangeWorkbench({
                     {isExchangeMode && !policyWarnings.isWalkInCustomer && (
                       <CardContent className="space-y-3">
                         <div className="relative">
-                          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                          <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                           <Input
-                            placeholder="Search replacement product by SKU, barcode, or name..."
-                            className="pl-8"
+                            placeholder={t('cartOps.returnWorkbench.exchangeSearchPlaceholder')}
+                            className="ps-8"
                             value={exSearch}
                             onChange={(e) => setExSearch(e.target.value)}
                           />
@@ -1101,7 +1158,7 @@ export function PosReturnExchangeWorkbench({
 
                         {exSearch.trim() && !isSearchingExchange && exProducts.length === 0 && (
                           <p className="text-xs text-muted-foreground">
-                            No matching products found in warehouse.
+                            {t('cartOps.returnWorkbench.exchangeEmptySearch')}
                           </p>
                         )}
 
@@ -1116,7 +1173,7 @@ export function PosReturnExchangeWorkbench({
                                   type="button"
                                   variant="outline"
                                   disabled={outOfStock}
-                                  className="h-auto justify-between gap-2 px-3 py-2 text-left text-xs"
+                                  className="h-auto justify-between gap-2 px-3 py-2 text-start text-xs"
                                   onClick={() => handleAddExchangeProduct(p)}
                                 >
                                   <div className="min-w-0">
@@ -1124,8 +1181,10 @@ export function PosReturnExchangeWorkbench({
                                     <p className="truncate text-[10px] font-mono text-muted-foreground">
                                       {p.sku} ·{' '}
                                       {outOfStock
-                                        ? 'Out of stock'
-                                        : `In stock: ${formatCleanQuantity(avail)}`}
+                                        ? t('cartOps.returnWorkbench.outOfStock')
+                                        : t('cartOps.returnWorkbench.inStock', {
+                                            qty: formatCleanQuantity(avail),
+                                          })}
                                     </p>
                                   </div>
                                   <span className="flex items-center gap-1 font-mono shrink-0">
@@ -1142,7 +1201,9 @@ export function PosReturnExchangeWorkbench({
                         {exchangeCart.length > 0 && (
                           <div className="space-y-2 rounded-lg border border-border p-3">
                             <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                              Replacement Items ({exchangeCart.length})
+                              {t('cartOps.returnWorkbench.replacementItemsCount', {
+                                count: exchangeCart.length,
+                              })}
                             </div>
                             {exchangeCart.map((ex) => {
                               const exErr = exchangeSummary.itemErrors[ex.inventoryItemId] ?? null;
@@ -1163,9 +1224,13 @@ export function PosReturnExchangeWorkbench({
                                   <div className="min-w-0 flex-1">
                                     <p className="truncate font-medium">{ex.name}</p>
                                     <p className="text-[11px] font-mono text-muted-foreground">
-                                      {ex.sku} · {currencySymbol}
-                                      {Number(ex.unitPrice).toFixed(2)} / {ex.unitSymbol} · Stock:{' '}
-                                      {formatCleanQuantity(ex.maxAvailable)}
+                                      {t('cartOps.returnWorkbench.replacementMeta', {
+                                        sku: ex.sku,
+                                        currency: currencySymbol,
+                                        price: Number(ex.unitPrice).toFixed(2),
+                                        unit: ex.unitSymbol,
+                                        stock: formatCleanQuantity(ex.maxAvailable),
+                                      })}
                                     </p>
                                     {exErr && (
                                       <p className="mt-0.5 text-[11px] font-medium text-destructive">
@@ -1185,7 +1250,9 @@ export function PosReturnExchangeWorkbench({
                                         clampOnBlur={false}
                                         invalid={Boolean(exErr)}
                                         value={ex.quantity}
-                                        ariaLabel={`Exchange quantity for ${ex.name}`}
+                                        ariaLabel={t('cartOps.returnWorkbench.exchangeQtyAria', {
+                                          name: ex.name,
+                                        })}
                                         onChange={(val) =>
                                           setExchangeCart((prev) =>
                                             prev.map((item) =>
@@ -1197,7 +1264,7 @@ export function PosReturnExchangeWorkbench({
                                         }
                                       />
                                     </div>
-                                    <span className="w-20 text-right font-mono font-semibold tabular-nums">
+                                    <span className="w-20 text-end font-mono font-semibold tabular-nums">
                                       {currencySymbol}
                                       {lineSubtotal.toFixed(2)}
                                     </span>
@@ -1205,7 +1272,9 @@ export function PosReturnExchangeWorkbench({
                                       type="button"
                                       size="icon"
                                       variant="ghost"
-                                      aria-label={`Remove ${ex.name}`}
+                                      aria-label={t('cartOps.returnWorkbench.removeItemAria', {
+                                        name: ex.name,
+                                      })}
                                       className="h-7 w-7 text-destructive hover:text-destructive"
                                       onClick={() =>
                                         setExchangeCart((prev) =>
@@ -1234,7 +1303,7 @@ export function PosReturnExchangeWorkbench({
                 <Card>
                   <CardHeader className="pb-3">
                     <CardTitle className="text-sm font-semibold">
-                      3. Settlement &amp; Authorization
+                      {t('cartOps.returnWorkbench.step3Title')}
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-4">
@@ -1243,8 +1312,7 @@ export function PosReturnExchangeWorkbench({
                       <Alert variant="destructive">
                         <ShieldAlert />
                         <AlertDescription>
-                          Fix the highlighted quantity error(s) before submitting. Quantities must
-                          be positive and cannot exceed available returnable stock.
+                          {t('cartOps.returnWorkbench.fixQuantityErrors')}
                         </AlertDescription>
                       </Alert>
                     )}
@@ -1253,9 +1321,10 @@ export function PosReturnExchangeWorkbench({
                       <Alert variant="warning">
                         <AlertTriangle />
                         <AlertDescription>
-                          Return window ({returnWindowDays} days) expired (
-                          {policyWarnings.invoiceAgeDays} days old). Supervisor PIN override or
-                          Manager Approval is required.
+                          {t('cartOps.returnWorkbench.windowExpiredWarning', {
+                            windowDays: returnWindowDays,
+                            ageDays: policyWarnings.invoiceAgeDays,
+                          })}
                         </AlertDescription>
                       </Alert>
                     )}
@@ -1264,11 +1333,15 @@ export function PosReturnExchangeWorkbench({
                       <Alert variant="warning">
                         <AlertTriangle />
                         <AlertDescription>
-                          Refund exceeds{' '}
                           {policyWarnings.exceedsCashierMax
-                            ? `max cashier refund (${currencySymbol}${maxCashierRefundAmount})`
-                            : `unapproved cap (${currencySymbol}${maxRefundWithoutApproval})`}
-                          . Use Supervisor PIN Override or submit for Manager Approval.
+                            ? t('cartOps.returnWorkbench.exceedsCashierCapWarning', {
+                                currency: currencySymbol,
+                                max: maxCashierRefundAmount,
+                              })
+                            : t('cartOps.returnWorkbench.exceedsUnapprovedCapWarning', {
+                                currency: currencySymbol,
+                                cap: maxRefundWithoutApproval,
+                              })}
                         </AlertDescription>
                       </Alert>
                     )}
@@ -1276,7 +1349,9 @@ export function PosReturnExchangeWorkbench({
                     {/* Settlement Summary Box */}
                     <div className="space-y-2 rounded-lg border border-border bg-surface-subtle/70 p-3.5 text-xs">
                       <div className="flex items-center justify-between">
-                        <span className="text-muted-foreground">Estimated Return Credit</span>
+                        <span className="text-muted-foreground">
+                          {t('cartOps.returnWorkbench.estimatedCredit')}
+                        </span>
                         <span className="font-mono font-semibold tabular-nums">
                           {currencySymbol}
                           {creditSummary.estimatedReturnCredit.toFixed(2)}
@@ -1285,7 +1360,9 @@ export function PosReturnExchangeWorkbench({
                       {isExchangeMode && (
                         <>
                           <div className="flex items-center justify-between">
-                            <span className="text-muted-foreground">Replacement Total</span>
+                            <span className="text-muted-foreground">
+                              {t('cartOps.returnWorkbench.replacementTotal')}
+                            </span>
                             <span className="font-mono font-semibold tabular-nums">
                               {currencySymbol}
                               {exchangeSummary.exchangeTotal.toFixed(2)}
@@ -1296,7 +1373,7 @@ export function PosReturnExchangeWorkbench({
                             {netExchangeDifference < 0 ? (
                               <>
                                 <span className="text-emerald-600 dark:text-emerald-400">
-                                  Refund to Customer
+                                  {t('cartOps.returnWorkbench.refundToCustomer')}
                                 </span>
                                 <span className="font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
                                   {currencySymbol}
@@ -1306,7 +1383,7 @@ export function PosReturnExchangeWorkbench({
                             ) : netExchangeDifference > 0 ? (
                               <>
                                 <span className="text-amber-600 dark:text-amber-400">
-                                  Customer Pays Difference
+                                  {t('cartOps.returnWorkbench.customerPaysDifference')}
                                 </span>
                                 <span className="font-mono tabular-nums text-amber-600 dark:text-amber-400">
                                   {currencySymbol}
@@ -1315,7 +1392,7 @@ export function PosReturnExchangeWorkbench({
                               </>
                             ) : (
                               <>
-                                <span>Even Exchange</span>
+                                <span>{t('cartOps.returnWorkbench.evenExchange')}</span>
                                 <span className="font-mono tabular-nums">{currencySymbol}0.00</span>
                               </>
                             )}
@@ -1327,46 +1404,70 @@ export function PosReturnExchangeWorkbench({
                     {/* Refund / Settlement Method */}
                     <div className="space-y-1.5">
                       <Label className="text-xs">
-                        {isExchangeMode ? 'Settlement Method' : 'Refund Method'}
+                        {isExchangeMode
+                          ? t('cartOps.returnWorkbench.settlementMethodLabel')
+                          : t('cartOps.returnWorkbench.refundMethodLabel')}
                       </Label>
                       <Select
                         value={refundMethod}
                         onValueChange={(v) => setRefundMethod(v as RefundMethod)}
                       >
                         <SelectTrigger className="h-9 text-xs">
-                          <span className="truncate">{REFUND_METHOD_META[refundMethod].label}</span>
+                          <span className="truncate">
+                            {t(`cartOps.returnWorkbench.refundMethods.${refundMethod}`, {
+                              defaultValue: REFUND_METHOD_META[refundMethod].label,
+                            })}
+                          </span>
                         </SelectTrigger>
                         <SelectContent>
                           {canCashRefund && (
-                            <SelectItem value="CASH">{REFUND_METHOD_META.CASH.label}</SelectItem>
+                            <SelectItem value="CASH">
+                              {t('cartOps.returnWorkbench.refundMethods.CASH', {
+                                defaultValue: REFUND_METHOD_META.CASH.label,
+                              })}
+                            </SelectItem>
                           )}
                           {!policyWarnings.isWalkInCustomer && (
                             <SelectItem value="STORE_CREDIT">
-                              {REFUND_METHOD_META.STORE_CREDIT.label}
+                              {t('cartOps.returnWorkbench.refundMethods.STORE_CREDIT', {
+                                defaultValue: REFUND_METHOD_META.STORE_CREDIT.label,
+                              })}
                             </SelectItem>
                           )}
-                          <SelectItem value="CARD">{REFUND_METHOD_META.CARD.label}</SelectItem>
+                          <SelectItem value="CARD">
+                            {t('cartOps.returnWorkbench.refundMethods.CARD', {
+                              defaultValue: REFUND_METHOD_META.CARD.label,
+                            })}
+                          </SelectItem>
                           <SelectItem value="BANK_TRANSFER">
-                            {REFUND_METHOD_META.BANK_TRANSFER.label}
+                            {t('cartOps.returnWorkbench.refundMethods.BANK_TRANSFER', {
+                              defaultValue: REFUND_METHOD_META.BANK_TRANSFER.label,
+                            })}
                           </SelectItem>
                           <SelectItem value="MOBILE_WALLET">
-                            {REFUND_METHOD_META.MOBILE_WALLET.label}
+                            {t('cartOps.returnWorkbench.refundMethods.MOBILE_WALLET', {
+                              defaultValue: REFUND_METHOD_META.MOBILE_WALLET.label,
+                            })}
                           </SelectItem>
                           <SelectItem value="GIFT_CARD">
-                            {REFUND_METHOD_META.GIFT_CARD.label}
+                            {t('cartOps.returnWorkbench.refundMethods.GIFT_CARD', {
+                              defaultValue: REFUND_METHOD_META.GIFT_CARD.label,
+                            })}
                           </SelectItem>
                         </SelectContent>
                       </Select>
                       {policyWarnings.isWalkInCustomer && (
                         <p className="text-[11px] text-muted-foreground">
-                          Store Credit is only available for invoices with a linked customer.
+                          {t('cartOps.returnWorkbench.storeCreditWalkInHint')}
                         </p>
                       )}
                     </div>
 
                     {refundMethod === 'GIFT_CARD' && (
                       <div className="space-y-1.5">
-                        <Label className="text-xs">Gift Card Number</Label>
+                        <Label className="text-xs">
+                          {t('cartOps.returnWorkbench.giftCardNumberLabel')}
+                        </Label>
                         <Input
                           className={cn(
                             'h-9 text-xs',
@@ -1378,16 +1479,17 @@ export function PosReturnExchangeWorkbench({
                         />
                         {isGiftCardMissing && (
                           <p className="text-[11px] text-destructive">
-                            Enter a valid gift card number (min 4 characters).
+                            {t('cartOps.returnWorkbench.giftCardMinLength')}
                           </p>
                         )}
                       </div>
                     )}
 
                     <div className="space-y-1.5">
-                      <Label className="text-xs">Return Reason</Label>
+                      <Label className="text-xs">{t('cartOps.returnWorkbench.returnReasonLabel')}</Label>
                       <Input
                         className="h-9 text-xs"
+                        placeholder={t('cartOps.returnWorkbench.defaultReason')}
                         value={returnReason}
                         onChange={(e) => setReturnReason(e.target.value)}
                       />
@@ -1408,7 +1510,7 @@ export function PosReturnExchangeWorkbench({
                           className="flex items-center gap-1.5 text-xs font-medium cursor-pointer"
                         >
                           <KeyRound className="h-3.5 w-3.5 text-amber-500" />
-                          Supervisor PIN Override
+                          {t('cartOps.returnWorkbench.supervisorPinOverride')}
                         </Label>
                         <Switch
                           id="toggle-pin-ovr"
@@ -1419,7 +1521,7 @@ export function PosReturnExchangeWorkbench({
                       {usePinOverride && (
                         <div className="grid grid-cols-2 gap-2 pt-1">
                           <Input
-                            placeholder="Supervisor Emp ID"
+                            placeholder={t('cartOps.returnWorkbench.supervisorEmpPlaceholder')}
                             className="h-8 text-xs"
                             value={supervisorEmpId}
                             onChange={(e) => setSupervisorEmpId(e.target.value)}
@@ -1427,13 +1529,13 @@ export function PosReturnExchangeWorkbench({
                           <Input
                             type="password"
                             inputMode="numeric"
-                            placeholder="PIN"
+                            placeholder={t('cartOps.returnWorkbench.pinPlaceholder')}
                             className="h-8 text-xs"
                             value={supervisorPin}
                             onChange={(e) => setSupervisorPin(e.target.value)}
                           />
                           <Input
-                            placeholder="Override reason..."
+                            placeholder={t('cartOps.returnWorkbench.overrideReasonPlaceholder')}
                             className="col-span-2 h-8 text-xs"
                             value={overrideReason}
                             onChange={(e) => setOverrideReason(e.target.value)}
@@ -1448,12 +1550,12 @@ export function PosReturnExchangeWorkbench({
                         disabled={!canSubmit}
                         onClick={() => submitReturnMutation.mutate(false)}
                       >
-                        <RotateCcw className="mr-1.5 h-4 w-4" />
+                        <RotateCcw className="me-1.5 h-4 w-4" />
                         {submitReturnMutation.isPending
-                          ? 'Processing...'
+                          ? t('cartOps.returnWorkbench.processing')
                           : isExchangeMode
-                            ? 'Complete Exchange'
-                            : 'Process & Post Return'}
+                            ? t('cartOps.returnWorkbench.completeExchange')
+                            : t('cartOps.returnWorkbench.processAndPostReturn')}
                       </Button>
                       <Button
                         type="button"
@@ -1461,7 +1563,7 @@ export function PosReturnExchangeWorkbench({
                         disabled={!canSubmit}
                         onClick={() => submitReturnMutation.mutate(true)}
                       >
-                        Submit for Manager Approval
+                        {t('cartOps.returnWorkbench.submitForApproval')}
                       </Button>
                     </div>
                   </CardContent>
@@ -1485,11 +1587,12 @@ export function PosReturnExchangeWorkbench({
               <CardHeader className="flex flex-row items-start justify-between gap-3 pb-3">
                 <div>
                   <CardTitle className="text-sm font-semibold">
-                    Recent POS Returns ({recentReturns.length})
+                    {t('cartOps.returnWorkbench.recentReturnsTitle', {
+                      count: recentReturns.length,
+                    })}
                   </CardTitle>
                   <CardDescription>
-                    Synced live with the Refunds module. Approvals, inspections, and payouts are
-                    managed in the Refunds module.
+                    {t('cartOps.returnWorkbench.recentReturnsDesc')}
                   </CardDescription>
                 </div>
                 <Button
@@ -1503,27 +1606,29 @@ export function PosReturnExchangeWorkbench({
                   <RefreshCw
                     className={`me-1.5 h-3.5 w-3.5 ${isFetchingRecentReturns ? 'animate-spin' : ''}`}
                   />
-                  Refresh
+                  {t('cartOps.returnWorkbench.refresh')}
                 </Button>
               </CardHeader>
               <CardContent>
                 {recentReturns.length === 0 ? (
                   <div className="py-8 text-center text-xs text-muted-foreground">
-                    No recent POS returns recorded yet.
+                    {t('cartOps.returnWorkbench.emptyRecentReturns')}
                   </div>
                 ) : (
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Return #</TableHead>
-                        <TableHead>Refund #</TableHead>
-                        <TableHead>Invoice #</TableHead>
-                        <TableHead>Customer</TableHead>
-                        <TableHead>Amount</TableHead>
-                        <TableHead>Refund Status</TableHead>
-                        <TableHead>Payment</TableHead>
-                        <TableHead>Inventory</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
+                        <TableHead>{t('cartOps.returnWorkbench.colReturnNum')}</TableHead>
+                        <TableHead>{t('cartOps.returnWorkbench.colRefundNum')}</TableHead>
+                        <TableHead>{t('cartOps.returnWorkbench.colInvoiceNum')}</TableHead>
+                        <TableHead>{t('cartOps.returnWorkbench.colCustomer')}</TableHead>
+                        <TableHead>{t('cartOps.returnWorkbench.colAmount')}</TableHead>
+                        <TableHead>{t('cartOps.returnWorkbench.colRefundStatus')}</TableHead>
+                        <TableHead>{t('cartOps.returnWorkbench.colPayment')}</TableHead>
+                        <TableHead>{t('cartOps.returnWorkbench.colInventory')}</TableHead>
+                        <TableHead className="text-end">
+                          {t('cartOps.returnWorkbench.colActions')}
+                        </TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -1564,7 +1669,7 @@ export function PosReturnExchangeWorkbench({
                               <span className="text-xs text-muted-foreground">—</span>
                             )}
                           </TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="text-end">
                             <div className="flex items-center justify-end gap-1.5">
                               <Button
                                 type="button"
@@ -1574,7 +1679,7 @@ export function PosReturnExchangeWorkbench({
                                 onClick={() => setSelectedReturnId(ret.id)}
                               >
                                 <Eye className="me-1 h-3.5 w-3.5" />
-                                View Details
+                                {t('cartOps.returnWorkbench.viewDetails')}
                               </Button>
                               {canNotify && isReturnNotifiable(ret) && (
                                 <Button
@@ -1591,7 +1696,7 @@ export function PosReturnExchangeWorkbench({
                                   }
                                 >
                                   <BellRing className="me-1 h-3.5 w-3.5" />
-                                  Notify
+                                  {t('cartOps.returnWorkbench.notify')}
                                 </Button>
                               )}
                             </div>

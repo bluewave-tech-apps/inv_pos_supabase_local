@@ -114,7 +114,7 @@ function WarehouseServiceBranchesPage() {
           onClick={() => navigate({ to: "/lookups/warehouse/warehouses" })}
           className="text-xs text-zinc-500 mb-2 -ml-2"
         >
-          <ArrowLeft className="h-3.5 w-3.5 mr-1" />
+          <ArrowLeft className="h-3.5 w-3.5 me-1 rtl:rotate-180" />
           {t(
             "lookups.pages.serviceBranches.backToWarehouses",
             "Back to Warehouses",

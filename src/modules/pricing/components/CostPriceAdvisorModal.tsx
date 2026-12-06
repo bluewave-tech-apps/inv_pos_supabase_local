@@ -7,6 +7,7 @@
  */
 
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Dialog,
   DialogContent,
@@ -48,6 +49,7 @@ export const CostPriceAdvisorModal: React.FC<CostPriceAdvisorModalProps> = ({
   onOpenChange,
   onApplied,
 }) => {
+  const { t } = useTranslation('pricing')
   const [method, setMethod] = useState<'MARGIN' | 'MARKUP'>('MARGIN')
   const [targetPercent, setTargetPercent] = useState('30')
   const [suggestions, setSuggestions] = useState<CostBasedSuggestionRow[]>([])
@@ -64,8 +66,8 @@ export const CostPriceAdvisorModal: React.FC<CostPriceAdvisorModalProps> = ({
     if (isNaN(pct) || pct <= 0 || (method === 'MARGIN' && pct >= 100)) {
       setError(
         method === 'MARGIN'
-          ? 'Margin percentage must be between 0.1% and 99.9%.'
-          : 'Markup percentage must be a positive number.'
+          ? t('costAdvisor.errMarginRange')
+          : t('costAdvisor.errMarkupPositive')
       )
       return
     }
@@ -86,7 +88,7 @@ export const CostPriceAdvisorModal: React.FC<CostPriceAdvisorModalProps> = ({
       const allIds = new Set(res.suggestions.map((s) => `${s.productId}_${s.productVariantId || 'base'}`))
       setSelectedProductIds(allIds)
     } catch (err: any) {
-      setError(err?.message || 'Failed to generate recommendations.')
+      setError(err?.message || t('costAdvisor.errGenerateFailed'))
     } finally {
       setIsLoading(false)
     }
@@ -108,7 +110,7 @@ export const CostPriceAdvisorModal: React.FC<CostPriceAdvisorModalProps> = ({
     )
 
     if (selectedRows.length === 0) {
-      setError('Please select at least one recommended price to apply.')
+      setError(t('costAdvisor.errSelectOne'))
       return
     }
 
@@ -129,7 +131,7 @@ export const CostPriceAdvisorModal: React.FC<CostPriceAdvisorModalProps> = ({
       setSuccessCount(res.appliedCount)
       if (onApplied) onApplied()
     } catch (err: any) {
-      setError(err?.message || 'Failed to apply recommendations.')
+      setError(err?.message || t('costAdvisor.errApplyFailed'))
     } finally {
       setIsApplying(false)
     }
@@ -141,22 +143,22 @@ export const CostPriceAdvisorModal: React.FC<CostPriceAdvisorModalProps> = ({
         <DialogHeader>
           <div className="flex items-center gap-2">
             <Calculator className="h-5 w-5 text-primary" />
-            <DialogTitle>Cost-Based Price Advisor</DialogTitle>
+            <DialogTitle>{t('costAdvisor.title')}</DialogTitle>
           </div>
           <DialogDescription>
-            Compute suggested selling prices from latest inventory purchase costs and target
-            profitability thresholds.
+            {t('costAdvisor.description')}
           </DialogDescription>
         </DialogHeader>
 
         {!isDraft ? (
           <div className="p-4 bg-destructive/10 text-destructive rounded-lg text-xs space-y-1 my-2">
             <div className="font-semibold flex items-center gap-1.5">
-              <AlertTriangle className="h-4 w-4" /> Version is Locked
+              <AlertTriangle className="h-4 w-4" /> {t('costAdvisor.versionLockedTitle')}
             </div>
             <p>
-              Recommendations can only be written to DRAFT versions. This version is{' '}
-              <span className="font-bold">{versionStatus}</span>.
+              {t('costAdvisor.versionLockedDesc', {
+                status: t(`versionStatus.${versionStatus}`, { defaultValue: versionStatus }),
+              })}
             </p>
           </div>
         ) : (
@@ -170,12 +172,12 @@ export const CostPriceAdvisorModal: React.FC<CostPriceAdvisorModalProps> = ({
             {successCount !== null ? (
               <div className="p-4 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 text-emerald-800 dark:text-emerald-200 rounded-lg text-center space-y-2">
                 <CheckCircle2 className="h-8 w-8 text-emerald-600 mx-auto" />
-                <div className="font-semibold text-sm">Recommendations Applied!</div>
+                <div className="font-semibold text-sm">{t('costAdvisor.appliedTitle')}</div>
                 <p className="text-xs">
-                  Updated {successCount} price items in this Draft version.
+                  {t('costAdvisor.appliedDesc', { count: successCount })}
                 </p>
                 <Button size="sm" onClick={() => onOpenChange(false)} className="mt-2">
-                  Done
+                  {t('common.done')}
                 </Button>
               </div>
             ) : (
@@ -183,7 +185,7 @@ export const CostPriceAdvisorModal: React.FC<CostPriceAdvisorModalProps> = ({
                 {/* Method & Target Bar */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-muted/20 border rounded-lg items-end">
                   <div>
-                    <Label className="text-xs">Calculation Method</Label>
+                    <Label className="text-xs">{t('costAdvisor.calculationMethod')}</Label>
                     <div className="grid grid-cols-2 gap-1 mt-1">
                       <Button
                         type="button"
@@ -192,7 +194,7 @@ export const CostPriceAdvisorModal: React.FC<CostPriceAdvisorModalProps> = ({
                         onClick={() => setMethod('MARGIN')}
                         className="h-8 text-xs"
                       >
-                        Gross Margin
+                        {t('costAdvisor.grossMargin')}
                       </Button>
                       <Button
                         type="button"
@@ -201,14 +203,16 @@ export const CostPriceAdvisorModal: React.FC<CostPriceAdvisorModalProps> = ({
                         onClick={() => setMethod('MARKUP')}
                         className="h-8 text-xs"
                       >
-                        Cost Markup
+                        {t('costAdvisor.costMarkup')}
                       </Button>
                     </div>
                   </div>
 
                   <div>
                     <Label htmlFor="target-pct" className="text-xs">
-                      {method === 'MARGIN' ? 'Target Gross Margin %' : 'Target Markup %'}
+                      {method === 'MARGIN'
+                        ? t('costAdvisor.targetMarginLabel')
+                        : t('costAdvisor.targetMarkupLabel')}
                     </Label>
                     <div className="relative mt-1">
                       <Input
@@ -218,9 +222,9 @@ export const CostPriceAdvisorModal: React.FC<CostPriceAdvisorModalProps> = ({
                         max={method === 'MARGIN' ? '99' : '1000'}
                         value={targetPercent}
                         onChange={(e) => setTargetPercent(e.target.value)}
-                        className="h-8 text-xs pr-7 font-mono"
+                        className="h-8 text-xs pe-7 font-mono"
                       />
-                      <Percent className="h-3.5 w-3.5 absolute right-2.5 top-2.5 text-muted-foreground" />
+                      <Percent className="h-3.5 w-3.5 absolute end-2.5 top-2.5 text-muted-foreground" />
                     </div>
                   </div>
 
@@ -233,7 +237,7 @@ export const CostPriceAdvisorModal: React.FC<CostPriceAdvisorModalProps> = ({
                       className="w-full h-8 text-xs gap-1.5"
                     >
                       <Sparkles className="h-3.5 w-3.5" />
-                      {isLoading ? 'Calculating...' : 'Compute Suggestions'}
+                      {isLoading ? t('costAdvisor.calculating') : t('costAdvisor.computeBtn')}
                     </Button>
                   </div>
                 </div>
@@ -242,9 +246,11 @@ export const CostPriceAdvisorModal: React.FC<CostPriceAdvisorModalProps> = ({
                 {suggestions.length > 0 && (
                   <div className="border rounded-md overflow-hidden space-y-2">
                     <div className="p-2.5 bg-muted flex items-center justify-between text-xs font-medium">
-                      <span>Generated Recommendations ({suggestions.length})</span>
+                      <span>{t('costAdvisor.generatedTitle', { count: suggestions.length })}</span>
                       <span className="text-[11px] text-muted-foreground font-mono">
-                        Formula: {method === 'MARGIN' ? 'Cost / (1 - Margin%)' : 'Cost * (1 + Markup%)'}
+                        {method === 'MARGIN'
+                          ? t('costAdvisor.formulaMargin')
+                          : t('costAdvisor.formulaMarkup')}
                       </span>
                     </div>
 
@@ -252,12 +258,12 @@ export const CostPriceAdvisorModal: React.FC<CostPriceAdvisorModalProps> = ({
                       <table className="w-full text-xs">
                         <thead className="bg-muted/50 text-muted-foreground sticky top-0">
                           <tr>
-                            <th className="p-2 text-center w-10">Select</th>
-                            <th className="p-2 text-left">Product / Variant</th>
-                            <th className="p-2 text-right">Unit Cost</th>
-                            <th className="p-2 text-right">Current</th>
-                            <th className="p-2 text-right">Suggested</th>
-                            <th className="p-2 text-right">Proj. Profit</th>
+                            <th className="p-2 text-center w-10">{t('costAdvisor.colSelect')}</th>
+                            <th className="p-2 text-start">{t('costAdvisor.colProductVariant')}</th>
+                            <th className="p-2 text-end">{t('costAdvisor.colUnitCost')}</th>
+                            <th className="p-2 text-end">{t('costAdvisor.colCurrent')}</th>
+                            <th className="p-2 text-end">{t('costAdvisor.colSuggested')}</th>
+                            <th className="p-2 text-end">{t('costAdvisor.colProjProfit')}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-border">
@@ -286,16 +292,16 @@ export const CostPriceAdvisorModal: React.FC<CostPriceAdvisorModalProps> = ({
                                     {row.productSku} {row.variantName ? `• ${row.variantName}` : ''}
                                   </div>
                                 </td>
-                                <td className="p-2 text-right font-mono text-muted-foreground">
+                                <td className="p-2 text-end font-mono text-muted-foreground">
                                   ${row.unitCost}
                                 </td>
-                                <td className="p-2 text-right font-mono text-muted-foreground">
+                                <td className="p-2 text-end font-mono text-muted-foreground">
                                   {row.currentPrice ? `$${row.currentPrice}` : '—'}
                                 </td>
-                                <td className="p-2 text-right font-mono font-bold text-primary">
+                                <td className="p-2 text-end font-mono font-bold text-primary">
                                   ${row.suggestedPrice}
                                 </td>
-                                <td className="p-2 text-right font-mono font-medium text-emerald-600">
+                                <td className="p-2 text-end font-mono font-medium text-emerald-600">
                                   +${row.projectedGrossProfit}
                                 </td>
                               </tr>
@@ -313,7 +319,7 @@ export const CostPriceAdvisorModal: React.FC<CostPriceAdvisorModalProps> = ({
 
         <DialogFooter className="gap-2 sm:gap-0 pt-3 border-t">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-            Close
+            {t('common.close')}
           </Button>
           {isDraft && suggestions.length > 0 && successCount === null && (
             <Button
@@ -324,8 +330,8 @@ export const CostPriceAdvisorModal: React.FC<CostPriceAdvisorModalProps> = ({
             >
               <CheckCircle2 className="h-4 w-4" />
               {isApplying
-                ? 'Applying...'
-                : `Apply ${selectedProductIds.size} Selected to Draft`}
+                ? t('costAdvisor.applying')
+                : t('costAdvisor.applyCountBtn', { count: selectedProductIds.size })}
             </Button>
           )}
         </DialogFooter>

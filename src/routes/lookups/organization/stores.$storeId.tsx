@@ -89,7 +89,7 @@ function StoreDetailPage() {
               warehouseCode: w.warehouseCode,
               name: w.name,
               isCentral: Boolean(w.isCentral),
-              branchName: w.branch?.name || "Local Branch",
+              branchName: w.branch?.name || t("lookups.pages.stores.localBranchFallback"),
             })),
           );
         }
@@ -137,7 +137,7 @@ function StoreDetailPage() {
           size="sm"
           onClick={() => navigate({ to: "/lookups/organization/stores" })}
         >
-          <ArrowLeft className="h-4 w-4 mr-1" />
+          <ArrowLeft className="h-4 w-4 me-1 rtl:rotate-180" />
           {t("lookups.pages.stores.backToStores")}
         </Button>
       </div>
@@ -154,13 +154,18 @@ function StoreDetailPage() {
           onClick={() => navigate({ to: "/lookups/organization/stores" })}
           className="text-xs text-zinc-500 mb-2 -ml-2"
         >
-          <ArrowLeft className="h-3.5 w-3.5 mr-1" />
+          <ArrowLeft className="h-3.5 w-3.5 me-1 rtl:rotate-180" />
           {t("lookups.pages.stores.backToStores")}
         </Button>
 
         <LookupPageHeader
           title={`${store.name} (${store.storeCode})`}
-          description={`Branch: ${store.branchCode} - ${store.branchName} • Type: ${store.storeType} • Base Currency: ${store.currencyCode}`}
+          description={t("lookups.pages.stores.subtitleSummary", {
+            branchCode: store.branchCode,
+            branchName: store.branchName,
+            storeType: store.storeType,
+            currencyCode: store.currencyCode,
+          })}
           breadcrumbs={[
             { label: t("lookups.breadcrumbs.lookups"), href: "/lookups" },
             { label: t("lookups.breadcrumbs.organization"), href: "/lookups" },

@@ -1,8 +1,10 @@
 import React from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { ArrowLeft, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import i18nInstance from '@/lib/i18n';
 import { generateSeoMeta } from '@/lib/seo/meta';
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate';
 import { PosRouteErrorFallback } from '@/modules/pos/components/PosErrorBoundary';
@@ -23,8 +25,8 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
 export const Route = createFileRoute('/pos/returns')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'POS Returns & Exchanges',
-      description: 'Process POS invoice returns, warehouse inspection restocking, and item exchanges.',
+      title: i18nInstance.t('pos:opsSeo.returnsTitle'),
+      description: i18nInstance.t('pos:opsSeo.returnsDesc'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -34,6 +36,7 @@ export const Route = createFileRoute('/pos/returns')({
 });
 
 function PosReturnsPage() {
+  const { t } = useTranslation('pos');
   const {
     selectedTerminalId,
     selectedSessionId,
@@ -47,7 +50,7 @@ function PosReturnsPage() {
   });
 
   const activeTerminal =
-    terminals.find((t) => t.id === selectedTerminalId) ?? terminals[0] ?? null;
+    terminals.find((term) => term.id === selectedTerminalId) ?? terminals[0] ?? null;
 
   const terminalId = selectedTerminalId || activeTerminal?.id || '';
   const sessionId = selectedSessionId || activeTerminal?.activeSessionId || '';
@@ -85,22 +88,25 @@ function PosReturnsPage() {
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="sm" asChild>
               <Link to="/pos">
-                <ArrowLeft className="mr-1.5 h-4 w-4" />
-                POS Home
+                <ArrowLeft className="me-1.5 h-4 w-4 rtl:rotate-180" />
+                {t('opsRoutes.nav.posHome')}
               </Link>
             </Button>
             <div>
               <h1 className="flex items-center gap-2 text-2xl font-bold">
                 <RotateCcw className="h-5 w-5 text-primary" />
-                POS Returns & Exchanges
+                {t('opsRoutes.returns.title')}
               </h1>
               <p className="text-sm text-muted-foreground">
-                Terminal: {activeTerminal?.name || 'None'} · Session #{sessionId || 'Closed'}
+                {t('opsRoutes.returns.subtitle', {
+                  terminal: activeTerminal?.name || t('opsRoutes.returns.none'),
+                  session: sessionId || t('opsRoutes.returns.closed'),
+                })}
               </p>
             </div>
           </div>
           <Button size="sm" variant="outline" asChild>
-            <Link to="/pos/approvals">Supervisor Approvals</Link>
+            <Link to="/pos/approvals">{t('opsRoutes.returns.supervisorApprovals')}</Link>
           </Button>
         </div>
 

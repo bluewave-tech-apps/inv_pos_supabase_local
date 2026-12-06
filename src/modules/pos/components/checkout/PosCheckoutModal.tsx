@@ -4,6 +4,7 @@
  */
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { CheckCircle2, CreditCard, Receipt, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -37,6 +38,7 @@ export function PosCheckoutModal({
   onClose,
   onPrintReceipt,
 }: PosCheckoutModalProps) {
+  const { t } = useTranslation('pos');
   if (!open || !result) return null;
 
   return (
@@ -45,56 +47,58 @@ export function PosCheckoutModal({
         <CardHeader className="pb-3 border-b">
           <CardTitle className="flex items-center gap-2 text-lg text-emerald-700">
             <CheckCircle2 className="w-5 h-5" />
-            POS Checkout Completed
+            {t('checkout.modal.title')}
           </CardTitle>
         </CardHeader>
         <CardContent className="p-5 space-y-4">
           <div className="space-y-1.5 text-sm">
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Invoice #</span>
+              <span className="text-muted-foreground">{t('checkout.modal.invoiceNumber')}</span>
               <span className="font-mono font-medium">{result.invoiceNumber}</span>
             </div>
             {result.salesOrderNumber && (
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Sales Order #</span>
+                <span className="text-muted-foreground">{t('checkout.modal.salesOrderNumber')}</span>
                 <span className="font-mono font-medium">{result.salesOrderNumber}</span>
               </div>
             )}
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Payment Status</span>
+              <span className="text-muted-foreground">{t('checkout.modal.paymentStatus')}</span>
               <Badge variant={result.paymentStatus === 'PAID' ? 'default' : 'secondary'}>
-                {result.paymentStatus}
+                {t(`checkout.modal.paymentStatuses.${result.paymentStatus}`, {
+                  defaultValue: result.paymentStatus,
+                })}
               </Badge>
             </div>
           </div>
 
           <div className="border-t pt-3 space-y-1.5 text-sm">
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Subtotal</span>
+              <span className="text-muted-foreground">{t('checkout.modal.subtotal')}</span>
               <span className="font-mono">{result.subtotal}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Discount</span>
+              <span className="text-muted-foreground">{t('checkout.modal.discount')}</span>
               <span className="font-mono">-{result.discountAmount}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Tax</span>
+              <span className="text-muted-foreground">{t('checkout.modal.tax')}</span>
               <span className="font-mono">{result.taxAmount}</span>
             </div>
             <div className="flex justify-between font-bold text-base border-t pt-2">
-              <span>Total</span>
+              <span>{t('checkout.modal.total')}</span>
               <span className="font-mono">{result.totalAmount}</span>
             </div>
             <div className="flex justify-between text-emerald-700">
               <span className="flex items-center gap-1">
                 <CreditCard className="w-3.5 h-3.5" />
-                Paid
+                {t('checkout.modal.paid')}
               </span>
               <span className="font-mono font-medium">{result.paidAmount}</span>
             </div>
             {Number(result.changeDue) > 0 && (
               <div className="flex justify-between font-medium">
-                <span>Change Due</span>
+                <span>{t('checkout.modal.changeDue')}</span>
                 <span className="font-mono">{result.changeDue}</span>
               </div>
             )}
@@ -103,13 +107,13 @@ export function PosCheckoutModal({
           <div className="flex items-center justify-end gap-2 pt-2">
             {onPrintReceipt && (
               <Button variant="outline" size="sm" onClick={onPrintReceipt}>
-                <Printer className="w-4 h-4 mr-1.5" />
-                Print Receipt
+                <Printer className="w-4 h-4 me-1.5" />
+                {t('checkout.modal.printReceipt')}
               </Button>
             )}
             <Button size="sm" onClick={onClose}>
-              <Receipt className="w-4 h-4 mr-1.5" />
-              New Sale
+              <Receipt className="w-4 h-4 me-1.5" />
+              {t('checkout.modal.newSale')}
             </Button>
           </div>
         </CardContent>

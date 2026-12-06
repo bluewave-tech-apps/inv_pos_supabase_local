@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Table,
   TableBody,
@@ -58,17 +59,21 @@ export function LookupDataTable<T extends Record<string, any>>({
   columns,
   data = [],
   isLoading = false,
-  searchPlaceholder = 'Search records...',
+  searchPlaceholder,
   searchFields,
   onCreateNew,
-  createButtonLabel = 'Create New',
+  createButtonLabel,
   onEdit,
   onToggleActive,
   onDelete,
   renderRowActions,
   initialPageSize = 10,
-  emptyMessage = 'No records found matching criteria',
+  emptyMessage,
 }: LookupDataTableProps<T>) {
+  const { t } = useTranslation()
+  const resolvedSearchPlaceholder = searchPlaceholder ?? t('lookups.table.searchPlaceholder', 'Search records...')
+  const resolvedCreateLabel = createButtonLabel ?? t('lookups.table.createNew', 'Create New')
+  const resolvedEmptyMessage = emptyMessage ?? t('lookups.table.emptyMessage', 'No records found matching criteria')
   const [inputValue, setInputValue] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all')
@@ -169,7 +174,7 @@ export function LookupDataTable<T extends Record<string, any>>({
         setToggleCandidate(null)
         setActionError(null)
       } catch (err: any) {
-        setActionError(err?.message || 'Failed to update record status')
+        setActionError(err?.message || t('lookups.table.errUpdateStatus', 'Failed to update record status'))
       }
     }
   }
@@ -181,7 +186,7 @@ export function LookupDataTable<T extends Record<string, any>>({
         setDeleteCandidate(null)
         setActionError(null)
       } catch (err: any) {
-        setActionError(err?.message || 'Cannot delete referenced master data')
+        setActionError(err?.message || t('lookups.table.errDeleteReferenced', 'Cannot delete referenced master data'))
       }
     }
   }
@@ -195,7 +200,7 @@ export function LookupDataTable<T extends Record<string, any>>({
             <Search className="absolute start-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               type="text"
-              placeholder={searchPlaceholder}
+              placeholder={resolvedSearchPlaceholder}
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               className="ps-9 rounded-full text-xs bg-surface-subtle border-border h-9"
@@ -219,7 +224,7 @@ export function LookupDataTable<T extends Record<string, any>>({
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
-              All ({data.length})
+              {t('lookups.table.allCount', 'All ({{count}})', { count: data.length })}
             </button>
             <button
               type="button"
@@ -234,7 +239,7 @@ export function LookupDataTable<T extends Record<string, any>>({
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
-              Active
+              {t('lookups.table.active', 'Active')}
             </button>
             <button
               type="button"
@@ -249,7 +254,7 @@ export function LookupDataTable<T extends Record<string, any>>({
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
-              Inactive
+              {t('lookups.table.inactive', 'Inactive')}
             </button>
           </div>
 
@@ -260,7 +265,7 @@ export function LookupDataTable<T extends Record<string, any>>({
               className="text-xs gap-1.5"
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>{createButtonLabel}</span>
+              <span>{resolvedCreateLabel}</span>
             </Button>
           )}
         </div>
@@ -275,7 +280,7 @@ export function LookupDataTable<T extends Record<string, any>>({
             onClick={() => setActionError(null)}
             className="text-[var(--status-rose-text)] hover:opacity-80 text-xs font-semibold cursor-pointer"
           >
-            Dismiss
+            {t('lookups.table.dismiss', 'Dismiss')}
           </button>
         </div>
       )}
@@ -315,7 +320,7 @@ export function LookupDataTable<T extends Record<string, any>>({
               ))}
               {(onEdit || onToggleActive || onDelete || renderRowActions) && (
                 <TableHead className="w-28 text-end text-xs font-semibold text-muted-foreground py-3 pe-4">
-                  Actions
+                  {t('lookups.table.actions', 'Actions')}
                 </TableHead>
               )}
             </TableRow>
@@ -348,7 +353,7 @@ export function LookupDataTable<T extends Record<string, any>>({
                   <div className="flex flex-col items-center justify-center space-y-2 text-muted-foreground">
                     <Inbox className="h-8 w-8 stroke-1 text-muted-foreground" />
                     <p className="text-xs sm:text-sm font-medium text-muted-foreground">
-                      {emptyMessage}
+                      {resolvedEmptyMessage}
                     </p>
                     {onCreateNew && (
                       <Button
@@ -358,7 +363,7 @@ export function LookupDataTable<T extends Record<string, any>>({
                         className="mt-2 text-xs"
                       >
                         <Plus className="h-3 w-3 me-1" />
-                        {createButtonLabel}
+                        {resolvedCreateLabel}
                       </Button>
                     )}
                   </div>
@@ -404,7 +409,7 @@ export function LookupDataTable<T extends Record<string, any>>({
                               variant="ghost"
                               size="icon"
                               onClick={() => onEdit(item)}
-                              title="Edit Record"
+                              title={t('lookups.table.editTooltip', 'Edit Record')}
                               className="h-7 w-7 text-muted-foreground hover:text-primary-text hover:bg-accent"
                             >
                               <Edit className="h-3.5 w-3.5" />
@@ -415,7 +420,11 @@ export function LookupDataTable<T extends Record<string, any>>({
                               variant="ghost"
                               size="icon"
                               onClick={() => setToggleCandidate(item)}
-                              title={isItemActive ? 'Deactivate Record' : 'Activate Record'}
+                              title={
+                                isItemActive
+                                  ? t('lookups.table.deactivateTooltip', 'Deactivate Record')
+                                  : t('lookups.table.activateTooltip', 'Activate Record')
+                              }
                               className={cn(
                                 'h-7 w-7',
                                 isItemActive
@@ -431,7 +440,7 @@ export function LookupDataTable<T extends Record<string, any>>({
                               variant="ghost"
                               size="icon"
                               onClick={() => setDeleteCandidate(item)}
-                              title="Delete Record"
+                              title={t('lookups.table.deleteTooltip', 'Delete Record')}
                               className="h-7 w-7 text-muted-foreground hover:text-[var(--status-rose-text)] hover:bg-[var(--status-rose-bg)]"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -452,12 +461,15 @@ export function LookupDataTable<T extends Record<string, any>>({
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 py-3 bg-surface-subtle border-t border-border text-xs text-muted-foreground">
             <div className="flex items-center gap-2">
               <span>
-                Showing {Math.min(totalItems, (page - 1) * pageSize + 1)} to{' '}
-                {Math.min(totalItems, page * pageSize)} of {totalItems} records
+                {t('lookups.table.showingRange', 'Showing {{from}} to {{to}} of {{total}} records', {
+                  from: Math.min(totalItems, (page - 1) * pageSize + 1),
+                  to: Math.min(totalItems, page * pageSize),
+                  total: totalItems,
+                })}
               </span>
               <span className="text-border-strong">|</span>
               <div className="flex items-center gap-1.5">
-                <span>Per page:</span>
+                <span>{t('lookups.table.perPage', 'Per page:')}</span>
                 <select
                   value={pageSize}
                   onChange={(e) => {
@@ -482,7 +494,7 @@ export function LookupDataTable<T extends Record<string, any>>({
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 className="h-7 w-7"
               >
-                <ChevronLeft className="h-3.5 w-3.5" />
+                <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" />
               </Button>
               <span className="px-2 font-mono text-xs text-foreground">
                 {page} / {totalPages}
@@ -494,7 +506,7 @@ export function LookupDataTable<T extends Record<string, any>>({
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 className="h-7 w-7"
               >
-                <ChevronRight className="h-3.5 w-3.5" />
+                <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
               </Button>
             </div>
           </div>
@@ -506,12 +518,20 @@ export function LookupDataTable<T extends Record<string, any>>({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 dark:bg-black/70 backdrop-blur-md p-4">
           <div className="bg-popover rounded-[18px] max-w-sm w-full p-5 border border-border space-y-3">
             <h3 className="apple-display font-semibold text-sm text-popover-foreground">
-              {toggleCandidate.isActive ? 'Deactivate Record' : 'Activate Record'}
+              {toggleCandidate.isActive
+                ? t('lookups.table.deactivateTitle', 'Deactivate Record')
+                : t('lookups.table.activateTitle', 'Activate Record')}
             </h3>
             <p className="text-xs text-muted-foreground">
               {toggleCandidate.isActive
-                ? 'Are you sure you want to deactivate this record? Inactive records cannot be selected in new transactions.'
-                : 'Are you sure you want to activate this record? It will immediately become available for selection.'}
+                ? t(
+                    'lookups.table.deactivateDesc',
+                    'Are you sure you want to deactivate this record? Inactive records cannot be selected in new transactions.'
+                  )
+                : t(
+                    'lookups.table.activateDesc',
+                    'Are you sure you want to activate this record? It will immediately become available for selection.'
+                  )}
             </p>
             <div className="flex justify-end gap-2 pt-2">
               <Button
@@ -520,7 +540,7 @@ export function LookupDataTable<T extends Record<string, any>>({
                 onClick={() => setToggleCandidate(null)}
                 className="text-xs"
               >
-                Cancel
+                {t('lookups.table.cancel', 'Cancel')}
               </Button>
               <Button
                 size="sm"
@@ -528,7 +548,9 @@ export function LookupDataTable<T extends Record<string, any>>({
                 onClick={handleConfirmToggle}
                 className="text-xs"
               >
-                Confirm {toggleCandidate.isActive ? 'Deactivate' : 'Activate'}
+                {toggleCandidate.isActive
+                  ? t('lookups.table.confirmDeactivate', 'Confirm Deactivate')
+                  : t('lookups.table.confirmActivate', 'Confirm Activate')}
               </Button>
             </div>
           </div>
@@ -541,10 +563,13 @@ export function LookupDataTable<T extends Record<string, any>>({
           <div className="bg-popover rounded-[18px] max-w-sm w-full p-5 border border-border space-y-3">
             <h3 className="apple-display font-semibold text-sm text-[var(--status-rose-text)] flex items-center gap-1.5">
               <AlertTriangle className="h-4 w-4" />
-              Delete Master Record
+              {t('lookups.table.deleteTitle', 'Delete Master Record')}
             </h3>
             <p className="text-xs text-muted-foreground">
-              Are you sure you want to delete this record? This action cannot be undone. If this record is referenced by transactions or operational models, PostgreSQL ON DELETE RESTRICT will prevent deletion.
+              {t(
+                'lookups.table.deleteDesc',
+                'Are you sure you want to delete this record? This action cannot be undone. If this record is referenced by transactions or operational models, database referential integrity will prevent deletion.'
+              )}
             </p>
             <div className="flex justify-end gap-2 pt-2">
               <Button
@@ -553,7 +578,7 @@ export function LookupDataTable<T extends Record<string, any>>({
                 onClick={() => setDeleteCandidate(null)}
                 className="text-xs"
               >
-                Cancel
+                {t('lookups.table.cancel', 'Cancel')}
               </Button>
               <Button
                 size="sm"
@@ -561,7 +586,7 @@ export function LookupDataTable<T extends Record<string, any>>({
                 onClick={handleConfirmDelete}
                 className="text-xs"
               >
-                Delete Record
+                {t('lookups.table.deleteConfirm', 'Delete Record')}
               </Button>
             </div>
           </div>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { motion } from 'framer-motion'
 import { Check, ChevronLeft, ChevronRight, Save } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -18,17 +19,18 @@ import {
   savePromotionVersionRulesServerFn,
 } from '../api/promotions.api'
 
-const STEPS = [
-  '1. Identity & Type',
-  '2. Schedule & Budgets',
-  '3. Conditions',
-  '4. Rewards',
-  '5. Channels & Scope',
-  '6. Stacking & Returns',
-  '7. Review & Save Draft',
-]
+const STEP_KEYS = [
+  'identity',
+  'schedule',
+  'conditions',
+  'rewards',
+  'channels',
+  'stacking',
+  'review',
+] as const
 
 export function PromotionWizard() {
+  const { t } = useTranslation('promotions')
   const navigate = useNavigate()
   const store = usePromotionWizardStore()
   const [submitting, setSubmitting] = useState(false)
@@ -106,7 +108,7 @@ export function PromotionWizard() {
       store.reset()
       await navigate({ to: '/promotions/$promotionId', params: { promotionId: promo.id } })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create promotion')
+      setError(err instanceof Error ? err.message : t('wizard.errCreateFailed'))
     } finally {
       setSubmitting(false)
     }
@@ -115,13 +117,13 @@ export function PromotionWizard() {
   return (
     <Card className="max-w-5xl mx-auto">
       <CardHeader>
-        <CardTitle className="text-2xl">Create Commercial Promotion</CardTitle>
+        <CardTitle className="text-2xl">{t('wizard.title')}</CardTitle>
         <div className="flex flex-wrap gap-2 pt-3">
-          {STEPS.map((label, idx) => {
+          {STEP_KEYS.map((stepKey, idx) => {
             const num = idx + 1
             return (
               <button
-                key={label}
+                key={stepKey}
                 type="button"
                 onClick={() => store.setField('step', num)}
                 className={`px-3 py-1.5 rounded-md text-xs font-medium border transition ${
@@ -132,7 +134,7 @@ export function PromotionWizard() {
                       : 'bg-muted/40 text-muted-foreground'
                 }`}
               >
-                {label}
+                {t(`wizard.steps.${stepKey}`)}
               </button>
             )
           })}
@@ -156,46 +158,46 @@ export function PromotionWizard() {
           {store.step === 1 && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-medium text-muted-foreground">Promotion Code *</label>
+                <label className="text-xs font-medium text-muted-foreground">{t('wizard.codeRequired')}</label>
                 <Input
                   className="mt-1 font-mono uppercase"
-                  placeholder="SUMMER20"
+                  placeholder={t('wizard.codePlaceholder')}
                   value={store.code}
                   onChange={(e) => store.setField('code', e.target.value)}
                 />
               </div>
               <div>
-                <label className="text-xs font-medium text-muted-foreground">Promotion Name *</label>
+                <label className="text-xs font-medium text-muted-foreground">{t('wizard.nameRequired')}</label>
                 <Input
                   className="mt-1"
-                  placeholder="Summer 20% Off Footwear"
+                  placeholder={t('wizard.namePlaceholder')}
                   value={store.name}
                   onChange={(e) => store.setField('name', e.target.value)}
                 />
               </div>
               <div>
-                <label className="text-xs font-medium text-muted-foreground">Promotion Type</label>
+                <label className="text-xs font-medium text-muted-foreground">{t('wizard.promotionTypeLabel')}</label>
                 <select
                   className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm mt-1"
                   value={store.promotionType}
                   onChange={(e) => store.setField('promotionType', e.target.value as any)}
                 >
-                  <option value="PERCENTAGE_DISCOUNT">Percentage Discount</option>
-                  <option value="FIXED_DISCOUNT">Fixed Discount</option>
-                  <option value="BUY_X_GET_Y">Buy X Get Y</option>
-                  <option value="BUY_X_GET_DISCOUNT">Buy X Get Discount</option>
-                  <option value="BUNDLE_DEAL">Bundle Deal</option>
-                  <option value="SPEND_X_GET_DISCOUNT">Spend X Get Discount</option>
-                  <option value="VOLUME_TIER_DISCOUNT">Volume Tier Discount</option>
-                  <option value="FREE_GIFT">Free Physical Gift</option>
-                  <option value="COUPON_BASED">Coupon-Based Offer</option>
+                  <option value="PERCENTAGE_DISCOUNT">{t('types.PERCENTAGE_DISCOUNT')}</option>
+                  <option value="FIXED_DISCOUNT">{t('types.FIXED_DISCOUNT')}</option>
+                  <option value="BUY_X_GET_Y">{t('types.BUY_X_GET_Y')}</option>
+                  <option value="BUY_X_GET_DISCOUNT">{t('types.BUY_X_GET_DISCOUNT')}</option>
+                  <option value="BUNDLE_DEAL">{t('types.BUNDLE_DEAL')}</option>
+                  <option value="SPEND_X_GET_DISCOUNT">{t('types.SPEND_X_GET_DISCOUNT')}</option>
+                  <option value="VOLUME_TIER_DISCOUNT">{t('types.VOLUME_TIER_DISCOUNT')}</option>
+                  <option value="FREE_GIFT">{t('types.FREE_GIFT')}</option>
+                  <option value="COUPON_BASED">{t('types.COUPON_BASED')}</option>
                 </select>
               </div>
               <div>
-                <label className="text-xs font-medium text-muted-foreground">Description</label>
+                <label className="text-xs font-medium text-muted-foreground">{t('wizard.descriptionLabel')}</label>
                 <Input
                   className="mt-1"
-                  placeholder="Commercial terms summary..."
+                  placeholder={t('wizard.descriptionPlaceholder')}
                   value={store.description}
                   onChange={(e) => store.setField('description', e.target.value)}
                 />
@@ -206,7 +208,7 @@ export function PromotionWizard() {
           {store.step === 2 && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-medium text-muted-foreground">Valid From</label>
+                <label className="text-xs font-medium text-muted-foreground">{t('wizard.validFromLabel')}</label>
                 <Input
                   type="datetime-local"
                   className="mt-1"
@@ -215,7 +217,7 @@ export function PromotionWizard() {
                 />
               </div>
               <div>
-                <label className="text-xs font-medium text-muted-foreground">Valid To</label>
+                <label className="text-xs font-medium text-muted-foreground">{t('wizard.validToLabel')}</label>
                 <Input
                   type="datetime-local"
                   className="mt-1"
@@ -224,32 +226,32 @@ export function PromotionWizard() {
                 />
               </div>
               <div>
-                <label className="text-xs font-medium text-muted-foreground">Max Total Uses</label>
+                <label className="text-xs font-medium text-muted-foreground">{t('wizard.maxTotalUsesLabel')}</label>
                 <Input
                   type="number"
                   className="mt-1"
-                  placeholder="Unlimited"
+                  placeholder={t('common.unlimited')}
                   value={store.maxTotalUses}
                   onChange={(e) => store.setField('maxTotalUses', e.target.value)}
                 />
               </div>
               <div>
-                <label className="text-xs font-medium text-muted-foreground">Max Uses Per Customer</label>
+                <label className="text-xs font-medium text-muted-foreground">{t('wizard.maxUsesPerCustomerLabel')}</label>
                 <Input
                   type="number"
                   className="mt-1"
-                  placeholder="Unlimited"
+                  placeholder={t('common.unlimited')}
                   value={store.maxUsesPerCustomer}
                   onChange={(e) => store.setField('maxUsesPerCustomer', e.target.value)}
                 />
               </div>
               <div>
-                <label className="text-xs font-medium text-muted-foreground">Max Discount Budget ($)</label>
+                <label className="text-xs font-medium text-muted-foreground">{t('wizard.maxDiscountBudgetLabel')}</label>
                 <Input
                   type="number"
                   step="0.01"
                   className="mt-1"
-                  placeholder="Unlimited"
+                  placeholder={t('common.unlimited')}
                   value={store.maxTotalDiscountBudget}
                   onChange={(e) => store.setField('maxTotalDiscountBudget', e.target.value)}
                 />
@@ -302,13 +304,31 @@ export function PromotionWizard() {
 
           {store.step === 7 && (
             <div className="rounded-lg border p-4 space-y-2 text-sm bg-muted/20">
-              <div>Code: <strong className="font-mono">{store.code}</strong></div>
-              <div>Name: <strong>{store.name}</strong></div>
-              <div>Type: <strong>{store.promotionType}</strong></div>
-              <div>Priority: <strong>{store.priority}</strong> • Stackable: <strong>{String(store.isStackable)}</strong></div>
-              <div>Channels: <strong>{store.channels.join(', ') || 'ALL'}</strong></div>
-              <div>Conditions: <strong>{store.conditionGroup.conditions.length} rule(s)</strong></div>
-              <div>Rewards: <strong>{store.rewards.length} reward(s)</strong></div>
+              <div>{t('wizard.reviewCode')} <strong className="font-mono">{store.code}</strong></div>
+              <div>{t('wizard.reviewName')} <strong>{store.name}</strong></div>
+              <div>{t('wizard.reviewType')} <strong>{t(`types.${store.promotionType}`, { defaultValue: store.promotionType })}</strong></div>
+              <div>
+                {t('wizard.reviewPriority')} <strong>{store.priority}</strong> • {t('wizard.reviewStackable')}{' '}
+                <strong>{store.isStackable ? t('common.yes') : t('common.no')}</strong>
+              </div>
+              <div>
+                {t('wizard.reviewChannels')}{' '}
+                <strong>
+                  {store.channels.length > 0
+                    ? store.channels
+                        .map((c) => t(`channels.${c}`, { defaultValue: c }))
+                        .join(', ')
+                    : t('common.all')}
+                </strong>
+              </div>
+              <div>
+                {t('wizard.reviewConditions')}{' '}
+                <strong>{t('wizard.reviewConditionsCount', { count: store.conditionGroup.conditions.length })}</strong>
+              </div>
+              <div>
+                {t('wizard.reviewRewards')}{' '}
+                <strong>{t('wizard.reviewRewardsCount', { count: store.rewards.length })}</strong>
+              </div>
             </div>
           )}
         </motion.div>
@@ -321,8 +341,8 @@ export function PromotionWizard() {
             onClick={() => store.setField('step', store.step - 1)}
             className="gap-1"
           >
-            <ChevronLeft className="h-4 w-4" />
-            Previous
+            <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
+            {t('common.previous')}
           </Button>
 
           {store.step < 7 ? (
@@ -331,8 +351,8 @@ export function PromotionWizard() {
               onClick={() => store.setField('step', store.step + 1)}
               className="gap-1"
             >
-              Next
-              <ChevronRight className="h-4 w-4" />
+              {t('common.next')}
+              <ChevronRight className="h-4 w-4 rtl:rotate-180" />
             </Button>
           ) : (
             <Button
@@ -342,7 +362,7 @@ export function PromotionWizard() {
               className="gap-1.5"
             >
               {submitting ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}
-              {submitting ? 'Creating Draft...' : 'Save Promotion Draft'}
+              {submitting ? t('wizard.creatingDraft') : t('wizard.saveDraft')}
             </Button>
           )}
         </div>

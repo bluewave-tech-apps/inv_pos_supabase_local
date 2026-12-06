@@ -69,7 +69,7 @@ function LookupsHubPage() {
       icon: Building2,
       color: 'emerald',
       entities: [
-        { name: t('lookups.domains.organization.entities.company.name'), to: '/lookups/organization/company', description: t('lookups.domains.organization.entities.company.description'), badge: 'Single-Company' },
+        { name: t('lookups.domains.organization.entities.company.name'), to: '/lookups/organization/company', description: t('lookups.domains.organization.entities.company.description'), badge: t('lookups.hub.badges.singleCompany') },
         { name: t('lookups.domains.organization.entities.branchTypes.name'), to: '/lookups/organization/branch-types', description: t('lookups.domains.organization.entities.branchTypes.description') },
         { name: t('lookups.domains.organization.entities.branches.name'), to: '/lookups/organization/branches', description: t('lookups.domains.organization.entities.branches.description') },
         { name: t('lookups.domains.organization.entities.departments.name'), to: '/lookups/organization/departments', description: t('lookups.domains.organization.entities.departments.description') },
@@ -89,7 +89,7 @@ function LookupsHubPage() {
         { name: t('lookups.domains.warehouse.entities.statuses.name'), to: '/lookups/warehouse/statuses', description: t('lookups.domains.warehouse.entities.statuses.description') },
         { name: t('lookups.domains.warehouse.entities.zones.name'), to: '/lookups/warehouse/zones', description: t('lookups.domains.warehouse.entities.zones.description') },
         { name: t('lookups.domains.warehouse.entities.zoneTypes.name'), to: '/lookups/warehouse/zone-types', description: t('lookups.domains.warehouse.entities.zoneTypes.description') },
-        { name: t('lookups.domains.warehouse.entities.locations.name'), to: '/lookups/warehouse/locations', description: t('lookups.domains.warehouse.entities.locations.description'), badge: 'Boundary-Safe' },
+        { name: t('lookups.domains.warehouse.entities.locations.name'), to: '/lookups/warehouse/locations', description: t('lookups.domains.warehouse.entities.locations.description'), badge: t('lookups.hub.badges.boundarySafe') },
         { name: t('lookups.domains.warehouse.entities.locationTypes.name'), to: '/lookups/warehouse/location-types', description: t('lookups.domains.warehouse.entities.locationTypes.description') },
         { name: t('lookups.domains.warehouse.entities.storageConditions.name'), to: '/lookups/warehouse/storage-conditions', description: t('lookups.domains.warehouse.entities.storageConditions.description') },
       ],
@@ -102,7 +102,7 @@ function LookupsHubPage() {
       icon: Scale,
       color: 'purple',
       entities: [
-        { name: t('lookups.domains.measurements.entities.units.name'), to: '/lookups/measurements/units', description: t('lookups.domains.measurements.entities.units.description'), badge: '12-Dec Precision' },
+        { name: t('lookups.domains.measurements.entities.units.name'), to: '/lookups/measurements/units', description: t('lookups.domains.measurements.entities.units.description'), badge: t('lookups.hub.badges.precision12Dec') },
         { name: t('lookups.domains.measurements.entities.categories.name'), to: '/lookups/measurements/categories', description: t('lookups.domains.measurements.entities.categories.description') },
       ],
     },
@@ -115,7 +115,7 @@ function LookupsHubPage() {
       color: 'yellow',
       entities: [
         { name: t('lookups.domains.financial.entities.currencies.name'), to: '/lookups/financial/currencies', description: t('lookups.domains.financial.entities.currencies.description') },
-        { name: t('lookups.domains.financial.entities.exchangeRates.name'), to: '/lookups/financial/exchange-rates', description: t('lookups.domains.financial.entities.exchangeRates.description'), badge: 'GiST Validated' },
+        { name: t('lookups.domains.financial.entities.exchangeRates.name'), to: '/lookups/financial/exchange-rates', description: t('lookups.domains.financial.entities.exchangeRates.description'), badge: t('lookups.hub.badges.gistValidated') },
         { name: t('lookups.domains.financial.entities.taxJurisdictions.name'), to: '/lookups/financial/tax-jurisdictions', description: t('lookups.domains.financial.entities.taxJurisdictions.description') },
         { name: t('lookups.domains.financial.entities.taxes.name'), to: '/lookups/financial/taxes', description: t('lookups.domains.financial.entities.taxes.description') },
         { name: t('lookups.domains.financial.entities.taxRates.name'), to: '/lookups/financial/tax-rates', description: t('lookups.domains.financial.entities.taxRates.description') },
@@ -205,13 +205,13 @@ function LookupsHubPage() {
 
       {/* Filter / Quick Jump Input */}
       <div className="relative max-w-md">
-        <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+        <Search className="absolute start-3 top-2.5 h-4 w-4 text-muted-foreground" />
         <Input
           type="text"
           placeholder={t('lookups.hub.searchPlaceholder')}
           value={filterText}
           onChange={(e) => setFilterText(e.target.value)}
-          className="pl-9 text-xs sm:text-sm bg-card border-border h-10 shadow-xs"
+          className="ps-9 text-xs sm:text-sm bg-card border-border h-10 shadow-xs"
         />
       </div>
 
@@ -263,7 +263,7 @@ function LookupsHubPage() {
                         <span className="text-xs font-semibold text-foreground group-hover:text-primary-text dark:group-hover:text-primary-text transition-colors">
                           {entity.name}
                         </span>
-                        <ChevronRight className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary-text group-hover:translate-x-0.5 transition-all" />
+                        <ChevronRight className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary-text group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5 transition-all" />
                       </div>
                       <p className="mt-1 text-[11px] text-muted-foreground line-clamp-2">
                         {entity.description}

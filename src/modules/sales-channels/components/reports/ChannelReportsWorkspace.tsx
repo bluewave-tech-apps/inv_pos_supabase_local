@@ -1,7 +1,6 @@
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
-  Download,
-  Filter,
   FileSpreadsheet,
   FileJson,
   RefreshCw,
@@ -45,6 +44,8 @@ export function ChannelReportsWorkspace({
   onRefresh,
   isLoading,
 }: ChannelReportsWorkspaceProps) {
+  const { t, i18n } = useTranslation('sales-channels')
+  const locale = i18n.language?.startsWith('ar') ? 'ar-EG' : 'en-US'
   const [activeTab, setActiveTab] = useState<'sales' | 'profitability' | 'sync'>('sales')
   const [isExporting, setIsExporting] = useState(false)
 
@@ -85,17 +86,17 @@ export function ChannelReportsWorkspace({
         <div>
           <CardTitle className="text-lg font-bold flex items-center gap-2">
             <Layers className="w-5 h-5 text-primary" />
-            Omnichannel Analytical Reports
+            {t('reports.workspace.title')}
           </CardTitle>
           <CardDescription>
-            Multi-location financial performance, margin analysis, and sync monitoring
+            {t('reports.workspace.description')}
           </CardDescription>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {activeTab === 'sales' && (
             <div className="flex items-center gap-1.5 bg-muted/50 p-1 rounded-lg border text-xs">
-              <span className="text-muted-foreground px-2 font-medium">Group By:</span>
+              <span className="text-muted-foreground px-2 font-medium">{t('reports.workspace.groupByLabel')}</span>
               <Select
                 value={groupBy}
                 onValueChange={(v) => onGroupByChange(v as any)}
@@ -104,10 +105,10 @@ export function ChannelReportsWorkspace({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="CHANNEL">Channel</SelectItem>
-                  <SelectItem value="BRANCH">Branch</SelectItem>
-                  <SelectItem value="WAREHOUSE">Warehouse</SelectItem>
-                  <SelectItem value="DAY">Date (Day)</SelectItem>
+                  <SelectItem value="CHANNEL">{t('reports.groupBy.CHANNEL')}</SelectItem>
+                  <SelectItem value="BRANCH">{t('reports.groupBy.BRANCH')}</SelectItem>
+                  <SelectItem value="WAREHOUSE">{t('reports.groupBy.WAREHOUSE')}</SelectItem>
+                  <SelectItem value="DAY">{t('reports.groupBy.DAY')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -121,7 +122,7 @@ export function ChannelReportsWorkspace({
             className="h-8 gap-1.5 text-xs"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            Refresh
+            {t('reports.actions.refresh')}
           </Button>
 
           <Button
@@ -132,7 +133,7 @@ export function ChannelReportsWorkspace({
             className="h-8 gap-1.5 text-xs"
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-            Export CSV
+            {t('actions.exportCsv')}
           </Button>
 
           <Button
@@ -143,13 +144,13 @@ export function ChannelReportsWorkspace({
             className="h-8 gap-1.5 text-xs"
           >
             <FileJson className="w-3.5 h-3.5 text-amber-600" />
-            JSON
+            {t('actions.exportJson')}
           </Button>
         </div>
       </CardHeader>
 
       <CardContent className="pt-4">
-        <div className="flex border-b border-border space-x-2 mb-4">
+        <div className="flex border-b border-border gap-2 mb-4">
           <button
             type="button"
             onClick={() => setActiveTab('sales')}
@@ -160,7 +161,7 @@ export function ChannelReportsWorkspace({
             }`}
           >
             <TrendingUp className="w-3.5 h-3.5" />
-            Sales & Volume Breakdown
+            {t('reports.tabs.sales')}
           </button>
           <button
             type="button"
@@ -172,7 +173,7 @@ export function ChannelReportsWorkspace({
             }`}
           >
             <Percent className="w-3.5 h-3.5" />
-            Channel Profitability & Margins
+            {t('reports.tabs.profitability')}
           </button>
           <button
             type="button"
@@ -184,32 +185,32 @@ export function ChannelReportsWorkspace({
             }`}
           >
             <Activity className="w-3.5 h-3.5" />
-            Sync Health Explorer
+            {t('reports.tabs.sync')}
           </button>
         </div>
 
         {/* TAB 1: SALES BREAKDOWN */}
         {activeTab === 'sales' && (
             <div className="overflow-x-auto rounded-lg border">
-              <table className="w-full text-xs text-left">
+              <table className="w-full text-xs text-start">
                 <thead className="bg-muted/60 text-muted-foreground uppercase font-semibold text-[11px] border-b">
                   <tr>
-                    <th className="py-2.5 px-3">Dimension</th>
-                    <th className="py-2.5 px-3">Orders</th>
-                    <th className="py-2.5 px-3">Invoices</th>
-                    <th className="py-2.5 px-3">Returns</th>
-                    <th className="py-2.5 px-3 text-right">Gross Sales</th>
-                    <th className="py-2.5 px-3 text-right">Discounts</th>
-                    <th className="py-2.5 px-3 text-right">Tax</th>
-                    <th className="py-2.5 px-3 text-right">Refunds</th>
-                    <th className="py-2.5 px-3 text-right">Net Revenue</th>
+                    <th className="py-2.5 px-3">{t('reports.salesTable.dimension')}</th>
+                    <th className="py-2.5 px-3">{t('reports.salesTable.orders')}</th>
+                    <th className="py-2.5 px-3">{t('reports.salesTable.invoices')}</th>
+                    <th className="py-2.5 px-3">{t('reports.salesTable.returns')}</th>
+                    <th className="py-2.5 px-3 text-end">{t('reports.salesTable.grossSales')}</th>
+                    <th className="py-2.5 px-3 text-end">{t('reports.salesTable.discounts')}</th>
+                    <th className="py-2.5 px-3 text-end">{t('reports.salesTable.tax')}</th>
+                    <th className="py-2.5 px-3 text-end">{t('reports.salesTable.refunds')}</th>
+                    <th className="py-2.5 px-3 text-end">{t('reports.salesTable.netRevenue')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {(!summary?.rows || summary.rows.length === 0) ? (
                     <tr>
                       <td colSpan={9} className="py-8 text-center text-muted-foreground">
-                        No sales data found for the selected period.
+                        {t('reports.salesTable.empty')}
                       </td>
                     </tr>
                   ) : (
@@ -218,25 +219,25 @@ export function ChannelReportsWorkspace({
                         <td className="py-2 px-3 font-medium text-foreground">
                           {row.groupLabel}
                           {row.salesChannelCode && (
-                            <span className="ml-1 text-[10px] text-muted-foreground">({row.salesChannelCode})</span>
+                            <span className="ms-1 text-[10px] text-muted-foreground">({row.salesChannelCode})</span>
                           )}
                         </td>
                         <td className="py-2 px-3">{row.orderCount}</td>
                         <td className="py-2 px-3">{row.invoiceCount}</td>
                         <td className="py-2 px-3">{row.returnCount}</td>
-                        <td className="py-2 px-3 text-right font-medium">
+                        <td className="py-2 px-3 text-end font-medium">
                           ${parseFloat(row.grossSalesAmount).toFixed(2)}
                         </td>
-                        <td className="py-2 px-3 text-right text-muted-foreground">
+                        <td className="py-2 px-3 text-end text-muted-foreground">
                           ${parseFloat(row.discountAmount).toFixed(2)}
                         </td>
-                        <td className="py-2 px-3 text-right text-muted-foreground">
+                        <td className="py-2 px-3 text-end text-muted-foreground">
                           ${parseFloat(row.taxAmount).toFixed(2)}
                         </td>
-                        <td className="py-2 px-3 text-right text-destructive">
+                        <td className="py-2 px-3 text-end text-destructive">
                           ${parseFloat(row.returnAmount).toFixed(2)}
                         </td>
-                        <td className="py-2 px-3 text-right font-bold text-emerald-600 dark:text-emerald-400">
+                        <td className="py-2 px-3 text-end font-bold text-emerald-600 dark:text-emerald-400">
                           ${parseFloat(row.netRevenueAmount).toFixed(2)}
                         </td>
                       </tr>
@@ -246,15 +247,15 @@ export function ChannelReportsWorkspace({
                 {summary?.totals && (
                   <tfoot className="bg-muted/80 font-bold border-t text-foreground">
                     <tr>
-                      <td className="py-2.5 px-3">Total</td>
+                      <td className="py-2.5 px-3">{t('reports.salesTable.total')}</td>
                       <td className="py-2.5 px-3">{summary.totals.orderCount}</td>
                       <td className="py-2.5 px-3">{summary.totals.invoiceCount}</td>
                       <td className="py-2.5 px-3">{summary.totals.returnCount}</td>
-                      <td className="py-2.5 px-3 text-right">${parseFloat(summary.totals.grossSalesAmount).toFixed(2)}</td>
-                      <td className="py-2.5 px-3 text-right">${parseFloat(summary.totals.discountAmount).toFixed(2)}</td>
-                      <td className="py-2.5 px-3 text-right">${parseFloat(summary.totals.taxAmount).toFixed(2)}</td>
-                      <td className="py-2.5 px-3 text-right text-destructive">${parseFloat(summary.totals.returnAmount).toFixed(2)}</td>
-                      <td className="py-2.5 px-3 text-right text-emerald-600 dark:text-emerald-400">
+                      <td className="py-2.5 px-3 text-end">${parseFloat(summary.totals.grossSalesAmount).toFixed(2)}</td>
+                      <td className="py-2.5 px-3 text-end">${parseFloat(summary.totals.discountAmount).toFixed(2)}</td>
+                      <td className="py-2.5 px-3 text-end">${parseFloat(summary.totals.taxAmount).toFixed(2)}</td>
+                      <td className="py-2.5 px-3 text-end text-destructive">${parseFloat(summary.totals.returnAmount).toFixed(2)}</td>
+                      <td className="py-2.5 px-3 text-end text-emerald-600 dark:text-emerald-400">
                         ${parseFloat(summary.totals.netRevenueAmount).toFixed(2)}
                       </td>
                     </tr>
@@ -267,23 +268,23 @@ export function ChannelReportsWorkspace({
           {/* TAB 2: PROFITABILITY */}
           {activeTab === 'profitability' && (
             <div className="overflow-x-auto rounded-lg border">
-              <table className="w-full text-xs text-left">
+              <table className="w-full text-xs text-start">
                 <thead className="bg-muted/60 text-muted-foreground uppercase font-semibold text-[11px] border-b">
                   <tr>
-                    <th className="py-2.5 px-3">Channel Name</th>
-                    <th className="py-2.5 px-3">Code</th>
-                    <th className="py-2.5 px-3 text-right">Gross Sales</th>
-                    <th className="py-2.5 px-3 text-right">Net Revenue</th>
-                    <th className="py-2.5 px-3 text-right">Est. COGS</th>
-                    <th className="py-2.5 px-3 text-right">Est. Gross Profit</th>
-                    <th className="py-2.5 px-3 text-right">Gross Margin %</th>
+                    <th className="py-2.5 px-3">{t('reports.profitabilityTable.channelName')}</th>
+                    <th className="py-2.5 px-3">{t('reports.profitabilityTable.code')}</th>
+                    <th className="py-2.5 px-3 text-end">{t('reports.profitabilityTable.grossSales')}</th>
+                    <th className="py-2.5 px-3 text-end">{t('reports.profitabilityTable.netRevenue')}</th>
+                    <th className="py-2.5 px-3 text-end">{t('reports.profitabilityTable.estimatedCogs')}</th>
+                    <th className="py-2.5 px-3 text-end">{t('reports.profitabilityTable.estimatedGrossProfit')}</th>
+                    <th className="py-2.5 px-3 text-end">{t('reports.profitabilityTable.grossMarginPercent')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {profitability.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="py-8 text-center text-muted-foreground">
-                        No channel profitability data found.
+                        {t('reports.profitabilityTable.empty')}
                       </td>
                     </tr>
                   ) : (
@@ -291,13 +292,13 @@ export function ChannelReportsWorkspace({
                       <tr key={p.salesChannelId} className="hover:bg-muted/40 transition-colors">
                         <td className="py-2 px-3 font-medium text-foreground">{p.salesChannelName}</td>
                         <td className="py-2 px-3 text-muted-foreground">{p.salesChannelCode}</td>
-                        <td className="py-2 px-3 text-right">${parseFloat(p.grossSalesAmount).toFixed(2)}</td>
-                        <td className="py-2 px-3 text-right font-medium">${parseFloat(p.netRevenueAmount).toFixed(2)}</td>
-                        <td className="py-2 px-3 text-right text-muted-foreground">${parseFloat(p.estimatedCostOfGoods).toFixed(2)}</td>
-                        <td className="py-2 px-3 text-right font-semibold text-emerald-600 dark:text-emerald-400">
+                        <td className="py-2 px-3 text-end">${parseFloat(p.grossSalesAmount).toFixed(2)}</td>
+                        <td className="py-2 px-3 text-end font-medium">${parseFloat(p.netRevenueAmount).toFixed(2)}</td>
+                        <td className="py-2 px-3 text-end text-muted-foreground">${parseFloat(p.estimatedCostOfGoods).toFixed(2)}</td>
+                        <td className="py-2 px-3 text-end font-semibold text-emerald-600 dark:text-emerald-400">
                           ${parseFloat(p.estimatedGrossProfit).toFixed(2)}
                         </td>
-                        <td className="py-2 px-3 text-right font-bold text-primary">
+                        <td className="py-2 px-3 text-end font-bold text-primary">
                           {p.grossMarginPercent}%
                         </td>
                       </tr>
@@ -311,24 +312,24 @@ export function ChannelReportsWorkspace({
           {/* TAB 3: SYNC HEALTH */}
           {activeTab === 'sync' && (
             <div className="overflow-x-auto rounded-lg border">
-              <table className="w-full text-xs text-left">
+              <table className="w-full text-xs text-start">
                 <thead className="bg-muted/60 text-muted-foreground uppercase font-semibold text-[11px] border-b">
                   <tr>
-                    <th className="py-2.5 px-3">Channel</th>
-                    <th className="py-2.5 px-3">Provider</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-3">Total Syncs</th>
-                    <th className="py-2.5 px-3">Success</th>
-                    <th className="py-2.5 px-3">Failed</th>
-                    <th className="py-2.5 px-3">Last Sync</th>
-                    <th className="py-2.5 px-3">Recent Error</th>
+                    <th className="py-2.5 px-3">{t('reports.syncTable.channel')}</th>
+                    <th className="py-2.5 px-3">{t('reports.syncTable.provider')}</th>
+                    <th className="py-2.5 px-3">{t('reports.syncTable.status')}</th>
+                    <th className="py-2.5 px-3">{t('reports.syncTable.totalSyncs')}</th>
+                    <th className="py-2.5 px-3">{t('reports.syncTable.success')}</th>
+                    <th className="py-2.5 px-3">{t('reports.syncTable.failed')}</th>
+                    <th className="py-2.5 px-3">{t('reports.syncTable.lastSync')}</th>
+                    <th className="py-2.5 px-3">{t('reports.syncTable.recentError')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {syncHealth.length === 0 ? (
                     <tr>
                       <td colSpan={8} className="py-8 text-center text-muted-foreground">
-                        No marketplace integrations configured.
+                        {t('reports.syncTable.empty')}
                       </td>
                     </tr>
                   ) : (
@@ -344,14 +345,14 @@ export function ChannelReportsWorkspace({
                                 : 'bg-destructive/15 text-destructive'
                             }`}
                           >
-                            {s.connectionStatus}
+                            {t(`integrationStatuses.${s.connectionStatus}`, { defaultValue: s.connectionStatus })}
                           </span>
                         </td>
                         <td className="py-2 px-3 font-medium">{s.totalRuns}</td>
                         <td className="py-2 px-3 text-emerald-600 dark:text-emerald-400 font-medium">{s.successRuns}</td>
                         <td className="py-2 px-3 text-destructive font-medium">{s.failedRuns}</td>
                         <td className="py-2 px-3 text-muted-foreground">
-                          {s.lastSyncAt ? new Date(s.lastSyncAt).toLocaleString() : 'Never'}
+                          {s.lastSyncAt ? new Date(s.lastSyncAt).toLocaleString(locale) : t('reports.syncTable.never')}
                         </td>
                         <td className="py-2 px-3 text-muted-foreground max-w-[200px] truncate" title={s.lastErrorMessage ?? ''}>
                           {s.lastErrorMessage ?? '-'}

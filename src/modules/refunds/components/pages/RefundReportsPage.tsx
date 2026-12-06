@@ -61,9 +61,10 @@ export function RefundReportsPage() {
   if (!canView) {
     return (
       <div className="p-6 text-sm text-destructive">
-        {isAr
-          ? 'غير مصرح لك بعرض تقارير الاسترداد.'
-          : 'You do not have permission (refunds.reports.view) to access refund reports.'}
+        {t(
+          'reports.unauthorized',
+          'You do not have permission (refunds.reports.view) to access refund reports.',
+        )}
       </div>
     )
   }
@@ -92,7 +93,7 @@ export function RefundReportsPage() {
         <div className="flex items-center gap-3">
           <Button asChild variant="outline" size="sm">
             <Link to="/refunds">
-              <ArrowLeft className="h-4 w-4 me-1.5" />
+              <ArrowLeft className="h-4 w-4 me-1.5 rtl:rotate-180" />
               {t('nav.dashboard', 'Dashboard')}
             </Link>
           </Button>
@@ -101,9 +102,10 @@ export function RefundReportsPage() {
               {t('reports.title', 'Refund Operational & Financial Reports')}
             </h1>
             <p className="text-xs text-muted-foreground">
-              {isAr
-                ? 'تقارير مطابقة لمعاملات الدفع المسوية ومقيدة بصلاحيات الفروع'
-                : 'Reconciled against settled Customer Refund ledger transactions & scoped to authorized branches'}
+              {t(
+                'reports.subtitle',
+                'Reconciled against settled Customer Refund ledger transactions & scoped to authorized branches',
+              )}
             </p>
           </div>
         </div>
@@ -111,7 +113,7 @@ export function RefundReportsPage() {
           <div className="flex items-center gap-2 print:hidden">
             <Button variant="outline" size="sm" onClick={() => window.print()}>
               <Printer className="h-4 w-4 me-1.5" />
-              {isAr ? 'طباعة' : 'Print'}
+              {t('reports.print', 'Print')}
             </Button>
             <Button size="sm" onClick={handleExportCsv}>
               <Download className="h-4 w-4 me-1.5" />
@@ -124,7 +126,7 @@ export function RefundReportsPage() {
       <Card className="print:hidden">
         <CardContent className="pt-4 grid grid-cols-1 sm:grid-cols-4 gap-4">
           <div>
-            <Label className="text-xs">{isAr ? 'نوع التقرير' : 'Report Type'}</Label>
+            <Label className="text-xs">{t('reports.reportType', 'Report Type')}</Label>
             <select
               value={reportType}
               onChange={(e) =>
@@ -140,19 +142,19 @@ export function RefundReportsPage() {
             </select>
           </div>
           <div>
-            <Label className="text-xs">{isAr ? 'الفرع (اختياري)' : 'Branch ID'}</Label>
+            <Label className="text-xs">{t('reports.branchId', 'Branch ID')}</Label>
             <Input
               value={branchId}
               onChange={(e) => setBranchId(e.target.value)}
-              placeholder={isAr ? 'كل الفروع المصرح بها' : 'All authorized'}
+              placeholder={t('reports.allAuthorized', 'All authorized')}
             />
           </div>
           <div>
-            <Label className="text-xs">{isAr ? 'من تاريخ' : 'Date From'}</Label>
+            <Label className="text-xs">{t('reports.dateFrom', 'Date From')}</Label>
             <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
           </div>
           <div>
-            <Label className="text-xs">{isAr ? 'إلى تاريخ' : 'Date To'}</Label>
+            <Label className="text-xs">{t('reports.dateTo', 'Date To')}</Label>
             <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
           </div>
         </CardContent>
@@ -160,13 +162,13 @@ export function RefundReportsPage() {
 
       {isLoading && (
         <div className="py-10 text-center text-sm text-muted-foreground">
-          {isAr ? 'جاري إنشاء التقرير...' : 'Generating report...'}
+          {t('reports.generating', 'Generating report...')}
         </div>
       )}
 
       {error && (
         <div className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
-          {error instanceof Error ? error.message : 'Report generation failed'}
+          {error instanceof Error ? error.message : t('reports.failed', 'Report generation failed')}
         </div>
       )}
 
@@ -177,8 +179,8 @@ export function RefundReportsPage() {
               {t(`reports.${report.reportType}`, report.reportType)} ({report.totals.rowCount})
             </CardTitle>
             <div className="text-xs font-mono text-muted-foreground">
-              {isAr ? 'المطلوب:' : 'Requested:'} {Number(report.totals.requestedAmount).toFixed(2)} |{' '}
-              {isAr ? 'المسوى:' : 'Settled:'} {Number(report.totals.settledAmount).toFixed(2)}
+              {t('reports.requested', 'Requested:')} {Number(report.totals.requestedAmount).toFixed(2)} |{' '}
+              {t('reports.settled', 'Settled:')} {Number(report.totals.settledAmount).toFixed(2)}
             </div>
           </CardHeader>
           <CardContent className="p-0 overflow-x-auto">
@@ -197,7 +199,7 @@ export function RefundReportsPage() {
                       colSpan={Math.max(1, report.columns.length)}
                       className="text-center py-8 text-sm text-muted-foreground"
                     >
-                      {isAr ? 'لا توجد بيانات مطابقة' : 'No matching records'}
+                      {t('reports.noMatchingRecords', 'No matching records')}
                     </TableCell>
                   </TableRow>
                 ) : (

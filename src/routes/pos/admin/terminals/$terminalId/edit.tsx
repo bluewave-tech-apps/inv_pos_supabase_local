@@ -2,6 +2,8 @@ import React, { useState } from 'react'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ChevronRight, Edit, Eye } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { Button } from '@/components/ui/button'
@@ -17,8 +19,8 @@ import { PosTerminalForm } from '@/modules/pos/components/admin/PosTerminalForm'
 export const Route = createFileRoute('/pos/admin/terminals/$terminalId/edit')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Edit POS Terminal',
-      description: 'Update terminal inventory rules, active price list, capabilities, and receipt metadata.',
+      title: i18n.t('pos:adminSeo.terminalEditTitle'),
+      description: i18n.t('pos:adminSeo.terminalEditDescription'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -28,6 +30,7 @@ export const Route = createFileRoute('/pos/admin/terminals/$terminalId/edit')({
 })
 
 function EditPosTerminalPage() {
+  const { t } = useTranslation('pos')
   const { terminalId } = Route.useParams()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -62,7 +65,9 @@ function EditPosTerminalPage() {
       })
     },
     onError: (err) => {
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to update terminal.')
+      setErrorMessage(
+        err instanceof Error ? err.message : t('adminRoutes.terminals.updateErrorFallback')
+      )
     },
   })
 
@@ -73,9 +78,9 @@ function EditPosTerminalPage() {
         <div className="space-y-3 border-b border-border pb-4">
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             <Link to="/pos/admin/terminals" className="hover:text-foreground transition-colors">
-              POS Terminals
+              {t('adminRoutes.common.posTerminals')}
             </Link>
-            <ChevronRight className="h-3.5 w-3.5" />
+            <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
             <Link
               to="/pos/admin/terminals/$terminalId"
               params={{ terminalId }}
@@ -83,16 +88,18 @@ function EditPosTerminalPage() {
             >
               {terminal?.terminalCode || terminalId}
             </Link>
-            <ChevronRight className="h-3.5 w-3.5" />
-            <span className="text-foreground font-medium">Edit Configuration</span>
+            <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
+            <span className="text-foreground font-medium">
+              {t('adminRoutes.terminals.editBreadcrumb')}
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <Button variant="outline" size="sm" asChild>
                 <Link to="/pos/admin/terminals/$terminalId" params={{ terminalId }}>
-                  <ArrowLeft className="mr-1.5 h-4 w-4" />
-                  Back to Detail
+                  <ArrowLeft className="me-1.5 h-4 w-4 rtl:rotate-180" />
+                  {t('adminRoutes.common.backToDetail')}
                 </Link>
               </Button>
               <div>
@@ -100,7 +107,11 @@ function EditPosTerminalPage() {
                   <h1 className="flex items-center gap-2 text-xl sm:text-2xl font-bold">
                     <Edit className="h-5 w-5 text-amber-400" />
                     <span>
-                      Edit POS Terminal {terminal ? `(${terminal.terminalCode})` : ''}
+                      {terminal
+                        ? t('adminRoutes.terminals.editTitleWithCode', {
+                            code: terminal.terminalCode,
+                          })
+                        : t('adminRoutes.terminals.editTitle')}
                     </span>
                   </h1>
                   {terminal && <PosStatusBadge status={terminal.status} />}
@@ -116,8 +127,8 @@ function EditPosTerminalPage() {
             {terminal && (
               <Button variant="ghost" size="sm" asChild>
                 <Link to="/pos/admin/terminals/$terminalId" params={{ terminalId }}>
-                  <Eye className="mr-1.5 h-4 w-4" />
-                  Inspect Detail
+                  <Eye className="me-1.5 h-4 w-4" />
+                  {t('adminRoutes.terminals.inspectDetail')}
                 </Link>
               </Button>
             )}

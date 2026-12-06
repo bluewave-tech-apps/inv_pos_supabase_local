@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { ArrowDownUp, ArrowLeft } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -16,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import i18nInstance from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import {
@@ -28,8 +30,8 @@ import { usePosOperatorStore } from '@/modules/pos/stores/pos-operator.store'
 export const Route = createFileRoute('/pos/cash-movements')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Cash Movements (Pay In / Drop)',
-      description: 'Record append-only cash-in, cash-out, and adjustment drawer movements.',
+      title: i18nInstance.t('pos:opsSeo.cashMovementsTitle'),
+      description: i18nInstance.t('pos:opsSeo.cashMovementsDesc'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -39,6 +41,8 @@ export const Route = createFileRoute('/pos/cash-movements')({
 })
 
 function PosCashMovementsPage() {
+  const { t, i18n } = useTranslation('pos')
+  const locale = i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US'
   const queryClient = useQueryClient()
   const { activeRegisterSessionId, activePosSessionId } = usePosOperatorStore()
 
@@ -63,7 +67,7 @@ function PosCashMovementsPage() {
 
   const movementMutation = useMutation({
     mutationFn: () => {
-      if (!currentReg) throw new Error('Select an OPEN register session first.')
+      if (!currentReg) throw new Error(t('opsRoutes.cashMovements.selectOpenFirst'))
       return recordRegisterCashMovementServerFn({
         data: {
           registerSessionId: currentReg.id,
@@ -76,14 +80,14 @@ function PosCashMovementsPage() {
     },
     onSuccess: async () => {
       setErrorMessage(null)
-      setSuccessNotice('Immutable cash movement recorded.')
+      setSuccessNotice(t('opsRoutes.cashMovements.successRecorded'))
       setAmount('')
       setReason('')
       await queryClient.invalidateQueries({ queryKey: ['pos-register-sessions'] })
     },
     onError: (err) => {
       setSuccessNotice(null)
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to post movement.')
+      setErrorMessage(err instanceof Error ? err.message : t('opsRoutes.cashMovements.failedPost'))
     },
   })
 
@@ -93,17 +97,17 @@ function PosCashMovementsPage() {
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" asChild>
             <Link to="/pos">
-              <ArrowLeft className="mr-1.5 h-4 w-4" />
-              Back to POS
+              <ArrowLeft className="me-1.5 h-4 w-4 rtl:rotate-180" />
+              {t('opsRoutes.nav.backToPos')}
             </Link>
           </Button>
           <div>
             <h1 className="flex items-center gap-2 text-2xl font-bold">
               <ArrowDownUp className="h-5 w-5 text-amber-400" />
-              Drawer Cash Movements (Pay In / Safe Drop)
+              {t('opsRoutes.cashMovements.title')}
             </h1>
             <p className="text-sm text-muted-foreground">
-              Append-only immutable cash movements linked to active cash register sessions.
+              {t('opsRoutes.cashMovements.subtitle')}
             </p>
           </div>
         </div>
@@ -122,23 +126,26 @@ function PosCashMovementsPage() {
         <div className="grid gap-6 md:grid-cols-5">
           <Card className="md:col-span-2">
             <CardHeader>
-              <CardTitle className="text-base">Post Cash Movement</CardTitle>
+              <CardTitle className="text-base">{t('opsRoutes.cashMovements.postTitle')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-1.5">
-                <Label>Open Register Session</Label>
+                <Label>{t('opsRoutes.cashMovements.openRegisterSession')}</Label>
                 <select
                   value={currentReg?.id ?? ''}
                   onChange={(e) => setSelectedRegId(e.target.value)}
                   className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
                 >
                   {openSessions.length === 0 ? (
-                    <option value="">No open register sessions</option>
+                    <option value="">{t('opsRoutes.cashMovements.noOpenSessions')}</option>
                   ) : (
                     openSessions.map((s) => (
                       <option key={s.id} value={s.id}>
-                        #{s.id} · {s.registerCode ?? s.cashRegisterId} (Expected:{' '}
-                        {s.expectedCash.toFixed(2)})
+                        {t('opsRoutes.cashMovements.sessionOption', {
+                          id: s.id,
+                          code: s.registerCode ?? s.cashRegisterId,
+                          expected: s.expectedCash.toFixed(2),
+                        })}
                       </option>
                     ))
                   )}
@@ -146,20 +153,20 @@ function PosCashMovementsPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label>Movement Type</Label>
+                <Label>{t('opsRoutes.cashMovements.movementType')}</Label>
                 <select
                   value={movementType}
                   onChange={(e) => setMovementType(e.target.value as any)}
                   className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
                 >
-                  <option value="CASH_IN">CASH_IN (Pay In / Replenishment)</option>
-                  <option value="CASH_OUT">CASH_OUT (Safe Drop / Payout)</option>
-                  <option value="ADJUSTMENT">ADJUSTMENT (Compensating Entry)</option>
+                  <option value="CASH_IN">{t('opsRoutes.cashMovements.typeCashIn')}</option>
+                  <option value="CASH_OUT">{t('opsRoutes.cashMovements.typeCashOut')}</option>
+                  <option value="ADJUSTMENT">{t('opsRoutes.cashMovements.typeAdjustment')}</option>
                 </select>
               </div>
 
               <div className="space-y-1.5">
-                <Label>Amount</Label>
+                <Label>{t('opsRoutes.cashMovements.amount')}</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -170,11 +177,11 @@ function PosCashMovementsPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label>Mandatory Reason</Label>
+                <Label>{t('opsRoutes.cashMovements.mandatoryReason')}</Label>
                 <Textarea
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  placeholder="Mid-shift safe drop / change replenishment..."
+                  placeholder={t('opsRoutes.cashMovements.reasonPlaceholder')}
                   rows={2}
                 />
               </div>
@@ -189,7 +196,9 @@ function PosCashMovementsPage() {
                 }
                 onClick={() => movementMutation.mutate()}
               >
-                {movementMutation.isPending ? 'Recording...' : 'Record Cash Movement'}
+                {movementMutation.isPending
+                  ? t('opsRoutes.cashMovements.recording')
+                  : t('opsRoutes.cashMovements.recordButton')}
               </Button>
             </CardContent>
           </Card>
@@ -197,41 +206,49 @@ function PosCashMovementsPage() {
           <Card className="md:col-span-3">
             <CardHeader>
               <CardTitle className="text-base">
-                Ledger History {currentReg ? `· #${currentReg.id}` : ''}
+                {currentReg
+                  ? t('opsRoutes.cashMovements.ledgerTitleWithId', { id: currentReg.id })
+                  : t('opsRoutes.cashMovements.ledgerTitle')}
               </CardTitle>
             </CardHeader>
             <CardContent>
               {isLoading ? (
-                <div className="py-8 text-center text-xs text-muted-foreground">Loading...</div>
+                <div className="py-8 text-center text-xs text-muted-foreground">
+                  {t('opsRoutes.common.loading')}
+                </div>
               ) : (
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Type</TableHead>
-                      <TableHead className="text-right">Amount</TableHead>
-                      <TableHead>Reason</TableHead>
-                      <TableHead>Time</TableHead>
+                      <TableHead>{t('opsRoutes.cashMovements.colType')}</TableHead>
+                      <TableHead className="text-end">{t('opsRoutes.cashMovements.colAmount')}</TableHead>
+                      <TableHead>{t('opsRoutes.cashMovements.colReason')}</TableHead>
+                      <TableHead>{t('opsRoutes.cashMovements.colTime')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {!currentReg || currentReg.movements.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
-                          No movements recorded yet.
+                          {t('opsRoutes.cashMovements.emptyMovements')}
                         </TableCell>
                       </TableRow>
                     ) : (
                       currentReg.movements.map((m) => (
                         <TableRow key={m.id}>
                           <TableCell>
-                            <Badge variant="outline">{m.movementType}</Badge>
+                            <Badge variant="outline">
+                              {t(`opsRoutes.cashMovements.movementBadges.${m.movementType}`, {
+                                defaultValue: m.movementType,
+                              })}
+                            </Badge>
                           </TableCell>
-                          <TableCell className="text-right font-mono text-xs">
+                          <TableCell className="text-end font-mono text-xs">
                             {m.amount.toFixed(2)}
                           </TableCell>
                           <TableCell className="text-xs">{m.reason ?? '—'}</TableCell>
                           <TableCell className="text-[11px] text-muted-foreground">
-                            {new Date(m.createdAt).toLocaleString()}
+                            {new Date(m.createdAt).toLocaleString(locale)}
                           </TableCell>
                         </TableRow>
                       ))

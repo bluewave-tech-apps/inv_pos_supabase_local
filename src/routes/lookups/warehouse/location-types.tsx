@@ -187,7 +187,7 @@ function LocationTypesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. FLOW_RACK"
+              placeholder={t("lookups.pages.locationTypes.placeholderCode")}
               value={formData.code}
               onChange={(e) =>
                 setFormData({ ...formData, code: e.target.value.toUpperCase() })
@@ -204,7 +204,7 @@ function LocationTypesPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. Carton Flow Gravity Rack"
+              placeholder={t("lookups.pages.locationTypes.placeholderName")}
               value={formData.name}
               onChange={(e) =>
                 setFormData({ ...formData, name: e.target.value })
@@ -220,7 +220,7 @@ function LocationTypesPage() {
             </label>
             <Input
               type="text"
-              placeholder="Dimensional characteristics or storage capabilities..."
+              placeholder={t("lookups.pages.locationTypes.placeholderDesc")}
               value={formData.description}
               onChange={(e) =>
                 setFormData({ ...formData, description: e.target.value })

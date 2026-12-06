@@ -65,7 +65,7 @@ export const BranchManagerCombobox: React.FC<BranchManagerComboboxProps> = ({
       return {
         value: emp.id,
         label: `${emp.fullName} (${emp.employeeNumber})`,
-        subLabel: `${emp.jobTitle || 'Staff'} • ${emp.email}`,
+        subLabel: `${emp.jobTitle || t('lookups.pages.branches.staffFallback')} • ${emp.email}`,
         badge,
         disabled: isAssignedElsewhere,
         keywords: [emp.firstName, emp.lastName, emp.employeeNumber, emp.email, emp.jobTitle || ''],

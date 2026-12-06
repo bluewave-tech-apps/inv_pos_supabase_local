@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { Check, Lock, Search, Shield, Users } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -33,6 +34,7 @@ const SENSITIVITY_BADGE: Record<string, string> = {
 }
 
 export function PosRoleMatrixView({ roles, permissions }: PosRoleMatrixViewProps) {
+  const { t } = useTranslation('pos')
   const [search, setSearch] = useState('')
   const [selectedResource, setSelectedResource] = useState<string>('ALL')
   const [selectedRoleKey, setSelectedRoleKey] = useState<string>('ALL')
@@ -78,7 +80,7 @@ export function PosRoleMatrixView({ roles, permissions }: PosRoleMatrixViewProps
               key={role.roleId}
               type="button"
               onClick={() => setSelectedRoleKey(isSelected ? 'ALL' : role.roleKey)}
-              className={`rounded-lg border p-4 text-left transition-colors ${
+              className={`rounded-lg border p-4 text-start transition-colors ${
                 isSelected
                   ? 'border-amber-500 bg-amber-500/10'
                   : 'border-border bg-card hover:border-primary/50'
@@ -95,7 +97,7 @@ export function PosRoleMatrixView({ roles, permissions }: PosRoleMatrixViewProps
                   </div>
                 </div>
                 <Badge variant="outline" className="text-[11px]">
-                  {role.permissionKeys.length} perms
+                  {t('adminExt.roleMatrix.permsCount', { count: role.permissionKeys.length })}
                 </Badge>
               </div>
               {role.description && (
@@ -105,7 +107,7 @@ export function PosRoleMatrixView({ roles, permissions }: PosRoleMatrixViewProps
               )}
               <div className="mt-3 flex items-center gap-1.5 text-xs text-foreground/85">
                 <Users className="h-3.5 w-3.5 text-muted-foreground" />
-                <span>{role.activeEmployeeCount} active employee(s)</span>
+                <span>{t('adminExt.roleMatrix.activeEmployees', { count: role.activeEmployeeCount })}</span>
               </div>
             </button>
           )
@@ -117,17 +119,17 @@ export function PosRoleMatrixView({ roles, permissions }: PosRoleMatrixViewProps
           <div>
             <CardTitle className="flex items-center gap-2 text-base">
               <Lock className="h-4 w-4 text-amber-400" />
-              Permission Matrix ({filteredPermissions.length} permissions)
+              {t('adminExt.roleMatrix.matrixTitle', { count: filteredPermissions.length })}
             </CardTitle>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+              <Search className="pointer-events-none absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search permission key..."
-                className="h-8 w-56 pl-8 text-xs"
+                placeholder={t('adminExt.roleMatrix.searchPlaceholder')}
+                className="h-8 w-56 ps-8 text-xs"
               />
             </div>
             <select
@@ -137,7 +139,7 @@ export function PosRoleMatrixView({ roles, permissions }: PosRoleMatrixViewProps
             >
               {resources.map((res) => (
                 <option key={res} value={res}>
-                  {res === 'ALL' ? 'All Resources' : res}
+                  {res === 'ALL' ? t('adminExt.roleMatrix.allResources') : res}
                 </option>
               ))}
             </select>
@@ -147,8 +149,8 @@ export function PosRoleMatrixView({ roles, permissions }: PosRoleMatrixViewProps
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="min-w-[260px]">Permission</TableHead>
-                <TableHead>Sensitivity</TableHead>
+                <TableHead className="min-w-[260px]">{t('adminExt.roleMatrix.colPermission')}</TableHead>
+                <TableHead>{t('adminExt.roleMatrix.colSensitivity')}</TableHead>
                 {visibleRoles.map((r) => (
                   <TableHead key={r.roleId} className="text-center">
                     <div className="text-xs font-semibold">{r.name}</div>
@@ -166,7 +168,7 @@ export function PosRoleMatrixView({ roles, permissions }: PosRoleMatrixViewProps
                     colSpan={2 + visibleRoles.length}
                     className="py-8 text-center text-muted-foreground"
                   >
-                    No POS permissions matched your filter.
+                    {t('adminExt.roleMatrix.emptyPermissions')}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -182,7 +184,7 @@ export function PosRoleMatrixView({ roles, permissions }: PosRoleMatrixViewProps
                           SENSITIVITY_BADGE[perm.sensitivity] ?? SENSITIVITY_BADGE.NORMAL
                         }`}
                       >
-                        {perm.sensitivity}
+                        {t(`adminExt.roleMatrix.sensitivity.${perm.sensitivity}`, { defaultValue: perm.sensitivity })}
                       </span>
                     </TableCell>
                     {visibleRoles.map((r) => {

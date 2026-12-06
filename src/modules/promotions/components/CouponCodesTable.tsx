@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Ban, Eye, Search } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -14,6 +15,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { PermissionGate } from '@/modules/rbac/components/PermissionGate'
+import { formatLocaleDate } from '@/lib/i18n/format'
 
 interface CouponCodesTableProps {
   coupons: any[]
@@ -28,22 +30,23 @@ export function CouponCodesTable({
   onSearch,
   onDisable,
 }: CouponCodesTableProps) {
+  const { t, i18n } = useTranslation('promotions')
   const [query, setQuery] = useState('')
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-xl">Coupon Codes Registry</CardTitle>
+        <CardTitle className="text-xl">{t('coupons.registryTitle')}</CardTitle>
         <p className="text-sm text-muted-foreground">
-          Inspect issued coupons, capacity/reservation counts, customer assignments, and redemptions.
+          {t('coupons.registrySubtitle')}
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="relative max-w-md">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute start-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
-            className="pl-9 font-mono uppercase"
-            placeholder="Search coupon code..."
+            className="ps-9 font-mono uppercase"
+            placeholder={t('coupons.searchPlaceholder')}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
@@ -56,26 +59,26 @@ export function CouponCodesTable({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Code</TableHead>
-                <TableHead>Campaign</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Redemptions / Cap</TableHead>
-                <TableHead>Reserved</TableHead>
-                <TableHead>Valid Until</TableHead>
-                <TableHead>Actions</TableHead>
+                <TableHead>{t('coupons.colCode')}</TableHead>
+                <TableHead>{t('coupons.colCampaign')}</TableHead>
+                <TableHead>{t('coupons.colStatus')}</TableHead>
+                <TableHead>{t('coupons.colRedemptionsCap')}</TableHead>
+                <TableHead>{t('coupons.colReserved')}</TableHead>
+                <TableHead>{t('coupons.colValidUntil')}</TableHead>
+                <TableHead>{t('coupons.colActions')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 <TableRow>
                   <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                    Loading coupon codes...
+                    {t('coupons.loadingCodes')}
                   </TableCell>
                 </TableRow>
               ) : coupons.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                    No coupon codes found.
+                    {t('coupons.emptyCodes')}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -84,14 +87,16 @@ export function CouponCodesTable({
                     <TableCell className="font-mono font-bold">{c.code}</TableCell>
                     <TableCell className="text-xs">{c.campaign?.name ?? c.campaignId}</TableCell>
                     <TableCell>
-                      <Badge variant="outline">{c.status}</Badge>
+                      <Badge variant="outline">
+                        {t(`couponStatus.${c.status}`, { defaultValue: c.status })}
+                      </Badge>
                     </TableCell>
                     <TableCell className="font-mono text-xs">
                       {c.currentRedemptions} / {c.maxRedemptions}
                     </TableCell>
                     <TableCell className="font-mono text-xs">{c.reservedCount}</TableCell>
                     <TableCell className="text-xs text-muted-foreground">
-                      {new Date(c.validTo).toLocaleDateString()}
+                      {formatLocaleDate(c.validTo, i18n.language)}
                     </TableCell>
                     <TableCell className="flex items-center gap-1">
                       <Link to="/promotions/coupons/$couponId" params={{ couponId: String(c.id) }}>
@@ -104,8 +109,8 @@ export function CouponCodesTable({
                           <Button
                             variant="ghost"
                             size="icon"
-                            title="Disable coupon"
-                            onClick={() => onDisable(String(c.id), 'Disabled by operator')}
+                            title={t('coupons.disableCouponTooltip')}
+                            onClick={() => onDisable(String(c.id), t('coupons.disabledByOperatorReason'))}
                           >
                             <Ban className="h-4 w-4 text-destructive" />
                           </Button>

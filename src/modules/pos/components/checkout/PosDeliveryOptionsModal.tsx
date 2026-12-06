@@ -6,6 +6,7 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
@@ -57,6 +58,7 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
   customerPhone = '',
   currentDetails,
 }) => {
+  const { t } = useTranslation('pos');
   const [deliveryMethod, setDeliveryMethod] = useState<POSDeliveryMethod>(
     currentDetails?.deliveryMethod || 'IMMEDIATE_SALE'
   );
@@ -102,7 +104,7 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
 
     if (deliveryMethod === 'CUSTOMER_PICKUP') {
       if (!recipientName.trim() || !recipientPhone.trim()) {
-        setError('Contact name and phone are required for customer pickup.');
+        setError(t('checkout.deliveryOptions.errors.pickupContactRequired'));
         return;
       }
       onConfirm({
@@ -119,7 +121,7 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
     // Delivery methods: Store Delivery, Company Delivery, External Courier, Prepare Later
     if (useInlineAddress) {
       if (!recipientName.trim() || !recipientPhone.trim() || !street.trim() || !city.trim()) {
-        setError('Recipient name, phone, city, and street address are required for delivery.');
+        setError(t('checkout.deliveryOptions.errors.addressFieldsRequired'));
         return;
       }
       onConfirm({
@@ -137,7 +139,7 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
       });
     } else {
       if (!selectedAddressId) {
-        setError('Please select a saved address or enter a new delivery address.');
+        setError(t('checkout.deliveryOptions.errors.selectAddressRequired'));
         return;
       }
       onConfirm({
@@ -159,10 +161,10 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Truck className="w-5 h-5 text-primary" />
-            POS Fulfillment & Delivery Options
+            {t('checkout.deliveryOptions.title')}
           </DialogTitle>
           <DialogDescription>
-            Choose fulfillment handling: immediate take-away, store pickup, or delivery
+            {t('checkout.deliveryOptions.description')}
           </DialogDescription>
         </DialogHeader>
 
@@ -176,12 +178,14 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
 
           {/* Delivery Method Selection Tiles */}
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Fulfillment Method</Label>
+            <Label className="text-xs font-semibold">
+              {t('checkout.deliveryOptions.fulfillmentMethodLabel')}
+            </Label>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <button
                 type="button"
                 onClick={() => setDeliveryMethod('IMMEDIATE_SALE')}
-                className={`p-3 rounded-lg border text-left flex items-start gap-2.5 transition-colors ${
+                className={`p-3 rounded-lg border text-start flex items-start gap-2.5 transition-colors ${
                   deliveryMethod === 'IMMEDIATE_SALE'
                     ? 'border-primary bg-primary/5 ring-1 ring-primary'
                     : 'hover:bg-muted/50'
@@ -189,15 +193,17 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
               >
                 <ShoppingBag className="w-4 h-4 text-primary mt-0.5" />
                 <div>
-                  <div className="font-semibold">Immediate Sale</div>
-                  <div className="text-muted-foreground text-[11px]">Take-away / in-store</div>
+                  <div className="font-semibold">{t('checkout.deliveryOptions.immediateSaleTitle')}</div>
+                  <div className="text-muted-foreground text-[11px]">
+                    {t('checkout.deliveryOptions.immediateSaleDesc')}
+                  </div>
                 </div>
               </button>
 
               <button
                 type="button"
                 onClick={() => setDeliveryMethod('CUSTOMER_PICKUP')}
-                className={`p-3 rounded-lg border text-left flex items-start gap-2.5 transition-colors ${
+                className={`p-3 rounded-lg border text-start flex items-start gap-2.5 transition-colors ${
                   deliveryMethod === 'CUSTOMER_PICKUP'
                     ? 'border-emerald-600 bg-emerald-50/50 ring-1 ring-emerald-600'
                     : 'hover:bg-muted/50'
@@ -205,15 +211,17 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
               >
                 <Store className="w-4 h-4 text-emerald-600 mt-0.5" />
                 <div>
-                  <div className="font-semibold">Customer Pickup</div>
-                  <div className="text-muted-foreground text-[11px]">Pick up at store later</div>
+                  <div className="font-semibold">{t('checkout.deliveryOptions.customerPickupTitle')}</div>
+                  <div className="text-muted-foreground text-[11px]">
+                    {t('checkout.deliveryOptions.customerPickupDesc')}
+                  </div>
                 </div>
               </button>
 
               <button
                 type="button"
                 onClick={() => setDeliveryMethod('STORE_DELIVERY')}
-                className={`p-3 rounded-lg border text-left flex items-start gap-2.5 transition-colors ${
+                className={`p-3 rounded-lg border text-start flex items-start gap-2.5 transition-colors ${
                   deliveryMethod === 'STORE_DELIVERY'
                     ? 'border-blue-600 bg-blue-50/50 ring-1 ring-blue-600'
                     : 'hover:bg-muted/50'
@@ -221,15 +229,17 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
               >
                 <Truck className="w-4 h-4 text-blue-600 mt-0.5" />
                 <div>
-                  <div className="font-semibold">Store Delivery</div>
-                  <div className="text-muted-foreground text-[11px]">Local store delivery</div>
+                  <div className="font-semibold">{t('checkout.deliveryOptions.storeDeliveryTitle')}</div>
+                  <div className="text-muted-foreground text-[11px]">
+                    {t('checkout.deliveryOptions.storeDeliveryDesc')}
+                  </div>
                 </div>
               </button>
 
               <button
                 type="button"
                 onClick={() => setDeliveryMethod('COMPANY_DELIVERY')}
-                className={`p-3 rounded-lg border text-left flex items-start gap-2.5 transition-colors ${
+                className={`p-3 rounded-lg border text-start flex items-start gap-2.5 transition-colors ${
                   deliveryMethod === 'COMPANY_DELIVERY'
                     ? 'border-amber-600 bg-amber-50/50 ring-1 ring-amber-600'
                     : 'hover:bg-muted/50'
@@ -237,8 +247,10 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
               >
                 <Package className="w-4 h-4 text-amber-600 mt-0.5" />
                 <div>
-                  <div className="font-semibold">Company Fleet</div>
-                  <div className="text-muted-foreground text-[11px]">Central fleet dispatch</div>
+                  <div className="font-semibold">{t('checkout.deliveryOptions.companyFleetTitle')}</div>
+                  <div className="text-muted-foreground text-[11px]">
+                    {t('checkout.deliveryOptions.companyFleetDesc')}
+                  </div>
                 </div>
               </button>
             </div>
@@ -248,7 +260,7 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
             <div className="space-y-4 pt-2 border-t">
               <div className="space-y-1">
                 <Label htmlFor="deliveryFee" className="text-xs font-medium">
-                  Delivery / Handling Fee
+                  {t('checkout.deliveryOptions.deliveryFeeLabel')}
                 </Label>
                 <Input
                   id="deliveryFee"
@@ -264,7 +276,9 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
               {deliveryMethod !== 'CUSTOMER_PICKUP' && customerAddresses.length > 0 && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <Label className="font-semibold">Customer Saved Addresses</Label>
+                    <Label className="font-semibold">
+                      {t('checkout.deliveryOptions.savedAddressesLabel')}
+                    </Label>
                     <Button
                       type="button"
                       variant="ghost"
@@ -272,7 +286,9 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
                       onClick={() => setUseInlineAddress(!useInlineAddress)}
                       className="h-6 text-[11px] text-primary"
                     >
-                      {useInlineAddress ? 'Use Saved Address' : '+ New Address'}
+                      {useInlineAddress
+                        ? t('checkout.deliveryOptions.useSavedAddress')
+                        : t('checkout.deliveryOptions.newAddressButton')}
                     </Button>
                   </div>
 
@@ -294,7 +310,11 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
                               {addr.city}, {addr.country}
                             </div>
                           </div>
-                          {addr.isDefault && <Badge variant="secondary" className="text-[10px]">Default</Badge>}
+                          {addr.isDefault && (
+                            <Badge variant="secondary" className="text-[10px]">
+                              {t('checkout.deliveryOptions.defaultBadge')}
+                            </Badge>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -305,20 +325,26 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
               {(useInlineAddress || deliveryMethod === 'CUSTOMER_PICKUP') && (
                 <div className="space-y-2.5 p-3 bg-muted/40 rounded-lg text-xs">
                   <div className="font-medium text-foreground">
-                    {deliveryMethod === 'CUSTOMER_PICKUP' ? 'Pickup Contact Details' : 'Destination Address Details'}
+                    {deliveryMethod === 'CUSTOMER_PICKUP'
+                      ? t('checkout.deliveryOptions.pickupContactHeading')
+                      : t('checkout.deliveryOptions.destinationAddressHeading')}
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1">
-                      <Label className="text-[11px]">Recipient Name *</Label>
+                      <Label className="text-[11px]">
+                        {t('checkout.deliveryOptions.recipientNameLabel')}
+                      </Label>
                       <Input
                         value={recipientName}
                         onChange={(e) => setRecipientName(e.target.value)}
                         className="h-8 text-xs"
-                        placeholder="Full name"
+                        placeholder={t('checkout.deliveryOptions.recipientNamePlaceholder')}
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-[11px]">Recipient Phone *</Label>
+                      <Label className="text-[11px]">
+                        {t('checkout.deliveryOptions.recipientPhoneLabel')}
+                      </Label>
                       <Input
                         value={recipientPhone}
                         onChange={(e) => setRecipientPhone(e.target.value)}
@@ -332,7 +358,9 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
                     <>
                       <div className="grid grid-cols-2 gap-2">
                         <div className="space-y-1">
-                          <Label className="text-[11px]">City *</Label>
+                          <Label className="text-[11px]">
+                            {t('checkout.deliveryOptions.cityLabel')}
+                          </Label>
                           <Input
                             value={city}
                             onChange={(e) => setCity(e.target.value)}
@@ -340,17 +368,21 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
                           />
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-[11px]">Street Address *</Label>
+                          <Label className="text-[11px]">
+                            {t('checkout.deliveryOptions.streetAddressLabel')}
+                          </Label>
                           <Input
                             value={street}
                             onChange={(e) => setStreet(e.target.value)}
                             className="h-8 text-xs"
-                            placeholder="Street / District"
+                            placeholder={t('checkout.deliveryOptions.streetPlaceholder')}
                           />
                         </div>
                       </div>
                       <div className="space-y-1">
-                        <Label className="text-[11px]">Building / Landmark (Optional)</Label>
+                        <Label className="text-[11px]">
+                          {t('checkout.deliveryOptions.buildingLabel')}
+                        </Label>
                         <Input
                           value={building}
                           onChange={(e) => setBuilding(e.target.value)}
@@ -361,12 +393,14 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
                   )}
 
                   <div className="space-y-1">
-                    <Label className="text-[11px]">Instructions / Notes</Label>
+                    <Label className="text-[11px]">
+                      {t('checkout.deliveryOptions.instructionsLabel')}
+                    </Label>
                     <Input
                       value={deliveryInstructions}
                       onChange={(e) => setDeliveryInstructions(e.target.value)}
                       className="h-8 text-xs"
-                      placeholder="Special delivery or pickup instructions"
+                      placeholder={t('checkout.deliveryOptions.instructionsPlaceholder')}
                     />
                   </div>
                 </div>
@@ -377,10 +411,10 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
 
         <DialogFooter className="gap-2 sm:gap-0">
           <Button variant="outline" size="sm" onClick={onClose}>
-            Cancel
+            {t('checkout.deliveryOptions.cancel')}
           </Button>
           <Button size="sm" onClick={handleSave}>
-            Apply Delivery Method
+            {t('checkout.deliveryOptions.applyButton')}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -7,6 +7,7 @@
 import React from 'react'
 import { Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import {
   AlertTriangle,
   Archive,
@@ -56,6 +57,7 @@ export function PriceListToggleStatusModal({
   onClose,
   onConfirm,
 }: PriceListToggleStatusModalProps) {
+  const { t } = useTranslation('pricing')
   const needsImpactCheck = Boolean(
     open && priceList && (action === 'disable' || action === 'archive')
   )
@@ -78,21 +80,21 @@ export function PriceListToggleStatusModal({
     { title: string; icon: React.ReactNode; buttonLabel: string; variant: 'default' | 'destructive' }
   > = {
     enable: {
-      title: `Enable Price List ${priceList.code}`,
+      title: t('toggleStatus.enableTitle', { code: priceList.code }),
       icon: <Power className="h-5 w-5 text-emerald-500" />,
-      buttonLabel: 'Enable Price List',
+      buttonLabel: t('toggleStatus.enableBtn'),
       variant: 'default',
     },
     disable: {
-      title: `Disable Price List ${priceList.code}`,
+      title: t('toggleStatus.disableTitle', { code: priceList.code }),
       icon: <PowerOff className="h-5 w-5 text-amber-500" />,
-      buttonLabel: 'Disable Price List',
+      buttonLabel: t('toggleStatus.disableBtn'),
       variant: 'destructive',
     },
     archive: {
-      title: `Archive Price List ${priceList.code}`,
+      title: t('toggleStatus.archiveTitle', { code: priceList.code }),
       icon: <Archive className="h-5 w-5 text-rose-500" />,
-      buttonLabel: 'Archive Price List',
+      buttonLabel: t('toggleStatus.archiveBtn'),
       variant: 'destructive',
     },
   }
@@ -109,8 +111,8 @@ export function PriceListToggleStatusModal({
           </DialogTitle>
           <DialogDescription>
             <span className="font-medium text-foreground">{priceList.name}</span>{' '}
-            <Badge variant="outline" className="font-mono text-[10px] ml-1">
-              {priceList.status}
+            <Badge variant="outline" className="font-mono text-[10px] ms-1">
+              {t(`status.${priceList.status}`, { defaultValue: priceList.status })}
             </Badge>
           </DialogDescription>
         </DialogHeader>
@@ -127,16 +129,16 @@ export function PriceListToggleStatusModal({
             <div className="rounded-lg border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 p-3 text-emerald-900 dark:text-emerald-200 flex items-start gap-2.5">
               <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <p className="font-medium">Restore to ACTIVE status</p>
+                <p className="font-medium">{t('toggleStatus.restoreTitle')}</p>
                 <p className="text-[11px] opacity-90">
-                  Enabling makes this price list selectable when creating or configuring Sales Channels and Scope Assignments, and restores any active assignments referencing it during live price resolution.
+                  {t('toggleStatus.restoreDesc')}
                 </p>
               </div>
             </div>
           ) : impactQuery.isLoading ? (
             <div className="flex items-center justify-center gap-2 py-6 text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
-              Checking active channel and scope references...
+              {t('toggleStatus.checkingImpact')}
             </div>
           ) : impact ? (
             <>
@@ -144,7 +146,13 @@ export function PriceListToggleStatusModal({
                 <div className="rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 p-3 text-rose-900 dark:text-rose-200 space-y-2">
                   <div className="flex items-start gap-2 font-semibold">
                     <ShieldAlert className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
-                    <span>Cannot {action} Company Default Price List</span>
+                    <span>
+                      {action === 'disable'
+                        ? t('toggleStatus.blockedDisable')
+                        : action === 'archive'
+                        ? t('toggleStatus.blockedArchive')
+                        : t('toggleStatus.blockedEnable')}
+                    </span>
                   </div>
                   <p className="text-[11px] leading-relaxed">{impact.blockReason}</p>
                   <Link
@@ -152,36 +160,36 @@ export function PriceListToggleStatusModal({
                     onClick={onClose}
                     className="inline-block text-[11px] font-medium underline text-rose-700 dark:text-rose-300"
                   >
-                    Open Pricing Settings →
+                    {t('toggleStatus.openSettingsLink')}
                   </Link>
                 </div>
               ) : (
                 <div className="space-y-3">
                   <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-2">
                     <div className="font-semibold text-foreground">
-                      Active Operational Impact Summary
+                      {t('toggleStatus.impactSummaryTitle')}
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-[11px]">
                       <div className="rounded border border-border bg-background px-2.5 py-1.5 flex items-center justify-between">
-                        <span className="text-muted-foreground">Sales Channels</span>
+                        <span className="text-muted-foreground">{t('toggleStatus.salesChannels')}</span>
                         <span className="font-mono font-bold">
                           {impact.activeChannelAssignmentsCount}
                         </span>
                       </div>
                       <div className="rounded border border-border bg-background px-2.5 py-1.5 flex items-center justify-between">
-                        <span className="text-muted-foreground">Other Scopes</span>
+                        <span className="text-muted-foreground">{t('toggleStatus.otherScopes')}</span>
                         <span className="font-mono font-bold">
                           {impact.activeOtherAssignmentsCount}
                         </span>
                       </div>
                       <div className="rounded border border-border bg-background px-2.5 py-1.5 flex items-center justify-between">
-                        <span className="text-muted-foreground">POS Terminals</span>
+                        <span className="text-muted-foreground">{t('toggleStatus.posTerminals')}</span>
                         <span className="font-mono font-bold">
                           {impact.posTerminalDefaultsCount}
                         </span>
                       </div>
                       <div className="rounded border border-border bg-background px-2.5 py-1.5 flex items-center justify-between">
-                        <span className="text-muted-foreground">Customer Groups</span>
+                        <span className="text-muted-foreground">{t('toggleStatus.customerGroups')}</span>
                         <span className="font-mono font-bold">
                           {impact.customerGroupDefaultsCount}
                         </span>
@@ -194,9 +202,11 @@ export function PriceListToggleStatusModal({
                     <span>
                       {action === 'disable'
                         ? impact.totalActiveReferences > 0
-                          ? `This price list has ${impact.totalActiveReferences} active reference(s). Disabling immediately stops it from resolving prices and hides it from Sales Channel creation and Pricing selectors, while preserving assignments if you re-enable later.`
-                          : 'Disabling sets this price list to INACTIVE and excludes it from Sales Channel creation and Pricing selectors until re-enabled.'
-                        : 'Archiving marks this price list as ARCHIVED and removes it from active commercial workflows. You can re-enable it later if needed.'}
+                          ? t('toggleStatus.disableWarningWithRefs', {
+                              count: impact.totalActiveReferences,
+                            })
+                          : t('toggleStatus.disableWarningNoRefs')
+                        : t('toggleStatus.archiveWarning')}
                     </span>
                   </div>
                 </div>
@@ -207,14 +217,14 @@ export function PriceListToggleStatusModal({
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={isPending}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button
             variant={cfg.variant}
             disabled={isPending || (needsImpactCheck && (impactQuery.isLoading || isBlocked))}
             onClick={() => onConfirm()}
           >
-            {isPending ? 'Processing...' : cfg.buttonLabel}
+            {isPending ? t('common.processing') : cfg.buttonLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

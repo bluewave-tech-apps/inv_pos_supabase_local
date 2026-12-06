@@ -129,7 +129,7 @@ function StoresPage() {
       });
       setStatusDialogStore(null);
     } catch (err: any) {
-      setErrorMessage(err.message || "Failed to update store status");
+      setErrorMessage(err.message || t("lookups.pages.stores.errStatusUpdate"));
       throw err;
     }
   };
@@ -146,7 +146,7 @@ function StoresPage() {
         await createStoreMutation.mutateAsync(values);
       }
     } catch (err: any) {
-      setErrorMessage(err.message || "Operation failed");
+      setErrorMessage(err.message || t("lookups.pages.stores.errOperation"));
       throw err;
     }
   };

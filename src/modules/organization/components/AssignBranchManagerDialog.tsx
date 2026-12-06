@@ -84,7 +84,7 @@ export const AssignBranchManagerDialog: React.FC<AssignBranchManagerDialogProps>
       onSuccess?.()
       onClose()
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Failed to assign branch manager.')
+      setErrorMessage(err?.message || t('lookups.pages.branches.errAssignManager'))
     }
   }
 

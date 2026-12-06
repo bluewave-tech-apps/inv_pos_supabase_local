@@ -72,7 +72,7 @@ function BranchTypesPage() {
       setIsDialogOpen(false)
       loadData()
     } catch (err: any) {
-      setFormError(err?.message || 'Failed to create branch type')
+      setFormError(err?.message || t('lookups.pages.branchTypes.errCreate'))
     } finally {
       setIsSubmitting(false)
     }
@@ -142,7 +142,7 @@ function BranchTypesPage() {
           </label>
           <Input
             type="text"
-            placeholder="e.g. FULFILLMENT_HUB"
+            placeholder={t('lookups.pages.branchTypes.placeholderCode')}
             value={formData.code}
             onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
             required
@@ -156,7 +156,7 @@ function BranchTypesPage() {
           </label>
           <Input
             type="text"
-            placeholder="e.g. Fulfillment Hub"
+            placeholder={t('lookups.pages.branchTypes.placeholderName')}
             value={formData.name}
             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
             required

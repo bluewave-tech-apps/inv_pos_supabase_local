@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import {
   flexRender,
   getCoreRowModel,
@@ -58,6 +59,8 @@ import { RegisterXZReportDialog } from '../reports/RegisterXZReportDialog'
 type RecentSessionRow = PosDashboardKpisDto['recentSessions'][number]
 
 export const PosDashboardPanel: React.FC = () => {
+  const { t, i18n } = useTranslation('pos')
+  const isAr = i18n.language.startsWith('ar')
   const [branchId, setBranchId] = useState<string>('ALL')
   const [fromDate, setFromDate] = useState<string>('')
   const [toDate, setToDate] = useState<string>('')
@@ -82,13 +85,13 @@ export const PosDashboardPanel: React.FC = () => {
 
   const currency = kpis?.currency ?? { code: 'USD', symbol: '$', decimalPlaces: 2 }
   const money = (v: number | null | undefined, signed = false) =>
-    formatPosMoney(v, currency, { signed, locale: 'en-US' })
+    formatPosMoney(v, currency, { signed, locale: isAr ? 'ar-EG' : 'en-US' })
 
   const columns = useMemo<ColumnDef<RecentSessionRow>[]>(
     () => [
       {
         accessorKey: 'registerCode',
-        header: 'Register',
+        header: t('adminCore.dashboard.colRegister'),
         cell: ({ row }) => (
           <div>
             <div className="font-mono-numbers text-xs font-semibold">{row.original.registerCode}</div>
@@ -100,27 +103,27 @@ export const PosDashboardPanel: React.FC = () => {
       },
       {
         accessorKey: 'openedByName',
-        header: 'Cashier',
+        header: t('adminCore.dashboard.colCashier'),
       },
       {
         accessorKey: 'status',
-        header: 'Status',
+        header: t('adminCore.dashboard.colStatus'),
         cell: ({ row }) => (
           <Badge variant={row.original.status === 'OPEN' ? 'default' : 'secondary'}>
-            {row.original.status}
+            {t(`status.${row.original.status}`, { defaultValue: row.original.status })}
           </Badge>
         ),
       },
       {
         accessorKey: 'expectedCash',
-        header: () => <div className="text-end">Expected Cash</div>,
+        header: () => <div className="text-end">{t('adminCore.dashboard.colExpectedCash')}</div>,
         cell: ({ row }) => (
           <div className="text-end font-mono-numbers">{money(row.original.expectedCash)}</div>
         ),
       },
       {
         accessorKey: 'actualCash',
-        header: () => <div className="text-end">Actual Count</div>,
+        header: () => <div className="text-end">{t('adminCore.dashboard.colActualCount')}</div>,
         cell: ({ row }) => (
           <div className="text-end font-mono-numbers">
             {row.original.actualCash !== null ? money(row.original.actualCash) : '—'}
@@ -129,7 +132,7 @@ export const PosDashboardPanel: React.FC = () => {
       },
       {
         accessorKey: 'cashVariance',
-        header: () => <div className="text-end">Variance</div>,
+        header: () => <div className="text-end">{t('adminCore.dashboard.colVariance')}</div>,
         cell: ({ row }) => {
           const v = row.original.cashVariance
           if (v === null) return <div className="text-end text-muted-foreground">—</div>
@@ -144,7 +147,7 @@ export const PosDashboardPanel: React.FC = () => {
       },
       {
         id: 'xz',
-        header: () => <div className="text-end print:hidden">Slip</div>,
+        header: () => <div className="text-end print:hidden">{t('adminCore.dashboard.colSlip')}</div>,
         cell: ({ row }) => (
           <div className="flex justify-end print:hidden">
             <Button
@@ -154,14 +157,14 @@ export const PosDashboardPanel: React.FC = () => {
               className="h-7 text-xs"
               onClick={() => setXzSessionId(row.original.registerSessionId)}
             >
-              <ReceiptText className="h-3.5 w-3.5 mr-1" />
+              <ReceiptText className="h-3.5 w-3.5 me-1" />
               {row.original.status === 'OPEN' ? 'X' : 'Z'}
             </Button>
           </div>
         ),
       },
     ],
-    [currency]
+    [currency, t, isAr]
   )
 
   const table = useReactTable({
@@ -175,7 +178,7 @@ export const PosDashboardPanel: React.FC = () => {
 
   const activeBranchName =
     branchId === 'ALL'
-      ? 'All Authorized Branches'
+      ? t('adminCore.dashboard.allAuthorizedBranches')
       : options?.branches.find((b) => b.id === branchId)?.name ?? branchId
 
   return (
@@ -185,13 +188,15 @@ export const PosDashboardPanel: React.FC = () => {
         <CardContent className="flex flex-wrap items-end justify-between gap-4 pt-6">
           <div className="flex flex-wrap items-end gap-3">
             <div className="w-52 space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">Branch Scope</span>
+              <span className="text-xs font-medium text-muted-foreground">
+                {t('adminCore.dashboard.branchScope')}
+              </span>
               <Select value={branchId} onValueChange={setBranchId}>
                 <SelectTrigger>
-                  <SelectValue placeholder="All Authorized Branches" />
+                  <SelectValue placeholder={t('adminCore.dashboard.allAuthorizedBranches')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">All Authorized Branches</SelectItem>
+                  <SelectItem value="ALL">{t('adminCore.dashboard.allAuthorizedBranches')}</SelectItem>
                   {(options?.branches ?? []).map((b) => (
                     <SelectItem key={b.id} value={b.id}>
                       {b.code} — {b.name}
@@ -201,18 +206,22 @@ export const PosDashboardPanel: React.FC = () => {
               </Select>
             </div>
             <div className="space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">From Date</span>
+              <span className="text-xs font-medium text-muted-foreground">
+                {t('adminCore.dashboard.fromDate')}
+              </span>
               <Input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
             </div>
             <div className="space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">To Date</span>
+              <span className="text-xs font-medium text-muted-foreground">
+                {t('adminCore.dashboard.toDate')}
+              </span>
               <Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
-              <RefreshCw className={`mr-1.5 h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
-              Refresh KPIs
+              <RefreshCw className={`me-1.5 h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
+              {t('adminCore.dashboard.refreshKpis')}
             </Button>
             <Button
               variant="outline"
@@ -224,27 +233,29 @@ export const PosDashboardPanel: React.FC = () => {
                 )
               }
             >
-              <Printer className="mr-1.5 h-4 w-4" />
-              Print Summary
+              <Printer className="me-1.5 h-4 w-4" />
+              {t('adminCore.dashboard.printSummary')}
             </Button>
           </div>
         </CardContent>
       </Card>
 
       <PosPrintableReportLayout
-        reportTitle="POS Executive Operations Summary"
+        reportTitle={t('adminCore.dashboard.printableTitle')}
         reportContext={kpis?.reportContext}
         filtersSummary={[
-          { label: 'Branch', value: activeBranchName },
-          ...(fromDate ? [{ label: 'From', value: fromDate }] : []),
-          ...(toDate ? [{ label: 'To', value: toDate }] : []),
+          { label: t('adminCore.dashboard.filterBranch'), value: activeBranchName },
+          ...(fromDate ? [{ label: t('adminCore.dashboard.filterFrom'), value: fromDate }] : []),
+          ...(toDate ? [{ label: t('adminCore.dashboard.filterTo'), value: toDate }] : []),
         ]}
       >
         {/* Primary KPI Grid */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 print-break-inside-avoid">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">Active Terminals</CardTitle>
+              <CardTitle className="text-sm font-medium">
+                {t('adminCore.dashboard.kpiActiveTerminals')}
+              </CardTitle>
               <Monitor className="h-4 w-4 text-primary" />
             </CardHeader>
             <CardContent>
@@ -252,15 +263,19 @@ export const PosDashboardPanel: React.FC = () => {
                 {kpis?.health.activeTerminals ?? 0} / {kpis?.health.totalTerminals ?? 0}
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
-                Maint: {kpis?.health.maintenanceTerminals ?? 0} &middot; Suspended:{' '}
-                {kpis?.health.suspendedTerminals ?? 0}
+                {t('adminCore.dashboard.kpiTerminalsMeta', {
+                  maint: kpis?.health.maintenanceTerminals ?? 0,
+                  suspended: kpis?.health.suspendedTerminals ?? 0,
+                })}
               </p>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">Open Shifts & Registers</CardTitle>
+              <CardTitle className="text-sm font-medium">
+                {t('adminCore.dashboard.kpiOpenShifts')}
+              </CardTitle>
               <Activity className="h-4 w-4 text-emerald-600" />
             </CardHeader>
             <CardContent>
@@ -268,14 +283,18 @@ export const PosDashboardPanel: React.FC = () => {
                 {kpis?.health.openPosSessions ?? 0}
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
-                Open cash drawers: {kpis?.health.openRegisterSessions ?? 0}
+                {t('adminCore.dashboard.kpiOpenDrawers', {
+                  count: kpis?.health.openRegisterSessions ?? 0,
+                })}
               </p>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">POS Net Revenue</CardTitle>
+              <CardTitle className="text-sm font-medium">
+                {t('adminCore.dashboard.kpiNetRevenue')}
+              </CardTitle>
               <TrendingUp className="h-4 w-4 text-primary" />
             </CardHeader>
             <CardContent>
@@ -283,15 +302,20 @@ export const PosDashboardPanel: React.FC = () => {
                 {money(kpis?.salesSummary.netRevenue ?? kpis?.salesSummary.netSales)}
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
-                {kpis?.salesSummary.invoiceCount ?? 0} inv ({money(kpis?.salesSummary.netSales)} billed) &middot;
-                Returns: {money(kpis?.salesSummary.returnsTotal)}
+                {t('adminCore.dashboard.kpiRevenueMeta', {
+                  invoices: kpis?.salesSummary.invoiceCount ?? 0,
+                  billed: money(kpis?.salesSummary.netSales),
+                  returns: money(kpis?.salesSummary.returnsTotal),
+                })}
               </p>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">Alerts & Queue</CardTitle>
+              <CardTitle className="text-sm font-medium">
+                {t('adminCore.dashboard.kpiAlertsQueue')}
+              </CardTitle>
               <AlertTriangle className="h-4 w-4 text-amber-500" />
             </CardHeader>
             <CardContent>
@@ -299,8 +323,10 @@ export const PosDashboardPanel: React.FC = () => {
                 {(kpis?.health.pendingApprovals ?? 0) + (kpis?.health.offlineConflicts ?? 0)}
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
-                Approvals: {kpis?.health.pendingApprovals ?? 0} &middot; Conflicts:{' '}
-                {kpis?.health.offlineConflicts ?? 0}
+                {t('adminCore.dashboard.kpiAlertsMeta', {
+                  approvals: kpis?.health.pendingApprovals ?? 0,
+                  conflicts: kpis?.health.offlineConflicts ?? 0,
+                })}
               </p>
             </CardContent>
           </Card>
@@ -310,32 +336,32 @@ export const PosDashboardPanel: React.FC = () => {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 print:hidden">
           <Button variant="outline" className="justify-start" asChild>
             <Link to="/pos/admin/terminals">
-              <Monitor className="mr-2 h-4 w-4" /> Terminals
+              <Monitor className="me-2 h-4 w-4" /> {t('adminCore.dashboard.quickTerminals')}
             </Link>
           </Button>
           <Button variant="outline" className="justify-start" asChild>
             <Link to="/pos/admin/registers">
-              <Wallet className="mr-2 h-4 w-4" /> Registers
+              <Wallet className="me-2 h-4 w-4" /> {t('adminCore.dashboard.quickRegisters')}
             </Link>
           </Button>
           <Button variant="outline" className="justify-start" asChild>
             <Link to="/pos/admin/approvals">
-              <ShieldCheck className="mr-2 h-4 w-4" /> Approvals
+              <ShieldCheck className="me-2 h-4 w-4" /> {t('adminCore.dashboard.quickApprovals')}
             </Link>
           </Button>
           <Button variant="outline" className="justify-start" asChild>
             <Link to="/pos/admin/devices">
-              <HardDrive className="mr-2 h-4 w-4" /> Devices
+              <HardDrive className="me-2 h-4 w-4" /> {t('adminCore.dashboard.quickDevices')}
             </Link>
           </Button>
           <Button variant="outline" className="justify-start" asChild>
             <Link to="/pos/admin/settings/general">
-              <Settings className="mr-2 h-4 w-4" /> Settings
+              <Settings className="me-2 h-4 w-4" /> {t('adminCore.dashboard.quickSettings')}
             </Link>
           </Button>
           <Button variant="outline" className="justify-start" asChild>
             <Link to="/pos/offline-queue">
-              <WifiOff className="mr-2 h-4 w-4" /> Offline Queue
+              <WifiOff className="me-2 h-4 w-4" /> {t('adminCore.dashboard.quickOfflineQueue')}
             </Link>
           </Button>
         </div>
@@ -346,14 +372,16 @@ export const PosDashboardPanel: React.FC = () => {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <CreditCard className="h-4 w-4 text-primary" />
-                Tender Payment Mix
+                {t('adminCore.dashboard.paymentMixTitle')}
               </CardTitle>
-              <CardDescription>Share across posted POS invoices</CardDescription>
+              <CardDescription>{t('adminCore.dashboard.paymentMixDesc')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              {isLoading && <div className="text-sm text-muted-foreground">Loading KPIs...</div>}
+              {isLoading && (
+                <div className="text-sm text-muted-foreground">{t('adminCore.dashboard.loadingKpis')}</div>
+              )}
               {!isLoading && (!kpis || kpis.paymentMix.length === 0) && (
-                <div className="text-sm text-muted-foreground">No posted POS payments yet.</div>
+                <div className="text-sm text-muted-foreground">{t('adminCore.dashboard.noPayments')}</div>
               )}
               {(kpis?.paymentMix ?? []).map((item) => {
                 const pct = Math.min(100, Math.round((item.amount / maxMixAmount) * 100))
@@ -377,17 +405,17 @@ export const PosDashboardPanel: React.FC = () => {
               <div className="flex flex-wrap gap-2 pt-2 print:hidden">
                 <Button size="sm" variant="secondary" asChild>
                   <Link to="/pos/admin/reports">
-                    <BarChart3 className="mr-1.5 h-3.5 w-3.5" /> Full Reports
+                    <BarChart3 className="me-1.5 h-3.5 w-3.5" /> {t('adminCore.dashboard.fullReports')}
                   </Link>
                 </Button>
                 <Button size="sm" variant="secondary" asChild>
                   <Link to="/pos/admin/employee-performance">
-                    <Users className="mr-1.5 h-3.5 w-3.5" /> Cashier Metrics
+                    <Users className="me-1.5 h-3.5 w-3.5" /> {t('adminCore.dashboard.cashierMetrics')}
                   </Link>
                 </Button>
                 <Button size="sm" variant="secondary" asChild>
                   <Link to="/pos/admin/audit-logs">
-                    <FileText className="mr-1.5 h-3.5 w-3.5" /> Audit Logs
+                    <FileText className="me-1.5 h-3.5 w-3.5" /> {t('adminCore.dashboard.auditLogs')}
                   </Link>
                 </Button>
               </div>
@@ -398,10 +426,10 @@ export const PosDashboardPanel: React.FC = () => {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <CheckCircle2 className="h-4 w-4 text-primary" />
-                Recent Cash Register Sessions
+                {t('adminCore.dashboard.recentSessionsTitle')}
               </CardTitle>
               <CardDescription>
-                Cumulative net variance (all sessions in scope):{' '}
+                {t('adminCore.dashboard.cumulativeVariance')}{' '}
                 <span className="font-mono-numbers font-semibold">
                   {money(kpis?.salesSummary.cashVarianceTotal, true)}
                 </span>
@@ -424,7 +452,7 @@ export const PosDashboardPanel: React.FC = () => {
                   {table.getRowModel().rows.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={columns.length} className="text-center text-muted-foreground">
-                        No cash register sessions found in selected scope.
+                        {t('adminCore.dashboard.emptySessions')}
                       </TableCell>
                     </TableRow>
                   ) : (

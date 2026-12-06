@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
@@ -47,6 +48,7 @@ interface ProductMasterFormProps {
 }
 
 export function ProductMasterForm({ initialData, isEdit = false }: ProductMasterFormProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const createMutation = useCreateProduct()
@@ -217,10 +219,10 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
       brands.map((b) => ({
         value: b.id,
         label: b.name,
-        subLabel: b.code ? `Code: ${b.code}` : undefined,
+        subLabel: b.code ? t('products.masterForm.brandCodeSub', { code: b.code }) : undefined,
         keywords: [b.name, b.code || '', b.nameAr || ''].filter(Boolean),
       })),
-    [brands]
+    [brands, t]
   )
 
   const uomOptions: ComboboxOption[] = useMemo(
@@ -230,11 +232,13 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
         .map((u) => ({
           value: u.id,
           label: `${u.name} (${u.symbol || u.code})`,
-          subLabel: u.categoryName ? `${u.categoryName} • Code: ${u.code}` : `Code: ${u.code}`,
-          badge: u.isBaseUnit ? 'Base Unit' : undefined,
+          subLabel: u.categoryName
+            ? `${u.categoryName} • ${t('products.masterForm.brandCodeSub', { code: u.code })}`
+            : t('products.masterForm.brandCodeSub', { code: u.code }),
+          badge: u.isBaseUnit ? t('products.masterForm.baseUnitBadge') : undefined,
           keywords: [u.name, u.code, u.symbol || '', u.categoryName || ''].filter(Boolean),
         })),
-    [units]
+    [units, t]
   )
 
   const taxOptions: ComboboxOption[] = useMemo(
@@ -262,35 +266,35 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
 
     if (code === 'KG' || code === 'G' || cat.includes('mass') || cat.includes('weight')) {
       return [
-        { code: '100G', value: '100g' },
-        { code: '250G', value: '250g' },
-        { code: '500G', value: '500g' },
-        { code: '1KG', value: '1kg' },
-        { code: '2KG', value: '2kg' },
-        { code: '5KG', value: '5kg' },
+        { code: '100G', value: t('products.masterForm.uomSuggestions.100G') },
+        { code: '250G', value: t('products.masterForm.uomSuggestions.250G') },
+        { code: '500G', value: t('products.masterForm.uomSuggestions.500G') },
+        { code: '1KG', value: t('products.masterForm.uomSuggestions.1KG') },
+        { code: '2KG', value: t('products.masterForm.uomSuggestions.2KG') },
+        { code: '5KG', value: t('products.masterForm.uomSuggestions.5KG') },
       ]
     }
     if (code === 'L' || code === 'ML' || cat.includes('volume') || cat.includes('liquid')) {
       return [
-        { code: '250ML', value: '250ml' },
-        { code: '330ML', value: '330ml' },
-        { code: '500ML', value: '500ml' },
-        { code: '750ML', value: '750ml' },
-        { code: '1L', value: '1L' },
-        { code: '2L', value: '2L' },
+        { code: '250ML', value: t('products.masterForm.uomSuggestions.250ML') },
+        { code: '330ML', value: t('products.masterForm.uomSuggestions.330ML') },
+        { code: '500ML', value: t('products.masterForm.uomSuggestions.500ML') },
+        { code: '750ML', value: t('products.masterForm.uomSuggestions.750ML') },
+        { code: '1L', value: t('products.masterForm.uomSuggestions.1L') },
+        { code: '2L', value: t('products.masterForm.uomSuggestions.2L') },
       ]
     }
     if (code === 'PCS' || code === 'DOZEN' || cat.includes('count') || cat.includes('item')) {
       return [
-        { code: '1PC', value: '1 Pc' },
-        { code: 'PACK-3', value: 'Pack of 3' },
-        { code: 'PACK-6', value: 'Pack of 6' },
-        { code: 'DOZEN', value: 'Dozen (12)' },
-        { code: 'CASE-24', value: 'Case of 24' },
+        { code: '1PC', value: t('products.masterForm.uomSuggestions.1PC') },
+        { code: 'PACK-3', value: t('products.masterForm.uomSuggestions.PACK-3') },
+        { code: 'PACK-6', value: t('products.masterForm.uomSuggestions.PACK-6') },
+        { code: 'DOZEN', value: t('products.masterForm.uomSuggestions.DOZEN') },
+        { code: 'CASE-24', value: t('products.masterForm.uomSuggestions.CASE-24') },
       ]
     }
     return []
-  }, [selectedUom])
+  }, [selectedUom, t])
 
   const availableAttrOptions: ComboboxOption[] = useMemo(() => {
     const configuredIds = new Set(configuredAttrs.map((ca) => ca.attributeId))
@@ -457,7 +461,7 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
       }
       setCustomValueInput((prev) => ({ ...prev, [attrId]: { code: '', value: '' } }))
     } catch (err: any) {
-      alert(err?.message || 'Failed to add custom attribute value')
+      alert(err?.message || t('products.masterForm.errCustomValueFailed'))
     }
   }
 
@@ -492,7 +496,10 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
             for (let idx = 0; idx < stagedImages.length; idx++) {
               const staged = stagedImages[idx]
               setUploadProgressText(
-                `Uploading image ${idx + 1} of ${stagedImages.length}...`
+                t('products.masterForm.uploadingImageProgress', {
+                  current: idx + 1,
+                  total: stagedImages.length,
+                })
               )
               try {
                 const base64Content = await fileToBase64(staged.file)
@@ -530,7 +537,7 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
         navigate({ to: `/products/${created.id}` })
       }
     } catch (err: any) {
-      setFormError(err.message || 'An error occurred while saving product')
+      setFormError(err.message || t('products.masterForm.errSaveFailed'))
     }
   }
 
@@ -546,14 +553,16 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
             onClick={() => navigate({ to: '/products' })}
             className="h-9 w-9 p-0"
           >
-            <ArrowLeft className="h-5 w-5" />
+            <ArrowLeft className="h-5 w-5 rtl:rotate-180" />
           </Button>
           <div>
             <h1 className="text-xl font-bold tracking-tight">
-              {isEdit ? `Edit Product: ${initialData?.name}` : 'New Product Master Record'}
+              {isEdit
+                ? t('products.masterForm.editTitle', { name: initialData?.name })
+                : t('products.masterForm.newTitle')}
             </h1>
             <p className="text-xs text-muted-foreground">
-              Define authoritative catalog specifications, taxonomy, and SKU identification
+              {t('products.masterForm.subtitle')}
             </p>
           </div>
         </div>
@@ -564,7 +573,7 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
             variant="outline"
             onClick={() => navigate({ to: '/products' })}
           >
-            Cancel
+            {t('products.common.cancel')}
           </Button>
           <Button
             type="submit"
@@ -580,8 +589,8 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
             {uploadProgressText
               ? uploadProgressText
               : isEdit
-                ? 'Save Changes'
-                : 'Create Product Master'}
+                ? t('products.common.saveChanges')
+                : t('products.masterForm.createSubmit')}
           </Button>
         </div>
       </div>
@@ -599,18 +608,18 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
           <Card className="p-6 space-y-4">
             <h2 className="text-sm font-semibold tracking-wide uppercase text-muted-foreground flex items-center gap-2">
               <Package className="h-4 w-4 text-primary" />
-              General Information
+              {t('products.masterForm.generalInfo')}
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-muted-foreground">
-                  Product Code *
+                  {t('products.masterForm.productCodeLabel')}
                 </label>
                 <Input
                   {...register('productCode')}
                   onBlur={handleSuggestSku}
-                  placeholder="e.g. PRD-ESP-101"
+                  placeholder={t('products.masterForm.productCodePlaceholder')}
                   className={errors.productCode ? 'border-destructive' : ''}
                 />
                 {errors.productCode && (
@@ -621,7 +630,7 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-muted-foreground">
-                    Primary SKU *
+                    {t('products.masterForm.primarySkuLabel')}
                   </label>
                   <button
                     type="button"
@@ -629,12 +638,12 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                     className="text-[11px] text-primary hover:underline flex items-center gap-1"
                   >
                     <Sparkles className="h-3 w-3" />
-                    Auto-fill
+                    {t('products.masterForm.autoFill')}
                   </button>
                 </div>
                 <Input
                   {...register('primarySku')}
-                  placeholder="e.g. SKU-ESP-101"
+                  placeholder={t('products.masterForm.primarySkuPlaceholder')}
                   className={errors.primarySku ? 'border-destructive' : ''}
                 />
                 {errors.primarySku && (
@@ -646,11 +655,11 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-muted-foreground">
-                  Name (English) *
+                  {t('products.masterForm.nameEnLabel')}
                 </label>
                 <Input
                   {...register('name')}
-                  placeholder="e.g. Espresso Beans 1kg"
+                  placeholder={t('products.masterForm.nameEnPlaceholder')}
                   className={errors.name ? 'border-destructive' : ''}
                 />
                 {errors.name && (
@@ -660,12 +669,12 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-muted-foreground">
-                  Name (Arabic)
+                  {t('products.masterForm.nameArLabel')}
                 </label>
                 <Input
                   {...register('nameAr')}
                   dir="rtl"
-                  placeholder="حبوب إسبريسو 1 كجم"
+                  placeholder={t('products.masterForm.nameArPlaceholder')}
                   className={errors.nameAr ? 'border-destructive' : ''}
                 />
                 {errors.nameAr && (
@@ -675,11 +684,13 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-muted-foreground">Description</label>
+              <label className="text-xs font-semibold text-muted-foreground">
+                {t('products.masterForm.descriptionLabel')}
+              </label>
               <textarea
                 {...register('description')}
                 rows={3}
-                placeholder="Product description and catalog specifications..."
+                placeholder={t('products.masterForm.descriptionPlaceholder')}
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
             </div>
@@ -689,13 +700,13 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
           <Card className="p-6 space-y-4">
             <h2 className="text-sm font-semibold tracking-wide uppercase text-muted-foreground flex items-center gap-2">
               <Layers className="h-4 w-4 text-primary" />
-              Classification & Measurement
+              {t('products.masterForm.classificationTitle')}
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-muted-foreground">
-                  Category *
+                  {t('products.masterForm.categoryLabel')}
                 </label>
                 <Combobox
                   id="product-category-combobox"
@@ -704,12 +715,12 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                     setValue('categoryId', val, { shouldValidate: true, shouldDirty: true })
                   }
                   options={categoryOptions}
-                  placeholder="Select Category..."
-                  searchPlaceholder="Search category name or path..."
-                  emptyText="No categories found."
+                  placeholder={t('products.masterForm.categoryPlaceholder')}
+                  searchPlaceholder={t('products.masterForm.categorySearchPlaceholder')}
+                  emptyText={t('products.masterForm.categoryEmpty')}
                   error={!!errors.categoryId}
                   footerAction={{
-                    label: 'Manage Categories',
+                    label: t('products.masterForm.manageCategories'),
                     icon: <ExternalLink className="h-3.5 w-3.5" />,
                     onClick: () => window.open('/products/categories', '_blank', 'noopener,noreferrer'),
                   }}
@@ -720,7 +731,9 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-muted-foreground">Brand</label>
+                <label className="text-xs font-semibold text-muted-foreground">
+                  {t('products.masterForm.brandLabel')}
+                </label>
                 <Combobox
                   id="product-brand-combobox"
                   value={watchBrandId}
@@ -728,14 +741,14 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                     setValue('brandId', val || '', { shouldValidate: true, shouldDirty: true })
                   }
                   options={brandOptions}
-                  placeholder="Select Brand (Optional)..."
-                  searchPlaceholder="Search brand by name or code..."
-                  emptyText="No brands found."
+                  placeholder={t('products.masterForm.brandPlaceholder')}
+                  searchPlaceholder={t('products.masterForm.brandSearchPlaceholder')}
+                  emptyText={t('products.masterForm.brandEmpty')}
                   allowClear
-                  clearLabel="No Brand (Generic Item)"
+                  clearLabel={t('products.masterForm.noBrandClear')}
                   error={!!errors.brandId}
                   footerAction={{
-                    label: 'Manage Brands',
+                    label: t('products.masterForm.manageBrands'),
                     icon: <ExternalLink className="h-3.5 w-3.5" />,
                     onClick: () => window.open('/products/brands', '_blank', 'noopener,noreferrer'),
                   }}
@@ -747,18 +760,18 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-muted-foreground">
-                  Product Type *
+                  {t('products.masterForm.productTypeLabel')}
                 </label>
                 <select
                   {...register('productType')}
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm h-9"
                 >
-                  <option value="STOCKABLE">Stockable Physical Item</option>
-                  <option value="CONSUMABLE">Consumable Supply</option>
-                  <option value="SERVICE">Intangible Service</option>
-                  <option value="DIGITAL">Digital Item / License</option>
-                  <option value="BUNDLE">Commercial Bundle</option>
-                  <option value="KIT">Assembled Kit (BOM)</option>
+                  <option value="STOCKABLE">{t('products.productTypes.STOCKABLE_DESC')}</option>
+                  <option value="CONSUMABLE">{t('products.productTypes.CONSUMABLE_DESC')}</option>
+                  <option value="SERVICE">{t('products.productTypes.SERVICE_DESC')}</option>
+                  <option value="DIGITAL">{t('products.productTypes.DIGITAL_DESC')}</option>
+                  <option value="BUNDLE">{t('products.productTypes.BUNDLE_DESC')}</option>
+                  <option value="KIT">{t('products.productTypes.KIT_DESC')}</option>
                 </select>
               </div>
             </div>
@@ -766,7 +779,7 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-muted-foreground">
-                  Base Unit of Measure (UOM) *
+                  {t('products.masterForm.baseUomLabel')}
                 </label>
                 <Combobox
                   id="product-uom-combobox"
@@ -775,13 +788,17 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                     setValue('baseUomId', val, { shouldValidate: true, shouldDirty: true })
                   }
                   options={uomOptions}
-                  placeholder={isUnitsLoading ? 'Loading units...' : 'Select Base UOM...'}
-                  searchPlaceholder="Search unit of measure (e.g. Piece, kg)..."
-                  emptyText="No units of measure found."
+                  placeholder={
+                    isUnitsLoading
+                      ? t('products.masterForm.loadingUnits')
+                      : t('products.masterForm.selectBaseUom')
+                  }
+                  searchPlaceholder={t('products.masterForm.uomSearchPlaceholder')}
+                  emptyText={t('products.masterForm.uomEmpty')}
                   error={!!errors.baseUomId}
                 />
                 <p className="text-[11px] text-muted-foreground">
-                  The primary stocking and inventory ledger accounting unit
+                  {t('products.masterForm.baseUomHint')}
                 </p>
                 {errors.baseUomId && (
                   <p className="text-xs text-destructive">{errors.baseUomId.message}</p>
@@ -790,7 +807,7 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-muted-foreground">
-                  Default Tax Rate
+                  {t('products.masterForm.defaultTaxLabel')}
                 </label>
                 <Combobox
                   id="product-tax-combobox"
@@ -799,15 +816,19 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                     setValue('defaultTaxId', val || '', { shouldValidate: true, shouldDirty: true })
                   }
                   options={taxOptions}
-                  placeholder={isTaxesLoading ? 'Loading tax rates...' : 'Select Tax Rate (Optional)...'}
-                  searchPlaceholder="Search tax rate (e.g. VAT, 14%)..."
-                  emptyText="No tax rates found."
+                  placeholder={
+                    isTaxesLoading
+                      ? t('products.masterForm.loadingTaxes')
+                      : t('products.masterForm.selectTax')
+                  }
+                  searchPlaceholder={t('products.masterForm.taxSearchPlaceholder')}
+                  emptyText={t('products.masterForm.taxEmpty')}
                   allowClear
-                  clearLabel="No Tax (Exempt / Zero VAT)"
+                  clearLabel={t('products.masterForm.noTaxClear')}
                   error={!!errors.defaultTaxId}
                 />
                 <p className="text-[11px] text-muted-foreground">
-                  Default VAT rate inherited by orders unless overridden on variant
+                  {t('products.masterForm.defaultTaxHint')}
                 </p>
                 {errors.defaultTaxId && (
                   <p className="text-xs text-destructive">{errors.defaultTaxId.message}</p>
@@ -817,9 +838,9 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
 
             <div className="pt-2 border-t flex items-center justify-between">
               <div>
-                <span className="text-sm font-medium">Configurable Multi-Dimensional Variants</span>
+                <span className="text-sm font-medium">{t('products.masterForm.variantsToggleTitle')}</span>
                 <p className="text-xs text-muted-foreground">
-                  Enable if this item has multiple options (e.g. Size, Color, Flavor)
+                  {t('products.masterForm.variantsToggleDesc')}
                 </p>
               </div>
               <input
@@ -839,10 +860,12 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                   <Sparkles className="h-4 w-4 text-primary" />
                   <div>
                     <h2 className="text-sm font-semibold tracking-wide uppercase text-foreground">
-                      Product Attribute Dimensions & Variation Setup
+                      {t('products.masterForm.dimensionsTitle')}
                     </h2>
                     <p className="text-xs text-muted-foreground">
-                      Define the options (Size, Pack, Flavor) tailored to this product and its Base UOM ({selectedUom?.name || 'Base Unit'}).
+                      {t('products.masterForm.dimensionsSubtitle', {
+                        uom: selectedUom?.name || t('products.masterForm.baseUnitFallback'),
+                      })}
                     </p>
                   </div>
                 </div>
@@ -856,7 +879,7 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                     className="gap-1 text-xs"
                   >
                     <Layers className="h-3.5 w-3.5" />
-                    Manage Global Catalog
+                    {t('products.masterForm.manageGlobalCatalog')}
                   </Button>
                 </div>
               </div>
@@ -871,9 +894,9 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                       setSelectedAttrToAdd(val)
                       if (val) handleAddDimension(val)
                     }}
-                    placeholder="Attach attribute dimension (e.g. Size, Flavor, Pack Size)..."
-                    searchPlaceholder="Search available catalog attributes..."
-                    emptyText="No remaining catalog attributes. Click 'Manage Global Catalog' to create a new one."
+                    placeholder={t('products.masterForm.attachDimensionPlaceholder')}
+                    searchPlaceholder={t('products.masterForm.attachDimensionSearch')}
+                    emptyText={t('products.masterForm.attachDimensionEmpty')}
                   />
                 </div>
                 <Button
@@ -885,14 +908,14 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                   className="gap-1 whitespace-nowrap"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  Add Dimension
+                  {t('products.masterForm.addDimension')}
                 </Button>
               </div>
 
               {/* Configured Dimensions List */}
               {configuredAttrs.length === 0 ? (
                 <div className="rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground">
-                  No variation dimensions attached to this product yet. Attach at least one dimension above to define multi-dimensional variants.
+                  {t('products.masterForm.noDimensions')}
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -917,7 +940,7 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                           className="h-7 text-xs text-muted-foreground hover:text-destructive gap-1"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
-                          Remove Dimension
+                          {t('products.masterForm.removeDimension')}
                         </Button>
                       </div>
 
@@ -927,7 +950,7 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                           <div className="flex items-center gap-1.5 text-xs text-primary font-medium">
                             <Scale className="h-3.5 w-3.5" />
                             <span>
-                              Suggested standard values based on Base UOM (
+                              {t('products.masterForm.suggestedValuesLabel')} (
                               <span className="font-bold">{selectedUom?.name}</span>):
                             </span>
                           </div>
@@ -956,7 +979,9 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                       {/* Values Selector Pills */}
                       <div className="space-y-1.5">
                         <label className="text-[11px] font-semibold text-muted-foreground">
-                          Selected Values for this Product ({ca.values.filter((v) => v.selected).length} active)
+                          {t('products.masterForm.selectedValuesCount', {
+                            count: ca.values.filter((v) => v.selected).length,
+                          })}
                         </label>
                         <div className="flex flex-wrap gap-2">
                           {ca.values.map((val) => (
@@ -986,7 +1011,7 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                       {/* Add Custom Value Inline Input */}
                       <div className="flex items-center gap-2 pt-1 border-t">
                         <Input
-                          placeholder="Code (e.g. 750G)"
+                          placeholder={t('products.masterForm.customCodePlaceholder')}
                           value={customValueInput[ca.attributeId]?.code || ''}
                           onChange={(e) =>
                             setCustomValueInput({
@@ -1000,7 +1025,7 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                           className="w-28 text-xs font-mono h-8 uppercase"
                         />
                         <Input
-                          placeholder="Value label (e.g. 750g or Large Box)"
+                          placeholder={t('products.masterForm.customValuePlaceholder')}
                           value={customValueInput[ca.attributeId]?.value || ''}
                           onChange={(e) =>
                             setCustomValueInput({
@@ -1026,7 +1051,7 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                           className="h-8 text-xs gap-1"
                         >
                           <Plus className="h-3 w-3" />
-                          Add Value
+                          {t('products.masterForm.addValueBtn')}
                         </Button>
                       </div>
                     </div>
@@ -1042,7 +1067,7 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
           <Card className="p-6 space-y-4">
             <h2 className="text-sm font-semibold tracking-wide uppercase text-muted-foreground flex items-center gap-2">
               <Thermometer className="h-4 w-4 text-primary" />
-              Storage & Handling
+              {t('products.masterForm.storageHandlingTitle')}
             </h2>
 
             <div className="space-y-3">
@@ -1054,28 +1079,28 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                   className="h-4 w-4 rounded border-gray-300 text-primary"
                 />
                 <label htmlFor="requiresRefrigeration" className="text-sm">
-                  Cold Chain / Refrigerated
+                  {t('products.masterForm.coldChainCheckbox')}
                 </label>
               </div>
 
               {watchRequiresRefrig && (
-                <div className="grid grid-cols-2 gap-2 pt-1 pl-6">
+                <div className="grid grid-cols-2 gap-2 pt-1 ps-6">
                   <div>
-                    <label className="text-[11px] text-muted-foreground">Min Temp (°C)</label>
+                    <label className="text-[11px] text-muted-foreground">{t('products.masterForm.minTempLabel')}</label>
                     <Input
                       type="number"
                       step="0.5"
                       {...register('minStorageTemp', { valueAsNumber: true })}
-                      placeholder="e.g. 2"
+                      placeholder={t('products.masterForm.minTempPlaceholder')}
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] text-muted-foreground">Max Temp (°C)</label>
+                    <label className="text-[11px] text-muted-foreground">{t('products.masterForm.maxTempLabel')}</label>
                     <Input
                       type="number"
                       step="0.5"
                       {...register('maxStorageTemp', { valueAsNumber: true })}
-                      placeholder="e.g. 8"
+                      placeholder={t('products.masterForm.maxTempPlaceholder')}
                     />
                   </div>
                 </div>
@@ -1089,7 +1114,7 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                   className="h-4 w-4 rounded border-gray-300 text-primary"
                 />
                 <label htmlFor="isFragile" className="text-sm">
-                  Fragile / Careful Handling
+                  {t('products.masterForm.fragileCheckbox')}
                 </label>
               </div>
             </div>
@@ -1098,7 +1123,7 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
           <Card className="p-6 space-y-4">
             <h2 className="text-sm font-semibold tracking-wide uppercase text-muted-foreground flex items-center gap-2">
               <Calendar className="h-4 w-4 text-primary" />
-              Traceability & Serial Tracking
+              {t('products.masterForm.traceabilityTitle')}
             </h2>
 
             <div className="space-y-3 text-sm">
@@ -1109,7 +1134,7 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                   {...register('trackExpiration')}
                   className="h-4 w-4 rounded border-gray-300 text-primary"
                 />
-                <label htmlFor="trackExpiration">Track Expiration Dates</label>
+                <label htmlFor="trackExpiration">{t('products.masterForm.trackExpiration')}</label>
               </div>
 
               <div className="flex items-center gap-2">
@@ -1119,7 +1144,7 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                   {...register('trackBatchLot')}
                   className="h-4 w-4 rounded border-gray-300 text-primary"
                 />
-                <label htmlFor="trackBatchLot">Track Batch / Lot Numbers</label>
+                <label htmlFor="trackBatchLot">{t('products.masterForm.trackBatchLot')}</label>
               </div>
 
               <div className="flex items-center gap-2">
@@ -1129,14 +1154,14 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
                   {...register('trackSerialNumber')}
                   className="h-4 w-4 rounded border-gray-300 text-primary"
                 />
-                <label htmlFor="trackSerialNumber">Track Serial Numbers</label>
+                <label htmlFor="trackSerialNumber">{t('products.masterForm.trackSerialNumber')}</label>
               </div>
             </div>
           </Card>
 
           <Card className="p-6 space-y-4">
             <h2 className="text-sm font-semibold tracking-wide uppercase text-muted-foreground">
-              Media & Photography
+              {t('products.masterForm.mediaSectionTitle')}
             </h2>
 
             {isEdit && initialData?.id ? (

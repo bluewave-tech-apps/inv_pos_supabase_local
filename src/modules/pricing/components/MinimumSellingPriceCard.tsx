@@ -5,6 +5,7 @@
 
 import React, { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Loader2, Plus, ShieldAlert, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -44,6 +45,7 @@ export function MinimumSellingPriceCard({
   defaultCurrencyId,
   compact = false,
 }: MinimumSellingPriceCardProps) {
+  const { t } = useTranslation('pricing')
   const queryClient = useQueryClient()
   const [salesChannelId, setSalesChannelId] = useState<string>('ALL')
   const [unitOfMeasureId, setUnitOfMeasureId] = useState<string>(defaultUomId ?? '')
@@ -112,7 +114,7 @@ export function MinimumSellingPriceCard({
         },
       }),
     onSuccess: () => {
-      toast.success('Minimum selling price saved.')
+      toast.success(t('minimumPriceUi.toastSaved'))
       setMinSellingPrice('')
       void queryClient.invalidateQueries({
         queryKey: ['minimum-selling-prices', productId, productVariantId],
@@ -120,21 +122,21 @@ export function MinimumSellingPriceCard({
       void queryClient.invalidateQueries({ queryKey: ['minimum-selling-price-conflicts'] })
     },
     onError: (err: any) => {
-      toast.error(err?.message || 'Failed to save minimum selling price.')
+      toast.error(err?.message || t('minimumPriceUi.errSaveFailed'))
     },
   })
 
   const deactivateMutation = useMutation({
     mutationFn: (id: string) => deactivateMinimumSellingPriceServerFn({ data: { id } }),
     onSuccess: () => {
-      toast.success('Minimum selling price rule deactivated.')
+      toast.success(t('minimumPriceUi.toastDeactivated'))
       void queryClient.invalidateQueries({
         queryKey: ['minimum-selling-prices', productId, productVariantId],
       })
       void queryClient.invalidateQueries({ queryKey: ['minimum-selling-price-conflicts'] })
     },
     onError: (err: any) => {
-      toast.error(err?.message || 'Failed to deactivate rule.')
+      toast.error(err?.message || t('minimumPriceUi.errDeactivateFailed'))
     },
   })
 
@@ -143,10 +145,10 @@ export function MinimumSellingPriceCard({
       <CardHeader className={compact ? 'p-3 pb-2' : 'p-0 pb-2'}>
         <CardTitle className="text-sm font-semibold flex items-center gap-2">
           <ShieldAlert className="h-4 w-4 text-primary" />
-          {productVariantId ? 'Variant Minimum Selling Price Floor' : 'Minimum Selling Price Protection'}
+          {productVariantId ? t('minimumPriceUi.variantTitle') : t('minimumPrice.title')}
         </CardTitle>
         <CardDescription className="text-xs">
-          Enforces net pre-tax unit price floors across manual overrides, coupons, and promotions.
+          {t('minimumPriceUi.description')}
         </CardDescription>
       </CardHeader>
 
@@ -156,12 +158,23 @@ export function MinimumSellingPriceCard({
             <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600" />
             <div>
               <p className="font-semibold">
-                {conflicts.length} Price List item{conflicts.length > 1 ? 's are' : ' is'} below configured minimum floor:
+                {t(
+                  conflicts.length === 1
+                    ? 'minimumPriceUi.conflictsTitleOne'
+                    : 'minimumPriceUi.conflictsTitleOther',
+                  { count: conflicts.length }
+                )}
               </p>
               <ul className="mt-1 space-y-0.5 list-disc list-inside text-[11px]">
                 {conflicts.slice(0, 3).map((c) => (
                   <li key={c.priceListItemId}>
-                    {c.priceListCode} v{c.versionNumber}: list price {c.configuredUnitPrice} &lt; min {c.effectiveMinimumPrice} (shortfall {c.shortfallAmount})
+                    {t('minimumPriceUi.conflictItemLine', {
+                      code: c.priceListCode,
+                      version: c.versionNumber,
+                      listPrice: c.configuredUnitPrice,
+                      minPrice: c.effectiveMinimumPrice,
+                      shortfall: c.shortfallAmount,
+                    })}
                   </li>
                 ))}
               </ul>
@@ -172,13 +185,13 @@ export function MinimumSellingPriceCard({
         <PermissionGate permission="sales.pricing.minimum_price.manage">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-end border rounded-md p-3 bg-background/60">
             <div className="space-y-1">
-              <Label className="text-[11px]">Sales Channel</Label>
+              <Label className="text-[11px]">{t('minimumPriceUi.salesChannelLabel')}</Label>
               <Select value={salesChannelId} onValueChange={setSalesChannelId}>
                 <SelectTrigger className="h-8 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">Global (All Channels)</SelectItem>
+                  <SelectItem value="ALL">{t('minimumPriceUi.globalChannelsOption')}</SelectItem>
                   {(lookups?.channels ?? []).map((ch) => (
                     <SelectItem key={ch.id} value={ch.id}>
                       {ch.code} — {ch.name}
@@ -189,7 +202,7 @@ export function MinimumSellingPriceCard({
             </div>
 
             <div className="space-y-1">
-              <Label className="text-[11px]">Unit of Measure</Label>
+              <Label className="text-[11px]">{t('minimumPriceUi.uomLabel')}</Label>
               <Select value={effectiveUomId} onValueChange={setUnitOfMeasureId}>
                 <SelectTrigger className="h-8 text-xs">
                   <SelectValue />
@@ -205,7 +218,7 @@ export function MinimumSellingPriceCard({
             </div>
 
             <div className="space-y-1">
-              <Label className="text-[11px]">Currency</Label>
+              <Label className="text-[11px]">{t('minimumPriceUi.currencyLabel')}</Label>
               <Select value={effectiveCurrencyId} onValueChange={setCurrencyId}>
                 <SelectTrigger className="h-8 text-xs">
                   <SelectValue />
@@ -221,12 +234,12 @@ export function MinimumSellingPriceCard({
             </div>
 
             <div className="space-y-1">
-              <Label className="text-[11px]">Min Selling Price</Label>
+              <Label className="text-[11px]">{t('minimumPriceUi.minSellingPriceLabel')}</Label>
               <Input
                 type="number"
                 step="0.01"
                 min="0"
-                placeholder="e.g. 900.00"
+                placeholder={t('minimumPriceUi.minPricePlaceholder')}
                 value={minSellingPrice}
                 onChange={(e) => setMinSellingPrice(e.target.value)}
                 className="h-8 text-xs font-mono"
@@ -234,7 +247,7 @@ export function MinimumSellingPriceCard({
             </div>
 
             <div className="space-y-1">
-              <Label className="text-[11px]">Effective From</Label>
+              <Label className="text-[11px]">{t('minimumPriceUi.effectiveFromLabel')}</Label>
               <Input
                 type="date"
                 value={effectiveFrom}
@@ -244,7 +257,7 @@ export function MinimumSellingPriceCard({
             </div>
 
             <div className="space-y-1">
-              <Label className="text-[11px]">Effective To (Optional)</Label>
+              <Label className="text-[11px]">{t('minimumPriceUi.effectiveToOptionalLabel')}</Label>
               <Input
                 type="date"
                 value={effectiveTo}
@@ -260,7 +273,7 @@ export function MinimumSellingPriceCard({
                     checked={allowVariantOverride}
                     onCheckedChange={(v) => setAllowVariantOverride(Boolean(v))}
                   />
-                  <span>Allow variant override</span>
+                  <span>{t('minimumPriceUi.allowVariantOverride')}</span>
                 </label>
               )}
               <label className="flex items-center gap-1.5 cursor-pointer">
@@ -268,7 +281,7 @@ export function MinimumSellingPriceCard({
                   checked={requiresApprovalBelow}
                   onCheckedChange={(v) => setRequiresApprovalBelow(Boolean(v))}
                 />
-                <span>Approval below floor</span>
+                <span>{t('minimumPriceUi.approvalBelowFloor')}</span>
               </label>
             </div>
 
@@ -281,11 +294,11 @@ export function MinimumSellingPriceCard({
                 onClick={() => upsertMutation.mutate()}
               >
                 {upsertMutation.isPending ? (
-                  <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 me-1 animate-spin" />
                 ) : (
-                  <Plus className="h-3.5 w-3.5 mr-1" />
+                  <Plus className="h-3.5 w-3.5 me-1" />
                 )}
-                Save Floor
+                {t('minimumPriceUi.saveFloorBtn')}
               </Button>
             </div>
           </div>
@@ -293,10 +306,10 @@ export function MinimumSellingPriceCard({
 
         {isLoading ? (
           <div className="text-xs text-muted-foreground py-2 flex items-center gap-2">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading minimum price floors...
+            <Loader2 className="h-3.5 w-3.5 animate-spin" /> {t('minimumPriceUi.loading')}
           </div>
         ) : rules.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No active minimum selling price rules configured.</p>
+          <p className="text-xs text-muted-foreground">{t('minimumPriceUi.empty')}</p>
         ) : (
           <div className="space-y-1.5">
             {rules.map((rule) => (
@@ -312,10 +325,14 @@ export function MinimumSellingPriceCard({
                     / {rule.unitOfMeasureCode || `UOM #${rule.unitOfMeasureId}`}
                   </span>
                   <Badge variant="outline" className="text-[10px]">
-                    {rule.salesChannelCode ? `Channel: ${rule.salesChannelCode}` : 'Global'}
+                    {rule.salesChannelCode
+                      ? t('minimumPriceUi.channelPrefix', { code: rule.salesChannelCode })
+                      : t('minimumPriceUi.globalBadge')}
                   </Badge>
                   <Badge variant={rule.requiresApprovalBelow ? 'secondary' : 'destructive'} className="text-[10px]">
-                    {rule.requiresApprovalBelow ? 'Approval Exception' : 'Hard Block'}
+                    {rule.requiresApprovalBelow
+                      ? t('minimumPriceUi.approvalExceptionBadge')
+                      : t('minimumPriceUi.hardBlockBadge')}
                   </Badge>
                 </div>
                 <PermissionGate permission="sales.pricing.minimum_price.manage">
@@ -326,7 +343,7 @@ export function MinimumSellingPriceCard({
                     className="h-7 w-7 text-muted-foreground hover:text-destructive"
                     disabled={deactivateMutation.isPending}
                     onClick={() => deactivateMutation.mutate(rule.id)}
-                    title="Deactivate minimum price rule"
+                    title={t('minimumPriceUi.deactivateTooltip')}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
