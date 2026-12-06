@@ -15,6 +15,7 @@ import type { PurchaseOrderDTO } from '../types/purchasing.types';
 
 export interface DraftPOLine extends PurchaseOrderLineInput {
   productName?: string;
+  variantName?: string | null;
   sku?: string;
   inventoryCode?: string | null;
   uomName?: string;
@@ -35,6 +36,13 @@ export interface PurchaseOrderStoreState {
   paymentTerms: string;
   referenceNumber: string;
   notes: string;
+  currencyId: string | null;
+  exchangeRate: string;
+
+  // Hydration & dirty tracking
+  hydratedOrderId: string | null;
+  hydratedVersion: string | null;
+  isDirty: boolean;
 
   // Lines
   lines: DraftPOLine[];
@@ -63,6 +71,7 @@ export interface PurchaseOrderStoreState {
   updateLine: (index: number, line: Partial<DraftPOLine>) => void;
   removeLine: (index: number) => void;
   hydrateFromPO: (po: PurchaseOrderDTO) => void;
+  syncFromPO: (po: PurchaseOrderDTO) => 'hydrated' | 'unchanged' | 'conflict';
   clearStore: () => void;
   recalculateTotals: () => void;
 }
@@ -78,6 +87,11 @@ export const usePurchaseOrderStore = create<PurchaseOrderStoreState>((set, get) 
   paymentTerms: '',
   referenceNumber: '',
   notes: '',
+  currencyId: null,
+  exchangeRate: '1.000000',
+  hydratedOrderId: null,
+  hydratedVersion: null,
+  isDirty: false,
   lines: [],
   subtotal: '0.0000',
   discountAmount: '0.0000',
@@ -85,7 +99,7 @@ export const usePurchaseOrderStore = create<PurchaseOrderStoreState>((set, get) 
   grandTotal: '0.0000',
   isSubmitting: false,
 
-  setHeader: (fields) => set((state) => ({ ...state, ...fields })),
+  setHeader: (fields) => set((state) => ({ ...state, ...fields, isDirty: true })),
 
   addLine: (lineData) => {
     const { lines } = get();
@@ -111,7 +125,7 @@ export const usePurchaseOrderStore = create<PurchaseOrderStoreState>((set, get) 
     };
 
     const newLines = [...lines, fullLine];
-    set({ lines: newLines });
+    set({ lines: newLines, isDirty: true });
     get().recalculateTotals();
   },
 
@@ -139,7 +153,7 @@ export const usePurchaseOrderStore = create<PurchaseOrderStoreState>((set, get) 
     const newLines = [...lines];
     newLines[index] = target;
 
-    set({ lines: newLines });
+    set({ lines: newLines, isDirty: true });
     get().recalculateTotals();
   },
 
@@ -148,7 +162,7 @@ export const usePurchaseOrderStore = create<PurchaseOrderStoreState>((set, get) 
     const filtered = lines.filter((_, idx) => idx !== index);
     // Re-index line numbers
     const reindexed = filtered.map((l, idx) => ({ ...l, lineNumber: idx + 1 }));
-    set({ lines: reindexed });
+    set({ lines: reindexed, isDirty: true });
     get().recalculateTotals();
   },
 
@@ -187,6 +201,7 @@ export const usePurchaseOrderStore = create<PurchaseOrderStoreState>((set, get) 
         lineNumber: l.lineNumber || idx + 1,
         productId: l.productId,
         productName: l.productName,
+        variantName: l.variantName ?? null,
         sku: l.sku,
         variantId: l.variantId ?? null,
         inventoryItemId: l.inventoryItemId ?? null,
@@ -218,10 +233,33 @@ export const usePurchaseOrderStore = create<PurchaseOrderStoreState>((set, get) 
       paymentTerms: po.paymentTerms ?? '',
       referenceNumber: po.referenceNumber ?? '',
       notes: po.notes ?? '',
+      currencyId: po.currencyId ?? null,
+      exchangeRate: po.exchangeRate || '1.000000',
+      hydratedOrderId: po.id,
+      hydratedVersion: `${po.id}:${po.updatedAt}`,
+      isDirty: false,
       lines: mappedLines,
       isSubmitting: false,
     });
     get().recalculateTotals();
+  },
+
+  syncFromPO: (po) => {
+    const state = get();
+    const versionKey = `${po.id}:${po.updatedAt}`;
+
+    if (state.hydratedOrderId !== po.id || state.hydratedVersion === null) {
+      state.hydrateFromPO(po);
+      return 'hydrated';
+    }
+    if (state.hydratedVersion === versionKey) {
+      return 'unchanged';
+    }
+    if (state.isDirty) {
+      return 'conflict';
+    }
+    state.hydrateFromPO(po);
+    return 'hydrated';
   },
 
   clearStore: () => {
@@ -234,6 +272,11 @@ export const usePurchaseOrderStore = create<PurchaseOrderStoreState>((set, get) 
       paymentTerms: '',
       referenceNumber: '',
       notes: '',
+      currencyId: null,
+      exchangeRate: '1.000000',
+      hydratedOrderId: null,
+      hydratedVersion: null,
+      isDirty: false,
       lines: [],
       subtotal: '0.0000',
       discountAmount: '0.0000',

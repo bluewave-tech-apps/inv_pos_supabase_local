@@ -4,7 +4,7 @@
  * @module routes/purchasing/orders/create
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { createFileRoute, useNavigate, Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -63,6 +63,14 @@ function CreatePurchaseOrderPage() {
     removeLine,
     clearStore,
   } = usePurchaseOrderStore();
+
+  // Clear leftover edit-draft state if user navigates here without unmount cleanup
+  useEffect(() => {
+    const state = usePurchaseOrderStore.getState();
+    if (state.hydratedOrderId !== null || state.hydratedVersion !== null) {
+      clearStore();
+    }
+  }, [clearStore]);
 
   // Queries for lookups
   const { data: branches = [], isLoading: isLoadingBranches } = useQuery({

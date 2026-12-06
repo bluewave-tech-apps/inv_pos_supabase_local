@@ -4,7 +4,7 @@
  * @module routes/purchasing/orders/$orderId/edit
  */
 
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { createFileRoute, useNavigate, Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -19,6 +19,7 @@ import {
   CreditCard,
   FileText,
   AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -48,7 +49,6 @@ function EditPurchaseOrderPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const hydratedVersionRef = useRef<string | null>(null);
 
   const {
     branchId,
@@ -59,6 +59,11 @@ function EditPurchaseOrderPage() {
     paymentTerms,
     referenceNumber,
     notes,
+    currencyId,
+    exchangeRate,
+    hydratedOrderId,
+    hydratedVersion,
+    isDirty,
     lines,
     subtotal,
     discountAmount,
@@ -69,29 +74,35 @@ function EditPurchaseOrderPage() {
     updateLine,
     removeLine,
     hydrateFromPO,
+    syncFromPO,
     clearStore,
   } = usePurchaseOrderStore();
 
   const { data: po, isLoading: isLoadingPO } = useQuery({
     queryKey: ['purchase-order', orderId],
     queryFn: () => getPurchaseOrderServerFn({ data: orderId }),
+    refetchOnWindowFocus: false,
   });
 
-  // Hydrate Zustand form state once per fetched PO version and clear on unmount
+  // Hydrate Zustand form state safely under React StrictMode and protect unsaved edits
   useEffect(() => {
     if (!po) return;
-    const versionKey = `${po.id}:${po.updatedAt}`;
-    if (hydratedVersionRef.current !== versionKey) {
-      hydrateFromPO(po);
-      hydratedVersionRef.current = versionKey;
-    }
-  }, [po, hydrateFromPO]);
+    syncFromPO(po);
+  }, [po, syncFromPO]);
 
   useEffect(() => {
     return () => {
       clearStore();
     };
   }, [clearStore]);
+
+  const hasNewerServerVersion = Boolean(
+    po &&
+      hydratedOrderId === po.id &&
+      hydratedVersion !== null &&
+      hydratedVersion !== `${po.id}:${po.updatedAt}` &&
+      isDirty
+  );
 
   // Queries for lookups
   const { data: branches = [], isLoading: isLoadingBranches } = useQuery({
@@ -111,7 +122,7 @@ function EditPurchaseOrderPage() {
   });
 
   const branchOptions: VirtualComboboxOption[] = useMemo(() => {
-    return branches.map((b) => ({
+    const mapped: VirtualComboboxOption[] = branches.map((b) => ({
       value: b.id,
       label: `[${b.branchCode}] ${b.name}`,
       code: b.branchCode,
@@ -119,10 +130,21 @@ function EditPurchaseOrderPage() {
       badge: 'Active',
       keywords: [b.branchCode, b.name, b.branchTypeName],
     }));
-  }, [branches]);
+    if (po && branchId === po.branchId && !mapped.some((b) => b.value === po.branchId)) {
+      mapped.unshift({
+        value: po.branchId,
+        label: po.branchName || `Branch #${po.branchId}`,
+        code: '',
+        subLabel: 'Saved on Draft PO',
+        badge: 'Current',
+        keywords: [po.branchName],
+      });
+    }
+    return mapped;
+  }, [branches, po, branchId]);
 
   const warehouseOptions: VirtualComboboxOption[] = useMemo(() => {
-    return warehouses.map((w) => ({
+    const mapped: VirtualComboboxOption[] = warehouses.map((w) => ({
       value: w.id,
       label: `[${w.warehouseCode}] ${w.name}`,
       code: w.warehouseCode,
@@ -130,10 +152,26 @@ function EditPurchaseOrderPage() {
       badge: w.isCentral ? 'Central' : w.warehouseStatusName,
       keywords: [w.warehouseCode, w.name, w.warehouseTypeName],
     }));
-  }, [warehouses]);
+    if (
+      po &&
+      warehouseId === po.warehouseId &&
+      branchId === po.branchId &&
+      !mapped.some((w) => w.value === po.warehouseId)
+    ) {
+      mapped.unshift({
+        value: po.warehouseId,
+        label: po.warehouseCode ? `[${po.warehouseCode}] ${po.warehouseName}` : (po.warehouseName || `Warehouse #${po.warehouseId}`),
+        code: po.warehouseCode || undefined,
+        subLabel: po.isVirtualTransitWarehouse ? 'Virtual Transit Warehouse' : 'Saved on Draft PO',
+        badge: po.isVirtualTransitWarehouse ? 'Virtual Transit' : 'Current',
+        keywords: [po.warehouseCode || '', po.warehouseName],
+      });
+    }
+    return mapped;
+  }, [warehouses, po, branchId, warehouseId]);
 
   const supplierOptions: VirtualComboboxOption[] = useMemo(() => {
-    return suppliers.map((s) => ({
+    const mapped: VirtualComboboxOption[] = suppliers.map((s) => ({
       value: s.id,
       label: `[${s.code}] ${s.name}`,
       code: s.code,
@@ -146,7 +184,18 @@ function EditPurchaseOrderPage() {
       badge: s.complianceStatus || 'Active',
       keywords: [s.code, s.name, s.taxNumber || ''],
     }));
-  }, [suppliers]);
+    if (po && supplierId === po.supplierId && !mapped.some((s) => s.value === po.supplierId)) {
+      mapped.unshift({
+        value: po.supplierId,
+        label: po.supplierCode ? `[${po.supplierCode}] ${po.supplierName}` : (po.supplierName || `Supplier #${po.supplierId}`),
+        code: po.supplierCode || undefined,
+        subLabel: 'Saved on Draft PO',
+        badge: 'Current',
+        keywords: [po.supplierCode, po.supplierName],
+      });
+    }
+    return mapped;
+  }, [suppliers, po, supplierId]);
 
   const handleBranchChange = (newBranchId: string) => {
     if (newBranchId === branchId) return;
@@ -179,6 +228,8 @@ function EditPurchaseOrderPage() {
       supplierId,
       orderDate,
       expectedDeliveryDate: expectedDeliveryDate || null,
+      currencyId: currencyId ?? null,
+      exchangeRate: exchangeRate || '1.000000',
       paymentTerms: paymentTerms || null,
       referenceNumber: referenceNumber || null,
       notes: notes || null,
@@ -215,8 +266,9 @@ function EditPurchaseOrderPage() {
       }
       return updated;
     },
-    onSuccess: () => {
+    onSuccess: (updatedPO) => {
       clearStore();
+      queryClient.setQueryData(['purchase-order', orderId], updatedPO);
       queryClient.invalidateQueries({ queryKey: ['purchase-order', orderId] });
       queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
       navigate({ to: '/purchasing/orders/$orderId', params: { orderId } });
@@ -339,6 +391,27 @@ function EditPurchaseOrderPage() {
         <div className="p-4 rounded-md border border-destructive/30 bg-destructive/10 text-destructive text-sm flex items-center gap-2">
           <AlertCircle className="w-4 h-4 flex-shrink-0" />
           <span>{errorMessage}</span>
+        </div>
+      )}
+
+      {hasNewerServerVersion && po && (
+        <div className="p-4 rounded-md border border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 flex-shrink-0 text-amber-600 dark:text-amber-400" />
+            <span>
+              A newer version of this draft PO was loaded from the server. Your unsaved edits are preserved.
+            </span>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => hydrateFromPO(po)}
+            className="shrink-0 flex items-center gap-1.5 border-amber-500/40 hover:bg-amber-500/20"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Reload Latest
+          </Button>
         </div>
       )}
 

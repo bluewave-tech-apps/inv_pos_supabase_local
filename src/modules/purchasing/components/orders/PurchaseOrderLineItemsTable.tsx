@@ -342,7 +342,7 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
     setProductId(target.productId);
     setProductName(target.productName || '');
     setVariantId(target.variantId || '');
-    setVariantName('');
+    setVariantName(target.variantName || '');
     setInventoryItemId(target.inventoryItemId ?? null);
     setInventoryCode(target.inventoryCode ?? null);
     setSku(target.sku || '');
@@ -370,18 +370,13 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
     const resolvedVariantName =
       variantName ||
       (variantId ? variants.find((v) => v.id === variantId)?.variantName || '' : '');
-    const fullDescription = resolvedVariantName
-      ? `${selectedProd ? selectedProd.name : productName} (${resolvedVariantName})`
-      : variantId
-        ? productName || selectedProd?.name || ''
-        : selectedProd
-          ? selectedProd.name
-          : productName;
+    const cleanProductName = selectedProd ? selectedProd.name : productName;
 
     const linePayload: Omit<DraftPOLine, 'lineNumber'> = {
       productId,
-      productName: fullDescription,
+      productName: cleanProductName,
       variantId: variantId || null,
+      variantName: resolvedVariantName || null,
       inventoryItemId: inventoryItemId || null,
       inventoryCode: inventoryCode || null,
       sku,
@@ -711,7 +706,12 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
                     {line.lineNumber || idx + 1}
                   </TableCell>
                   <TableCell>
-                    <div className="font-medium text-foreground">{line.productName || `Product #${line.productId}`}</div>
+                    <div className="font-medium text-foreground">
+                      {line.productName || `Product #${line.productId}`}
+                      {line.variantName && !line.productName?.includes(`(${line.variantName})`)
+                        ? ` (${line.variantName})`
+                        : ''}
+                    </div>
                     <div className="flex items-center gap-2 mt-0.5">
                       {line.sku && <span className="text-xs font-mono text-muted-foreground">{line.sku}</span>}
                       {line.inventoryCode ? (
