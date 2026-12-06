@@ -8,10 +8,12 @@ import React, { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ShieldCheck, LogIn, Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react'
+import { ShieldCheck, LogIn, Eye, EyeOff, AlertCircle, Loader2, Timer } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useRateLimitCooldown } from '@/hooks/useRateLimit'
 import { loginSchema, type LoginInput } from '../schemas/auth.schema'
 import { useAuth } from '../hooks/useAuth'
 
@@ -20,10 +22,12 @@ interface LoginFormProps {
 }
 
 export function LoginForm({ redirectTo = '/' }: LoginFormProps) {
+  const { t } = useTranslation()
   const [showPassword, setShowPassword] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
   const { login } = useAuth()
   const navigate = useNavigate()
+  const loginCooldown = useRateLimitCooldown('auth:login')
 
   const {
     register,
@@ -39,11 +43,12 @@ export function LoginForm({ redirectTo = '/' }: LoginFormProps) {
   })
 
   const onSubmit = async (data: LoginInput) => {
+    if (loginCooldown.isLimited) return
     setServerError(null)
     const result = await login(data)
     if (result.success) {
       navigate({ to: redirectTo as any })
-    } else {
+    } else if (!result.rateLimited) {
       setServerError(result.message || 'Invalid credentials or access denied.')
     }
   }
@@ -67,7 +72,24 @@ export function LoginForm({ redirectTo = '/' }: LoginFormProps) {
       </CardHeader>
 
       <CardContent>
-        {serverError && (
+        {loginCooldown.isLimited && (
+          <div className="mb-4 flex items-start gap-2.5 rounded-[11px] border border-[var(--status-amber-border)] bg-[var(--status-amber-bg)] p-3 text-xs text-[var(--status-amber-text)]">
+            <Timer className="h-4 w-4 shrink-0 mt-0.5" />
+            <div className="flex-1">
+              <p className="font-semibold">
+                {t('rateLimit.authLockedTitle', 'Too many attempts')}
+              </p>
+              <p className="mt-0.5 opacity-90">
+                {t('rateLimit.authLockedCountdown', {
+                  countdown: loginCooldown.formattedCountdown,
+                  defaultValue: `Please wait ${loginCooldown.formattedCountdown} before trying again.`,
+                })}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {serverError && !loginCooldown.isLimited && (
           <div className="mb-4 flex items-start gap-2.5 rounded-[11px] border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] p-3 text-xs text-[var(--status-rose-text)]">
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
             <div className="flex-1">{serverError}</div>
@@ -132,10 +154,18 @@ export function LoginForm({ redirectTo = '/' }: LoginFormProps) {
 
           <Button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || loginCooldown.isLimited}
             className="w-full mt-2"
           >
-            {isSubmitting ? (
+            {loginCooldown.isLimited ? (
+              <>
+                <Timer className="me-2 h-4 w-4" />
+                {t('rateLimit.waitButtonLabel', {
+                  countdown: loginCooldown.formattedCountdown,
+                  defaultValue: `Wait ${loginCooldown.formattedCountdown}`,
+                })}
+              </>
+            ) : isSubmitting ? (
               <>
                 <Loader2 className="me-2 h-4 w-4 animate-spin" />
                 Authenticating...

@@ -21,6 +21,10 @@ import { syncPosOfflineOperationsServerFn } from '@/modules/pos/api/pos-offline.
 import { usePosOfflineQueueStore } from '@/modules/pos/stores/pos-offline-queue.store'
 import { submitCountEntryServerFn } from '@/modules/stock-count/api/count-execution.server'
 import { useStockCountOfflineStore } from '@/modules/stock-count/stores/stock-count-offline.store'
+import {
+  extractRetryAfterSeconds,
+  isRateLimitError,
+} from '@/lib/rate-limit/types'
 import { probeServerHealth, useConnectivityStore } from './connectivity'
 
 export interface SyncRunSummary {
@@ -32,6 +36,7 @@ export interface SyncRunSummary {
   stockCountSynced: number
   stockCountFailed: number
   authRequired: boolean
+  rateLimited?: boolean
 }
 
 interface SyncOrchestratorState {
@@ -39,11 +44,13 @@ interface SyncOrchestratorState {
   lastSyncedAt: string | null
   lastError: string | null
   authRequired: boolean
+  rateLimitedUntil: number | null
   setSyncing: (syncing: boolean) => void
   setResult: (update: {
     lastSyncedAt?: string | null
     lastError?: string | null
     authRequired?: boolean
+    rateLimitedUntil?: number | null
   }) => void
 }
 
@@ -52,11 +59,31 @@ export const useSyncOrchestratorStore = create<SyncOrchestratorState>()((set) =>
   lastSyncedAt: null,
   lastError: null,
   authRequired: false,
+  rateLimitedUntil: null,
   setSyncing: (isSyncing) => set({ isSyncing }),
   setResult: (update) => set((state) => ({ ...state, ...update })),
 }))
 
 let inMemoryLock = false
+let rateLimitRetryTimer: ReturnType<typeof setTimeout> | null = null
+
+function scheduleRateLimitSyncRetry(
+  delayMs: number,
+  queryClient?: QueryClient,
+): void {
+  if (typeof window === 'undefined') return
+  if (rateLimitRetryTimer) {
+    clearTimeout(rateLimitRetryTimer)
+    rateLimitRetryTimer = null
+  }
+  rateLimitRetryTimer = setTimeout(() => {
+    rateLimitRetryTimer = null
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return
+    }
+    void runOfflineSyncCycle({ queryClient, silent: true })
+  }, Math.max(1000, delayMs))
+}
 
 async function withSyncMutex<T>(fn: () => Promise<T>): Promise<T | null> {
   if (typeof navigator !== 'undefined' && 'locks' in navigator && navigator.locks?.request) {
@@ -147,6 +174,14 @@ export async function runOfflineSyncCycle(options?: {
       return emptyResult('no_pending_operations')
     }
 
+    const rateLimitedUntil = useSyncOrchestratorStore.getState().rateLimitedUntil
+    if (rateLimitedUntil && rateLimitedUntil > Date.now()) {
+      return {
+        ...emptyResult('rate_limited'),
+        rateLimited: true,
+      }
+    }
+
     if (!options?.skipHealthProbe) {
       const reachable = await probeServerHealth()
       if (!reachable) {
@@ -184,6 +219,8 @@ export async function runOfflineSyncCycle(options?: {
     let stockCountSynced = 0
     let stockCountFailed = 0
     let authRequired = false
+    let rateLimited = false
+    let rateLimitRetrySeconds = 0
     let lastError: string | null = null
 
     try {
@@ -245,6 +282,13 @@ export async function runOfflineSyncCycle(options?: {
               authRequired = true
               break
             }
+            if (isRateLimitError(err)) {
+              rateLimited = true
+              rateLimitRetrySeconds = extractRetryAfterSeconds(err, 30)
+              lastError =
+                'Sync paused due to rate limit. Queued items are safe and will retry automatically.'
+              break
+            }
             lastError = err instanceof Error ? err.message : 'POS offline sync failed'
             posFailed += ops.length
           }
@@ -252,7 +296,7 @@ export async function runOfflineSyncCycle(options?: {
       }
 
       // 2. Replay Stock Count offline entries
-      if (!authRequired) {
+      if (!authRequired && !rateLimited) {
         const scStore = useStockCountOfflineStore.getState()
         const pendingSc = activeCompanyId
           ? scStore.queuedEntries.filter(
@@ -288,6 +332,13 @@ export async function runOfflineSyncCycle(options?: {
               authRequired = true
               break
             }
+            if (isRateLimitError(err)) {
+              rateLimited = true
+              rateLimitRetrySeconds = extractRetryAfterSeconds(err, 30)
+              lastError =
+                'Sync paused due to rate limit. Queued items are safe and will retry automatically.'
+              break
+            }
             const msg = err instanceof Error ? err.message : 'Stock count sync failed'
             lastError = msg
             scStore.markEntryFailed(entry.queueId, msg)
@@ -308,9 +359,22 @@ export async function runOfflineSyncCycle(options?: {
         lastSyncedAt: now,
         lastError,
         authRequired,
+        rateLimitedUntil: rateLimited
+          ? Date.now() + rateLimitRetrySeconds * 1000
+          : null,
       })
 
-      if (authRequired) {
+      if (rateLimited) {
+        scheduleRateLimitSyncRetry(
+          (rateLimitRetrySeconds + 1) * 1000,
+          options?.queryClient,
+        )
+        if (!options?.silent) {
+          toast.warning(
+            `Offline sync paused for ${rateLimitRetrySeconds}s due to rate limit. Queued items are safe.`,
+          )
+        }
+      } else if (authRequired) {
         useConnectivityStore.getState().setStatus('auth_required')
         if (!options?.silent) {
           toast.warning('Authentication expired. Sign in again to complete offline sync.')
@@ -339,6 +403,7 @@ export async function runOfflineSyncCycle(options?: {
         stockCountSynced,
         stockCountFailed,
         authRequired,
+        ...(rateLimited ? { rateLimited: true } : {}),
       }
     } finally {
       useSyncOrchestratorStore.getState().setSyncing(false)

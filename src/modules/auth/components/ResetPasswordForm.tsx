@@ -8,19 +8,23 @@ import React, { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { Lock, Eye, EyeOff, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react'
+import { Lock, Eye, EyeOff, CheckCircle2, AlertCircle, Loader2, Timer } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useRateLimitCooldown } from '@/hooks/useRateLimit'
 import { resetPasswordSchema, type ResetPasswordInput } from '../schemas/auth.schema'
 import { useAuth } from '../hooks/useAuth'
 
 export function ResetPasswordForm() {
+  const { t } = useTranslation()
   const [showPassword, setShowPassword] = useState(false)
   const [success, setSuccess] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
   const { resetPassword } = useAuth()
   const navigate = useNavigate()
+  const cooldown = useRateLimitCooldown('auth:reset-password')
 
   const {
     register,
@@ -35,6 +39,7 @@ export function ResetPasswordForm() {
   })
 
   const onSubmit = async (data: ResetPasswordInput) => {
+    if (cooldown.isLimited) return
     setServerError(null)
     const result = await resetPassword(data)
     if (result.success) {
@@ -42,7 +47,13 @@ export function ResetPasswordForm() {
       setTimeout(() => {
         navigate({ to: '/auth/login' })
       }, 3000)
-    } else {
+    } else if (
+      !(
+        typeof result === 'object' &&
+        'rateLimited' in result &&
+        (result as { rateLimited?: boolean }).rateLimited
+      )
+    ) {
       setServerError(result.message || 'Failed to update password. Session may have expired.')
     }
   }
@@ -86,7 +97,24 @@ export function ResetPasswordForm() {
           </div>
         ) : (
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            {serverError && (
+            {cooldown.isLimited && (
+              <div className="flex items-start gap-2.5 rounded-[11px] border border-[var(--status-amber-border)] bg-[var(--status-amber-bg)] p-3 text-xs text-[var(--status-amber-text)]">
+                <Timer className="h-4 w-4 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold">
+                    {t('rateLimit.authLockedTitle', 'Too many attempts')}
+                  </p>
+                  <p className="mt-0.5 opacity-90">
+                    {t('rateLimit.authLockedCountdown', {
+                      countdown: cooldown.formattedCountdown,
+                      defaultValue: `Please wait ${cooldown.formattedCountdown} before trying again.`,
+                    })}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {serverError && !cooldown.isLimited && (
               <div className="flex items-start gap-2.5 rounded-[11px] border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] p-3 text-xs text-[var(--status-rose-text)]">
                 <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 <div>{serverError}</div>
@@ -130,10 +158,18 @@ export function ResetPasswordForm() {
 
             <Button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || cooldown.isLimited}
               className="w-full mt-2"
             >
-              {isSubmitting ? (
+              {cooldown.isLimited ? (
+                <>
+                  <Timer className="me-2 h-4 w-4" />
+                  {t('rateLimit.waitButtonLabel', {
+                    countdown: cooldown.formattedCountdown,
+                    defaultValue: `Wait ${cooldown.formattedCountdown}`,
+                  })}
+                </>
+              ) : isSubmitting ? (
                 <>
                   <Loader2 className="me-2 h-4 w-4 animate-spin" />
                   Updating Password...

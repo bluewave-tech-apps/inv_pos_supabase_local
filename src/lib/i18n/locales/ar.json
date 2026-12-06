@@ -2532,5 +2532,17 @@
     "loadingMap": "جاري تحميل الخريطة...",
     "selectedLocation": "الموقع المحدد",
     "noLocationSelected": "لم يتم تحديد موقع بعد"
+  },
+  "rateLimit": {
+    "bannerTitle": "تم الوصول إلى حد الطلبات المؤقت",
+    "bannerDescription": "تم تقييد الطلبات مؤقتاً لحماية استقرار النظام ونقاط البيع.",
+    "retryIn": "إعادة المحاولة خلال {{countdown}}",
+    "dismiss": "إخفاء تنبيه حد الطلبات",
+    "toastTitle": "تم تجاوز حد الطلبات",
+    "toastDescription": "يتم إرسال الطلبات بسرعة كبيرة. يرجى الانتظار {{seconds}} ثانية قبل المحاولة مرة أخرى.",
+    "authLockedTitle": "محاولات متكررة كثيرة",
+    "authLockedCountdown": "يرجى الانتظار {{countdown}} قبل المحاولة مرة أخرى.",
+    "waitButtonLabel": "انتظر {{countdown}}",
+    "syncPausedToast": "تم إيقاف المزامنة مؤقتاً لمدة {{seconds}} ثانية بسبب حد الطلبات. العمليات المحفوظة آمنة."
   }
 }

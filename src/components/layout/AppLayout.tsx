@@ -7,6 +7,7 @@ import { AppSidebar } from "./AppSidebar";
 import { AppNavbar } from "./AppNavbar";
 import { CommandSearchDialog } from "./CommandSearchDialog";
 import { PwaStatusBar } from "@/components/pwa/PwaStatusBar";
+import { RateLimitBanner } from "@/components/common/RateLimitBanner";
 import { FirstLoginPasswordDialog } from "@/modules/employees/components/FirstLoginPasswordDialog";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { useUIStore } from "@/stores/ui.store";
@@ -98,6 +99,9 @@ export function AppLayout() {
             </div>
           </div>
         </div>
+
+        {/* Global Rate-Limit Countdown Banner */}
+        <RateLimitBanner />
 
         {/* Main Routed Page Content with Framer Motion transitions */}
         <main className="flex-1 overflow-x-hidden print:overflow-visible">

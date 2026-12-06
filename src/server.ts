@@ -4,9 +4,32 @@ import {
 } from '@tanstack/react-start/server'
 import { createServerEntry } from '@tanstack/react-start/server-entry'
 import { applyPwaCacheHeaders, applySecurityHeaders } from '@/lib/security/headers'
+import {
+  applyRateLimitHeaders,
+  enforceRequestRateLimit,
+} from '@/lib/rate-limit/middleware.server'
+import type { RateLimitDecision } from '@/lib/rate-limit/types'
 import { assertSameOriginRequest } from '@/modules/auth/services/request-guard.server'
 
 const handler = createStartHandler(defaultStreamHandler)
+
+function attachRateLimitHeadersSafely(
+  response: Response,
+  decision: RateLimitDecision,
+): Response {
+  try {
+    applyRateLimitHeaders(response.headers, decision)
+    return response
+  } catch {
+    const mutableHeaders = new Headers(response.headers)
+    applyRateLimitHeaders(mutableHeaders, decision)
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: mutableHeaders,
+    })
+  }
+}
 
 export default createServerEntry({
   async fetch(request, opts) {
@@ -15,6 +38,8 @@ export default createServerEntry({
     const isHttps = parsedUrl.protocol === 'https:'
     const isApiOrServerFn =
       pathname.startsWith('/api/') || pathname.startsWith('/_serverFn')
+
+    let rateLimitDecision: RateLimitDecision | null = null
 
     if (isApiOrServerFn) {
       const csrfCheck = assertSameOriginRequest(request)
@@ -32,9 +57,18 @@ export default createServerEntry({
           { status: 403, headers },
         )
       }
+
+      const rateLimitResult = await enforceRequestRateLimit(request, { isHttps })
+      if (!rateLimitResult.allowed && rateLimitResult.response) {
+        return rateLimitResult.response
+      }
+      rateLimitDecision = rateLimitResult.decision
     }
 
-    const response = await handler(request, opts)
+    let response = await handler(request, opts)
+    if (rateLimitDecision) {
+      response = attachRateLimitHeadersSafely(response, rateLimitDecision)
+    }
     applySecurityHeaders(response.headers, { isHttps })
     applyPwaCacheHeaders(pathname, response.headers)
     if (isApiOrServerFn && !response.headers.has('Cache-Control')) {

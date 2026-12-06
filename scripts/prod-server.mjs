@@ -279,9 +279,15 @@ async function handleRequest(req, res) {
     return
   }
 
+  const webHeaders = toWebHeaders(req.headers)
+  webHeaders.delete('x-internal-remote-ip')
+  if (req.socket?.remoteAddress) {
+    webHeaders.set('x-internal-remote-ip', req.socket.remoteAddress)
+  }
+
   const init = {
     method,
-    headers: toWebHeaders(req.headers),
+    headers: webHeaders,
   }
 
   if (hasBody) {

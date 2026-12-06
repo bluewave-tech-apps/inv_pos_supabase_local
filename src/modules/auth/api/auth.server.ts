@@ -17,6 +17,7 @@ import {
 import { prisma } from '@/lib/db/prisma'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { getSupabaseAdmin } from '@/lib/supabase/admin'
+import { enforceAuthRateLimit } from '@/lib/rate-limit/middleware.server'
 import { logSecurityEvent } from '@/modules/rbac/services/audit.server'
 import {
   EMPLOYEE_PROFILE_INCLUDE,
@@ -41,6 +42,23 @@ export const loginServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => loginSchema.parse(data))
   .handler(async ({ data }): Promise<AuthSessionResponse> => {
     const { ipAddress, userAgent } = extractRequestAuditContext()
+
+    const rateDecision = await enforceAuthRateLimit({
+      action: 'login',
+      ipAddress,
+      identifier: data.email,
+      userAgent,
+    })
+    if (!rateDecision.allowed) {
+      return {
+        success: false,
+        rateLimited: true,
+        retryAfterSeconds: rateDecision.retryAfterSeconds,
+        message: `Too many sign-in attempts. Please wait ${rateDecision.retryAfterSeconds} seconds before trying again.`,
+        session: null,
+        employeeProfile: null,
+      }
+    }
 
     try {
       const supabase = createServerSupabaseClient()
@@ -265,6 +283,22 @@ export const forgotPasswordServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => forgotPasswordSchema.parse(data))
   .handler(async ({ data }) => {
     const { ipAddress, userAgent, origin } = extractRequestAuditContext()
+
+    const rateDecision = await enforceAuthRateLimit({
+      action: 'forgot_password',
+      ipAddress,
+      identifier: data.email,
+      userAgent,
+    })
+    if (!rateDecision.allowed) {
+      return {
+        success: false,
+        rateLimited: true,
+        retryAfterSeconds: rateDecision.retryAfterSeconds,
+        message: `Too many password recovery requests. Please wait ${rateDecision.retryAfterSeconds} seconds before trying again.`,
+      }
+    }
+
     const supabase = createServerSupabaseClient()
     const redirectBase = process.env.APP_URL || origin || 'http://localhost:3055'
 
@@ -310,6 +344,20 @@ export const resetPasswordServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => resetPasswordSchema.parse(data))
   .handler(async ({ data }) => {
     const { ipAddress, userAgent } = extractRequestAuditContext()
+
+    const rateDecision = await enforceAuthRateLimit({
+      action: 'reset_password',
+      ipAddress,
+      userAgent,
+    })
+    if (!rateDecision.allowed) {
+      return {
+        success: false,
+        rateLimited: true,
+        retryAfterSeconds: rateDecision.retryAfterSeconds,
+        message: `Too many password reset attempts. Please wait ${rateDecision.retryAfterSeconds} seconds before trying again.`,
+      }
+    }
 
     try {
       const user = await resolveAuthenticatedUser()
@@ -468,6 +516,21 @@ export const completeFirstLoginPasswordChangeServerFn = createServerFn({
 
     if (!user) {
       return { success: false, message: 'Unauthorized session' }
+    }
+
+    const rateDecision = await enforceAuthRateLimit({
+      action: 'first_login_password',
+      ipAddress,
+      identifier: user.id,
+      userAgent,
+    })
+    if (!rateDecision.allowed) {
+      return {
+        success: false,
+        rateLimited: true,
+        retryAfterSeconds: rateDecision.retryAfterSeconds,
+        message: `Too many password update attempts. Please wait ${rateDecision.retryAfterSeconds} seconds before trying again.`,
+      }
     }
 
     try {

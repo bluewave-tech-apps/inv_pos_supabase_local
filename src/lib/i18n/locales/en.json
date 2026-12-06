@@ -2532,5 +2532,17 @@
     "loadingMap": "Loading map...",
     "selectedLocation": "Selected location",
     "noLocationSelected": "No location selected yet"
+  },
+  "rateLimit": {
+    "bannerTitle": "Request rate limit reached",
+    "bannerDescription": "Traffic is temporarily throttled to protect terminal stability.",
+    "retryIn": "Retry in {{countdown}}",
+    "dismiss": "Dismiss rate limit notice",
+    "toastTitle": "Request limit reached",
+    "toastDescription": "You are sending requests too quickly. Please wait {{seconds}}s before trying again.",
+    "authLockedTitle": "Too many attempts",
+    "authLockedCountdown": "Please wait {{countdown}} before trying again.",
+    "waitButtonLabel": "Wait {{countdown}}",
+    "syncPausedToast": "Offline sync paused for {{seconds}}s due to rate limit. Queued items are safe."
   }
 }

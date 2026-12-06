@@ -8,18 +8,23 @@ import React, { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link } from '@tanstack/react-router'
-import { KeyRound, ArrowLeft, CheckCircle2, Loader2, AlertCircle } from 'lucide-react'
+import { KeyRound, ArrowLeft, CheckCircle2, Loader2, AlertCircle, Timer } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useRateLimitCooldown } from '@/hooks/useRateLimit'
+import { useRateLimitStore } from '@/stores/rate-limit.store'
 import { forgotPasswordSchema, type ForgotPasswordInput } from '../schemas/auth.schema'
 import { useAuth } from '../hooks/useAuth'
 
 export function ForgotPasswordForm() {
+  const { t } = useTranslation()
   const [submitted, setSubmitted] = useState(false)
   const [serverMessage, setServerMessage] = useState<string | null>(null)
   const [serverError, setServerError] = useState<string | null>(null)
   const { forgotPassword } = useAuth()
+  const cooldown = useRateLimitCooldown('auth:forgot-password')
 
   const {
     register,
@@ -31,8 +36,23 @@ export function ForgotPasswordForm() {
   })
 
   const onSubmit = async (data: ForgotPasswordInput) => {
+    if (cooldown.isLimited) return
     setServerError(null)
     const result = await forgotPassword(data)
+    if (
+      result &&
+      typeof result === 'object' &&
+      'rateLimited' in result &&
+      (result as { rateLimited?: boolean }).rateLimited
+    ) {
+      setServerError(
+        result.message ||
+          'Too many password recovery requests. Please wait before trying again.',
+      )
+      return
+    }
+    // Brief 3s client-side guard to prevent accidental double-dispatch
+    useRateLimitStore.getState().setScopedCooldown('auth:forgot-password', 3)
     setServerMessage(result.message || 'If an account exists, a recovery link has been dispatched.')
     setSubmitted(true)
   }
@@ -75,7 +95,24 @@ export function ForgotPasswordForm() {
           </div>
         ) : (
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            {serverError && (
+            {cooldown.isLimited && (
+              <div className="flex items-start gap-2.5 rounded-[11px] border border-[var(--status-amber-border)] bg-[var(--status-amber-bg)] p-3 text-xs text-[var(--status-amber-text)]">
+                <Timer className="h-4 w-4 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold">
+                    {t('rateLimit.authLockedTitle', 'Too many attempts')}
+                  </p>
+                  <p className="mt-0.5 opacity-90">
+                    {t('rateLimit.authLockedCountdown', {
+                      countdown: cooldown.formattedCountdown,
+                      defaultValue: `Please wait ${cooldown.formattedCountdown} before trying again.`,
+                    })}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {serverError && !cooldown.isLimited && (
               <div className="flex items-start gap-2 rounded-[11px] border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] p-3 text-xs text-[var(--status-rose-text)]">
                 <AlertCircle className="h-4 w-4 shrink-0" />
                 <div>{serverError}</div>
@@ -96,10 +133,18 @@ export function ForgotPasswordForm() {
 
             <Button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || cooldown.isLimited}
               className="w-full mt-2"
             >
-              {isSubmitting ? (
+              {cooldown.isLimited ? (
+                <>
+                  <Timer className="me-2 h-4 w-4" />
+                  {t('rateLimit.waitButtonLabel', {
+                    countdown: cooldown.formattedCountdown,
+                    defaultValue: `Wait ${cooldown.formattedCountdown}`,
+                  })}
+                </>
+              ) : isSubmitting ? (
                 <>
                   <Loader2 className="me-2 h-4 w-4 animate-spin" />
                   Dispatching Recovery Email...
