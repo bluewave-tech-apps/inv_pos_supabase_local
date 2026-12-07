@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { ShieldCheck, AlertTriangle, CheckCircle2, Loader2, AlertCircle } from 'lucide-react';
 import {
   Dialog,
@@ -27,6 +28,7 @@ import {
 } from '@/components/ui/table';
 import { approveReconciliationAdjustmentServerFn } from '../../api/stock-reconciliations.server';
 import type { ReconciliationDTO } from '../../types/stock-balance.types';
+import { invalidateStockQueries } from '../../utils/invalidate-stock-queries';
 
 interface DiscrepancyResolutionModalProps {
   isOpen: boolean;
@@ -41,6 +43,7 @@ export function DiscrepancyResolutionModal({
   onSuccess,
   reconciliation,
 }: DiscrepancyResolutionModalProps) {
+  const queryClient = useQueryClient();
   const [approvalNotes, setApprovalNotes] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -71,6 +74,7 @@ export function DiscrepancyResolutionModal({
         },
       });
 
+      await invalidateStockQueries(queryClient);
       setSuccessMessage(
         `Discrepancy adjustment document approved and posted successfully! Stock balances synchronized.`
       );

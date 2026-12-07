@@ -100,7 +100,9 @@
     "resetFilters": "إعادة تعيين الفلاتر",
     "generalArea": "تخزين عام",
     "expPrefix": "انتهاء:",
-    "binPrefix": "خانة:"
+    "binPrefix": "خانة:",
+    "notSellable": "غير متاح للبيع",
+    "trackInTransit": "تتبع واستلام الشحنة"
   },
   "pagination": {
     "showingRange": "عرض {{from}}–{{to}} من {{total}} سجل",

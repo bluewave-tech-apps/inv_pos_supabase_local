@@ -82,6 +82,7 @@ interface OpenSessionPayload {
   posTerminalId: string;
   openingFloat: string;
   notes?: string;
+  confirmFloatOverride?: boolean;
 }
 
 interface CloseSessionPayload {
@@ -134,6 +135,7 @@ function POSSessionsReconciliationPage() {
   const [movementSessionId, setMovementSessionId] = useState<string | null>(null);
   const [reconcilingSession, setReconcilingSession] = useState<PosSessionListItem | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [openDialogError, setOpenDialogError] = useState<string | null>(null);
   const [reconcileError, setReconcileError] = useState<string | null>(null);
 
   const { data: terminals = [] } = useQuery({
@@ -150,12 +152,16 @@ function POSSessionsReconciliationPage() {
     mutationFn: (payload: OpenSessionPayload) => openPOSSessionServerFn({ data: payload }),
     onSuccess: () => {
       setErrorMessage(null);
+      setOpenDialogError(null);
       setIsOpenModal(false);
       void queryClient.invalidateQueries({ queryKey: ['pos-terminals'] });
+      void queryClient.invalidateQueries({ queryKey: ['pos-previous-closed-session'] });
       refetch();
     },
     onError: (err: unknown) => {
-      setErrorMessage(extractErrorMessage(err, t('opsRoutes.sessions.openError')));
+      const msg = extractErrorMessage(err, t('opsRoutes.sessions.openError'));
+      setOpenDialogError(msg);
+      setErrorMessage(msg);
     },
   });
 
@@ -165,6 +171,7 @@ function POSSessionsReconciliationPage() {
       setErrorMessage(null);
       setClosingSession(null);
       void queryClient.invalidateQueries({ queryKey: ['pos-terminals'] });
+      void queryClient.invalidateQueries({ queryKey: ['pos-previous-closed-session'] });
       refetch();
     },
     onError: (err: unknown) => {
@@ -197,6 +204,7 @@ function POSSessionsReconciliationPage() {
       setReconcileError(null);
       setErrorMessage(null);
       setReconcilingSession(null);
+      void queryClient.invalidateQueries({ queryKey: ['pos-previous-closed-session'] });
       refetch();
     },
     onError: (err: unknown) => {
@@ -225,7 +233,13 @@ function POSSessionsReconciliationPage() {
             <RefreshCw className="w-4 h-4 me-1.5" />
             {t('opsRoutes.sessions.refresh')}
           </Button>
-          <Button size="sm" onClick={() => setIsOpenModal(true)}>
+          <Button
+            size="sm"
+            onClick={() => {
+              setOpenDialogError(null);
+              setIsOpenModal(true);
+            }}
+          >
             <Plus className="w-4 h-4 me-1.5" />
             {t('opsRoutes.sessions.openNewShift')}
           </Button>
@@ -379,7 +393,11 @@ function POSSessionsReconciliationPage() {
         isOpen={isOpenModal}
         terminals={terminals}
         isSubmitting={openMutation.isPending}
-        onClose={() => setIsOpenModal(false)}
+        errorMessage={openDialogError}
+        onClose={() => {
+          setOpenDialogError(null);
+          setIsOpenModal(false);
+        }}
         onConfirmOpen={async (payload) => {
           await openMutation.mutateAsync(payload);
         }}

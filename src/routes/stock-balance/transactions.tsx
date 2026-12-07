@@ -18,6 +18,8 @@ import {
   SlidersHorizontal,
   RefreshCw,
   Clock,
+  Truck,
+  X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -56,6 +58,12 @@ function InventoryTransactionsPage() {
   const [selectedDispatchForReceipt, setSelectedDispatchForReceipt] = useState<any>(null)
   const [reversalTarget, setReversalTarget] = useState<any>(null)
   const [recallTarget, setRecallTarget] = useState<any>(null)
+  const [lastDispatchedBanner, setLastDispatchedBanner] = useState<{
+    transactionId: string
+    transactionNumber: string
+    destinationWarehouseId: string
+    destinationWarehouseName?: string
+  } | null>(null)
 
   const [statusFilter, setStatusFilter] = useState<string>('')
   const [typeFilter, setTypeFilter] = useState<string>('')
@@ -137,6 +145,60 @@ function InventoryTransactionsPage() {
       actions={actions}
     >
       <div className="space-y-6">
+        {lastDispatchedBanner && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-4 py-3 text-xs">
+            <div className="flex items-start gap-2.5">
+              <Truck className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold text-foreground">
+                  Dispatch <span className="font-mono">{lastDispatchedBanner.transactionNumber}</span> is now In Transit
+                </p>
+                <p className="text-muted-foreground mt-0.5">
+                  Stock has been deducted from the origin warehouse and staged as In-Transit for{' '}
+                  {lastDispatchedBanner.destinationWarehouseName || 'the destination warehouse'}. Confirm receipt to move it into Sellable Available.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                type="button"
+                size="sm"
+                className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                onClick={() => {
+                  setSelectedDispatchForReceipt({
+                    id: lastDispatchedBanner.transactionId,
+                    transactionNumber: lastDispatchedBanner.transactionNumber,
+                    destinationWarehouseId: lastDispatchedBanner.destinationWarehouseId,
+                    destinationWarehouseName: lastDispatchedBanner.destinationWarehouseName,
+                  })
+                  setIsTransferReceiptOpen(true)
+                }}
+              >
+                <PackageCheck className="w-3.5 h-3.5 mr-1" />
+                Receive Now
+              </Button>
+              <Button asChild type="button" variant="outline" size="sm" className="h-7 text-xs">
+                <Link
+                  to="/stock-balance/in-transit"
+                  search={{ search: lastDispatchedBanner.transactionNumber }}
+                >
+                  Open In-Transit Workbench
+                </Link>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 text-muted-foreground"
+                onClick={() => setLastDispatchedBanner(null)}
+                aria-label="Dismiss dispatch banner"
+              >
+                <X className="w-3.5 h-3.5" />
+              </Button>
+            </div>
+          </div>
+        )}
+
         {/* Filter Toolbar */}
         <div className="flex flex-wrap items-center gap-3 p-3 bg-muted/40 rounded-lg border">
           <SlidersHorizontal className="w-4 h-4 text-muted-foreground" />
@@ -444,6 +506,7 @@ function InventoryTransactionsPage() {
         <TransferDispatchModal
           isOpen={isTransferDispatchOpen}
           onClose={() => setIsTransferDispatchOpen(false)}
+          onDispatched={(info) => setLastDispatchedBanner(info)}
           onSuccess={() => refetch()}
           warehouses={warehouses}
         />

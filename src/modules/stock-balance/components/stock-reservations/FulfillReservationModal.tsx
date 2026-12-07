@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Dialog,
   DialogContent,
@@ -18,6 +19,7 @@ import { Label } from '@/components/ui/label';
 import { AlertCircle, CheckCircle2, Loader2, Send } from 'lucide-react';
 import { fulfillStockReservationServerFn } from '../../api/stock-reservations.server';
 import type { ReservationRowData } from './StockReservationTable';
+import { invalidateStockQueries } from '../../utils/invalidate-stock-queries';
 
 interface FulfillReservationModalProps {
   reservation: ReservationRowData | null;
@@ -32,6 +34,7 @@ export function FulfillReservationModal({
   onClose,
   onSuccess,
 }: FulfillReservationModalProps) {
+  const queryClient = useQueryClient();
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [fulfillmentNotes, setFulfillmentNotes] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -94,6 +97,7 @@ export function FulfillReservationModal({
       });
 
       if (res.id) {
+        await invalidateStockQueries(queryClient);
         setSuccessMessage(`Fulfillment posted! New Status: ${res.status}`);
         setTimeout(() => {
           onSuccess?.();

@@ -466,6 +466,12 @@ export function AppSidebar({
           requiredPermission: "inventory.stock.view",
         },
         {
+          to: "/stock-balance/in-transit",
+          labelKey: "nav.stockInTransit",
+          icon: Truck,
+          requiredPermission: "inventory.stock.view",
+        },
+        {
           to: "/stock-balance/reservations",
           labelKey: "nav.stockReservations",
           icon: Bookmark,

@@ -59,6 +59,8 @@ export const TransferDispatchHistory: React.FC<TransferDispatchHistoryProps> = (
       });
       setClosureReason('');
       queryClient.invalidateQueries({ queryKey: ['transfers'] });
+      queryClient.invalidateQueries({ queryKey: ['stock-balances'] });
+      queryClient.invalidateQueries({ queryKey: ['in-transit-shipments'] });
     },
     onError: (err: Error) => {
       setFeedback({ type: 'error', message: err.message });

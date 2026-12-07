@@ -16,6 +16,7 @@ import {
   Store,
   ShieldCheck,
   Package,
+  Truck,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
@@ -41,6 +42,12 @@ const TABS: StockBalanceTab[] = [
     labelKey: 'stockBalance.tabs.transactions',
     fallbackLabel: 'Transactions & Moves',
     icon: ArrowRightLeft,
+  },
+  {
+    to: '/stock-balance/in-transit',
+    labelKey: 'stockBalance.tabs.inTransit',
+    fallbackLabel: 'In-Transit Stock',
+    icon: Truck,
   },
   {
     to: '/stock-balance/reservations',

@@ -73,6 +73,7 @@ import {
   WarehouseCombobox,
   WarehouseLocationCombobox,
 } from '../common';
+import { invalidateStockQueries } from '../../utils/invalidate-stock-queries';
 
 interface ReceiptLineFormState {
   key: string;
@@ -420,12 +421,7 @@ export function TransferReceiptModal({
       setSuccessMessage(msg);
       toast.success(msg);
 
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['inventory-transactions'] }),
-        queryClient.invalidateQueries({ queryKey: ['stock-availability'] }),
-        queryClient.invalidateQueries({ queryKey: ['pending-transfer-dispatches'] }),
-        queryClient.invalidateQueries({ queryKey: ['transfer-dispatch-detail'] }),
-      ]);
+      await invalidateStockQueries(queryClient);
 
       onSuccess?.();
       onClose();

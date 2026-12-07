@@ -86,6 +86,8 @@ export const TransferInvestigationWorkspace: React.FC<TransferInvestigationWorks
         message: 'Investigation findings & proposed resolution submitted for controller approval.',
       });
       queryClient.invalidateQueries({ queryKey: ['transfers'] });
+      queryClient.invalidateQueries({ queryKey: ['stock-balances'] });
+      queryClient.invalidateQueries({ queryKey: ['in-transit-shipments'] });
     },
     onError: (err: Error) => {
       setFeedback({ type: 'error', message: err.message });
@@ -114,6 +116,8 @@ export const TransferInvestigationWorkspace: React.FC<TransferInvestigationWorks
         }`,
       });
       queryClient.invalidateQueries({ queryKey: ['transfers'] });
+      queryClient.invalidateQueries({ queryKey: ['stock-balances'] });
+      queryClient.invalidateQueries({ queryKey: ['in-transit-shipments'] });
     },
     onError: (err: Error) => {
       setFeedback({ type: 'error', message: err.message });

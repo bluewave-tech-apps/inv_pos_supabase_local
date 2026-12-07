@@ -23,6 +23,7 @@
     "batches": "Batches",
     "serials": "Serials",
     "stockTransactions": "Transactions & Moves",
+    "stockInTransit": "In-Transit Stock",
     "stockReservations": "Stock Reservations",
     "stockLedger": "Perpetual Ledger",
     "stockReconciliation": "Reconciliation & Audits",
@@ -1261,10 +1262,64 @@
     "tabs": {
       "overview": "Stock Overview",
       "transactions": "Transactions & Moves",
+      "inTransit": "In-Transit Stock",
       "reservations": "Reservations",
       "ledger": "Perpetual Ledger",
       "reconciliation": "Cycle Count & Reconciliation",
       "storeAvailability": "Store Sellable Matrix"
+    },
+    "inTransit": {
+      "title": "In-Transit Stock & Shipments",
+      "subtitle": "Track active inter-warehouse dispatches, monitor transit SLA aging, and confirm receipt or recall stock to source.",
+      "overdueSla": "SLA > {{hours}}h",
+      "kpi": {
+        "activeShipments": "Active Shipments",
+        "unitsInTransit": "Units In Transit",
+        "overdueSla": "Overdue (> {{hours}}h)",
+        "partialReceipts": "Partial Receipts",
+        "settled30d": "Settled (30d)"
+      },
+      "filters": {
+        "searchPlaceholder": "Search TD-#, TRF-#, item, SKU, warehouse...",
+        "originWarehouse": "Origin Warehouse...",
+        "destinationWarehouse": "Destination Warehouse..."
+      },
+      "views": {
+        "ACTIVE": "Active In-Transit",
+        "PENDING": "Pending Receipt",
+        "PARTIAL": "Partially Received",
+        "OVERDUE": "Overdue (SLA)",
+        "SETTLED": "Settled / History",
+        "ALL": "All Shipments"
+      },
+      "sources": {
+        "ALL": "All",
+        "STANDALONE": "Quick (TD)",
+        "FORMAL": "Formal (TRF)"
+      },
+      "statuses": {
+        "PENDING": "Pending Receipt",
+        "PARTIALLY_RECEIVED": "Partial Receipt",
+        "FULLY_RECEIVED": "Fully Received",
+        "RETURNED_TO_SOURCE": "Recalled to Source",
+        "UNDER_INVESTIGATION": "Investigation"
+      },
+      "table": {
+        "document": "Shipment #",
+        "route": "Origin → Destination",
+        "dispatchedAge": "Dispatched / Age",
+        "progress": "Transit Progress",
+        "actions": "Actions",
+        "loading": "Loading in-transit shipments...",
+        "emptyTitle": "No shipments match your current in-transit filters.",
+        "emptyHint": "All dispatched stock may already be received, or try switching the view to Settled / History."
+      },
+      "actions": {
+        "receive": "Receive",
+        "history": "Receipt History",
+        "recallTooltip": "Recall Remaining Transit Stock to Source Warehouse",
+        "recallDeniedTooltip": "Requires inventory.adjustments.approve permission to recall dispatch"
+      }
     }
   },
   "lookups": {

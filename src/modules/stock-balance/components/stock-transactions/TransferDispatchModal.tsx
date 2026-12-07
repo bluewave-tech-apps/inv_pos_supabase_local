@@ -9,6 +9,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -42,6 +43,7 @@ import {
   buildAvailabilityKey,
   useLineStockAvailability,
 } from "../../hooks/useLineStockAvailability";
+import { invalidateStockQueries } from "../../utils/invalidate-stock-queries";
 import { cn } from "@/lib/utils";
 
 interface DispatchLineState {
@@ -63,6 +65,12 @@ interface TransferDispatchModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess?: () => void;
+  onDispatched?: (info: {
+    transactionId: string;
+    transactionNumber: string;
+    destinationWarehouseId: string;
+    destinationWarehouseName?: string;
+  }) => void;
   warehouses?: Array<{ id: string; name: string; warehouseCode: string }>;
 }
 
@@ -81,9 +89,11 @@ export function TransferDispatchModal({
   isOpen,
   onClose,
   onSuccess,
+  onDispatched,
   warehouses = [],
 }: TransferDispatchModalProps) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [originWarehouseId, setOriginWarehouseId] = useState<string>("");
   const [destinationWarehouseId, setDestinationWarehouseId] =
     useState<string>("");
@@ -388,10 +398,27 @@ export function TransferDispatchModal({
         },
       });
 
-      const msg = `Transfer Dispatch ${result.transactionNumber} posted successfully!`;
+      const destWh = warehouses.find((w) => w.id === destinationWarehouseId);
+      const msg = `Dispatch ${result.transactionNumber} posted — stock is now In Transit awaiting receipt at ${destWh?.name ?? "destination warehouse"}.`;
       setSuccessMessage(msg);
-      toast.success(msg);
-      await queryClient.invalidateQueries({ queryKey: ["stock-availability"] });
+      toast.success(msg, {
+        action: {
+          label: "View In-Transit",
+          onClick: () => {
+            void navigate({
+              to: "/stock-balance/in-transit",
+              search: { search: result.transactionNumber },
+            });
+          },
+        },
+      });
+      await invalidateStockQueries(queryClient);
+      onDispatched?.({
+        transactionId: result.transactionId,
+        transactionNumber: result.transactionNumber,
+        destinationWarehouseId,
+        destinationWarehouseName: destWh?.name,
+      });
       onSuccess?.();
       onClose();
     } catch (err: any) {

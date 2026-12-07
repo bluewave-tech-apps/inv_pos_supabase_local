@@ -36,6 +36,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { createStockReservationServerFn } from '../../api/stock-reservations.server'
+import { invalidateStockQueries } from '../../utils/invalidate-stock-queries'
 import { VirtualItemCombobox } from '../common/VirtualItemCombobox'
 import { WarehouseCombobox } from '../common/WarehouseCombobox'
 import {
@@ -403,7 +404,7 @@ export function CreateReservationModal({
         const msg = `Reservation #${res.reservationNumber} created successfully!`
         setSuccessMessage(msg)
         toast.success(msg)
-        await queryClient.invalidateQueries({ queryKey: ['stock-availability'] })
+        await invalidateStockQueries(queryClient)
         onSuccess?.()
         onClose()
       }

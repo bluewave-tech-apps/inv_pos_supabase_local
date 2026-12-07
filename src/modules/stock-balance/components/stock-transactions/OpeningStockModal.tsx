@@ -9,6 +9,7 @@
  */
 
 import React, { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2, PackagePlus, AlertCircle, CheckCircle2, Loader2, AlertTriangle } from 'lucide-react'
 import {
   Dialog,
@@ -25,6 +26,7 @@ import { postOpeningStockServerFn } from '../../api/stock-transactions.server'
 import { VirtualItemCombobox } from '../common/VirtualItemCombobox'
 import { WarehouseLocationCombobox } from '../common/WarehouseLocationCombobox'
 import type { StockStatus } from '../../types/stock-balance.types'
+import { invalidateStockQueries } from '../../utils/invalidate-stock-queries'
 import { cn } from '@/lib/utils'
 
 interface OpeningStockLineState {
@@ -56,6 +58,7 @@ export function OpeningStockModal({
   onSuccess,
   warehouses = [],
 }: OpeningStockModalProps) {
+  const queryClient = useQueryClient()
   const [warehouseId, setWarehouseId] = useState<string>('')
   const [generalNotes, setGeneralNotes] = useState<string>('')
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
@@ -239,6 +242,7 @@ export function OpeningStockModal({
       })
 
       if (res.success) {
+        await invalidateStockQueries(queryClient)
         setSuccessMessage(`Posted successfully! Transaction #${res.transactionNumber}`)
         setTimeout(() => {
           onSuccess?.()
