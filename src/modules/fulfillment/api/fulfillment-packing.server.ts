@@ -6,6 +6,7 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import {
   CreatePackageSchema,
   UpdatePackageDimensionsSchema,
@@ -21,12 +22,13 @@ export const createPackageFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { fulfillmentPackingService } = await import(
       '../services/fulfillment-packing.service'
     );
     return await fulfillmentPackingService.createPackage(
-      payload.data,
-      payload.actorEmployeeId
+      { ...payload.data, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
     );
   });
 
@@ -37,10 +39,14 @@ export const updatePackageDimensionsFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { fulfillmentPackingService } = await import(
       '../services/fulfillment-packing.service'
     );
-    return await fulfillmentPackingService.updateDimensions(payload.data);
+    return await fulfillmentPackingService.updateDimensions({
+      ...payload.data,
+      companyId: ctx.companyId.toString(),
+    });
   });
 
 export const completePackingFn = createServerFn({ method: 'POST' })
@@ -51,12 +57,13 @@ export const completePackingFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { fulfillmentPackingService } = await import(
       '../services/fulfillment-packing.service'
     );
     return await fulfillmentPackingService.completePacking(
-      payload.data,
-      payload.actorEmployeeId
+      { ...payload.data, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
     );
   });
 
@@ -64,14 +71,15 @@ export const listPackagesForFulfillmentFn = createServerFn({ method: 'GET' })
   .validator(
     z.object({
       fulfillmentId: z.string(),
-      companyId: z.string(),
+      companyId: z.string().optional(),
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const packages = await prisma.package.findMany({
       where: {
         fulfillmentId: BigInt(payload.fulfillmentId),
-        companyId: BigInt(payload.companyId),
+        companyId: ctx.companyId,
       },
       include: {
         items: {

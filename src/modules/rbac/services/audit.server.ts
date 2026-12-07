@@ -50,6 +50,7 @@ export type SecurityEventType =
   | 'WAREHOUSE_UPDATED'
   | 'WAREHOUSE_STATUS_UPDATED'
   | 'WAREHOUSE_SOFT_DELETED'
+  | 'RATE_LIMIT_EXCEEDED'
 
 export interface RecordSecurityEventInput {
   actorAuthId?: string | null
@@ -68,6 +69,7 @@ export interface RecordSecurityEventInput {
     | 'NOTIFICATION'
     | 'DASHBOARD_EXPORT'
     | 'DASHBOARD'
+    | 'RATE_LIMIT'
   targetEntityId: string
   targetEmployeeId?: bigint | string | null
   oldValues?: Record<string, any> | null

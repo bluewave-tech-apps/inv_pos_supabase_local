@@ -7,6 +7,7 @@ import type {
   ProductType,
 } from '../types/products.types'
 import { SkuGovernanceService } from './sku-governance.service'
+import { sanitizeSpreadsheetCell } from '@/modules/dashboard/export/csv-formatter'
 
 export class ImportExportService {
   /**
@@ -343,20 +344,22 @@ export class ImportExportService {
     const csvLines = [headers.join(',')]
 
     for (const p of products) {
+      const csvCell = (val: unknown) =>
+        `"${sanitizeSpreadsheetCell(val).replace(/"/g, '""')}"`
       const row = [
-        `"${p.productCode}"`,
-        `"${p.name.replace(/"/g, '""')}"`,
-        `"${(p.nameAr || '').replace(/"/g, '""')}"`,
-        `"${p.category.code}"`,
-        `"${p.category.name.replace(/"/g, '""')}"`,
-        `"${p.brand?.code || ''}"`,
-        `"${(p.brand?.name || '').replace(/"/g, '""')}"`,
-        `"${p.productType}"`,
-        `"${p.status}"`,
-        `"${p.primarySku}"`,
-        `"${p.baseUom.code}"`,
-        `"${p.hasVariants}"`,
-        `"${p.createdAt.toISOString()}"`,
+        csvCell(p.productCode),
+        csvCell(p.name),
+        csvCell(p.nameAr || ''),
+        csvCell(p.category.code),
+        csvCell(p.category.name),
+        csvCell(p.brand?.code || ''),
+        csvCell(p.brand?.name || ''),
+        csvCell(p.productType),
+        csvCell(p.status),
+        csvCell(p.primarySku),
+        csvCell(p.baseUom.code),
+        csvCell(p.hasVariants),
+        csvCell(p.createdAt.toISOString()),
       ]
       csvLines.push(row.join(','))
     }

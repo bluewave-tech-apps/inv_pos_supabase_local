@@ -2,7 +2,9 @@ import React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Users } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
@@ -13,8 +15,8 @@ import { PosEmployeeAssignmentPanel } from '@/modules/pos/components/admin/PosEm
 export const Route = createFileRoute('/pos/admin/terminals/$terminalId/employees')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Terminal Employee Assignments',
-      description: 'Assign POS operators, configure time-bounded access, and manage operator PINs.',
+      title: i18n.t('pos:adminSeo.terminalEmployeesTitle'),
+      description: i18n.t('pos:adminSeo.terminalEmployeesDescription'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -24,6 +26,7 @@ export const Route = createFileRoute('/pos/admin/terminals/$terminalId/employees
 })
 
 function TerminalEmployeesPage() {
+  const { t } = useTranslation('pos')
   const { terminalId } = Route.useParams()
   const { hasPermission } = useAuthorization()
 
@@ -39,30 +42,34 @@ function TerminalEmployeesPage() {
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="sm" asChild>
               <Link to="/pos/admin/terminals/$terminalId" params={{ terminalId }}>
-                <ArrowLeft className="mr-1.5 h-4 w-4" />
-                Terminal Detail
+                <ArrowLeft className="me-1.5 h-4 w-4 rtl:rotate-180" />
+                {t('adminRoutes.common.terminalDetail')}
               </Link>
             </Button>
             <div>
               <h1 className="flex items-center gap-2 text-2xl font-bold">
                 <Users className="h-5 w-5 text-amber-400" />
-                Terminal Operator Assignments
+                {t('adminRoutes.terminals.employeesTitle')}
               </h1>
               <p className="text-sm text-muted-foreground">
                 {terminal
-                  ? `${terminal.terminalCode} — ${terminal.name} (${terminal.storeName ?? terminal.storeId})`
-                  : 'Configure N:M terminal operator assignments and PIN credentials.'}
+                  ? t('adminRoutes.terminals.employeesTerminalSubtitle', {
+                      code: terminal.terminalCode,
+                      name: terminal.name,
+                      store: terminal.storeName ?? terminal.storeId,
+                    })
+                  : t('adminRoutes.terminals.employeesDefaultSubtitle')}
               </p>
             </div>
           </div>
           <Button variant="outline" size="sm" asChild>
-            <Link to="/pos/admin/roles">View POS Role Matrix</Link>
+            <Link to="/pos/admin/roles">{t('adminRoutes.terminals.viewRoleMatrix')}</Link>
           </Button>
         </div>
 
         {isLoading || !terminal ? (
           <div className="rounded-lg border border-border p-10 text-center text-sm text-muted-foreground">
-            Loading terminal operator roster...
+            {t('adminRoutes.terminals.loadingRoster')}
           </div>
         ) : (
           <PosEmployeeAssignmentPanel

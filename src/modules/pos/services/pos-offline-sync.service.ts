@@ -247,6 +247,11 @@ export class PosOfflineSyncService {
       }
 
       const offlineCreatedAtDate = new Date(op.offlineCreatedAt)
+      if (offlineCreatedAtDate.getTime() > Date.now() + 5 * 60 * 1000) {
+        throw new Error(
+          `Invalid offline operation timestamp for ${op.localOperationId}: future timestamps (>5m) are rejected.`
+        )
+      }
       if (!row) {
         row = await prisma.posOfflineOperation.create({
           data: {
@@ -298,8 +303,16 @@ export class PosOfflineSyncService {
 
       try {
         if (op.operationType === 'CHECKOUT') {
+          const {
+            companyId: _clientCompanyId,
+            branchId: _clientBranchId,
+            storeId: _clientStoreId,
+            approvedByEmployeeId: _clientApproverId,
+            ...sanitizedPayload
+          } = op.payload as Record<string, unknown>
+
           const checkoutInput = POSCheckoutRequestSchema.parse({
-            ...op.payload,
+            ...sanitizedPayload,
             companyId: companyId.toString(),
             branchId: terminal.branchId.toString(),
             storeId: terminal.storeId,

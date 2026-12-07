@@ -45,7 +45,7 @@ export const FullCalendarWrapper: React.FC<FullCalendarWrapperProps> = ({
   const calendarRef = useRef<FullCalendar | null>(null)
 
   return (
-    <div className="full-calendar-container rounded-md border border-[#222d42] bg-[#111622] p-4 text-slate-100 shadow-sm">
+    <div className="full-calendar-container rounded-[18px] border border-border bg-card p-5 text-card-foreground">
       <FullCalendar
         ref={calendarRef}
         plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, listPlugin]}

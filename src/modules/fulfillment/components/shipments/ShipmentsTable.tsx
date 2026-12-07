@@ -29,8 +29,16 @@ import {
   ExternalLink,
   ShieldCheck,
   Send,
+  RefreshCw,
+  Navigation,
+  XCircle,
+  RotateCcw,
 } from 'lucide-react';
 import type { ShipmentType, ShipmentStatus } from '../../types/fulfillment.types';
+import {
+  buildFleetbaseTrackingUrl,
+  getFleetbaseConsoleUrl,
+} from '../../utils/fleetbase-urls';
 
 export interface ShipmentRow {
   id: string;
@@ -41,6 +49,8 @@ export interface ShipmentRow {
   status: ShipmentStatus;
   carrierCode?: string | null;
   trackingNumber?: string | null;
+  fleetbaseOrderId?: string | null;
+  deliveredAt?: string | null;
   recipientName: string;
   city: string;
   street: string;
@@ -53,31 +63,39 @@ export interface ShipmentRow {
 interface ShipmentsTableProps {
   shipments: ShipmentRow[];
   isLoading?: boolean;
+  syncingShipmentId?: string | null;
   onPostGoodsIssue?: (shipmentId: string) => void;
   onCourierHandover?: (shipment: ShipmentRow) => void;
   onCustomerPickupVerify?: (shipment: ShipmentRow) => void;
   onFleetbaseDispatch?: (shipment: ShipmentRow) => void;
+  onSyncFleetbaseShipment?: (shipment: ShipmentRow) => void;
   onViewDetails?: (shipmentId: string) => void;
 }
 
 export const ShipmentsTable: React.FC<ShipmentsTableProps> = ({
   shipments,
   isLoading = false,
+  syncingShipmentId = null,
   onPostGoodsIssue,
   onCourierHandover,
   onCustomerPickupVerify,
   onFleetbaseDispatch,
+  onSyncFleetbaseShipment,
   onViewDetails,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const fleetbaseConsoleUrl = getFleetbaseConsoleUrl(
+    import.meta.env.VITE_FLEETBASE_CONSOLE_URL
+  );
 
   const filtered = shipments.filter((s) => {
     const matchesSearch =
       s.shipmentNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
       s.fulfillmentNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
       s.recipientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (s.trackingNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false);
+      (s.trackingNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false) ||
+      (s.fleetbaseOrderId?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false);
 
     const matchesStatus = statusFilter === 'ALL' || s.status === statusFilter;
     return matchesSearch && matchesStatus;
@@ -89,15 +107,22 @@ export const ShipmentsTable: React.FC<ShipmentsTableProps> = ({
         return <Badge variant="outline" className="text-muted-foreground"><Clock className="w-3 h-3 mr-1" /> Draft</Badge>;
       case 'READY_FOR_DISPATCH':
         return <Badge className="bg-blue-600 text-white"><Package className="w-3 h-3 mr-1" /> Ready for Dispatch</Badge>;
+      case 'PENDING_PROVIDER':
+        return <Badge className="bg-slate-600 text-white"><Clock className="w-3 h-3 mr-1" /> Pending Provider</Badge>;
       case 'DISPATCHED':
+        return <Badge className="bg-blue-600 text-white"><Truck className="w-3 h-3 mr-1" /> Dispatched</Badge>;
       case 'IN_TRANSIT':
-        return <Badge className="bg-amber-600 text-white"><Truck className="w-3 h-3 mr-1" /> Dispatched</Badge>;
+        return <Badge className="bg-amber-600 text-white"><Navigation className="w-3 h-3 mr-1" /> In Transit</Badge>;
       case 'DELIVERED':
         return <Badge className="bg-emerald-600 text-white"><CheckCircle className="w-3 h-3 mr-1" /> Delivered</Badge>;
       case 'DELIVERY_FAILED':
         return <Badge variant="destructive"><AlertCircle className="w-3 h-3 mr-1" /> Failed</Badge>;
       case 'AWAITING_REVIEW':
-        return <Badge className="bg-purple-600 text-white"><ShieldCheck className="w-3 h-3 mr-1" /> Review</Badge>;
+        return <Badge className="bg-purple-600 text-white"><ShieldCheck className="w-3 h-3 mr-1" /> Awaiting Review</Badge>;
+      case 'RETURNED':
+        return <Badge variant="outline" className="border-amber-500 text-amber-700"><RotateCcw className="w-3 h-3 mr-1" /> Returned</Badge>;
+      case 'CANCELLED':
+        return <Badge variant="secondary" className="text-muted-foreground"><XCircle className="w-3 h-3 mr-1" /> Cancelled</Badge>;
       default:
         return <Badge variant="secondary">{status}</Badge>;
     }
@@ -147,9 +172,13 @@ export const ShipmentsTable: React.FC<ShipmentsTableProps> = ({
               <option value="ALL">All Statuses</option>
               <option value="DRAFT">Draft</option>
               <option value="READY_FOR_DISPATCH">Ready for Dispatch</option>
+              <option value="PENDING_PROVIDER">Pending Provider</option>
               <option value="DISPATCHED">Dispatched</option>
+              <option value="IN_TRANSIT">In Transit</option>
               <option value="DELIVERED">Delivered</option>
               <option value="AWAITING_REVIEW">Awaiting Review</option>
+              <option value="DELIVERY_FAILED">Delivery Failed</option>
+              <option value="CANCELLED">Cancelled</option>
             </select>
           </div>
         </div>
@@ -209,11 +238,35 @@ export const ShipmentsTable: React.FC<ShipmentsTableProps> = ({
                     <TableCell>{getStatusBadge(shipment.status)}</TableCell>
                     <TableCell className="text-xs">
                       {shipment.carrierCode ? (
-                        <div>
+                        <div className="space-y-0.5">
                           <span className="font-semibold">{shipment.carrierCode}</span>
-                          {shipment.trackingNumber && (
-                            <span className="block font-mono text-muted-foreground">
-                              {shipment.trackingNumber}
+                          {shipment.trackingNumber && (() => {
+                            const isFleetbase =
+                              shipment.carrierCode === 'FLEETBASE' || Boolean(shipment.fleetbaseOrderId);
+                            const trackingUrl = isFleetbase
+                              ? buildFleetbaseTrackingUrl(shipment.trackingNumber, fleetbaseConsoleUrl)
+                              : null;
+
+                            return trackingUrl ? (
+                              <a
+                                href={trackingUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title={`Open Fleetbase tracking page for ${shipment.trackingNumber}`}
+                                className="flex items-center gap-1 font-mono text-blue-600 hover:text-blue-700 hover:underline w-fit"
+                              >
+                                <span>{shipment.trackingNumber}</span>
+                                <ExternalLink className="w-3 h-3 shrink-0" />
+                              </a>
+                            ) : (
+                              <span className="block font-mono text-muted-foreground">
+                                {shipment.trackingNumber}
+                              </span>
+                            );
+                          })()}
+                          {shipment.fleetbaseOrderId && (
+                            <span className="block font-mono text-[10px] text-muted-foreground">
+                              {shipment.fleetbaseOrderId}
                             </span>
                           )}
                         </div>
@@ -245,8 +298,7 @@ export const ShipmentsTable: React.FC<ShipmentsTableProps> = ({
                         )}
                         {shipment.shipmentType !== 'CUSTOMER_PICKUP' &&
                           (shipment.status === 'READY_FOR_DISPATCH' ||
-                            shipment.status === 'DRAFT' ||
-                            shipment.status === 'PACKED') && (
+                            shipment.status === 'DRAFT') && (
                             <Button
                               size="sm"
                               variant="outline"
@@ -267,10 +319,30 @@ export const ShipmentsTable: React.FC<ShipmentsTableProps> = ({
                               <Send className="w-3.5 h-3.5 mr-1" /> Dispatch
                             </Button>
                           )}
+                        {(shipment.carrierCode === 'FLEETBASE' || Boolean(shipment.fleetbaseOrderId)) &&
+                          (shipment.status !== 'DELIVERED' || !shipment.trackingNumber) &&
+                          onSyncFleetbaseShipment && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => onSyncFleetbaseShipment(shipment)}
+                              disabled={syncingShipmentId === shipment.id}
+                              title="Sync status & tracking code from Fleetbase"
+                              className="text-xs h-8 px-2"
+                            >
+                              <RefreshCw
+                                className={`w-3.5 h-3.5 mr-1 ${
+                                  syncingShipmentId === shipment.id ? 'animate-spin' : ''
+                                }`}
+                              />
+                              Sync
+                            </Button>
+                          )}
                         <Button
                           size="sm"
                           variant="ghost"
                           onClick={() => onViewDetails?.(shipment.id)}
+                          title="Open in Live Fleet Tracking"
                           className="h-8 w-8 p-0"
                         >
                           <ExternalLink className="w-4 h-4" />

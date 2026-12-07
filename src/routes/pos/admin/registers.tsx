@@ -2,7 +2,9 @@ import React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Vault } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
@@ -17,8 +19,8 @@ import { CashRegisterTable } from '@/modules/pos/components/admin/CashRegisterTa
 export const Route = createFileRoute('/pos/admin/registers')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Cash Register Management',
-      description: 'Configure store cash registers and flexible terminal-register pairings.',
+      title: i18n.t('pos:adminSeo.registersTitle'),
+      description: i18n.t('pos:adminSeo.registersDescription'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -28,6 +30,7 @@ export const Route = createFileRoute('/pos/admin/registers')({
 })
 
 function CashRegistersAdminPage() {
+  const { t } = useTranslation('pos')
   const { hasPermission } = useAuthorization()
 
   const { data: registers = [], isLoading } = useQuery({
@@ -52,28 +55,30 @@ function CashRegistersAdminPage() {
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="sm" asChild>
               <Link to="/pos/admin/terminals">
-                <ArrowLeft className="mr-1.5 h-4 w-4" />
-                POS Terminals
+                <ArrowLeft className="me-1.5 h-4 w-4 rtl:rotate-180" />
+                {t('adminRoutes.common.posTerminals')}
               </Link>
             </Button>
             <div>
               <h1 className="flex items-center gap-2 text-2xl font-bold">
                 <Vault className="h-5 w-5 text-amber-400" />
-                Cash Register Management
+                {t('adminRoutes.registers.title')}
               </h1>
               <p className="text-sm text-muted-foreground">
-                Create store-level cash drawers and flexibly pair them to one or more POS terminals.
+                {t('adminRoutes.registers.subtitle')}
               </p>
             </div>
           </div>
           <Button variant="outline" size="sm" asChild>
-            <Link to="/pos/admin/register-sessions">Register Sessions History</Link>
+            <Link to="/pos/admin/register-sessions">
+              {t('adminRoutes.registers.historyLink')}
+            </Link>
           </Button>
         </div>
 
         {isLoading || !lookups ? (
           <div className="rounded-lg border border-border p-10 text-center text-sm text-muted-foreground">
-            Loading cash registers and store directory...
+            {t('adminRoutes.registers.loading')}
           </div>
         ) : (
           <CashRegisterTable

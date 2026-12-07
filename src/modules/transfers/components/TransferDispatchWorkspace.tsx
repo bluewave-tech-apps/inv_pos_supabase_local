@@ -100,7 +100,7 @@ export const TransferDispatchWorkspace: React.FC<TransferDispatchWorkspaceProps>
 
   if (isLoading) {
     return (
-      <div className="p-6 text-sm text-slate-500">Loading transfer dispatch workspace...</div>
+      <div className="p-6 text-sm text-muted-foreground">Loading transfer dispatch workspace...</div>
     );
   }
 
@@ -126,7 +126,7 @@ export const TransferDispatchWorkspace: React.FC<TransferDispatchWorkspaceProps>
               </h2>
               <Badge variant="outline">{trf.status}</Badge>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted-foreground">
               {trf.sourceWarehouse?.name} → Virtual Transit Warehouse (WH-TRANSIT-VIRTUAL) →{' '}
               {trf.destinationWarehouse?.name}
             </p>
@@ -243,7 +243,7 @@ export const TransferDispatchWorkspace: React.FC<TransferDispatchWorkspaceProps>
                         <div className="font-mono font-semibold text-slate-900">
                           {item.inventoryItem?.inventoryCode ?? `ITEM-${item.inventoryItemId}`}
                         </div>
-                        <div className="text-xs text-slate-500">
+                        <div className="text-xs text-muted-foreground">
                           {item.inventoryItem?.productVariant?.product?.name ?? ''}
                         </div>
                       </td>

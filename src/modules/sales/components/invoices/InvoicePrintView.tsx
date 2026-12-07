@@ -31,23 +31,23 @@ export const InvoicePrintView: React.FC<InvoicePrintViewProps> = ({ invoice, onC
           <h2 className="text-2xl font-bold tracking-tight">SALES INVOICE</h2>
           <p className="text-sm font-mono text-slate-600 mt-1">{invoice.invoiceNumber}</p>
           {invoice.salesOrderNumber && (
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Sales Order: <span className="font-mono">{invoice.salesOrderNumber}</span>
             </p>
           )}
         </div>
         <div className="text-sm sm:text-right space-y-0.5">
           <div>
-            <span className="text-slate-500">Status: </span>
+            <span className="text-muted-foreground">Status: </span>
             <span className="font-semibold">{invoice.status}</span>
           </div>
           <div>
-            <span className="text-slate-500">Invoice Date: </span>
+            <span className="text-muted-foreground">Invoice Date: </span>
             <span>{new Date(invoice.invoiceDate).toLocaleDateString()}</span>
           </div>
           {invoice.dueDate && (
             <div>
-              <span className="text-slate-500">Due Date: </span>
+              <span className="text-muted-foreground">Due Date: </span>
               <span>{new Date(invoice.dueDate).toLocaleDateString()}</span>
             </div>
           )}
@@ -56,13 +56,13 @@ export const InvoicePrintView: React.FC<InvoicePrintViewProps> = ({ invoice, onC
 
       <div className="grid grid-cols-2 gap-6 text-sm">
         <div>
-          <div className="text-xs uppercase font-semibold text-slate-500 mb-1">Bill To</div>
+          <div className="text-xs uppercase font-semibold text-muted-foreground mb-1">Bill To</div>
           <div className="font-semibold text-base">{invoice.customerName}</div>
         </div>
         <div className="text-right">
-          <div className="text-xs uppercase font-semibold text-slate-500 mb-1">Issuing Branch</div>
+          <div className="text-xs uppercase font-semibold text-muted-foreground mb-1">Issuing Branch</div>
           <div className="font-medium">{invoice.branchName}</div>
-          <div className="text-xs text-slate-500">{invoice.warehouseName}</div>
+          <div className="text-xs text-muted-foreground">{invoice.warehouseName}</div>
         </div>
       </div>
 
@@ -82,7 +82,7 @@ export const InvoicePrintView: React.FC<InvoicePrintViewProps> = ({ invoice, onC
             <tr key={line.id}>
               <td className="py-2.5 px-2">
                 <div className="font-medium">{line.itemName}</div>
-                <div className="text-xs font-mono text-slate-500">{line.itemSku}</div>
+                <div className="text-xs font-mono text-muted-foreground">{line.itemSku}</div>
               </td>
               <td className="py-2.5 px-2 text-right font-mono">
                 {Number(line.quantity).toFixed(2)}

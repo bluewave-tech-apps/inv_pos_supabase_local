@@ -4,6 +4,7 @@
  */
 
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Store,
   Warehouse,
@@ -53,6 +54,7 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
   onEditStore,
   onToggleStatus,
 }) => {
+  const { t } = useTranslation('stores')
   const {
     search,
     branchId,
@@ -108,12 +110,12 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
       <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between bg-white dark:bg-zinc-900 p-3 rounded-lg border border-zinc-200 dark:border-zinc-800">
         <div className="flex flex-1 items-center gap-2">
           <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-zinc-400" />
+            <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-zinc-400" />
             <Input
-              placeholder="Search store code or name..."
+              placeholder={t('table.searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-8 text-sm"
+              className="ps-8 text-sm"
             />
           </div>
 
@@ -123,7 +125,7 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
             onChange={(e) => setBranchId(e.target.value)}
             className="h-9 px-3 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-sm text-zinc-700 dark:text-zinc-200"
           >
-            <option value="">All Branches</option>
+            <option value="">{t('table.allBranches')}</option>
             {branches.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.branchCode} - {b.name}
@@ -137,10 +139,10 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
             onChange={(e) => setStoreType(e.target.value as StoreType | '')}
             className="h-9 px-3 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-sm text-zinc-700 dark:text-zinc-200"
           >
-            <option value="">All Types</option>
-            <option value="RETAIL">Retail</option>
-            <option value="ONLINE">Online</option>
-            <option value="WHOLESALE">Wholesale</option>
+            <option value="">{t('table.allTypes')}</option>
+            <option value="RETAIL">{t('types.retail')}</option>
+            <option value="ONLINE">{t('types.online')}</option>
+            <option value="WHOLESALE">{t('types.wholesale')}</option>
           </select>
 
           {/* Active Status Filter */}
@@ -151,9 +153,9 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
             }
             className="h-9 px-3 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-sm text-zinc-700 dark:text-zinc-200"
           >
-            <option value="">All Statuses</option>
-            <option value="true">Active Only</option>
-            <option value="false">Inactive Only</option>
+            <option value="">{t('table.allStatuses')}</option>
+            <option value="true">{t('table.activeOnly')}</option>
+            <option value="false">{t('table.inactiveOnly')}</option>
           </select>
         </div>
 
@@ -164,8 +166,8 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
             onClick={resetFilters}
             className="text-xs text-zinc-500 hover:text-zinc-800"
           >
-            <RotateCcw className="h-3.5 w-3.5 mr-1" />
-            Reset Filters
+            <RotateCcw className="h-3.5 w-3.5 me-1" />
+            {t('table.resetFilters')}
           </Button>
         )}
       </div>
@@ -179,37 +181,37 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
                 className="cursor-pointer select-none font-semibold text-xs text-zinc-600 dark:text-zinc-400"
                 onClick={() => handleSort('storeCode')}
               >
-                Store Code {sortBy === 'storeCode' && (sortOrder === 'asc' ? '↑' : '↓')}
+                {t('table.colCode')} {sortBy === 'storeCode' && (sortOrder === 'asc' ? '↑' : '↓')}
               </TableHead>
               <TableHead
                 className="cursor-pointer select-none font-semibold text-xs text-zinc-600 dark:text-zinc-400"
                 onClick={() => handleSort('name')}
               >
-                Store Name {sortBy === 'name' && (sortOrder === 'asc' ? '↑' : '↓')}
+                {t('table.colName')} {sortBy === 'name' && (sortOrder === 'asc' ? '↑' : '↓')}
               </TableHead>
               <TableHead
                 className="cursor-pointer select-none font-semibold text-xs text-zinc-600 dark:text-zinc-400"
                 onClick={() => handleSort('branch')}
               >
-                Branch {sortBy === 'branch' && (sortOrder === 'asc' ? '↑' : '↓')}
+                {t('table.colBranch')} {sortBy === 'branch' && (sortOrder === 'asc' ? '↑' : '↓')}
               </TableHead>
               <TableHead className="font-semibold text-xs text-zinc-600 dark:text-zinc-400">
-                Type
+                {t('table.colType')}
               </TableHead>
               <TableHead className="font-semibold text-xs text-zinc-600 dark:text-zinc-400">
-                Warehouses
+                {t('table.colWarehouses')}
               </TableHead>
               <TableHead className="font-semibold text-xs text-zinc-600 dark:text-zinc-400">
-                Default Sales WH
+                {t('table.colDefaultSalesWh')}
               </TableHead>
               <TableHead className="font-semibold text-xs text-zinc-600 dark:text-zinc-400 text-center">
-                Capabilities
+                {t('table.colCapabilities')}
               </TableHead>
               <TableHead className="font-semibold text-xs text-zinc-600 dark:text-zinc-400 text-center">
-                Status
+                {t('table.colStatus')}
               </TableHead>
-              <TableHead className="font-semibold text-xs text-zinc-600 dark:text-zinc-400 text-right pr-4">
-                Actions
+              <TableHead className="font-semibold text-xs text-zinc-600 dark:text-zinc-400 text-end pe-4">
+                {t('table.colActions')}
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -217,16 +219,16 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
             {isLoading ? (
               <TableRow>
                 <TableCell colSpan={9} className="text-center py-12 text-sm text-zinc-500">
-                  Loading stores...
+                  {t('table.loading')}
                 </TableCell>
               </TableRow>
             ) : stores.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={9} className="text-center py-12 text-zinc-500">
                   <Store className="h-8 w-8 mx-auto text-zinc-300 dark:text-zinc-600 mb-2" />
-                  <p className="text-sm font-medium">No stores found</p>
+                  <p className="text-sm font-medium">{t('table.emptyTitle')}</p>
                   <p className="text-xs text-zinc-400 mt-1">
-                    Try adjusting your filters or create a new store.
+                    {t('table.emptySubtitle')}
                   </p>
                 </TableCell>
               </TableRow>
@@ -241,7 +243,7 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
                       <span>{store.name}</span>
                       {store.isDefault && (
                         <span className="text-[10px] px-1.5 py-0.5 rounded font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                          Branch Default
+                          {t('table.branchDefault')}
                         </span>
                       )}
                     </div>
@@ -258,13 +260,13 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
                         store.storeType
                       )}`}
                     >
-                      {store.storeType}
+                      {t(`types.${store.storeType.toLowerCase()}`, store.storeType)}
                     </span>
                   </TableCell>
                   <TableCell>
                     <span className="inline-flex items-center gap-1 text-xs text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded-full font-medium">
                       <Warehouse className="h-3 w-3 text-zinc-500" />
-                      {store.assignedWarehousesCount} assigned
+                      {t('table.assignedCount', { count: store.assignedWarehousesCount })}
                     </span>
                   </TableCell>
                   <TableCell className="text-xs text-zinc-600 dark:text-zinc-400">
@@ -274,32 +276,32 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
                       </span>
                     ) : (
                       <span className="text-amber-600 dark:text-amber-400 text-[11px] italic">
-                        Not configured
+                        {t('table.notConfigured')}
                       </span>
                     )}
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center justify-center gap-1.5 text-zinc-400">
                       <span
-                        title={store.allowPosSales ? 'POS Sales Enabled' : 'POS Sales Disabled'}
+                        title={store.allowPosSales ? t('table.posEnabled') : t('table.posDisabled')}
                         className={store.allowPosSales ? 'text-blue-600 dark:text-blue-400' : 'text-zinc-300'}
                       >
                         <ShoppingCart className="h-3.5 w-3.5" />
                       </span>
                       <span
-                        title={store.allowOnlineOrders ? 'Online Orders Enabled' : 'Online Orders Disabled'}
+                        title={store.allowOnlineOrders ? t('table.onlineEnabled') : t('table.onlineDisabled')}
                         className={store.allowOnlineOrders ? 'text-purple-600 dark:text-purple-400' : 'text-zinc-300'}
                       >
                         <Globe className="h-3.5 w-3.5" />
                       </span>
                       <span
-                        title={store.allowReturns ? 'Customer Returns Allowed' : 'Returns Disabled'}
+                        title={store.allowReturns ? t('table.returnsAllowed') : t('table.returnsDisabled')}
                         className={store.allowReturns ? 'text-amber-600 dark:text-amber-400' : 'text-zinc-300'}
                       >
                         <Undo2 className="h-3.5 w-3.5" />
                       </span>
                       <span
-                        title={store.allowNegativeStock ? 'Negative Stock Permitted' : 'Strict Positive Stock'}
+                        title={store.allowNegativeStock ? t('table.negStockPermitted') : t('table.strictPositiveStock')}
                         className={store.allowNegativeStock ? 'text-red-500' : 'text-zinc-300'}
                       >
                         <AlertTriangle className="h-3.5 w-3.5" />
@@ -319,10 +321,10 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
                       ) : (
                         <XCircle className="h-3 w-3" />
                       )}
-                      {store.isActive ? 'Active' : 'Inactive'}
+                      {store.isActive ? t('status.active') : t('status.inactive')}
                     </span>
                   </TableCell>
-                  <TableCell className="text-right pr-4">
+                  <TableCell className="text-end pe-4">
                     <div className="flex items-center justify-end gap-1">
                       <Button
                         variant="ghost"
@@ -330,8 +332,8 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
                         className="h-7 w-7 p-0 text-zinc-500 hover:text-blue-600 disabled:opacity-40"
                         title={
                           canView
-                            ? 'View Store Details & Warehouses'
-                            : 'Requires view permission'
+                            ? t('table.viewTooltip')
+                            : t('table.requiresViewPerm')
                         }
                         disabled={!canView}
                         onClick={() => onViewDetails(store)}
@@ -341,11 +343,11 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 w-7 p-0 text-zinc-500 hover:text-amber-600 disabled:opacity-40"
+                        className="h-7 w-7 p-0 text-zinc-500 hover:text-primary-text disabled:opacity-40"
                         title={
                           canEdit
-                            ? 'Edit Store'
-                            : 'Requires update permission'
+                            ? t('table.editTooltip')
+                            : t('table.requiresEditPerm')
                         }
                         disabled={!canEdit}
                         onClick={() => onEditStore(store)}
@@ -363,10 +365,10 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
                         }`}
                         title={
                           !(store.isActive ? canDeactivate : canActivate)
-                            ? 'Requires status management permission'
+                            ? t('table.requiresStatusPerm')
                             : store.isActive
-                            ? 'Deactivate Store'
-                            : 'Reactivate Store'
+                            ? t('table.deactivateTooltip')
+                            : t('table.reactivateTooltip')
                         }
                         onClick={() => onToggleStatus(store)}
                       >
@@ -383,8 +385,7 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
         {/* Pagination Footer */}
         <div className="flex items-center justify-between px-4 py-3 border-t border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500">
           <div>
-            Showing <span className="font-medium">{stores.length}</span> of{' '}
-            <span className="font-medium">{total}</span> stores
+            {t('table.showingSummary', { shown: stores.length, total })}
           </div>
           <div className="flex items-center gap-2">
             <Button
@@ -394,10 +395,10 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
               onClick={() => setPage(page - 1)}
               className="h-7 px-2 text-xs"
             >
-              Previous
+              {t('table.previous')}
             </Button>
             <span>
-              Page {page} of {totalPages}
+              {t('table.pageOf', { page, totalPages })}
             </span>
             <Button
               variant="outline"
@@ -406,7 +407,7 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
               onClick={() => setPage(page + 1)}
               className="h-7 px-2 text-xs"
             >
-              Next
+              {t('table.next')}
             </Button>
           </div>
         </div>

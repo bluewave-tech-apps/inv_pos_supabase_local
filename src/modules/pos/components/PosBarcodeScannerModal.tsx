@@ -5,6 +5,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { BrowserMultiFormatReader, type IScannerControls } from '@zxing/browser';
 import QRCode from 'qrcode';
 import {
@@ -54,7 +55,7 @@ export interface PosBarcodeScannerModalProps {
 /**
  * Generates a deterministic Code-128-style visual bar pattern SVG from a code string
  */
-function renderLinearBarcodeSvg(value: string): React.ReactNode {
+function renderLinearBarcodeSvg(value: string, ariaLabel: string): React.ReactNode {
   const clean = value.trim() || 'POS-ITEM';
   const bars: Array<{ x: number; w: number }> = [];
   let cursor = 6;
@@ -87,7 +88,7 @@ function renderLinearBarcodeSvg(value: string): React.ReactNode {
       viewBox={`0 0 ${Math.max(cursor, 120)} 56`}
       className="w-full max-w-[320px] h-16 mx-auto bg-white rounded px-2 py-1 border"
       role="img"
-      aria-label={`Barcode ${clean}`}
+      aria-label={ariaLabel}
     >
       {bars.map((b, idx) => (
         <rect key={idx} x={b.x} y={4} width={b.w} height={36} fill="#0f172a" />
@@ -122,6 +123,7 @@ export function PosBarcodeScannerModal({
   previewItem = null,
   catalogItems = [],
 }: PosBarcodeScannerModalProps) {
+  const { t } = useTranslation('pos');
   const [activeTab, setActiveTab] = useState<'read' | 'show'>(initialMode);
   const [manualCode, setManualCode] = useState('');
   const [isLookingUp, setIsLookingUp] = useState(false);
@@ -144,8 +146,9 @@ export function PosBarcodeScannerModal({
   const lastScannedRef = useRef<{ code: string; ts: number }>({ code: '', ts: 0 });
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  // QR SVG state for "show" tab
-  const [qrSvgHtml, setQrSvgHtml] = useState<string>('');
+  // QR data URL state for "show" tab (avoids raw SVG HTML injection)
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const cameraTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { customerId, items, addItem } = usePOSCartStore();
 
@@ -166,9 +169,15 @@ export function PosBarcodeScannerModal({
   }, [open, initialMode, previewItem]);
 
   useEffect(() => {
+    return () => {
+      stopCamera();
+    };
+  }, []);
+
+  useEffect(() => {
     const target = selectedShowItem ?? matchedProduct ?? previewItem;
     if (!target) {
-      setQrSvgHtml('');
+      setQrDataUrl('');
       return;
     }
     const payload = JSON.stringify({
@@ -178,17 +187,20 @@ export function PosBarcodeScannerModal({
       variant: target.variantName,
       price: target.unitPrice,
     });
-    QRCode.toString(payload, {
-      type: 'svg',
+    QRCode.toDataURL(payload, {
       margin: 1,
       width: 176,
       color: { dark: '#0f172a', light: '#ffffff' },
     })
-      .then((svg) => setQrSvgHtml(svg))
-      .catch(() => setQrSvgHtml(''));
+      .then((url) => setQrDataUrl(url))
+      .catch(() => setQrDataUrl(''));
   }, [selectedShowItem, matchedProduct, previewItem]);
 
   const stopCamera = () => {
+    if (cameraTimerRef.current) {
+      clearTimeout(cameraTimerRef.current);
+      cameraTimerRef.current = null;
+    }
     if (controlsRef.current) {
       try {
         controlsRef.current.stop();
@@ -196,6 +208,14 @@ export function PosBarcodeScannerModal({
         // Ignore stop errors
       }
       controlsRef.current = null;
+    }
+    const videoEl = videoRef.current;
+    const stream = videoEl?.srcObject as MediaStream | null | undefined;
+    if (stream && typeof stream.getTracks === 'function') {
+      stream.getTracks().forEach((track) => track.stop());
+    }
+    if (videoEl) {
+      videoEl.srcObject = null;
     }
     setIsCameraActive(false);
   };
@@ -213,9 +233,7 @@ export function PosBarcodeScannerModal({
         devices[0]?.deviceId;
 
       if (!chosenId && devices.length === 0) {
-        setCameraError(
-          'No camera device detected on this machine. You can still use a USB/Bluetooth hardware barcode scanner or enter codes below.'
-        );
+        setCameraError(t('cartOps.scanner.noCameraDetected'));
         return;
       }
 
@@ -225,7 +243,7 @@ export function PosBarcodeScannerModal({
       setIsCameraActive(true);
 
       // Wait a tick for video element to mount
-      setTimeout(async () => {
+      cameraTimerRef.current = setTimeout(async () => {
         if (!videoRef.current) return;
         try {
           const reader = new BrowserMultiFormatReader();
@@ -250,18 +268,12 @@ export function PosBarcodeScannerModal({
           controlsRef.current = controls;
         } catch (err: any) {
           setIsCameraActive(false);
-          setCameraError(
-            err?.message ||
-              'Unable to access camera stream. Check browser camera permissions or use hardware scanner input.'
-          );
+          setCameraError(err?.message || t('cartOps.scanner.cameraStreamError'));
         }
       }, 80);
     } catch (err: any) {
       setIsCameraActive(false);
-      setCameraError(
-        err?.message ||
-          'Camera initialization failed. Please check browser permissions or scan via USB/HID scanner.'
-      );
+      setCameraError(err?.message || t('cartOps.scanner.cameraInitError'));
     }
   };
 
@@ -274,7 +286,13 @@ export function PosBarcodeScannerModal({
     if (stockCheckMode === 'STRICT' && avail <= inCartQty) {
       setFeedback({
         type: 'error',
-        message: `Strict stock check: "${item.name} (${item.variantName})" has ${avail.toFixed(0)} ${item.unitSymbol} available (${inCartQty} already in cart).`,
+        message: t('cartOps.scanner.strictStockError', {
+          name: item.name,
+          variant: item.variantName,
+          avail: avail.toFixed(0),
+          unit: item.unitSymbol,
+          inCart: inCartQty,
+        }),
       });
       return false;
     }
@@ -301,12 +319,22 @@ export function PosBarcodeScannerModal({
     if (avail <= inCartQty && stockCheckMode === 'WARN') {
       setFeedback({
         type: 'warning',
-        message: `Added "${item.name} (${item.variantName})" with stock warning (Available: ${avail.toFixed(0)} ${item.unitSymbol}).`,
+        message: t('cartOps.scanner.warnStockAdded', {
+          name: item.name,
+          variant: item.variantName,
+          avail: avail.toFixed(0),
+          unit: item.unitSymbol,
+        }),
       });
     } else {
       setFeedback({
         type: 'success',
-        message: `Added "${item.name} (${item.variantName})" @ ${currencyCode}${Number(item.unitPrice).toFixed(2)}`,
+        message: t('cartOps.scanner.addedToCart', {
+          name: item.name,
+          variant: item.variantName,
+          currency: currencyCode,
+          price: Number(item.unitPrice).toFixed(2),
+        }),
       });
     }
     return true;
@@ -336,7 +364,9 @@ export function PosBarcodeScannerModal({
         setMatchedProduct(null);
         setFeedback({
           type: 'error',
-          message: `No product or variant matched barcode/QR/SKU "${res.extractedCode || trimmed}" in database.`,
+          message: t('cartOps.scanner.notFoundError', {
+            code: res.extractedCode || trimmed,
+          }),
         });
         return;
       }
@@ -349,7 +379,16 @@ export function PosBarcodeScannerModal({
       } else {
         setFeedback({
           type: 'success',
-          message: `Matched (${source}): ${found.name} — ${found.variantName} (Avail: ${Number(found.quantityAvailable).toFixed(0)} ${found.unitSymbol}). Click Add to Cart below.`,
+          message: t('cartOps.scanner.matchedPreview', {
+            source:
+              source === 'CAMERA'
+                ? t('cartOps.scanner.sourceCamera')
+                : t('cartOps.scanner.sourceDevice'),
+            name: found.name,
+            variant: found.variantName,
+            avail: Number(found.quantityAvailable).toFixed(0),
+            unit: found.unitSymbol,
+          }),
         });
       }
       if (source === 'DEVICE') {
@@ -359,7 +398,7 @@ export function PosBarcodeScannerModal({
     } catch (err: any) {
       setFeedback({
         type: 'error',
-        message: err?.message || 'Barcode / QR lookup failed.',
+        message: err?.message || t('cartOps.scanner.lookupFailed'),
       });
     } finally {
       setIsLookingUp(false);
@@ -380,11 +419,10 @@ export function PosBarcodeScannerModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <QrCode className="w-5 h-5 text-primary" />
-            POS QR & Barcode Scanner / Viewer
+            {t('cartOps.scanner.title')}
           </DialogTitle>
           <DialogDescription>
-            Scan product barcodes or QR codes from your camera or hardware USB/HID scanner, or
-            display a product&apos;s QR &amp; barcode label.
+            {t('cartOps.scanner.description')}
           </DialogDescription>
         </DialogHeader>
 
@@ -401,11 +439,11 @@ export function PosBarcodeScannerModal({
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="read" className="gap-1.5 text-xs">
               <Camera className="w-3.5 h-3.5" />
-              Scan (Camera / Device)
+              {t('cartOps.scanner.tabScan')}
             </TabsTrigger>
             <TabsTrigger value="show" className="gap-1.5 text-xs">
               <QrCode className="w-3.5 h-3.5" />
-              Show Product QR / Barcode
+              {t('cartOps.scanner.tabShow')}
             </TabsTrigger>
           </TabsList>
 
@@ -420,18 +458,18 @@ export function PosBarcodeScannerModal({
               className="flex gap-2"
             >
               <div className="relative flex-1">
-                <Keyboard className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Keyboard className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   ref={inputRef}
                   value={manualCode}
                   onChange={(e) => setManualCode(e.target.value)}
-                  placeholder="Scan with USB/Bluetooth reader or type barcode / SKU / QR..."
-                  className="pl-9 font-mono text-xs"
+                  placeholder={t('cartOps.scanner.inputPlaceholder')}
+                  className="ps-9 font-mono text-xs"
                   autoFocus={!isCameraActive}
                 />
               </div>
               <Button type="submit" size="sm" disabled={isLookingUp || !manualCode.trim()}>
-                {isLookingUp ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Lookup'}
+                {isLookingUp ? <Loader2 className="w-4 h-4 animate-spin" /> : t('cartOps.scanner.lookupBtn')}
               </Button>
             </form>
 
@@ -440,10 +478,10 @@ export function PosBarcodeScannerModal({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Badge variant={isCameraActive ? 'default' : 'outline'} className="text-[11px]">
-                    {isCameraActive ? 'Camera Live' : 'Camera Idle'}
+                    {isCameraActive ? t('cartOps.scanner.cameraLive') : t('cartOps.scanner.cameraIdle')}
                   </Badge>
                   <Badge variant="secondary" className="text-[10px]">
-                    {enableBarcodeAutoAdd ? 'Auto-Add ON' : 'Preview Mode'}
+                    {enableBarcodeAutoAdd ? t('cartOps.scanner.autoAddOn') : t('cartOps.scanner.previewMode')}
                   </Badge>
                 </div>
 
@@ -461,7 +499,7 @@ export function PosBarcodeScannerModal({
                     >
                       {videoDevices.map((d, i) => (
                         <option key={d.deviceId || i} value={d.deviceId}>
-                          {d.label || `Camera #${i + 1}`}
+                          {d.label || t('cartOps.scanner.cameraNumber', { num: i + 1 })}
                         </option>
                       ))}
                     </select>
@@ -469,13 +507,13 @@ export function PosBarcodeScannerModal({
 
                   {isCameraActive ? (
                     <Button type="button" variant="destructive" size="sm" onClick={stopCamera}>
-                      <CameraOff className="w-3.5 h-3.5 mr-1.5" />
-                      Stop Camera
+                      <CameraOff className="w-3.5 h-3.5 me-1.5" />
+                      {t('cartOps.scanner.stopCamera')}
                     </Button>
                   ) : (
                     <Button type="button" variant="outline" size="sm" onClick={() => startCamera()}>
-                      <Camera className="w-3.5 h-3.5 mr-1.5" />
-                      Start Camera
+                      <Camera className="w-3.5 h-3.5 me-1.5" />
+                      {t('cartOps.scanner.startCamera')}
                     </Button>
                   )}
                 </div>
@@ -531,8 +569,10 @@ export function PosBarcodeScannerModal({
                     </span>
                   </div>
                   <div className="font-mono text-[11px] text-muted-foreground">
-                    SKU: {matchedProduct.sku}
-                    {matchedProduct.barcode ? ` • Barcode: ${matchedProduct.barcode}` : ''}
+                    {t('cartOps.scanner.skuLabel', { sku: matchedProduct.sku })}
+                    {matchedProduct.barcode
+                      ? t('cartOps.scanner.barcodeSep', { barcode: matchedProduct.barcode })
+                      : ''}
                   </div>
                   <div className="flex items-center gap-2 pt-0.5">
                     <Badge
@@ -541,12 +581,16 @@ export function PosBarcodeScannerModal({
                       }
                       className="text-[10px]"
                     >
-                      Avail: {Number(matchedProduct.quantityAvailable).toFixed(0)}{' '}
-                      {matchedProduct.unitSymbol}
+                      {t('cartOps.scanner.availBadge', {
+                        avail: Number(matchedProduct.quantityAvailable).toFixed(0),
+                        unit: matchedProduct.unitSymbol,
+                      })}
                     </Badge>
                     <span className="text-[11px] text-muted-foreground">
-                      OnHand: {Number(matchedProduct.quantityOnHand).toFixed(0)} • Reserved:{' '}
-                      {Number(matchedProduct.quantityReserved).toFixed(0)}
+                      {t('cartOps.scanner.stockBreakdown', {
+                        onHand: Number(matchedProduct.quantityOnHand).toFixed(0),
+                        reserved: Number(matchedProduct.quantityReserved).toFixed(0),
+                      })}
                     </span>
                   </div>
                 </div>
@@ -567,8 +611,8 @@ export function PosBarcodeScannerModal({
                         setActiveTab('show');
                       }}
                     >
-                      <QrCode className="w-3.5 h-3.5 mr-1" />
-                      Show Code
+                      <QrCode className="w-3.5 h-3.5 me-1" />
+                      {t('cartOps.scanner.showCodeBtn')}
                     </Button>
                     <Button
                       type="button"
@@ -580,8 +624,8 @@ export function PosBarcodeScannerModal({
                       }
                       onClick={() => handleAddMatchedItem(matchedProduct)}
                     >
-                      <Plus className="w-3.5 h-3.5 mr-1" />
-                      Add to Cart
+                      <Plus className="w-3.5 h-3.5 me-1" />
+                      {t('cartOps.scanner.addToCartBtn')}
                     </Button>
                   </div>
                 </div>
@@ -593,7 +637,9 @@ export function PosBarcodeScannerModal({
           <TabsContent value="show" className="space-y-4 pt-2">
             {catalogItems.length > 0 && (
               <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground shrink-0">Product Variant:</span>
+                <span className="text-xs text-muted-foreground shrink-0">
+                  {t('cartOps.scanner.productVariantLabel')}
+                </span>
                 <select
                   value={displayItem?.inventoryItemId || ''}
                   onChange={(e) => {
@@ -616,7 +662,7 @@ export function PosBarcodeScannerModal({
             {!displayItem ? (
               <div className="py-10 text-center text-muted-foreground text-xs">
                 <Package className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                Select or scan a product first to display its QR code and barcode.
+                {t('cartOps.scanner.emptyShow')}
               </div>
             ) : (
               <div className="rounded-xl border bg-card p-4 space-y-4 text-center">
@@ -625,7 +671,7 @@ export function PosBarcodeScannerModal({
                   <p className="text-xs text-muted-foreground">{displayItem.variantName}</p>
                   <div className="flex items-center justify-center gap-2 mt-1.5">
                     <Badge variant="outline" className="font-mono text-[11px]">
-                      SKU: {displayItem.sku}
+                      {t('cartOps.scanner.skuLabel', { sku: displayItem.sku })}
                     </Badge>
                     <Badge
                       variant={
@@ -633,8 +679,10 @@ export function PosBarcodeScannerModal({
                       }
                       className="text-[11px]"
                     >
-                      Stock: {Number(displayItem.quantityAvailable).toFixed(0)}{' '}
-                      {displayItem.unitSymbol}
+                      {t('cartOps.scanner.stockBadge', {
+                        avail: Number(displayItem.quantityAvailable).toFixed(0),
+                        unit: displayItem.unitSymbol,
+                      })}
                     </Badge>
                     <Badge variant="secondary" className="text-[11px]">
                       {currencyCode}
@@ -646,13 +694,16 @@ export function PosBarcodeScannerModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center pt-2">
                   <div className="space-y-1.5">
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center justify-center gap-1">
-                      <QrCode className="w-3.5 h-3.5" /> QR Code (Variant Payload)
+                      <QrCode className="w-3.5 h-3.5" /> {t('cartOps.scanner.qrCodeTitle')}
                     </div>
-                    {qrSvgHtml ? (
-                      <div
-                        className="w-40 h-40 mx-auto bg-white p-2 rounded-lg border shadow-xs flex items-center justify-center"
-                        dangerouslySetInnerHTML={{ __html: qrSvgHtml }}
-                      />
+                    {qrDataUrl ? (
+                      <div className="w-40 h-40 mx-auto bg-white p-2 rounded-lg border shadow-xs flex items-center justify-center">
+                        <img
+                          src={qrDataUrl}
+                          alt={t('cartOps.scanner.qrAlt', { sku: displayItem.sku })}
+                          className="h-36 w-36 object-contain"
+                        />
+                      </div>
                     ) : (
                       <div className="w-40 h-40 mx-auto bg-muted animate-pulse rounded-lg" />
                     )}
@@ -660,13 +711,17 @@ export function PosBarcodeScannerModal({
 
                   <div className="space-y-3">
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center justify-center gap-1">
-                      <Barcode className="w-3.5 h-3.5" /> Barcode (Code-128 / EAN)
+                      <Barcode className="w-3.5 h-3.5" /> {t('cartOps.scanner.barcodeTitle')}
                     </div>
                     {renderLinearBarcodeSvg(
-                      displayItem.barcode || displayItem.sku || displayItem.inventoryCode
+                      displayItem.barcode || displayItem.sku || displayItem.inventoryCode,
+                      t('cartOps.scanner.barcodeAria', {
+                        code: displayItem.barcode || displayItem.sku || displayItem.inventoryCode,
+                      })
                     )}
                     <div className="text-[11px] text-muted-foreground font-mono">
-                      Primary Code: <strong>{displayItem.barcode || displayItem.sku}</strong>
+                      {t('cartOps.scanner.primaryCode')}{' '}
+                      <strong>{displayItem.barcode || displayItem.sku}</strong>
                     </div>
                     <Button
                       type="button"
@@ -677,8 +732,8 @@ export function PosBarcodeScannerModal({
                       }
                       onClick={() => handleAddMatchedItem(displayItem)}
                     >
-                      <Plus className="w-3.5 h-3.5 mr-1" />
-                      Add This Variant to Cart
+                      <Plus className="w-3.5 h-3.5 me-1" />
+                      {t('cartOps.scanner.addThisVariantBtn')}
                     </Button>
                   </div>
                 </div>

@@ -5,6 +5,8 @@
  */
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
+import { formatLocaleDateTime } from '@/lib/i18n/format';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -33,6 +35,7 @@ interface POApprovalHistoryTimelineProps {
 export const POApprovalHistoryTimeline: React.FC<POApprovalHistoryTimelineProps> = ({
   events,
 }) => {
+  const { t, i18n } = useTranslation('purchasing');
   const getDecisionIcon = (decision: string) => {
     switch (decision) {
       case 'APPROVED':
@@ -53,29 +56,29 @@ export const POApprovalHistoryTimeline: React.FC<POApprovalHistoryTimelineProps>
       case 'APPROVED':
         return (
           <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-200 text-xs">
-            Approved
+            {t('status.APPROVED')}
           </Badge>
         );
       case 'REJECTED':
         return (
           <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/20 text-xs">
-            Rejected
+            {t('status.REJECTED')}
           </Badge>
         );
       case 'RETURNED_FOR_CORRECTION':
         return (
           <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-200 text-xs">
-            Returned for Correction
+            {t('status.RETURNED_FOR_CORRECTION')}
           </Badge>
         );
       case 'SUBMITTED':
         return (
           <Badge variant="outline" className="bg-blue-500/10 text-blue-600 border-blue-200 text-xs">
-            Submitted
+            {t('status.SUBMITTED')}
           </Badge>
         );
       default:
-        return <Badge variant="outline">{decision}</Badge>;
+        return <Badge variant="outline">{t(`status.${decision}`, { defaultValue: decision })}</Badge>;
     }
   };
 
@@ -84,20 +87,20 @@ export const POApprovalHistoryTimeline: React.FC<POApprovalHistoryTimelineProps>
       <CardHeader className="pb-3 border-b border-border/50">
         <CardTitle className="text-base font-semibold flex items-center gap-2">
           <History className="w-4 h-4 text-primary" />
-          Approval & Workflow Audit Trail
+          {t('orders.timelineTitle')}
         </CardTitle>
       </CardHeader>
       <CardContent className="pt-4">
         {events.length === 0 ? (
           <div className="text-sm text-muted-foreground py-4 text-center">
-            No approval events recorded yet.
+            {t('orders.timelineEmpty')}
           </div>
         ) : (
-          <div className="relative border-l border-border/80 ml-3 pl-6 space-y-6">
+          <div className="relative border-s border-border/80 ms-3 ps-6 space-y-6">
             {events.map((evt, idx) => (
               <div key={evt.id || idx} className="relative">
                 {/* Node indicator */}
-                <div className="absolute -left-[31px] top-0.5 bg-background border rounded-full p-1 shadow-xs">
+                <div className="absolute -start-[31px] top-0.5 bg-background border rounded-full p-1 shadow-xs">
                   {getDecisionIcon(evt.decision)}
                 </div>
 
@@ -106,11 +109,11 @@ export const POApprovalHistoryTimeline: React.FC<POApprovalHistoryTimelineProps>
                     {getDecisionBadge(evt.decision)}
                     <span className="text-xs text-muted-foreground flex items-center gap-1">
                       <User className="w-3 h-3" />
-                      {evt.approverName || 'Authorized User'}
+                      {evt.approverName || t('common.authorizedUser')}
                     </span>
                   </div>
                   <span className="text-xs text-muted-foreground font-mono">
-                    {new Date(evt.decidedAt).toLocaleString()}
+                    {formatLocaleDateTime(evt.decidedAt, i18n.language)}
                   </span>
                 </div>
 

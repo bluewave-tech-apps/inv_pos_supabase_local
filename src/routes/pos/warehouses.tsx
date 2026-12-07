@@ -1,10 +1,12 @@
 import React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { ArrowLeft, Warehouse, CheckCircle2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import i18nInstance from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { PosRouteErrorFallback } from '@/modules/pos/components/PosErrorBoundary'
@@ -16,8 +18,8 @@ import { getAdminTerminalDetailServerFn } from '@/modules/pos/api/pos-terminals.
 export const Route = createFileRoute('/pos/warehouses')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'POS Fulfillment Warehouses',
-      description: 'View allowed fulfillment warehouses and switch operational POS warehouse.',
+      title: i18nInstance.t('pos:opsSeo.warehousesTitle'),
+      description: i18nInstance.t('pos:opsSeo.warehousesDesc'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -27,6 +29,7 @@ export const Route = createFileRoute('/pos/warehouses')({
 })
 
 function PosWarehousesSwitchPage() {
+  const { t } = useTranslation('pos')
   const {
     selectedTerminalId,
     selectedSessionId,
@@ -41,7 +44,7 @@ function PosWarehousesSwitchPage() {
   })
 
   const activeTerminalSummary =
-    terminals.find((t) => t.id === selectedTerminalId) ?? terminals[0] ?? null
+    terminals.find((term) => term.id === selectedTerminalId) ?? terminals[0] ?? null
   const terminalId = selectedTerminalId || activeTerminalSummary?.id || ''
 
   const { data: terminalDetail, isLoading } = useQuery({
@@ -69,33 +72,35 @@ function PosWarehousesSwitchPage() {
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="sm" asChild>
               <Link to="/pos">
-                <ArrowLeft className="mr-1.5 h-4 w-4" />
-                Terminal
+                <ArrowLeft className="me-1.5 h-4 w-4 rtl:rotate-180" />
+                {t('opsRoutes.nav.terminal')}
               </Link>
             </Button>
             <div>
               <h1 className="flex items-center gap-2 text-2xl font-bold">
                 <Warehouse className="h-5 w-5 text-primary" />
-                POS Terminal Warehouses
+                {t('opsRoutes.warehouses.title')}
               </h1>
               <p className="text-sm text-muted-foreground">
-                Terminal Policy: {terminalDetail?.warehouseSelectionPolicy || 'DEFAULT_ONLY'} ·
-                Stock Policy: {terminalDetail?.inventoryAvailabilityPolicy || 'BLOCK'}
+                {t('opsRoutes.warehouses.policySummary', {
+                  warehousePolicy: terminalDetail?.warehouseSelectionPolicy || 'DEFAULT_ONLY',
+                  stockPolicy: terminalDetail?.inventoryAvailabilityPolicy || 'BLOCK',
+                })}
               </p>
             </div>
           </div>
           <Button size="sm" variant="outline" asChild>
-            <Link to="/pos/catalog">Open Catalog</Link>
+            <Link to="/pos/catalog">{t('opsRoutes.warehouses.openCatalog')}</Link>
           </Button>
         </div>
 
         {isLoading ? (
           <div className="rounded-lg border p-8 text-center text-sm text-muted-foreground">
-            Loading terminal warehouse assignments...
+            {t('opsRoutes.warehouses.loading')}
           </div>
         ) : !terminalDetail ? (
           <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-            No POS terminal selected.
+            {t('opsRoutes.warehouses.noTerminal')}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -105,7 +110,7 @@ function PosWarehousesSwitchPage() {
                   {
                     id: 'default',
                     warehouseId: terminalDetail.assignedWarehouseId,
-                    warehouseName: terminalDetail.assignedWarehouseName || 'Default Warehouse',
+                    warehouseName: terminalDetail.assignedWarehouseName || t('opsRoutes.warehouses.defaultWarehouse'),
                     warehouseCode: '',
                     isDefault: true,
                     canSell: true,
@@ -121,18 +126,21 @@ function PosWarehousesSwitchPage() {
                   <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
                     <CardTitle className="text-base">{wh.warehouseName}</CardTitle>
                     <div className="flex gap-1.5">
-                      {wh.isDefault && <Badge>Default</Badge>}
+                      {wh.isDefault && <Badge>{t('opsRoutes.warehouses.defaultBadge')}</Badge>}
                       {isSelected && (
                         <Badge variant="outline" className="border-emerald-500 text-emerald-600">
-                          <CheckCircle2 className="h-3 w-3 mr-1" /> Active
+                          <CheckCircle2 className="h-3 w-3 me-1" /> {t('opsRoutes.warehouses.activeBadge')}
                         </Badge>
                       )}
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-3">
                     <p className="text-xs text-muted-foreground">
-                      Priority #{wh.priority} · Can Sell: {wh.canSell ? 'Yes' : 'No'} · Can Return:{' '}
-                      {wh.canReturn ? 'Yes' : 'No'}
+                      {t('opsRoutes.warehouses.capabilities', {
+                        priority: wh.priority,
+                        canSell: wh.canSell ? t('opsRoutes.warehouses.yes') : t('opsRoutes.warehouses.no'),
+                        canReturn: wh.canReturn ? t('opsRoutes.warehouses.yes') : t('opsRoutes.warehouses.no'),
+                      })}
                     </p>
                     <Button
                       size="sm"
@@ -140,7 +148,9 @@ function PosWarehousesSwitchPage() {
                       disabled={!wh.canSell || isSelected}
                       onClick={() => handleSelectWarehouse(wh.warehouseId)}
                     >
-                      {isSelected ? 'Active Operational Warehouse' : 'Switch to Warehouse'}
+                      {isSelected
+                        ? t('opsRoutes.warehouses.activeButton')
+                        : t('opsRoutes.warehouses.switchButton')}
                     </Button>
                   </CardContent>
                 </Card>

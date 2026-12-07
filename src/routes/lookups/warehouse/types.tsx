@@ -107,7 +107,7 @@ function WarehouseTypesPage() {
       header: t("lookups.pages.warehouseTypes.colDescription", "Description"),
       accessorKey: "description",
       cell: (item) =>
-        item.description || <span className="text-slate-400">—</span>,
+        item.description || <span className="text-muted-foreground">—</span>,
     },
     {
       header: t("lookups.pages.warehouseTypes.colStatus", "Status"),
@@ -181,13 +181,13 @@ function WarehouseTypesPage() {
 
         <div className="space-y-3.5">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t("lookups.pages.warehouseTypes.typeCode", "Type Code")}{" "}
               <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
-              placeholder="e.g. COLD_STORAGE"
+              placeholder={t("lookups.pages.warehouseTypes.placeholderCode")}
               value={formData.code}
               onChange={(e) =>
                 setFormData({ ...formData, code: e.target.value.toUpperCase() })
@@ -198,13 +198,13 @@ function WarehouseTypesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t("lookups.pages.warehouseTypes.displayName", "Display Name")}{" "}
               <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
-              placeholder="e.g. Temperature-Controlled Cold Storage"
+              placeholder={t("lookups.pages.warehouseTypes.placeholderName")}
               value={formData.name}
               onChange={(e) =>
                 setFormData({ ...formData, name: e.target.value })
@@ -215,12 +215,12 @@ function WarehouseTypesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t("common.description", "Description")}
             </label>
             <Input
               type="text"
-              placeholder="Operational characteristics or restrictions..."
+              placeholder={t("lookups.pages.warehouseTypes.placeholderDesc")}
               value={formData.description}
               onChange={(e) =>
                 setFormData({ ...formData, description: e.target.value })
@@ -237,11 +237,11 @@ function WarehouseTypesPage() {
               onChange={(e) =>
                 setFormData({ ...formData, isActive: e.target.checked })
               }
-              className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
+              className="rounded border-slate-300 text-amber-500 focus:ring-ring"
             />
             <label
               htmlFor="wt-active"
-              className="text-xs text-slate-700 dark:text-slate-300"
+              className="text-xs text-muted-foreground"
             >
               {t(
                 "lookups.pages.warehouseTypes.activeType",

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -72,6 +73,8 @@ export function PosReturnDetailsPanel({
   onBack,
   onNotify,
 }: PosReturnDetailsPanelProps) {
+  const { t, i18n } = useTranslation('pos');
+  const locale = i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US';
   const [showReceipt, setShowReceipt] = useState(false);
   const [receiptVariant, setReceiptVariant] = useState<'thermal' | 'a4'>('thermal');
   const [receiptLocale, setReceiptLocale] = useState<'en' | 'ar'>('en');
@@ -93,7 +96,7 @@ export function PosReturnDetailsPanel({
     return (
       <Card>
         <CardContent className="py-10 text-center text-xs text-muted-foreground">
-          Loading return &amp; refund details...
+          {t('cartOps.returns.loadingDetails')}
         </CardContent>
       </Card>
     );
@@ -103,14 +106,14 @@ export function PosReturnDetailsPanel({
     return (
       <div className="space-y-3">
         <Button type="button" variant="outline" size="sm" onClick={onBack}>
-          <ArrowLeft className="me-1.5 h-3.5 w-3.5" />
-          Back to Recent Returns
+          <ArrowLeft className="me-1.5 h-3.5 w-3.5 rtl:rotate-180" />
+          {t('cartOps.returns.backToRecent')}
         </Button>
         <Alert variant="destructive">
           <ShieldAlert />
-          <AlertTitle>Unable to load return details</AlertTitle>
+          <AlertTitle>{t('cartOps.returns.loadErrorTitle')}</AlertTitle>
           <AlertDescription>
-            {error instanceof Error ? error.message : 'Return record not found.'}
+            {error instanceof Error ? error.message : t('cartOps.returns.notFound')}
           </AlertDescription>
         </Alert>
       </div>
@@ -143,8 +146,8 @@ export function PosReturnDetailsPanel({
       {/* Top Action Bar (Strictly Read-Only + Placeholder Notify) */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={onBack}>
-          <ArrowLeft className="me-1.5 h-3.5 w-3.5" />
-          Back to Recent Returns
+          <ArrowLeft className="me-1.5 h-3.5 w-3.5 rtl:rotate-180" />
+          {t('cartOps.returns.backToRecent')}
         </Button>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -157,7 +160,7 @@ export function PosReturnDetailsPanel({
               onClick={() => setShowReceipt((v) => !v)}
             >
               <Printer className="me-1.5 h-3.5 w-3.5" />
-              {showReceipt ? 'Hide Receipt' : 'Receipt'}
+              {showReceipt ? t('cartOps.returns.hideReceipt') : t('cartOps.returns.showReceipt')}
             </Button>
           )}
           {canNotify && isNotifiable && onNotify && (
@@ -175,7 +178,7 @@ export function PosReturnDetailsPanel({
               }
             >
               <BellRing className="me-1.5 h-3.5 w-3.5" />
-              Notify
+              {t('cartOps.returns.notify')}
             </Button>
           )}
           <Button
@@ -187,7 +190,7 @@ export function PosReturnDetailsPanel({
             onClick={() => void refetch()}
           >
             <RefreshCw className={`me-1.5 h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} />
-            Refresh
+            {t('cartOps.returns.refresh')}
           </Button>
         </div>
       </div>
@@ -208,16 +211,20 @@ export function PosReturnDetailsPanel({
                 )}
               </div>
               <CardDescription className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                <span className="font-mono">Invoice: {detail.originalInvoiceNumber}</span>
+                <span className="font-mono">
+                  {t('cartOps.returns.invoicePrefix', { number: detail.originalInvoiceNumber })}
+                </span>
                 <span className="inline-flex items-center gap-1">
                   <User className="h-3 w-3" />
                   {detail.customerName}
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <CalendarClock className="h-3 w-3" />
-                  {new Date(detail.returnDate).toLocaleDateString()}
+                  {new Date(detail.returnDate).toLocaleDateString(locale)}
                 </span>
-                {refund?.createdByName && <span>Created by: {refund.createdByName}</span>}
+                {refund?.createdByName && (
+                  <span>{t('cartOps.returns.createdBy', { name: refund.createdByName })}</span>
+                )}
               </CardDescription>
             </div>
 
@@ -239,20 +246,26 @@ export function PosReturnDetailsPanel({
         <CardContent className="space-y-4">
           {/* Financial Summary Cards */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="rounded-lg border border-slate-200 dark:border-[#222d42] bg-slate-50/70 dark:bg-[#0b0e14]/70 p-3">
-              <p className="text-[11px] font-medium text-muted-foreground">Requested Amount</p>
+            <div className="rounded-lg border border-border bg-surface-subtle/70 p-3">
+              <p className="text-[11px] font-medium text-muted-foreground">
+                {t('cartOps.returns.requestedAmount')}
+              </p>
               <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums">
                 {formatMoney(requestedAmount, currencySymbol)}
               </p>
             </div>
-            <div className="rounded-lg border border-slate-200 dark:border-[#222d42] bg-slate-50/70 dark:bg-[#0b0e14]/70 p-3">
-              <p className="text-[11px] font-medium text-muted-foreground">Approved Amount</p>
+            <div className="rounded-lg border border-border bg-surface-subtle/70 p-3">
+              <p className="text-[11px] font-medium text-muted-foreground">
+                {t('cartOps.returns.approvedAmount')}
+              </p>
               <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums">
                 {formatMoney(approvedAmount, currencySymbol)}
               </p>
             </div>
-            <div className="rounded-lg border border-slate-200 dark:border-[#222d42] bg-slate-50/70 dark:bg-[#0b0e14]/70 p-3">
-              <p className="text-[11px] font-medium text-muted-foreground">Refunded Amount</p>
+            <div className="rounded-lg border border-border bg-surface-subtle/70 p-3">
+              <p className="text-[11px] font-medium text-muted-foreground">
+                {t('cartOps.returns.refundedAmount')}
+              </p>
               <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums">
                 {formatMoney(refundedAmount, currencySymbol)}
               </p>
@@ -263,22 +276,26 @@ export function PosReturnDetailsPanel({
             <Alert variant="destructive">
               <XCircle />
               <AlertTitle>
-                Return {refund?.status === 'CANCELLED' ? 'Cancelled' : 'Rejected'}
+                {refund?.status === 'CANCELLED'
+                  ? t('cartOps.returns.returnCancelledTitle')
+                  : t('cartOps.returns.returnRejectedTitle')}
               </AlertTitle>
               <AlertDescription>
-                {rejectionMessage || 'This return/refund request was closed without payout.'}
+                {rejectionMessage || t('cartOps.returns.closedWithoutPayout')}
               </AlertDescription>
             </Alert>
           )}
 
           {detail.exchange && (
-            <div className="rounded-lg border border-slate-200 dark:border-[#222d42] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-3 text-xs flex flex-wrap items-center justify-between gap-2">
+            <div className="rounded-lg border border-border bg-surface-subtle/50 p-3 text-xs flex flex-wrap items-center justify-between gap-2">
               <span>
-                Exchange Replacement Invoice:{' '}
+                {t('cartOps.returns.exchangeReplacementInvoice')}{' '}
                 <strong className="font-mono">{detail.exchange.replacementInvoiceNumber}</strong>
               </span>
               <span className="font-mono tabular-nums">
-                Net Difference: {formatMoney(detail.exchange.netDifference, currencySymbol)}
+                {t('cartOps.returns.netDifference', {
+                  amount: formatMoney(detail.exchange.netDifference, currencySymbol),
+                })}
               </span>
             </div>
           )}
@@ -289,7 +306,9 @@ export function PosReturnDetailsPanel({
       {showReceipt && refund && (
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-semibold">Refund Receipt</CardTitle>
+            <CardTitle className="text-xs font-semibold">
+              {t('cartOps.returns.refundReceiptTitle')}
+            </CardTitle>
             <div className="flex items-center gap-2">
               <Button
                 type="button"
@@ -301,7 +320,9 @@ export function PosReturnDetailsPanel({
                 }
               >
                 <Printer className="me-1 h-3 w-3" />
-                {receiptVariant === 'thermal' ? '80mm' : 'A4'}
+                {receiptVariant === 'thermal'
+                  ? t('cartOps.returns.receipt80mm')
+                  : t('cartOps.returns.receiptA4')}
               </Button>
               <Button
                 type="button"
@@ -328,20 +349,20 @@ export function PosReturnDetailsPanel({
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-semibold">
-            Returned Items ({detail.lines.length})
+            {t('cartOps.returns.returnedItemsTitle', { count: detail.lines.length })}
           </CardTitle>
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Item</TableHead>
-                <TableHead>SKU</TableHead>
-                <TableHead className="text-right">Qty</TableHead>
-                <TableHead>Condition</TableHead>
-                <TableHead>Disposition</TableHead>
-                <TableHead>Warehouse</TableHead>
-                <TableHead className="text-right">Refund Total</TableHead>
+                <TableHead>{t('cartOps.returns.colItem')}</TableHead>
+                <TableHead>{t('cartOps.returns.colSku')}</TableHead>
+                <TableHead className="text-end">{t('cartOps.returns.colQty')}</TableHead>
+                <TableHead>{t('cartOps.returns.colCondition')}</TableHead>
+                <TableHead>{t('cartOps.returns.colDisposition')}</TableHead>
+                <TableHead>{t('cartOps.returns.colWarehouse')}</TableHead>
+                <TableHead className="text-end">{t('cartOps.returns.colRefundTotal')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -351,19 +372,23 @@ export function PosReturnDetailsPanel({
                   <TableCell className="font-mono text-xs text-muted-foreground">
                     {line.itemSku}
                   </TableCell>
-                  <TableCell className="text-right font-mono text-xs tabular-nums">
+                  <TableCell className="text-end font-mono text-xs tabular-nums">
                     {Number(line.quantity).toFixed(2)}
                   </TableCell>
                   <TableCell>
                     <Badge variant="outline" className="text-[10px]">
-                      {line.condition}
+                      {t(`cartOps.returns.conditions.${line.condition}`, {
+                        defaultValue: line.condition,
+                      })}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">
-                    {line.disposition}
+                    {t(`cartOps.returns.dispositions.${line.disposition}`, {
+                      defaultValue: line.disposition,
+                    })}
                   </TableCell>
                   <TableCell className="text-xs">{line.destinationWarehouseName || '—'}</TableCell>
-                  <TableCell className="text-right font-mono text-xs tabular-nums">
+                  <TableCell className="text-end font-mono text-xs tabular-nums">
                     {formatMoney(line.refundLineTotal, currencySymbol)}
                   </TableCell>
                 </TableRow>
@@ -378,16 +403,20 @@ export function PosReturnDetailsPanel({
         {refund?.approvals && refund.approvals.length > 0 && (
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold">Approvals</CardTitle>
+              <CardTitle className="text-sm font-semibold">
+                {t('cartOps.returns.approvalsTitle')}
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2.5">
               {refund.approvals.map((ap) => (
                 <div
                   key={ap.id}
-                  className="rounded-md border border-slate-200 dark:border-[#222d42] p-2.5 text-xs space-y-1"
+                  className="rounded-md border border-border p-2.5 text-xs space-y-1"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium">Level {ap.approvalLevel}</span>
+                    <span className="font-medium">
+                      {t('cartOps.returns.approvalLevel', { level: ap.approvalLevel })}
+                    </span>
                     <Badge
                       variant={
                         ap.decision === 'APPROVED'
@@ -406,11 +435,15 @@ export function PosReturnDetailsPanel({
                   </div>
                   <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2">
                     <span>
-                      Approver:{' '}
-                      {ap.approvedByName || ap.assignedApproverName || 'Pending assignment'}
+                      {t('cartOps.returns.approverLabel', {
+                        name:
+                          ap.approvedByName ||
+                          ap.assignedApproverName ||
+                          t('cartOps.returns.pendingAssignment'),
+                      })}
                     </span>
                     {ap.decidedAt && (
-                      <span>{new Date(ap.decidedAt).toLocaleString()}</span>
+                      <span>{new Date(ap.decidedAt).toLocaleString(locale)}</span>
                     )}
                   </div>
                   {ap.comments && (
@@ -428,7 +461,7 @@ export function PosReturnDetailsPanel({
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-1.5 text-sm font-semibold">
                 <CreditCard className="h-4 w-4 text-primary" />
-                Payments
+                {t('cartOps.returns.paymentsTitle')}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2.5">
@@ -436,7 +469,7 @@ export function PosReturnDetailsPanel({
                 ? refund.payments.map((pay) => (
                     <div
                       key={pay.id}
-                      className="rounded-md border border-slate-200 dark:border-[#222d42] p-2.5 text-xs space-y-1"
+                      className="rounded-md border border-border p-2.5 text-xs space-y-1"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-medium">{pay.paymentMethod}</span>
@@ -451,10 +484,10 @@ export function PosReturnDetailsPanel({
                       </div>
                       <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2">
                         <span className="font-mono">
-                          Ref: {pay.externalReference || '—'}
+                          {t('cartOps.returns.refPrefix', { ref: pay.externalReference || '—' })}
                         </span>
                         {pay.processedAt && (
-                          <span>{new Date(pay.processedAt).toLocaleString()}</span>
+                          <span>{new Date(pay.processedAt).toLocaleString(locale)}</span>
                         )}
                       </div>
                     </div>
@@ -462,9 +495,11 @@ export function PosReturnDetailsPanel({
                 : detail.refundTransactions.map((tx) => (
                     <div
                       key={tx.id}
-                      className="rounded-md border border-slate-200 dark:border-[#222d42] p-2.5 text-xs flex items-center justify-between gap-2"
+                      className="rounded-md border border-border p-2.5 text-xs flex items-center justify-between gap-2"
                     >
-                      <span className="font-medium">{tx.paymentMethod ?? 'REFUND'}</span>
+                      <span className="font-medium">
+                        {tx.paymentMethod ?? t('cartOps.returns.refundFallback')}
+                      </span>
                       <span className="font-mono font-semibold tabular-nums">
                         {formatMoney(tx.amount, currencySymbol)}
                       </span>
@@ -479,20 +514,22 @@ export function PosReturnDetailsPanel({
       {refund?.statusHistory && refund.statusHistory.length > 0 && (
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-semibold">Status History</CardTitle>
+            <CardTitle className="text-sm font-semibold">
+              {t('cartOps.returns.statusHistoryTitle')}
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             {refund.statusHistory.map((hist) => (
               <div
                 key={hist.id}
-                className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200/70 dark:border-[#222d42]/70 pb-2 last:border-b-0 last:pb-0 text-xs"
+                className="flex flex-wrap items-start justify-between gap-2 border-b border-border/70 pb-2 last:border-b-0 last:pb-0 text-xs"
               >
                 <div className="space-y-0.5">
                   <div className="flex flex-wrap items-center gap-1.5 font-medium">
                     {hist.previousStatus && (
                       <>
                         <span className="text-muted-foreground">{hist.previousStatus}</span>
-                        <span className="text-muted-foreground">→</span>
+                        <span className="text-muted-foreground inline-block rtl:rotate-180">→</span>
                       </>
                     )}
                     <span>{hist.newStatus}</span>
@@ -501,9 +538,9 @@ export function PosReturnDetailsPanel({
                     <p className="text-muted-foreground">{hist.changeReason}</p>
                   )}
                 </div>
-                <div className="text-right text-[11px] text-muted-foreground">
+                <div className="text-end text-[11px] text-muted-foreground">
                   {hist.changedByName && <div>{hist.changedByName}</div>}
-                  <div>{new Date(hist.createdAt).toLocaleString()}</div>
+                  <div>{new Date(hist.createdAt).toLocaleString(locale)}</div>
                 </div>
               </div>
             ))}

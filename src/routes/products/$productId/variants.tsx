@@ -87,7 +87,7 @@ function ProductVariantsPage() {
         <div className="flex items-center gap-4">
           <Button asChild variant="ghost" size="icon">
             <Link to="/products/$productId" params={{ productId }}>
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
             </Link>
           </Button>
           <div>
@@ -154,12 +154,12 @@ function ProductVariantsPage() {
           {/* Controls & Metrics */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="relative max-w-sm flex-1">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-3 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder={t("products.variantsPage.searchPlaceholder")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 text-sm"
+                className="ps-9 text-sm"
               />
             </div>
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -195,13 +195,13 @@ function ProductVariantsPage() {
                 size="sm"
                 className="mt-4"
               >
-                <Sparkles className="mr-1.5 h-4 w-4" />
+                <Sparkles className="me-1.5 h-4 w-4" />
                 {t("products.variantsPage.generateMatrixBtn")}
               </Button>
             </div>
           ) : (
             <div className="overflow-x-auto rounded-lg border bg-card">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="border-b bg-muted/50 font-medium text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3">
@@ -216,7 +216,7 @@ function ProductVariantsPage() {
                     <th className="px-4 py-3">
                       {t("products.variantsPage.colStatus")}
                     </th>
-                    <th className="px-4 py-3 text-right">
+                    <th className="px-4 py-3 text-end">
                       {t("products.variantsPage.colActions")}
                     </th>
                   </tr>
@@ -274,16 +274,16 @@ function ProductVariantsPage() {
                         >
                           {v.isActive ? (
                             <>
-                              <CheckCircle2 className="h-3 w-3" /> Active
+                              <CheckCircle2 className="h-3 w-3" /> {t("products.common.active")}
                             </>
                           ) : (
                             <>
-                              <XCircle className="h-3 w-3" /> Inactive
+                              <XCircle className="h-3 w-3" /> {t("products.common.inactive")}
                             </>
                           )}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-end">
                         <Button
                           variant="ghost"
                           size="sm"

@@ -30,21 +30,21 @@ export const MetricCard: React.FC<MetricCardProps> = ({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
       className={cn(
-        'relative overflow-hidden rounded-md border border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#111622] p-4 text-slate-900 dark:text-slate-100 shadow-xs transition-all hover:border-amber-500/40 dark:hover:border-[#facc15]/40',
+        'relative overflow-hidden rounded-[18px] border border-border bg-card p-5 text-card-foreground transition-colors hover:border-border-strong',
         className,
       )}
     >
-      <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+      <div className="flex items-center justify-between text-xs font-semibold tracking-tight text-muted-foreground">
         <span>{label}</span>
-        {icon && <div className="text-slate-400 dark:text-slate-400">{icon}</div>}
+        {icon && <div className="text-muted-foreground">{icon}</div>}
       </div>
 
-      <div className="mt-2 flex items-baseline gap-1.5">
-        <span className="font-mono-numbers text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+      <div className="mt-2.5 flex items-baseline gap-1.5">
+        <span className="apple-display font-mono-numbers text-2xl font-semibold text-foreground">
           {value}
         </span>
         {unit && (
-          <span className="font-mono-numbers text-xs text-slate-500 dark:text-slate-400">
+          <span className="font-mono-numbers text-xs text-muted-foreground">
             {unit}
           </span>
         )}
@@ -54,21 +54,20 @@ export const MetricCard: React.FC<MetricCardProps> = ({
         <div className="mt-2 flex items-center gap-1.5 text-xs">
           <span
             className={cn(
-              'font-mono-numbers font-medium',
-              trend.isPositive ? 'text-emerald-400' : 'text-rose-400',
+              'font-mono-numbers font-semibold',
+              trend.isPositive
+                ? 'text-[var(--status-emerald-text)]'
+                : 'text-[var(--status-rose-text)]',
             )}
           >
             {trend.isPositive ? '+' : ''}
             {trend.value}%
           </span>
           {trend.period && (
-            <span className="text-slate-500">vs {trend.period}</span>
+            <span className="text-muted-foreground">vs {trend.period}</span>
           )}
         </div>
       )}
-
-      {/* ClickHouse subtle amber precision highlight */}
-      <div className="absolute top-0 right-0 h-1 w-8 bg-amber-400/80 rounded-bl-sm" />
     </motion.div>
   )
 }

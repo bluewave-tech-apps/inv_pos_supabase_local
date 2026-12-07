@@ -3,7 +3,7 @@
  * Feature: 007-stock-balance-engine (US7 / T050)
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { RotateCcw, AlertTriangle, CheckCircle2, Loader2, AlertCircle } from 'lucide-react';
 import {
   Dialog,
@@ -43,9 +43,19 @@ export function TransactionReversalDialog({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+  useEffect(() => {
+    setReversalReason('');
+    setErrorMessage(null);
+    setSuccessMessage(null);
+  }, [isOpen, targetTransaction?.id]);
+
+  const isTransferBlocked =
+    targetTransaction?.transactionType === 'TRANSFER_DISPATCH' ||
+    targetTransaction?.transactionType === 'TRANSFER_RECEIPT';
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!targetTransaction) return;
+    if (!targetTransaction || isTransferBlocked) return;
 
     setErrorMessage(null);
     setSuccessMessage(null);
@@ -130,12 +140,23 @@ export function TransactionReversalDialog({
             </div>
           )}
 
-          <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-md text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>
-              This will generate an immutable <strong>INVENTORY_REVERSAL</strong> document with mirror opposite quantities. Original records will NOT be deleted.
-            </span>
-          </div>
+          {isTransferBlocked ? (
+            <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-md text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                Posted <strong>{targetTransaction?.transactionType}</strong> documents cannot be
+                reversed directly (011 FR-029). Use formal receiving, transfer exception
+                reconciliation, or the Recall to Source action for open standalone dispatches.
+              </span>
+            </div>
+          ) : (
+            <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-md text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                This will generate an immutable <strong>INVENTORY_REVERSAL</strong> document with mirror opposite quantities. Original records will NOT be deleted.
+              </span>
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="reversal-reason">
@@ -146,6 +167,7 @@ export function TransactionReversalDialog({
               placeholder="e.g. Erroneous quantity entered during physical receiving"
               value={reversalReason}
               onChange={(e) => setReversalReason(e.target.value)}
+              disabled={isSubmitting || isTransferBlocked}
               required
               minLength={5}
             />
@@ -157,7 +179,7 @@ export function TransactionReversalDialog({
             </Button>
             <Button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || isTransferBlocked}
               className="bg-amber-600 hover:bg-amber-700 text-white"
             >
               {isSubmitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}

@@ -1,4 +1,5 @@
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 import { AlertTriangle, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -10,17 +11,18 @@ export function PosRouteErrorFallback({
   error: Error
   reset?: () => void
 }) {
+  const { t } = useTranslation('pos')
   return (
-    <div className="flex min-h-[280px] flex-col items-center justify-center rounded-xl border border-rose-500/30 bg-rose-950/10 p-6 text-center">
-      <AlertTriangle className="mb-3 h-10 w-10 text-rose-400" />
-      <h2 className="text-lg font-semibold text-foreground">POS Module Error</h2>
+    <div className="flex min-h-[280px] flex-col items-center justify-center rounded-[18px] border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] p-6 text-center">
+      <AlertTriangle className="mb-3 h-10 w-10 text-[var(--status-rose-text)]" />
+      <h2 className="text-lg font-semibold text-foreground">{t('errorBoundary.title')}</h2>
       <p className="mt-1 max-w-md text-sm text-muted-foreground">
-        {error?.message || 'An unexpected error occurred while loading the POS view.'}
+        {error?.message || t('errorBoundary.defaultMessage')}
       </p>
       {reset && (
         <Button variant="outline" size="sm" className="mt-4" onClick={reset}>
-          <RotateCcw className="mr-2 h-4 w-4" />
-          Retry
+          <RotateCcw className="me-2 h-4 w-4" />
+          {t('errorBoundary.retry')}
         </Button>
       )}
     </div>
@@ -61,10 +63,10 @@ const STATUS_STYLE_MAP: Record<string, string> = {
   RESOLVED: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400',
   RECONCILED: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400',
   COMPLETED: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400',
-  DRAFT: 'border-slate-500/40 bg-slate-500/15 text-slate-300',
-  REGISTERED: 'border-slate-500/40 bg-slate-500/15 text-slate-300',
-  CLOSED: 'border-slate-500/40 bg-slate-500/15 text-slate-300',
-  ENDED: 'border-slate-500/40 bg-slate-500/15 text-slate-300',
+  DRAFT: 'border-slate-500/40 bg-slate-500/15 text-foreground/85',
+  REGISTERED: 'border-slate-500/40 bg-slate-500/15 text-foreground/85',
+  CLOSED: 'border-slate-500/40 bg-slate-500/15 text-foreground/85',
+  ENDED: 'border-slate-500/40 bg-slate-500/15 text-foreground/85',
   INACTIVE: 'border-zinc-500/40 bg-zinc-500/15 text-zinc-400',
   MAINTENANCE: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
   PENDING: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
@@ -85,11 +87,15 @@ const STATUS_STYLE_MAP: Record<string, string> = {
 }
 
 export function PosStatusBadge({ status }: { status: string }) {
+  const { t } = useTranslation('pos')
   const cls =
-    STATUS_STYLE_MAP[status] ?? 'border-slate-500/30 bg-slate-500/10 text-slate-300'
+    STATUS_STYLE_MAP[status] ?? 'border-slate-500/30 bg-slate-500/10 text-foreground/85'
+  const label = t(`errorBoundary.statuses.${status}`, {
+    defaultValue: status.replace(/_/g, ' '),
+  })
   return (
     <Badge variant="outline" className={`font-medium ${cls}`}>
-      {status.replace(/_/g, ' ')}
+      {label}
     </Badge>
   )
 }

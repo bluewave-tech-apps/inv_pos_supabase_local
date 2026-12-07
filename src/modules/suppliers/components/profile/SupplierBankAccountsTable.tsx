@@ -16,9 +16,11 @@ import {
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import {
+  AlertCircle,
   Eye,
   EyeOff,
   CheckCircle2,
+  X,
   XCircle,
   Trash2,
   Star,
@@ -44,10 +46,12 @@ export const SupplierBankAccountsTable: React.FC<SupplierBankAccountsTableProps>
   const queryClient = useQueryClient();
   const [unmaskedAccounts, setUnmaskedAccounts] = useState<Record<string, { accountNumber: string; iban: string | null }>>({});
   const [loadingUnmaskId, setLoadingUnmaskId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Unmask mutation
   const unmaskMutation = useMutation({
     mutationFn: async (bankAccountId: string) => {
+      setActionError(null);
       setLoadingUnmaskId(bankAccountId);
       return await unmaskSupplierBankAccountServerFn({ data: bankAccountId });
     },
@@ -61,8 +65,12 @@ export const SupplierBankAccountsTable: React.FC<SupplierBankAccountsTableProps>
       }));
       setLoadingUnmaskId(null);
     },
-    onError: (err: any) => {
-      alert(err.message || 'Permission denied: Cannot unmask banking details.');
+    onError: (err: unknown) => {
+      setActionError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Unable to unmask banking details.'
+      );
       setLoadingUnmaskId(null);
     },
   });
@@ -89,6 +97,7 @@ export const SupplierBankAccountsTable: React.FC<SupplierBankAccountsTableProps>
       bankAccountId: string;
       decision: 'VERIFIED' | 'REJECTED';
     }) => {
+      setActionError(null);
       return await verifySupplierBankAccountServerFn({
         data: {
           bankAccountId,
@@ -100,20 +109,32 @@ export const SupplierBankAccountsTable: React.FC<SupplierBankAccountsTableProps>
       queryClient.invalidateQueries({ queryKey: ['supplier-bank-accounts', supplierId] });
       queryClient.invalidateQueries({ queryKey: ['supplier', supplierId] });
     },
-    onError: (err: any) => {
-      alert(err.message || 'Failed to verify bank account');
+    onError: (err: unknown) => {
+      setActionError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Failed to verify bank account.'
+      );
     },
   });
 
   // Delete mutation
   const deleteMutation = useMutation({
     mutationFn: async (bankAccountId: string) => {
+      setActionError(null);
       if (!confirm('Are you sure you want to delete this bank account?')) return;
       return await deleteSupplierBankAccountServerFn({ data: bankAccountId });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['supplier-bank-accounts', supplierId] });
       queryClient.invalidateQueries({ queryKey: ['supplier', supplierId] });
+    },
+    onError: (err: unknown) => {
+      setActionError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Failed to delete bank account.'
+      );
     },
   });
 
@@ -126,7 +147,29 @@ export const SupplierBankAccountsTable: React.FC<SupplierBankAccountsTableProps>
   }
 
   return (
-    <div className="rounded-lg border border-border/80 overflow-hidden">
+    <div className="space-y-3">
+      {actionError && (
+        <div
+          role="alert"
+          className="p-3 rounded-lg bg-destructive/10 text-destructive text-xs flex items-center justify-between gap-2"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{actionError}</span>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => setActionError(null)}
+            className="h-5 w-5 text-destructive hover:text-destructive hover:bg-destructive/15 shrink-0"
+            aria-label="Dismiss error"
+          >
+            <X className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      )}
+      <div className="rounded-lg border border-border/80 overflow-hidden">
       <Table>
         <TableHeader className="bg-muted/40">
           <TableRow>
@@ -287,6 +330,7 @@ export const SupplierBankAccountsTable: React.FC<SupplierBankAccountsTableProps>
           })}
         </TableBody>
       </Table>
+      </div>
     </div>
   );
 };

@@ -43,6 +43,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -52,6 +62,10 @@ import {
   getSalesOrderStockAvailabilityServerFn,
   resolveSalesOrderLinePriceServerFn,
 } from '../api/sales-orders.api';
+import { getEffectiveOverrideLimitPreviewServerFn } from '@/modules/pricing/api/price-override-policy.api';
+import { resolveEffectiveSalesChannelServerFn } from '@/modules/sales-channels/api/sales-channel-assignments.api';
+import { simulatePromotionsServerFn } from '@/modules/promotions/api/calculation.api';
+import { DiscountBreakdownCard } from '@/modules/promotions/components/DiscountBreakdownCard';
 import {
   SalesOrderCreateFormSchema,
   type SalesOrderCreateFormValues,
@@ -122,11 +136,13 @@ export interface SalesOrderWizardLine {
   basePrice?: string | null;
   priceSource?: string | null;
   pricingSnapshot?: unknown | null;
+  manualPriceReason?: string | null;
 }
 
 export interface SalesOrderCreatePayload {
   customerId: string;
   branchId?: string;
+  salesChannelId?: string;
   orderDate: string;
   deliveryDate?: string;
   notes?: string;
@@ -237,6 +253,7 @@ export function SalesOrderWizard({
     defaultValues: {
       customerId: customers[0]?.id ?? '',
       branchId: '',
+      salesChannelId: '',
       orderDate: todayStr,
       deliveryDate: '',
       notes: '',
@@ -267,8 +284,78 @@ export function SalesOrderWizard({
 
   const watchedCustomerId = useWatch({ control: form.control, name: 'customerId' });
   const watchedBranchId = useWatch({ control: form.control, name: 'branchId' });
+  const watchedSalesChannelId = useWatch({ control: form.control, name: 'salesChannelId' });
   const watchedOrderDate = useWatch({ control: form.control, name: 'orderDate' });
   const watchedLines = useWatch({ control: form.control, name: 'lines' });
+
+  const effectiveChannelQuery = useQuery({
+    queryKey: ['sales-channels', 'effective', watchedBranchId],
+    queryFn: () =>
+      resolveEffectiveSalesChannelServerFn({
+        data: { branchId: watchedBranchId || undefined },
+      }),
+    staleTime: 60_000,
+  });
+
+  const effectiveOverridePolicyQuery = useQuery({
+    queryKey: ['pricing', 'effective-override-policy', watchedSalesChannelId],
+    queryFn: () =>
+      getEffectiveOverrideLimitPreviewServerFn({
+        data: {
+          salesChannelId: watchedSalesChannelId || null,
+        },
+      }),
+    staleTime: 60_000,
+  });
+
+  const promoLinesPayload = useMemo(
+    () =>
+      (watchedLines ?? [])
+        .filter((l) => Boolean(l?.inventoryItemId))
+        .map((l, idx) => {
+          const itemMeta = items.find((it) => it.id === l.inventoryItemId);
+          return {
+            lineId: `so_wiz_line_${idx}`,
+            inventoryItemId: l.inventoryItemId,
+            productId: itemMeta?.productId ?? null,
+            variantId: itemMeta?.variantId ?? null,
+            quantity: l.orderedQuantity || '1',
+            unitPrice: l.unitPrice || '0.00',
+          };
+        }),
+    [watchedLines, items]
+  );
+
+  const promoPreviewQuery = useQuery({
+    queryKey: [
+      'sales-order',
+      'promo-preview',
+      watchedBranchId,
+      watchedCustomerId,
+      watchedSalesChannelId,
+      promoLinesPayload.map((l) => `${l.inventoryItemId}:${l.quantity}:${l.unitPrice}`).join('|'),
+    ],
+    queryFn: () =>
+      simulatePromotionsServerFn({
+        data: {
+          branchId: watchedBranchId || '1',
+          channel: 'DIRECT_SALES',
+          salesChannelId: watchedSalesChannelId || null,
+          customerId: watchedCustomerId || null,
+          lines: promoLinesPayload,
+        },
+      }),
+    enabled: promoLinesPayload.length > 0 && Boolean(watchedBranchId),
+    staleTime: 15_000,
+  });
+
+  useEffect(() => {
+    const res = effectiveChannelQuery.data;
+    if (!res) return;
+    if (!watchedSalesChannelId && res.resolvedChannelId) {
+      form.setValue('salesChannelId', res.resolvedChannelId, { shouldDirty: false });
+    }
+  }, [effectiveChannelQuery.data, form, watchedSalesChannelId]);
 
   // Track lines whose unitPrice was manually edited by the user, plus async price resolution state
   const manualPriceFieldIdsRef = useRef<Set<string>>(new Set());
@@ -335,6 +422,7 @@ export function SalesOrderWizard({
             quantity: qtyVal,
             customerId: params.customerId || undefined,
             branchId: params.branchId || undefined,
+            salesChannelId: watchedSalesChannelId || undefined,
           },
         });
 
@@ -403,20 +491,31 @@ export function SalesOrderWizard({
     }
   }, [fields, resolveLinePrice, watchedBranchId, watchedCustomerId, watchedLines]);
 
-  // Re-resolve non-manual line prices when Customer or Branch changes
+  // Re-resolve non-manual line prices when Customer, Branch, or Sales Channel changes;
+  // prompt if Customer changed while manual price overrides exist
+  const [customerRepricePromptOpen, setCustomerRepricePromptOpen] = useState(false);
   const prevContextRef = useRef({
     customerId: customers[0]?.id ?? '',
     branchId: '',
+    salesChannelId: '',
   });
   useEffect(() => {
     const prev = prevContextRef.current;
-    if (prev.customerId === watchedCustomerId && prev.branchId === watchedBranchId) {
+    const customerChanged = prev.customerId !== watchedCustomerId;
+    const branchChanged = prev.branchId !== (watchedBranchId ?? '');
+    const channelChanged = prev.salesChannelId !== (watchedSalesChannelId ?? '');
+    if (!customerChanged && !branchChanged && !channelChanged) {
       return;
     }
     prevContextRef.current = {
       customerId: watchedCustomerId,
       branchId: watchedBranchId ?? '',
+      salesChannelId: watchedSalesChannelId ?? '',
     };
+
+    if (customerChanged && manualPriceFieldIdsRef.current.size > 0) {
+      setCustomerRepricePromptOpen(true);
+    }
 
     fields.forEach((field, idx) => {
       const line = watchedLines?.[idx];
@@ -428,7 +527,27 @@ export function SalesOrderWizard({
         branchId: watchedBranchId,
       });
     });
-  }, [fields, resolveLinePrice, watchedBranchId, watchedCustomerId, watchedLines]);
+  }, [fields, resolveLinePrice, watchedBranchId, watchedCustomerId, watchedLines, watchedSalesChannelId]);
+
+  const handleConfirmOverwriteManualOverrides = () => {
+    setCustomerRepricePromptOpen(false);
+    fields.forEach((field, idx) => {
+      const line = watchedLines?.[idx];
+      if (!line?.inventoryItemId) return;
+      if (manualPriceFieldIdsRef.current.has(field.id)) {
+        void resolveLinePrice(
+          field.id,
+          {
+            inventoryItemId: line.inventoryItemId,
+            quantity: line.orderedQuantity || '1',
+            customerId: watchedCustomerId,
+            branchId: watchedBranchId,
+          },
+          { force: true }
+        );
+      }
+    });
+  };
 
   // Aggregate requested quantities per (inventoryItemId, warehouseId) across all lines
   const pairTotals = useMemo(() => {
@@ -822,12 +941,28 @@ export function SalesOrderWizard({
     }
   }, [fields, resolveLinePrice, watchedBranchId, watchedCustomerId, watchedLines]);
 
+  const channelOptions: ComboboxOption[] = useMemo(
+    () =>
+      (effectiveChannelQuery.data?.allowedChannels ?? []).map((ch) => ({
+        value: ch.id,
+        label: ch.name,
+        badge: ch.isDefault ? `${ch.code} • Default` : ch.code,
+        keywords: [ch.name, ch.code, ch.channelTypeCode],
+      })),
+    [effectiveChannelQuery.data]
+  );
+
+  const hasUnresolvedChannelConflict =
+    effectiveChannelQuery.data?.status === 'CONFLICT_REQUIRES_SELECTION' &&
+    !watchedSalesChannelId;
+
   const onFormSubmit = form.handleSubmit(async (values) => {
-    if (hasBlockedStock || isAnyStockUnresolved) return;
+    if (hasBlockedStock || isAnyStockUnresolved || hasUnresolvedChannelConflict) return;
 
     await onSubmitOrder({
       customerId: values.customerId,
       branchId: values.branchId?.trim() ? values.branchId.trim() : undefined,
+      salesChannelId: values.salesChannelId?.trim() ? values.salesChannelId.trim() : undefined,
       orderDate: values.orderDate,
       deliveryDate: values.deliveryDate?.trim() ? values.deliveryDate.trim() : undefined,
       notes: values.notes?.trim() ? values.notes.trim() : undefined,
@@ -845,6 +980,7 @@ export function SalesOrderWizard({
         basePrice: l.basePrice ?? null,
         priceSource: l.priceSource ?? null,
         pricingSnapshot: l.pricingSnapshot ?? null,
+        manualPriceReason: l.manualPriceReason ?? null,
       })),
     });
   });
@@ -944,6 +1080,52 @@ export function SalesOrderWizard({
               {!watchedBranchId && (
                 <p className="text-[11px] text-muted-foreground">
                   Auto-derived from first line&apos;s warehouse ({resolvedBranchInfo.name}).
+                </p>
+              )}
+            </div>
+
+            {/* Sales Channel (Resolved Default or Conflict Prompt) */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="so-sales-channel" className="flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-muted-foreground" />
+                  Sales Channel
+                </Label>
+                {effectiveChannelQuery.data?.resolutionSource &&
+                  effectiveChannelQuery.data.resolutionSource !== 'NONE' && (
+                    <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                      {effectiveChannelQuery.data.resolutionSource}
+                    </Badge>
+                  )}
+              </div>
+              <Controller
+                control={form.control}
+                name="salesChannelId"
+                render={({ field }) => (
+                  <Combobox
+                    id="so-sales-channel"
+                    options={channelOptions}
+                    value={field.value || ''}
+                    onChange={field.onChange}
+                    disabled={
+                      effectiveChannelQuery.data != null &&
+                      !effectiveChannelQuery.data.canSwitchChannel &&
+                      Boolean(effectiveChannelQuery.data.resolvedChannelId)
+                    }
+                    placeholder={
+                      hasUnresolvedChannelConflict
+                        ? 'Select channel to resolve role conflict...'
+                        : 'Select sales channel...'
+                    }
+                    searchPlaceholder="Search sales channel..."
+                    emptyText="No permitted active sales channels."
+                  />
+                )}
+              />
+              {hasUnresolvedChannelConflict && (
+                <p className="text-[11px] text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                  <AlertTriangle className="w-3 h-3 shrink-0" />
+                  Multiple active roles have conflicting default channels. Please select one manually.
                 </p>
               )}
             </div>
@@ -1293,6 +1475,75 @@ export function SalesOrderWizard({
                                   {fieldState.error.message}
                                 </p>
                               )}
+                              {(() => {
+                                const refStr = line?.basePrice;
+                                if (!refStr || line?.priceSource !== 'MANUAL') return null;
+                                const refDec = new Decimal(refStr || '0');
+                                const reqDec = new Decimal(priceField.value || '0');
+                                const diffDec = reqDec.minus(refDec);
+                                if (diffDec.isZero()) return null;
+                                const pctDec = refDec.gt(0) && diffDec.lt(0)
+                                  ? refDec.minus(reqDec).div(refDec).times(100)
+                                  : new Decimal(0);
+                                const maxLimit = Number(
+                                  effectiveOverridePolicyQuery.data?.effectiveMaxDiscountPercent ??
+                                    effectivePolicy.maxUnapprovedDiscountPercent ??
+                                    '10'
+                                );
+                                const needsApproval =
+                                  (diffDec.lt(0) && pctDec.gt(maxLimit)) ||
+                                  (diffDec.gt(0) &&
+                                    effectiveOverridePolicyQuery.data?.allowPriceIncrease === false);
+                                return (
+                                  <div className="mt-1 space-y-1 text-[10px]">
+                                    <div className="flex flex-wrap items-center gap-1">
+                                      <span className="text-muted-foreground">
+                                        Ref: {currencyPrefix}{refDec.toFixed(2)}
+                                      </span>
+                                      <span className={diffDec.lt(0) ? 'text-amber-500' : 'text-blue-400'}>
+                                        ({diffDec.lt(0) ? `-${pctDec.toFixed(1)}%` : `+${diffDec.toFixed(2)}`})
+                                      </span>
+                                      <Badge
+                                        variant={needsApproval ? 'destructive' : 'outline'}
+                                        className="text-[9px] px-1 py-0 h-4"
+                                      >
+                                        {needsApproval ? 'Approval Required' : 'Within Allowed Limit'}
+                                      </Badge>
+                                    </div>
+                                    <Input
+                                      placeholder="Override reason..."
+                                      value={line.manualPriceReason ?? ''}
+                                      onChange={(e) =>
+                                        form.setValue(
+                                          `lines.${idx}.manualPriceReason`,
+                                          e.target.value
+                                        )
+                                      }
+                                      className="h-7 text-[11px]"
+                                    />
+                                  </div>
+                                );
+                              })()}
+                              {(() => {
+                                const minPriceStr =
+                                  (line?.pricingSnapshot as any)?.minimumSellingPrice
+                                    ?.effectiveMinimumPrice ?? null;
+                                if (!minPriceStr) return null;
+                                const unitDec = new Decimal(priceField.value || '0');
+                                const discPctDec = new Decimal(line?.discountPercent || '0').div(100);
+                                const netUnitDec = unitDec.times(new Decimal(1).minus(discPctDec));
+                                const minDec = new Decimal(minPriceStr);
+                                if (netUnitDec.gte(minDec)) return null;
+                                const shortfall = minDec.minus(netUnitDec);
+                                return (
+                                  <div className="mt-1 flex items-center gap-1 text-[10px] text-destructive">
+                                    <AlertTriangle className="h-3 w-3 shrink-0" />
+                                    <span>
+                                      Below Min Floor ({currencyPrefix}{minDec.toFixed(2)}, -{currencyPrefix}{shortfall.toFixed(2)})
+                                    </span>
+                                  </div>
+                                );
+                              })()}
                             </>
                           )}
                         />
@@ -1516,6 +1767,16 @@ export function SalesOrderWizard({
                 </div>
               </div>
 
+              {promoPreviewQuery.data && (
+                <DiscountBreakdownCard
+                  appliedPromotions={promoPreviewQuery.data.appliedPromotions}
+                  giftLines={promoPreviewQuery.data.giftLines}
+                  rejectedPromotions={promoPreviewQuery.data.rejectedPromotions}
+                  fallbackUsed={promoPreviewQuery.data.fallbackUsed}
+                  currencySymbol={currencyPrefix}
+                />
+              )}
+
               {totals.requiresDiscountApproval && (
                 <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 flex items-start gap-2 text-xs text-amber-300">
                   <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
@@ -1582,6 +1843,28 @@ export function SalesOrderWizard({
             </CardContent>
           </Card>
         </div>
+
+        <AlertDialog
+          open={customerRepricePromptOpen}
+          onOpenChange={setCustomerRepricePromptOpen}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Customer Changed — Preserve Manual Overrides?</AlertDialogTitle>
+              <AlertDialogDescription>
+                One or more order lines have manual price overrides. Keep your manual prices, or overwrite them with the new customer&apos;s resolved pricing rules?
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={() => setCustomerRepricePromptOpen(false)}>
+                Keep Manual Overrides
+              </AlertDialogCancel>
+              <AlertDialogAction onClick={handleConfirmOverwriteManualOverrides}>
+                Recalculate All Lines
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </form>
     </TooltipProvider>
   );

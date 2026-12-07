@@ -1,6 +1,9 @@
 import React, { useState } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { useToast } from '@/hooks/use-toast'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import {
@@ -14,8 +17,8 @@ import { useSalesChannelsStore } from '@/modules/sales-channels/stores/sales-cha
 export const Route = createFileRoute('/sales-channels/create')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Create Sales Channel',
-      description: 'Register a new internal or external sales channel in the omnichannel registry.',
+      title: i18n.t('sales-channels:seo.createTitle'),
+      description: i18n.t('sales-channels:seo.createDesc'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -25,8 +28,10 @@ export const Route = createFileRoute('/sales-channels/create')({
 })
 
 function CreateSalesChannelRoute() {
+  const { t } = useTranslation('sales-channels')
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const { toast } = useToast()
   const { setWizardStep } = useSalesChannelsStore()
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
@@ -40,6 +45,13 @@ function CreateSalesChannelRoute() {
       createSalesChannelServerFn({ data: values as never }),
     onSuccess: (created) => {
       setWizardStep(0)
+      toast({
+        title: t('routes.create.toastSuccessTitle'),
+        description: t('routes.create.toastSuccessDesc', {
+          name: created.name,
+          code: created.code,
+        }),
+      })
       queryClient.invalidateQueries({ queryKey: ['sales-channels'] })
       navigate({
         to: '/sales-channels/$channelId',
@@ -47,9 +59,14 @@ function CreateSalesChannelRoute() {
       })
     },
     onError: (err) => {
-      setErrorMessage(
-        err instanceof Error ? err.message : 'Failed to create sales channel'
-      )
+      const msg =
+        err instanceof Error ? err.message : t('routes.create.errorFallback')
+      setErrorMessage(msg)
+      toast({
+        title: t('routes.create.toastErrorTitle'),
+        description: msg,
+        variant: 'destructive',
+      })
     },
   })
 
@@ -60,6 +77,7 @@ function CreateSalesChannelRoute() {
           mode="create"
           channelTypes={lookupsQuery.data?.channelTypes ?? []}
           currencies={lookupsQuery.data?.currencies ?? []}
+          activePriceLists={lookupsQuery.data?.activePriceLists ?? []}
           isSubmitting={createMutation.isPending}
           errorMessage={errorMessage}
           onSubmit={async (values) => {

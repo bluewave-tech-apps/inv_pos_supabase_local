@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { Play, Plus, Trash2, CheckCircle2, XCircle, Gift } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -8,6 +9,7 @@ import { simulatePromotionsServerFn } from '../api/calculation.api'
 import type { PromotionCalculationResult } from '../services/promotion-calculation.service'
 
 export function PromotionSimulatorView() {
+  const { t } = useTranslation('promotions')
   const [branchId, setBranchId] = useState('1')
   const [channel, setChannel] = useState<'POS' | 'ONLINE_STORE' | 'MOBILE_APP' | 'DIRECT_SALES' | 'B2B_WHOLESALE'>('POS')
   const [customerGroupId, setCustomerGroupId] = useState('')
@@ -40,7 +42,7 @@ export function PromotionSimulatorView() {
       })
       setResult(res as PromotionCalculationResult)
     } catch (err: any) {
-      setError(err?.message || 'Simulation failed')
+      setError(err?.message || t('simulator.errFailed'))
     } finally {
       setRunning(false)
     }
@@ -50,46 +52,46 @@ export function PromotionSimulatorView() {
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <Card className="lg:col-span-5">
         <CardHeader>
-          <CardTitle className="text-base">Dry-Run Promotion Simulator (Zero Side-Effects)</CardTitle>
+          <CardTitle className="text-base">{t('simulator.inputCardTitle')}</CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleRun} className="space-y-4 text-sm">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-medium block mb-1">Branch ID</label>
+                <label className="text-xs font-medium block mb-1">{t('simulator.branchIdLabel')}</label>
                 <Input value={branchId} onChange={(e) => setBranchId(e.target.value)} />
               </div>
               <div>
-                <label className="text-xs font-medium block mb-1">Channel</label>
+                <label className="text-xs font-medium block mb-1">{t('simulator.channelLabel')}</label>
                 <select
                   value={channel}
                   onChange={(e) => setChannel(e.target.value as any)}
                   className="w-full h-9 rounded-md border bg-background px-2 text-xs"
                 >
-                  <option value="POS">POS</option>
-                  <option value="ONLINE_STORE">ONLINE_STORE</option>
-                  <option value="MOBILE_APP">MOBILE_APP</option>
-                  <option value="DIRECT_SALES">DIRECT_SALES</option>
-                  <option value="B2B_WHOLESALE">B2B_WHOLESALE</option>
+                  <option value="POS">{t('channels.POS')}</option>
+                  <option value="ONLINE_STORE">{t('channels.ONLINE_STORE')}</option>
+                  <option value="MOBILE_APP">{t('channels.MOBILE_APP')}</option>
+                  <option value="DIRECT_SALES">{t('channels.DIRECT_SALES')}</option>
+                  <option value="B2B_WHOLESALE">{t('channels.B2B_WHOLESALE')}</option>
                 </select>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-medium block mb-1">Customer Group ID</label>
+                <label className="text-xs font-medium block mb-1">{t('simulator.customerGroupIdLabel')}</label>
                 <Input
                   value={customerGroupId}
                   onChange={(e) => setCustomerGroupId(e.target.value)}
-                  placeholder="Optional"
+                  placeholder={t('common.optional')}
                 />
               </div>
               <div>
-                <label className="text-xs font-medium block mb-1">Coupons (comma separated)</label>
+                <label className="text-xs font-medium block mb-1">{t('simulator.couponsLabel')}</label>
                 <Input
                   value={couponInput}
                   onChange={(e) => setCouponInput(e.target.value)}
-                  placeholder="SAVE10, VIP20"
+                  placeholder={t('simulator.couponsPlaceholder')}
                   className="font-mono uppercase"
                 />
               </div>
@@ -97,7 +99,7 @@ export function PromotionSimulatorView() {
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold">Simulated Cart Lines</label>
+                <label className="text-xs font-semibold">{t('simulator.cartLinesLabel')}</label>
                 <Button
                   type="button"
                   size="sm"
@@ -115,7 +117,7 @@ export function PromotionSimulatorView() {
                     ])
                   }
                 >
-                  <Plus className="w-3.5 h-3.5 mr-1" /> Add Line
+                  <Plus className="w-3.5 h-3.5 me-1" /> {t('simulator.addLineBtn')}
                 </Button>
               </div>
 
@@ -123,7 +125,7 @@ export function PromotionSimulatorView() {
                 <div key={line.lineId} className="grid grid-cols-12 gap-2 items-center">
                   <Input
                     className="col-span-4 h-8 text-xs"
-                    placeholder="Item ID"
+                    placeholder={t('simulator.itemIdPlaceholder')}
                     value={line.inventoryItemId}
                     onChange={(e) =>
                       setLines((prev) =>
@@ -134,7 +136,7 @@ export function PromotionSimulatorView() {
                   <Input
                     className="col-span-3 h-8 text-xs"
                     type="number"
-                    placeholder="Qty"
+                    placeholder={t('simulator.qtyPlaceholder')}
                     value={line.quantity}
                     onChange={(e) =>
                       setLines((prev) =>
@@ -145,7 +147,7 @@ export function PromotionSimulatorView() {
                   <Input
                     className="col-span-4 h-8 text-xs"
                     type="number"
-                    placeholder="Unit Price"
+                    placeholder={t('simulator.unitPricePlaceholder')}
                     value={line.unitPrice}
                     onChange={(e) =>
                       setLines((prev) =>
@@ -170,8 +172,8 @@ export function PromotionSimulatorView() {
             {error && <p className="text-xs text-destructive">{error}</p>}
 
             <Button type="submit" className="w-full" disabled={running}>
-              <Play className="w-4 h-4 mr-1.5" />
-              {running ? 'Simulating...' : 'Run Simulation Preview'}
+              <Play className="w-4 h-4 me-1.5" />
+              {running ? t('simulator.simulatingBtn') : t('simulator.runSimulationBtn')}
             </Button>
           </form>
         </CardContent>
@@ -179,36 +181,36 @@ export function PromotionSimulatorView() {
 
       <Card className="lg:col-span-7">
         <CardHeader>
-          <CardTitle className="text-base">Simulation Output & Diagnostics</CardTitle>
+          <CardTitle className="text-base">{t('simulator.outputCardTitle')}</CardTitle>
         </CardHeader>
         <CardContent>
           {!result ? (
             <p className="text-sm text-muted-foreground">
-              Configure cart lines and click Run Simulation Preview to inspect applied & rejected promotions without mutating stock or coupons.
+              {t('simulator.emptyInstruction')}
             </p>
           ) : (
             <div className="space-y-4 text-sm">
               <div className="grid grid-cols-3 gap-3">
                 <div className="rounded-md border p-3">
-                  <div className="text-xs text-muted-foreground">Original Subtotal</div>
+                  <div className="text-xs text-muted-foreground">{t('simulator.originalSubtotal')}</div>
                   <div className="text-lg font-bold font-mono">${Number(result.originalSubtotal).toFixed(2)}</div>
                 </div>
                 <div className="rounded-md border p-3 text-emerald-700">
-                  <div className="text-xs">Total Promo Discount</div>
+                  <div className="text-xs">{t('simulator.totalPromoDiscount')}</div>
                   <div className="text-lg font-bold font-mono">-${Number(result.totalDiscount).toFixed(2)}</div>
                 </div>
                 <div className="rounded-md border p-3 bg-primary/5">
-                  <div className="text-xs text-muted-foreground">Final Net Total</div>
+                  <div className="text-xs text-muted-foreground">{t('simulator.finalNetTotal')}</div>
                   <div className="text-lg font-bold font-mono">${Number(result.finalNetTotal).toFixed(2)}</div>
                 </div>
               </div>
 
               <div>
                 <h4 className="font-semibold text-xs uppercase text-muted-foreground mb-2">
-                  Applied Promotions ({result.appliedPromotions.length})
+                  {t('simulator.appliedPromotionsTitle', { count: result.appliedPromotions.length })}
                 </h4>
                 {result.appliedPromotions.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">No promotions applied.</p>
+                  <p className="text-xs text-muted-foreground">{t('simulator.noPromotionsApplied')}</p>
                 ) : (
                   <div className="space-y-1.5">
                     {result.appliedPromotions.map((p) => (
@@ -230,17 +232,19 @@ export function PromotionSimulatorView() {
               {result.giftLines.length > 0 && (
                 <div>
                   <h4 className="font-semibold text-xs uppercase text-muted-foreground mb-2">
-                    Gift Items ({result.giftLines.length})
+                    {t('simulator.giftItemsTitle', { count: result.giftLines.length })}
                   </h4>
                   <div className="space-y-1">
                     {result.giftLines.map((g, i) => (
                       <div key={i} className="flex items-center justify-between rounded border p-2 text-xs">
                         <span className="flex items-center gap-1.5">
                           <Gift className="w-3.5 h-3.5 text-sky-600" />
-                          Item #{g.giftInventoryItemId} × {Number(g.giftQuantity)}
+                          {t('simulator.giftItemLabel', { id: g.giftInventoryItemId, qty: Number(g.giftQuantity) })}
                         </span>
                         <Badge variant={g.stockSufficient ? 'default' : 'destructive'}>
-                          {g.stockSufficient ? `In stock (${g.stockAvailable})` : g.giftPolicyApplied}
+                          {g.stockSufficient
+                            ? t('simulator.inStockCount', { count: g.stockAvailable })
+                            : t(`giftPolicies.${g.giftPolicyApplied}`, { defaultValue: g.giftPolicyApplied })}
                         </Badge>
                       </div>
                     ))}
@@ -250,7 +254,7 @@ export function PromotionSimulatorView() {
 
               <div>
                 <h4 className="font-semibold text-xs uppercase text-muted-foreground mb-2">
-                  Rejected Diagnostics ({result.rejectedPromotions.length})
+                  {t('simulator.rejectedDiagnosticsTitle', { count: result.rejectedPromotions.length })}
                 </h4>
                 <div className="space-y-1 max-h-48 overflow-y-auto">
                   {result.rejectedPromotions.map((r) => (

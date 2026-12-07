@@ -117,7 +117,7 @@ describe('Fulfillment Settings, Scoped RBAC & Dashboard KPI Tests', () => {
 
       vi.mocked(prisma.fulfillment.groupBy).mockResolvedValue([
         { status: 'ALLOCATED', _count: { status: 4 } },
-        { status: 'DELIVERED', _count: { status: 10 } },
+        { status: 'COMPLETED', _count: { status: 10 } },
       ] as any);
 
       const kpis = await analyticsService.getDashboardKPIs({
@@ -134,7 +134,12 @@ describe('Fulfillment Settings, Scoped RBAC & Dashboard KPI Tests', () => {
       expect(kpis.openExceptions).toBe(2);
       expect(kpis.completedToday).toBe(10);
       expect(kpis.statusBreakdown['ALLOCATED']).toBe(4);
-      expect(kpis.statusBreakdown['DELIVERED']).toBe(10);
+      expect(kpis.statusBreakdown['COMPLETED']).toBe(10);
+      expect(prisma.fulfillment.count).toHaveBeenNthCalledWith(3, {
+        where: expect.objectContaining({
+          status: 'COMPLETED',
+        }),
+      });
     });
   });
 

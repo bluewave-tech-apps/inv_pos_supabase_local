@@ -116,6 +116,7 @@ export type PosSuspendedCartStatus =
 export type PosApprovalOperationType =
   | 'MANUAL_DISCOUNT'
   | 'PRICE_OVERRIDE'
+  | 'MINIMUM_PRICE_EXCEPTION'
   | 'STOCK_OVERRIDE'
   | 'REFUND_OVERRIDE'
   | 'PAYMENT_VOID'

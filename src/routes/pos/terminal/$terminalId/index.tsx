@@ -6,10 +6,13 @@
 import React, { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useMutation } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Monitor, ArrowLeft, CreditCard } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import i18nInstance from '@/lib/i18n';
+import { generateSeoMeta } from '@/lib/seo/meta';
 import { executePOSCheckoutServerFn } from '@/modules/pos/api/pos-checkout.api';
 import { PosSessionLockOverlay } from '@/modules/pos/components/PosSessionLockOverlay';
 import { usePosActiveTerminalSession } from '@/modules/pos/hooks/usePosActiveTerminalSession';
@@ -21,10 +24,17 @@ import {
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate';
 
 export const Route = createFileRoute('/pos/terminal/$terminalId/')({
+  head: () => ({
+    meta: generateSeoMeta({
+      title: i18nInstance.t('pos:opsSeo.terminalCheckoutTitle'),
+      description: i18nInstance.t('pos:opsSeo.terminalCheckoutDesc'),
+    }),
+  }),
   component: PosTerminalCheckoutPage,
 });
 
 function PosTerminalCheckoutPage() {
+  const { t } = useTranslation('pos');
   const { terminalId } = Route.useParams();
   const cart = usePOSCartStore();
   const [completedResult, setCompletedResult] = useState<PosCheckoutResultSummary | null>(null);
@@ -47,7 +57,7 @@ function PosTerminalCheckoutPage() {
   const checkoutMutation = useMutation({
     mutationFn: () => {
       if (!activeSessionId) {
-        throw new Error('Active OPEN session is required before POS checkout.');
+        throw new Error(t('opsRoutes.terminalCheckout.sessionRequired'));
       }
       const warehouseFallback = activeWarehouseId || terminal?.defaultWarehouseId || '1';
       return executePOSCheckoutServerFn({
@@ -92,17 +102,17 @@ function PosTerminalCheckoutPage() {
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="sm" asChild>
               <Link to="/pos">
-                <ArrowLeft className="w-4 h-4 mr-1" />
-                POS Terminals
+                <ArrowLeft className="w-4 h-4 me-1 rtl:rotate-180" />
+                {t('opsRoutes.nav.posTerminals')}
               </Link>
             </Button>
             <div>
               <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
                 <Monitor className="w-6 h-6 text-primary" />
-                {terminal?.name || `Terminal #${terminalId}`}
+                {terminal?.name || t('opsRoutes.terminalCheckout.terminalFallback', { id: terminalId })}
               </h1>
               <p className="text-sm text-muted-foreground">
-                Counter checkout & immediate Goods Issue settlement
+                {t('opsRoutes.terminalCheckout.subtitle')}
               </p>
             </div>
           </div>
@@ -124,12 +134,14 @@ function PosTerminalCheckoutPage() {
         >
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Active Cart ({cart.items.length} items)</CardTitle>
+              <CardTitle className="text-base">
+                {t('opsRoutes.terminalCheckout.activeCart', { count: cart.items.length })}
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               {cart.items.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  Cart is currently empty. Add items from the main POS counter workspace.
+                  {t('opsRoutes.terminalCheckout.emptyCart')}
                 </p>
               ) : (
                 <div className="space-y-2">
@@ -141,7 +153,10 @@ function PosTerminalCheckoutPage() {
                       <div>
                         <div className="font-medium">{item.name}</div>
                         <div className="text-xs text-muted-foreground">
-                          Qty: {item.quantity} x {item.unitPrice}
+                          {t('opsRoutes.terminalCheckout.qtyLine', {
+                            qty: item.quantity,
+                            price: item.unitPrice,
+                          })}
                         </div>
                       </div>
                       <div className="font-mono font-medium">
@@ -156,8 +171,8 @@ function PosTerminalCheckoutPage() {
                       }}
                       disabled={!hasOpenSession || checkoutMutation.isPending}
                     >
-                      <CreditCard className="w-4 h-4 mr-2" />
-                      Complete POS Checkout
+                      <CreditCard className="w-4 h-4 me-2" />
+                      {t('opsRoutes.terminalCheckout.completeCheckout')}
                     </Button>
                   </div>
                 </div>

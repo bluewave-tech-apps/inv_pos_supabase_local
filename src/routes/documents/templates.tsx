@@ -44,7 +44,7 @@ function DocumentTemplatesPage() {
           <FileText className="h-6 w-6 text-indigo-600" />
           <div>
             <h1 className="text-2xl font-bold text-slate-900">Invoice & Receipt Print Templates</h1>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-muted-foreground">
               Multi-format layouts for Thermal 80mm, Thermal 58mm, A4, and A5 with reprint watermarking
             </p>
           </div>
@@ -59,7 +59,7 @@ function DocumentTemplatesPage() {
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-muted-foreground">
             <tr>
               <th className="px-4 py-3">Template Name</th>
               <th className="px-4 py-3">Document Type</th>
@@ -72,13 +72,13 @@ function DocumentTemplatesPage() {
           <tbody className="divide-y divide-slate-100">
             {loading ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
+                <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
                   Loading templates...
                 </td>
               </tr>
             ) : templates.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
+                <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
                   No custom print templates configured yet.
                 </td>
               </tr>

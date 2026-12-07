@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import {
   flexRender,
   getCoreRowModel,
@@ -37,6 +38,8 @@ import { printWithPageSize } from '../../utils/pos-print'
 import { PosPrintableReportLayout } from '../reports/PosPrintableReportLayout'
 
 export const PosEmployeePerformancePanel: React.FC = () => {
+  const { t, i18n } = useTranslation('pos')
+  const isAr = i18n.language.startsWith('ar')
   const [branchId, setBranchId] = useState<string>('ALL')
   const [terminalId, setTerminalId] = useState<string>('ALL')
   const [fromDate, setFromDate] = useState<string>('')
@@ -61,7 +64,7 @@ export const PosEmployeePerformancePanel: React.FC = () => {
 
   const currency = data?.currency ?? { code: 'USD', symbol: '$', decimalPlaces: 2 }
   const money = (v: number | null | undefined, signed = false) =>
-    formatPosMoney(v, currency, { signed, locale: 'en-US' })
+    formatPosMoney(v, currency, { signed, locale: isAr ? 'ar-EG' : 'en-US' })
 
   const exportMutation = useMutation({
     mutationFn: () =>
@@ -88,7 +91,7 @@ export const PosEmployeePerformancePanel: React.FC = () => {
     () => [
       {
         accessorKey: 'employeeName',
-        header: 'Cashier',
+        header: t('adminCore.performance.colCashier'),
         cell: ({ row }) => (
           <div>
             <div className="font-medium">{row.original.employeeName}</div>
@@ -100,38 +103,38 @@ export const PosEmployeePerformancePanel: React.FC = () => {
       },
       {
         accessorKey: 'shiftCount',
-        header: () => <div className="text-end">Shifts</div>,
+        header: () => <div className="text-end">{t('adminCore.performance.colShifts')}</div>,
         cell: ({ row }) => <div className="text-end font-mono-numbers">{row.original.shiftCount}</div>,
       },
       {
         accessorKey: 'salesCount',
-        header: () => <div className="text-end">Sales</div>,
+        header: () => <div className="text-end">{t('adminCore.performance.colSales')}</div>,
         cell: ({ row }) => <div className="text-end font-mono-numbers">{row.original.salesCount}</div>,
       },
       {
         accessorKey: 'grossSales',
-        header: () => <div className="text-end">Gross Sales</div>,
+        header: () => <div className="text-end">{t('adminCore.performance.colGrossSales')}</div>,
         cell: ({ row }) => (
           <div className="text-end font-mono-numbers font-semibold">{money(row.original.grossSales)}</div>
         ),
       },
       {
         accessorKey: 'averageTicket',
-        header: () => <div className="text-end">Avg Ticket</div>,
+        header: () => <div className="text-end">{t('adminCore.performance.colAvgTicket')}</div>,
         cell: ({ row }) => (
           <div className="text-end font-mono-numbers">{money(row.original.averageTicket)}</div>
         ),
       },
       {
         accessorKey: 'discountsGranted',
-        header: () => <div className="text-end">Discounts</div>,
+        header: () => <div className="text-end">{t('adminCore.performance.colDiscounts')}</div>,
         cell: ({ row }) => (
           <div className="text-end font-mono-numbers">{money(row.original.discountsGranted)}</div>
         ),
       },
       {
         accessorKey: 'returnsProcessed',
-        header: () => <div className="text-end">Returns (# / Amt)</div>,
+        header: () => <div className="text-end">{t('adminCore.performance.colReturns')}</div>,
         cell: ({ row }) => (
           <div className="text-end font-mono-numbers text-destructive print:text-rose-700">
             {row.original.returnsProcessed} ({money(row.original.returnsTotal ?? 0)})
@@ -140,7 +143,7 @@ export const PosEmployeePerformancePanel: React.FC = () => {
       },
       {
         accessorKey: 'netSales',
-        header: () => <div className="text-end">Net Sales</div>,
+        header: () => <div className="text-end">{t('adminCore.performance.colNetSales')}</div>,
         cell: ({ row }) => (
           <div className="text-end font-mono-numbers font-bold">
             {money(row.original.netSales ?? row.original.grossSales)}
@@ -149,12 +152,12 @@ export const PosEmployeePerformancePanel: React.FC = () => {
       },
       {
         accessorKey: 'voidsCount',
-        header: () => <div className="text-end">Voids</div>,
+        header: () => <div className="text-end">{t('adminCore.performance.colVoids')}</div>,
         cell: ({ row }) => <div className="text-end font-mono-numbers">{row.original.voidsCount}</div>,
       },
       {
         accessorKey: 'cashVarianceTotal',
-        header: () => <div className="text-end">Cash Variance</div>,
+        header: () => <div className="text-end">{t('adminCore.performance.colCashVariance')}</div>,
         cell: ({ row }) => {
           const v = row.original.cashVarianceTotal
           return (
@@ -169,7 +172,7 @@ export const PosEmployeePerformancePanel: React.FC = () => {
         },
       },
     ],
-    [currency]
+    [currency, t, isAr]
   )
 
   const table = useReactTable({
@@ -180,12 +183,12 @@ export const PosEmployeePerformancePanel: React.FC = () => {
 
   const activeBranchName =
     branchId === 'ALL'
-      ? 'All Authorized Branches'
+      ? t('adminCore.performance.allAuthorizedBranches')
       : options?.branches.find((b) => b.id === branchId)?.name ?? branchId
   const activeTerminalName =
     terminalId === 'ALL'
-      ? 'All Terminals'
-      : options?.terminals.find((t) => t.id === terminalId)?.code ?? terminalId
+      ? t('adminCore.performance.allTerminals')
+      : options?.terminals.find((term) => term.id === terminalId)?.code ?? terminalId
 
   return (
     <div className="space-y-6">
@@ -193,13 +196,15 @@ export const PosEmployeePerformancePanel: React.FC = () => {
         <CardContent className="flex flex-wrap items-end justify-between gap-4 pt-6">
           <div className="flex flex-wrap items-end gap-3">
             <div className="w-52 space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">Branch Scope</span>
+              <span className="text-xs font-medium text-muted-foreground">
+                {t('adminCore.performance.branchScope')}
+              </span>
               <Select value={branchId} onValueChange={setBranchId}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">All Authorized Branches</SelectItem>
+                  <SelectItem value="ALL">{t('adminCore.performance.allAuthorizedBranches')}</SelectItem>
                   {(options?.branches ?? []).map((b) => (
                     <SelectItem key={b.id} value={b.id}>
                       {b.code} — {b.name}
@@ -209,16 +214,18 @@ export const PosEmployeePerformancePanel: React.FC = () => {
               </Select>
             </div>
             <div className="w-48 space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">Terminal</span>
+              <span className="text-xs font-medium text-muted-foreground">
+                {t('adminCore.performance.terminalLabel')}
+              </span>
               <Select value={terminalId} onValueChange={setTerminalId}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">All Terminals</SelectItem>
-                  {(options?.terminals ?? []).map((t) => (
-                    <SelectItem key={t.id} value={t.id}>
-                      {t.code} — {t.name}
+                  <SelectItem value="ALL">{t('adminCore.performance.allTerminals')}</SelectItem>
+                  {(options?.terminals ?? []).map((term) => (
+                    <SelectItem key={term.id} value={term.id}>
+                      {term.code} — {term.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -229,8 +236,8 @@ export const PosEmployeePerformancePanel: React.FC = () => {
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={() => void refetch()}>
-              <RefreshCw className={`mr-1.5 h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
-              Refresh
+              <RefreshCw className={`me-1.5 h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
+              {t('adminCore.performance.refresh')}
             </Button>
             <Button
               variant="outline"
@@ -242,57 +249,67 @@ export const PosEmployeePerformancePanel: React.FC = () => {
                 )
               }
             >
-              <Printer className="mr-1.5 h-4 w-4" /> Print / Save PDF
+              <Printer className="me-1.5 h-4 w-4" /> {t('adminCore.performance.printPdf')}
             </Button>
             <Button
               size="sm"
               onClick={() => exportMutation.mutate()}
               disabled={exportMutation.isPending}
             >
-              <Download className="mr-1.5 h-4 w-4" /> Export CSV
+              <Download className="me-1.5 h-4 w-4" /> {t('adminCore.performance.exportCsv')}
             </Button>
           </div>
         </CardContent>
       </Card>
 
       <PosPrintableReportLayout
-        reportTitle="Cashier Performance & Shift Leaderboard"
+        reportTitle={t('adminCore.performance.printableTitle')}
         reportContext={data?.reportContext}
         filtersSummary={[
-          { label: 'Branch', value: activeBranchName },
-          { label: 'Terminal', value: activeTerminalName },
-          ...(fromDate ? [{ label: 'From', value: fromDate }] : []),
-          ...(toDate ? [{ label: 'To', value: toDate }] : []),
+          { label: t('adminCore.performance.filterBranch'), value: activeBranchName },
+          { label: t('adminCore.performance.filterTerminal'), value: activeTerminalName },
+          ...(fromDate ? [{ label: t('adminCore.performance.filterFrom'), value: fromDate }] : []),
+          ...(toDate ? [{ label: t('adminCore.performance.filterTo'), value: toDate }] : []),
         ]}
       >
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 print-break-inside-avoid">
           <Card>
             <CardContent className="p-3.5">
-              <div className="text-[11px] text-muted-foreground">Active Cashiers</div>
+              <div className="text-[11px] text-muted-foreground">
+                {t('adminCore.performance.kpiActiveCashiers')}
+              </div>
               <div className="font-mono-numbers text-lg font-bold">{data?.rows.length ?? 0}</div>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-3.5">
-              <div className="text-[11px] text-muted-foreground">Gross Sales</div>
+              <div className="text-[11px] text-muted-foreground">
+                {t('adminCore.performance.kpiGrossSales')}
+              </div>
               <div className="font-mono-numbers text-lg font-bold">{money(data?.totals.grossSales)}</div>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-3.5">
-              <div className="text-[11px] text-muted-foreground">Net Sales</div>
+              <div className="text-[11px] text-muted-foreground">
+                {t('adminCore.performance.kpiNetSales')}
+              </div>
               <div className="font-mono-numbers text-lg font-bold">{money(data?.totals.netSales)}</div>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-3.5">
-              <div className="text-[11px] text-muted-foreground">Avg Ticket</div>
+              <div className="text-[11px] text-muted-foreground">
+                {t('adminCore.performance.kpiAvgTicket')}
+              </div>
               <div className="font-mono-numbers text-lg font-bold">{money(data?.totals.averageTicket)}</div>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-3.5">
-              <div className="text-[11px] text-muted-foreground">Total Variance</div>
+              <div className="text-[11px] text-muted-foreground">
+                {t('adminCore.performance.kpiTotalVariance')}
+              </div>
               <div className="font-mono-numbers text-lg font-bold">
                 {money(data?.totals.cashVarianceTotal, true)}
               </div>
@@ -304,10 +321,10 @@ export const PosEmployeePerformancePanel: React.FC = () => {
           <CardHeader className="print:hidden">
             <CardTitle className="flex items-center gap-2 text-base">
               <Users className="h-4 w-4 text-primary" />
-              Cashier Shift, Average Ticket & Variance Leaderboard
+              {t('adminCore.performance.leaderboardTitle')}
             </CardTitle>
             <CardDescription>
-              Aggregated across closed register counts, POS invoices, returns, and shifts.
+              {t('adminCore.performance.leaderboardDesc')}
             </CardDescription>
           </CardHeader>
           <CardContent className="print:p-0">
@@ -327,7 +344,7 @@ export const PosEmployeePerformancePanel: React.FC = () => {
                 {table.getRowModel().rows.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={columns.length} className="text-center text-muted-foreground">
-                      No cashier performance metrics in selected range.
+                      {t('adminCore.performance.empty')}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -345,7 +362,9 @@ export const PosEmployeePerformancePanel: React.FC = () => {
               {data && data.rows.length > 0 && (
                 <TableFooter>
                   <TableRow>
-                    <TableCell className="font-bold">TOTAL ({data.rows.length})</TableCell>
+                    <TableCell className="font-bold">
+                      {t('adminCore.performance.totalRow', { count: data.rows.length })}
+                    </TableCell>
                     <TableCell className="text-end font-mono-numbers font-bold">
                       {data.totals.shiftCount}
                     </TableCell>

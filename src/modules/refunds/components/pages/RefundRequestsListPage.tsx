@@ -74,7 +74,7 @@ export function RefundRequestsListPage() {
         accessorKey: 'salesInvoiceNumber',
         header: () => t('fields.invoiceNumber', 'Invoice #'),
         cell: ({ row }) => (
-          <span className="font-mono text-xs text-slate-600 dark:text-slate-300">
+          <span className="font-mono text-xs text-muted-foreground">
             {row.original.salesInvoiceNumber ?? t('labels.noInvoice', 'No Receipt')}
           </span>
         ),
@@ -179,7 +179,7 @@ export function RefundRequestsListPage() {
           <h1 className="text-2xl font-bold tracking-tight">
             {t('pages.listTitle', 'Refund Requests')}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-muted-foreground">
             {t(
               'pages.listSubtitle',
               'Unified queue of omnichannel refunds across approval, warehouse inspection, and settlement tracks.',
@@ -202,7 +202,7 @@ export function RefundRequestsListPage() {
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
           <div className="relative flex-1 min-w-60">
-            <Search className="h-4 w-4 absolute start-3 top-2.5 text-slate-400" />
+            <Search className="h-4 w-4 absolute start-3 top-2.5 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => {
@@ -238,7 +238,7 @@ export function RefundRequestsListPage() {
               ] as RefundStatus[]
             ).map((st) => (
               <option key={st} value={st}>
-                {t(`status.${st}`, st)}
+                {t(`statuses.${st}`, st)}
               </option>
             ))}
           </select>
@@ -264,13 +264,13 @@ export function RefundRequestsListPage() {
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={columns.length} className="py-10 text-center text-sm text-slate-500">
+                  <TableCell colSpan={columns.length} className="py-10 text-center text-sm text-muted-foreground">
                     {t('common.loading', 'Loading...')}
                   </TableCell>
                 </TableRow>
               ) : table.getRowModel().rows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={columns.length} className="py-10 text-center text-sm text-slate-500">
+                  <TableCell colSpan={columns.length} className="py-10 text-center text-sm text-muted-foreground">
                     {t('common.empty', 'No refund requests match your filters.')}
                   </TableCell>
                 </TableRow>
@@ -291,7 +291,7 @@ export function RefundRequestsListPage() {
       </Card>
 
       {data && data.totalPages > 1 && (
-        <div className="flex items-center justify-between text-xs text-slate-500">
+        <div className="flex items-center justify-between text-xs text-muted-foreground">
           <span>
             {t('pagination.summary', 'Page {{page}} of {{total}}', {
               page: data.page,

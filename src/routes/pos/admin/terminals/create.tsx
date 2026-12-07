@@ -2,6 +2,8 @@ import React, { useState } from 'react'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Monitor } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { Button } from '@/components/ui/button'
@@ -15,8 +17,8 @@ import { PosTerminalForm } from '@/modules/pos/components/admin/PosTerminalForm'
 export const Route = createFileRoute('/pos/admin/terminals/create')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Create POS Terminal',
-      description: 'Register a new POS terminal bound to a store and default fulfillment warehouse.',
+      title: i18n.t('pos:adminSeo.terminalsCreateTitle'),
+      description: i18n.t('pos:adminSeo.terminalsCreateDescription'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -26,6 +28,7 @@ export const Route = createFileRoute('/pos/admin/terminals/create')({
 })
 
 function CreatePosTerminalPage() {
+  const { t } = useTranslation('pos')
   const navigate = useNavigate()
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
@@ -46,7 +49,9 @@ function CreatePosTerminalPage() {
       })
     },
     onError: (err) => {
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to create terminal.')
+      setErrorMessage(
+        err instanceof Error ? err.message : t('adminRoutes.terminals.createErrorFallback')
+      )
     },
   })
 
@@ -56,24 +61,24 @@ function CreatePosTerminalPage() {
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" asChild>
             <Link to="/pos/admin/terminals">
-              <ArrowLeft className="mr-1.5 h-4 w-4" />
-              Back
+              <ArrowLeft className="me-1.5 h-4 w-4 rtl:rotate-180" />
+              {t('adminRoutes.common.back')}
             </Link>
           </Button>
           <div>
             <h1 className="flex items-center gap-2 text-2xl font-bold">
               <Monitor className="h-5 w-5 text-amber-400" />
-              Create POS Terminal
+              {t('adminRoutes.terminals.createTitle')}
             </h1>
             <p className="text-sm text-muted-foreground">
-              Save as Draft to configure peripherals first, or Create &amp; Activate immediately.
+              {t('adminRoutes.terminals.createSubtitle')}
             </p>
           </div>
         </div>
 
         {isLoading || !lookups ? (
           <div className="rounded-lg border border-border p-10 text-center text-sm text-muted-foreground">
-            Loading store and warehouse directory...
+            {t('adminRoutes.terminals.loadingLookups')}
           </div>
         ) : (
           <PosTerminalForm

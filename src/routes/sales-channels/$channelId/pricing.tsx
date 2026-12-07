@@ -2,18 +2,21 @@ import React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { Badge } from '@/components/ui/badge'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { getSalesChannelDetailServerFn } from '@/modules/sales-channels/api/sales-channels-core.api'
+import { SalesChannelStatusBadge } from '@/modules/sales-channels/components/core/SalesChannelStatusBadge'
 import { ChannelPriceListsPanel } from '@/modules/sales-channels/components/pricing/ChannelPriceListsPanel'
 import { SalesChannelErrorFallback } from '@/modules/sales-channels/components/SalesChannelErrorBoundary'
 
 export const Route = createFileRoute('/sales-channels/$channelId/pricing')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Channel Price Lists',
-      description:
-        'Manage priority-ordered price list assignments, default pricing windows, and currency alignment per channel.',
+      title: i18n.t('sales-channels:seo.pricingTitle'),
+      description: i18n.t('sales-channels:seo.pricingDesc'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -23,6 +26,7 @@ export const Route = createFileRoute('/sales-channels/$channelId/pricing')({
 })
 
 function SalesChannelPricingRoute() {
+  const { t } = useTranslation('sales-channels')
   const { channelId } = Route.useParams()
   const detailQuery = useQuery({
     queryKey: ['sales-channels', 'detail', channelId],
@@ -38,14 +42,26 @@ function SalesChannelPricingRoute() {
             params={{ channelId }}
             className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to {detailQuery.data?.name ?? 'Channel Command Hub'}
+            <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
+            {t('routes.subpage.backTo', { name: detailQuery.data?.name ?? t('screens.detail') })}
           </Link>
-          <h1 className="text-2xl font-bold tracking-tight">
-            {detailQuery.data
-              ? `${detailQuery.data.name} — Price List Assignments`
-              : 'Channel Price List Assignments'}
-          </h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-bold tracking-tight">
+              {detailQuery.data
+                ? t('routes.pricing.titleWithChannel', { name: detailQuery.data.name })
+                : t('routes.pricing.titleFallback')}
+            </h1>
+            {detailQuery.data && (
+              <>
+                <SalesChannelStatusBadge status={detailQuery.data.status} />
+                {detailQuery.data.defaultCurrencyCode && (
+                  <Badge variant="outline" className="font-mono text-xs">
+                    {detailQuery.data.defaultCurrencyCode}
+                  </Badge>
+                )}
+              </>
+            )}
+          </div>
         </div>
 
         <ChannelPriceListsPanel channelId={channelId} />

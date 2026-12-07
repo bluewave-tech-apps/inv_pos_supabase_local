@@ -1,4 +1,5 @@
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
 import type { PromotionDiscountAllocationType, PromotionReturnPolicy } from '../types/promotions.types'
 
@@ -25,11 +26,12 @@ export function StackingConfigForm({
   onChange,
   readOnly,
 }: StackingConfigFormProps) {
+  const { t } = useTranslation('promotions')
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div>
         <label className="text-xs font-medium text-muted-foreground">
-          Priority (lower = evaluates earlier)
+          {t('stacking.priorityLabel')}
         </label>
         <Input
           type="number"
@@ -40,53 +42,53 @@ export function StackingConfigForm({
         />
       </div>
       <div>
-        <label className="text-xs font-medium text-muted-foreground">Stacking Group</label>
+        <label className="text-xs font-medium text-muted-foreground">{t('stacking.stackingGroupLabel')}</label>
         <Input
           disabled={readOnly}
           className="mt-1"
-          placeholder="e.g. SEASONAL, LOYALTY"
+          placeholder={t('stacking.stackingGroupPlaceholder')}
           value={stackingGroup}
           onChange={(e) => onChange({ stackingGroup: e.target.value })}
         />
       </div>
       <div>
-        <label className="text-xs font-medium text-muted-foreground">Allocation Method</label>
+        <label className="text-xs font-medium text-muted-foreground">{t('stacking.allocationMethodLabel')}</label>
         <select
           disabled={readOnly}
           className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm mt-1"
           value={allocationType}
           onChange={(e) => onChange({ allocationType: e.target.value })}
         >
-          <option value="PROPORTIONAL_INVOICE">Proportional Across Eligible Lines</option>
-          <option value="PER_LINE">Per Matching Line</option>
-          <option value="HIGHEST_PRICE_ITEM">Highest Price Item</option>
-          <option value="LOWEST_PRICE_ITEM">Lowest Price Item</option>
+          <option value="PROPORTIONAL_INVOICE">{t('allocationMethods.PROPORTIONAL_INVOICE')}</option>
+          <option value="PER_LINE">{t('allocationMethods.PER_LINE')}</option>
+          <option value="HIGHEST_PRICE_ITEM">{t('allocationMethods.HIGHEST_PRICE_ITEM')}</option>
+          <option value="LOWEST_PRICE_ITEM">{t('allocationMethods.LOWEST_PRICE_ITEM')}</option>
         </select>
       </div>
       <div>
-        <label className="text-xs font-medium text-muted-foreground">Discount Cap Amount ($)</label>
+        <label className="text-xs font-medium text-muted-foreground">{t('stacking.discountCapLabel')}</label>
         <Input
           type="number"
           step="0.01"
           disabled={readOnly}
           className="mt-1"
-          placeholder="Optional max discount cap"
+          placeholder={t('stacking.discountCapPlaceholder')}
           value={discountCapAmount}
           onChange={(e) => onChange({ discountCapAmount: e.target.value })}
         />
       </div>
       <div>
-        <label className="text-xs font-medium text-muted-foreground">Return Clawback Policy</label>
+        <label className="text-xs font-medium text-muted-foreground">{t('stacking.returnPolicyLabel')}</label>
         <select
           disabled={readOnly}
           className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm mt-1"
           value={returnPolicy}
           onChange={(e) => onChange({ returnPolicy: e.target.value })}
         >
-          <option value="RECALCULATE_ELIGIBILITY">Recalculate Eligibility</option>
-          <option value="RETURN_ALL">Prorate / Return All</option>
-          <option value="KEEP_GIFT">Keep Gift</option>
-          <option value="DEDUCT_GIFT_VALUE">Deduct Gift Value</option>
+          <option value="RECALCULATE_ELIGIBILITY">{t('returnPolicies.RECALCULATE_ELIGIBILITY')}</option>
+          <option value="RETURN_ALL">{t('returnPolicies.RETURN_ALL')}</option>
+          <option value="KEEP_GIFT">{t('returnPolicies.KEEP_GIFT')}</option>
+          <option value="DEDUCT_GIFT_VALUE">{t('returnPolicies.DEDUCT_GIFT_VALUE')}</option>
         </select>
       </div>
       <div className="flex items-center gap-6 pt-5">
@@ -97,7 +99,7 @@ export function StackingConfigForm({
             checked={isStackable}
             onChange={(e) => onChange({ isStackable: e.target.checked })}
           />
-          Stackable with other promos
+          {t('stacking.stackableCheckbox')}
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -106,7 +108,7 @@ export function StackingConfigForm({
             checked={isExclusive}
             onChange={(e) => onChange({ isExclusive: e.target.checked })}
           />
-          Exclusive (stops further promos)
+          {t('stacking.exclusiveCheckbox')}
         </label>
       </div>
     </div>

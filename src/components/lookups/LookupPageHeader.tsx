@@ -1,5 +1,6 @@
 import React from 'react'
 import { Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { ChevronRight, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
@@ -21,35 +22,37 @@ export interface LookupPageHeaderProps {
 export function LookupPageHeader({
   title,
   description,
-  breadcrumbs = [
-    { label: 'Lookups', href: '/lookups' },
-  ],
+  breadcrumbs,
   actionLabel,
   actionIcon: ActionIcon = Plus,
   onAction,
   children,
 }: LookupPageHeaderProps) {
+  const { t } = useTranslation()
+  const resolvedBreadcrumbs = breadcrumbs ?? [
+    { label: t('lookups.breadcrumbs.lookups', 'Lookups'), href: '/lookups' },
+  ]
   return (
     <div className="mb-6 space-y-2">
       {/* Breadcrumbs Navigation */}
-      <nav aria-label="Breadcrumb" className="flex items-center text-xs text-slate-500 dark:text-slate-400">
-        <ol className="flex items-center space-x-1 sm:space-x-2">
-          {breadcrumbs.map((crumb, idx) => {
-            const isLast = idx === breadcrumbs.length - 1
+      <nav aria-label={t('lookups.hub.breadcrumbLabel', 'Breadcrumb')} className="flex items-center text-xs text-muted-foreground">
+        <ol className="flex items-center gap-1 sm:gap-2">
+          {resolvedBreadcrumbs.map((crumb, idx) => {
+            const isLast = idx === resolvedBreadcrumbs.length - 1
             return (
-              <li key={idx} className="flex items-center space-x-1 sm:space-x-2">
+              <li key={idx} className="flex items-center gap-1 sm:gap-2">
                 {idx > 0 && (
-                  <ChevronRight className="h-3 w-3 shrink-0 text-slate-400 dark:text-slate-600" />
+                  <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground rtl:rotate-180" />
                 )}
                 {crumb.href && !isLast ? (
                   <Link
                     to={crumb.href}
-                    className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors font-medium"
+                    className="hover:text-primary-text transition-colors font-medium"
                   >
                     {crumb.label}
                   </Link>
                 ) : (
-                  <span className={isLast ? 'font-semibold text-slate-900 dark:text-slate-100' : ''}>
+                  <span className={isLast ? 'font-semibold text-foreground' : ''}>
                     {crumb.label}
                   </span>
                 )}
@@ -62,11 +65,11 @@ export function LookupPageHeader({
       {/* Main Title & Action Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+          <h1 className="apple-display text-xl sm:text-2xl font-semibold text-foreground">
             {title}
           </h1>
           {description && (
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
               {description}
             </p>
           )}
@@ -77,7 +80,7 @@ export function LookupPageHeader({
           {actionLabel && onAction && (
             <Button
               onClick={onAction}
-              className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-medium text-xs sm:text-sm shadow-sm gap-1.5"
+              className="text-xs sm:text-sm gap-1.5"
             >
               <ActionIcon className="h-4 w-4" />
               <span>{actionLabel}</span>

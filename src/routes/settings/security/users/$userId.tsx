@@ -19,6 +19,7 @@ import { getPermissionsCatalogServerFn } from '@/modules/rbac/api/permissions.se
 import { RoleAssignmentDialog } from '@/modules/rbac/components/RoleAssignmentDialog'
 import { PermissionOverrideDialog } from '@/modules/rbac/components/PermissionOverrideDialog'
 import { AuthorizationProfileView } from '@/modules/rbac/components/AuthorizationProfileView'
+import { UserSalesChannelConfigCard } from '@/modules/sales-channels/components/UserSalesChannelConfigCard'
 import type { CreateRoleAssignmentInput } from '@/modules/rbac/schemas/assignment.schema'
 import type { CreatePermissionOverrideInput } from '@/modules/rbac/schemas/override.schema'
 
@@ -168,11 +169,11 @@ function UserAuthorizationProfilePage() {
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20">
               <Shield className="h-4 w-4" />
             </div>
-            <h1 className="text-xl font-bold text-white tracking-tight">
+            <h1 className="text-xl font-bold text-foreground tracking-tight">
               {t('security.userProfile.securityProfile')}
             </h1>
           </div>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             {t('security.userProfile.userEffectivePerms')}
           </p>
         </div>
@@ -189,7 +190,7 @@ function UserAuthorizationProfilePage() {
                 defaultEmployeeId={userId}
                 onSubmitAssignment={handleCreateAssignment}
                 trigger={
-                  <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold gap-1 text-xs h-8">
+                  <Button className="bg-primary hover:bg-primary-hover text-primary-foreground font-bold gap-1 text-xs h-8">
                     <Plus className="h-3.5 w-3.5" />
                     {t('security.assignments.assignRole')}
                   </Button>
@@ -204,7 +205,7 @@ function UserAuthorizationProfilePage() {
                 defaultEmployeeId={userId}
                 onSubmitOverride={handleCreateOverride}
                 trigger={
-                  <Button variant="outline" className="border-slate-700 text-slate-200 hover:text-white gap-1 text-xs h-8">
+                  <Button variant="outline" className="border-border text-foreground hover:text-white gap-1 text-xs h-8">
                     <Plus className="h-3.5 w-3.5" />
                     {t('security.overrides.createOverride')}
                   </Button>
@@ -213,7 +214,7 @@ function UserAuthorizationProfilePage() {
 
               <Link
                 to={`/employees/${userId}` as any}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900/60 text-slate-300 hover:text-white text-xs font-medium transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card/60 text-foreground/85 hover:text-white text-xs font-medium transition-colors"
               >
                 <User className="h-3.5 w-3.5" />
                 {t('employees.actions.viewProfile')}
@@ -223,7 +224,7 @@ function UserAuthorizationProfilePage() {
 
           <Link
             to={'/settings/security' as any}
-            className="inline-flex items-center text-xs text-slate-400 hover:text-white pl-2"
+            className="inline-flex items-center text-xs text-muted-foreground hover:text-white pl-2"
           >
             <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
             {t('security.title')}
@@ -232,8 +233,8 @@ function UserAuthorizationProfilePage() {
       </div>
 
       {isLoading ? (
-        <div className="flex items-center justify-center py-24 text-slate-500 text-xs gap-2">
-          <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
+        <div className="flex items-center justify-center py-24 text-muted-foreground text-xs gap-2">
+          <Loader2 className="h-4 w-4 animate-spin text-primary-text" />
           {t('common.actions.loading')}
         </div>
       ) : error || !profile ? (
@@ -245,12 +246,15 @@ function UserAuthorizationProfilePage() {
           <p>{(error as any)?.message || t('employees.detail.notFound')}</p>
         </div>
       ) : (
-        <AuthorizationProfileView
-          profile={profile}
-          allPermissions={allPermissions}
-          onQuickOverride={handleQuickOverride}
-          onRevokeOverride={handleRevokeOverride}
-        />
+        <div className="space-y-6">
+          <UserSalesChannelConfigCard employeeId={userId} />
+          <AuthorizationProfileView
+            profile={profile}
+            allPermissions={allPermissions}
+            onQuickOverride={handleQuickOverride}
+            onRevokeOverride={handleRevokeOverride}
+          />
+        </div>
       )}
     </div>
   )

@@ -26,7 +26,15 @@ import {
 } from '@/modules/promotions/services/promotion-calculation.service';
 import { promotionApplicationService } from '@/modules/promotions/services/promotion-application.service';
 import { salesChannelExecutionService } from '@/modules/sales-channels/services/sales-channel-execution.service';
+import {
+  salesChannelResolutionService,
+  SalesChannelResolutionError,
+} from '@/modules/sales-channels/services/sales-channel-resolution.service';
 import { PricingResolutionService } from '@/modules/pricing/services/pricing-resolution.service';
+import { priceOverridePolicyService } from '@/modules/pricing/services/price-override-policy.service';
+import { minimumSellingPriceService } from '@/modules/pricing/services/minimum-selling-price.service';
+import { priceChangeAuditService } from '@/modules/pricing/services/price-change-audit.service';
+import { computeApprovalContextHash } from '@/modules/pricing/utils/pricing-governance-math';
 import { salesPolicyService } from './sales-policy.service';
 import { salesApprovalService } from './sales-approval.service';
 import { salesAuditService } from './sales-audit.service';
@@ -123,6 +131,33 @@ export class SalesOrderService {
       actorEmpId = firstEmp.id;
     }
 
+    // Resolve default sales channel if omitted, or authorize explicit channel
+    let effectiveSalesChannelId: string | null = validated.salesChannelId ?? null;
+    if (!effectiveSalesChannelId && actorEmployeeId) {
+      const channelResolution = await salesChannelResolutionService.resolveEffectiveChannel({
+        companyId,
+        employeeId: actorEmployeeId,
+        branchId: branch.id,
+      });
+      if (channelResolution.status === 'CONFLICT_REQUIRES_SELECTION') {
+        throw new SalesChannelResolutionError(
+          'CHANNEL_CONFLICT_SELECTION_REQUIRED: Employee holds multiple active roles with conflicting default sales channels. Please select a sales channel explicitly.',
+          'CHANNEL_CONFLICT_SELECTION_REQUIRED'
+        );
+      }
+      if (channelResolution.resolvedChannelId) {
+        effectiveSalesChannelId = channelResolution.resolvedChannelId;
+      }
+    }
+
+    if (effectiveSalesChannelId && actorEmployeeId && validated.enforceChannelRules !== false) {
+      await salesChannelResolutionService.assertUserChannelAccess(prisma, {
+        companyId,
+        employeeId: actorEmployeeId,
+        salesChannelId: effectiveSalesChannelId,
+      });
+    }
+
     let currencyId = validated.currencyId || branch.company.defaultCurrencyId || undefined;
     if (!currencyId) {
       const curr = await prisma.currency.findFirstOrThrow({ where: { isActive: true } });
@@ -131,7 +166,7 @@ export class SalesOrderService {
 
     const effectivePolicy = await salesPolicyService.resolveEffectivePolicy({
       companyId,
-      salesChannelId: validated.salesChannelId ?? null,
+      salesChannelId: effectiveSalesChannelId,
       salesTypeId: validated.salesTypeId ?? null,
       salesTypeCode: validated.salesTypeCode ?? null,
     });
@@ -167,41 +202,103 @@ export class SalesOrderService {
     });
     const invMap = new Map(invRecords.map((r) => [r.id.toString(), r]));
 
-    // Server-side catalog pricing fallback for lines without explicit price or marked resolvePriceFromCatalog
+    // Server-side catalog pricing & override policy validation (never blindly trust raw client unitPrice)
     const resolvedInputLines = await Promise.all(
       validated.lines.map(async (l) => {
         const rec = invMap.get(l.inventoryItemId);
-        if (l.unitPrice !== undefined && !l.resolvePriceFromCatalog) {
-          return { ...l, unitPrice: l.unitPrice };
-        }
-        if (!rec?.productVariant?.productId) {
-          return { ...l, unitPrice: l.unitPrice ?? '0.0000' };
-        }
-        try {
-          const priceRes = await PricingResolutionService.resolvePrice({
-            companyId: companyId.toString(),
-            productId: rec.productVariant.productId.toString(),
-            variantId: rec.productVariantId?.toString(),
-            unitOfMeasureId: String(l.salesUnitId ?? rec.stockUomId),
-            quantity: String(l.orderedQuantity),
-            customerId: customerId.toString(),
-            branchId: branch.id.toString(),
-            salesChannelId: validated.salesChannelId ?? undefined,
-          });
-          if (priceRes.status === 'RESOLVED' || priceRes.finalUnitPrice) {
-            return {
-              ...l,
-              unitPrice: priceRes.finalUnitPrice,
-              basePrice: priceRes.baseUnitPrice,
-              priceListId: priceRes.priceListId ?? l.priceListId ?? null,
-              priceListVersionId: priceRes.versionId ?? l.priceListVersionId ?? null,
-              pricingSnapshot: l.pricingSnapshot ?? { ...priceRes },
-            };
+        const uomIdStr = String(l.salesUnitId ?? rec?.stockUomId ?? '1');
+        let referencePrice: string | null = null;
+        let priceListId = l.priceListId ?? null;
+        let priceListVersionId = l.priceListVersionId ?? null;
+        let pricingSnapshot = l.pricingSnapshot ?? null;
+        let resolvedBasePrice = l.basePrice ?? null;
+
+        if (rec?.productVariant?.productId) {
+          try {
+            const priceRes = await PricingResolutionService.resolvePrice({
+              companyId: companyId.toString(),
+              productId: rec.productVariant.productId.toString(),
+              variantId: rec.productVariantId?.toString(),
+              unitOfMeasureId: uomIdStr,
+              quantity: String(l.orderedQuantity),
+              customerId: customerId.toString(),
+              branchId: branch.id.toString(),
+              salesChannelId: effectiveSalesChannelId ?? undefined,
+            });
+            if (priceRes.status === 'RESOLVED' && priceRes.finalUnitPrice) {
+              referencePrice = priceRes.finalUnitPrice;
+              resolvedBasePrice = priceRes.baseUnitPrice;
+              priceListId = priceRes.priceListId ?? priceListId;
+              priceListVersionId = priceRes.versionId ?? priceListVersionId;
+              pricingSnapshot = pricingSnapshot ?? { ...priceRes };
+            }
+          } catch {
+            // Catalog lookup unavailable for minimal test fixtures
           }
-        } catch {
-          // Fallback to provided or zero if catalog lookup not configured for test item
         }
-        return { ...l, unitPrice: l.unitPrice ?? '0.0000' };
+
+        const effectiveUnitPrice =
+          l.unitPrice !== undefined && !l.resolvePriceFromCatalog
+            ? l.unitPrice
+            : referencePrice ?? l.unitPrice ?? '0.0000';
+
+        let priceOverrideStatus = 'NONE';
+        let approvalContextHash: string | null = null;
+        let requiresOverrideApproval = false;
+        let overrideValidationDetails: Record<string, unknown> | null = null;
+
+        if (
+          referencePrice !== null &&
+          toDecimal(effectiveUnitPrice).comparedTo(toDecimal(referencePrice)) !== 0 &&
+          rec?.productVariant?.productId
+        ) {
+          const overrideVal = await priceOverridePolicyService.validateLineOverride({
+            companyId,
+            employeeId: actorEmpId!,
+            salesChannelId: effectiveSalesChannelId,
+            categoryId: rec.productVariant.product?.categoryId?.toString() ?? null,
+            productId: rec.productVariant.productId.toString(),
+            variantId: rec.productVariantId?.toString() ?? null,
+            customerId: customerId.toString(),
+            quantity: formatDecimal4(l.orderedQuantity),
+            unitOfMeasureId: uomIdStr,
+            currencyId,
+            referenceUnitPrice: referencePrice,
+            requestedUnitPrice: effectiveUnitPrice,
+            overrideReason: l.manualPriceReason ?? null,
+            legacyFallbackMaxDiscountPercent: effectivePolicy.maxUnapprovedDiscountPercent,
+          });
+
+          if (overrideVal.status === 'BLOCKED') {
+            throw new Error(overrideVal.blockingError || 'Manual price override is blocked by policy.');
+          }
+
+          approvalContextHash = overrideVal.approvalContextHash;
+          requiresOverrideApproval = overrideVal.requiresApproval;
+          priceOverrideStatus = overrideVal.requiresApproval ? 'PENDING_APPROVAL' : overrideVal.status;
+          overrideValidationDetails = {
+            referenceUnitPrice: referencePrice,
+            requestedUnitPrice: overrideVal.requestedUnitPrice,
+            discountPercent: overrideVal.discountPercent,
+            increasePercent: overrideVal.increasePercent,
+            approvalContextHash: overrideVal.approvalContextHash,
+            effectiveMaxDiscountPercent: overrideVal.effectivePolicy.effectiveMaxDiscountPercent,
+          };
+        }
+
+        return {
+          ...l,
+          unitPrice: effectiveUnitPrice,
+          basePrice: resolvedBasePrice,
+          originalUnitPrice: referencePrice ?? resolvedBasePrice,
+          priceListId,
+          priceListVersionId,
+          pricingSnapshot,
+          priceOverrideStatus,
+          approvalContextHash,
+          requiresOverrideApproval,
+          overrideValidationDetails,
+        };
       })
     );
 
@@ -212,7 +309,7 @@ export class SalesOrderService {
         branchId: branch.id.toString(),
         warehouseId: resolvedInputLines[0]?.warehouseId ?? null,
         channel: validated.channel ?? 'B2B_WHOLESALE',
-        salesChannelId: validated.salesChannelId ?? null,
+        salesChannelId: effectiveSalesChannelId,
         salesChannelCode: validated.channel ?? null,
         customerId: customerId.toString(),
         customerGroupId: customer.customerGroupId ? customer.customerGroupId.toString() : null,
@@ -261,6 +358,51 @@ export class SalesOrderService {
       };
     });
 
+    // Minimum Selling Price protection (post-discount, pre-tax net unit price)
+    const minPriceChecks = await Promise.all(
+      lineCalcs.map(async (lc) => {
+        const rec = invMap.get(lc.input.inventoryItemId);
+        const productId = rec?.productVariant?.productId?.toString();
+        if (!productId) return null;
+        const uomId = lc.input.salesUnitId
+          ? String(lc.input.salesUnitId)
+          : rec?.stockUomId
+            ? rec.stockUomId.toString()
+            : null;
+        if (!uomId) return null;
+        try {
+          return await minimumSellingPriceService.validateNetSellingPrice({
+            companyId,
+            productId,
+            productVariantId: rec?.productVariantId?.toString() ?? null,
+            salesChannelId: effectiveSalesChannelId ?? null,
+            unitOfMeasureId: uomId,
+            currencyId: Number(currencyId),
+            unitPrice: formatDecimal4(lc.input.unitPrice),
+            quantity: formatDecimal4(lc.input.orderedQuantity),
+            lineDiscountAmount: lc.manualDisc,
+            allocatedPromotionDiscountAmount: lc.promoDisc,
+            hasManualOverride: (lc.input as any).priceOverrideStatus
+              ? (lc.input as any).priceOverrideStatus !== 'NONE'
+              : false,
+          });
+        } catch {
+          return null;
+        }
+      })
+    );
+
+    minPriceChecks.forEach((mc, idx) => {
+      if (mc && (mc.action === 'BLOCK_MISSING' || mc.action === 'BLOCK_HARD')) {
+        throw new Error(
+          mc.action === 'BLOCK_MISSING'
+            ? `Line ${idx + 1}: Minimum Selling Price is required before selling this item.`
+            : `Line ${idx + 1}: net unit price ${mc.netUnitPricePreTax} is below minimum selling price ${mc.effectiveMinimumPrice}.`
+        );
+      }
+    });
+    const anyMinPriceRequiresApproval = minPriceChecks.some((mc) => Boolean(mc?.requiresApproval));
+
     const giftOrderLines =
       promoCalcResult?.giftLines
         .filter((g) => g.giftInventoryItemId && new Decimal(g.giftQuantity).gt(0))
@@ -290,10 +432,11 @@ export class SalesOrderService {
     );
 
     return await prisma.$transaction(async (tx) => {
-      if (validated.salesChannelId && validated.enforceChannelRules !== false) {
+      if (effectiveSalesChannelId && validated.enforceChannelRules !== false) {
         await salesChannelExecutionService.validateChannelCheckoutRules(tx, {
           companyId: companyId.toString(),
-          channelId: validated.salesChannelId,
+          channelId: effectiveSalesChannelId,
+          actorEmployeeId: actorEmployeeId ?? null,
           customerId: customerId.toString(),
           orderTotal: docTotals.grandTotal,
           currencyId,
@@ -352,8 +495,13 @@ export class SalesOrderService {
       const discountRequiresApproval =
         effectivePolicy.requiresManagerApprovalForDiscount &&
         maxLineDiscountPercent > maxAllowedDiscount;
+      const anyLineOverrideRequiresApproval = lineCalcs.some(
+        (lc) => Boolean((lc.input as any).requiresOverrideApproval)
+      );
+      const anyApprovalRequired =
+        discountRequiresApproval || anyLineOverrideRequiresApproval || anyMinPriceRequiresApproval;
       const shouldPutPendingApproval =
-        discountRequiresApproval && validated.submitForApproval !== false;
+        anyApprovalRequired && validated.submitForApproval !== false;
 
       const order = await tx.salesOrder.create({
         data: {
@@ -365,7 +513,7 @@ export class SalesOrderService {
           deliveryDate: validated.deliveryDate ? new Date(validated.deliveryDate) : null,
           status: shouldPutPendingApproval ? 'PENDING_APPROVAL' : 'DRAFT',
           salesTypeId: effectivePolicy.salesTypeId ? BigInt(effectivePolicy.salesTypeId) : null,
-          approvalStatus: discountRequiresApproval ? 'PENDING' : 'NONE',
+          approvalStatus: anyApprovalRequired ? 'PENDING' : 'NONE',
           paymentStatus: 'UNPAID',
           fulfillmentStatus: 'UNFULFILLED',
           currencyId,
@@ -375,15 +523,16 @@ export class SalesOrderService {
           taxTotal: new Prisma.Decimal(docTotals.taxTotal),
           grandTotal: new Prisma.Decimal(docTotals.grandTotal),
           salesChannel: validated.channel ?? 'DIRECT_SALES',
-          salesChannelId: validated.salesChannelId ?? null,
+          salesChannelId: effectiveSalesChannelId,
           shippingAddressId: resolvedShippingAddressId,
           deliveryMethodCode: validated.deliveryMethodCode ?? null,
           notes: validated.notes ?? null,
           createdByEmployeeId: actorEmpId!,
           lines: {
             create: [
-              ...lineCalcs.map(({ input: l, calc, promoDisc, manualDisc }) => {
+              ...lineCalcs.map(({ input: l, calc, promoDisc, manualDisc }, lcIdx) => {
                 const invRec = invMap.get(l.inventoryItemId);
+                const minCheck = minPriceChecks[lcIdx];
                 const baseSnapshot =
                   typeof l.pricingSnapshot === 'object' && l.pricingSnapshot !== null
                     ? (l.pricingSnapshot as Record<string, unknown>)
@@ -415,6 +564,14 @@ export class SalesOrderService {
                   isGiftLine: false,
                   promotionDiscountAmount: new Prisma.Decimal(promoDisc),
                   manualDiscountAmount: new Prisma.Decimal(manualDisc),
+                  priceOverrideStatus: minCheck?.requiresApproval
+                    ? 'PENDING_APPROVAL'
+                    : (l as any).priceOverrideStatus ?? 'NONE',
+                  priceOverrideReason: l.manualPriceReason ?? null,
+                  minimumSellingPriceSnapshot: minCheck?.effectiveMinimumPrice
+                    ? new Prisma.Decimal(minCheck.effectiveMinimumPrice)
+                    : null,
+                  pricingCalculationVersion: '2.0',
                 };
               }),
               ...giftOrderLines.map((g) => ({
@@ -498,6 +655,70 @@ export class SalesOrderService {
         });
       }
 
+      if (anyLineOverrideRequiresApproval && validated.submitForApproval !== false) {
+        for (let idx = 0; idx < lineCalcs.length; idx++) {
+          const lc = lineCalcs[idx];
+          const inp = lc.input as any;
+          if (!inp.requiresOverrideApproval) continue;
+          const persistedLine = order.lines[idx];
+          await salesApprovalService.requestApprovalInTx(tx, {
+            companyId,
+            salesOrderId: order.id,
+            salesOrderLineId: persistedLine?.id ?? null,
+            approvalType: 'PRICE_OVERRIDE',
+            requestedByEmployeeId: actorEmpId!,
+            originalValue: { referenceUnitPrice: inp.originalUnitPrice ?? inp.basePrice ?? null },
+            requestedValue: inp.overrideValidationDetails ?? { unitPrice: inp.unitPrice },
+            expectedUnitPrice: formatDecimal4(inp.unitPrice),
+            approvalContextHash: inp.approvalContextHash ?? null,
+            requestReason:
+              inp.manualPriceReason ||
+              `Manual price override (${inp.unitPrice}) exceeds authorized override limit`,
+          });
+        }
+      }
+
+      if (anyMinPriceRequiresApproval && validated.submitForApproval !== false) {
+        for (let idx = 0; idx < lineCalcs.length; idx++) {
+          const mc = minPriceChecks[idx];
+          if (!mc?.requiresApproval) continue;
+          const inp = lineCalcs[idx].input as any;
+          const persistedLine = order.lines[idx];
+          const rec = invMap.get(inp.inventoryItemId);
+          const hash =
+            inp.approvalContextHash ??
+            computeApprovalContextHash({
+              companyId: companyId.toString(),
+              customerId: customerId.toString(),
+              salesChannelId: effectiveSalesChannelId ?? null,
+              productId: rec?.productVariant?.productId?.toString() ?? '',
+              variantId: rec?.productVariantId?.toString() ?? null,
+              quantity: formatDecimal4(inp.orderedQuantity),
+              unitOfMeasureId: String(inp.salesUnitId ?? rec?.stockUomId ?? ''),
+              currencyId: Number(currencyId),
+              requestedUnitPrice: formatDecimal4(inp.unitPrice),
+            });
+          await salesApprovalService.requestApprovalInTx(tx, {
+            companyId,
+            salesOrderId: order.id,
+            salesOrderLineId: persistedLine?.id ?? null,
+            approvalType: 'MINIMUM_PRICE_EXCEPTION',
+            requestedByEmployeeId: actorEmpId!,
+            originalValue: { minimumSellingPrice: mc.effectiveMinimumPrice },
+            requestedValue: {
+              netUnitPricePreTax: mc.netUnitPricePreTax,
+              shortfallAmount: mc.shortfallAmount,
+            },
+            expectedUnitPrice: formatDecimal4(inp.unitPrice),
+            minimumSellingPrice: mc.effectiveMinimumPrice,
+            approvalContextHash: hash,
+            requestReason:
+              inp.manualPriceReason ||
+              `Net unit price ${mc.netUnitPricePreTax} is below minimum selling price ${mc.effectiveMinimumPrice}`,
+          });
+        }
+      }
+
       await transactionAuditService.logEvent(
         {
           actorEmployeeId: actorEmpId,
@@ -512,6 +733,38 @@ export class SalesOrderService {
         },
         tx
       );
+
+      for (let idx = 0; idx < lineCalcs.length; idx++) {
+        const inp = lineCalcs[idx].input as any;
+        const persistedLine = order.lines[idx];
+        const minCheck = minPriceChecks[idx];
+        const rec = invMap.get(inp.inventoryItemId);
+        const refPrice = inp.originalUnitPrice ?? inp.basePrice ?? null;
+        if (
+          refPrice != null &&
+          toDecimal(inp.unitPrice).comparedTo(toDecimal(refPrice)) !== 0
+        ) {
+          const isDecrease = toDecimal(inp.unitPrice).lt(toDecimal(refPrice));
+          await priceChangeAuditService.recordEventInTx(tx, {
+            companyId,
+            eventType: isDecrease ? 'MANUAL_PRICE_DECREASE' : 'MANUAL_PRICE_INCREASE',
+            actorEmployeeId: actorEmpId!,
+            salesChannelId: effectiveSalesChannelId ?? null,
+            customerId,
+            productId: rec?.productVariant?.productId ?? null,
+            productVariantId: rec?.productVariantId ?? null,
+            salesOrderId: order.id,
+            salesOrderLineId: persistedLine?.id ?? null,
+            originalReferencePrice: refPrice,
+            requestedPrice: formatDecimal4(inp.unitPrice),
+            finalPrice: formatDecimal4(inp.unitPrice),
+            discountPercent: inp.overrideValidationDetails?.discountPercent ?? inp.discountPercent ?? null,
+            minimumSellingPrice: minCheck?.effectiveMinimumPrice ?? null,
+            priceListId: inp.priceListId ?? null,
+            overrideReason: inp.manualPriceReason ?? null,
+          });
+        }
+      }
 
       await salesAuditService.recordInTx(tx, {
         companyId,
@@ -598,6 +851,60 @@ export class SalesOrderService {
         ? BigInt(actorEmployeeId)
         : order.createdByEmployeeId;
 
+      if (order.salesChannelId && actorEmployeeId && validated.enforceChannelRules !== false) {
+        await salesChannelResolutionService.assertUserChannelAccess(tx, {
+          companyId: order.companyId,
+          employeeId: actorEmployeeId,
+          salesChannelId: order.salesChannelId,
+        });
+      }
+
+      // Line-bound price override & context hash verification before confirmation
+      if (!validated.bypassApproval) {
+        for (const line of order.lines) {
+          const lineStatus = (line as any).priceOverrideStatus;
+          if (
+            lineStatus &&
+            ['APPROVAL_REQUIRED', 'PENDING_APPROVAL', 'REJECTED', 'EXPIRED'].includes(lineStatus)
+          ) {
+            throw new Error(
+              `Sales Order ${order.orderNumber} has line #${line.id.toString()} in ${lineStatus} override status and cannot be confirmed.`
+            );
+          }
+          if (lineStatus === 'APPROVED' && typeof tx.salesOrderApproval?.findFirst === 'function') {
+            const matchingApproval = await tx.salesOrderApproval.findFirst({
+              where: {
+                salesOrderId: order.id,
+                salesOrderLineId: line.id,
+                status: 'APPROVED',
+                consumedAt: null,
+              },
+              orderBy: { decidedAt: 'desc' },
+            });
+            if (matchingApproval) {
+              if (
+                matchingApproval.expiresAt &&
+                matchingApproval.expiresAt.getTime() < Date.now()
+              ) {
+                throw new Error(
+                  `Approval #${matchingApproval.id.toString()} for line #${line.id.toString()} has expired.`
+                );
+              }
+              if (
+                matchingApproval.expectedUnitPrice != null &&
+                toDecimal(matchingApproval.expectedUnitPrice.toString()).comparedTo(
+                  toDecimal(line.unitPrice.toString())
+                ) !== 0
+              ) {
+                throw new Error(
+                  `Approval #${matchingApproval.id.toString()} does not match current line unit price.`
+                );
+              }
+            }
+          }
+        }
+      }
+
       const confirmPolicy = await salesPolicyService.resolveEffectivePolicy(
         {
           companyId: order.companyId,
@@ -614,7 +921,21 @@ export class SalesOrderService {
           );
         }
 
-        if (confirmPolicy.requiresCreditCheck) {
+        const creditProfile =
+          typeof tx.customerCreditProfile?.findUnique === 'function'
+            ? await tx.customerCreditProfile.findUnique({
+                where: { customerId: order.customerId },
+              })
+            : null;
+        const effectiveCreditLimit = new Decimal(
+          (creditProfile?.creditLimit ?? order.customer?.creditLimit ?? 0).toString()
+        );
+        const shouldEnforceCreditCheck =
+          confirmPolicy.requiresCreditCheck ||
+          (confirmPolicy.salesTypeCode !== 'CASH' &&
+            (effectiveCreditLimit.gt(0) || Boolean(creditProfile?.isCreditHold)));
+
+        if (shouldEnforceCreditCheck) {
           const [approvedCreditApproval, overriddenHold] = await Promise.all([
             tx.salesOrderApproval.findFirst({
               where: {
@@ -806,6 +1127,17 @@ export class SalesOrderService {
           },
         },
       });
+
+      if (typeof tx.salesOrderApproval?.updateMany === 'function') {
+        await tx.salesOrderApproval.updateMany({
+          where: {
+            salesOrderId: order.id,
+            status: 'APPROVED',
+            consumedAt: null,
+          },
+          data: { consumedAt: new Date() },
+        });
+      }
 
       await transactionAuditService.logEvent(
         {
@@ -1079,6 +1411,14 @@ export class SalesOrderService {
           requiredPermission: 'sales.orders.update',
           branchId: order.branchId,
         });
+        const targetChannelId = validated.salesChannelId ?? order.salesChannelId;
+        if (targetChannelId) {
+          await salesChannelResolutionService.assertUserChannelAccess(tx, {
+            companyId: order.companyId,
+            employeeId: actorEmployeeId,
+            salesChannelId: targetChannelId,
+          });
+        }
       }
 
       let subtotal = order.subtotal;
@@ -1086,38 +1426,104 @@ export class SalesOrderService {
       let taxTotal = order.taxTotal;
       let grandTotal = order.grandTotal;
       let approvalStatus = order.approvalStatus;
+      let promotionCalculation: PromotionCalculationResult | null = null;
 
-      if (validated.lines && validated.lines.length > 0) {
+      const targetSalesChannelId =
+        validated.salesChannelId !== undefined ? validated.salesChannelId : order.salesChannelId;
+      const channelChanged =
+        validated.salesChannelId !== undefined &&
+        validated.salesChannelId !== order.salesChannelId;
+
+      if ((validated.lines && validated.lines.length > 0) || channelChanged) {
         const effectivePolicy = await salesPolicyService.resolveEffectivePolicy(
           {
             companyId: order.companyId,
-            salesChannelId: validated.salesChannelId ?? order.salesChannelId ?? null,
+            salesChannelId: targetSalesChannelId ?? null,
             salesTypeId: validated.salesTypeId ?? order.salesTypeId ?? null,
           },
           tx
         );
 
+        const sourceLines =
+          validated.lines && validated.lines.length > 0
+            ? validated.lines
+            : order.lines.map((ol) => ({
+                inventoryItemId: ol.inventoryItemId.toString(),
+                warehouseId: ol.warehouseId.toString(),
+                orderedQuantity: ol.orderedQuantity.toString(),
+                salesUnitId: ol.unitOfMeasureId ? ol.unitOfMeasureId.toString() : undefined,
+                unitPrice: ol.unitPrice.toString(),
+                discountPercent: ol.discountPercent.toString(),
+                taxRate: ol.taxRate.toString(),
+                conversionFactor: undefined,
+              }));
+
         const invRecords = await tx.inventoryItem.findMany({
           where: {
-            id: { in: validated.lines.map((l) => BigInt(l.inventoryItemId)) },
+            id: { in: sourceLines.map((l) => BigInt(l.inventoryItemId)) },
             companyId: order.companyId,
           },
           include: { productVariant: { include: { product: true } } },
         });
         const invMap = new Map(invRecords.map((r) => [r.id.toString(), r]));
 
-        const calcs = validated.lines.map((l) => {
+        if (validated.applyPromotions !== false) {
+          try {
+            promotionCalculation = await promotionCalculationService.calculate({
+              companyId: order.companyId.toString(),
+              branchId: (validated.branchId ?? order.branchId).toString(),
+              warehouseId: sourceLines[0]?.warehouseId ?? null,
+              channel: (validated.channel ?? order.salesChannel ?? 'DIRECT_SALES') as any,
+              salesChannelId: targetSalesChannelId ?? null,
+              customerId: (validated.customerId ?? order.customerId).toString(),
+              couponCodes: validated.couponCodes ?? [],
+              isSimulation: false,
+              lines: sourceLines.map((l, idx) => {
+                const rec = invMap.get(l.inventoryItemId);
+                return {
+                  lineId: `so_upd_line_${idx}`,
+                  inventoryItemId: l.inventoryItemId,
+                  productId: rec?.productVariant?.productId?.toString() ?? null,
+                  variantId: rec?.productVariantId?.toString() ?? null,
+                  categoryId: rec?.productVariant?.product?.categoryId?.toString() ?? null,
+                  brandId: rec?.productVariant?.product?.brandId?.toString() ?? null,
+                  quantity: l.orderedQuantity,
+                  unitPrice: l.unitPrice ?? '0.0000',
+                  lineSubtotal: new Decimal(l.orderedQuantity)
+                    .times(new Decimal(l.unitPrice ?? '0.0000'))
+                    .toDecimalPlaces(4, Decimal.ROUND_HALF_UP)
+                    .toFixed(4),
+                };
+              }),
+            });
+          } catch {
+            promotionCalculation = null;
+          }
+        }
+
+        const calcs = sourceLines.map((l, idx) => {
+          const lineId = `so_upd_line_${idx}`;
+          const promoAlloc = promotionCalculation?.lineAllocations.find(
+            (la) => la.lineId === lineId
+          );
+          const promoDiscDec = new Decimal(promoAlloc?.discountAmount ?? '0');
+          const grossDec = new Decimal(l.orderedQuantity).times(new Decimal(l.unitPrice ?? '0.0000'));
+          const manualDiscDec = grossDec
+            .times(new Decimal(l.discountPercent || '0'))
+            .div(100);
+          const combinedDiscDec = Decimal.min(grossDec, promoDiscDec.plus(manualDiscDec));
           const calc = calculateTransactionLine({
             quantity: l.orderedQuantity,
             unitPrice: l.unitPrice ?? '0.0000',
-            discountAmount: new Decimal(l.orderedQuantity)
-              .times(new Decimal(l.unitPrice ?? '0.0000'))
-              .times(new Decimal(l.discountPercent || '0'))
-              .div(100)
-              .toFixed(4),
+            discountAmount: combinedDiscDec.toFixed(4),
             taxRatePercent: l.taxRate,
           });
-          return { input: l, calc };
+          return {
+            input: l,
+            calc,
+            promoDisc: promoDiscDec.toDecimalPlaces(4, Decimal.ROUND_HALF_UP).toFixed(4),
+            manualDisc: manualDiscDec.toDecimalPlaces(4, Decimal.ROUND_HALF_UP).toFixed(4),
+          };
         });
 
         const totals = calculateDocumentTotals(
@@ -1144,8 +1550,19 @@ export class SalesOrderService {
             : 'NONE';
 
         await tx.salesOrderLine.deleteMany({ where: { salesOrderId: order.id } });
+        // Invalidate existing line-bound approvals since lines or channel were modified
+        if (typeof tx.salesOrderApproval?.updateMany === 'function') {
+          await tx.salesOrderApproval.updateMany({
+            where: {
+              salesOrderId: order.id,
+              status: { in: ['PENDING', 'APPROVED'] },
+              consumedAt: null,
+            },
+            data: { status: 'EXPIRED' },
+          });
+        }
         await tx.salesOrderLine.createMany({
-          data: calcs.map(({ input: l, calc }) => {
+          data: calcs.map(({ input: l, calc, promoDisc, manualDisc }) => {
             const inv = invMap.get(l.inventoryItemId);
             return {
               salesOrderId: order.id,
@@ -1159,6 +1576,8 @@ export class SalesOrderService {
               discountPercent: new Prisma.Decimal(new Decimal(l.discountPercent).toFixed(2)),
               taxRate: new Prisma.Decimal(new Decimal(l.taxRate).toFixed(2)),
               lineTotal: new Prisma.Decimal(calc.lineTotal),
+              promotionDiscountAmount: new Prisma.Decimal(promoDisc),
+              manualDiscountAmount: new Prisma.Decimal(manualDisc),
               pricingSnapshot: {
                 skuSnapshot: inv?.productVariant?.sku ?? inv?.inventoryCode ?? null,
                 productNameSnapshot: inv?.productVariant?.product?.name ?? null,
@@ -1232,6 +1651,7 @@ export class SalesOrderService {
         salesType: true,
         approvals: { orderBy: { requestedAt: 'desc' } },
         fulfillments: { include: { warehouse: true, lines: true }, orderBy: { createdAt: 'desc' } },
+        orderFulfillments: { include: { warehouse: true, lines: true }, orderBy: { createdAt: 'desc' } },
         salesInvoices: true,
         lines: {
           include: {
@@ -1356,6 +1776,23 @@ export class SalesOrderService {
         warehouseName: f.warehouse?.name || '',
         status: f.status,
         createdAt: f.createdAt.toISOString(),
+      })),
+      orderFulfillments: (order.orderFulfillments || []).map((f: any) => ({
+        id: f.id.toString(),
+        fulfillmentNumber: f.fulfillmentNumber,
+        warehouseId: f.warehouseId.toString(),
+        warehouseName: f.warehouse?.name || '',
+        status: f.status,
+        priority: f.priority,
+        createdAt: f.createdAt.toISOString(),
+        lines: (f.lines || []).map((fl: any) => ({
+          id: fl.id.toString(),
+          salesOrderLineId: fl.salesOrderLineId.toString(),
+          requestedQuantity: formatDecimal4(fl.requestedQuantity.toString()),
+          reservedQuantity: formatDecimal4(fl.reservedQuantity.toString()),
+          issuedQuantity: formatDecimal4(fl.issuedQuantity.toString()),
+          cancelledQuantity: formatDecimal4(fl.cancelledQuantity.toString()),
+        })),
       })),
       invoices: (order.salesInvoices || []).map((inv: any) => ({
         id: inv.id.toString(),

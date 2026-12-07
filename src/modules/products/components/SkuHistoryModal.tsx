@@ -1,4 +1,6 @@
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { formatLocaleDate } from '@/lib/i18n/format'
 import {
   History,
   Barcode,
@@ -35,6 +37,7 @@ export function SkuHistoryModal({
   open,
   onOpenChange,
 }: SkuHistoryModalProps) {
+  const { t, i18n } = useTranslation()
   const { data: history = [], isLoading } = useSkuHistory(productId, variantId)
   const changeSkuMutation = useChangeSku()
 
@@ -55,7 +58,7 @@ export function SkuHistoryModal({
     setError(null)
 
     if (!newSku.trim() || !reason.trim()) {
-      setError('Both new SKU and change reason are mandatory')
+      setError(t('products.skuHistory.errMandatory'))
       return
     }
 
@@ -68,7 +71,7 @@ export function SkuHistoryModal({
       })
       handleReset()
     } catch (err: any) {
-      setError(err?.message || 'Failed to update SKU')
+      setError(err?.message || t('products.skuHistory.errUpdate'))
     }
   }
 
@@ -76,20 +79,20 @@ export function SkuHistoryModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl max-h-[88vh] overflow-y-auto">
         <DialogHeader>
-          <div className="flex items-center justify-between pr-4">
+          <div className="flex items-center justify-between pe-4">
             <div className="flex items-center gap-2">
               <History className="h-5 w-5 text-primary" />
-              <DialogTitle>SKU Audit History & Governance</DialogTitle>
+              <DialogTitle>{t('products.skuHistory.title')}</DialogTitle>
             </div>
             {!isChanging && (
               <Button size="sm" onClick={() => setIsChanging(true)}>
-                <Plus className="mr-1 h-3.5 w-3.5" />
-                Change SKU
+                <Plus className="me-1 h-3.5 w-3.5" />
+                {t('products.skuHistory.changeSkuBtn')}
               </Button>
             )}
           </div>
           <DialogDescription>
-            Company-wide SKU governance enforces zero reuse of retired SKUs and maintains immutable audit logs.
+            {t('products.skuHistory.description')}
           </DialogDescription>
         </DialogHeader>
 
@@ -100,7 +103,7 @@ export function SkuHistoryModal({
             className="rounded-lg border bg-muted/40 p-4 space-y-3"
           >
             <h4 className="text-xs font-semibold text-foreground uppercase tracking-wide">
-              Reassign SKU (Generates Immutable Audit Event)
+              {t('products.skuHistory.reassignTitle')}
             </h4>
 
             {error && (
@@ -112,14 +115,18 @@ export function SkuHistoryModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-muted-foreground">Current SKU</label>
+                <label className="text-xs font-semibold text-muted-foreground">
+                  {t('products.skuHistory.currentSkuLabel')}
+                </label>
                 <Input value={currentSku} disabled className="font-mono bg-muted text-xs" />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-muted-foreground">New SKU *</label>
+                <label className="text-xs font-semibold text-muted-foreground">
+                  {t('products.skuHistory.newSkuRequired')}
+                </label>
                 <Input
-                  placeholder="e.g. SKU-PRD-NEW"
+                  placeholder={t('products.skuHistory.newSkuPlaceholder')}
                   className="font-mono uppercase text-xs"
                   value={newSku}
                   onChange={(e) => setNewSku(e.target.value.toUpperCase())}
@@ -130,10 +137,10 @@ export function SkuHistoryModal({
 
             <div className="space-y-1">
               <label className="text-xs font-semibold text-muted-foreground">
-                Mandatory Reason for Change (Audit Trail) *
+                {t('products.skuHistory.reasonRequired')}
               </label>
               <Input
-                placeholder="e.g. Packaging redesign, barcode alignment, supplier update..."
+                placeholder={t('products.skuHistory.reasonPlaceholder')}
                 className="text-xs"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
@@ -143,10 +150,12 @@ export function SkuHistoryModal({
 
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" size="sm" onClick={handleReset}>
-                Cancel
+                {t('products.common.cancel')}
               </Button>
               <Button type="submit" size="sm" disabled={changeSkuMutation.isPending}>
-                {changeSkuMutation.isPending ? 'Reassigning...' : 'Confirm Reassignment'}
+                {changeSkuMutation.isPending
+                  ? t('products.skuHistory.reassigning')
+                  : t('products.skuHistory.confirmReassign')}
               </Button>
             </div>
           </form>
@@ -155,25 +164,24 @@ export function SkuHistoryModal({
         {/* Timeline of Records */}
         <div className="space-y-3 pt-2">
           <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-            Historical SKU Ledger ({history.length} records)
+            {t('products.skuHistory.ledgerTitle', { count: history.length })}
           </h4>
 
           {isLoading ? (
             <div className="py-8 text-center text-xs text-muted-foreground">
-              Loading SKU history...
+              {t('products.skuHistory.loading')}
             </div>
           ) : history.length === 0 ? (
             <div className="rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground">
-              No previous SKU changes on record. Current active SKU is{' '}
-              <span className="font-mono font-semibold">{currentSku}</span>.
+              {t('products.skuHistory.empty', { sku: currentSku })}
             </div>
           ) : (
-            <div className="relative border-l border-border ml-4 space-y-4 py-2">
+            <div className="relative border-s border-border ms-4 space-y-4 py-2">
               {history.map((record) => (
-                <div key={record.id} className="relative pl-6">
+                <div key={record.id} className="relative ps-6">
                   {/* Timeline dot */}
                   <div
-                    className={`absolute -left-2 top-1.5 h-4 w-4 rounded-full border-2 bg-background flex items-center justify-center ${
+                    className={`absolute -start-2 top-1.5 h-4 w-4 rounded-full border-2 bg-background flex items-center justify-center ${
                       record.isCurrent
                         ? 'border-emerald-500 text-emerald-500'
                         : 'border-muted-foreground/40 text-muted-foreground'
@@ -194,17 +202,17 @@ export function SkuHistoryModal({
                         </span>
                         {record.isCurrent ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-600">
-                            <CheckCircle2 className="h-3 w-3" /> Current SKU
+                            <CheckCircle2 className="h-3 w-3" /> {t('products.skuHistory.currentBadge')}
                           </span>
                         ) : (
                           <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                            Retired
+                            {t('products.skuHistory.retiredBadge')}
                           </span>
                         )}
                       </div>
                       <span className="text-[11px] text-muted-foreground flex items-center gap-1">
                         <Clock className="h-3 w-3" />
-                        {new Date(record.effectiveFrom).toLocaleDateString()}
+                        {formatLocaleDate(record.effectiveFrom, i18n.language)}
                       </span>
                     </div>
 
@@ -216,11 +224,12 @@ export function SkuHistoryModal({
 
                     <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
                       <span>
-                        Effective:{' '}
-                        {new Date(record.effectiveFrom).toLocaleDateString()}
+                        {t('products.skuHistory.effectiveLabel')}{' '}
+                        {formatLocaleDate(record.effectiveFrom, i18n.language)}{' '}
+                        <span className="inline-block rtl:rotate-180">→</span>{' '}
                         {record.effectiveTo
-                          ? ` → ${new Date(record.effectiveTo).toLocaleDateString()}`
-                          : ' → Present'}
+                          ? formatLocaleDate(record.effectiveTo, i18n.language)
+                          : t('products.skuHistory.present')}
                       </span>
                       {record.changedByEmployeeName && (
                         <span className="flex items-center gap-1">

@@ -22,9 +22,11 @@ const availabilityService = new StoreAvailabilityService();
 export const getStoreAvailabilityServerFn = createServerFn({ method: 'GET' })
   .validator((data: unknown) => StoreAvailabilityQuerySchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
     return await availabilityService.getStoreAvailability(data);
@@ -36,9 +38,11 @@ export const getStoreAvailabilityServerFn = createServerFn({ method: 'GET' })
 export const calculateStoreAllocationPlanServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => StoreOrderAllocationRequestSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
     return await availabilityService.calculateAllocationPlan(data);

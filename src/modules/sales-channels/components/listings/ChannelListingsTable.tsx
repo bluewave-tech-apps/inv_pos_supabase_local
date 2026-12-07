@@ -12,6 +12,7 @@ import {
   Search,
   StopCircle,
 } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -76,6 +77,7 @@ export function ChannelListingsTable({
   onInspect,
   onQuickTransition,
 }: ChannelListingsTableProps) {
+  const { t } = useTranslation('sales-channels')
   const allVisibleSelected =
     items.length > 0 && items.every((item) => selectedIds.includes(item.id))
 
@@ -86,7 +88,7 @@ export function ChannelListingsTable({
         header: () => (
           <input
             type="checkbox"
-            aria-label="Select all visible listings"
+            aria-label={t('listings.table.selectAllAria')}
             checked={allVisibleSelected}
             onChange={(e) => onToggleSelectAllVisible(e.target.checked)}
           />
@@ -94,7 +96,9 @@ export function ChannelListingsTable({
         cell: ({ row }) => (
           <input
             type="checkbox"
-            aria-label={`Select listing ${row.original.productCode ?? row.original.id}`}
+            aria-label={t('listings.table.selectRowAria', {
+              identifier: row.original.productCode ?? row.original.id,
+            })}
             checked={selectedIds.includes(row.original.id)}
             onChange={() => onToggleSelect(row.original.id)}
           />
@@ -102,56 +106,69 @@ export function ChannelListingsTable({
       },
       {
         accessorKey: 'productCode',
-        header: 'Product / Variant',
+        header: () => t('listings.table.columns.productVariant'),
         cell: ({ row }) => (
           <div>
             <div className="font-medium text-xs">
-              <span className="font-mono mr-1.5">{row.original.productCode}</span>
+              <span className="font-mono me-1.5">{row.original.productCode}</span>
               {row.original.displayName || row.original.productName}
             </div>
             {row.original.variantSku ? (
               <div className="text-[11px] text-muted-foreground font-mono">
-                Variant: {row.original.variantSku} ({row.original.variantName})
+                {t('listings.table.variantLine', {
+                  sku: row.original.variantSku,
+                  name: row.original.variantName ?? '',
+                })}
               </div>
             ) : (
-              <div className="text-[11px] text-muted-foreground">Product-level listing</div>
+              <div className="text-[11px] text-muted-foreground">
+                {t('listings.table.productLevel')}
+              </div>
             )}
           </div>
         ),
       },
       {
         accessorKey: 'externalSku',
-        header: 'External Refs',
+        header: () => t('listings.table.columns.externalRefs'),
         cell: ({ row }) => (
           <div className="text-[11px] font-mono space-y-0.5">
-            <div>SKU: {row.original.externalSku || '—'}</div>
+            <div>
+              {t('listings.table.skuPrefix')}: {row.original.externalSku || '—'}
+            </div>
             <div className="text-muted-foreground">
-              ID: {row.original.externalProductId || '—'}
+              {t('listings.table.idPrefix')}: {row.original.externalProductId || '—'}
             </div>
           </div>
         ),
       },
       {
         accessorKey: 'productStatus',
-        header: 'Central Status',
+        header: () => t('listings.table.columns.centralStatus'),
         cell: ({ row }) => (
           <Badge variant="outline" className="text-[10px]">
-            {row.original.productStatus ?? 'UNKNOWN'}
+            {row.original.productStatus
+              ? t(`statuses.${row.original.productStatus}`, {
+                  defaultValue: row.original.productStatus,
+                })
+              : t('listings.common.unknown')}
           </Badge>
         ),
       },
       {
         accessorKey: 'listingStatus',
-        header: 'Channel Status',
+        header: () => t('listings.table.columns.channelStatus'),
         cell: ({ row }) => (
           <Badge variant={statusBadgeVariant(row.original.listingStatus)}>
-            {row.original.listingStatus}
+            {t(`listingStatuses.${row.original.listingStatus}`, {
+              defaultValue: row.original.listingStatus,
+            })}
           </Badge>
         ),
       },
       {
         id: 'actions',
-        header: 'Actions',
+        header: () => t('listings.table.columns.actions'),
         cell: ({ row }) => {
           const item = row.original
           return (
@@ -170,7 +187,7 @@ export function ChannelListingsTable({
                     size="sm"
                     variant="ghost"
                     className="h-7 px-2 text-emerald-600"
-                    title="Publish listing"
+                    title={t('listings.table.actions.publish')}
                     onClick={() => onQuickTransition(item, 'publish')}
                   >
                     <PlayCircle className="h-3.5 w-3.5" />
@@ -183,7 +200,7 @@ export function ChannelListingsTable({
                     size="sm"
                     variant="ghost"
                     className="h-7 px-2 text-amber-600"
-                    title="Unpublish listing"
+                    title={t('listings.table.actions.unpublish')}
                     onClick={() => onQuickTransition(item, 'unpublish')}
                   >
                     <PauseCircle className="h-3.5 w-3.5" />
@@ -196,7 +213,7 @@ export function ChannelListingsTable({
                     size="sm"
                     variant="ghost"
                     className="h-7 px-2 text-rose-600"
-                    title="Suspend listing"
+                    title={t('listings.table.actions.suspend')}
                     onClick={() => onQuickTransition(item, 'suspend')}
                   >
                     <StopCircle className="h-3.5 w-3.5" />
@@ -215,6 +232,7 @@ export function ChannelListingsTable({
       onQuickTransition,
       onToggleSelect,
       onToggleSelectAllVisible,
+      t,
     ]
   )
 
@@ -228,12 +246,12 @@ export function ChannelListingsTable({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="relative flex-1 min-w-[220px] max-w-sm">
-          <Search className="h-3.5 w-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
+          <Search className="h-3.5 w-3.5 absolute start-2.5 top-2.5 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Filter listings by SKU, product, display name..."
-            className="pl-8 h-8 text-xs"
+            placeholder={t('listings.table.searchPlaceholder')}
+            className="ps-8 h-8 text-xs"
           />
         </div>
 
@@ -243,18 +261,18 @@ export function ChannelListingsTable({
             onChange={(e) =>
               onStatusFilterChange(e.target.value as SalesChannelListingStatus | 'ALL')
             }
-            className="h-8 rounded-md border border-slate-300 dark:border-[#222d42] bg-white dark:bg-[#0b0e14] px-2.5 text-xs"
+            className="h-8 rounded-md border border-border bg-card px-2.5 text-xs"
           >
-            <option value="ALL">All Listing Statuses</option>
-            <option value="DRAFT">DRAFT</option>
-            <option value="PUBLISHED">PUBLISHED</option>
-            <option value="UNPUBLISHED">UNPUBLISHED</option>
-            <option value="SUSPENDED">SUSPENDED</option>
+            <option value="ALL">{t('listings.table.allStatuses')}</option>
+            <option value="DRAFT">{t('listingStatuses.DRAFT')}</option>
+            <option value="PUBLISHED">{t('listingStatuses.PUBLISHED')}</option>
+            <option value="UNPUBLISHED">{t('listingStatuses.UNPUBLISHED')}</option>
+            <option value="SUSPENDED">{t('listingStatuses.SUSPENDED')}</option>
           </select>
         </div>
       </div>
 
-      <div className="rounded-md border border-slate-200 dark:border-[#1e2638] overflow-x-auto">
+      <div className="rounded-md border border-border overflow-x-auto">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -276,7 +294,7 @@ export function ChannelListingsTable({
                   colSpan={columns.length}
                   className="text-center py-8 text-xs text-muted-foreground"
                 >
-                  Loading channel listings...
+                  {t('listings.table.loading')}
                 </TableCell>
               </TableRow>
             ) : table.getRowModel().rows.length === 0 ? (
@@ -285,7 +303,7 @@ export function ChannelListingsTable({
                   colSpan={columns.length}
                   className="text-center py-8 text-xs text-muted-foreground"
                 >
-                  No product or variant listings match your filters.
+                  {t('listings.table.empty')}
                 </TableCell>
               </TableRow>
             ) : (
@@ -305,7 +323,7 @@ export function ChannelListingsTable({
 
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>
-          Total: {total} listings • Page {page} of {totalPages}
+          {t('listings.table.paginationSummary', { total, page, totalPages })}
         </span>
         <div className="flex items-center gap-1.5">
           <Button
@@ -315,7 +333,7 @@ export function ChannelListingsTable({
             disabled={page <= 1}
             onClick={() => onPageChange(page - 1)}
           >
-            Previous
+            {t('listings.common.previous')}
           </Button>
           <Button
             size="sm"
@@ -324,7 +342,7 @@ export function ChannelListingsTable({
             disabled={page >= totalPages}
             onClick={() => onPageChange(page + 1)}
           >
-            Next
+            {t('listings.common.next')}
           </Button>
         </div>
       </div>

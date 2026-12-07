@@ -353,7 +353,7 @@ export function ManualStockAdjustmentModal({
             <Button
               type="submit"
               disabled={mutation.isPending}
-              className="bg-amber-400 text-slate-950 hover:bg-amber-300 font-semibold"
+              className="bg-primary text-primary-foreground hover:bg-primary-hover font-semibold"
             >
               {mutation.isPending && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
               {t('inventory.movementsPage.adjustmentModal.submit', 'Post Adjustment')}

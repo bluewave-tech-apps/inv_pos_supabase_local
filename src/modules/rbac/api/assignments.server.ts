@@ -8,6 +8,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { prisma } from '@/lib/db/prisma'
 import { ACTIVE_NON_DELETED_WAREHOUSE_WHERE } from '@/modules/warehouse/utils/warehouse-filters'
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
 import { logSecurityEvent } from '../services/audit.server'
 import { authorizeOperation } from '../services/operation-authorizer.server'
 import {
@@ -33,7 +34,14 @@ export const getRoleAssignmentsServerFn = createServerFn({ method: 'GET' })
       .parse(data || {})
   )
   .handler(async ({ data }): Promise<{ assignments: RoleAssignmentEntity[]; total: number }> => {
-    const where: any = {}
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['security.assignments.view', 'security.assignments'],
+    })
+    const safeLimit = Math.min(Math.max(Math.trunc(data.limit ?? 50), 1), 200)
+    const safeOffset = Math.max(Math.trunc(data.offset ?? 0), 0)
+    const where: any = {
+      employee: { primaryBranch: { companyId: ctx.companyId } },
+    }
 
     if (data.employeeId) {
       where.employeeId = BigInt(data.employeeId)
@@ -52,8 +60,8 @@ export const getRoleAssignmentsServerFn = createServerFn({ method: 'GET' })
       prisma.employeeRoleAssignment.count({ where }),
       prisma.employeeRoleAssignment.findMany({
         where,
-        take: data.limit,
-        skip: data.offset,
+        take: safeLimit,
+        skip: safeOffset,
         orderBy: { createdAt: 'desc' },
         include: {
           employee: {

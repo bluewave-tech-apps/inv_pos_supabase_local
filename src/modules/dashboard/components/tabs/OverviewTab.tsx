@@ -135,7 +135,7 @@ export function OverviewTab({
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-3">
               <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                <AlertTriangle className="h-4 w-4 text-amber-400" />
+                <AlertTriangle className="h-4 w-4 text-[var(--status-amber-text)]" />
                 {isRtl ? 'تنبيهات تتطلب المتابعة' : 'Operational Attention Queue'}
               </CardTitle>
               <AirtableBadge variant="amber">{alerts.length}</AirtableBadge>
@@ -162,7 +162,7 @@ export function OverviewTab({
                   return (
                     <div
                       key={String(alert.id ?? idx)}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-[#222d42] bg-[#0b0e14]/70 px-3 py-2.5 text-xs"
+                      className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background/70 px-3 py-2.5 text-xs"
                     >
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-2">
@@ -196,10 +196,10 @@ export function OverviewTab({
                           <button
                             type="button"
                             onClick={() => setActiveTab(targetTab)}
-                            className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium text-amber-400 hover:bg-amber-400/10 cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-primary-text hover:bg-accent cursor-pointer transition-colors"
                           >
                             {isRtl ? 'عرض' : 'Inspect'}
-                            <ArrowRight className="h-3 w-3" />
+                            <ArrowRight className="h-3 w-3 rtl:rotate-180" />
                           </button>
                         )}
                       </div>
@@ -215,7 +215,7 @@ export function OverviewTab({
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-3">
               <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                <Activity className="h-4 w-4 text-teal-400" />
+                <Activity className="h-4 w-4 text-[var(--status-teal-text)]" />
                 {isRtl ? 'أحدث الأنشطة التشغيلية' : 'Recent Operational Activity'}
               </CardTitle>
               <ClipboardCheck className="h-4 w-4 text-muted-foreground" />
@@ -230,7 +230,7 @@ export function OverviewTab({
                 activities.slice(0, 10).map((act, idx) => (
                   <div
                     key={String(act.id ?? idx)}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-[#222d42] bg-[#0b0e14]/70 px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background/70 px-3 py-2 text-xs"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">

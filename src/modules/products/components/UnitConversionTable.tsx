@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Scale, Plus, Trash2, ArrowRight, Calculator, AlertCircle, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -24,6 +25,7 @@ export function UnitConversionTable({
   baseUomName,
   variantId,
 }: UnitConversionTableProps) {
+  const { t } = useTranslation()
   const { data: conversions = [], isLoading } = useUnitConversions(productId, variantId)
   const { data: allUoms = [] } = useUoms()
   const addConversionMutation = useAddUnitConversion()
@@ -52,7 +54,7 @@ export function UnitConversionTable({
     setError(null)
 
     if (!fromUomId || !factor.trim()) {
-      setError('Please select packaging unit and specify a conversion factor.')
+      setError(t('products.unitConversion.errMissingFields'))
       return
     }
 
@@ -66,16 +68,16 @@ export function UnitConversionTable({
       })
       handleResetForm()
     } catch (err: any) {
-      setError(err?.message || 'Failed to save unit conversion')
+      setError(err?.message || t('products.unitConversion.errSave'))
     }
   }
 
   const handleRemoveConversion = async (conversionId: string) => {
-    if (!confirm('Are you sure you want to remove this conversion ratio?')) return
+    if (!confirm(t('products.unitConversion.confirmRemove'))) return
     try {
       await removeConversionMutation.mutateAsync({ conversionId })
     } catch (err: any) {
-      alert(err?.message || 'Failed to remove unit conversion')
+      alert(err?.message || t('products.unitConversion.errRemove'))
     }
   }
 
@@ -90,7 +92,11 @@ export function UnitConversionTable({
       })
       setCalcResult(`${res.baseQuantity} ${res.baseUomName}`)
     } catch (err: any) {
-      setCalcResult(`Error: ${err?.message || 'Calculation error'}`)
+      setCalcResult(
+        t('products.common.errorPrefix', {
+          message: err?.message || t('products.unitConversion.errCalculation'),
+        })
+      )
     }
   }
 
@@ -103,11 +109,16 @@ export function UnitConversionTable({
     return availablePackagingUoms.map((u) => ({
       value: u.id,
       label: `${u.name} (${u.symbol || u.code})`,
-      subLabel: `${u.categoryName} • Code: ${u.code}`,
+      subLabel: u.categoryName
+        ? t('products.unitConversion.codeSubLabel', {
+            category: u.categoryName,
+            code: u.code,
+          })
+        : t('products.unitConversion.codeOnlySubLabel', { code: u.code }),
       badge: u.categoryName,
       keywords: [u.name, u.code, u.symbol || '', u.categoryName],
     }))
-  }, [availablePackagingUoms])
+  }, [availablePackagingUoms, t])
 
   const calcUomOptions: ComboboxOption[] = useMemo(() => {
     return conversions.map((c) => ({
@@ -119,7 +130,8 @@ export function UnitConversionTable({
   }, [conversions, baseUomName])
 
   const selectedUomName =
-    allUoms.find((u) => u.id === fromUomId)?.name || 'Packaging Unit'
+    allUoms.find((u) => u.id === fromUomId)?.name ||
+    t('products.unitConversion.packagingUnitFallback')
 
   return (
     <div className="rounded-lg border bg-card p-5 space-y-4">
@@ -128,18 +140,20 @@ export function UnitConversionTable({
           <Scale className="h-5 w-5 text-primary" />
           <div>
             <h3 className="text-base font-semibold text-foreground">
-              Packaging Unit Conversions
+              {t('products.unitConversion.title')}
             </h3>
             <p className="text-xs text-muted-foreground">
-              Base Stocking Unit: <span className="font-semibold text-foreground">{baseUomName}</span> (Exact Decimal(24, 12))
+              {t('products.unitConversion.baseStockingUnit')}{' '}
+              <span className="font-semibold text-foreground">{baseUomName}</span>{' '}
+              {t('products.unitConversion.precisionSuffix')}
             </p>
           </div>
         </div>
 
         {!isAdding && (
           <Button size="sm" variant="outline" onClick={() => setIsAdding(true)}>
-            <Plus className="mr-1 h-3.5 w-3.5" />
-            Add Conversion Ratio
+            <Plus className="me-1 h-3.5 w-3.5" />
+            {t('products.unitConversion.addRatioBtn')}
           </Button>
         )}
       </div>
@@ -151,7 +165,7 @@ export function UnitConversionTable({
           className="rounded-lg border bg-muted/30 p-4 space-y-3"
         >
           <h4 className="text-xs font-semibold text-foreground uppercase tracking-wide">
-            Configure Packaging Translation Ratio
+            {t('products.unitConversion.configureTitle')}
           </h4>
 
           {error && (
@@ -164,24 +178,24 @@ export function UnitConversionTable({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
               <label className="text-xs font-semibold text-muted-foreground">
-                Packaging Unit (From) *
+                {t('products.unitConversion.packagingUnitFromRequired')}
               </label>
               <Combobox
                 options={uomComboboxOptions}
                 value={fromUomId}
                 onChange={setFromUomId}
-                placeholder="Search packaging unit..."
-                searchPlaceholder="Search by name, code, or category..."
-                emptyText="No packaging units available."
+                placeholder={t('products.unitConversion.searchPackagingPlaceholder')}
+                searchPlaceholder={t('products.unitConversion.searchUnitDetailsPlaceholder')}
+                emptyText={t('products.unitConversion.noPackagingAvailable')}
               />
             </div>
 
             <div className="space-y-1">
               <label className="text-xs font-semibold text-muted-foreground">
-                Base Quantity Factor (To {baseUomName}) *
+                {t('products.unitConversion.baseQtyFactorRequired', { uom: baseUomName })}
               </label>
               <Input
-                placeholder="e.g. 24 or 12.5"
+                placeholder={t('products.unitConversion.factorPlaceholder')}
                 value={factor}
                 onChange={(e) => setFactor(e.target.value)}
                 className="text-xs font-mono h-9"
@@ -192,7 +206,7 @@ export function UnitConversionTable({
 
           {fromUomId && factor && (
             <div className="rounded bg-primary/10 border border-primary/20 p-2 text-xs text-primary flex items-center gap-2">
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
               <span>
                 1 {selectedUomName} = <span className="font-mono font-bold">{factor}</span> {baseUomName}
               </span>
@@ -201,10 +215,12 @@ export function UnitConversionTable({
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" size="sm" onClick={handleResetForm}>
-              Cancel
+              {t('products.common.cancel')}
             </Button>
             <Button type="submit" size="sm" disabled={addConversionMutation.isPending || !fromUomId || !factor}>
-              {addConversionMutation.isPending ? 'Saving...' : 'Save Conversion Rule'}
+              {addConversionMutation.isPending
+                ? t('products.common.saving')
+                : t('products.unitConversion.saveRuleBtn')}
             </Button>
           </div>
         </form>
@@ -212,22 +228,24 @@ export function UnitConversionTable({
 
       {/* Conversions Table */}
       {isLoading ? (
-        <div className="py-6 text-center text-xs text-muted-foreground">Loading conversions...</div>
+        <div className="py-6 text-center text-xs text-muted-foreground">
+          {t('products.unitConversion.loading')}
+        </div>
       ) : conversions.length === 0 ? (
         <div className="rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground">
-          No multi-tier packaging conversions configured. All inventory transactions will default to{' '}
+          {t('products.unitConversion.emptyPrefix')}{' '}
           <span className="font-semibold text-foreground">{baseUomName}</span>.
         </div>
       ) : (
         <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-start text-xs">
             <thead className="border-b bg-muted/40 font-medium text-muted-foreground">
               <tr>
-                <th className="px-3 py-2.5">Packaging Unit</th>
-                <th className="px-3 py-2.5">Base Unit</th>
-                <th className="px-3 py-2.5">Exact Ratio</th>
-                <th className="px-3 py-2.5">Equation</th>
-                <th className="px-3 py-2.5 text-right">Action</th>
+                <th className="px-3 py-2.5">{t('products.unitConversion.colPackagingUnit')}</th>
+                <th className="px-3 py-2.5">{t('products.unitConversion.colBaseUnit')}</th>
+                <th className="px-3 py-2.5">{t('products.unitConversion.colExactRatio')}</th>
+                <th className="px-3 py-2.5">{t('products.unitConversion.colEquation')}</th>
+                <th className="px-3 py-2.5 text-end">{t('products.unitConversion.colAction')}</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -245,7 +263,7 @@ export function UnitConversionTable({
                   <td className="px-3 py-2.5 text-xs text-muted-foreground font-mono">
                     1 {c.fromUomCode} = {c.conversionFactor} {c.toUomCode}
                   </td>
-                  <td className="px-3 py-2.5 text-right">
+                  <td className="px-3 py-2.5 text-end">
                     <Button
                       variant="ghost"
                       size="sm"
@@ -268,13 +286,13 @@ export function UnitConversionTable({
           <div className="flex items-center gap-2">
             <Calculator className="h-4 w-4 text-primary" />
             <h4 className="text-xs font-semibold text-foreground uppercase tracking-wide">
-              Drift-Free Precision Conversion Checker
+              {t('products.unitConversion.checkerTitle')}
             </h4>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-3">
             <Input
-              placeholder="Quantity (e.g. 10.5)"
+              placeholder={t('products.unitConversion.qtyPlaceholder')}
               value={calcQty}
               onChange={(e) => setCalcQty(e.target.value)}
               className="font-mono text-xs max-w-[140px] h-9"
@@ -284,9 +302,9 @@ export function UnitConversionTable({
                 options={calcUomOptions}
                 value={calcUomId}
                 onChange={setCalcUomId}
-                placeholder="Select packaging unit..."
-                searchPlaceholder="Search configured unit..."
-                emptyText="No packaging unit configured."
+                placeholder={t('products.unitConversion.selectPackagingPlaceholder')}
+                searchPlaceholder={t('products.unitConversion.searchConfiguredPlaceholder')}
+                emptyText={t('products.unitConversion.noPackagingConfigured')}
               />
             </div>
             <Button
@@ -296,12 +314,12 @@ export function UnitConversionTable({
               onClick={handleCalculate}
               disabled={!calcUomId || !calcQty}
             >
-              Calculate
+              {t('products.unitConversion.calculateBtn')}
             </Button>
 
             {calcResult && (
               <div className="flex items-center gap-1.5 font-mono text-xs font-semibold text-primary rounded bg-primary/10 px-3 py-1.5 border border-primary/20">
-                <ArrowRight className="h-3.5 w-3.5" />
+                <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
                 <span>= {calcResult}</span>
               </div>
             )}

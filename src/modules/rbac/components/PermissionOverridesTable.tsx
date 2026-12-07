@@ -131,7 +131,7 @@ export function PermissionOverridesTable({
         )
       case 'REVOKED':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-slate-800 text-slate-400 border border-slate-700">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-secondary text-muted-foreground border border-border">
             <XCircle className="h-3 w-3" />
             {t('security.overrides.revoked')}
           </span>
@@ -145,7 +145,7 @@ export function PermissionOverridesTable({
         )
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-slate-800 text-slate-400">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-secondary text-muted-foreground">
             {status}
           </span>
         )
@@ -167,24 +167,24 @@ export function PermissionOverridesTable({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-3 flex-1 flex-wrap">
           <div className="relative flex-1 min-w-[240px] max-w-md">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               type="search"
               placeholder={t('security.overrides.searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 border-slate-800 bg-[#111622] text-white placeholder:text-slate-500 focus:border-amber-400"
+              className="pl-9 border-border bg-card text-foreground placeholder:text-slate-500 focus:border-primary"
             />
           </div>
 
           {/* Effect Filter */}
-          <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 p-0.5 rounded-lg text-xs">
+          <div className="flex items-center gap-1 bg-card border border-border p-0.5 rounded-lg text-xs">
             <button
               onClick={() => setEffectFilter('all')}
               className={`px-3 py-1 rounded font-medium transition-colors ${
                 effectFilter === 'all'
-                  ? 'bg-amber-500 text-slate-950 font-bold'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-primary text-primary-foreground font-bold'
+                  : 'text-muted-foreground hover:text-white'
               }`}
             >
               {t('security.overrides.allEffects')}
@@ -194,7 +194,7 @@ export function PermissionOverridesTable({
               className={`px-3 py-1 rounded font-medium transition-colors ${
                 effectFilter === 'DENY'
                   ? 'bg-rose-600 text-white font-bold'
-                  : 'text-slate-400 hover:text-rose-300'
+                  : 'text-muted-foreground hover:text-rose-300'
               }`}
             >
               {t('security.overrides.deny')}
@@ -204,7 +204,7 @@ export function PermissionOverridesTable({
               className={`px-3 py-1 rounded font-medium transition-colors ${
                 effectFilter === 'GRANT'
                   ? 'bg-emerald-600 text-white font-bold'
-                  : 'text-slate-400 hover:text-emerald-300'
+                  : 'text-muted-foreground hover:text-emerald-300'
               }`}
             >
               {t('security.overrides.grant')}
@@ -212,13 +212,13 @@ export function PermissionOverridesTable({
           </div>
 
           {/* Status Filter */}
-          <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 p-0.5 rounded-lg text-xs">
+          <div className="flex items-center gap-1 bg-card border border-border p-0.5 rounded-lg text-xs">
             <button
               onClick={() => setStatusFilter('all')}
               className={`px-2.5 py-1 rounded font-medium transition-colors ${
                 statusFilter === 'all'
                   ? 'bg-slate-700 text-white font-bold'
-                  : 'text-slate-400 hover:text-white'
+                  : 'text-muted-foreground hover:text-white'
               }`}
             >
               {t('security.overrides.allStatus')}
@@ -228,7 +228,7 @@ export function PermissionOverridesTable({
               className={`px-2.5 py-1 rounded font-medium transition-colors ${
                 statusFilter === 'ACTIVE'
                   ? 'bg-slate-700 text-white font-bold'
-                  : 'text-slate-400 hover:text-white'
+                  : 'text-muted-foreground hover:text-white'
               }`}
             >
               {t('common.status.active')}
@@ -238,7 +238,7 @@ export function PermissionOverridesTable({
               className={`px-2.5 py-1 rounded font-medium transition-colors ${
                 statusFilter === 'EXPIRED'
                   ? 'bg-slate-700 text-white font-bold'
-                  : 'text-slate-400 hover:text-white'
+                  : 'text-muted-foreground hover:text-white'
               }`}
             >
               {t('security.overrides.expired')}
@@ -248,7 +248,7 @@ export function PermissionOverridesTable({
               className={`px-2.5 py-1 rounded font-medium transition-colors ${
                 statusFilter === 'REVOKED'
                   ? 'bg-slate-700 text-white font-bold'
-                  : 'text-slate-400 hover:text-white'
+                  : 'text-muted-foreground hover:text-white'
               }`}
             >
               {t('security.overrides.revoked')}
@@ -259,7 +259,7 @@ export function PermissionOverridesTable({
         {onNewOverride && (
           <Button
             onClick={onNewOverride}
-            className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold gap-2 text-xs h-9"
+            className="bg-primary hover:bg-primary-hover text-primary-foreground font-bold gap-2 text-xs h-9"
           >
             <Plus className="h-3.5 w-3.5" />
             {t('security.overrides.addOverride')}
@@ -268,30 +268,30 @@ export function PermissionOverridesTable({
       </div>
 
       {/* Table */}
-      <div className="rounded-xl border border-slate-800 bg-[#111622] overflow-hidden">
+      <div className="rounded-xl border border-border bg-card overflow-hidden">
         <Table>
-          <TableHeader className="bg-slate-900/60 border-b border-slate-800">
-            <TableRow className="border-slate-800 hover:bg-transparent">
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.overrides.colEmployee')}</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.overrides.colEffect')}</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.overrides.colTargetPerm')}</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.overrides.colScopeTarget')}</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.overrides.colReason')}</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.overrides.colValidity')}</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.overrides.colStatus')}</TableHead>
-              <TableHead className="text-right text-slate-400 font-semibold text-xs py-3 pr-4">{t('security.overrides.colAction')}</TableHead>
+          <TableHeader className="bg-card/60 border-b border-border">
+            <TableRow className="border-border hover:bg-transparent">
+              <TableHead className="text-muted-foreground font-semibold text-xs py-3">{t('security.overrides.colEmployee')}</TableHead>
+              <TableHead className="text-muted-foreground font-semibold text-xs py-3">{t('security.overrides.colEffect')}</TableHead>
+              <TableHead className="text-muted-foreground font-semibold text-xs py-3">{t('security.overrides.colTargetPerm')}</TableHead>
+              <TableHead className="text-muted-foreground font-semibold text-xs py-3">{t('security.overrides.colScopeTarget')}</TableHead>
+              <TableHead className="text-muted-foreground font-semibold text-xs py-3">{t('security.overrides.colReason')}</TableHead>
+              <TableHead className="text-muted-foreground font-semibold text-xs py-3">{t('security.overrides.colValidity')}</TableHead>
+              <TableHead className="text-muted-foreground font-semibold text-xs py-3">{t('security.overrides.colStatus')}</TableHead>
+              <TableHead className="text-right text-muted-foreground font-semibold text-xs py-3 pr-4">{t('security.overrides.colAction')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center py-12 text-slate-500 text-sm">
+                <TableCell colSpan={8} className="text-center py-12 text-muted-foreground text-sm">
                   {t('security.overrides.loading')}
                 </TableCell>
               </TableRow>
             ) : filtered.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center py-12 text-slate-500 text-sm">
+                <TableCell colSpan={8} className="text-center py-12 text-muted-foreground text-sm">
                   {t('security.overrides.noMatch')}
                 </TableCell>
               </TableRow>
@@ -299,19 +299,19 @@ export function PermissionOverridesTable({
               filtered.map((item) => (
                 <TableRow
                   key={item.id}
-                  className="border-b border-slate-800/60 hover:bg-slate-800/20 transition-colors"
+                  className="border-b border-border/60 hover:bg-secondary/80 transition-colors"
                 >
                   {/* Employee */}
                   <TableCell className="py-3.5">
                     <div className="flex items-center gap-2.5">
-                      <div className="h-8 w-8 rounded-full bg-slate-800 flex items-center justify-center text-xs font-bold text-amber-400 border border-slate-700">
+                      <div className="h-8 w-8 rounded-full bg-secondary flex items-center justify-center text-xs font-bold text-amber-400 border border-border">
                         {(item.employeeName || 'U').charAt(0).toUpperCase()}
                       </div>
                       <div>
-                        <div className="font-semibold text-sm text-white">
+                        <div className="font-semibold text-sm text-foreground">
                           {item.employeeName || 'Unknown Employee'}
                         </div>
-                        <div className="text-xs text-slate-500">ID: {item.employeeId}</div>
+                        <div className="text-xs text-muted-foreground">ID: {item.employeeId}</div>
                       </div>
                     </div>
                   </TableCell>
@@ -350,11 +350,11 @@ export function PermissionOverridesTable({
 
                   {/* Reason */}
                   <TableCell className="py-3.5 max-w-xs">
-                    <div className="text-xs text-slate-300 truncate" title={item.reason}>
+                    <div className="text-xs text-foreground/85 truncate" title={item.reason}>
                       {item.reason}
                     </div>
                     {item.createdByName && (
-                      <div className="text-[11px] text-slate-500">
+                      <div className="text-[11px] text-muted-foreground">
                         {t('security.overrides.by')}: {item.createdByName}
                       </div>
                     )}
@@ -362,10 +362,10 @@ export function PermissionOverridesTable({
 
                   {/* Validity */}
                   <TableCell className="py-3.5 whitespace-nowrap">
-                    <div className="text-xs text-slate-300">
+                    <div className="text-xs text-foreground/85">
                       {new Date(item.effectiveFrom).toLocaleDateString(i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US')}
                     </div>
-                    <div className="text-xs text-slate-500">
+                    <div className="text-xs text-muted-foreground">
                       {item.effectiveTo
                         ? `${t('security.overrides.until')}: ${new Date(item.effectiveTo).toLocaleDateString(i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US')}`
                         : t('security.overrides.indefinite')}
@@ -407,32 +407,32 @@ export function PermissionOverridesTable({
       {/* Revocation Confirmation Dialog */}
       {revokingOverride && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="bg-[#111622] border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+          <div className="bg-card border border-border rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
             <div className="flex items-center gap-3">
               <div className="h-10 w-10 rounded-full bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400">
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="font-bold text-white text-base">{t('security.overrides.revokeTitle')}</h3>
-                <p className="text-xs text-slate-400">
+                <h3 className="font-bold text-foreground text-base">{t('security.overrides.revokeTitle')}</h3>
+                <p className="text-xs text-muted-foreground">
                   {t('security.overrides.revokeDesc')}
                 </p>
               </div>
             </div>
 
-            <div className="bg-slate-900/60 p-3 rounded-lg border border-slate-800 text-xs space-y-1">
+            <div className="bg-card/60 p-3 rounded-lg border border-border text-xs space-y-1">
               <div>
-                <span className="text-slate-500">{t('security.overrides.colEmployee')}: </span>
-                <span className="text-white font-semibold">{revokingOverride.employeeName}</span>
+                <span className="text-muted-foreground">{t('security.overrides.colEmployee')}: </span>
+                <span className="text-foreground font-semibold">{revokingOverride.employeeName}</span>
               </div>
               <div>
-                <span className="text-slate-500">{t('security.overrides.colTargetPerm')}: </span>
+                <span className="text-muted-foreground">{t('security.overrides.colTargetPerm')}: </span>
                 <span className="text-amber-400 font-mono font-semibold">
                   {revokingOverride.permissionKey}
                 </span>
               </div>
               <div>
-                <span className="text-slate-500">{t('security.overrides.colEffect')}: </span>
+                <span className="text-muted-foreground">{t('security.overrides.colEffect')}: </span>
                 <span
                   className={
                     revokingOverride.effect === 'DENY'
@@ -452,7 +452,7 @@ export function PermissionOverridesTable({
             )}
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">
+              <label className="text-xs font-semibold text-foreground/85">
                 {t('security.overrides.reasonLabel')} <span className="text-rose-400">*</span>
               </label>
               <textarea
@@ -460,7 +460,7 @@ export function PermissionOverridesTable({
                 placeholder={t('security.overrides.reasonPlaceholder')}
                 value={revokeReason}
                 onChange={(e) => setRevokeReason(e.target.value)}
-                className="w-full rounded-md border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-rose-500"
+                className="w-full rounded-md border border-border bg-card px-3 py-2 text-xs text-foreground placeholder:text-slate-500 focus:outline-none focus:border-rose-500"
               />
             </div>
 
@@ -470,7 +470,7 @@ export function PermissionOverridesTable({
                 size="sm"
                 onClick={() => setRevokingOverride(null)}
                 disabled={isSubmittingRevoke}
-                className="border-slate-800 bg-transparent text-slate-300 hover:bg-slate-800 text-xs"
+                className="border-border bg-transparent text-foreground/85 hover:bg-secondary/80 text-xs"
               >
                 {t('common.actions.cancel')}
               </Button>

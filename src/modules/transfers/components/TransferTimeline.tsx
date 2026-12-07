@@ -34,7 +34,7 @@ export const TransferTimeline: React.FC<TransferTimelineProps> = ({ statusHistor
       </div>
 
       {statusHistory.length === 0 ? (
-        <p className="text-xs text-slate-500">No audit history entries recorded.</p>
+        <p className="text-xs text-muted-foreground">No audit history entries recorded.</p>
       ) : (
         <ol className="relative ml-3 border-l border-slate-200 space-y-4">
           {statusHistory.map((entry) => (
@@ -48,14 +48,14 @@ export const TransferTimeline: React.FC<TransferTimelineProps> = ({ statusHistor
                       <Badge variant="outline" className="text-[11px]">
                         {entry.fromStatus}
                       </Badge>
-                      <ArrowRight className="h-3 w-3 text-slate-400" />
+                      <ArrowRight className="h-3 w-3 text-muted-foreground" />
                     </>
                   )}
                   <Badge className="bg-indigo-50 text-indigo-700 border-indigo-200 text-[11px]">
                     {entry.toStatus}
                   </Badge>
                 </div>
-                <time className="text-[11px] text-slate-400">
+                <time className="text-[11px] text-muted-foreground">
                   {new Date(entry.createdAt).toLocaleString()}
                 </time>
               </div>
@@ -63,8 +63,8 @@ export const TransferTimeline: React.FC<TransferTimelineProps> = ({ statusHistor
                 <p className="mt-1 text-xs text-slate-600">{entry.comments}</p>
               )}
               {entry.actorEmployee && (
-                <div className="mt-1 flex items-center gap-1 text-[11px] text-slate-500">
-                  <UserCheck className="h-3 w-3 text-slate-400" />
+                <div className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+                  <UserCheck className="h-3 w-3 text-muted-foreground" />
                   <span>
                     {entry.actorEmployee.firstName} {entry.actorEmployee.lastName} (
                     {entry.actorEmployee.employeeNumber})

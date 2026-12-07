@@ -7,6 +7,7 @@
  */
 
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Dialog,
   DialogContent,
@@ -40,6 +41,7 @@ export const BulkImportDialog: React.FC<BulkImportDialogProps> = ({
   onOpenChange,
   onImportComplete,
 }) => {
+  const { t } = useTranslation('pricing')
   const [csvContent, setCsvContent] = useState('')
   const [fileName, setFileName] = useState('')
   const [dryRunResult, setDryRunResult] = useState<DryRunValidationResult | null>(null)
@@ -81,7 +83,7 @@ export const BulkImportDialog: React.FC<BulkImportDialogProps> = ({
 
   const handleDryRun = async () => {
     if (!csvContent) {
-      setErrorMessage('Please select a CSV file first.')
+      setErrorMessage(t('bulkImportUi.errSelectFile'))
       return
     }
 
@@ -96,7 +98,7 @@ export const BulkImportDialog: React.FC<BulkImportDialogProps> = ({
       })
       setDryRunResult(res)
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Dry-run validation failed.')
+      setErrorMessage(err?.message || t('bulkImportUi.errDryRunFailed'))
     } finally {
       setIsValidating(false)
     }
@@ -119,7 +121,7 @@ export const BulkImportDialog: React.FC<BulkImportDialogProps> = ({
         onImportComplete()
       }
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Commit failed.')
+      setErrorMessage(err?.message || t('bulkImportUi.errCommitFailed'))
     } finally {
       setIsCommitting(false)
     }
@@ -139,22 +141,22 @@ export const BulkImportDialog: React.FC<BulkImportDialogProps> = ({
         <DialogHeader>
           <div className="flex items-center gap-2">
             <UploadCloud className="h-5 w-5 text-primary" />
-            <DialogTitle>Bulk Import Price Items</DialogTitle>
+            <DialogTitle>{t('bulkImport.title')}</DialogTitle>
           </div>
           <DialogDescription>
-            Upload a CSV spreadsheet to batch create or update items in this version.
+            {t('bulkImportUi.dialogDesc')}
           </DialogDescription>
         </DialogHeader>
 
         {!isDraft ? (
           <div className="p-4 bg-destructive/10 text-destructive rounded-lg text-xs space-y-1 my-2">
             <div className="font-semibold flex items-center gap-1.5">
-              <AlertTriangle className="h-4 w-4" /> Version is Locked
+              <AlertTriangle className="h-4 w-4" /> {t('bulkImportUi.versionLockedTitle')}
             </div>
             <p>
-              This version is currently <span className="font-bold">{versionStatus}</span>. Under
-              commercial immutability rules, bulk imports are strictly restricted to DRAFT
-              versions.
+              {t('bulkImportUi.versionLockedDesc', {
+                status: t(`versionStatus.${versionStatus}`, { defaultValue: versionStatus }),
+              })}
             </p>
           </div>
         ) : (
@@ -168,13 +170,12 @@ export const BulkImportDialog: React.FC<BulkImportDialogProps> = ({
             {successCount !== null ? (
               <div className="p-4 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 text-emerald-800 dark:text-emerald-200 rounded-lg text-center space-y-2">
                 <CheckCircle2 className="h-8 w-8 text-emerald-600 mx-auto" />
-                <div className="font-semibold text-sm">Import Successfully Committed!</div>
+                <div className="font-semibold text-sm">{t('bulkImport.successCommitted')}</div>
                 <p className="text-xs">
-                  {successCount} price item(s) and associated quantity tiers were imported into the
-                  database.
+                  {t('bulkImportUi.successDesc', { count: successCount })}
                 </p>
                 <Button size="sm" onClick={() => onOpenChange(false)} className="mt-2">
-                  Done
+                  {t('common.done')}
                 </Button>
               </div>
             ) : (
@@ -182,9 +183,9 @@ export const BulkImportDialog: React.FC<BulkImportDialogProps> = ({
                 {/* Upload & Template Bar */}
                 <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/20">
                   <div>
-                    <div className="font-medium text-foreground">Need the template?</div>
+                    <div className="font-medium text-foreground">{t('bulkImportUi.needTemplateTitle')}</div>
                     <div className="text-muted-foreground text-[11px]">
-                      Download our pre-formatted CSV template with standard column headers.
+                      {t('bulkImportUi.needTemplateDesc')}
                     </div>
                   </div>
                   <Button
@@ -194,7 +195,7 @@ export const BulkImportDialog: React.FC<BulkImportDialogProps> = ({
                     onClick={handleDownloadTemplate}
                     className="gap-1 h-7 text-xs"
                   >
-                    <Download className="h-3.5 w-3.5" /> Template
+                    <Download className="h-3.5 w-3.5" /> {t('bulkImportUi.templateBtn')}
                   </Button>
                 </div>
 
@@ -213,12 +214,11 @@ export const BulkImportDialog: React.FC<BulkImportDialogProps> = ({
                       {fileName ? (
                         <span className="text-primary font-bold">{fileName}</span>
                       ) : (
-                        <span>Click to choose a CSV file or drag and drop</span>
+                        <span>{t('bulkImport.dragDropText')}</span>
                       )}
                     </div>
                     <div className="text-[11px] text-muted-foreground">
-                      Columns: product_sku, variant_sku, uom_code, unit_price, tier_min_qty,
-                      tier_unit_price
+                      {t('bulkImportUi.columnsHint')}
                     </div>
                   </label>
                 </div>
@@ -228,19 +228,19 @@ export const BulkImportDialog: React.FC<BulkImportDialogProps> = ({
                   <div className="space-y-3 pt-2">
                     <div className="grid grid-cols-3 gap-2 text-center text-xs">
                       <div className="p-2 border rounded bg-muted/30">
-                        <div className="text-muted-foreground text-[10px]">Total Rows</div>
+                        <div className="text-muted-foreground text-[10px]">{t('bulkImport.totalRows')}</div>
                         <div className="font-bold text-sm">{dryRunResult.totalRows}</div>
                       </div>
                       <div className="p-2 border rounded bg-emerald-500/10">
                         <div className="text-emerald-700 dark:text-emerald-300 text-[10px]">
-                          Valid Rows
+                          {t('bulkImport.validRows')}
                         </div>
                         <div className="font-bold text-sm text-emerald-600">
                           {dryRunResult.validRows}
                         </div>
                       </div>
                       <div className="p-2 border rounded bg-destructive/10">
-                        <div className="text-destructive text-[10px]">Errors</div>
+                        <div className="text-destructive text-[10px]">{t('bulkImport.errorRows')}</div>
                         <div className="font-bold text-sm text-destructive">
                           {dryRunResult.invalidRows}
                         </div>
@@ -250,14 +250,14 @@ export const BulkImportDialog: React.FC<BulkImportDialogProps> = ({
                     {dryRunResult.errors.length > 0 && (
                       <div className="border rounded-md overflow-hidden">
                         <div className="p-2 bg-muted font-medium text-destructive text-xs">
-                          Validation Errors ({dryRunResult.errors.length}) — Must be resolved to commit:
+                          {t('bulkImportUi.errorsBanner', { count: dryRunResult.errors.length })}
                         </div>
                         <table className="w-full text-xs">
                           <thead className="bg-muted/50 text-muted-foreground">
                             <tr>
-                              <th className="p-1.5 text-center w-14">Row</th>
-                              <th className="p-1.5 text-left w-24">SKU</th>
-                              <th className="p-1.5 text-left">Issue</th>
+                              <th className="p-1.5 text-center w-14">{t('bulkImportUi.colRow')}</th>
+                              <th className="p-1.5 text-start w-24">{t('bulkImportUi.colSku')}</th>
+                              <th className="p-1.5 text-start">{t('bulkImportUi.colIssue')}</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-border">
@@ -281,7 +281,7 @@ export const BulkImportDialog: React.FC<BulkImportDialogProps> = ({
 
         <DialogFooter className="gap-2 sm:gap-0 pt-3 border-t">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           {isDraft && successCount === null && (
             <>
@@ -292,8 +292,8 @@ export const BulkImportDialog: React.FC<BulkImportDialogProps> = ({
                   disabled={!csvContent || isValidating}
                   className="gap-1.5"
                 >
-                  <ArrowRight className="h-4 w-4" />
-                  {isValidating ? 'Validating Dry-Run...' : 'Validate (Dry-Run)'}
+                  <ArrowRight className="h-4 w-4 rtl:rotate-180" />
+                  {isValidating ? t('bulkImportUi.validating') : t('bulkImportUi.validateBtn')}
                 </Button>
               ) : (
                 <Button
@@ -303,7 +303,9 @@ export const BulkImportDialog: React.FC<BulkImportDialogProps> = ({
                   className="gap-1.5 bg-emerald-600 hover:bg-emerald-700"
                 >
                   <CheckCircle2 className="h-4 w-4" />
-                  {isCommitting ? 'Committing Batch...' : `Commit ${dryRunResult.validRows} Rows`}
+                  {isCommitting
+                    ? t('bulkImportUi.committing')
+                    : t('bulkImportUi.commitCountBtn', { count: dryRunResult.validRows })}
                 </Button>
               )}
             </>

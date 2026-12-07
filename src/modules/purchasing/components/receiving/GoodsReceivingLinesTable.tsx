@@ -5,6 +5,8 @@
  */
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber } from '@/lib/i18n/format';
 import {
   Table,
   TableBody,
@@ -38,6 +40,7 @@ export const GoodsReceivingLinesTable: React.FC<GoodsReceivingLinesTableProps> =
   onOpenAssociateInventoryModal,
   isReadOnly = false,
 }) => {
+  const { t, i18n } = useTranslation('purchasing');
   return (
     <div className="rounded-md border bg-card shadow-sm">
       <div className="overflow-x-auto">
@@ -45,15 +48,15 @@ export const GoodsReceivingLinesTable: React.FC<GoodsReceivingLinesTableProps> =
           <TableHeader>
             <TableRow className="bg-muted/50">
               <TableHead className="w-12 text-center">#</TableHead>
-              <TableHead className="min-w-[200px]">Product / Item</TableHead>
-              <TableHead className="text-right">Ordered (Base)</TableHead>
-              <TableHead className="text-right">Remaining (Base)</TableHead>
-              <TableHead className="w-40 text-center">Receiving UOM</TableHead>
-              <TableHead className="w-32 text-right">Received Qty</TableHead>
-              <TableHead className="text-right">Received (Base)</TableHead>
-              <TableHead className="w-36 text-right">Delivery Price</TableHead>
-              <TableHead className="text-center">Inspection & Status</TableHead>
-              <TableHead className="w-24 text-center">Tracking</TableHead>
+              <TableHead className="min-w-[200px]">{t('receipts.colProductItem')}</TableHead>
+              <TableHead className="text-end">{t('receipts.colOrderedBase')}</TableHead>
+              <TableHead className="text-end">{t('receipts.colRemainingBase')}</TableHead>
+              <TableHead className="w-40 text-center">{t('receipts.colReceivingUom')}</TableHead>
+              <TableHead className="w-32 text-end">{t('receipts.colReceivedQty')}</TableHead>
+              <TableHead className="text-end">{t('receipts.colReceivedBase')}</TableHead>
+              <TableHead className="w-36 text-end">{t('receipts.colDeliveryPrice')}</TableHead>
+              <TableHead className="text-center">{t('receipts.colInspectionStatus')}</TableHead>
+              <TableHead className="w-24 text-center">{t('receipts.colTracking')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -62,7 +65,7 @@ export const GoodsReceivingLinesTable: React.FC<GoodsReceivingLinesTableProps> =
                 <TableCell colSpan={10} className="h-32 text-center text-muted-foreground">
                   <div className="flex flex-col items-center justify-center gap-2">
                     <Box className="h-8 w-8 text-muted-foreground/60" />
-                    <p>No PO lines loaded for receiving.</p>
+                    <p>{t('receipts.noLinesLoaded')}</p>
                   </div>
                 </TableCell>
               </TableRow>
@@ -84,7 +87,7 @@ export const GoodsReceivingLinesTable: React.FC<GoodsReceivingLinesTableProps> =
                       <div className="flex flex-col gap-1">
                         <span className="font-semibold text-foreground">{line.productName}</span>
                         <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                          <span className="font-mono">SKU: {line.sku}</span>
+                          <span className="font-mono">{t('common.sku')}: {line.sku}</span>
                           {line.inventoryItemId ? (
                             <Badge
                               variant="outline"
@@ -100,7 +103,7 @@ export const GoodsReceivingLinesTable: React.FC<GoodsReceivingLinesTableProps> =
                                 className="bg-amber-500/10 text-amber-600 border-amber-500/40 text-[10px] py-0 px-1.5 gap-1"
                               >
                                 <AlertTriangle className="h-2.5 w-2.5" />
-                                Missing Inventory Item
+                                {t('receipts.missingInventoryItem')}
                               </Badge>
                               {!isReadOnly && onOpenAssociateInventoryModal && (
                                 <Button
@@ -111,7 +114,7 @@ export const GoodsReceivingLinesTable: React.FC<GoodsReceivingLinesTableProps> =
                                   onClick={() => onOpenAssociateInventoryModal(index)}
                                 >
                                   <PackagePlus className="h-2.5 w-2.5" />
-                                  Link / Add Item
+                                  {t('receipts.linkAddItem')}
                                 </Button>
                               )}
                             </div>
@@ -119,14 +122,14 @@ export const GoodsReceivingLinesTable: React.FC<GoodsReceivingLinesTableProps> =
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell className="text-right font-mono text-sm">
-                      {Number(line.orderedBaseQuantity).toLocaleString(undefined, {
+                    <TableCell className="text-end font-mono text-sm">
+                      {formatLocaleNumber(line.orderedBaseQuantity, i18n.language, {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 4,
                       })}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-sm font-medium text-blue-600">
-                      {Number(line.remainingBaseQuantity).toLocaleString(undefined, {
+                    <TableCell className="text-end font-mono text-sm font-medium text-blue-600">
+                      {formatLocaleNumber(line.remainingBaseQuantity, i18n.language, {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 4,
                       })}
@@ -139,7 +142,7 @@ export const GoodsReceivingLinesTable: React.FC<GoodsReceivingLinesTableProps> =
                         </span>
                       </div>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       {isReadOnly ? (
                         <span className="font-mono text-sm font-medium">
                           {line.receivedQuantity}
@@ -152,25 +155,25 @@ export const GoodsReceivingLinesTable: React.FC<GoodsReceivingLinesTableProps> =
                             step="any"
                             value={line.receivedQuantity}
                             onChange={(e) => onQuantityChange?.(index, e.target.value)}
-                            className={`h-8 w-28 text-right font-mono text-sm ${
+                            className={`h-8 w-28 text-end font-mono text-sm ${
                               isOverRemaining ? 'border-red-500 focus-visible:ring-red-500' : ''
                             }`}
                           />
                           {isOverRemaining && (
                             <span className="flex items-center gap-1 text-[10px] text-red-500 font-medium">
-                              <AlertTriangle className="h-3 w-3" /> Exceeds balance
+                              <AlertTriangle className="h-3 w-3" /> {t('receipts.exceedsBalance')}
                             </span>
                           )}
                         </div>
                       )}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-sm font-bold">
-                      {Number(line.receivedBaseQuantity).toLocaleString(undefined, {
+                    <TableCell className="text-end font-mono text-sm font-bold">
+                      {formatLocaleNumber(line.receivedBaseQuantity, i18n.language, {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 4,
                       })}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       {isReadOnly ? (
                         <span className="font-mono text-sm">
                           {Number(line.actualSupplierPriceBase).toFixed(2)}
@@ -182,7 +185,7 @@ export const GoodsReceivingLinesTable: React.FC<GoodsReceivingLinesTableProps> =
                           step="0.01"
                           value={line.actualSupplierPriceBase}
                           onChange={(e) => onPriceChange?.(index, e.target.value)}
-                          className="h-8 w-28 text-right font-mono text-sm ml-auto"
+                          className="h-8 w-28 text-end font-mono text-sm ms-auto"
                         />
                       )}
                     </TableCell>
@@ -193,14 +196,14 @@ export const GoodsReceivingLinesTable: React.FC<GoodsReceivingLinesTableProps> =
                             variant="outline"
                             className="bg-amber-500/10 text-amber-600 border-amber-300 gap-1 text-xs"
                           >
-                            <ShieldAlert className="h-3 w-3" /> Inspection Req.
+                            <ShieldAlert className="h-3 w-3" /> {t('receipts.inspectionReq')}
                           </Badge>
                         ) : (
                           <Badge
                             variant="outline"
                             className="bg-emerald-500/10 text-emerald-600 border-emerald-300 gap-1 text-xs"
                           >
-                            <ShieldCheck className="h-3 w-3" /> Accepted
+                            <ShieldCheck className="h-3 w-3" /> {t('receipts.acceptedBadge')}
                           </Badge>
                         )}
                         {onOpenInspectionModal && !isReadOnly && line.isInspectionRequired && (
@@ -210,7 +213,7 @@ export const GoodsReceivingLinesTable: React.FC<GoodsReceivingLinesTableProps> =
                             className="h-6 text-xs text-blue-600 hover:text-blue-700 p-0"
                             onClick={() => onOpenInspectionModal(index)}
                           >
-                            Classify QA
+                            {t('receipts.classifyQa')}
                           </Button>
                         )}
                       </div>
@@ -223,14 +226,14 @@ export const GoodsReceivingLinesTable: React.FC<GoodsReceivingLinesTableProps> =
                           disabled={!line.inventoryItemId}
                           title={
                             !line.inventoryItemId
-                              ? 'Associate an Inventory Item first to enter batch/serial tracking'
-                              : 'Add or edit batch/serial numbers'
+                              ? t('receipts.trackingDisabledTooltip')
+                              : t('receipts.trackingEnabledTooltip')
                           }
                           className="h-8 px-2 text-xs gap-1"
                           onClick={() => onOpenTrackingModal(index)}
                         >
                           <Barcode className="h-3.5 w-3.5" />
-                          {hasTracking ? `${line.trackingItems.length}` : 'Add'}
+                          {hasTracking ? `${line.trackingItems.length}` : t('receipts.addTrackingBtn')}
                         </Button>
                       ) : (
                         <span className="text-xs text-muted-foreground">-</span>

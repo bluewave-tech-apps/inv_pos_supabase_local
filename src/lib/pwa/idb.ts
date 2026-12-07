@@ -182,7 +182,10 @@ export async function purgeReadCachesOnLogout(): Promise<void> {
 
   if (typeof caches !== 'undefined') {
     try {
-      await caches.delete('invpos-pages-v1')
+      await Promise.all([
+        caches.delete('invpos-pages-v1'),
+        caches.delete('invpos-images-v1'),
+      ])
     } catch {
       // Ignore in restricted contexts
     }

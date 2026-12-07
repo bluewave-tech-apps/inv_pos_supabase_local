@@ -47,16 +47,25 @@ import { RefundApproverSelector } from '../blocks/RefundApproverSelector'
 import { RefundCalculationSummary } from '../blocks/RefundCalculationSummary'
 
 export function RefundDetailsPage({ refundId }: { refundId: string }) {
-  const { t } = useTranslation('refunds')
+  const { t, i18n } = useTranslation('refunds')
+  const isAr = i18n.language === 'ar'
   const { hasPermission: can } = useAuthorization()
   const { data: refund, isLoading, error } = useRefundDetail(refundId)
+  const activeRefundId = refund?.id ?? refundId
   const submitMutation = useSubmitRefund(refundId)
   const cancelMutation = useCancelRefund(refundId)
+  const reverseMutation = useReverseCompletedRefund(activeRefundId)
+  const exchangeMutation = useExecuteExchangeRefund(activeRefundId)
   const [cancelReason, setCancelReason] = useState('')
   const [actionError, setActionError] = useState<string | null>(null)
   const [submitDialogOpen, setSubmitDialogOpen] = useState(false)
   const [draftApprovers, setDraftApprovers] = useState<AssignedRefundApproverInput[]>([])
   const [draftApproverError, setDraftApproverError] = useState<string | null>(null)
+  const [exWarehouseId, setExWarehouseId] = useState('1')
+  const [exInventoryItemId, setExInventoryItemId] = useState('')
+  const [exUnitId, setExUnitId] = useState('1')
+  const [exQty, setExQty] = useState('1')
+  const [exUnitPrice, setExUnitPrice] = useState('')
 
   const draftPreview = usePreviewRefundEvaluation(
     refund && refund.status === 'DRAFT'
@@ -83,7 +92,7 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
   )
 
   if (isLoading) {
-    return <div className="py-10 text-center text-sm text-slate-500">{t('common.loading', 'Loading...')}</div>
+    return <div className="py-10 text-center text-sm text-muted-foreground">{t('common.loading', 'Loading...')}</div>
   }
   if (error || !refund) {
     return (
@@ -98,13 +107,6 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
   const canPay = can('refunds.payment.process') || can('refunds.process_payment')
   const canCancel = can('refunds.request.cancel') || can('refunds.cancel')
   const canReverseCompleted = can('refunds.exception.reverse_completed')
-  const reverseMutation = useReverseCompletedRefund(refund.id)
-  const exchangeMutation = useExecuteExchangeRefund(refund.id)
-  const [exWarehouseId, setExWarehouseId] = useState('1')
-  const [exInventoryItemId, setExInventoryItemId] = useState('')
-  const [exUnitId, setExUnitId] = useState('1')
-  const [exQty, setExQty] = useState('1')
-  const [exUnitPrice, setExUnitPrice] = useState('')
 
   return (
     <div className="space-y-6">
@@ -117,10 +119,11 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
             <RefundInventoryStatusBadge status={refund.inventoryStatus} />
             <RefundTypeBadge refundType={refund.refundType} />
           </div>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-muted-foreground mt-1">
             {t('fields.invoiceNumber', 'Invoice #')}:{' '}
             <span className="font-mono">{refund.salesInvoiceNumber ?? '—'}</span> •{' '}
-            {t('fields.customer', 'Customer')}: {refund.customerName ?? 'Walk-in'} •{' '}
+            {t('fields.customer', 'Customer')}:{' '}
+            {refund.customerName ?? t('fields.walkInCustomer', 'Walk-in Customer')} •{' '}
             {t('fields.createdBy', 'Created by')}: {refund.createdByName ?? refund.createdBy}
           </p>
         </div>
@@ -136,7 +139,8 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
                   return
                 }
                 submitMutation.mutate(undefined, {
-                  onError: (e) => setActionError(e instanceof Error ? e.message : 'Submit failed'),
+                  onError: (e) =>
+                    setActionError(e instanceof Error ? e.message : t('errors.submitFailed', 'Submit failed')),
                 })
               }}
               disabled={submitMutation.isPending}
@@ -194,7 +198,7 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
                       },
                       {
                         onError: (e) =>
-                          setActionError(e instanceof Error ? e.message : 'Reversal failed'),
+                          setActionError(e instanceof Error ? e.message : t('errors.reversalFailed', 'Reversal failed')),
                       },
                     )
                   }
@@ -226,26 +230,34 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
                 </CardHeader>
                 <CardContent className="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end">
                   <div>
-                    <span className="text-xs text-muted-foreground">Warehouse ID</span>
+                    <span className="text-xs text-muted-foreground">
+                      {t('exchange.warehouseId', 'Warehouse ID')}
+                    </span>
                     <Input
                       value={exWarehouseId}
                       onChange={(e) => setExWarehouseId(e.target.value)}
                     />
                   </div>
                   <div>
-                    <span className="text-xs text-muted-foreground">Replacement Inv. Item ID</span>
+                    <span className="text-xs text-muted-foreground">
+                      {t('exchange.replacementInvItemId', 'Replacement Inv. Item ID')}
+                    </span>
                     <Input
                       value={exInventoryItemId}
                       onChange={(e) => setExInventoryItemId(e.target.value)}
-                      placeholder="Inv Item ID"
+                      placeholder={t('exchange.replacementInvItemPlaceholder', 'Inv Item ID')}
                     />
                   </div>
                   <div>
-                    <span className="text-xs text-muted-foreground">Unit ID</span>
+                    <span className="text-xs text-muted-foreground">
+                      {t('exchange.unitId', 'Unit ID')}
+                    </span>
                     <Input value={exUnitId} onChange={(e) => setExUnitId(e.target.value)} />
                   </div>
                   <div>
-                    <span className="text-xs text-muted-foreground">Qty</span>
+                    <span className="text-xs text-muted-foreground">
+                      {t('exchange.qty', 'Qty')}
+                    </span>
                     <Input value={exQty} onChange={(e) => setExQty(e.target.value)} />
                   </div>
                   <div>
@@ -268,7 +280,9 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
                           },
                           {
                             onError: (e) =>
-                              setActionError(e instanceof Error ? e.message : 'Exchange failed'),
+                              setActionError(
+                                e instanceof Error ? e.message : t('errors.exchangeFailed', 'Exchange failed'),
+                              ),
                           },
                         )
                       }
@@ -280,7 +294,10 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
                     <Input
                       value={exUnitPrice}
                       onChange={(e) => setExUnitPrice(e.target.value)}
-                      placeholder="Optional override unit price (uses price list / original price if empty)"
+                      placeholder={t(
+                        'exchange.overridePricePlaceholder',
+                        'Optional override unit price (uses price list / original price if empty)',
+                      )}
                       className="h-8 text-xs"
                     />
                   </div>
@@ -309,7 +326,7 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
                       <TableCell>
                         <div className="font-medium text-sm">{item.productName ?? item.productId}</div>
                         {item.sku && (
-                          <div className="font-mono text-[11px] text-slate-400">{item.sku}</div>
+                          <div className="font-mono text-[11px] text-muted-foreground">{item.sku}</div>
                         )}
                       </TableCell>
                       <TableCell className="font-mono text-xs">{item.quantity}</TableCell>
@@ -338,18 +355,20 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
                 >
                   <div>
                     <p className="font-semibold">
-                      {entry.previousStatus ? `${entry.previousStatus} → ` : ''}
-                      {entry.newStatus}
+                      {entry.previousStatus
+                        ? `${t(`statuses.${entry.previousStatus}`, entry.previousStatus)} → `
+                        : ''}
+                      {t(`statuses.${entry.newStatus}`, entry.newStatus)}
                     </p>
                     {entry.changeReason && (
-                      <p className="text-slate-500 dark:text-slate-400">{entry.changeReason}</p>
+                      <p className="text-muted-foreground">{entry.changeReason}</p>
                     )}
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-muted-foreground">
                       {entry.changedByName ?? entry.changedBy}
                     </p>
                   </div>
-                  <span className="font-mono text-[11px] text-slate-400 shrink-0">
-                    {new Date(entry.createdAt).toLocaleString()}
+                  <span className="font-mono text-[11px] text-muted-foreground shrink-0">
+                    {new Date(entry.createdAt).toLocaleString(isAr ? 'ar-EG' : 'en-US')}
                   </span>
                 </div>
               ))}
@@ -381,7 +400,7 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
                         {t('labels.level', 'Level')} {ap.approvalLevel}
                       </span>
                       {ap.assignedApproverName && (
-                        <p className="text-slate-500 dark:text-slate-400">
+                        <p className="text-muted-foreground">
                           {t('approvalAssignment.assignedTo', 'Assigned to')}:{' '}
                           <span className="font-medium text-foreground">
                             {ap.assignedApproverName}
@@ -389,13 +408,15 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
                         </p>
                       )}
                       {ap.approvedByName && (
-                        <p className="text-slate-500 dark:text-slate-400">
+                        <p className="text-muted-foreground">
                           {t('approvalAssignment.decidedBy', 'Decided by')}: {ap.approvedByName}
                         </p>
                       )}
-                      {ap.comments && <p className="text-slate-500">{ap.comments}</p>}
+                      {ap.comments && <p className="text-muted-foreground">{ap.comments}</p>}
                     </div>
-                    <span className="font-mono font-semibold">{ap.decision}</span>
+                    <span className="font-mono font-semibold">
+                      {t(`approvalDecisions.${ap.decision}`, ap.decision)}
+                    </span>
                   </div>
                 ))}
               </CardContent>
@@ -427,7 +448,7 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
                         { reason: cancelReason },
                         {
                           onError: (e) =>
-                            setActionError(e instanceof Error ? e.message : 'Cancel failed'),
+                            setActionError(e instanceof Error ? e.message : t('errors.cancelFailed', 'Cancel failed')),
                         },
                       )
                     }
@@ -499,7 +520,9 @@ export function RefundDetailsPage({ refundId }: { refundId: string }) {
                     {
                       onSuccess: () => setSubmitDialogOpen(false),
                       onError: (e) =>
-                        setDraftApproverError(e instanceof Error ? e.message : 'Submit failed'),
+                        setDraftApproverError(
+                          e instanceof Error ? e.message : t('errors.submitFailed', 'Submit failed'),
+                        ),
                     },
                   )
                 }}

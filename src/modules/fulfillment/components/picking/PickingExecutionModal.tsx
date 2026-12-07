@@ -4,7 +4,7 @@
  * @module modules/fulfillment/components/picking/PickingExecutionModal
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -49,8 +49,6 @@ export const PickingExecutionModal: React.FC<PickingExecutionModalProps> = ({
   onConfirmTask,
   onReportDamaged,
 }) => {
-  if (!task) return null;
-
   // Local state for picked quantities and serials per item
   const [itemState, setItemState] = useState<
     Record<
@@ -62,8 +60,20 @@ export const PickingExecutionModal: React.FC<PickingExecutionModalProps> = ({
         serials: string[];
       }
     >
-  >(() => {
-    const initial: Record<string, any> = {};
+  >({});
+
+  const [activeItemId, setActiveItemId] = useState<string>('');
+
+  useEffect(() => {
+    if (!task) {
+      setItemState({});
+      setActiveItemId('');
+      return;
+    }
+    const initial: Record<
+      string,
+      { picked: number; shortage: number; damaged: number; serials: string[] }
+    > = {};
     task.items.forEach((item) => {
       initial[item.id] = {
         picked: item.pickedQuantity || item.requestedQuantity,
@@ -72,10 +82,12 @@ export const PickingExecutionModal: React.FC<PickingExecutionModalProps> = ({
         serials: item.serials || [],
       };
     });
-    return initial;
-  });
+    setItemState(initial);
+    setActiveItemId(task.items[0]?.id || '');
+  }, [task?.id, isOpen]);
 
-  const [activeItemId, setActiveItemId] = useState<string>(task.items[0]?.id || '');
+  if (!task) return null;
+
   const activeItem = task.items.find((i) => i.id === activeItemId);
 
   const handleScanSerial = (serial: string) => {

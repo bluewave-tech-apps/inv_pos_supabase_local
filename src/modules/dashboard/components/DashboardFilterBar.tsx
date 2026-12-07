@@ -57,7 +57,7 @@ export function DashboardFilterBar({
     : authMeta.scope.allowed_warehouses
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-[#222d42] bg-[#0f141f]/90 p-3.5 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+    <div className="flex flex-col gap-3 rounded-[18px] border border-border bg-card p-4 lg:flex-row lg:items-center lg:justify-between">
       {canFilter ? (
         <div className="grid flex-1 grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
           <Select
@@ -115,18 +115,18 @@ export function DashboardFilterBar({
           />
 
           <div className="relative">
-            <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Search className="pointer-events-none absolute top-2.5 start-3 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={isRtl ? 'بحث سريع...' : 'Quick search...'}
-              className="h-9 pl-8 text-xs"
+              className="h-9 rounded-full ps-8 text-xs"
             />
           </div>
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <Lock className="h-3.5 w-3.5 text-amber-400" />
+          <Lock className="h-3.5 w-3.5 text-[var(--status-amber-text)]" />
           <span>{isRtl ? 'النطاق المخصص لك:' : 'Assigned Scope:'}</span>
           {authMeta.scope.is_unrestricted ? (
             <AirtableBadge variant="blue">
@@ -197,7 +197,7 @@ export function DashboardFilterBar({
             type="button"
             size="sm"
             onClick={() => setExportDialogOpen(true)}
-            className="h-9 gap-1.5 bg-amber-500 text-xs font-semibold text-slate-950 hover:bg-amber-400"
+            className="h-9 gap-1.5 bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary-hover"
           >
             <Download className="h-3.5 w-3.5" />
             {isRtl ? 'تصدير البيانات' : 'Export'}

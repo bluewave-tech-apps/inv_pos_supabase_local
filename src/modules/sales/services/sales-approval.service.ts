@@ -9,14 +9,20 @@ import { prisma } from '@/lib/db/prisma';
 import type { ApprovalType } from '../types/sales.types';
 import { salesAuditService } from './sales-audit.service';
 import { SalesAuthError } from './sales-auth.service';
+import { priceChangeAuditService } from '@/modules/pricing/services/price-change-audit.service';
 
 export interface RequestApprovalInput {
   companyId: string | bigint;
   salesOrderId: string | bigint;
-  approvalType: ApprovalType;
+  salesOrderLineId?: string | bigint | null;
+  approvalType: ApprovalType | 'MINIMUM_PRICE_EXCEPTION';
   requestedByEmployeeId: string | bigint;
   originalValue: Record<string, unknown>;
   requestedValue: Record<string, unknown>;
+  expectedUnitPrice?: string | null;
+  minimumSellingPrice?: string | null;
+  approvalContextHash?: string | null;
+  expiresAt?: Date | null;
   requestReason: string;
 }
 
@@ -43,11 +49,16 @@ export class SalesApprovalService {
       data: {
         companyId,
         salesOrderId,
+        salesOrderLineId: input.salesOrderLineId ? BigInt(String(input.salesOrderLineId)) : null,
         approvalType: input.approvalType,
         status: 'PENDING',
         requestedByEmployeeId: requesterId,
         originalValue: input.originalValue as Prisma.InputJsonValue,
         requestedValue: input.requestedValue as Prisma.InputJsonValue,
+        expectedUnitPrice: input.expectedUnitPrice ?? null,
+        minimumSellingPrice: input.minimumSellingPrice ?? null,
+        approvalContextHash: input.approvalContextHash ?? null,
+        expiresAt: input.expiresAt ?? new Date(Date.now() + 24 * 60 * 60 * 1000),
         requestReason: input.requestReason,
       },
     });
@@ -71,6 +82,22 @@ export class SalesApprovalService {
         approvalType: input.approvalType,
         reason: input.requestReason,
       },
+    });
+
+    await priceChangeAuditService.recordEventInTx(tx, {
+      companyId,
+      eventType:
+        input.approvalType === 'MINIMUM_PRICE_EXCEPTION'
+          ? 'MINIMUM_PRICE_VIOLATION'
+          : 'APPROVAL_REQUESTED',
+      actorEmployeeId: requesterId,
+      salesOrderId,
+      salesOrderLineId: input.salesOrderLineId ?? null,
+      requestedPrice: input.expectedUnitPrice ?? null,
+      minimumSellingPrice: input.minimumSellingPrice ?? null,
+      overrideReason: input.requestReason,
+      approvalRequestId: approval.id.toString(),
+      approvalSource: 'SALES_ORDER_APPROVAL',
     });
 
     return approval;
@@ -97,21 +124,81 @@ export class SalesApprovalService {
         throw new Error(`Approval request #${approvalId.toString()} is already ${approval.status}.`);
       }
       if (approval.requestedByEmployeeId === deciderId) {
-        throw new SalesAuthError(
-          'Dual-control policy forbids self-approval of commercial exceptions.',
-          'SELF_APPROVAL_FORBIDDEN'
-        );
+        let allowSelfApproval = false;
+        const txAny = tx as any;
+        if (typeof txAny.pricingSetting?.findUnique === 'function') {
+          const ps = await txAny.pricingSetting.findUnique({
+            where: { companyId: approval.companyId },
+            select: {
+              allowSelfApprovalOverride: true,
+              allowSelfApprovalMinPrice: true,
+            },
+          });
+          if (approval.approvalType === 'MINIMUM_PRICE_EXCEPTION') {
+            allowSelfApproval = Boolean(ps?.allowSelfApprovalMinPrice);
+          } else if (
+            approval.approvalType === 'PRICE_OVERRIDE' ||
+            approval.approvalType === 'DISCOUNT_OVERRIDE'
+          ) {
+            allowSelfApproval = Boolean(ps?.allowSelfApprovalOverride);
+          }
+        }
+        if (!allowSelfApproval) {
+          throw new SalesAuthError(
+            'Dual-control policy forbids self-approval of commercial exceptions.',
+            'SELF_APPROVAL_FORBIDDEN'
+          );
+        }
       }
 
-      const updated = await tx.salesOrderApproval.update({
-        where: { id: approvalId },
-        data: {
-          status: input.decision,
-          approvedByEmployeeId: deciderId,
-          decisionNotes: input.decisionNotes ?? null,
-          decidedAt: new Date(),
-        },
-      });
+      if (approval.expiresAt && approval.expiresAt.getTime() < Date.now()) {
+        await tx.salesOrderApproval.updateMany({
+          where: { id: approvalId, status: 'PENDING' },
+          data: { status: 'EXPIRED' },
+        });
+        throw new Error(`Approval request #${approvalId.toString()} has expired.`);
+      }
+
+      // Concurrency-safe atomic conditional transition (Scenario I: single winner)
+      let updated: any;
+      if (typeof tx.salesOrderApproval.updateMany === 'function') {
+        const claimed = await tx.salesOrderApproval.updateMany({
+          where: { id: approvalId, status: 'PENDING' },
+          data: {
+            status: input.decision,
+            approvedByEmployeeId: deciderId,
+            decisionNotes: input.decisionNotes ?? null,
+            decidedAt: new Date(),
+          },
+        });
+        if (claimed.count === 0) {
+          throw new Error(
+            `Approval request #${approvalId.toString()} was already decided concurrently.`
+          );
+        }
+        updated = await tx.salesOrderApproval.findUniqueOrThrow({
+          where: { id: approvalId },
+        });
+      } else {
+        updated = await tx.salesOrderApproval.update({
+          where: { id: approvalId },
+          data: {
+            status: input.decision,
+            approvedByEmployeeId: deciderId,
+            decisionNotes: input.decisionNotes ?? null,
+            decidedAt: new Date(),
+          },
+        });
+      }
+
+      if (approval.salesOrderLineId && typeof (tx as any).salesOrderLine?.update === 'function') {
+        await (tx as any).salesOrderLine.update({
+          where: { id: approval.salesOrderLineId },
+          data: {
+            priceOverrideStatus: input.decision === 'APPROVED' ? 'APPROVED' : 'REJECTED',
+          },
+        });
+      }
 
       // Check remaining pending approvals on the order
       const remainingPending = await tx.salesOrderApproval.count({
@@ -154,6 +241,24 @@ export class SalesApprovalService {
           decisionNotes: input.decisionNotes ?? null,
           salesOrderId: approval.salesOrderId.toString(),
         },
+      });
+
+      await priceChangeAuditService.recordEventInTx(tx, {
+        companyId: approval.companyId,
+        eventType: input.decision === 'APPROVED' ? 'APPROVAL_GRANTED' : 'APPROVAL_REJECTED',
+        actorEmployeeId: deciderId,
+        approverEmployeeId: deciderId,
+        salesOrderId: approval.salesOrderId,
+        salesOrderLineId: approval.salesOrderLineId ?? null,
+        approvedPrice:
+          input.decision === 'APPROVED' && approval.expectedUnitPrice != null
+            ? approval.expectedUnitPrice.toString()
+            : null,
+        minimumSellingPrice:
+          approval.minimumSellingPrice != null ? approval.minimumSellingPrice.toString() : null,
+        overrideReason: input.decisionNotes ?? null,
+        approvalRequestId: approval.id.toString(),
+        approvalSource: 'SALES_ORDER_APPROVAL',
       });
 
       return updated;

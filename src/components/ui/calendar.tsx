@@ -55,12 +55,12 @@ function Calendar({
         years_dropdown: cn(defaultClassNames.years_dropdown),
         nav: cn(defaultClassNames.nav, 'flex items-center gap-1'),
         button_previous: cn(
-          buttonVariants({ variant: 'outline', size: 'icon' }),
-          'h-7 w-7 bg-transparent p-0 opacity-70 hover:opacity-100 absolute left-1 top-1 z-10'
+          buttonVariants({ variant: 'ghost', size: 'icon' }),
+          'h-7 w-7 bg-transparent p-0 opacity-70 hover:opacity-100 absolute start-1 top-1 z-10'
         ),
         button_next: cn(
-          buttonVariants({ variant: 'outline', size: 'icon' }),
-          'h-7 w-7 bg-transparent p-0 opacity-70 hover:opacity-100 absolute right-1 top-1 z-10'
+          buttonVariants({ variant: 'ghost', size: 'icon' }),
+          'h-7 w-7 bg-transparent p-0 opacity-70 hover:opacity-100 absolute end-1 top-1 z-10'
         ),
         month_grid: cn(defaultClassNames.month_grid, 'w-full border-collapse space-y-1'),
         weekdays: cn(defaultClassNames.weekdays, 'flex'),
@@ -80,9 +80,9 @@ function Calendar({
         ),
         selected: cn(
           defaultClassNames.selected,
-          '[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary [&>button]:hover:text-primary-foreground [&>button]:font-semibold [&>button]:shadow-sm'
+          '[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary-hover [&>button]:hover:text-primary-foreground [&>button]:font-semibold [&>button]:rounded-full'
         ),
-        today: cn(defaultClassNames.today, '[&>button]:border [&>button]:border-primary/50 [&>button]:font-bold [&>button]:text-primary'),
+        today: cn(defaultClassNames.today, '[&>button]:border [&>button]:border-primary/50 [&>button]:font-semibold [&>button]:text-primary-text'),
         outside: cn(
           defaultClassNames.outside,
           'text-muted-foreground opacity-40 aria-selected:bg-accent/50 aria-selected:text-muted-foreground aria-selected:opacity-30'

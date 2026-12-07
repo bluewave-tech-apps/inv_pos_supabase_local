@@ -54,7 +54,6 @@ const MIME_TYPES = {
   '.ttf': 'font/ttf',
   '.txt': 'text/plain; charset=utf-8',
   '.xml': 'application/xml; charset=utf-8',
-  '.map': 'application/json; charset=utf-8',
 }
 
 const COMPRESSIBLE_EXTENSIONS = new Set([
@@ -82,14 +81,21 @@ function addOriginWithWebsocket(origins, rawUrl) {
       origins.add(parsed.origin)
     }
   } catch {
-    if (!/\s/.test(trimmed)) {
+    if (!/[\s;'"]/.test(trimmed)) {
       origins.add(trimmed)
     }
   }
 }
 
 function buildDynamicCsp() {
-  const origins = new Set(["'self'", 'https://*.supabase.co', 'wss://*.supabase.co'])
+  const origins = new Set([
+    "'self'",
+    'https://*.supabase.co',
+    'wss://*.supabase.co',
+    'https://maps.googleapis.com',
+    'https://places.googleapis.com',
+    'https://maps.gstatic.com',
+  ])
   if (process.env.NODE_ENV !== 'production') {
     origins.add('http://localhost:8001')
     origins.add('ws://localhost:8001')
@@ -103,11 +109,11 @@ function buildDynamicCsp() {
   }
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-    "style-src 'self' 'unsafe-inline'",
+    "script-src 'self' 'unsafe-inline' https://maps.googleapis.com https://maps.gstatic.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src 'self' data: https: blob:",
-    "font-src 'self' data:",
-    "worker-src 'self'",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "worker-src 'self' blob:",
     "manifest-src 'self'",
     `connect-src ${Array.from(origins).join(' ')}`,
     "frame-ancestors 'none'",
@@ -197,7 +203,7 @@ function setStaticSecurityAndCacheHeaders(res, pathname, isHttps) {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
   res.setHeader(
     'Permissions-Policy',
-    'camera=(self), microphone=(), geolocation=(), browsing-topics=()',
+    'camera=(self), microphone=(), geolocation=(self), browsing-topics=()',
   )
   res.setHeader('Content-Security-Policy', STATIC_CSP)
 
@@ -212,15 +218,18 @@ function setStaticSecurityAndCacheHeaders(res, pathname, isHttps) {
     res.setHeader('Cache-Control', 'public, max-age=3600')
   } else if (pathname.startsWith('/assets/')) {
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
-  } else if (pathname.startsWith('/icons/')) {
+  } else if (pathname.startsWith('/icons/') || pathname === '/favicon.ico') {
     res.setHeader('Cache-Control', 'public, max-age=86400')
   } else {
     res.setHeader('Cache-Control', 'public, max-age=3600')
   }
 }
 
+const MAX_REQUEST_BODY_BYTES = 25 * 1024 * 1024
+
 function resolveStaticAsset(pathname) {
   if (!pathname || pathname === '/') return null
+  if (pathname.endsWith('.map')) return null
   let decoded
   try {
     decoded = decodeURIComponent(pathname)
@@ -383,6 +392,11 @@ async function handleRequest(req, res) {
   }
 
   if (req.method === 'GET' || req.method === 'HEAD') {
+    if (requestUrl.pathname.endsWith('.map')) {
+      res.statusCode = 404
+      res.end('Not Found')
+      return
+    }
     const asset = resolveStaticAsset(requestUrl.pathname)
     if (asset) {
       await serveStaticFile(req, res, requestUrl.pathname, asset, isHttps)
@@ -392,14 +406,39 @@ async function handleRequest(req, res) {
 
   const method = req.method || 'GET'
   const hasBody = method !== 'GET' && method !== 'HEAD'
+  const contentLengthHeader = Number(req.headers['content-length'] || 0)
+  if (hasBody && Number.isFinite(contentLengthHeader) && contentLengthHeader > MAX_REQUEST_BODY_BYTES) {
+    res.statusCode = 413
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify({ error: 'Payload too large (max 25 MB)' }))
+    return
+  }
+
+  const webHeaders = toWebHeaders(req.headers)
+  webHeaders.delete('x-internal-remote-ip')
+  if (req.socket?.remoteAddress) {
+    webHeaders.set('x-internal-remote-ip', req.socket.remoteAddress)
+  }
+
   const init = {
     method,
-    headers: toWebHeaders(req.headers),
+    headers: webHeaders,
   }
 
   if (hasBody) {
-    init.body = Readable.toWeb(req)
-    init.duplex = 'half'
+    let totalBytes = 0
+    const chunks = []
+    for await (const chunk of req) {
+      totalBytes += chunk.length
+      if (totalBytes > MAX_REQUEST_BODY_BYTES) {
+        res.statusCode = 413
+        res.setHeader('Content-Type', 'application/json')
+        res.end(JSON.stringify({ error: 'Payload too large (max 25 MB)' }))
+        return
+      }
+      chunks.push(chunk)
+    }
+    init.body = Buffer.concat(chunks)
   }
 
   const webRequest = new Request(requestUrl.href, init)

@@ -3,18 +3,18 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
 const alertVariants = cva(
-  'relative w-full rounded-lg border px-4 py-3 text-xs [&>svg~*]:pl-6 [&>svg]:absolute [&>svg]:left-3.5 [&>svg]:top-3.5 [&>svg]:h-4 [&>svg]:w-4',
+  'relative w-full rounded-[14px] border px-4 py-3 text-xs [&>svg~*]:ps-6 [&>svg]:absolute [&>svg]:start-3.5 [&>svg]:top-3.5 [&>svg]:h-4 [&>svg]:w-4',
   {
     variants: {
       variant: {
         default:
-          'border-slate-200 dark:border-[#222d42] bg-slate-50/70 dark:bg-[#161d2c]/60 text-slate-900 dark:text-slate-100 [&>svg]:text-slate-600 dark:[&>svg]:text-slate-300',
+          'border-border bg-surface-subtle text-foreground [&>svg]:text-muted-foreground',
         destructive:
-          'border-destructive/40 bg-destructive/10 text-destructive dark:border-red-500/40 dark:bg-red-950/30 dark:text-red-300 [&>svg]:text-destructive dark:[&>svg]:text-red-400',
+          'border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] text-[var(--status-rose-text)] [&>svg]:text-[var(--status-rose-text)]',
         warning:
-          'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:border-amber-400/40 dark:bg-amber-950/30 dark:text-amber-200 [&>svg]:text-amber-600 dark:[&>svg]:text-amber-400',
+          'border-[var(--status-amber-border)] bg-[var(--status-amber-bg)] text-[var(--status-amber-text)] [&>svg]:text-[var(--status-amber-text)]',
         success:
-          'border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:border-emerald-400/40 dark:bg-emerald-950/30 dark:text-emerald-300 [&>svg]:text-emerald-600 dark:[&>svg]:text-emerald-400',
+          'border-[var(--status-emerald-border)] bg-[var(--status-emerald-bg)] text-[var(--status-emerald-text)] [&>svg]:text-[var(--status-emerald-text)]',
       },
     },
     defaultVariants: {

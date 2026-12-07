@@ -239,7 +239,7 @@ function AdminDashboardPage() {
         );
       case "DRAFT":
         return (
-          <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/10 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-400 border border-slate-500/20">
+          <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/10 px-2 py-0.5 text-[11px] font-medium text-muted-foreground border border-slate-500/20">
             {t("admin.draftOnly")}
           </span>
         );
@@ -255,7 +255,7 @@ function AdminDashboardPage() {
         );
       default:
         return (
-          <span className="inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] text-slate-700 dark:text-slate-300">
+          <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
             {status}
           </span>
         );
@@ -265,8 +265,8 @@ function AdminDashboardPage() {
   if (!isHydrated || isAuthLoading) {
     return (
       <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3">
-        <RefreshCw className="h-6 w-6 animate-spin text-amber-500" />
-        <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+        <RefreshCw className="h-6 w-6 animate-spin text-primary-text" />
+        <p className="text-xs text-muted-foreground font-mono">
           {t("admin.authenticating")}
         </p>
       </div>
@@ -283,10 +283,10 @@ function AdminDashboardPage() {
               <Building2 className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+              <h1 className="text-xl font-bold tracking-tight text-foreground">
                 {t("admin.enterpriseTitle")}
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-muted-foreground">
                 {t("admin.enterpriseSubtitle")}
               </p>
             </div>
@@ -296,7 +296,7 @@ function AdminDashboardPage() {
         {/* Single Company Read-Only Badge and Refresh Action */}
         <div className="flex flex-wrap items-center gap-2.5">
           {activeCompany && (
-            <div className="flex items-center gap-2 rounded-lg border border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#111622] px-3 py-1.5 shadow-xs">
+            <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5 shadow-xs">
               <Building2 className="h-4 w-4 text-amber-500 shrink-0" />
               <div className="flex items-center gap-1.5">
                 <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[220px]">
@@ -315,11 +315,11 @@ function AdminDashboardPage() {
             size="icon"
             onClick={handleRefreshAll}
             disabled={isCompaniesRefetching || isUsersRefetching}
-            className="h-9 w-9 text-slate-500 dark:text-slate-400 hover:text-amber-500 hover:bg-slate-100 dark:hover:bg-[#1a2334]"
+            className="h-9 w-9 text-muted-foreground hover:text-primary-text hover:bg-secondary/70"
             title={t("common.actions.refresh")}
           >
             <RefreshCw
-              className={`h-4 w-4 ${isCompaniesRefetching || isUsersRefetching ? "animate-spin text-amber-500" : ""}`}
+              className={`h-4 w-4 ${isCompaniesRefetching || isUsersRefetching ? "animate-spin text-primary-text" : ""}`}
             />
           </Button>
         </div>
@@ -329,7 +329,7 @@ function AdminDashboardPage() {
       {activeCompany && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Company Details Card */}
-          <Card className="lg:col-span-2 border border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#111622] shadow-xs">
+          <Card className="lg:col-span-2 border border-border bg-card shadow-xs">
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -337,11 +337,11 @@ function AdminDashboardPage() {
                     <Building2 className="h-4 w-4" />
                   </div>
                   <div>
-                    <CardTitle className="text-sm font-bold text-slate-900 dark:text-white">
+                    <CardTitle className="text-sm font-bold text-foreground">
                       {activeCompany.legalName}
                     </CardTitle>
                     {activeCompany.commercialName && (
-                      <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
+                      <CardDescription className="text-xs text-muted-foreground">
                         {activeCompany.commercialName}
                       </CardDescription>
                     )}
@@ -357,7 +357,7 @@ function AdminDashboardPage() {
                       ? t("admin.activeEntity")
                       : t("admin.inactiveEntity")}
                   </AirtableBadge>
-                  <span className="font-mono text-[11px] rounded bg-slate-100 dark:bg-[#0b0e14] border border-slate-200 dark:border-[#222d42] px-2 py-0.5 text-slate-600 dark:text-slate-300">
+                  <span className="font-mono text-[11px] rounded bg-secondary border border-border px-2 py-0.5 text-muted-foreground">
                     {activeCompany.code}
                   </span>
                   {canEditCompany && (
@@ -365,7 +365,7 @@ function AdminDashboardPage() {
                       variant="outline"
                       size="sm"
                       onClick={() => navigate({ to: "/lookups/organization/company" })}
-                      className="h-7 text-xs border-slate-200 dark:border-[#222d42] hover:border-amber-500/50 hover:text-amber-600 dark:hover:text-amber-400 gap-1.5 font-medium ml-1"
+                      className="h-7 text-xs border-border hover:border-primary/50 hover:text-primary-text dark:hover:text-primary-text gap-1.5 font-medium ml-1"
                     >
                       <Pencil className="h-3 w-3" />
                       <span>{t("admin.editCompany", "Edit Company")}</span>
@@ -377,8 +377,8 @@ function AdminDashboardPage() {
 
             <CardContent>
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 font-mono text-xs">
-                <div className="rounded border border-slate-100 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                <div className="rounded border border-border bg-surface-subtle/50 p-2.5">
+                  <span className="text-[10px] text-muted-foreground uppercase tracking-wider block">
                     {t("admin.taxNumber")}
                   </span>
                   <span className="text-slate-800 dark:text-slate-200 font-semibold truncate block mt-0.5">
@@ -386,8 +386,8 @@ function AdminDashboardPage() {
                   </span>
                 </div>
 
-                <div className="rounded border border-slate-100 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                <div className="rounded border border-border bg-surface-subtle/50 p-2.5">
+                  <span className="text-[10px] text-muted-foreground uppercase tracking-wider block">
                     {t("admin.registrationNumber")}
                   </span>
                   <span className="text-slate-800 dark:text-slate-200 font-semibold truncate block mt-0.5">
@@ -395,8 +395,8 @@ function AdminDashboardPage() {
                   </span>
                 </div>
 
-                <div className="rounded border border-slate-100 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                <div className="rounded border border-border bg-surface-subtle/50 p-2.5">
+                  <span className="text-[10px] text-muted-foreground uppercase tracking-wider block">
                     {t("admin.countryCurrency")}
                   </span>
                   <span className="text-slate-800 dark:text-slate-200 font-semibold truncate block mt-0.5">
@@ -405,8 +405,8 @@ function AdminDashboardPage() {
                   </span>
                 </div>
 
-                <div className="rounded border border-slate-100 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                <div className="rounded border border-border bg-surface-subtle/50 p-2.5">
+                  <span className="text-[10px] text-muted-foreground uppercase tracking-wider block">
                     {t("admin.officialEmail")}
                   </span>
                   <span className="text-slate-800 dark:text-slate-200 font-semibold truncate block mt-0.5">
@@ -414,8 +414,8 @@ function AdminDashboardPage() {
                   </span>
                 </div>
 
-                <div className="rounded border border-slate-100 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                <div className="rounded border border-border bg-surface-subtle/50 p-2.5">
+                  <span className="text-[10px] text-muted-foreground uppercase tracking-wider block">
                     {t("admin.phoneContact")}
                   </span>
                   <span className="text-slate-800 dark:text-slate-200 font-semibold truncate block mt-0.5">
@@ -423,8 +423,8 @@ function AdminDashboardPage() {
                   </span>
                 </div>
 
-                <div className="rounded border border-slate-100 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                <div className="rounded border border-border bg-surface-subtle/50 p-2.5">
+                  <span className="text-[10px] text-muted-foreground uppercase tracking-wider block">
                     {t("admin.branchesCount")}
                   </span>
                   <span className="text-amber-600 dark:text-amber-400 font-bold block mt-0.5">
@@ -437,17 +437,17 @@ function AdminDashboardPage() {
           </Card>
 
           {/* Company Business Activities Card */}
-          <Card className="border border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#111622] shadow-xs">
+          <Card className="border border-border bg-card shadow-xs">
             <CardHeader className="pb-3">
               <div className="flex items-center gap-2">
                 <div className="p-1.5 rounded-md bg-sky-500/10 text-sky-500">
                   <Briefcase className="h-4 w-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-sm font-bold text-slate-900 dark:text-white">
+                  <CardTitle className="text-sm font-bold text-foreground">
                     {t("admin.businessActivities")}
                   </CardTitle>
-                  <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
+                  <CardDescription className="text-xs text-muted-foreground">
                     {t("admin.businessActivitiesDesc")}
                   </CardDescription>
                 </div>
@@ -464,7 +464,7 @@ function AdminDashboardPage() {
                       className={`flex items-start justify-between p-2 rounded-lg border transition-all ${
                         act.isPrimary
                           ? "border-amber-500/40 bg-amber-50/40 dark:bg-amber-950/20"
-                          : "border-slate-200 dark:border-[#222d42] bg-slate-50/50 dark:bg-[#0b0e14]/40"
+                          : "border-border bg-surface-subtle/50"
                       }`}
                     >
                       <div className="space-y-0.5 pr-2">
@@ -472,15 +472,15 @@ function AdminDashboardPage() {
                           {act.isPrimary && (
                             <Star className="h-3 w-3 text-amber-500 fill-amber-500 shrink-0" />
                           )}
-                          <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                          <span className="text-xs font-semibold text-foreground">
                             {act.businessActivity.name}
                           </span>
                         </div>
-                        <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 block">
+                        <span className="font-mono text-[10px] text-muted-foreground block">
                           CODE: {act.businessActivity.code}
                         </span>
                         {act.businessActivity.description && (
-                          <p className="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-1">
+                          <p className="text-[11px] text-muted-foreground line-clamp-1">
                             {act.businessActivity.description}
                           </p>
                         )}
@@ -498,7 +498,7 @@ function AdminDashboardPage() {
                   ))}
                 </div>
               ) : (
-                <div className="rounded-lg border border-dashed border-slate-200 dark:border-[#222d42] p-4 text-center text-xs text-slate-500 dark:text-slate-400">
+                <div className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
                   {t("admin.noBusinessActivities")}
                 </div>
               )}
@@ -508,21 +508,21 @@ function AdminDashboardPage() {
       )}
 
       {/* Related Users / Employees Section */}
-      <Card className="border border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#111622] shadow-xs">
-        <CardHeader className="pb-3 border-b border-slate-200 dark:border-[#222d42]">
+      <Card className="border border-border bg-card shadow-xs">
+        <CardHeader className="pb-3 border-b border-border">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="flex items-center gap-2">
               <div className="p-1.5 rounded-md bg-purple-500/10 text-purple-500">
                 <Users className="h-4 w-4" />
               </div>
               <div>
-                <CardTitle className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
                   {t("admin.companyUsers")}
                   <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
                     {totalUsers} {t("admin.members")}
                   </span>
                 </CardTitle>
-                <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
+                <CardDescription className="text-xs text-muted-foreground">
                   {t("admin.companyUsersDesc")}
                 </CardDescription>
               </div>
@@ -532,13 +532,13 @@ function AdminDashboardPage() {
             <div className="flex flex-wrap items-center gap-2">
               {/* Search input */}
               <div className="relative w-full sm:w-56">
-                <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   type="text"
                   placeholder={t("admin.searchStaff")}
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  className="h-8 pl-8 text-xs border-slate-200 dark:border-[#222d42] bg-slate-50 dark:bg-[#0b0e14]"
+                  className="h-8 pl-8 text-xs border-border bg-surface-subtle"
                 />
               </div>
 
@@ -548,7 +548,7 @@ function AdminDashboardPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-8 text-xs border-slate-200 dark:border-[#222d42] bg-slate-50 dark:bg-[#0b0e14] text-slate-700 dark:text-slate-300"
+                    className="h-8 text-xs border-border bg-surface-subtle text-muted-foreground"
                   >
                     <span>
                       {t("admin.status")}:{" "}
@@ -561,7 +561,7 @@ function AdminDashboardPage() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                   align="end"
-                  className="w-36 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#111622]"
+                  className="w-36 border-border bg-card"
                 >
                   <DropdownMenuItem
                     onClick={() => {
@@ -613,7 +613,7 @@ function AdminDashboardPage() {
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-8 text-xs border-slate-200 dark:border-[#222d42] bg-slate-50 dark:bg-[#0b0e14] text-slate-700 dark:text-slate-300 max-w-[160px] truncate"
+                      className="h-8 text-xs border-border bg-surface-subtle text-muted-foreground max-w-[160px] truncate"
                     >
                       <span className="truncate">
                         {t("admin.primaryBranch")}:{" "}
@@ -627,7 +627,7 @@ function AdminDashboardPage() {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent
                     align="end"
-                    className="w-48 border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#111622]"
+                    className="w-48 border-border bg-card"
                   >
                     <DropdownMenuItem
                       onClick={() => {
@@ -660,27 +660,27 @@ function AdminDashboardPage() {
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <Table>
-              <TableHeader className="bg-slate-50/75 dark:bg-[#0c1017]">
-                <TableRow className="border-slate-200 dark:border-[#1e2638]">
-                  <TableHead className="text-xs font-semibold text-slate-700 dark:text-slate-300 w-64">
+              <TableHeader className="bg-surface-subtle/75">
+                <TableRow className="border-border">
+                  <TableHead className="text-xs font-semibold text-muted-foreground w-64">
                     {t("admin.staffMember")}
                   </TableHead>
-                  <TableHead className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <TableHead className="text-xs font-semibold text-muted-foreground">
                     {t("admin.badgeId")}
                   </TableHead>
-                  <TableHead className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <TableHead className="text-xs font-semibold text-muted-foreground">
                     {t("admin.roleJobTitle")}
                   </TableHead>
-                  <TableHead className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <TableHead className="text-xs font-semibold text-muted-foreground">
                     {t("admin.primaryBranch")}
                   </TableHead>
-                  <TableHead className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <TableHead className="text-xs font-semibold text-muted-foreground">
                     {t("admin.authIdentity")}
                   </TableHead>
-                  <TableHead className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <TableHead className="text-xs font-semibold text-muted-foreground">
                     {t("admin.status")}
                   </TableHead>
-                  <TableHead className="text-xs font-semibold text-slate-700 dark:text-slate-300 text-right pr-4">
+                  <TableHead className="text-xs font-semibold text-muted-foreground text-right pr-4">
                     {t("admin.actions")}
                   </TableHead>
                 </TableRow>
@@ -691,7 +691,7 @@ function AdminDashboardPage() {
                   <TableRow>
                     <TableCell
                       colSpan={7}
-                      className="h-32 text-center text-xs text-slate-500"
+                      className="h-32 text-center text-xs text-muted-foreground"
                     >
                       <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-amber-500" />
                       {t("admin.loadingUsers")}
@@ -701,7 +701,7 @@ function AdminDashboardPage() {
                   <TableRow>
                     <TableCell
                       colSpan={7}
-                      className="h-32 text-center text-xs text-slate-500"
+                      className="h-32 text-center text-xs text-muted-foreground"
                     >
                       <Users className="h-8 w-8 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
                       {t("admin.noUsers")}
@@ -711,7 +711,7 @@ function AdminDashboardPage() {
                   usersList.map((emp: any) => (
                     <TableRow
                       key={emp.id}
-                      className="border-slate-100 dark:border-[#1e2638] hover:bg-slate-50/50 dark:hover:bg-[#141b29] transition-colors"
+                      className="border-border hover:bg-secondary/70 transition-colors"
                     >
                       {/* Name & Avatar */}
                       <TableCell className="py-2.5">
@@ -723,10 +723,10 @@ function AdminDashboardPage() {
                             </AvatarFallback>
                           </Avatar>
                           <div className="space-y-0.5">
-                            <p className="text-xs font-semibold text-slate-900 dark:text-white leading-tight">
+                            <p className="text-xs font-semibold text-foreground leading-tight">
                               {emp.fullName}
                             </p>
-                            <p className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                            <p className="font-mono text-[10px] text-muted-foreground">
                               {emp.email}
                             </p>
                           </div>
@@ -734,7 +734,7 @@ function AdminDashboardPage() {
                       </TableCell>
 
                       {/* Badge Number */}
-                      <TableCell className="font-mono text-xs text-slate-700 dark:text-slate-300">
+                      <TableCell className="font-mono text-xs text-muted-foreground">
                         {emp.employeeNumber}
                       </TableCell>
 
@@ -755,7 +755,7 @@ function AdminDashboardPage() {
                                 </span>
                               ))
                             ) : (
-                              <span className="text-[10px] text-slate-400 italic">
+                              <span className="text-[10px] text-muted-foreground italic">
                                 {t("employees.detail.noRoles")}
                               </span>
                             )}
@@ -769,7 +769,7 @@ function AdminDashboardPage() {
                           {emp.primaryBranchName}
                         </p>
                         {emp.departmentName && (
-                          <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                          <p className="text-[10px] text-muted-foreground">
                             {t("admin.deptLabel")} {emp.departmentName}
                           </p>
                         )}
@@ -783,7 +783,7 @@ function AdminDashboardPage() {
                             {t("admin.supabaseLinked")}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
                             <Clock className="h-3.5 w-3.5" />
                             {t("admin.pendingLink")}
                           </span>
@@ -813,8 +813,8 @@ function AdminDashboardPage() {
           </div>
 
           {/* Pagination Controls Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 border-t border-slate-200 dark:border-[#222d42] bg-slate-50/50 dark:bg-[#0c1017]/50 text-xs">
-            <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 font-mono text-[11px]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 border-t border-border bg-surface-subtle/50 text-xs">
+            <div className="flex items-center gap-2 text-muted-foreground font-mono text-[11px]">
               <span>
                 {t("admin.showing")}{" "}
                 {totalUsers === 0 ? 0 : (page - 1) * pageSize + 1}{" "}
@@ -825,7 +825,7 @@ function AdminDashboardPage() {
 
             <div className="flex items-center gap-3">
               {/* Page size selector */}
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <span>{t("admin.rows")}</span>
                 <select
                   value={pageSize}
@@ -833,7 +833,7 @@ function AdminDashboardPage() {
                     setPageSize(Number(e.target.value));
                     setPage(1);
                   }}
-                  className="h-7 rounded border border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#111622] px-2 text-xs font-mono text-slate-700 dark:text-slate-300 outline-none"
+                  className="h-7 rounded border border-border bg-card px-2 text-xs font-mono text-muted-foreground outline-none"
                 >
                   <option value={10}>10</option>
                   <option value={25}>25</option>
@@ -848,11 +848,11 @@ function AdminDashboardPage() {
                   size="icon"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="h-7 w-7 border-slate-200 dark:border-[#222d42]"
+                  className="h-7 w-7 border-border"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                 </Button>
-                <span className="font-mono text-xs px-2 text-slate-700 dark:text-slate-300">
+                <span className="font-mono text-xs px-2 text-muted-foreground">
                   {page} / {totalPages}
                 </span>
                 <Button
@@ -860,7 +860,7 @@ function AdminDashboardPage() {
                   size="icon"
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="h-7 w-7 border-slate-200 dark:border-[#222d42]"
+                  className="h-7 w-7 border-border"
                 >
                   <ChevronRight className="h-3.5 w-3.5" />
                 </Button>
@@ -872,7 +872,7 @@ function AdminDashboardPage() {
 
       {/* Employee Full Profile Details Dialog */}
       <Dialog open={isDetailsOpen} onOpenChange={setIsDetailsOpen}>
-        <DialogContent className="max-w-xl border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#0f1420]">
+        <DialogContent className="max-w-xl border-border bg-card">
           <DialogHeader>
             <div className="flex items-center gap-3">
               <Avatar className="h-10 w-10 border border-amber-500/30">
@@ -882,10 +882,10 @@ function AdminDashboardPage() {
                 </AvatarFallback>
               </Avatar>
               <div>
-                <DialogTitle className="text-base font-bold text-slate-900 dark:text-white">
+                <DialogTitle className="text-base font-bold text-foreground">
                   {selectedUser?.fullName}
                 </DialogTitle>
-                <DialogDescription className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+                <DialogDescription className="text-xs text-muted-foreground font-mono">
                   {selectedUser?.employeeNumber} &bull; {selectedUser?.email}
                 </DialogDescription>
               </div>
@@ -896,8 +896,8 @@ function AdminDashboardPage() {
             <div className="space-y-4 pt-2">
               {/* Primary Attributes */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 font-mono text-xs">
-                <div className="rounded border border-slate-100 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                <div className="rounded border border-border bg-surface-subtle/50 p-2.5">
+                  <span className="text-[10px] text-muted-foreground uppercase tracking-wider block">
                     {t("admin.status")}
                   </span>
                   <div className="mt-1">
@@ -905,8 +905,8 @@ function AdminDashboardPage() {
                   </div>
                 </div>
 
-                <div className="rounded border border-slate-100 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                <div className="rounded border border-border bg-surface-subtle/50 p-2.5">
+                  <span className="text-[10px] text-muted-foreground uppercase tracking-wider block">
                     {t("employees.detail.jobTitle")}
                   </span>
                   <span className="text-slate-800 dark:text-slate-200 font-semibold block mt-1 truncate">
@@ -914,8 +914,8 @@ function AdminDashboardPage() {
                   </span>
                 </div>
 
-                <div className="rounded border border-slate-100 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                <div className="rounded border border-border bg-surface-subtle/50 p-2.5">
+                  <span className="text-[10px] text-muted-foreground uppercase tracking-wider block">
                     {t("admin.primaryBranch")}
                   </span>
                   <span className="text-slate-800 dark:text-slate-200 font-semibold block mt-1 truncate">
@@ -923,8 +923,8 @@ function AdminDashboardPage() {
                   </span>
                 </div>
 
-                <div className="rounded border border-slate-100 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                <div className="rounded border border-border bg-surface-subtle/50 p-2.5">
+                  <span className="text-[10px] text-muted-foreground uppercase tracking-wider block">
                     {t("admin.deptLabel")}
                   </span>
                   <span className="text-slate-800 dark:text-slate-200 font-semibold block mt-1 truncate">
@@ -932,8 +932,8 @@ function AdminDashboardPage() {
                   </span>
                 </div>
 
-                <div className="rounded border border-slate-100 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                <div className="rounded border border-border bg-surface-subtle/50 p-2.5">
+                  <span className="text-[10px] text-muted-foreground uppercase tracking-wider block">
                     {t("employees.detail.phone")}
                   </span>
                   <span className="text-slate-800 dark:text-slate-200 font-semibold block mt-1 truncate">
@@ -941,8 +941,8 @@ function AdminDashboardPage() {
                   </span>
                 </div>
 
-                <div className="rounded border border-slate-100 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/50 p-2.5">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                <div className="rounded border border-border bg-surface-subtle/50 p-2.5">
+                  <span className="text-[10px] text-muted-foreground uppercase tracking-wider block">
                     {t("admin.authIdentity")}
                   </span>
                   <span className="text-slate-800 dark:text-slate-200 font-semibold block mt-1 truncate">
@@ -954,8 +954,8 @@ function AdminDashboardPage() {
               </div>
 
               {/* Security & Roles */}
-              <div className="rounded-lg border border-slate-200 dark:border-[#1e2638] p-3 space-y-2">
-                <span className="text-xs font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+              <div className="rounded-lg border border-border p-3 space-y-2">
+                <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                   <ShieldCheck className="h-4 w-4 text-purple-400" />
                   {t("admin.assignedSecurityRoles")}
                 </span>
@@ -970,7 +970,7 @@ function AdminDashboardPage() {
                       </span>
                     ))
                   ) : (
-                    <span className="text-xs text-slate-400 italic">
+                    <span className="text-xs text-muted-foreground italic">
                       {t("admin.noRolesAssigned")}
                     </span>
                   )}
@@ -978,20 +978,20 @@ function AdminDashboardPage() {
               </div>
 
               {/* Technical Identity Metadata */}
-              <div className="rounded-lg border border-slate-200 dark:border-[#1e2638] bg-slate-50/50 dark:bg-[#0b0e14]/60 p-3 space-y-1.5 font-mono text-[11px]">
-                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <div className="rounded-lg border border-border bg-surface-subtle/50 p-3 space-y-1.5 font-mono text-[11px]">
+                <div className="flex items-center justify-between text-muted-foreground">
                   <span>{t("admin.authUuid")}</span>
                   <span className="text-slate-800 dark:text-slate-200">
                     {selectedUser.authUserId || "None"}
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                <div className="flex items-center justify-between text-muted-foreground">
                   <span>{t("admin.joinedDate")}</span>
                   <span className="text-slate-800 dark:text-slate-200">
                     {formatDate(selectedUser.joinedAt)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                <div className="flex items-center justify-between text-muted-foreground">
                   <span>{t("admin.profileCreated")}</span>
                   <span className="text-slate-800 dark:text-slate-200">
                     {formatDate(selectedUser.createdAt)}

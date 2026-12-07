@@ -195,7 +195,7 @@ export function InventoryLedgerTable({
               <Link
                 to="/inventory/$itemId"
                 params={{ itemId: e.inventoryItemId }}
-                className="font-medium text-sm hover:text-amber-500 hover:underline transition-colors line-clamp-1"
+                className="font-medium text-sm hover:text-primary-text hover:underline transition-colors line-clamp-1"
               >
                 {e.itemName}
               </Link>

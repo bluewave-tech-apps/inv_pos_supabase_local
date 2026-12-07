@@ -53,41 +53,41 @@ export function ModulesManagementTable({
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
             placeholder={t('security.modules.searchPlaceholder')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 border-slate-800 bg-[#111622] text-white placeholder:text-slate-500 focus:border-amber-400"
+            className="pl-9 border-border bg-card text-foreground placeholder:text-slate-500 focus:border-primary"
           />
         </div>
 
-        <div className="text-xs text-slate-400 font-mono">
-          {t('security.modules.totalModules')} <strong className="text-white">{modules.length}</strong>
+        <div className="text-xs text-muted-foreground font-mono">
+          {t('security.modules.totalModules')} <strong className="text-foreground">{modules.length}</strong>
         </div>
       </div>
 
-      <div className="rounded-lg border border-slate-800 bg-[#0f1420] overflow-hidden shadow-xl">
+      <div className="rounded-lg border border-border bg-card overflow-hidden shadow-xl">
         <Table>
-          <TableHeader className="bg-slate-900/80 border-b border-slate-800">
-            <TableRow className="border-slate-800 hover:bg-transparent">
-              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider w-16">
+          <TableHeader className="bg-card/80 border-b border-border">
+            <TableRow className="border-border hover:bg-transparent">
+              <TableHead className="text-xs font-semibold text-muted-foreground uppercase tracking-wider w-16">
                 {t('security.modules.colOrder')}
               </TableHead>
-              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              <TableHead className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {t('security.modules.colKeyName')}
               </TableHead>
-              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              <TableHead className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {t('security.modules.colDescription')}
               </TableHead>
-              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              <TableHead className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {t('security.modules.colRoutePrefix')}
               </TableHead>
-              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              <TableHead className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {t('security.modules.colNavMenu')}
               </TableHead>
-              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              <TableHead className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {t('security.modules.colStatus')}
               </TableHead>
             </TableRow>
@@ -95,7 +95,7 @@ export function ModulesManagementTable({
           <TableBody>
             {filtered.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="h-28 text-center text-slate-500 text-xs">
+                <TableCell colSpan={6} className="h-28 text-center text-muted-foreground text-xs">
                   {t('security.modules.noMatch')}
                 </TableCell>
               </TableRow>
@@ -103,27 +103,27 @@ export function ModulesManagementTable({
               filtered.map((m) => (
                 <TableRow
                   key={m.id}
-                  className="border-slate-800/60 hover:bg-slate-900/50 transition-colors"
+                  className="border-border/60 hover:bg-secondary/80 transition-colors"
                 >
-                  <TableCell className="font-mono text-xs text-slate-400">{m.displayOrder}</TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground">{m.displayOrder}</TableCell>
 
                   <TableCell className="py-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="flex h-7 w-7 items-center justify-center rounded bg-slate-800 text-amber-400 font-mono text-xs border border-slate-700">
+                      <div className="flex h-7 w-7 items-center justify-center rounded bg-secondary text-amber-400 font-mono text-xs border border-border">
                         <Layers className="h-3.5 w-3.5" />
                       </div>
                       <div>
-                        <div className="font-bold text-white text-sm">{m.name}</div>
+                        <div className="font-bold text-foreground text-sm">{m.name}</div>
                         <div className="font-mono text-[11px] text-amber-400/80">{m.key}</div>
                       </div>
                     </div>
                   </TableCell>
 
-                  <TableCell className="text-xs text-slate-400 max-w-xs truncate">
+                  <TableCell className="text-xs text-muted-foreground max-w-xs truncate">
                     {m.description || '—'}
                   </TableCell>
 
-                  <TableCell className="font-mono text-xs text-slate-300">
+                  <TableCell className="font-mono text-xs text-foreground/85">
                     {m.routePrefix || '—'}
                   </TableCell>
 
@@ -134,7 +134,7 @@ export function ModulesManagementTable({
                         {t('security.modules.visible')}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+                      <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
                         <EyeOff className="h-3 w-3" />
                         {t('security.modules.hidden')}
                       </span>

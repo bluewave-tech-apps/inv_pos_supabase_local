@@ -1,15 +1,13 @@
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   ShieldAlert,
-  Search,
-  Filter,
   FileSpreadsheet,
   FileJson,
   Eye,
   ChevronLeft,
   ChevronRight,
   ShieldCheck,
-  Calendar,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -52,6 +50,8 @@ export function ChannelAuditLogsTable({
   channelId,
   isLoading,
 }: ChannelAuditLogsTableProps) {
+  const { t, i18n } = useTranslation('sales-channels')
+  const locale = i18n.language?.startsWith('ar') ? 'ar-EG' : 'en-US'
   const [selectedLog, setSelectedLog] = useState<SalesChannelAuditLogDto | null>(null)
   const [actionFilter, setActionFilter] = useState<string>('ALL')
   const [entityFilter, setEntityFilter] = useState<string>('ALL')
@@ -107,39 +107,39 @@ export function ChannelAuditLogsTable({
         <div>
           <CardTitle className="text-lg font-bold flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-primary" />
-            Immutable Audit Trail & Compliance Explorer
+            {t('audit.title')}
           </CardTitle>
           <CardDescription>
-            Tamper-evident, secret-redacted compliance log tracking configuration changes, security denials, and state transitions
+            {t('audit.description')}
           </CardDescription>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <Select value={actionFilter} onValueChange={handleActionChange}>
             <SelectTrigger className="h-8 text-xs w-[130px]">
-              <SelectValue placeholder="Action" />
+              <SelectValue placeholder={t('audit.filters.actionPlaceholder')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="ALL">All Actions</SelectItem>
-              <SelectItem value="CREATED">Created</SelectItem>
-              <SelectItem value="UPDATED">Updated</SelectItem>
-              <SelectItem value="ACTIVATED">Activated</SelectItem>
-              <SelectItem value="SUSPENDED">Suspended</SelectItem>
-              <SelectItem value="SETTINGS_UPDATED">Settings</SelectItem>
-              <SelectItem value="ACCESS_DENIED">Access Denied</SelectItem>
+              <SelectItem value="ALL">{t('audit.filters.allActions')}</SelectItem>
+              <SelectItem value="CREATED">{t('audit.actions.CREATED')}</SelectItem>
+              <SelectItem value="UPDATED">{t('audit.actions.UPDATED')}</SelectItem>
+              <SelectItem value="ACTIVATED">{t('audit.actions.ACTIVATED')}</SelectItem>
+              <SelectItem value="SUSPENDED">{t('audit.actions.SUSPENDED')}</SelectItem>
+              <SelectItem value="SETTINGS_UPDATED">{t('audit.actions.SETTINGS_UPDATED')}</SelectItem>
+              <SelectItem value="ACCESS_DENIED">{t('audit.actions.ACCESS_DENIED')}</SelectItem>
             </SelectContent>
           </Select>
 
           <Select value={entityFilter} onValueChange={handleEntityChange}>
             <SelectTrigger className="h-8 text-xs w-[130px]">
-              <SelectValue placeholder="Entity" />
+              <SelectValue placeholder={t('audit.filters.entityPlaceholder')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="ALL">All Entities</SelectItem>
-              <SelectItem value="SALES_CHANNEL">Channel</SelectItem>
-              <SelectItem value="SALES_CHANNEL_LISTING">Listing</SelectItem>
-              <SelectItem value="SALES_CHANNEL_INTEGRATION">Integration</SelectItem>
-              <SelectItem value="SALES_CHANNEL_RBAC">RBAC / Security</SelectItem>
+              <SelectItem value="ALL">{t('audit.filters.allEntities')}</SelectItem>
+              <SelectItem value="SALES_CHANNEL">{t('audit.entities.SALES_CHANNEL')}</SelectItem>
+              <SelectItem value="SALES_CHANNEL_LISTING">{t('audit.entities.SALES_CHANNEL_LISTING')}</SelectItem>
+              <SelectItem value="SALES_CHANNEL_INTEGRATION">{t('audit.entities.SALES_CHANNEL_INTEGRATION')}</SelectItem>
+              <SelectItem value="SALES_CHANNEL_RBAC">{t('audit.entities.SALES_CHANNEL_RBAC')}</SelectItem>
             </SelectContent>
           </Select>
 
@@ -151,7 +151,7 @@ export function ChannelAuditLogsTable({
             className="h-8 gap-1.5 text-xs"
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-            CSV
+            {t('audit.export.csv')}
           </Button>
 
           <Button
@@ -161,31 +161,31 @@ export function ChannelAuditLogsTable({
             disabled={isExporting}
             className="h-8 gap-1.5 text-xs"
           >
-            <FileJson className="w-3.5 h-3.5 text-amber-600" />
-            JSON
+            <FileJson className="w-3.5 w-3.5 text-amber-600" />
+            {t('audit.export.json')}
           </Button>
         </div>
       </CardHeader>
 
       <CardContent className="pt-4">
         <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-xs text-left">
+          <table className="w-full text-xs text-start">
             <thead className="bg-muted/60 text-muted-foreground uppercase font-semibold text-[11px] border-b">
               <tr>
-                <th className="py-2.5 px-3">Timestamp</th>
-                <th className="py-2.5 px-3">Actor</th>
-                <th className="py-2.5 px-3">Action</th>
-                <th className="py-2.5 px-3">Entity Type</th>
-                <th className="py-2.5 px-3">Target ID</th>
-                <th className="py-2.5 px-3">IP Address</th>
-                <th className="py-2.5 px-3 text-center">Details</th>
+                <th className="py-2.5 px-3">{t('audit.columns.timestamp')}</th>
+                <th className="py-2.5 px-3">{t('audit.columns.actor')}</th>
+                <th className="py-2.5 px-3">{t('audit.columns.action')}</th>
+                <th className="py-2.5 px-3">{t('audit.columns.entityType')}</th>
+                <th className="py-2.5 px-3">{t('audit.columns.targetId')}</th>
+                <th className="py-2.5 px-3">{t('audit.columns.ipAddress')}</th>
+                <th className="py-2.5 px-3 text-center">{t('audit.columns.details')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {logs.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-muted-foreground">
-                    No audit records found matching the current criteria.
+                    {t('emptyStates.noAuditLogs')}
                   </td>
                 </tr>
               ) : (
@@ -194,10 +194,10 @@ export function ChannelAuditLogsTable({
                   return (
                     <tr key={log.id} className="hover:bg-muted/40 transition-colors">
                       <td className="py-2.5 px-3 whitespace-nowrap text-muted-foreground">
-                        {new Date(log.createdAt).toLocaleString()}
+                        {new Date(log.createdAt).toLocaleString(locale)}
                       </td>
                       <td className="py-2.5 px-3 font-medium text-foreground">
-                        {log.actorName ?? 'System / Anonymous'}
+                        {log.actorName ?? t('audit.systemAnonymous')}
                       </td>
                       <td className="py-2.5 px-3">
                         <span
@@ -207,7 +207,7 @@ export function ChannelAuditLogsTable({
                               : 'bg-primary/10 text-primary'
                           }`}
                         >
-                          {isDenied && <ShieldAlert className="w-3 h-3 mr-1" />}
+                          {isDenied && <ShieldAlert className="w-3 h-3 me-1" />}
                           {log.action}
                         </span>
                       </td>
@@ -237,7 +237,11 @@ export function ChannelAuditLogsTable({
         {/* Pagination controls */}
         <div className="flex items-center justify-between mt-4 text-xs text-muted-foreground">
           <div>
-            Showing {(page - 1) * pageSize + (logs.length > 0 ? 1 : 0)} - {Math.min(page * pageSize, total)} of {total} records
+            {t('audit.pagination.showing', {
+              from: (page - 1) * pageSize + (logs.length > 0 ? 1 : 0),
+              to: Math.min(page * pageSize, total),
+              total,
+            })}
           </div>
           <div className="flex items-center gap-2">
             <Button
@@ -247,10 +251,10 @@ export function ChannelAuditLogsTable({
               onClick={() => onPageChange(page - 1)}
               className="h-7 w-7 p-0"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-4 h-4 rtl:rotate-180" />
             </Button>
             <span>
-              Page {page} of {totalPages}
+              {t('audit.pagination.pageOf', { page, totalPages })}
             </span>
             <Button
               variant="outline"
@@ -259,7 +263,7 @@ export function ChannelAuditLogsTable({
               onClick={() => onPageChange(page + 1)}
               className="h-7 w-7 p-0"
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-4 h-4 rtl:rotate-180" />
             </Button>
           </div>
         </div>
@@ -272,31 +276,35 @@ export function ChannelAuditLogsTable({
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-base">
                 <ShieldCheck className="w-5 h-5 text-primary" />
-                Audit Record Details
+                {t('audit.modal.title')}
               </DialogTitle>
               <DialogDescription>
-                {selectedLog.action} on {selectedLog.entityType} ({selectedLog.entityId})
+                {t('audit.modal.description', {
+                  action: selectedLog.action,
+                  entityType: selectedLog.entityType,
+                  entityId: selectedLog.entityId,
+                })}
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-4 text-xs pt-2">
               <div className="grid grid-cols-2 gap-3 p-3 bg-muted/40 rounded-lg">
                 <div>
-                  <span className="text-muted-foreground">Timestamp:</span>
-                  <p className="font-medium">{new Date(selectedLog.createdAt).toLocaleString()}</p>
+                  <span className="text-muted-foreground">{t('audit.modal.timestamp')}</span>
+                  <p className="font-medium">{new Date(selectedLog.createdAt).toLocaleString(locale)}</p>
                 </div>
                 <div>
-                  <span className="text-muted-foreground">Actor:</span>
-                  <p className="font-medium">{selectedLog.actorName ?? 'System'}</p>
+                  <span className="text-muted-foreground">{t('audit.modal.actor')}</span>
+                  <p className="font-medium">{selectedLog.actorName ?? t('audit.modal.systemActor')}</p>
                 </div>
                 <div>
-                  <span className="text-muted-foreground">IP Address:</span>
-                  <p className="font-medium">{selectedLog.ipAddress ?? 'N/A'}</p>
+                  <span className="text-muted-foreground">{t('audit.modal.ipAddress')}</span>
+                  <p className="font-medium">{selectedLog.ipAddress ?? t('audit.modal.notAvailable')}</p>
                 </div>
                 <div>
-                  <span className="text-muted-foreground">User Agent:</span>
+                  <span className="text-muted-foreground">{t('audit.modal.userAgent')}</span>
                   <p className="font-medium truncate" title={selectedLog.userAgent ?? ''}>
-                    {selectedLog.userAgent ?? 'N/A'}
+                    {selectedLog.userAgent ?? t('audit.modal.notAvailable')}
                   </p>
                 </div>
               </div>
@@ -304,7 +312,7 @@ export function ChannelAuditLogsTable({
               {selectedLog.beforeState && (
                 <div>
                   <span className="font-semibold block mb-1 text-muted-foreground uppercase text-[10px]">
-                    Previous State (Redacted):
+                    {t('audit.modal.previousState')}
                   </span>
                   <pre className="p-3 bg-muted/60 rounded-md font-mono text-[11px] overflow-x-auto">
                     {JSON.stringify(selectedLog.beforeState, null, 2)}
@@ -315,7 +323,7 @@ export function ChannelAuditLogsTable({
               {selectedLog.afterState && (
                 <div>
                   <span className="font-semibold block mb-1 text-muted-foreground uppercase text-[10px]">
-                    New State (Redacted):
+                    {t('audit.modal.newState')}
                   </span>
                   <pre className="p-3 bg-muted/60 rounded-md font-mono text-[11px] overflow-x-auto">
                     {JSON.stringify(selectedLog.afterState, null, 2)}
@@ -326,7 +334,7 @@ export function ChannelAuditLogsTable({
               {selectedLog.metadata && (
                 <div>
                   <span className="font-semibold block mb-1 text-muted-foreground uppercase text-[10px]">
-                    Metadata:
+                    {t('audit.modal.metadata')}
                   </span>
                   <pre className="p-3 bg-muted/60 rounded-md font-mono text-[11px] overflow-x-auto">
                     {JSON.stringify(selectedLog.metadata, null, 2)}

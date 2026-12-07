@@ -10,7 +10,9 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { safeJSONStorage } from '@/lib/storage/safeStorage'
 import { isBrowserOffline } from '@/lib/pwa/connectivity'
-import { purgeReadCachesOnLogout } from '@/lib/pwa/idb'
+import { purgeAllClientSessionState } from '@/lib/pwa/session-purge'
+import { extractRetryAfterSeconds, isRateLimitError } from '@/lib/rate-limit/types'
+import { useRateLimitStore } from '@/stores/rate-limit.store'
 import { supabase } from '@/lib/supabase/client'
 import {
   loginServerFn,
@@ -254,8 +256,21 @@ export function useAuth() {
       try {
         const response = await loginServerFn({ data: credentials })
         if (!response.success || !response.session) {
-          setError(response.message || 'Authentication failed')
-          return { success: false, message: response.message }
+          const msg = response.message || 'Authentication failed'
+          setError(msg)
+          if (response.rateLimited) {
+            const retrySec = extractRetryAfterSeconds(response, 60)
+            useRateLimitStore
+              .getState()
+              .setScopedCooldown('auth:login', retrySec, msg)
+            return {
+              success: false,
+              rateLimited: true,
+              retryAfterSeconds: retrySec,
+              message: msg,
+            }
+          }
+          return { success: false, message: msg }
         }
 
         // Set session in client Supabase client for browser persistence
@@ -267,6 +282,7 @@ export function useAuth() {
           })
         }
 
+        useRateLimitStore.getState().clearScopedCooldown('auth:login')
         setSession(response.session.user, response.employeeProfile)
         return { success: true }
       } catch (err: unknown) {
@@ -275,6 +291,18 @@ export function useAuth() {
             ? err.message
             : 'An unexpected error occurred during login'
         setError(msg)
+        if (isRateLimitError(err)) {
+          const retrySec = extractRetryAfterSeconds(err, 60)
+          useRateLimitStore
+            .getState()
+            .setScopedCooldown('auth:login', retrySec, msg)
+          return {
+            success: false,
+            rateLimited: true,
+            retryAfterSeconds: retrySec,
+            message: msg,
+          }
+        }
         return { success: false, message: msg }
       }
     },
@@ -295,8 +323,8 @@ export function useAuth() {
       console.warn('[useAuth] Supabase signOut warning:', err)
     }
     try {
-      // Multi-tenant security: wipe read caches immediately while keeping scoped unsynced offline queues
-      await purgeReadCachesOnLogout()
+      // Multi-tenant security: wipe read caches and session stores immediately while keeping scoped unsynced offline queues
+      await purgeAllClientSessionState()
     } catch (err) {
       console.warn('[useAuth] PWA read cache purge warning:', err)
     }
@@ -308,8 +336,44 @@ export function useAuth() {
   const forgotPassword = useCallback(async (payload: ForgotPasswordInput) => {
     try {
       const response = await forgotPasswordServerFn({ data: payload })
+      if (
+        response &&
+        typeof response === 'object' &&
+        'rateLimited' in response &&
+        (response as { rateLimited?: boolean }).rateLimited
+      ) {
+        const retrySec = extractRetryAfterSeconds(response, 60)
+        const msg =
+          (response as { message?: string }).message ||
+          `Too many password recovery requests. Please wait ${retrySec} seconds.`
+        useRateLimitStore
+          .getState()
+          .setScopedCooldown('auth:forgot-password', retrySec, msg)
+        return {
+          success: false,
+          rateLimited: true,
+          retryAfterSeconds: retrySec,
+          message: msg,
+        }
+      }
       return response
-    } catch {
+    } catch (err: unknown) {
+      if (isRateLimitError(err)) {
+        const retrySec = extractRetryAfterSeconds(err, 60)
+        const msg =
+          err instanceof Error
+            ? err.message
+            : `Too many password recovery requests. Please wait ${retrySec} seconds.`
+        useRateLimitStore
+          .getState()
+          .setScopedCooldown('auth:forgot-password', retrySec, msg)
+        return {
+          success: false,
+          rateLimited: true,
+          retryAfterSeconds: retrySec,
+          message: msg,
+        }
+      }
       return {
         success: true,
         message:
@@ -322,12 +386,45 @@ export function useAuth() {
   const resetPassword = useCallback(async (payload: ResetPasswordInput) => {
     try {
       const response = await resetPasswordServerFn({ data: payload })
+      if (
+        response &&
+        typeof response === 'object' &&
+        'rateLimited' in response &&
+        (response as { rateLimited?: boolean }).rateLimited
+      ) {
+        const retrySec = extractRetryAfterSeconds(response, 60)
+        const msg =
+          (response as { message?: string }).message ||
+          `Too many password reset attempts. Please wait ${retrySec} seconds.`
+        useRateLimitStore
+          .getState()
+          .setScopedCooldown('auth:reset-password', retrySec, msg)
+        return {
+          success: false,
+          rateLimited: true,
+          retryAfterSeconds: retrySec,
+          message: msg,
+        }
+      }
       return response
     } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : 'Failed to update password'
+      if (isRateLimitError(err)) {
+        const retrySec = extractRetryAfterSeconds(err, 60)
+        useRateLimitStore
+          .getState()
+          .setScopedCooldown('auth:reset-password', retrySec, msg)
+        return {
+          success: false,
+          rateLimited: true,
+          retryAfterSeconds: retrySec,
+          message: msg,
+        }
+      }
       return {
         success: false,
-        message:
-          err instanceof Error ? err.message : 'Failed to update password',
+        message: msg,
       }
     }
   }, [])

@@ -7,6 +7,7 @@
 import React, { useState, useEffect } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import {
   Settings,
   Save,
@@ -32,6 +33,7 @@ export const Route = createFileRoute('/purchasing/settings')({
 });
 
 function PurchasingSettingsPage() {
+  const { t } = useTranslation('purchasing');
   const queryClient = useQueryClient();
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -85,12 +87,12 @@ function PurchasingSettingsPage() {
       });
     },
     onSuccess: () => {
-      setSuccessMessage('Purchasing settings updated successfully.');
+      setSuccessMessage(t('settings.saveSuccess'));
       queryClient.invalidateQueries({ queryKey: ['purchasing-settings'] });
     },
     onError: (err: unknown) => {
       setErrorMessage(
-        err instanceof Error ? err.message : 'Failed to update purchasing settings.'
+        err instanceof Error ? err.message : t('settings.saveError')
       );
     },
   });
@@ -106,16 +108,16 @@ function PurchasingSettingsPage() {
       <div className="flex items-center gap-3">
         <Link to="/purchasing/dashboard">
           <Button variant="ghost" size="icon" className="h-9 w-9">
-            <ArrowLeft className="h-5 w-5" />
+            <ArrowLeft className="h-5 w-5 rtl:rotate-180" />
           </Button>
         </Link>
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
             <Settings className="h-6 w-6 text-primary" />
-            Purchasing Module Configuration
+            {t('settings.title')}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Configure document numbering prefixes, receiving dock tolerances, and approval policies
+            {t('settings.subtitle')}
           </p>
         </div>
       </div>
@@ -140,14 +142,14 @@ function PurchasingSettingsPage() {
           <CardHeader>
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <FileText className="h-4 w-4 text-primary" />
-              Document Numbering Prefixes
+              {t('settings.numberingTitle')}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">
-                  Purchase Order Prefix
+                  {t('settings.poPrefixLabel')}
                 </label>
                 <Input
                   value={poPrefix}
@@ -156,12 +158,12 @@ function PurchasingSettingsPage() {
                   maxLength={10}
                   required
                 />
-                <span className="text-[11px] text-muted-foreground mt-1 block">e.g. PO-2026-0001</span>
+                <span className="text-[11px] text-muted-foreground mt-1 block">{t('settings.poPrefixHint')}</span>
               </div>
 
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">
-                  Goods Receipt Prefix (GRN)
+                  {t('settings.grnPrefixLabel')}
                 </label>
                 <Input
                   value={grnPrefix}
@@ -170,12 +172,12 @@ function PurchasingSettingsPage() {
                   maxLength={10}
                   required
                 />
-                <span className="text-[11px] text-muted-foreground mt-1 block">e.g. GRN-2026-0001</span>
+                <span className="text-[11px] text-muted-foreground mt-1 block">{t('settings.grnPrefixHint')}</span>
               </div>
 
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">
-                  Reversal Note Prefix
+                  {t('settings.revPrefixLabel')}
                 </label>
                 <Input
                   value={revPrefix}
@@ -184,7 +186,7 @@ function PurchasingSettingsPage() {
                   maxLength={10}
                   required
                 />
-                <span className="text-[11px] text-muted-foreground mt-1 block">e.g. REV-2026-0001</span>
+                <span className="text-[11px] text-muted-foreground mt-1 block">{t('settings.revPrefixHint')}</span>
               </div>
             </div>
           </CardContent>
@@ -195,13 +197,13 @@ function PurchasingSettingsPage() {
           <CardHeader>
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <ShieldAlert className="h-4 w-4 text-primary" />
-              Dock Receiving Policies & Over-Receiving Tolerances
+              {t('settings.dockPoliciesTitle')}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <label className="text-xs font-semibold text-foreground">
-                Over-Receiving Policy
+                {t('settings.overReceivingPolicyLabel')}
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div
@@ -212,9 +214,9 @@ function PurchasingSettingsPage() {
                   }`}
                   onClick={() => setOverReceivingPolicy('STRICT_PROHIBIT')}
                 >
-                  <div className="font-semibold text-sm text-foreground">Strict Prohibit</div>
+                  <div className="font-semibold text-sm text-foreground">{t('settings.strictProhibitTitle')}</div>
                   <p className="text-xs text-muted-foreground mt-1">
-                    Warehouse receivers cannot accept a quantity exceeding remaining PO line balance.
+                    {t('settings.strictProhibitDesc')}
                   </p>
                 </div>
 
@@ -227,10 +229,10 @@ function PurchasingSettingsPage() {
                   onClick={() => setOverReceivingPolicy('ALLOW_WITHIN_TOLERANCE')}
                 >
                   <div className="font-semibold text-sm text-foreground">
-                    Allow Within Tolerance
-                  </div >
+                    {t('settings.allowToleranceTitle')}
+                  </div>
                   <p className="text-xs text-muted-foreground mt-1">
-                    Allow deliveries up to configured percentage above remaining PO line balance.
+                    {t('settings.allowToleranceDesc')}
                   </p>
                 </div>
               </div>
@@ -239,7 +241,7 @@ function PurchasingSettingsPage() {
             {overReceivingPolicy === 'ALLOW_WITHIN_TOLERANCE' && (
               <div className="pt-2">
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">
-                  Allowed Over-Receiving Tolerance (%)
+                  {t('settings.tolerancePercentLabel')}
                 </label>
                 <div className="flex items-center gap-2 max-w-xs">
                   <Input
@@ -265,7 +267,7 @@ function PurchasingSettingsPage() {
                   className="rounded border-gray-300 text-primary focus:ring-primary h-4 w-4"
                 />
                 <span className="text-sm font-medium text-foreground">
-                  Allow Partial Receipts against a Purchase Order
+                  {t('settings.allowPartialLabel')}
                 </span>
               </label>
 
@@ -277,7 +279,7 @@ function PurchasingSettingsPage() {
                   className="rounded border-gray-300 text-primary focus:ring-primary h-4 w-4"
                 />
                 <span className="text-sm font-medium text-foreground">
-                  Require Quality Inspection Approval before Receipts can be Posted
+                  {t('settings.requireApprovalLabel')}
                 </span>
               </label>
             </div>
@@ -289,16 +291,16 @@ function PurchasingSettingsPage() {
           <CardHeader>
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <Clock className="h-4 w-4 text-primary" />
-              Commercial Defaults
+              {t('settings.commercialDefaultsTitle')}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1 block">
-                Default Payment Terms
+                {t('settings.defaultPaymentTermsLabel')}
               </label>
               <Input
-                placeholder="e.g. Net 30 Days, Immediate Upon Delivery, Letter of Credit"
+                placeholder={t('settings.defaultPaymentTermsPlaceholder')}
                 value={defaultPaymentTerms}
                 onChange={(e) => setDefaultPaymentTerms(e.target.value)}
                 className="text-sm"
@@ -308,7 +310,7 @@ function PurchasingSettingsPage() {
           <CardFooter className="flex justify-end pt-2">
             <Button type="submit" disabled={updateMutation.isPending} className="gap-2">
               <Save className="h-4 w-4" />
-              {updateMutation.isPending ? 'Saving...' : 'Save Configuration'}
+              {updateMutation.isPending ? t('settings.saving') : t('settings.saveConfigBtn')}
             </Button>
           </CardFooter>
         </Card>

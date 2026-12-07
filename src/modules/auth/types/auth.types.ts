@@ -69,6 +69,8 @@ export interface CurrentSessionResponse {
 export interface AuthSessionResponse {
   success: boolean
   message?: string
+  rateLimited?: boolean
+  retryAfterSeconds?: number
   session: {
     accessToken: string
     refreshToken: string

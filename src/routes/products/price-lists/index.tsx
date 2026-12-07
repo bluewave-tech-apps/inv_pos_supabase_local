@@ -4,19 +4,24 @@
  * Feature: 012-price-list-engine
  */
 
-import React, { useEffect, useState } from 'react'
+import React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { Layers, Sliders, Settings } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useToast } from '@/hooks/use-toast'
 import { PriceListDashboard } from '@/modules/pricing/components/PriceListDashboard'
 import { ScreenGuard, PermissionGate } from '@/modules/rbac/components/PermissionGate'
 import {
+  getPricingBootstrapServerFn,
   listPriceListsServerFn,
   createPriceListServerFn,
   archivePriceListServerFn,
   activatePriceListServerFn,
+  deactivatePriceListServerFn,
 } from '@/modules/pricing/api/price-lists.api'
-import type { PriceListDTO, PriceListType } from '@/modules/pricing/types/pricing.types'
+import type { PriceListType } from '@/modules/pricing/types/pricing.types'
 
 export const Route = createFileRoute('/products/price-lists/')({
   component: PriceListsRouteComponent,
@@ -31,54 +36,120 @@ function PriceListsRouteComponent() {
 }
 
 function PriceListsPageContent() {
-  const [companyId] = useState('1') // Active company
-  const [priceLists, setPriceLists] = useState<PriceListDTO[]>([])
-  const [isLoading, setIsLoading] = useState(true)
+  const { t } = useTranslation('pricing')
+  const queryClient = useQueryClient()
+  const { toast } = useToast()
 
-  const loadPriceLists = async () => {
-    setIsLoading(true)
-    try {
-      const res = await listPriceListsServerFn({
-        data: { companyId },
+  const bootstrapQuery = useQuery({
+    queryKey: ['pricing', 'bootstrap'],
+    queryFn: () => getPricingBootstrapServerFn(),
+  })
+
+  const companyId = bootstrapQuery.data?.companyId ?? ''
+
+  const priceListsQuery = useQuery({
+    queryKey: ['pricing', 'price-lists', companyId],
+    queryFn: () =>
+      listPriceListsServerFn({
+        data: { companyId, pageSize: 100 },
+      }),
+    enabled: Boolean(companyId),
+  })
+
+  const invalidateAll = () => {
+    queryClient.invalidateQueries({ queryKey: ['pricing'] })
+    queryClient.invalidateQueries({ queryKey: ['sales-channels'] })
+  }
+
+  const createMutation = useMutation({
+    mutationFn: (data: {
+      code: string
+      name: string
+      description?: string
+      type: PriceListType
+      currencyId: string
+      allowManualOverride: boolean
+    }) =>
+      createPriceListServerFn({
+        data: {
+          companyId,
+          ...data,
+        },
+      }),
+    onSuccess: (created) => {
+      invalidateAll()
+      toast({
+        title: t('routes.index.createdToastTitle'),
+        description: t('routes.index.createdToastDesc', {
+          name: created.name,
+          code: created.code,
+        }),
       })
-      setPriceLists(res.items)
-    } catch (err) {
-      console.error('Failed to load price lists:', err)
-    } finally {
-      setIsLoading(false)
-    }
-  }
+    },
+  })
 
-  useEffect(() => {
-    loadPriceLists()
-  }, [])
+  const activateMutation = useMutation({
+    mutationFn: (id: string) => activatePriceListServerFn({ data: { id } }),
+    onSuccess: (updated) => {
+      invalidateAll()
+      toast({
+        title: t('routes.index.enabledToastTitle'),
+        description: t('routes.index.enabledToastDesc', {
+          name: updated.name,
+          code: updated.code,
+        }),
+      })
+    },
+    onError: (err) => {
+      toast({
+        title: t('routes.index.enableErrorTitle'),
+        description: err instanceof Error ? err.message : t('routes.index.operationFailed'),
+        variant: 'destructive',
+      })
+    },
+  })
 
-  const handleCreate = async (data: {
-    code: string
-    name: string
-    description?: string
-    type: PriceListType
-    currencyId: string
-    allowManualOverride: boolean
-  }) => {
-    await createPriceListServerFn({
-      data: {
-        companyId,
-        ...data,
-      },
-    })
-    await loadPriceLists()
-  }
+  const deactivateMutation = useMutation({
+    mutationFn: (id: string) => deactivatePriceListServerFn({ data: { id } }),
+    onSuccess: (updated) => {
+      invalidateAll()
+      toast({
+        title: t('routes.index.disabledToastTitle'),
+        description: t('routes.index.disabledToastDesc', {
+          name: updated.name,
+          code: updated.code,
+        }),
+      })
+    },
+    onError: (err) => {
+      toast({
+        title: t('routes.index.disableErrorTitle'),
+        description: err instanceof Error ? err.message : t('routes.index.operationFailed'),
+        variant: 'destructive',
+      })
+    },
+  })
 
-  const handleArchive = async (id: string) => {
-    await archivePriceListServerFn({ data: { id } })
-    await loadPriceLists()
-  }
-
-  const handleActivate = async (id: string) => {
-    await activatePriceListServerFn({ data: { id } })
-    await loadPriceLists()
-  }
+  const archiveMutation = useMutation({
+    mutationFn: (id: string) => archivePriceListServerFn({ data: { id } }),
+    onSuccess: (updated) => {
+      invalidateAll()
+      toast({
+        title: t('routes.index.archivedToastTitle'),
+        description: t('routes.index.archivedToastDesc', {
+          name: updated.name,
+          code: updated.code,
+        }),
+      })
+    },
+    onError: (err) => {
+      toast({
+        title: t('routes.index.archiveErrorTitle'),
+        description: err instanceof Error ? err.message : t('routes.index.operationFailed'),
+        variant: 'destructive',
+      })
+    },
+  })
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-4">
@@ -87,7 +158,7 @@ function PriceListsPageContent() {
           <Link to="/products/price-lists/assignments">
             <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
               <Layers className="h-3.5 w-3.5" />
-              Scope Assignments
+              {t('routes.index.scopeAssignmentsBtn')}
             </Button>
           </Link>
         </PermissionGate>
@@ -95,7 +166,7 @@ function PriceListsPageContent() {
           <Link to="/products/price-lists/preview">
             <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
               <Sliders className="h-3.5 w-3.5" />
-              Pricing Simulator
+              {t('routes.index.pricingSimulatorBtn')}
             </Button>
           </Link>
         </PermissionGate>
@@ -103,19 +174,30 @@ function PriceListsPageContent() {
           <Link to="/products/price-lists/settings">
             <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
               <Settings className="h-3.5 w-3.5" />
-              Pricing Settings
+              {t('routes.index.pricingSettingsBtn')}
             </Button>
           </Link>
         </PermissionGate>
       </div>
 
       <PriceListDashboard
-        priceLists={priceLists}
-        isLoading={isLoading}
+        priceLists={priceListsQuery.data?.items ?? []}
+        currencies={bootstrapQuery.data?.currencies ?? []}
+        baseCurrencyId={bootstrapQuery.data?.baseCurrencyId ?? '1'}
+        isLoading={bootstrapQuery.isLoading || priceListsQuery.isLoading}
         companyId={companyId}
-        onCreatePriceList={handleCreate}
-        onArchivePriceList={handleArchive}
-        onActivatePriceList={handleActivate}
+        onCreatePriceList={async (data) => {
+          await createMutation.mutateAsync(data)
+        }}
+        onArchivePriceList={async (id) => {
+          await archiveMutation.mutateAsync(id)
+        }}
+        onActivatePriceList={async (id) => {
+          await activateMutation.mutateAsync(id)
+        }}
+        onDeactivatePriceList={async (id) => {
+          await deactivateMutation.mutateAsync(id)
+        }}
       />
     </div>
   )

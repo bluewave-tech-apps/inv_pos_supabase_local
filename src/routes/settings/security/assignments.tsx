@@ -92,11 +92,11 @@ function RoleAssignmentsPage() {
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20">
               <Shield className="h-4 w-4" />
             </div>
-            <h1 className="text-xl font-bold text-white tracking-tight">
+            <h1 className="text-xl font-bold text-foreground tracking-tight">
               {t('security.assignments.title')}
             </h1>
           </div>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             {t('security.assignments.subtitle')}
           </p>
         </div>
@@ -104,7 +104,7 @@ function RoleAssignmentsPage() {
         <div className="flex items-center gap-3">
           <Link
             to={'/settings/security' as any}
-            className="inline-flex items-center text-xs text-slate-400 hover:text-white"
+            className="inline-flex items-center text-xs text-muted-foreground hover:text-white"
           >
             <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
             {t('security.title')}

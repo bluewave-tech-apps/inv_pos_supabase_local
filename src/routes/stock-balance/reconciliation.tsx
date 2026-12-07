@@ -65,7 +65,7 @@ function StockReconciliationPage() {
       <Button
         size="sm"
         onClick={() => setIsStartOpen(true)}
-        className="bg-amber-400 text-slate-950 hover:bg-amber-300 font-semibold text-xs"
+        className="bg-primary text-primary-foreground hover:bg-primary-hover font-semibold text-xs"
       >
         <Plus className="w-4 h-4 mr-1.5" />
         {t('stockBalance.startAuditRun', 'Start Audit Run')}

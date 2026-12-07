@@ -132,7 +132,7 @@ function DepartmentsPage() {
       setIsDialogOpen(false);
       loadData(formData.branchId);
     } catch (err: any) {
-      setFormError(err?.message || "Failed to create department");
+      setFormError(err?.message || t("lookups.pages.departments.errCreate"));
     } finally {
       setIsSubmitting(false);
     }
@@ -160,7 +160,7 @@ function DepartmentsPage() {
       accessorKey: "parentDepartmentName",
       cell: (item) =>
         item.parentDepartmentName ? (
-          <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-400">
+          <span className="inline-flex items-center gap-1 text-muted-foreground">
             <GitFork className="h-3 w-3 text-amber-500" />
             {item.parentDepartmentName}
           </span>
@@ -183,7 +183,7 @@ function DepartmentsPage() {
         {nodes.map((node) => (
           <div key={node.id} className="space-y-1">
             <div
-              className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121824] hover:bg-slate-50 dark:hover:bg-[#161d2c] transition-colors"
+              className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-card hover:bg-secondary/70 transition-colors"
               style={{ marginLeft: `${depth * 24}px` }}
             >
               <div className="flex items-center gap-2.5">
@@ -191,11 +191,11 @@ function DepartmentsPage() {
                 <span className="font-mono text-xs font-bold text-amber-600 dark:text-amber-400">
                   {node.code}
                 </span>
-                <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                <span className="text-xs font-semibold text-foreground">
                   {node.name}
                 </span>
               </div>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+              <span className="text-[11px] text-muted-foreground font-mono">
                 ID: {node.id}
               </span>
             </div>
@@ -221,13 +221,13 @@ function DepartmentsPage() {
         actionLabel={t("lookups.pages.departments.actionLabel")}
         onAction={handleOpenCreate}
       >
-        <div className="flex rounded-md border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-100 dark:bg-[#161d2c] text-xs">
+        <div className="flex rounded-md border border-border p-0.5 bg-secondary text-xs">
           <button
             type="button"
             onClick={() => setViewMode("table")}
             className={`flex items-center gap-1 px-2.5 py-1 rounded font-medium transition-colors ${
               viewMode === "table"
-                ? "bg-white dark:bg-[#20293a] text-slate-900 dark:text-slate-100 shadow-xs"
+                ? "bg-white text-foreground shadow-xs"
                 : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
             }`}
           >
@@ -239,7 +239,7 @@ function DepartmentsPage() {
             onClick={() => setViewMode("tree")}
             className={`flex items-center gap-1 px-2.5 py-1 rounded font-medium transition-colors ${
               viewMode === "tree"
-                ? "bg-white dark:bg-[#20293a] text-amber-600 dark:text-amber-400 shadow-xs"
+                ? "bg-white text-amber-600 dark:text-amber-400 shadow-xs"
                 : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
             }`}
           >
@@ -250,14 +250,14 @@ function DepartmentsPage() {
       </LookupPageHeader>
 
       {/* Branch Filter Selector */}
-      <div className="flex items-center gap-3 bg-white dark:bg-[#121824] p-3 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs">
-        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+      <div className="flex items-center gap-3 bg-card p-3 rounded-lg border border-border shadow-xs">
+        <label className="text-xs font-semibold text-muted-foreground">
           {t("lookups.pages.departments.filterBranch")}
         </label>
         <select
           value={selectedBranchId}
           onChange={(e) => handleBranchChange(e.target.value)}
-          className="flex h-8 rounded-md border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs min-w-56"
+          className="flex h-8 rounded-md border border-border bg-surface-subtle px-3 py-1 text-xs text-foreground shadow-xs min-w-56"
         >
           {branches.map((b) => (
             <option key={b.id} value={b.id}>
@@ -278,13 +278,13 @@ function DepartmentsPage() {
           createButtonLabel={t("lookups.pages.departments.createButton")}
         />
       ) : (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0f1420] p-4">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-1.5">
+        <div className="rounded-xl border border-border bg-surface-subtle/50 p-4">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-1.5">
             <ListTree className="h-4 w-4 text-amber-500" />
             {t("lookups.pages.departments.treeTitle")}
           </h3>
           {treeData.length === 0 ? (
-            <p className="text-xs text-slate-400 py-6 text-center">
+            <p className="text-xs text-muted-foreground py-6 text-center">
               {t("lookups.pages.departments.noDepartments")}
             </p>
           ) : (
@@ -310,7 +310,7 @@ function DepartmentsPage() {
 
         <div className="space-y-3.5">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t("lookups.pages.departments.fieldBranch")}{" "}
               <span className="text-rose-500">*</span>
             </label>
@@ -323,7 +323,7 @@ function DepartmentsPage() {
                   parentDepartmentId: "",
                 })
               }
-              className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+              className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
             >
               {branches.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -334,7 +334,7 @@ function DepartmentsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t("lookups.pages.departments.fieldParent")}
             </label>
             <select
@@ -342,7 +342,7 @@ function DepartmentsPage() {
               onChange={(e) =>
                 setFormData({ ...formData, parentDepartmentId: e.target.value })
               }
-              className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+              className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
             >
               <option value="">
                 {t("lookups.pages.departments.fieldParentNone")}
@@ -357,13 +357,13 @@ function DepartmentsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
                 {t("lookups.pages.departments.fieldCode")}{" "}
                 <span className="text-rose-500">*</span>
               </label>
               <Input
                 type="text"
-                placeholder="e.g. DEPT-LOG-01"
+                placeholder={t("lookups.pages.departments.placeholderCode")}
                 value={formData.code}
                 onChange={(e) =>
                   setFormData({
@@ -377,13 +377,13 @@ function DepartmentsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
                 {t("lookups.pages.departments.fieldName")}{" "}
                 <span className="text-rose-500">*</span>
               </label>
               <Input
                 type="text"
-                placeholder="e.g. Inbound Receiving & QA"
+                placeholder={t("lookups.pages.departments.placeholderName")}
                 value={formData.name}
                 onChange={(e) =>
                   setFormData({ ...formData, name: e.target.value })
@@ -402,11 +402,11 @@ function DepartmentsPage() {
               onChange={(e) =>
                 setFormData({ ...formData, isActive: e.target.checked })
               }
-              className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
+              className="rounded border-slate-300 text-amber-500 focus:ring-ring"
             />
             <label
               htmlFor="dept-active"
-              className="text-xs text-slate-700 dark:text-slate-300"
+              className="text-xs text-muted-foreground"
             >
               {t("lookups.pages.departments.fieldActive")}
             </label>

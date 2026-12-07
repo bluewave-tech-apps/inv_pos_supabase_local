@@ -4,9 +4,10 @@
  * @module routes/purchasing/orders/create
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { createFileRoute, useNavigate, Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
   ShoppingBag,
@@ -40,6 +41,7 @@ export const Route = createFileRoute('/purchasing/orders/create')({
 });
 
 function CreatePurchaseOrderPage() {
+  const { t } = useTranslation('purchasing');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -64,6 +66,14 @@ function CreatePurchaseOrderPage() {
     clearStore,
   } = usePurchaseOrderStore();
 
+  // Clear leftover edit-draft state if user navigates here without unmount cleanup
+  useEffect(() => {
+    const state = usePurchaseOrderStore.getState();
+    if (state.hydratedOrderId !== null || state.hydratedVersion !== null) {
+      clearStore();
+    }
+  }, [clearStore]);
+
   // Queries for lookups
   const { data: branches = [], isLoading: isLoadingBranches } = useQuery({
     queryKey: ['purchasing-branches'],
@@ -87,11 +97,11 @@ function CreatePurchaseOrderPage() {
       value: b.id,
       label: `[${b.branchCode}] ${b.name}`,
       code: b.branchCode,
-      subLabel: b.branchTypeName ? `Type: ${b.branchTypeName}` : (b.email ?? undefined),
-      badge: 'Active',
+      subLabel: b.branchTypeName ? t('orders.typePrefix', { type: b.branchTypeName }) : (b.email ?? undefined),
+      badge: t('common.active'),
       keywords: [b.branchCode, b.name, b.branchTypeName],
     }));
-  }, [branches]);
+  }, [branches, t]);
 
   // Transform warehouses to options
   const warehouseOptions: VirtualComboboxOption[] = useMemo(() => {
@@ -99,11 +109,11 @@ function CreatePurchaseOrderPage() {
       value: w.id,
       label: `[${w.warehouseCode}] ${w.name}`,
       code: w.warehouseCode,
-      subLabel: `${w.warehouseTypeName}${w.isCentral ? ' • Central' : ''}`,
-      badge: w.isCentral ? 'Central' : w.warehouseStatusName,
+      subLabel: `${w.warehouseTypeName}${w.isCentral ? ` • ${t('common.central')}` : ''}`,
+      badge: w.isCentral ? t('common.central') : w.warehouseStatusName,
       keywords: [w.warehouseCode, w.name, w.warehouseTypeName],
     }));
-  }, [warehouses]);
+  }, [warehouses, t]);
 
   // Transform suppliers to options
   const supplierOptions: VirtualComboboxOption[] = useMemo(() => {
@@ -112,15 +122,15 @@ function CreatePurchaseOrderPage() {
       label: `[${s.code}] ${s.name}`,
       code: s.code,
       subLabel: [
-        s.taxNumber ? `Tax: ${s.taxNumber}` : null,
-        s.paymentTerms ? `Terms: ${s.paymentTerms}` : null,
+        s.taxNumber ? t('orders.taxPrefix', { tax: s.taxNumber }) : null,
+        s.paymentTerms ? t('orders.termsPrefix', { terms: s.paymentTerms }) : null,
       ]
         .filter(Boolean)
         .join(' • '),
-      badge: s.complianceStatus || 'Active',
+      badge: s.complianceStatus || t('common.active'),
       keywords: [s.code, s.name, s.taxNumber || ''],
     }));
-  }, [suppliers]);
+  }, [suppliers, t]);
 
   // Handle branch change with single-warehouse integrity cascading
   const handleBranchChange = (newBranchId: string) => {
@@ -143,10 +153,10 @@ function CreatePurchaseOrderPage() {
     mutationFn: async () => {
       setErrorMessage(null);
       if (!branchId || !warehouseId || !supplierId) {
-        throw new Error('Branch, Warehouse, and Supplier are required.');
+        throw new Error(t('orders.errMissingScoping'));
       }
       if (lines.length === 0) {
-        throw new Error('At least one order line item is required.');
+        throw new Error(t('orders.errMissingLines'));
       }
 
       return await createPurchaseOrderServerFn({
@@ -183,7 +193,7 @@ function CreatePurchaseOrderPage() {
       navigate({ to: '/purchasing/orders/$orderId', params: { orderId: newPO.id } });
     },
     onError: (err: unknown) => {
-      setErrorMessage(formatPurchasingError(err, 'Failed to create Purchase Order.'));
+      setErrorMessage(formatPurchasingError(err, t('orders.errCreateFailed')));
     },
   });
 
@@ -194,16 +204,16 @@ function CreatePurchaseOrderPage() {
         <div className="flex items-center gap-3">
           <Link to="/purchasing/orders">
             <Button variant="ghost" size="icon" className="h-8 w-8">
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
             </Button>
           </Link>
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
               <ShoppingBag className="w-6 h-6 text-primary" />
-              Create Purchase Order
+              {t('orders.createPageTitle')}
             </h1>
             <p className="text-sm text-muted-foreground">
-              Draft commercial procurement commitment with single-warehouse scoping.
+              {t('orders.createPageSubtitle')}
             </p>
           </div>
         </div>
@@ -218,7 +228,7 @@ function CreatePurchaseOrderPage() {
               navigate({ to: '/purchasing/orders' });
             }}
           >
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button
             type="button"
@@ -228,7 +238,7 @@ function CreatePurchaseOrderPage() {
             className="flex items-center gap-1.5"
           >
             <Save className="w-4 h-4" />
-            {createMutation.isPending ? 'Saving...' : 'Save Draft PO'}
+            {createMutation.isPending ? t('orders.saving') : t('orders.saveDraftPo')}
           </Button>
         </div>
       </div>
@@ -243,29 +253,29 @@ function CreatePurchaseOrderPage() {
       {/* Header Fields Form */}
       <Card>
         <CardHeader className="pb-3 border-b border-border/50">
-          <CardTitle className="text-base font-semibold">Commercial & Scoping Details</CardTitle>
+          <CardTitle className="text-base font-semibold">{t('orders.scopingCardTitle')}</CardTitle>
         </CardHeader>
         <CardContent className="pt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
               <Building className="w-3.5 h-3.5" />
-              Branch *
+              {t('orders.branchRequired')}
             </label>
             <VirtualCombobox
               options={branchOptions}
               value={branchId}
               onChange={handleBranchChange}
               isLoading={isLoadingBranches}
-              placeholder="Select Branch..."
-              searchPlaceholder="Search by branch code or name..."
-              emptyText="No matching branches found."
+              placeholder={t('orders.selectBranchPlaceholder')}
+              searchPlaceholder={t('orders.searchBranchPlaceholder')}
+              emptyText={t('orders.emptyBranchText')}
             />
           </div>
 
           <div>
             <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
               <WarehouseIcon className="w-3.5 h-3.5" />
-              Receiving Warehouse *
+              {t('orders.receivingWarehouseRequired')}
             </label>
             <VirtualCombobox
               options={warehouseOptions}
@@ -273,50 +283,50 @@ function CreatePurchaseOrderPage() {
               onChange={(val) => setHeader({ warehouseId: val })}
               isLoading={isLoadingWarehouses}
               disabled={!branchId}
-              placeholder={branchId ? 'Select Receiving Warehouse...' : 'Select a Branch first'}
-              searchPlaceholder="Search warehouse code or name..."
-              emptyText={branchId ? 'No warehouses in this branch.' : 'Please select a branch first.'}
+              placeholder={branchId ? t('orders.selectWarehousePlaceholder') : t('orders.selectBranchFirst')}
+              searchPlaceholder={t('orders.searchWarehousePlaceholder')}
+              emptyText={branchId ? t('orders.emptyWarehouseBranch') : t('orders.emptyWarehouseNoBranch')}
             />
           </div>
 
           <div>
             <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
               <Users className="w-3.5 h-3.5" />
-              Supplier *
+              {t('orders.supplierRequired')}
             </label>
             <VirtualCombobox
               options={supplierOptions}
               value={supplierId}
               onChange={handleSupplierChange}
               isLoading={isLoadingSuppliers}
-              placeholder="Select Supplier..."
-              searchPlaceholder="Search by supplier code, name, tax #..."
-              emptyText="No active suppliers found."
+              placeholder={t('orders.selectSupplierPlaceholder')}
+              searchPlaceholder={t('orders.searchSupplierPlaceholder')}
+              emptyText={t('orders.emptySupplierText')}
             />
           </div>
 
           <div>
             <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
               <Calendar className="w-3.5 h-3.5" />
-              Order Date *
+              {t('orders.orderDateRequired')}
             </label>
             <DatePicker
               value={orderDate}
               onChange={(val) => setHeader({ orderDate: val })}
-              placeholder="Pick Order Date"
+              placeholder={t('orders.pickOrderDate')}
             />
           </div>
 
           <div>
             <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
               <Calendar className="w-3.5 h-3.5" />
-              Expected Delivery Date
+              {t('orders.expectedDeliveryDate')}
             </label>
             <DatePicker
               value={expectedDeliveryDate}
               minDate={orderDate}
               onChange={(val) => setHeader({ expectedDeliveryDate: val })}
-              placeholder="Pick Delivery Date"
+              placeholder={t('orders.pickDeliveryDate')}
               allowClear
             />
           </div>
@@ -324,10 +334,10 @@ function CreatePurchaseOrderPage() {
           <div>
             <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
               <CreditCard className="w-3.5 h-3.5" />
-              Payment Terms
+              {t('orders.paymentTerms')}
             </label>
             <Input
-              placeholder="e.g. NET 30, Cash on Delivery"
+              placeholder={t('orders.paymentTermsPlaceholder')}
               value={paymentTerms}
               onChange={(e) => setHeader({ paymentTerms: e.target.value })}
             />
@@ -336,10 +346,10 @@ function CreatePurchaseOrderPage() {
           <div className="md:col-span-2">
             <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
               <FileText className="w-3.5 h-3.5" />
-              Supplier Quotation / Reference #
+              {t('orders.referenceNumber')}
             </label>
             <Input
-              placeholder="External quote / quotation reference"
+              placeholder={t('orders.referencePlaceholder')}
               value={referenceNumber}
               onChange={(e) => setHeader({ referenceNumber: e.target.value })}
             />
@@ -347,10 +357,10 @@ function CreatePurchaseOrderPage() {
 
           <div>
             <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-              Notes / Instructions
+              {t('orders.notesLabel')}
             </label>
             <Input
-              placeholder="Delivery instructions..."
+              placeholder={t('orders.notesPlaceholder')}
               value={notes}
               onChange={(e) => setHeader({ notes: e.target.value })}
             />

@@ -191,7 +191,7 @@ export function DashboardExportDialog({
             size="sm"
             disabled={!dataset || exportMutation.isPending}
             onClick={handleDownload}
-            className="gap-1.5 bg-amber-500 text-slate-950 hover:bg-amber-400"
+            className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary-hover"
           >
             {exportMutation.isPending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

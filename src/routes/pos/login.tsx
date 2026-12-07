@@ -1,11 +1,13 @@
 import React, { useState } from 'react'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { motion } from 'framer-motion'
 import { ArrowRight, KeyRound, Monitor, ShieldCheck, Store } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import i18nInstance from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { listMyAssignedTerminalsServerFn } from '@/modules/pos/api/pos-employees.api'
@@ -17,8 +19,8 @@ import type { PosAssignedTerminalOptionDto } from '@/modules/pos/services/pos-em
 export const Route = createFileRoute('/pos/login')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'POS Terminal Selection & Operator Login',
-      description: 'Select an assigned active POS terminal and authenticate with your operator PIN.',
+      title: i18nInstance.t('pos:opsSeo.loginTitle'),
+      description: i18nInstance.t('pos:opsSeo.loginDesc'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -28,6 +30,8 @@ export const Route = createFileRoute('/pos/login')({
 })
 
 function PosTerminalLoginPage() {
+  const { t, i18n } = useTranslation('pos')
+  const locale = i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US'
   const navigate = useNavigate()
   const { activeTerminal, operatorName, setActiveTerminal, setOperatorVerified } =
     usePosOperatorStore()
@@ -55,23 +59,25 @@ function PosTerminalLoginPage() {
           <div>
             <h1 className="flex items-center gap-2 text-2xl font-bold">
               <Monitor className="h-6 w-6 text-amber-400" />
-              POS Terminal Login
+              {t('opsRoutes.login.title')}
             </h1>
             <p className="text-sm text-muted-foreground">
-              Choose one of your actively assigned terminals to launch cashier operations.
+              {t('opsRoutes.login.subtitle')}
             </p>
           </div>
           <div className="flex items-center gap-2">
             {activeTerminal && (
               <Badge variant="outline" className="border-emerald-500/40 text-emerald-300">
-                Active: {activeTerminal.terminalCode}
-                {operatorName ? ` · ${operatorName}` : ''}
+                {t('opsRoutes.login.activeBadge', {
+                  code: activeTerminal.terminalCode,
+                  operator: operatorName ? ` · ${operatorName}` : '',
+                })}
               </Badge>
             )}
             <Button variant="outline" size="sm" asChild>
               <Link to="/pos/pin">
-                <KeyRound className="mr-1.5 h-3.5 w-3.5" />
-                PIN Settings / Switch
+                <KeyRound className="me-1.5 h-3.5 w-3.5" />
+                {t('opsRoutes.login.pinSettings')}
               </Link>
             </Button>
           </div>
@@ -79,25 +85,25 @@ function PosTerminalLoginPage() {
 
         {error && (
           <div className="rounded-md border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-300">
-            {error instanceof Error ? error.message : 'Unable to load assigned terminals.'}
+            {error instanceof Error ? error.message : t('opsRoutes.login.loadError')}
           </div>
         )}
 
         {isLoading ? (
           <div className="rounded-lg border border-border p-12 text-center text-sm text-muted-foreground">
-            Loading your assigned POS terminals...
+            {t('opsRoutes.login.loading')}
           </div>
         ) : !data || data.terminals.length === 0 ? (
           <Card>
             <CardContent className="space-y-3 py-12 text-center">
               <p className="text-sm font-medium text-foreground">
-                No active POS terminal assignments found for your employee profile.
+                {t('opsRoutes.login.emptyTitle')}
               </p>
               <p className="text-xs text-muted-foreground">
-                Ask a POS Administrator or Manager to assign you to an active terminal first.
+                {t('opsRoutes.login.emptySubtitle')}
               </p>
               <Button variant="outline" size="sm" asChild>
-                <Link to="/pos/admin/terminals">Open Terminal Administration</Link>
+                <Link to="/pos/admin/terminals">{t('opsRoutes.login.openAdmin')}</Link>
               </Button>
             </CardContent>
           </Card>
@@ -114,7 +120,7 @@ function PosTerminalLoginPage() {
                 >
                   <Card
                     className={`h-full transition-colors ${
-                      isCurrent ? 'border-amber-500 bg-amber-500/5' : 'hover:border-amber-500/50'
+                      isCurrent ? 'border-amber-500 bg-amber-500/5' : 'hover:border-primary/50'
                     }`}
                   >
                     <CardHeader className="pb-3">
@@ -126,9 +132,15 @@ function PosTerminalLoginPage() {
                           </div>
                         </div>
                         <div className="flex flex-col items-end gap-1">
-                          <Badge variant="outline">{term.terminalType}</Badge>
+                          <Badge variant="outline">
+                            {t(`opsRoutes.login.terminalTypes.${term.terminalType}`, {
+                              defaultValue: term.terminalType,
+                            })}
+                          </Badge>
                           {term.isPrimary && (
-                            <Badge className="bg-amber-500/20 text-amber-300">PRIMARY</Badge>
+                            <Badge className="bg-amber-500/20 text-amber-300">
+                              {t('opsRoutes.login.primaryBadge')}
+                            </Badge>
                           )}
                         </div>
                       </div>
@@ -142,7 +154,11 @@ function PosTerminalLoginPage() {
                           </span>
                         </div>
                         {term.validUntil && (
-                          <div>Expires: {new Date(term.validUntil).toLocaleString()}</div>
+                          <div>
+                            {t('opsRoutes.login.expiresAt', {
+                              date: new Date(term.validUntil).toLocaleString(locale),
+                            })}
+                          </div>
                         )}
                       </div>
 
@@ -152,13 +168,13 @@ function PosTerminalLoginPage() {
                       >
                         {data.pinConfigured ? (
                           <>
-                            <ShieldCheck className="mr-1.5 h-4 w-4" />
-                            Unlock with PIN
+                            <ShieldCheck className="me-1.5 h-4 w-4" />
+                            {t('opsRoutes.login.unlockWithPin')}
                           </>
                         ) : (
                           <>
-                            Enter Terminal
-                            <ArrowRight className="ml-1.5 h-4 w-4" />
+                            {t('opsRoutes.login.enterTerminal')}
+                            <ArrowRight className="ms-1.5 h-4 w-4 rtl:rotate-180" />
                           </>
                         )}
                       </Button>

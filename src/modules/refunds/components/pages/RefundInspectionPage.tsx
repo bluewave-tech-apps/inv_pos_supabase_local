@@ -62,7 +62,7 @@ interface SplitDispositionDraft {
 }
 
 export function RefundInspectionPage({ refundId }: { refundId: string }) {
-  const { i18n } = useTranslation('refunds')
+  const { t, i18n } = useTranslation('refunds')
   const isAr = i18n.language === 'ar'
   const { data: refund, isLoading } = useRefundDetail(refundId)
   const receiveMut = useReceiveRefundItems(refundId)
@@ -79,16 +79,20 @@ export function RefundInspectionPage({ refundId }: { refundId: string }) {
   const [successMsg, setSuccessMsg] = useState<string | null>(null)
 
   if (isLoading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading refund details...</div>
+    return (
+      <div className="p-6 text-sm text-muted-foreground">
+        {t('loading.details', 'Loading refund details...')}
+      </div>
+    )
   }
 
   if (!refund) {
     return (
       <div className="p-6 space-y-3">
-        <p className="text-sm text-destructive">Refund not found.</p>
+        <p className="text-sm text-destructive">{t('errors.notFound', 'Refund request not found.')}</p>
         <Link to="/refunds/list">
           <Button variant="outline" size="sm">
-            Back to Refunds
+            {t('actions.backToList', 'Back to Refunds')}
           </Button>
         </Link>
       </div>
@@ -117,14 +121,14 @@ export function RefundInspectionPage({ refundId }: { refundId: string }) {
         .filter((x): x is NonNullable<typeof x> => Boolean(x))
 
       if (items.length === 0) {
-        setErrorMsg('Enter at least one positive quantity to receive.')
+        setErrorMsg(t('inspection.errPositiveReceiveQty', 'Enter at least one positive quantity to receive.'))
         return
       }
 
       await receiveMut.mutateAsync({ warehouseId, items })
-      setSuccessMsg('Returned items received successfully.')
+      setSuccessMsg(t('inspection.msgItemsReceived', 'Returned items received successfully.'))
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to receive items.')
+      setErrorMsg(err instanceof Error ? err.message : t('inspection.errReceiveFailed', 'Failed to receive items.'))
     }
   }
 
@@ -143,14 +147,14 @@ export function RefundInspectionPage({ refundId }: { refundId: string }) {
         }))
 
       if (inspections.length === 0) {
-        setErrorMsg('Receive items before running quality inspection.')
+        setErrorMsg(t('inspection.errReceiveBeforeInspect', 'Receive items before running quality inspection.'))
         return
       }
 
       await inspectMut.mutateAsync({ warehouseId, inspections })
-      setSuccessMsg('Inspection completed and logged.')
+      setSuccessMsg(t('inspection.msgInspectionCompleted', 'Inspection completed and logged.'))
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Inspection failed.')
+      setErrorMsg(err instanceof Error ? err.message : t('inspection.errInspectionFailed', 'Inspection failed.'))
     }
   }
 
@@ -193,15 +197,15 @@ export function RefundInspectionPage({ refundId }: { refundId: string }) {
               }))
 
       if (payloadRows.length === 0) {
-        setErrorMsg('No remaining received quantities to dispose.')
+        setErrorMsg(t('inspection.errNoRemainingToDispose', 'No remaining received quantities to dispose.'))
         return
       }
 
       await disposeMut.mutateAsync({ dispositions: payloadRows })
       setSplitRows([])
-      setSuccessMsg('Inventory dispositions posted to ledger.')
+      setSuccessMsg(t('inspection.msgDispositionsPosted', 'Inventory dispositions posted to ledger.'))
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to post dispositions.')
+      setErrorMsg(err instanceof Error ? err.message : t('inspection.errDispositionsFailed', 'Failed to post dispositions.'))
     }
   }
 
@@ -211,13 +215,13 @@ export function RefundInspectionPage({ refundId }: { refundId: string }) {
         <div className="flex items-center gap-3">
           <Link to="/refunds/$refundId" params={{ refundId }}>
             <Button variant="ghost" size="sm">
-              <ArrowLeft className="me-1 h-4 w-4" />
-              {isAr ? 'تفاصيل الاسترداد' : 'Refund Details'}
+              <ArrowLeft className="me-1 h-4 w-4 rtl:rotate-180" />
+              {t('inspection.backToDetails', 'Refund Details')}
             </Button>
           </Link>
           <div>
             <h1 className="text-2xl font-bold tracking-tight">
-              {isAr ? 'استلام وفحص وتوجيه المرتجع' : 'Return Receiving, Inspection & Dispositions'}
+              {t('inspection.title', 'Return Receiving, Inspection & Dispositions')}
             </h1>
             <p className="text-xs text-muted-foreground font-mono">{refund.refundNumber}</p>
           </div>
@@ -244,12 +248,12 @@ export function RefundInspectionPage({ refundId }: { refundId: string }) {
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base">
-            {isAr ? '1. استلام الأصناف وفحص الجودة' : '1. Receiving & Inspection Warehouse'}
+            {t('inspection.step1Title', '1. Receiving & Inspection Warehouse')}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="max-w-xs space-y-1.5">
-            <Label htmlFor="wh-id">{isAr ? 'رقم المستودع' : 'Target Warehouse ID'}</Label>
+            <Label htmlFor="wh-id">{t('inspection.targetWarehouseId', 'Target Warehouse ID')}</Label>
             <Input
               id="wh-id"
               value={warehouseId}
@@ -260,13 +264,13 @@ export function RefundInspectionPage({ refundId }: { refundId: string }) {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Item</TableHead>
-                <TableHead>Requested / Received / Disposed</TableHead>
-                <TableHead>Receive Qty</TableHead>
-                <TableHead>Serial Numbers (comma separated)</TableHead>
-                <TableHead>Condition</TableHead>
-                <TableHead>Notes</TableHead>
-                <TableHead>Split</TableHead>
+                <TableHead>{t('inspection.colItem', 'Item')}</TableHead>
+                <TableHead>{t('inspection.colReqRecDisp', 'Requested / Received / Disposed')}</TableHead>
+                <TableHead>{t('inspection.colReceiveQty', 'Receive Qty')}</TableHead>
+                <TableHead>{t('inspection.colSerialNumbers', 'Serial Numbers (comma separated)')}</TableHead>
+                <TableHead>{t('inspection.colCondition', 'Condition')}</TableHead>
+                <TableHead>{t('inspection.colNotes', 'Notes')}</TableHead>
+                <TableHead>{t('inspection.colSplit', 'Split')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -286,7 +290,7 @@ export function RefundInspectionPage({ refundId }: { refundId: string }) {
                         {item.productName ?? item.sku ?? item.productId}
                       </div>
                       <Badge variant="outline" className="text-[10px]">
-                        {item.condition}
+                        {t(`conditions.${item.condition}`, item.condition)}
                       </Badge>
                     </TableCell>
                     <TableCell className="font-mono text-xs">
@@ -306,7 +310,7 @@ export function RefundInspectionPage({ refundId }: { refundId: string }) {
                     </TableCell>
                     <TableCell>
                       <Input
-                        placeholder="SN-01, SN-02"
+                        placeholder={t('inspection.serialPlaceholder', 'SN-01, SN-02')}
                         className="h-8 w-36 text-xs"
                         value={serialInputs[item.id] ?? ''}
                         onChange={(e) =>
@@ -326,22 +330,22 @@ export function RefundInspectionPage({ refundId }: { refundId: string }) {
                           }))
                         }
                       >
-                        <SelectTrigger className="h-8 w-32 text-xs">
+                        <SelectTrigger className="h-8 w-36 text-xs">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="GOOD">GOOD</SelectItem>
-                          <SelectItem value="DAMAGED">DAMAGED</SelectItem>
-                          <SelectItem value="DEFECTIVE">DEFECTIVE</SelectItem>
-                          <SelectItem value="QUARANTINE">QUARANTINE</SelectItem>
-                          <SelectItem value="EXPIRED">EXPIRED</SelectItem>
-                          <SelectItem value="MISSING_PARTS">MISSING_PARTS</SelectItem>
+                          <SelectItem value="GOOD">{t('conditions.GOOD', 'Good / Sellable')}</SelectItem>
+                          <SelectItem value="DAMAGED">{t('conditions.DAMAGED', 'Damaged')}</SelectItem>
+                          <SelectItem value="DEFECTIVE">{t('conditions.DEFECTIVE', 'Defective')}</SelectItem>
+                          <SelectItem value="QUARANTINE">{t('conditions.QUARANTINE', 'Quarantine')}</SelectItem>
+                          <SelectItem value="EXPIRED">{t('conditions.EXPIRED', 'Expired')}</SelectItem>
+                          <SelectItem value="MISSING_PARTS">{t('conditions.MISSING_PARTS', 'Missing Parts')}</SelectItem>
                         </SelectContent>
                       </Select>
                     </TableCell>
                     <TableCell>
                       <Input
-                        placeholder="Inspection note"
+                        placeholder={t('inspection.notePlaceholder', 'Inspection note')}
                         className="h-8 w-36 text-xs"
                         value={inspectNotes[item.id] ?? ''}
                         onChange={(e) =>
@@ -360,7 +364,7 @@ export function RefundInspectionPage({ refundId }: { refundId: string }) {
                         }
                       >
                         <Plus className="me-1 h-3 w-3" />
-                        Split
+                        {t('inspection.splitButton', 'Split')}
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -377,7 +381,7 @@ export function RefundInspectionPage({ refundId }: { refundId: string }) {
               onClick={handleReceive}
             >
               <PackageCheck className="me-1.5 h-4 w-4" />
-              Record Receipt
+              {t('inspection.recordReceipt', 'Record Receipt')}
             </Button>
             <Button
               type="button"
@@ -386,7 +390,7 @@ export function RefundInspectionPage({ refundId }: { refundId: string }) {
               onClick={handleInspect}
             >
               <ClipboardCheck className="me-1.5 h-4 w-4" />
-              Complete Inspection
+              {t('inspection.completeInspection', 'Complete Inspection')}
             </Button>
           </div>
         </CardContent>
@@ -395,14 +399,16 @@ export function RefundInspectionPage({ refundId }: { refundId: string }) {
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base">
-            2. Split Inventory Dispositions (Stock Ledger Posting)
+            {t('inspection.step2Title', '2. Split Inventory Dispositions (Stock Ledger Posting)')}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {splitRows.length === 0 ? (
             <p className="text-xs text-muted-foreground">
-              Click Split on any received item row to allocate quantities across RESTOCK, QUARANTINE,
-              DAMAGED, SCRAP, RETURN_TO_SUPPLIER, or HOLD, or post all remaining received quantities directly as RESTOCK.
+              {t(
+                'inspection.emptySplitHint',
+                'Click Split on any received item row to allocate quantities across RESTOCK, QUARANTINE, DAMAGED, SCRAP, RETURN_TO_SUPPLIER, or HOLD, or post all remaining received quantities directly as RESTOCK.',
+              )}
             </p>
           ) : (
             <div className="space-y-2">
@@ -418,7 +424,7 @@ export function RefundInspectionPage({ refundId }: { refundId: string }) {
                         prev.map((x) => (x.id === row.id ? { ...x, warehouseId: e.target.value } : x)),
                       )
                     }
-                    placeholder="Warehouse ID"
+                    placeholder={t('inspection.warehouseIdPlaceholder', 'Warehouse ID')}
                     className="h-8 text-xs"
                   />
                   <Select
@@ -437,12 +443,12 @@ export function RefundInspectionPage({ refundId }: { refundId: string }) {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="RESTOCK">RESTOCK (Available)</SelectItem>
-                      <SelectItem value="QUARANTINE">QUARANTINE</SelectItem>
-                      <SelectItem value="DAMAGED">DAMAGED</SelectItem>
-                      <SelectItem value="SCRAP">SCRAP</SelectItem>
-                      <SelectItem value="RETURN_TO_SUPPLIER">RETURN_TO_SUPPLIER</SelectItem>
-                      <SelectItem value="HOLD">HOLD</SelectItem>
+                      <SelectItem value="RESTOCK">{t('dispositions.RESTOCK', 'Restock to Available')}</SelectItem>
+                      <SelectItem value="QUARANTINE">{t('dispositions.QUARANTINE', 'Move to Quarantine')}</SelectItem>
+                      <SelectItem value="DAMAGED">{t('dispositions.DAMAGED', 'Record as Damaged')}</SelectItem>
+                      <SelectItem value="SCRAP">{t('dispositions.SCRAP', 'Scrap / Write Off')}</SelectItem>
+                      <SelectItem value="RETURN_TO_SUPPLIER">{t('dispositions.RETURN_TO_SUPPLIER', 'Return to Supplier')}</SelectItem>
+                      <SelectItem value="HOLD">{t('dispositions.HOLD', 'Hold Pending Review')}</SelectItem>
                     </SelectContent>
                   </Select>
                   <Input
@@ -454,7 +460,7 @@ export function RefundInspectionPage({ refundId }: { refundId: string }) {
                         prev.map((x) => (x.id === row.id ? { ...x, quantity: e.target.value } : x)),
                       )
                     }
-                    placeholder="Qty"
+                    placeholder={t('inspection.qtyPlaceholder', 'Qty')}
                     className="h-8 text-xs"
                   />
                   <Input
@@ -466,7 +472,7 @@ export function RefundInspectionPage({ refundId }: { refundId: string }) {
                         ),
                       )
                     }
-                    placeholder="Bin/Location ID (opt)"
+                    placeholder={t('inspection.binLocationPlaceholder', 'Bin/Location ID (opt)')}
                     className="h-8 text-xs"
                   />
                   <Input
@@ -476,7 +482,7 @@ export function RefundInspectionPage({ refundId }: { refundId: string }) {
                         prev.map((x) => (x.id === row.id ? { ...x, notes: e.target.value } : x)),
                       )
                     }
-                    placeholder="Notes"
+                    placeholder={t('inspection.notesPlaceholder', 'Notes')}
                     className="h-8 text-xs"
                   />
                   <Button
@@ -497,7 +503,7 @@ export function RefundInspectionPage({ refundId }: { refundId: string }) {
             disabled={disposeMut.isPending}
             onClick={handlePostDispositions}
           >
-            Post Inventory Dispositions to Ledger
+            {t('inspection.postDispositions', 'Post Inventory Dispositions to Ledger')}
           </Button>
         </CardContent>
       </Card>

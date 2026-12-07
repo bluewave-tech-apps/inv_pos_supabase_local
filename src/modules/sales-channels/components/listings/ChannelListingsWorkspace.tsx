@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { PackagePlus } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { PermissionGate } from '@/modules/rbac/components/PermissionGate'
@@ -29,6 +30,7 @@ interface ChannelListingsWorkspaceProps {
 }
 
 export function ChannelListingsWorkspace({ channelId }: ChannelListingsWorkspaceProps) {
+  const { t } = useTranslation('sales-channels')
   const queryClient = useQueryClient()
   const { hasPermission } = useAuthorization()
   const canManage = hasPermission('sales_channels.listings.update')
@@ -84,7 +86,9 @@ export function ChannelListingsWorkspace({ channelId }: ChannelListingsWorkspace
       invalidateListings()
     },
     onError: (err) =>
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to update overrides'),
+      setErrorMessage(
+        err instanceof Error ? err.message : t('listings.workspace.errors.updateOverridesFailed')
+      ),
   })
 
   const transitionMutation = useMutation({
@@ -114,7 +118,9 @@ export function ChannelListingsWorkspace({ channelId }: ChannelListingsWorkspace
       invalidateListings()
     },
     onError: (err) =>
-      setErrorMessage(err instanceof Error ? err.message : 'Status transition failed'),
+      setErrorMessage(
+        err instanceof Error ? err.message : t('listings.workspace.errors.transitionFailed')
+      ),
   })
 
   const bulkMutation = useMutation({
@@ -130,11 +136,16 @@ export function ChannelListingsWorkspace({ channelId }: ChannelListingsWorkspace
       setErrorMessage(null)
       if (res.pendingApprovalRequestId) {
         setBannerMessage(
-          `Bulk action queued under ApprovalPolicy (Request ID: ${res.pendingApprovalRequestId}).`
+          t('listings.workspace.messages.bulkPendingApproval', {
+            requestId: res.pendingApprovalRequestId,
+          })
         )
       } else {
         setBannerMessage(
-          `Batch processed: ${res.succeededCount} succeeded, ${res.failedCount} failed.`
+          t('listings.workspace.messages.bulkProcessed', {
+            succeeded: res.succeededCount,
+            failed: res.failedCount,
+          })
         )
       }
       clearListingSelection()
@@ -142,7 +153,9 @@ export function ChannelListingsWorkspace({ channelId }: ChannelListingsWorkspace
       invalidateListings()
     },
     onError: (err) =>
-      setErrorMessage(err instanceof Error ? err.message : 'Bulk action failed'),
+      setErrorMessage(
+        err instanceof Error ? err.message : t('listings.workspace.errors.bulkFailed')
+      ),
   })
 
   const items = listingsQuery.data?.items ?? []
@@ -170,10 +183,9 @@ export function ChannelListingsWorkspace({ channelId }: ChannelListingsWorkspace
       <Card>
         <CardHeader className="flex flex-row items-center justify-between pb-3">
           <div>
-            <CardTitle className="text-base">Channel Catalog Listings</CardTitle>
+            <CardTitle className="text-base">{t('listings.workspace.title')}</CardTitle>
             <p className="text-xs text-muted-foreground">
-              Manage channel-specific display overrides, external SKUs, and publish states
-              for centralized ACTIVE products and variants.
+              {t('listings.workspace.subtitle')}
             </p>
           </div>
           <PermissionGate permission="sales_channels.listings.create">
@@ -186,7 +198,7 @@ export function ChannelListingsWorkspace({ channelId }: ChannelListingsWorkspace
               }}
             >
               <PackagePlus className="h-4 w-4" />
-              Publish Products
+              {t('actions.publishProduct')}
             </Button>
           </PermissionGate>
         </CardHeader>
@@ -200,7 +212,7 @@ export function ChannelListingsWorkspace({ channelId }: ChannelListingsWorkspace
                 className="underline text-[11px]"
                 onClick={() => setBannerMessage(null)}
               >
-                Dismiss
+                {t('listings.workspace.dismiss')}
               </button>
             </div>
           )}

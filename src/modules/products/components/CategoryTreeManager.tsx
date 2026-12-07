@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Folder,
   FolderOpen,
@@ -55,6 +56,7 @@ const initialForm: CategoryFormData = {
 }
 
 export function CategoryTreeManager() {
+  const { t } = useTranslation()
   const [companies, setCompanies] = useState<Array<{ id: string | number; legalName: string; code: string }>>([])
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>('')
 
@@ -133,11 +135,11 @@ export function CategoryTreeManager() {
   }
 
   const handleDelete = async (node: ProductCategoryDto) => {
-    if (confirm(`Are you sure you want to delete category "${node.name}"?`)) {
+    if (confirm(t('products.categoryTree.confirmDelete', { name: node.name }))) {
       try {
         await deleteMutation.mutateAsync(node.id)
       } catch (err: any) {
-        alert(err.message || 'Failed to delete category')
+        alert(err.message || t('products.categoryTree.errDelete'))
       }
     }
   }
@@ -170,7 +172,7 @@ export function CategoryTreeManager() {
       }
       setIsDialogOpen(false)
     } catch (err: any) {
-      setErrorMessage(err.message || 'An error occurred while saving category')
+      setErrorMessage(err.message || t('products.categoryTree.errSave'))
     }
   }
 
@@ -231,7 +233,7 @@ export function CategoryTreeManager() {
               ? 'border-border/60 hover:border-primary/40 bg-card hover:bg-accent/40'
               : 'border-border/30 bg-muted/20 opacity-70'
           }`}
-          style={{ marginLeft: `${depth * 20}px` }}
+          style={{ marginInlineStart: `${depth * 20}px` }}
         >
           <div className="flex items-center gap-2 flex-1 min-w-0">
             {hasChildren ? (
@@ -239,12 +241,16 @@ export function CategoryTreeManager() {
                 type="button"
                 onClick={() => toggleExpand(node.id)}
                 className="p-1 rounded hover:bg-accent text-muted-foreground cursor-pointer"
-                title={isExpanded ? 'Collapse' : 'Expand'}
+                title={
+                  isExpanded
+                    ? t('products.categoryTree.collapseTooltip')
+                    : t('products.categoryTree.expandTooltip')
+                }
               >
                 {isExpanded ? (
                   <ChevronDown className="h-4 w-4" />
                 ) : (
-                  <ChevronRight className="h-4 w-4" />
+                  <ChevronRight className="h-4 w-4 rtl:rotate-180" />
                 )}
               </button>
             ) : (
@@ -279,12 +285,12 @@ export function CategoryTreeManager() {
 
             {!node.isActive && (
               <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-500 border border-amber-500/20">
-                Inactive
+                {t('products.common.inactive')}
               </span>
             )}
 
             {node.productCount !== undefined && node.productCount > 0 && (
-              <span className="text-xs text-muted-foreground flex items-center gap-1 ml-2">
+              <span className="text-xs text-muted-foreground flex items-center gap-1 ms-2">
                 <Package className="h-3 w-3" />
                 {node.productCount}
               </span>
@@ -296,7 +302,7 @@ export function CategoryTreeManager() {
               variant="ghost"
               size="sm"
               onClick={() => handleOpenCreate(node.id)}
-              title="Add Subcategory"
+              title={t('products.categoryTree.addSubcategoryTooltip')}
               className="h-8 w-8 p-0"
             >
               <Plus className="h-4 w-4 text-muted-foreground hover:text-foreground" />
@@ -305,7 +311,7 @@ export function CategoryTreeManager() {
               variant="ghost"
               size="sm"
               onClick={() => handleOpenEdit(node)}
-              title="Edit Category"
+              title={t('products.categoryTree.editCategoryTooltip')}
               className="h-8 w-8 p-0"
             >
               <Edit2 className="h-4 w-4 text-muted-foreground hover:text-foreground" />
@@ -314,7 +320,7 @@ export function CategoryTreeManager() {
               variant="ghost"
               size="sm"
               onClick={() => handleDelete(node)}
-              title="Delete Category"
+              title={t('products.categoryTree.deleteCategoryTooltip')}
               className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10"
             >
               <Trash2 className="h-4 w-4" />
@@ -323,7 +329,7 @@ export function CategoryTreeManager() {
         </div>
 
         {hasChildren && isExpanded && (
-          <div className="border-l border-border/40 ml-4 pl-1">
+          <div className="border-s border-border/40 ms-4 ps-1">
             {node.children!.map((child) => renderNode(child, depth + 1))}
           </div>
         )}
@@ -338,16 +344,16 @@ export function CategoryTreeManager() {
         <div className="flex items-center gap-3 flex-1 min-w-[280px]">
           {/* Company Switcher */}
           {companies.length > 0 && (
-            <div className="flex items-center gap-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-2.5 py-1.5 text-xs shadow-xs shrink-0">
+            <div className="flex items-center gap-1.5 rounded-md border border-border bg-white px-2.5 py-1.5 text-xs shadow-xs shrink-0">
               <Building2 className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-              <span className="text-slate-500 dark:text-slate-400 font-medium">Company:</span>
+              <span className="text-muted-foreground font-medium">{t('products.common.companyLabel')}</span>
               <select
                 value={selectedCompanyId}
                 onChange={(e) => setSelectedCompanyId(e.target.value)}
                 className="bg-transparent text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer max-w-[220px] truncate"
               >
                 {companies.map((c) => (
-                  <option key={c.id} value={String(c.id)} className="dark:bg-[#161d2c]">
+                  <option key={c.id} value={String(c.id)} className="">
                     {c.legalName} ({c.code})
                   </option>
                 ))}
@@ -356,19 +362,19 @@ export function CategoryTreeManager() {
           )}
 
           <div className="relative flex-1 min-w-[200px]">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute start-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search categories (e.g. Oils, زيت, Electronics, شاشات)..."
+              placeholder={t('products.categoryTree.searchPlaceholder')}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-9 pr-8"
+              className="ps-9 pe-8"
             />
             {searchTerm && (
               <button
                 type="button"
                 onClick={() => setSearchTerm('')}
-                className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground cursor-pointer"
-                title="Clear search"
+                className="absolute end-2.5 top-2.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                title={t('products.categoryTree.clearSearch')}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -382,10 +388,10 @@ export function CategoryTreeManager() {
             size="sm"
             onClick={handleExpandAll}
             className="gap-1.5 text-xs h-9"
-            title="Expand all categories"
+            title={t('products.categoryTree.expandAllTooltip')}
           >
             <ChevronsUpDown className="h-3.5 w-3.5" />
-            Expand All
+            {t('products.categoryTree.expandAll')}
           </Button>
 
           <Button
@@ -393,15 +399,15 @@ export function CategoryTreeManager() {
             size="sm"
             onClick={handleCollapseAll}
             className="gap-1.5 text-xs h-9"
-            title="Collapse all categories"
+            title={t('products.categoryTree.collapseAllTooltip')}
           >
             <ChevronsDownUp className="h-3.5 w-3.5" />
-            Collapse All
+            {t('products.categoryTree.collapseAll')}
           </Button>
 
           <Button onClick={() => handleOpenCreate(null)} className="gap-2 text-xs h-9">
             <Plus className="h-4 w-4" />
-            New Category
+            {t('products.categoryTree.newCategory')}
           </Button>
         </div>
       </div>
@@ -411,34 +417,34 @@ export function CategoryTreeManager() {
         <div className="flex items-center gap-2">
           <Layers className="h-4 w-4 text-primary" />
           <span>
-            <strong className="text-foreground">{totalCategories}</strong> Categories Configured
+            <strong className="text-foreground">{totalCategories}</strong> {t('products.categoryTree.categoriesConfigured')}
           </span>
           <span className="text-muted-foreground/40">•</span>
           <span>
-            <strong className="text-foreground">{totalDivisions}</strong> Primary Divisions
+            <strong className="text-foreground">{totalDivisions}</strong> {t('products.categoryTree.primaryDivisions')}
           </span>
           <span className="text-muted-foreground/40">•</span>
           <span>
-            <strong className="text-foreground">{totalSubcategories}</strong> Leaf Subcategories
+            <strong className="text-foreground">{totalSubcategories}</strong> {t('products.categoryTree.leafSubcategories')}
           </span>
         </div>
 
         {searchTerm && (
           <span className="text-xs text-primary font-medium">
-            Filtering by: "{searchTerm}"
+            {t('products.categoryTree.filteringBy', { term: searchTerm })}
           </span>
         )}
       </div>
 
       <div className="rounded-xl border border-border bg-card p-4 min-h-[300px]">
         {isLoading ? (
-          <div className="py-12 text-center text-muted-foreground">Loading category taxonomy...</div>
+          <div className="py-12 text-center text-muted-foreground">{t('products.categoryTree.loading')}</div>
         ) : categoryTree.length === 0 ? (
           <div className="py-12 text-center text-muted-foreground space-y-2">
             <Layers className="h-8 w-8 mx-auto opacity-40" />
-            <p>No categories defined yet for this company.</p>
+            <p>{t('products.categoryTree.empty')}</p>
             <Button variant="outline" size="sm" onClick={() => handleOpenCreate(null)}>
-              Create First Category
+              {t('products.categoryTree.createFirst')}
             </Button>
           </div>
         ) : (
@@ -451,7 +457,9 @@ export function CategoryTreeManager() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {formData.id ? 'Edit Category' : 'Create Product Category'}
+              {formData.id
+                ? t('products.categoryTree.editDialogTitle')
+                : t('products.categoryTree.createDialogTitle')}
             </DialogTitle>
           </DialogHeader>
 
@@ -463,10 +471,12 @@ export function CategoryTreeManager() {
             )}
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-muted-foreground">Category Code *</label>
+              <label className="text-xs font-semibold text-muted-foreground">
+                {t('products.categoryTree.categoryCodeRequired')}
+              </label>
               <Input
                 required
-                placeholder="e.g. CAT-BEV-HOT"
+                placeholder={t('products.categoryTree.categoryCodePlaceholder')}
                 value={formData.code}
                 onChange={(e) => setFormData({ ...formData, code: e.target.value })}
               />
@@ -474,19 +484,23 @@ export function CategoryTreeManager() {
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Name (English) *</label>
+                <label className="text-xs font-semibold text-muted-foreground">
+                  {t('products.categoryTree.nameEnRequired')}
+                </label>
                 <Input
                   required
-                  placeholder="e.g. Hot Drinks"
+                  placeholder={t('products.categoryTree.nameEnPlaceholder')}
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 />
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Name (Arabic)</label>
+                <label className="text-xs font-semibold text-muted-foreground">
+                  {t('products.categoryTree.nameArLabel')}
+                </label>
                 <Input
-                  placeholder="e.g. المشروبات الساخنة"
+                  placeholder={t('products.categoryTree.nameArPlaceholder')}
                   value={formData.nameAr || ''}
                   onChange={(e) => setFormData({ ...formData, nameAr: e.target.value })}
                   dir="rtl"
@@ -495,7 +509,9 @@ export function CategoryTreeManager() {
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-muted-foreground">Parent Category</label>
+              <label className="text-xs font-semibold text-muted-foreground">
+                {t('products.categoryTree.parentCategoryLabel')}
+              </label>
               <select
                 className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
                 value={formData.parentCategoryId || ''}
@@ -506,7 +522,7 @@ export function CategoryTreeManager() {
                   })
                 }
               >
-                <option value="">None (Top-Level Division)</option>
+                <option value="">{t('products.categoryTree.noParentOption')}</option>
                 {availableParents.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -516,9 +532,11 @@ export function CategoryTreeManager() {
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-muted-foreground">Description</label>
+              <label className="text-xs font-semibold text-muted-foreground">
+                {t('products.categoryTree.descriptionLabel')}
+              </label>
               <Input
-                placeholder="Brief category description..."
+                placeholder={t('products.categoryTree.descriptionPlaceholder')}
                 value={formData.description || ''}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               />
@@ -526,7 +544,9 @@ export function CategoryTreeManager() {
 
             <div className="grid grid-cols-2 gap-4 items-center">
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Sort Order</label>
+                <label className="text-xs font-semibold text-muted-foreground">
+                  {t('products.categoryTree.sortOrderLabel')}
+                </label>
                 <Input
                   type="number"
                   value={formData.sortOrder}
@@ -545,21 +565,21 @@ export function CategoryTreeManager() {
                   className="rounded border-input text-primary focus:ring-primary"
                 />
                 <label htmlFor="isActiveCat" className="text-sm font-medium leading-none cursor-pointer">
-                  Active
+                  {t('products.common.active')}
                 </label>
               </div>
             </div>
 
             <DialogFooter className="pt-2">
               <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
-                Cancel
+                {t('products.common.cancel')}
               </Button>
               <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
                 {createMutation.isPending || updateMutation.isPending
-                  ? 'Saving...'
+                  ? t('products.common.saving')
                   : formData.id
-                  ? 'Save Changes'
-                  : 'Create Category'}
+                  ? t('products.common.saveChanges')
+                  : t('products.categoryTree.createBtn')}
               </Button>
             </DialogFooter>
           </form>

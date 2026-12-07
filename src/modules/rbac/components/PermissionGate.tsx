@@ -82,7 +82,7 @@ export function ScreenGuard({
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-[50vh] text-slate-500 text-xs">
+      <div className="flex items-center justify-center min-h-[50vh] text-muted-foreground text-xs">
         Checking access authorization...
       </div>
     )
@@ -115,20 +115,20 @@ export function AccessDeniedNotice({
 
   return (
     <div className="min-h-[60vh] flex items-center justify-center p-6">
-      <div className="max-w-md w-full bg-[#111622] border border-slate-800 rounded-2xl p-8 text-center space-y-5 shadow-2xl">
+      <div className="max-w-md w-full bg-card border border-border rounded-2xl p-8 text-center space-y-5 shadow-2xl">
         <div className="mx-auto h-16 w-16 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400 shadow-lg shadow-rose-500/5">
           <ShieldAlert className="h-8 w-8" />
         </div>
 
         <div className="space-y-2">
-          <h2 className="text-xl font-black text-white tracking-tight">
+          <h2 className="text-xl font-black text-foreground tracking-tight">
             {t('security.unauthorized.title')}
           </h2>
-          <p className="text-xs text-slate-400 leading-relaxed">
+          <p className="text-xs text-muted-foreground leading-relaxed">
             {displayMessage}
           </p>
           {screenKey && (
-            <code className="inline-block text-[11px] font-mono bg-slate-900 border border-slate-800 text-slate-400 px-2 py-0.5 rounded mt-1">
+            <code className="inline-block text-[11px] font-mono bg-card border border-border text-muted-foreground px-2 py-0.5 rounded mt-1">
               Screen: {screenKey}
             </code>
           )}
@@ -139,7 +139,7 @@ export function AccessDeniedNotice({
             <Button
               variant="outline"
               size="sm"
-              className="border-slate-800 bg-slate-900 text-slate-300 hover:text-white text-xs gap-1.5"
+              className="border-border bg-card text-foreground/85 hover:text-white text-xs gap-1.5"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               {t('error.returnHome')}
@@ -148,7 +148,7 @@ export function AccessDeniedNotice({
           <Link to={'/settings/security' as any}>
             <Button
               size="sm"
-              className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs"
+              className="bg-primary hover:bg-primary-hover text-primary-foreground font-bold text-xs"
             >
               {t('security.title')}
             </Button>

@@ -87,10 +87,12 @@ export const FulfillmentExceptionsTable: React.FC<FulfillmentExceptionsTableProp
     switch (status) {
       case 'OPEN':
         return <Badge variant="destructive"><AlertTriangle className="w-3 h-3 mr-1" /> Open</Badge>;
-      case 'IN_PROGRESS':
-        return <Badge className="bg-amber-600 text-white"><Clock className="w-3 h-3 mr-1" /> In Progress</Badge>;
+      case 'INVESTIGATING':
+        return <Badge className="bg-amber-600 text-white"><Clock className="w-3 h-3 mr-1" /> Investigating</Badge>;
       case 'RESOLVED':
         return <Badge className="bg-emerald-600 text-white"><CheckCircle2 className="w-3 h-3 mr-1" /> Resolved</Badge>;
+      case 'IGNORED':
+        return <Badge variant="outline">Ignored</Badge>;
       default:
         return <Badge variant="outline">{status}</Badge>;
     }
@@ -145,8 +147,9 @@ export const FulfillmentExceptionsTable: React.FC<FulfillmentExceptionsTableProp
             >
               <option value="ALL">All Statuses</option>
               <option value="OPEN">Open Only</option>
-              <option value="IN_PROGRESS">In Progress</option>
+              <option value="INVESTIGATING">Investigating</option>
               <option value="RESOLVED">Resolved</option>
+              <option value="IGNORED">Ignored</option>
             </select>
           </div>
         </div>

@@ -35,7 +35,7 @@ export function NotificationBell({ enabled = true }: { enabled?: boolean }) {
         <Button
           variant="ghost"
           size="icon"
-          className="relative text-slate-700 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-[#1a2334]"
+          className="relative text-muted-foreground hover:text-primary-text dark:hover:text-primary-text hover:bg-secondary/70"
           aria-label={t('notifications.title', 'Notifications')}
         >
           <Bell className="h-4 w-4" />
@@ -48,7 +48,7 @@ export function NotificationBell({ enabled = true }: { enabled?: boolean }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="w-80 max-h-96 overflow-y-auto border-slate-200 dark:border-[#222d42] bg-white dark:bg-[#0f1420]"
+        className="w-80 max-h-96 overflow-y-auto border-border bg-card"
       >
         <div className="flex items-center justify-between px-2 py-1.5">
           <DropdownMenuLabel className="p-0 text-xs font-semibold">
@@ -68,7 +68,7 @@ export function NotificationBell({ enabled = true }: { enabled?: boolean }) {
         </div>
         <DropdownMenuSeparator />
         {items.length === 0 ? (
-          <div className="px-3 py-6 text-center text-xs text-slate-500">
+          <div className="px-3 py-6 text-center text-xs text-muted-foreground">
             {t('notifications.empty', 'No notifications')}
           </div>
         ) : (
@@ -89,14 +89,14 @@ export function NotificationBell({ enabled = true }: { enabled?: boolean }) {
                 className="flex flex-col items-start gap-1 py-2.5 cursor-pointer"
               >
                 <div className="flex w-full items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-slate-900 dark:text-slate-100 truncate">
+                  <span className="text-xs font-medium text-foreground truncate">
                     {title}
                   </span>
                   {!item.isRead && (
                     <span className="h-2 w-2 rounded-full bg-amber-500 shrink-0" />
                   )}
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
+                <p className="text-[11px] text-muted-foreground line-clamp-2">
                   {body}
                 </p>
               </DropdownMenuItem>

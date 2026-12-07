@@ -197,7 +197,7 @@ function StorageLocationsPage() {
       sortable: true,
       cell: (item) =>
         item.name || (
-          <span className="text-slate-400 italic font-mono text-[11px]">
+          <span className="text-muted-foreground italic font-mono text-[11px]">
             {item.locationCode}
           </span>
         ),
@@ -213,12 +213,12 @@ function StorageLocationsPage() {
       sortable: true,
       cell: (item) =>
         item.zoneName ? (
-          <span className="inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
+          <span className="inline-flex items-center gap-1 font-medium text-muted-foreground">
             <Layers className="h-3 w-3 text-sky-500" />
             {item.zoneName}
           </span>
         ) : (
-          <span className="text-slate-400">—</span>
+          <span className="text-muted-foreground">—</span>
         ),
     },
     {
@@ -226,11 +226,11 @@ function StorageLocationsPage() {
       accessorKey: "parentLocationCode",
       cell: (item) =>
         item.parentLocationCode ? (
-          <span className="font-mono text-xs text-slate-600 dark:text-slate-400">
+          <span className="font-mono text-xs text-muted-foreground">
             {item.parentLocationCode}
           </span>
         ) : (
-          <span className="text-slate-400 italic">
+          <span className="text-muted-foreground italic">
             {t("lookups.pages.locations.noneRoot", "None (Root)")}
           </span>
         ),
@@ -241,7 +241,7 @@ function StorageLocationsPage() {
         <div className="flex items-center gap-2 text-[11px] font-mono">
           {item.maxWeight != null && (
             <span
-              className="flex items-center gap-0.5 text-slate-600 dark:text-slate-400"
+              className="flex items-center gap-0.5 text-muted-foreground"
               title={t("lookups.pages.locations.maxWeightTitle", "Max Weight")}
             >
               <Weight className="h-3 w-3 text-amber-500" />
@@ -250,7 +250,7 @@ function StorageLocationsPage() {
           )}
           {item.maxVolume != null && (
             <span
-              className="flex items-center gap-0.5 text-slate-600 dark:text-slate-400"
+              className="flex items-center gap-0.5 text-muted-foreground"
               title={t("lookups.pages.locations.maxVolumeTitle", "Max Volume")}
             >
               <Box className="h-3 w-3 text-sky-500" />
@@ -258,7 +258,7 @@ function StorageLocationsPage() {
             </span>
           )}
           {item.maxWeight == null && item.maxVolume == null && (
-            <span className="text-slate-400">
+            <span className="text-muted-foreground">
               {t("lookups.pages.locations.unrestricted", "Unrestricted")}
             </span>
           )}
@@ -278,7 +278,7 @@ function StorageLocationsPage() {
         {nodes.map((node) => (
           <div key={node.id} className="space-y-1">
             <div
-              className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121824] hover:bg-slate-50 dark:hover:bg-[#161d2c] transition-colors"
+              className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-card hover:bg-secondary/70 transition-colors"
               style={{ marginLeft: `${depth * 24}px` }}
             >
               <div className="flex items-center gap-2.5">
@@ -286,15 +286,15 @@ function StorageLocationsPage() {
                 <span className="font-mono text-xs font-bold text-amber-600 dark:text-amber-400">
                   {node.locationCode}
                 </span>
-                <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                <span className="text-xs font-semibold text-foreground">
                   {node.name || node.locationCode}
                 </span>
-                <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">
+                <span className="text-[10px] px-1.5 py-0.2 rounded bg-muted text-muted-foreground">
                   {t("lookups.pages.locations.typeId", "Type ID:")}{" "}
                   {node.locationTypeId}
                 </span>
               </div>
-              <div className="flex items-center gap-3 text-xs font-mono text-slate-500">
+              <div className="flex items-center gap-3 text-xs font-mono text-muted-foreground">
                 {node.maxWeight && <span>{node.maxWeight} kg</span>}
                 {node.maxVolume && <span>{node.maxVolume} m³</span>}
               </div>
@@ -330,13 +330,13 @@ function StorageLocationsPage() {
         actionLabel={t("lookups.pages.locations.actionLabel", "New Location")}
         onAction={handleOpenCreate}
       >
-        <div className="flex rounded-md border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-100 dark:bg-[#161d2c] text-xs">
+        <div className="flex rounded-md border border-border p-0.5 bg-secondary text-xs">
           <button
             type="button"
             onClick={() => setViewMode("table")}
             className={`flex items-center gap-1 px-2.5 py-1 rounded font-medium transition-colors ${
               viewMode === "table"
-                ? "bg-white dark:bg-[#20293a] text-slate-900 dark:text-slate-100 shadow-xs"
+                ? "bg-white text-foreground shadow-xs"
                 : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
             }`}
           >
@@ -348,7 +348,7 @@ function StorageLocationsPage() {
             onClick={() => setViewMode("tree")}
             className={`flex items-center gap-1 px-2.5 py-1 rounded font-medium transition-colors ${
               viewMode === "tree"
-                ? "bg-white dark:bg-[#20293a] text-amber-600 dark:text-amber-400 shadow-xs"
+                ? "bg-white text-amber-600 dark:text-amber-400 shadow-xs"
                 : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
             }`}
           >
@@ -359,14 +359,14 @@ function StorageLocationsPage() {
       </LookupPageHeader>
 
       {/* Warehouse Selector Filter */}
-      <div className="flex items-center gap-3 bg-white dark:bg-[#121824] p-3 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs">
-        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+      <div className="flex items-center gap-3 bg-card p-3 rounded-lg border border-border shadow-xs">
+        <label className="text-xs font-semibold text-muted-foreground">
           {t("lookups.pages.locations.filterFacility", "Warehouse Facility:")}
         </label>
         <select
           value={selectedWarehouseId}
           onChange={(e) => handleWarehouseChange(e.target.value)}
-          className="flex h-8 rounded-md border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs min-w-56"
+          className="flex h-8 rounded-md border border-border bg-surface-subtle px-3 py-1 text-xs text-foreground shadow-xs min-w-56"
         >
           {warehouses.map((w) => (
             <option key={w.id} value={w.id}>
@@ -374,7 +374,7 @@ function StorageLocationsPage() {
             </option>
           ))}
         </select>
-        <span className="text-[11px] text-slate-400 italic">
+        <span className="text-[11px] text-muted-foreground italic">
           {t(
             "lookups.pages.locations.boundaryNote",
             "(Composite foreign keys strictly enforce same-warehouse boundary isolation)",
@@ -404,8 +404,8 @@ function StorageLocationsPage() {
           )}
         />
       ) : (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0f1420] p-4">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-1.5">
+        <div className="rounded-xl border border-border bg-surface-subtle/50 p-4">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-1.5">
             <ListTree className="h-4 w-4 text-amber-500" />
             {t(
               "lookups.pages.locations.treeHeader",
@@ -413,7 +413,7 @@ function StorageLocationsPage() {
             )}
           </h3>
           {treeData.length === 0 ? (
-            <p className="text-xs text-slate-400 py-6 text-center">
+            <p className="text-xs text-muted-foreground py-6 text-center">
               {t(
                 "lookups.pages.locations.noLocations",
                 "No locations mapped for this warehouse",
@@ -452,7 +452,7 @@ function StorageLocationsPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t(
                 "lookups.pages.locations.warehouseFacility",
                 "Warehouse Facility",
@@ -469,7 +469,7 @@ function StorageLocationsPage() {
                   zoneId: "",
                 })
               }
-              className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+              className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
             >
               {warehouses.map((w) => (
                 <option key={w.id} value={w.id}>
@@ -480,7 +480,7 @@ function StorageLocationsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t(
                 "lookups.pages.locations.warehouseZone",
                 "Warehouse Zone (Optional)",
@@ -491,7 +491,7 @@ function StorageLocationsPage() {
               onChange={(e) =>
                 setFormData({ ...formData, zoneId: e.target.value })
               }
-              className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+              className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
             >
               <option value="">
                 {t(
@@ -508,7 +508,7 @@ function StorageLocationsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t(
                 "lookups.pages.locations.parentCoordinate",
                 "Parent Coordinate (Must be same warehouse)",
@@ -519,7 +519,7 @@ function StorageLocationsPage() {
               onChange={(e) =>
                 setFormData({ ...formData, parentLocationId: e.target.value })
               }
-              className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+              className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
             >
               <option value="">
                 {t(
@@ -536,7 +536,7 @@ function StorageLocationsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t(
                 "lookups.pages.locations.coordinateCode",
                 "Location Coordinate Code",
@@ -545,7 +545,7 @@ function StorageLocationsPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. A01-R02-S03-B04"
+              placeholder={t("lookups.pages.locations.placeholderCode")}
               value={formData.locationCode}
               onChange={(e) =>
                 setFormData({
@@ -559,7 +559,7 @@ function StorageLocationsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t("lookups.pages.locations.tierType", "Coordinate Tier Type")}{" "}
               <span className="text-rose-500">*</span>
             </label>
@@ -571,7 +571,7 @@ function StorageLocationsPage() {
                   locationTypeId: Number(e.target.value),
                 })
               }
-              className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+              className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
             >
               {locationTypes.map((lt) => (
                 <option key={lt.id} value={lt.id}>
@@ -582,7 +582,7 @@ function StorageLocationsPage() {
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t(
                 "lookups.pages.locations.humanReadableName",
                 "Human-Readable Name",
@@ -590,7 +590,7 @@ function StorageLocationsPage() {
             </label>
             <Input
               type="text"
-              placeholder="e.g. Row 1 Cold Rack Top Shelf Bin 4"
+              placeholder={t("lookups.pages.locations.placeholderName")}
               value={formData.name}
               onChange={(e) =>
                 setFormData({ ...formData, name: e.target.value })
@@ -600,7 +600,7 @@ function StorageLocationsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t(
                 "lookups.pages.locations.maxWeightKg",
                 "Maximum Weight Capacity (kg)",
@@ -610,7 +610,7 @@ function StorageLocationsPage() {
               type="number"
               step="0.001"
               min="0"
-              placeholder="e.g. 1500.000"
+              placeholder={t("lookups.pages.locations.placeholderWeight")}
               value={formData.maxWeight}
               onChange={(e) =>
                 setFormData({ ...formData, maxWeight: e.target.value })
@@ -620,7 +620,7 @@ function StorageLocationsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t(
                 "lookups.pages.locations.maxVolumeM3",
                 "Maximum Volume Capacity (m³)",
@@ -630,7 +630,7 @@ function StorageLocationsPage() {
               type="number"
               step="0.001"
               min="0"
-              placeholder="e.g. 4.250"
+              placeholder={t("lookups.pages.locations.placeholderVolume")}
               value={formData.maxVolume}
               onChange={(e) =>
                 setFormData({ ...formData, maxVolume: e.target.value })
@@ -648,11 +648,11 @@ function StorageLocationsPage() {
             onChange={(e) =>
               setFormData({ ...formData, isActive: e.target.checked })
             }
-            className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
+            className="rounded border-slate-300 text-amber-500 focus:ring-ring"
           />
           <label
             htmlFor="loc-active"
-            className="text-xs text-slate-700 dark:text-slate-300"
+            className="text-xs text-muted-foreground"
           >
             {t(
               "lookups.pages.locations.activeCoordinate",

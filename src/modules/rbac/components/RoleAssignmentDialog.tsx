@@ -118,24 +118,24 @@ export function RoleAssignmentDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         {trigger || (
-          <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold gap-1.5">
+          <Button className="bg-primary hover:bg-primary-hover text-primary-foreground font-semibold gap-1.5">
             <Plus className="h-4 w-4" />
             {t('security.assignments.assignScopedRole')}
           </Button>
         )}
       </DialogTrigger>
 
-      <DialogContent className="max-w-lg border-slate-800 bg-[#0f1420] text-slate-100 shadow-2xl">
-        <DialogHeader className="border-b border-slate-800 pb-3">
+      <DialogContent className="max-w-lg border-border bg-card text-foreground shadow-2xl">
+        <DialogHeader className="border-b border-border pb-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20">
               <Shield className="h-4 w-4" />
             </div>
             <div>
-              <DialogTitle className="text-base font-bold text-white">
+              <DialogTitle className="text-base font-bold text-foreground">
                 {t('security.assignments.dialogTitle')}
               </DialogTitle>
-              <DialogDescription className="text-xs text-slate-400">
+              <DialogDescription className="text-xs text-muted-foreground">
                 {t('security.assignments.dialogDesc')}
               </DialogDescription>
             </div>
@@ -143,8 +143,8 @@ export function RoleAssignmentDialog({
         </DialogHeader>
 
         {serverError && (
-          <div className="flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-950/40 p-2.5 text-xs text-red-300">
-            <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+          <div className="flex items-start gap-2 rounded-[11px] border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] p-2.5 text-xs text-[var(--status-rose-text)]">
+            <AlertCircle className="h-4 w-4 shrink-0" />
             <div>{serverError}</div>
           </div>
         )}
@@ -152,9 +152,9 @@ export function RoleAssignmentDialog({
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-2">
           {/* Employee Picker */}
           <div className="space-y-1">
-            <label className="text-xs font-medium text-slate-300">{t('security.assignments.targetEmployee')} *</label>
+            <label className="text-xs font-medium text-foreground/85">{t('security.assignments.targetEmployee')} *</label>
             <select
-              className="w-full rounded-md border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+              className="w-full rounded-md border border-border bg-card px-3 py-2 text-xs text-foreground focus:border-primary focus:outline-none"
               {...register('employeeId')}
             >
               <option value="">{t('security.assignments.selectStaffPlaceholder')}</option>
@@ -171,9 +171,9 @@ export function RoleAssignmentDialog({
 
           {/* Role Picker */}
           <div className="space-y-1">
-            <label className="text-xs font-medium text-slate-300">{t('security.assignments.operationalRole')} *</label>
+            <label className="text-xs font-medium text-foreground/85">{t('security.assignments.operationalRole')} *</label>
             <select
-              className="w-full rounded-md border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+              className="w-full rounded-md border border-border bg-card px-3 py-2 text-xs text-foreground focus:border-primary focus:outline-none"
               {...register('roleId')}
             >
               <option value="">{t('security.assignments.selectRolePlaceholder')}</option>
@@ -203,7 +203,7 @@ export function RoleAssignmentDialog({
 
           {/* Scope Type Selector */}
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-300">{t('security.assignments.colScope')} *</label>
+            <label className="text-xs font-medium text-foreground/85">{t('security.assignments.colScope')} *</label>
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
@@ -211,7 +211,7 @@ export function RoleAssignmentDialog({
                 className={`flex flex-col items-center gap-1 p-2.5 rounded-lg border text-xs font-medium transition-all ${
                   scopeType === 'COMPANY'
                     ? 'border-amber-400 bg-amber-500/10 text-amber-300'
-                    : 'border-slate-800 bg-slate-900/40 text-slate-400 hover:border-slate-700'
+                    : 'border-border bg-card/40 text-muted-foreground hover:border-border-strong'
                 }`}
               >
                 <Globe className="h-4 w-4" />
@@ -224,7 +224,7 @@ export function RoleAssignmentDialog({
                 className={`flex flex-col items-center gap-1 p-2.5 rounded-lg border text-xs font-medium transition-all ${
                   scopeType === 'BRANCH'
                     ? 'border-amber-400 bg-amber-500/10 text-amber-300'
-                    : 'border-slate-800 bg-slate-900/40 text-slate-400 hover:border-slate-700'
+                    : 'border-border bg-card/40 text-muted-foreground hover:border-border-strong'
                 }`}
               >
                 <Building2 className="h-4 w-4" />
@@ -237,7 +237,7 @@ export function RoleAssignmentDialog({
                 className={`flex flex-col items-center gap-1 p-2.5 rounded-lg border text-xs font-medium transition-all ${
                   scopeType === 'WAREHOUSE'
                     ? 'border-amber-400 bg-amber-500/10 text-amber-300'
-                    : 'border-slate-800 bg-slate-900/40 text-slate-400 hover:border-slate-700'
+                    : 'border-border bg-card/40 text-muted-foreground hover:border-border-strong'
                 }`}
               >
                 <WarehouseIcon className="h-4 w-4" />
@@ -248,21 +248,21 @@ export function RoleAssignmentDialog({
 
           {/* Target Entity Picker (Branch or Warehouse) */}
           {scopeType === 'BRANCH' && (
-            <div className="space-y-1.5 rounded-lg border border-slate-800 bg-slate-900/40 p-3">
-              <label className="text-xs font-medium text-slate-300">
+            <div className="space-y-1.5 rounded-lg border border-border bg-card/40 p-3">
+              <label className="text-xs font-medium text-foreground/85">
                 {t('security.assignments.selectBranches')} *
               </label>
               <div className="space-y-1 max-h-32 overflow-y-auto">
                 {branches.map((b) => (
                   <label
                     key={b.id}
-                    className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer hover:text-white"
+                    className="flex items-center gap-2 text-xs text-foreground/85 cursor-pointer hover:text-white"
                   >
                     <input
                       type="checkbox"
                       checked={selectedTargets.includes(b.id)}
                       onChange={() => toggleTarget(b.id)}
-                      className="rounded border-slate-700 bg-slate-900 text-amber-500"
+                      className="rounded border-border bg-card text-amber-500"
                     />
                     <span>{b.name}</span>
                   </label>
@@ -272,21 +272,21 @@ export function RoleAssignmentDialog({
           )}
 
           {scopeType === 'WAREHOUSE' && (
-            <div className="space-y-1.5 rounded-lg border border-slate-800 bg-slate-900/40 p-3">
-              <label className="text-xs font-medium text-slate-300">
+            <div className="space-y-1.5 rounded-lg border border-border bg-card/40 p-3">
+              <label className="text-xs font-medium text-foreground/85">
                 {t('security.assignments.selectWarehouses')} *
               </label>
               <div className="space-y-1 max-h-32 overflow-y-auto">
                 {warehouses.map((w) => (
                   <label
                     key={w.id}
-                    className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer hover:text-white"
+                    className="flex items-center gap-2 text-xs text-foreground/85 cursor-pointer hover:text-white"
                   >
                     <input
                       type="checkbox"
                       checked={selectedTargets.includes(w.id)}
                       onChange={() => toggleTarget(w.id)}
-                      className="rounded border-slate-700 bg-slate-900 text-amber-500"
+                      className="rounded border-border bg-card text-amber-500"
                     />
                     <span>{w.name}</span>
                   </label>
@@ -297,29 +297,29 @@ export function RoleAssignmentDialog({
 
           {/* Business Justification */}
           <div className="space-y-1">
-            <label className="text-xs font-medium text-slate-300">
+            <label className="text-xs font-medium text-foreground/85">
               {t('security.assignments.justificationLabel')}
             </label>
             <Input
               placeholder={t('security.assignments.justificationPlaceholder')}
-              className="border-slate-800 bg-slate-900 text-white text-xs"
+              className="border-border bg-card text-foreground text-xs"
               {...register('assignmentReason')}
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
             <Button
               type="button"
               variant="ghost"
               onClick={() => setOpen(false)}
-              className="text-slate-400 hover:text-white text-xs"
+              className="text-muted-foreground hover:text-white text-xs"
             >
               {t('common.actions.cancel')}
             </Button>
             <Button
               type="submit"
               disabled={isSubmitting}
-              className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs"
+              className="bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs"
             >
               {isSubmitting ? (
                 <>

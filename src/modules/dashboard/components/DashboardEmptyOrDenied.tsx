@@ -39,7 +39,7 @@ export function DashboardEmptyState({
 }) {
   const { isRtl } = useLanguage()
   return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[#222d42] py-10 text-center text-muted-foreground">
+    <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border py-10 text-center text-muted-foreground">
       <Inbox className="h-7 w-7 opacity-60" />
       <p className="text-xs">{isRtl ? labelAr : labelEn}</p>
     </div>

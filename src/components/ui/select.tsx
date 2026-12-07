@@ -83,16 +83,16 @@ export const SelectTrigger = React.forwardRef<
         aria-expanded={ctx?.open ?? false}
         disabled={isDisabled}
         className={cn(
-          'flex h-9 w-full items-center justify-between gap-2 rounded-md border bg-background px-3 py-1.5 text-sm text-foreground shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-500/40 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer',
+          'flex h-9 w-full items-center justify-between gap-2 rounded-[8px] border bg-card px-3 py-1.5 text-xs text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer',
           error
             ? 'border-destructive focus:ring-destructive'
-            : 'border-input hover:border-slate-400 dark:hover:border-slate-600',
+            : 'border-input hover:border-border-strong',
           className,
         )}
         {...props}
       >
         <span className="flex-1 truncate text-start">{children}</span>
-        <ChevronDown className="h-4 w-4 opacity-50 shrink-0" />
+        <ChevronDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
       </button>
     </PopoverTrigger>
   )
@@ -155,14 +155,14 @@ export function SelectItem({
         ctx?.setOpen(false)
       }}
       className={cn(
-        'relative flex w-full cursor-pointer select-none items-center rounded-md py-1.5 ps-2.5 pe-7 text-xs text-start outline-none transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50',
-        isSelected && 'font-semibold bg-accent/60 text-foreground',
+        'relative flex w-full cursor-pointer select-none items-center rounded-[8px] py-1.5 ps-2.5 pe-7 text-xs text-start text-popover-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50',
+        isSelected && 'font-semibold bg-accent text-accent-foreground',
         className,
       )}
     >
       <span className="truncate flex-1">{children}</span>
       {isSelected && (
-        <span className="absolute end-2 flex h-3.5 w-3.5 items-center justify-center text-primary">
+        <span className="absolute end-2 flex h-3.5 w-3.5 items-center justify-center text-primary-text">
           <Check className="h-3.5 w-3.5" />
         </span>
       )}

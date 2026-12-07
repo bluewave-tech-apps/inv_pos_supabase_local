@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { useTranslation } from 'react-i18next'
 import { Check, ChevronsUpDown, Search, X, Loader2 } from 'lucide-react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { cn } from '@/lib/utils'
@@ -43,13 +44,13 @@ export function VirtualCombobox({
   options,
   value,
   onChange,
-  placeholder = 'Select an option...',
-  searchPlaceholder = 'Type to search...',
-  emptyText = 'No matching results found.',
+  placeholder,
+  searchPlaceholder,
+  emptyText,
   disabled = false,
   isLoading = false,
   allowClear = true,
-  clearLabel = 'None (Clear selection)',
+  clearLabel,
   className,
   triggerClassName,
   popoverWidth,
@@ -57,6 +58,11 @@ export function VirtualCombobox({
   error = false,
   id,
 }: VirtualComboboxProps) {
+  const { t } = useTranslation()
+  const resolvedPlaceholder = placeholder ?? t('common.combobox.placeholder')
+  const resolvedSearchPlaceholder = searchPlaceholder ?? t('common.combobox.searchPlaceholder')
+  const resolvedEmptyText = emptyText ?? t('common.combobox.emptyText')
+  const resolvedClearLabel = clearLabel ?? t('common.combobox.noneOption')
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState('')
   const [focusedIndex, setFocusedIndex] = React.useState(0)
@@ -164,20 +170,20 @@ export function VirtualCombobox({
             disabled={disabled || isLoading}
             onKeyDown={handleKeyDown}
             className={cn(
-              'w-full justify-between font-normal text-left h-9 px-3 text-sm bg-background border transition-colors',
+              'w-full justify-between font-normal text-start h-9 px-3 text-xs rounded-[8px] bg-card border transition-colors',
               error
                 ? 'border-destructive focus:ring-destructive'
-                : 'border-input hover:border-slate-400 dark:hover:border-slate-600',
+                : 'border-input hover:border-border-strong',
               !selectedOption && 'text-muted-foreground',
               disabled && 'opacity-50 cursor-not-allowed',
               triggerClassName
             )}
           >
-            <span className="truncate flex-1 pr-2">
+            <span className="truncate flex-1 pe-2">
               {isLoading ? (
                 <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Loading...
+                  {t('common.combobox.loading')}
                 </span>
               ) : selectedOption ? (
                 <span className="inline-flex items-center gap-2 truncate">
@@ -185,13 +191,13 @@ export function VirtualCombobox({
                     {selectedOption.label}
                   </span>
                   {selectedOption.badge && (
-                    <span className="shrink-0 px-1.5 py-0.5 bg-primary/10 text-primary dark:bg-primary/20 text-[10px] font-semibold rounded">
+                    <span className="shrink-0 px-1.5 py-0.5 bg-accent text-accent-foreground text-[10px] font-semibold rounded-full">
                       {selectedOption.badge}
                     </span>
                   )}
                 </span>
               ) : (
-                placeholder
+                resolvedPlaceholder
               )}
             </span>
 
@@ -207,8 +213,8 @@ export function VirtualCombobox({
                       onChange('')
                     }
                   }}
-                  className="p-0.5 rounded-sm hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
-                  title="Clear selection"
+                  className="p-0.5 rounded-full hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
+                  title={t('common.combobox.clearSelection')}
                 >
                   <X className="h-3.5 w-3.5" />
                 </span>
@@ -219,17 +225,17 @@ export function VirtualCombobox({
         </PopoverTrigger>
 
         <PopoverContent
-          className="w-[--radix-popover-trigger-width] min-w-[300px] p-0 shadow-xl border border-slate-200 dark:border-[#222d42] bg-popover"
+          className="w-[--radix-popover-trigger-width] min-w-[300px] p-0 border border-border bg-popover"
           align="start"
           style={popoverWidth ? { width: popoverWidth } : undefined}
         >
           {/* Search Input Header */}
           <div className="flex items-center border-b border-border/60 px-3 py-2 bg-muted/20">
-            <Search className="h-4 w-4 text-muted-foreground shrink-0 mr-2" />
+            <Search className="h-4 w-4 text-muted-foreground shrink-0 me-2" />
             <input
               type="text"
               className="w-full bg-transparent text-sm placeholder:text-muted-foreground focus:outline-none"
-              placeholder={searchPlaceholder}
+              placeholder={resolvedSearchPlaceholder}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value)
@@ -270,13 +276,13 @@ export function VirtualCombobox({
                     !value ? 'opacity-100 text-primary' : 'opacity-0'
                   )}
                 />
-                <span className="italic">{clearLabel}</span>
+                <span className="italic">{resolvedClearLabel}</span>
               </div>
             )}
 
             {filteredOptions.length === 0 ? (
               <div className="py-6 text-center text-xs text-muted-foreground">
-                {emptyText}
+                {resolvedEmptyText}
               </div>
             ) : (
               <div
@@ -329,7 +335,7 @@ export function VirtualCombobox({
                             <span
                               className={cn(
                                 'truncate',
-                                isSelected ? 'font-semibold text-foreground' : 'text-slate-800 dark:text-slate-200'
+                                isSelected ? 'font-semibold text-foreground' : 'text-popover-foreground'
                               )}
                             >
                               {option.label}
@@ -343,7 +349,7 @@ export function VirtualCombobox({
                         </div>
 
                         {option.badge && (
-                          <span className="ml-2 shrink-0 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                          <span className="ms-2 shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-secondary text-secondary-foreground border border-border">
                             {option.badge}
                           </span>
                         )}

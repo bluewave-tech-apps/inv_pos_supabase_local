@@ -179,7 +179,7 @@ function DashboardPage() {
   if (permissionsQ.isLoading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center gap-2 text-sm text-muted-foreground">
-        <Loader2 className="h-5 w-5 animate-spin text-amber-400" />
+        <Loader2 className="h-5 w-5 animate-spin text-primary-text" />
         <span>
           {isRtl
             ? "جارٍ التحقق من صلاحيات لوحة العمليات..."
@@ -218,7 +218,7 @@ function DashboardPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl font-bold tracking-tight text-foreground md:text-2xl">
+            <h1 className="apple-display text-2xl font-semibold text-foreground md:text-3xl">
               {isRtl
                 ? "لوحة عمليات الشركة المباشرة"
                 : "Company Operations Dashboard"}
@@ -254,14 +254,14 @@ function DashboardPage() {
           className="space-y-4"
         >
           <div className="overflow-x-auto pb-1">
-            <TabsList className="inline-flex h-auto w-max min-w-full justify-start gap-1 border border-[#222d42] bg-[#0f141f] p-1">
+            <TabsList className="inline-flex h-auto w-max min-w-full justify-start gap-1 rounded-full border border-border bg-secondary/80 p-1">
               {allowedTabs.map((tab) => {
                 const Icon = tab.icon;
                 return (
                   <TabsTrigger
                     key={tab.key}
                     value={tab.key}
-                    className="gap-1.5 px-3 py-1.5 text-xs data-[state=active]:bg-amber-500/15 data-[state=active]:text-amber-300"
+                    className="gap-1.5 rounded-full px-3.5 py-1.5 text-xs data-[state=active]:bg-card dark:data-[state=active]:bg-surface-elevated data-[state=active]:text-primary-text"
                   >
                     <Icon className="h-3.5 w-3.5" />
                     <span>{isRtl ? tab.ar : tab.en}</span>

@@ -26,6 +26,9 @@ describe('US3: Financial Configuration, Credit Management & Bank Account Protect
   const suffix = Date.now().toString().slice(-6);
 
   beforeAll(async () => {
+    process.env.BANKING_ENCRYPTION_KEY =
+      process.env.BANKING_ENCRYPTION_KEY || 'vitest-supplier-banking-encryption-key-32b';
+
     // 1. Locate company
     const company = await prisma.company.findFirstOrThrow({ where: { isActive: true } });
     companyId = company.id;

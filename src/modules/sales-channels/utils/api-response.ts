@@ -18,6 +18,7 @@ export function jsonOk(payload: unknown, status = 200): Response {
     status,
     headers: {
       'Content-Type': 'application/json',
+      'Cache-Control': 'no-store, no-cache, must-revalidate, private',
       ...defaultSecurityHeaders,
     },
   })
@@ -34,6 +35,7 @@ export function jsonError(error: unknown, fallbackStatus = 400): Response {
       status,
       headers: {
         'Content-Type': 'application/json',
+        'Cache-Control': 'no-store, no-cache, must-revalidate, private',
         ...defaultSecurityHeaders,
       },
     })

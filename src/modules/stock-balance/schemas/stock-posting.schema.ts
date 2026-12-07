@@ -154,28 +154,90 @@ export const TransferDispatchFormSchema = z.object({
 
 export type TransferDispatchFormInput = z.infer<typeof TransferDispatchFormSchema>;
 
-export const TransferReceiptLineSchema = z.object({
-  inventoryItemId: z.string().min(1, 'Inventory Item is required'),
-  quantityReceivedIntact: z
-    .string()
-    .regex(/^\d+(\.\d{1,4})?$/, 'Intact quantity must have up to 4 decimal places'),
-  quantityDamaged: z
-    .string()
-    .regex(/^\d+(\.\d{1,4})?$/, 'Damaged quantity must have up to 4 decimal places')
-    .optional(),
-  destinationLocationId: z.string().nullable().optional(),
-  damageNotes: z.string().max(500).optional(),
-});
+const nonNegativeDecimal4 = z
+  .string()
+  .regex(/^\d+(\.\d{1,4})?$/, 'Quantity must be non-negative with up to 4 decimal places');
+
+export const TransferReceiptLineSchema = z
+  .object({
+    inventoryItemId: z.string().min(1, 'Inventory Item is required'),
+    batchId: z.string().nullable().optional(),
+    quantityReceivedIntact: nonNegativeDecimal4.default('0'),
+    quantityDamaged: nonNegativeDecimal4.default('0'),
+    quantityShortage: nonNegativeDecimal4.default('0'),
+    destinationLocationId: z.string().nullable().optional(),
+    damagedLocationId: z.string().nullable().optional(),
+    damageNotes: z.string().max(500).optional(),
+    shortageNotes: z.string().max(500).optional(),
+  })
+  .superRefine((line, ctx) => {
+    const intact = parseFloat(line.quantityReceivedIntact || '0');
+    const damaged = parseFloat(line.quantityDamaged || '0');
+    const shortage = parseFloat(line.quantityShortage || '0');
+
+    if (intact + damaged + shortage <= 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'At least one of Intact, Damaged, or Shortage quantity must be greater than 0',
+      });
+    }
+    if (damaged > 0 && (!line.damageNotes || line.damageNotes.trim().length < 3)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['damageNotes'],
+        message: 'Damage reason/notes (min 3 characters) are required when Damaged qty > 0',
+      });
+    }
+    if (shortage > 0 && (!line.shortageNotes || line.shortageNotes.trim().length < 3)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['shortageNotes'],
+        message: 'Shortage reason/notes (min 3 characters) are required when Shortage qty > 0',
+      });
+    }
+  });
 
 export const TransferReceiptFormSchema = z.object({
   companyId: z.string().optional(),
-  dispatchTransactionId: z.string().min(1, 'Dispatch transaction ID is required'),
+  dispatchTransactionId: z.string().min(1, 'Dispatch transaction ID or number is required'),
   destinationWarehouseId: z.string().min(1, 'Destination warehouse is required'),
   notes: z.string().max(1000).optional(),
   lines: z.array(TransferReceiptLineSchema).min(1, 'At least one line is required'),
 });
 
 export type TransferReceiptFormInput = z.infer<typeof TransferReceiptFormSchema>;
+
+export const TransferReturnToSourceRequestSchema = z.object({
+  companyId: z.union([z.string(), z.bigint(), z.number()]).transform(String),
+  dispatchTransactionId: z
+    .union([z.string(), z.bigint(), z.number()])
+    .transform(String)
+    .refine((v) => v.trim().length > 0, 'Dispatch transaction ID or number is required'),
+  recallReason: z
+    .string()
+    .trim()
+    .min(5, 'Recall reason is mandatory (minimum 5 characters)')
+    .max(500),
+  idempotencyKey: z.string().min(8).max(128),
+});
+
+export type TransferReturnToSourceRequestDTO = z.infer<
+  typeof TransferReturnToSourceRequestSchema
+>;
+
+export const TransferReturnToSourceFormSchema = z.object({
+  dispatchTransactionId: z.string().min(1, 'Dispatch transaction ID or number is required'),
+  recallReason: z
+    .string()
+    .trim()
+    .min(5, 'Recall reason is mandatory (minimum 5 characters)')
+    .max(500),
+  idempotencyKey: z.string().min(8).max(128).optional(),
+});
+
+export type TransferReturnToSourceFormInput = z.infer<
+  typeof TransferReturnToSourceFormSchema
+>;
 
 /**
  * Manual Stock Adjustment Modal Schema (from Stock Ledger & Movements)

@@ -187,7 +187,7 @@ export function StockLedgerWorkbench({ renderToolbarActions }: StockLedgerWorkbe
         <Button
           size="sm"
           onClick={() => setAdjustmentModalOpen(true)}
-          className="bg-amber-400 text-slate-950 hover:bg-amber-300 font-semibold text-xs"
+          className="bg-primary text-primary-foreground hover:bg-primary-hover font-semibold text-xs"
         >
           <SlidersHorizontal className="h-4 w-4 mr-1.5" />
           {t('inventory.movementsPage.newAdjustment', 'New Adjustment')}

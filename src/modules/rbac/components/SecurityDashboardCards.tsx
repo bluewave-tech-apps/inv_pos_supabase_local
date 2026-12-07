@@ -162,37 +162,37 @@ export function SecurityDashboardCards({ metrics }: SecurityDashboardCardsProps)
           return (
             <div
               key={idx}
-              className="p-5 rounded-2xl bg-[#111622] border border-slate-800 flex flex-col justify-between hover:border-slate-700 transition-all shadow-sm"
+              className="p-5 rounded-[18px] bg-card border border-border flex flex-col justify-between hover:border-border-strong transition-colors"
             >
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                     {card.title}
                   </span>
-                  <div className="h-8 w-8 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-center text-amber-400">
+                  <div className="h-8 w-8 rounded-[10px] bg-accent border border-primary/20 flex items-center justify-center text-primary-text">
                     <Icon className="h-4 w-4" />
                   </div>
                 </div>
 
-                <div className="text-2xl font-black text-white tracking-tight">
+                <div className="apple-display text-2xl font-semibold text-foreground">
                   {card.mainValue}
                 </div>
-                <div className="text-xs font-semibold text-slate-400 mt-0.5">
+                <div className="text-xs font-semibold text-muted-foreground mt-0.5">
                   {card.mainLabel}
                 </div>
 
-                <div className="text-[11px] text-slate-500 mt-2">
+                <div className="text-[11px] text-muted-foreground mt-2">
                   {card.subtext}
                 </div>
               </div>
 
-              <div className="pt-4 mt-3 border-t border-slate-800/80">
+              <div className="pt-4 mt-3 border-t border-border/80">
                 <Link
                   to={card.link}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-400 hover:text-amber-300 transition-colors"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-text hover:underline transition-colors"
                 >
                   {card.linkText}
-                  <ArrowRight className="h-3 w-3" />
+                  <ArrowRight className="h-3 w-3 rtl:rotate-180" />
                 </Link>
               </div>
             </div>
@@ -203,8 +203,8 @@ export function SecurityDashboardCards({ metrics }: SecurityDashboardCardsProps)
       {/* Quick Action Navigation Grid */}
       <div className="space-y-3">
         <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-amber-400" />
-          <h2 className="text-sm font-bold text-white uppercase tracking-wider">
+          <Sparkles className="h-4 w-4 text-primary-text" />
+          <h2 className="text-sm font-semibold text-foreground uppercase tracking-wider">
             Security Control Portals
           </h2>
         </div>
@@ -216,29 +216,29 @@ export function SecurityDashboardCards({ metrics }: SecurityDashboardCardsProps)
               <Link
                 key={idx}
                 to={ql.to}
-                className="group p-4 rounded-xl bg-[#111622] border border-slate-800 hover:border-amber-500/50 hover:bg-slate-900/60 transition-all flex flex-col justify-between"
+                className="group p-4 rounded-[18px] bg-card border border-border hover:border-primary/40 hover:bg-surface-subtle transition-colors flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <div className="h-8 w-8 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center justify-center group-hover:scale-105 transition-transform">
+                    <div className="h-8 w-8 rounded-[10px] bg-accent text-primary-text border border-primary/20 flex items-center justify-center group-hover:scale-105 transition-transform">
                       <Icon className="h-4 w-4" />
                     </div>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400 group-hover:text-amber-300 transition-colors">
+                    <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-secondary text-muted-foreground group-hover:text-primary-text transition-colors">
                       {ql.badge}
                     </span>
                   </div>
 
-                  <h3 className="font-bold text-sm text-white group-hover:text-amber-400 transition-colors">
+                  <h3 className="font-semibold text-sm text-foreground group-hover:text-primary-text transition-colors">
                     {ql.title}
                   </h3>
-                  <p className="text-xs text-slate-400 mt-1 line-clamp-2">
+                  <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
                     {ql.desc}
                   </p>
                 </div>
 
-                <div className="pt-3 mt-2 flex items-center text-xs font-medium text-slate-500 group-hover:text-amber-300 transition-colors">
+                <div className="pt-3 mt-2 flex items-center text-xs font-medium text-muted-foreground group-hover:text-primary-text transition-colors">
                   <span>Open portal</span>
-                  <ArrowRight className="h-3 w-3 ml-1 group-hover:translate-x-1 transition-transform" />
+                  <ArrowRight className="h-3 w-3 ms-1 group-hover:translate-x-1 rtl:group-hover:-translate-x-1 rtl:rotate-180 transition-transform" />
                 </div>
               </Link>
             )

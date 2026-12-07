@@ -76,15 +76,16 @@ export function calculatePackageVolumeM3(
 }
 
 /**
- * Generates a customer pickup verification code
+ * Generates a customer pickup verification code using CSPRNG
  * e.g., 6 alphanumeric uppercase characters, excluding easily confused characters (O, 0, I, 1)
  */
 export function generateVerificationCode(length: number = 6): string {
   const charset = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = new Uint32Array(length);
+  globalThis.crypto.getRandomValues(bytes);
   let code = '';
   for (let i = 0; i < length; i++) {
-    const randomIndex = Math.floor(Math.random() * charset.length);
-    code += charset[randomIndex];
+    code += charset[bytes[i] % charset.length];
   }
   return code;
 }
@@ -99,4 +100,34 @@ export function isFullyFulfilled(
   const req = new Decimal(requestedQuantity || 0);
   const ful = new Decimal(fulfilledQuantity || 0);
   return ful.gte(req);
+}
+
+/**
+ * Resolves the packable quantity for a fulfillment line:
+ * uses acceptedQuantity when quality inspection has accepted units,
+ * otherwise falls back to pickedQuantity.
+ */
+export function getPackableQuantity(line: {
+  acceptedQuantity?: number | string | Decimal | null;
+  pickedQuantity?: number | string | Decimal | null;
+}): Decimal {
+  const accepted = new Decimal(line.acceptedQuantity?.toString() || 0);
+  if (accepted.gt(0)) {
+    return accepted;
+  }
+  return new Decimal(line.pickedQuantity?.toString() || 0);
+}
+
+/**
+ * Calculates remaining packable quantity for a fulfillment line:
+ * max(0, packable - packed)
+ */
+export function getRemainingPackableQuantity(line: {
+  acceptedQuantity?: number | string | Decimal | null;
+  pickedQuantity?: number | string | Decimal | null;
+  packedQuantity?: number | string | Decimal | null;
+}): Decimal {
+  const packable = getPackableQuantity(line);
+  const packed = new Decimal(line.packedQuantity?.toString() || 0);
+  return Decimal.max(0, packable.sub(packed));
 }

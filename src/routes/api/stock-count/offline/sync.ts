@@ -1,5 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
+import { prisma } from '@/lib/db/prisma'
+import {
+  AuthGuardError,
+  requireAuthenticatedContext,
+} from '@/modules/auth/services/request-guard.server'
 import { SubmitCountEntrySchema } from '@/modules/stock-count/schemas/count-entry.schema'
 
 const OfflineStockCountSyncBodySchema = z.object({
@@ -7,7 +12,7 @@ const OfflineStockCountSyncBodySchema = z.object({
     SubmitCountEntrySchema.extend({
       queueId: z.string().optional(),
       queuedAt: z.string().optional(),
-      counterEmployeeId: z.string(),
+      counterEmployeeId: z.string().optional(),
     })
   ),
 })
@@ -17,6 +22,7 @@ export const Route = createFileRoute('/api/stock-count/offline/sync')({
     handlers: {
       POST: async ({ request }) => {
         try {
+          const ctx = await requireAuthenticatedContext({ request })
           const rawBody = await request.json()
           const parsed = OfflineStockCountSyncBodySchema.parse(rawBody)
 
@@ -24,29 +30,41 @@ export const Route = createFileRoute('/api/stock-count/offline/sync')({
             '@/modules/stock-count/services/count-execution.service'
           )
 
-          // Group queued entries by counterEmployeeId so attribution stays accurate
-          const byEmployee = new Map<string, typeof parsed.entries>()
-          for (const entry of parsed.entries) {
-            const list = byEmployee.get(entry.counterEmployeeId) ?? []
-            list.push(entry)
-            byEmployee.set(entry.counterEmployeeId, list)
-          }
+          const sessionIds = Array.from(
+            new Set(parsed.entries.map((entry) => String(entry.sessionId)))
+          )
+          const ownedSessions = sessionIds.length
+            ? await prisma.inventoryCountSession.findMany({
+                where: {
+                  id: { in: sessionIds },
+                  companyId: ctx.companyId,
+                },
+                select: { id: true },
+              })
+            : []
+          const allowedSessionIds = new Set(ownedSessions.map((s) => s.id))
 
           const syncedQueueIds: string[] = []
           const failed: Array<{ queueId?: string; error: string }> = []
+          const authoritativeCounterEmployeeId = ctx.employeeId.toString()
 
-          for (const [counterEmployeeId, entries] of byEmployee.entries()) {
-            for (const item of entries) {
-              try {
-                const { queueId, queuedAt: _queuedAt, counterEmployeeId: _emp, ...input } = item
-                await countExecutionService.submitEntry(input, counterEmployeeId)
-                if (queueId) syncedQueueIds.push(queueId)
-              } catch (err) {
-                failed.push({
-                  queueId: item.queueId,
-                  error: err instanceof Error ? err.message : 'Failed to sync count entry',
-                })
-              }
+          for (const item of parsed.entries) {
+            if (!allowedSessionIds.has(String(item.sessionId))) {
+              failed.push({
+                queueId: item.queueId,
+                error: 'Forbidden: Stock count session does not belong to your company',
+              })
+              continue
+            }
+            try {
+              const { queueId, queuedAt: _queuedAt, counterEmployeeId: _ignored, ...input } = item
+              await countExecutionService.submitEntry(input, authoritativeCounterEmployeeId)
+              if (queueId) syncedQueueIds.push(queueId)
+            } catch (err) {
+              failed.push({
+                queueId: item.queueId,
+                error: err instanceof Error ? err.message : 'Failed to sync count entry',
+              })
             }
           }
 
@@ -62,18 +80,23 @@ export const Route = createFileRoute('/api/stock-count/offline/sync')({
               status: 200,
               headers: {
                 'Content-Type': 'application/json; charset=utf-8',
-                'Cache-Control': 'no-store',
+                'Cache-Control': 'no-store, no-cache, must-revalidate, private',
               },
             }
           )
         } catch (err) {
           const message = err instanceof Error ? err.message : 'Stock count offline sync failed'
-          const status = message.toLowerCase().includes('unauthorized') ? 401 : 400
+          const status =
+            err instanceof AuthGuardError
+              ? err.status
+              : message.toLowerCase().includes('unauthorized')
+                ? 401
+                : 400
           return new Response(JSON.stringify({ ok: false, error: message }), {
             status,
             headers: {
               'Content-Type': 'application/json; charset=utf-8',
-              'Cache-Control': 'no-store',
+              'Cache-Control': 'no-store, no-cache, must-revalidate, private',
             },
           })
         }

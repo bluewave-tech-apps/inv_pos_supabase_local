@@ -69,7 +69,11 @@ function generateDefaultPassword(): string {
   const numbers = '23456789'
   const symbols = '!@#$%&*+'
 
-  const getRandom = (chars: string) => chars[Math.floor(Math.random() * chars.length)]
+  const getRandom = (chars: string) => {
+    const buf = new Uint32Array(1)
+    globalThis.crypto.getRandomValues(buf)
+    return chars[buf[0] % chars.length]
+  }
 
   const chars = [
     getRandom(upper),
@@ -86,7 +90,9 @@ function generateDefaultPassword(): string {
     chars.push(getRandom(all))
   }
   for (let i = chars.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
+    const buf = new Uint32Array(1)
+    globalThis.crypto.getRandomValues(buf)
+    const j = buf[0] % (i + 1)
     ;[chars[i], chars[j]] = [chars[j], chars[i]]
   }
   return chars.join('')
@@ -284,41 +290,41 @@ export function EmployeeInviteWizard({
     if (!createdResult) return
     const cleanPhone = createdResult.phone.replace(/[^0-9]/g, '')
     const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(shareMessage)}`
-    window.open(url, '_blank')
+    window.open(url, '_blank', 'noopener,noreferrer')
   }
 
   const handleShareEmail = () => {
     if (!createdResult) return
     const subject = `Welcome to the Team — Your Account Credentials`
     const url = `mailto:${createdResult.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(shareMessage)}`
-    window.open(url, '_blank')
+    window.open(url, '_blank', 'noopener,noreferrer')
   }
 
   return (
-    <Card className={cn('max-w-2xl mx-auto border-[#222d42] bg-[#111622] text-slate-100 shadow-2xl', isModal && 'max-w-full border-0 bg-transparent shadow-none')}>
-      <CardHeader className="border-b border-slate-800 pb-5">
+    <Card className={cn('max-w-2xl mx-auto border-border bg-card text-foreground shadow-2xl', isModal && 'max-w-full border-0 bg-transparent shadow-none')}>
+      <CardHeader className="border-b border-border pb-5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20">
               <UserPlus className="h-5 w-5" />
             </div>
             <div>
-              <CardTitle className="text-lg font-bold text-white">
+              <CardTitle className="text-lg font-bold text-foreground">
                 {t('employees.wizard.title')}
               </CardTitle>
-              <CardDescription className="text-xs text-slate-400">
+              <CardDescription className="text-xs text-muted-foreground">
                 {t('employees.wizard.subtitle')}
               </CardDescription>
             </div>
           </div>
 
           {!createdResult && (
-            <div className="flex items-center gap-1.5 text-xs font-mono text-slate-400">
+            <div className="flex items-center gap-1.5 text-xs font-mono text-muted-foreground">
               <span
                 className={`px-2 py-0.5 rounded ${
                   currentStep === 1
-                    ? 'bg-amber-500 text-slate-950 font-bold'
-                    : 'bg-slate-800'
+                    ? 'bg-primary text-primary-foreground font-bold'
+                    : 'bg-secondary'
                 }`}
               >
                 1
@@ -326,8 +332,8 @@ export function EmployeeInviteWizard({
               <span
                 className={`px-2 py-0.5 rounded ${
                   currentStep === 2
-                    ? 'bg-amber-500 text-slate-950 font-bold'
-                    : 'bg-slate-800'
+                    ? 'bg-primary text-primary-foreground font-bold'
+                    : 'bg-secondary'
                 }`}
               >
                 2
@@ -335,8 +341,8 @@ export function EmployeeInviteWizard({
               <span
                 className={`px-2 py-0.5 rounded ${
                   currentStep === 3
-                    ? 'bg-amber-500 text-slate-950 font-bold'
-                    : 'bg-slate-800'
+                    ? 'bg-primary text-primary-foreground font-bold'
+                    : 'bg-secondary'
                 }`}
               >
                 3
@@ -348,8 +354,8 @@ export function EmployeeInviteWizard({
 
       <CardContent className="pt-6">
         {serverError && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-red-950/40 p-3 text-xs text-red-300">
-            <AlertCircle className="h-4 w-4 shrink-0 text-red-400 mt-0.5" />
+          <div className="mb-4 flex items-start gap-2.5 rounded-[11px] border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] p-3 text-xs text-[var(--status-rose-text)]">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
             <div>{serverError}</div>
           </div>
         )}
@@ -358,19 +364,19 @@ export function EmployeeInviteWizard({
         {createdResult ? (
           <div className="space-y-6 py-2">
             <div className="text-center space-y-2">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shadow-lg">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--status-emerald-bg)] text-[var(--status-emerald-text)] border border-[var(--status-emerald-border)]">
                 <Check className="h-6 w-6" />
               </div>
-              <h3 className="text-lg font-bold text-white">{t('employees.wizard.createSuccess')}</h3>
-              <p className="text-xs text-slate-400 max-w-md mx-auto">
+              <h3 className="text-lg font-bold text-foreground">{t('employees.wizard.createSuccess')}</h3>
+              <p className="text-xs text-muted-foreground max-w-md mx-auto">
                 {t('employees.wizard.createSuccessDesc')}
               </p>
             </div>
 
             {/* Credentials Card */}
-            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
-                <span className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
+            <div className="rounded-xl border border-border bg-card/60 p-4 space-y-3">
+              <div className="flex items-center justify-between border-b border-border/80 pb-2">
+                <span className="text-xs font-semibold text-foreground/85 uppercase tracking-wider">
                   Credentials Summary
                 </span>
                 <span className="inline-flex items-center gap-1 rounded bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-400 border border-amber-500/20">
@@ -380,26 +386,26 @@ export function EmployeeInviteWizard({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
-                  <span className="text-slate-500 block">Staff Member:</span>
-                  <span className="text-white font-medium">{createdResult.name}</span>
+                  <span className="text-muted-foreground block">Staff Member:</span>
+                  <span className="text-foreground font-medium">{createdResult.name}</span>
                 </div>
                 <div>
-                  <span className="text-slate-500 block">Assigned Role:</span>
-                  <span className="text-white font-medium">{createdResult.roleName}</span>
+                  <span className="text-muted-foreground block">Assigned Role:</span>
+                  <span className="text-foreground font-medium">{createdResult.roleName}</span>
                 </div>
                 <div>
-                  <span className="text-slate-500 block">Work Email:</span>
-                  <span className="text-white font-mono">{createdResult.email}</span>
+                  <span className="text-muted-foreground block">Work Email:</span>
+                  <span className="text-foreground font-mono">{createdResult.email}</span>
                 </div>
                 <div>
-                  <span className="text-slate-500 block">Contact Phone:</span>
-                  <span className="text-white font-mono">{createdResult.phone}</span>
+                  <span className="text-muted-foreground block">Contact Phone:</span>
+                  <span className="text-foreground font-mono">{createdResult.phone}</span>
                 </div>
               </div>
 
               {/* Temporary Password Highlight Box */}
-              <div className="pt-2 border-t border-slate-800/80">
-                <span className="text-[11px] font-medium text-slate-400 block mb-1">
+              <div className="pt-2 border-t border-border/80">
+                <span className="text-[11px] font-medium text-muted-foreground block mb-1">
                   Default Temporary Password:
                 </span>
                 <div className="flex items-center gap-2">
@@ -410,7 +416,7 @@ export function EmployeeInviteWizard({
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="text-slate-400 hover:text-white ml-2"
+                      className="text-muted-foreground hover:text-white ml-2"
                     >
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
@@ -420,7 +426,7 @@ export function EmployeeInviteWizard({
                     variant="outline"
                     size="sm"
                     onClick={() => copyToClipboard(createdResult.temporaryPassword, 'password')}
-                    className="border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
+                    className="border-border bg-card text-foreground hover:bg-secondary/80"
                   >
                     {copiedField === 'password' ? (
                       <>
@@ -440,7 +446,7 @@ export function EmployeeInviteWizard({
 
             {/* Direct Sharing Buttons */}
             <div className="space-y-2">
-              <span className="text-xs font-semibold text-slate-400 block">
+              <span className="text-xs font-semibold text-muted-foreground block">
                 Direct Credential Delivery Options:
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -470,7 +476,7 @@ export function EmployeeInviteWizard({
                 type="button"
                 variant="outline"
                 onClick={() => copyToClipboard(shareMessage, 'all')}
-                className="w-full border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white text-xs"
+                className="w-full border-border bg-card text-foreground/85 hover:bg-secondary/80 hover:text-white text-xs"
               >
                 {copiedField === 'all' ? (
                   <>
@@ -487,18 +493,18 @@ export function EmployeeInviteWizard({
             </div>
 
             {/* Back to Employees Directory / Finish */}
-            <div className="pt-4 border-t border-slate-800 text-center">
+            <div className="pt-4 border-t border-border text-center">
               {onClose ? (
                 <Button
                   type="button"
                   onClick={onClose}
-                  className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-8"
+                  className="bg-primary hover:bg-primary-hover text-primary-foreground font-semibold px-8"
                 >
                   {t('employees.wizard.backToList')}
                 </Button>
               ) : (
                 <Link to={'/employees' as any}>
-                  <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-6">
+                  <Button className="bg-primary hover:bg-primary-hover text-primary-foreground font-semibold px-6">
                     {t('employees.wizard.backToList')}
                   </Button>
                 </Link>
@@ -512,12 +518,12 @@ export function EmployeeInviteWizard({
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-slate-300">
+                    <label className="text-xs font-medium text-foreground/85">
                       {t('employees.wizard.firstName')} *
                     </label>
                     <Input
                       placeholder="Marcus"
-                      className="border-slate-800 bg-slate-900/80 text-white"
+                      className="border-border bg-card/80 text-foreground"
                       {...register('firstName')}
                     />
                     {errors.firstName && (
@@ -525,12 +531,12 @@ export function EmployeeInviteWizard({
                     )}
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-slate-300">
+                    <label className="text-xs font-medium text-foreground/85">
                       {t('employees.wizard.lastName')} *
                     </label>
                     <Input
                       placeholder="Vance"
-                      className="border-slate-800 bg-slate-900/80 text-white"
+                      className="border-border bg-card/80 text-foreground"
                       {...register('lastName')}
                     />
                     {errors.lastName && (
@@ -541,7 +547,7 @@ export function EmployeeInviteWizard({
 
                 {/* Mandatory Work Email */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-slate-300 flex items-center justify-between">
+                  <label className="text-xs font-medium text-foreground/85 flex items-center justify-between">
                     <span>{t('employees.wizard.emailLabel')} *</span>
                     <span className="text-[10px] text-amber-400">Required</span>
                   </label>
@@ -549,10 +555,10 @@ export function EmployeeInviteWizard({
                     <Input
                       type="email"
                       placeholder="marcus.vance@company.com"
-                      className="pl-9 border-slate-800 bg-slate-900/80 text-white"
+                      className="pl-9 border-border bg-card/80 text-foreground"
                       {...register('email')}
                     />
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   </div>
                   {errors.email && (
                     <p className="text-[11px] text-red-400">{errors.email.message}</p>
@@ -561,17 +567,17 @@ export function EmployeeInviteWizard({
 
                 {/* Mandatory Contact Phone */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-slate-300 flex items-center justify-between">
+                  <label className="text-xs font-medium text-foreground/85 flex items-center justify-between">
                     <span>{t('employees.wizard.phoneLabel')} *</span>
                     <span className="text-[10px] text-amber-400">Required</span>
                   </label>
                   <div className="relative">
                     <Input
                       placeholder="+1 (555) 019-2834"
-                      className="pl-9 border-slate-800 bg-slate-900/80 text-white"
+                      className="pl-9 border-border bg-card/80 text-foreground"
                       {...register('phone')}
                     />
-                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
+                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   </div>
                   {errors.phone && (
                     <p className="text-[11px] text-red-400">{errors.phone.message}</p>
@@ -579,12 +585,12 @@ export function EmployeeInviteWizard({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-xs font-medium text-foreground/85">
                     {t('employees.detail.jobTitle')}
                   </label>
                   <Input
                     placeholder="Senior Inventory Specialist"
-                    className="border-slate-800 bg-slate-900/80 text-white"
+                    className="border-border bg-card/80 text-foreground"
                     {...register('jobTitle')}
                   />
                 </div>
@@ -595,15 +601,15 @@ export function EmployeeInviteWizard({
             {currentStep === 2 && (
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-xs font-medium text-foreground/85">
                     {t('employees.wizard.branchSelect')} *
                   </label>
                   <select
-                    className="w-full rounded-md border border-slate-800 bg-slate-900/80 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+                    className="w-full rounded-md border border-border bg-card/80 px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
                     {...register('primaryBranchId')}
                   >
                     {availableBranches.map((b) => (
-                      <option key={b.id} value={b.id} className="bg-slate-900">
+                      <option key={b.id} value={b.id} className="bg-card">
                         {b.name}
                       </option>
                     ))}
@@ -611,12 +617,12 @@ export function EmployeeInviteWizard({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-xs font-medium text-foreground/85">
                     {t('employees.detail.code')}
                   </label>
                   <Input
                     placeholder="EMP-00921"
-                    className="border-slate-800 bg-slate-900/80 text-white font-mono"
+                    className="border-border bg-card/80 text-foreground font-mono"
                     {...register('employeeNumber')}
                   />
                 </div>
@@ -629,11 +635,11 @@ export function EmployeeInviteWizard({
                 {/* Real Roles List */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-medium text-slate-300">
+                    <label className="text-xs font-medium text-foreground/85">
                       {t('employees.wizard.roleSelect')} *
                     </label>
                     {isRolesLoading && (
-                      <span className="text-[11px] text-slate-500 flex items-center gap-1">
+                      <span className="text-[11px] text-muted-foreground flex items-center gap-1">
                         <Loader2 className="h-3 w-3 animate-spin" /> {t('common.actions.loading')}
                       </span>
                     )}
@@ -648,17 +654,17 @@ export function EmployeeInviteWizard({
                         className={`flex flex-col text-left p-3 rounded-lg border transition-all ${
                           selectedRole === r.id
                             ? 'border-amber-400 bg-amber-500/10 text-white font-medium'
-                            : 'border-slate-800 bg-slate-900/50 text-slate-400 hover:border-slate-700'
+                            : 'border-border bg-card/50 text-muted-foreground hover:border-border-strong'
                         }`}
                       >
                         <div className="flex items-center justify-between w-full">
-                          <span className="font-semibold text-xs text-slate-200">{r.name}</span>
+                          <span className="font-semibold text-xs text-foreground">{r.name}</span>
                           {selectedRole === r.id && (
                             <Check className="h-4 w-4 text-amber-400 shrink-0" />
                           )}
                         </div>
                         {r.description && (
-                          <span className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
+                          <span className="text-[11px] text-muted-foreground line-clamp-1 mt-0.5">
                             {r.description}
                           </span>
                         )}
@@ -669,8 +675,8 @@ export function EmployeeInviteWizard({
 
                 {/* Scope Selection */}
                 {selectedRole && (
-                  <div className="space-y-2 pt-2 border-t border-slate-800">
-                    <label className="text-xs font-medium text-slate-300">
+                  <div className="space-y-2 pt-2 border-t border-border">
+                    <label className="text-xs font-medium text-foreground/85">
                       {t('security.roles.colScope')}
                     </label>
                     <div className="grid grid-cols-3 gap-2">
@@ -682,7 +688,7 @@ export function EmployeeInviteWizard({
                           className={`p-2 rounded-lg border text-center text-xs font-medium transition-all ${
                             scopeType === st
                               ? 'border-amber-400 bg-amber-500/10 text-amber-300'
-                              : 'border-slate-800 bg-slate-900/50 text-slate-400 hover:border-slate-700'
+                              : 'border-border bg-card/50 text-muted-foreground hover:border-border-strong'
                           }`}
                         >
                           {st}
@@ -710,12 +716,12 @@ export function EmployeeInviteWizard({
                           setDefaultPassword(e.target.value)
                           setValue('initialPassword', e.target.value)
                         }}
-                        className="border-slate-800 bg-slate-900 text-white font-mono text-sm pr-9"
+                        className="border-border bg-card text-foreground font-mono text-sm pr-9"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-white"
                       >
                         {showPassword ? (
                           <EyeOff className="h-4 w-4" />
@@ -730,7 +736,7 @@ export function EmployeeInviteWizard({
                       variant="outline"
                       size="sm"
                       onClick={handleRegeneratePassword}
-                      className="border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white text-xs shrink-0"
+                      className="border-border bg-card text-foreground/85 hover:bg-secondary/80 hover:text-white text-xs shrink-0"
                     >
                       <RefreshCw className="h-3.5 w-3.5 mr-1" />
                       {t('common.actions.refresh')}
@@ -741,13 +747,13 @@ export function EmployeeInviteWizard({
             )}
 
             {/* Navigation buttons */}
-            <div className="flex items-center justify-between pt-4 border-t border-slate-800">
+            <div className="flex items-center justify-between pt-4 border-t border-border">
               {currentStep > 1 ? (
                 <Button
                   type="button"
                   variant="outline"
                   onClick={prevStep}
-                  className="border-slate-700 text-slate-300 hover:bg-slate-800"
+                  className="border-border text-foreground/85 hover:bg-secondary/80"
                 >
                   <ChevronLeft className="mr-1 h-4 w-4" />
                   {t('common.actions.back')}
@@ -757,13 +763,13 @@ export function EmployeeInviteWizard({
                   type="button"
                   variant="ghost"
                   onClick={onClose}
-                  className="text-slate-400 hover:text-white"
+                  className="text-muted-foreground hover:text-white"
                 >
                   {t('common.actions.cancel')}
                 </Button>
               ) : (
                 <Link to={'/employees' as any}>
-                  <Button variant="ghost" className="text-slate-400 hover:text-white">
+                  <Button variant="ghost" className="text-muted-foreground hover:text-white">
                     {t('common.actions.cancel')}
                   </Button>
                 </Link>
@@ -783,7 +789,7 @@ export function EmployeeInviteWizard({
                     }
                     nextStep()
                   }}
-                  className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold"
+                  className="bg-primary hover:bg-primary-hover text-primary-foreground font-semibold"
                 >
                   {t('employees.wizard.nextStep')}
                   <ChevronRight className="ml-1 h-4 w-4" />
@@ -792,7 +798,7 @@ export function EmployeeInviteWizard({
                 <Button
                   type="submit"
                   disabled={isSubmitting}
-                  className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold"
+                  className="bg-primary hover:bg-primary-hover text-primary-foreground font-semibold"
                 >
                   {isSubmitting ? (
                     <>

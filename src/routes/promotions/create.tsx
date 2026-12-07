@@ -1,5 +1,6 @@
 import React from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { PromotionWizard } from '@/modules/promotions/components/PromotionWizard'
@@ -8,8 +9,8 @@ import { PromotionRouteErrorFallback } from '@/modules/promotions/components/Pro
 export const Route = createFileRoute('/promotions/create')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Create Promotion',
-      description: '7-step promotion configuration wizard for conditions, rewards, channels, and stacking.',
+      title: i18n.t('promotions:meta.createTitle'),
+      description: i18n.t('promotions:meta.createDescription'),
     }),
   }),
   errorComponent: ({ error, reset }) => (

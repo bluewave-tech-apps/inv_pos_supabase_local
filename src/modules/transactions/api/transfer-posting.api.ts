@@ -5,6 +5,7 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import {
   TransferDispatchInputSchema,
   TransferReceiptInputSchema,
@@ -19,8 +20,14 @@ export const dispatchStockTransferServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data }) => {
-    const { actorEmployeeId, ...payload } = data;
-    return await transferPostingService.dispatchTransfer(payload, actorEmployeeId);
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['transfers.dispatch.post', 'inventory.transfers.dispatch'],
+    });
+    const { actorEmployeeId: _ignored, ...payload } = data;
+    return await transferPostingService.dispatchTransfer(
+      { ...payload, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
+    );
   });
 
 export const receiveStockTransferServerFn = createServerFn({ method: 'POST' })
@@ -30,8 +37,14 @@ export const receiveStockTransferServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data }) => {
-    const { actorEmployeeId, ...payload } = data;
-    return await transferPostingService.receiveTransfer(payload, actorEmployeeId);
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['transfers.receiving.post', 'inventory.transfers.receive'],
+    });
+    const { actorEmployeeId: _ignored, ...payload } = data;
+    return await transferPostingService.receiveTransfer(
+      { ...payload, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
+    );
   });
 
 export const resolveTransferShortageServerFn = createServerFn({ method: 'POST' })
@@ -40,11 +53,17 @@ export const resolveTransferShortageServerFn = createServerFn({ method: 'POST' }
       investigationId: z.string().min(1),
       resolutionAction: z.enum(['WRITE_OFF_LOSS', 'LOCATED_LATE_RECEIPT']),
       resolutionNotes: z.string().min(3),
-      approverEmployeeId: z.string().min(1),
+      approverEmployeeId: z.string().min(1).optional(),
       idempotencyKey: z.string().min(4),
     })
   )
   .handler(async ({ data }) => {
-    return await transferShortageService.resolveShortageInvestigation(data);
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['transfers.exception.resolve', 'inventory.transfers.receive'],
+    });
+    return await transferShortageService.resolveShortageInvestigation({
+      ...data,
+      approverEmployeeId: ctx.employeeId.toString(),
+    });
   });
 

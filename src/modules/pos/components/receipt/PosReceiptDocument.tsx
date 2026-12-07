@@ -317,7 +317,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
               : lbl('Sales Receipt', 'إيصال مبيعات')}
           </div>
           {receipt.paymentStatus && receipt.paymentStatus !== 'PAID' && (
-            <div className="mt-0.5 inline-block border border-slate-800 px-1.5 py-0.5 text-[9.5px] font-bold uppercase">
+            <div className="mt-0.5 inline-block border border-border px-1.5 py-0.5 text-[9.5px] font-bold uppercase">
               {receipt.paymentStatus}
             </div>
           )}
@@ -366,7 +366,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
 
         {/* Optional Pickup / Delivery Snapshot */}
         {deliveryInfo?.deliveryMethod && deliveryInfo.deliveryMethod !== 'IMMEDIATE_SALE' && (
-          <section className="my-2 border border-slate-800 bg-slate-50 p-2 text-center space-y-1">
+          <section className="my-2 border border-border bg-slate-50 p-2 text-center space-y-1">
             <div className="font-bold uppercase tracking-wide text-[10.5px]">
               {deliveryInfo.deliveryMethod === 'CUSTOMER_PICKUP'
                 ? lbl('Store Pickup', 'استلام من المتجر')
@@ -423,7 +423,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
                     )}
                   </div>
                   {showTax && lineTax > 0 && (
-                    <div className="text-[9.5px] text-slate-500 font-mono-numbers">
+                    <div className="text-[9.5px] text-muted-foreground font-mono-numbers">
                       {lbl('VAT', 'ضريبة')} {l.taxRatePercent ? `(${l.taxRatePercent}%) ` : ''}
                       {money(lineTax)}
                     </div>
@@ -502,7 +502,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
                   className={is58mm ? 'h-24 w-24' : 'h-28 w-28'}
                 />
               ) : (
-                <div className="h-24 w-24 flex items-center justify-center text-[10px] text-slate-400">
+                <div className="h-24 w-24 flex items-center justify-center text-[10px] text-muted-foreground">
                   QR
                 </div>
               )}
@@ -532,7 +532,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
               </p>
             )}
           {receipt.companyWebsite && (
-            <p className="font-mono-numbers text-[9.5px] text-slate-500">
+            <p className="font-mono-numbers text-[9.5px] text-muted-foreground">
               {receipt.companyWebsite}
             </p>
           )}
@@ -553,7 +553,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
     >
       {/* Reprint Watermark Banner */}
       {isReprint && (
-        <div className="rounded border-2 border-slate-800 bg-slate-100 px-4 py-1.5 text-center text-xs font-bold uppercase tracking-widest text-slate-900">
+        <div className="rounded border-2 border-border bg-slate-100 px-4 py-1.5 text-center text-xs font-bold uppercase tracking-widest text-slate-900">
           {lbl(
             `DUPLICATE / AUDITED REPRINT ${copyLabel}`.trim(),
             `نسخة طبق الأصل — إعادة طباعة موثقة ${copyLabel}`.trim()
@@ -631,7 +631,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
       {/* Seller Branch & Bill-To Customer Cards */}
       <section className="grid grid-cols-2 gap-4 text-xs">
         <div className="rounded border border-slate-200 bg-slate-50/70 p-3.5 space-y-1">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
             {lbl('Issuing Branch & Terminal', 'الفرع ونقطة البيع')}
           </div>
           <div dir="auto" className="font-bold text-slate-950">
@@ -671,7 +671,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
         </div>
 
         <div className="rounded border border-slate-200 bg-slate-50/70 p-3.5 space-y-1">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
             {lbl('Bill To / Customer', 'بيانات العميل')}
           </div>
           <div dir="auto" className="font-bold text-slate-950">
@@ -712,13 +712,13 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
           <tbody className="divide-y divide-slate-200">
             {receipt.lines.map((l, idx) => (
               <tr key={idx}>
-                <td className="py-2 px-2 font-mono-numbers text-slate-500">{idx + 1}</td>
+                <td className="py-2 px-2 font-mono-numbers text-muted-foreground">{idx + 1}</td>
                 <td className="py-2 px-2">
                   <div dir="auto" className="font-semibold text-slate-950">
                     {l.name}
                   </div>
                   {l.sku && (
-                    <div className="font-mono-numbers text-[10.5px] text-slate-500">{l.sku}</div>
+                    <div className="font-mono-numbers text-[10.5px] text-muted-foreground">{l.sku}</div>
                   )}
                 </td>
                 <td className="py-2 px-2 text-end font-mono-numbers">
@@ -751,7 +751,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
               {qrDataUrl ? (
                 <img src={qrDataUrl} alt={`QR ${receipt.receiptNumber}`} className="h-28 w-28" />
               ) : (
-                <div className="h-28 w-28 flex items-center justify-center text-xs text-slate-400">
+                <div className="h-28 w-28 flex items-center justify-center text-xs text-muted-foreground">
                   QR
                 </div>
               )}
@@ -779,7 +779,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
             )}
             {receipt.returnPolicyText &&
               receipt.returnPolicyText.trim() !== (receipt.receiptFooter ?? '').trim() && (
-                <p dir="auto" className="text-[10.5px] text-slate-500 leading-relaxed">
+                <p dir="auto" className="text-[10.5px] text-muted-foreground leading-relaxed">
                   {receipt.returnPolicyText}
                 </p>
               )}
@@ -826,7 +826,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
         </div>
       </section>
 
-      <footer className="border-t border-slate-200 pt-3 flex flex-wrap justify-between gap-2 text-[11px] text-slate-500">
+      <footer className="border-t border-slate-200 pt-3 flex flex-wrap justify-between gap-2 text-[11px] text-muted-foreground">
         <span>{lbl('Thank you for your business!', 'شكراً لتعاملكم معنا!')}</span>
         <span className="font-mono-numbers">
           {receipt.companyWebsite || receipt.companyEmail || receipt.receiptNumber}

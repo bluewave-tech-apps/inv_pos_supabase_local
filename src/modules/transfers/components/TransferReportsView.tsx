@@ -56,7 +56,7 @@ export const TransferReportsView: React.FC<TransferReportsViewProps> = ({
             <h1 className="text-xl font-bold text-slate-900">
               In-Transit Aging SLA & Transfer Movement Analytics
             </h1>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted-foreground">
               Real-time custody tracking across Singleton Virtual Transit Warehouse
               (WH-TRANSIT-VIRTUAL).
             </p>
@@ -68,25 +68,25 @@ export const TransferReportsView: React.FC<TransferReportsViewProps> = ({
       {kpis && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <p className="text-xs font-medium text-slate-500">Active In-Transit Units</p>
+            <p className="text-xs font-medium text-muted-foreground">Active In-Transit Units</p>
             <p className="mt-1 font-mono text-2xl font-bold text-indigo-600">
               {kpis.totalActiveInTransitUnits}
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <p className="text-xs font-medium text-slate-500">Overdue SLA Shipments</p>
+            <p className="text-xs font-medium text-muted-foreground">Overdue SLA Shipments</p>
             <p className="mt-1 font-mono text-2xl font-bold text-rose-600">
               {kpis.overdueInTransitCount}
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <p className="text-xs font-medium text-slate-500">Open Investigations</p>
+            <p className="text-xs font-medium text-muted-foreground">Open Investigations</p>
             <p className="mt-1 font-mono text-2xl font-bold text-amber-600">
               {kpis.openInvestigationCount}
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <p className="text-xs font-medium text-slate-500">In-Transit Financial Valuation</p>
+            <p className="text-xs font-medium text-muted-foreground">In-Transit Financial Valuation</p>
             <p className="mt-1 font-mono text-2xl font-bold text-emerald-700">
               {kpis.totalActiveInTransitValuation ?? 'Restricted'}
             </p>
@@ -127,7 +127,7 @@ export const TransferReportsView: React.FC<TransferReportsViewProps> = ({
             <tbody className="divide-y divide-slate-100">
               {agingRows.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-6 text-center text-slate-500">
+                  <td colSpan={6} className="px-4 py-6 text-center text-muted-foreground">
                     No active in-transit transfers match the current filter.
                   </td>
                 </tr>

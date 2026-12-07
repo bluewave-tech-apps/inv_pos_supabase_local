@@ -7,6 +7,7 @@
  */
 
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Dialog,
   DialogContent,
@@ -21,6 +22,7 @@ import { usePOSCartStore } from '../stores/pos-cart.store'
 import { ArrowRight, AlertTriangle, Check, X } from 'lucide-react'
 
 export const CustomerChangeConfirmationModal: React.FC = () => {
+  const { t } = useTranslation('pos')
   const pendingChange = usePOSCartStore((s) => s.pendingCustomerChange)
   const applyPendingCustomerChange = usePOSCartStore((s) => s.applyPendingCustomerChange)
   const revertPendingCustomerChange = usePOSCartStore((s) => s.revertPendingCustomerChange)
@@ -36,31 +38,35 @@ export const CustomerChangeConfirmationModal: React.FC = () => {
         <DialogHeader>
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-5 w-5 text-amber-500" />
-            <DialogTitle>Recalculate Prices for Customer?</DialogTitle>
+            <DialogTitle>{t('registerOps.customerChange.title')}</DialogTitle>
           </div>
           <DialogDescription>
-            Switching customer to{' '}
-            <span className="font-semibold text-foreground">
-              {customerName || 'Walk-in / Default'}
-            </span>{' '}
-            affects active price lists and tier rules. Please review the itemized price changes.
+            {t('registerOps.customerChange.description', {
+              customerName: customerName || t('registerOps.customerChange.walkinDefault'),
+            })}
           </DialogDescription>
         </DialogHeader>
 
         {/* Totals Summary */}
         <div className="grid grid-cols-3 gap-3 p-3 bg-muted/40 rounded-lg text-sm border my-2">
           <div>
-            <div className="text-muted-foreground text-xs">Current Subtotal</div>
+            <div className="text-muted-foreground text-xs">
+              {t('registerOps.customerChange.currentSubtotal')}
+            </div>
             <div className="font-semibold text-base">${Number(diff.totalOldSubtotal).toFixed(2)}</div>
           </div>
           <div>
-            <div className="text-muted-foreground text-xs">New Subtotal</div>
+            <div className="text-muted-foreground text-xs">
+              {t('registerOps.customerChange.newSubtotal')}
+            </div>
             <div className="font-semibold text-base text-primary">
               ${Number(diff.totalNewSubtotal).toFixed(2)}
             </div>
           </div>
           <div>
-            <div className="text-muted-foreground text-xs">Net Variance</div>
+            <div className="text-muted-foreground text-xs">
+              {t('registerOps.customerChange.netVariance')}
+            </div>
             <div
               className={`font-semibold text-base ${
                 isPositiveVariance ? 'text-destructive' : 'text-emerald-600'
@@ -76,13 +82,13 @@ export const CustomerChangeConfirmationModal: React.FC = () => {
           <table className="w-full text-xs">
             <thead className="bg-muted text-muted-foreground sticky top-0">
               <tr>
-                <th className="p-2 text-left">Item</th>
-                <th className="p-2 text-center">Qty</th>
-                <th className="p-2 text-right">Current</th>
+                <th className="p-2 text-start">{t('registerOps.customerChange.colItem')}</th>
+                <th className="p-2 text-center">{t('registerOps.customerChange.colQty')}</th>
+                <th className="p-2 text-end">{t('registerOps.customerChange.colCurrent')}</th>
                 <th className="p-2 text-center"></th>
-                <th className="p-2 text-right">New Price</th>
-                <th className="p-2 text-right">Diff</th>
-                <th className="p-2 text-left">Price List</th>
+                <th className="p-2 text-end">{t('registerOps.customerChange.colNewPrice')}</th>
+                <th className="p-2 text-end">{t('registerOps.customerChange.colDiff')}</th>
+                <th className="p-2 text-start">{t('registerOps.customerChange.colPriceList')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -93,17 +99,17 @@ export const CustomerChangeConfirmationModal: React.FC = () => {
                   <tr key={line.inventoryItemId} className={isDiff ? 'bg-amber-50/40 dark:bg-amber-950/20' : ''}>
                     <td className="p-2 font-medium">{line.name}</td>
                     <td className="p-2 text-center">{Number(line.quantity).toFixed(0)}</td>
-                    <td className="p-2 text-right text-muted-foreground">
+                    <td className="p-2 text-end text-muted-foreground">
                       ${Number(line.oldUnitPrice).toFixed(2)}
                     </td>
                     <td className="p-2 text-center">
-                      <ArrowRight className="h-3 w-3 inline text-muted-foreground" />
+                      <ArrowRight className="h-3 w-3 inline text-muted-foreground rtl:rotate-180" />
                     </td>
-                    <td className="p-2 text-right font-medium">
+                    <td className="p-2 text-end font-medium">
                       ${Number(line.newUnitPrice).toFixed(2)}
                     </td>
                     <td
-                      className={`p-2 text-right font-semibold ${
+                      className={`p-2 text-end font-semibold ${
                         diffNum > 0 ? 'text-amber-600' : diffNum < 0 ? 'text-emerald-600' : 'text-muted-foreground'
                       }`}
                     >
@@ -116,7 +122,9 @@ export const CustomerChangeConfirmationModal: React.FC = () => {
                           {line.newPriceListCode}
                         </Badge>
                       ) : (
-                        <span className="text-muted-foreground text-[10px]">Standard</span>
+                        <span className="text-muted-foreground text-[10px]">
+                          {t('registerOps.customerChange.standardPriceList')}
+                        </span>
                       )}
                     </td>
                   </tr>
@@ -128,10 +136,10 @@ export const CustomerChangeConfirmationModal: React.FC = () => {
 
         <DialogFooter className="gap-2 sm:gap-0 mt-3">
           <Button variant="outline" onClick={revertPendingCustomerChange} className="gap-1">
-            <X className="h-4 w-4" /> Keep Existing Prices
+            <X className="h-4 w-4" /> {t('registerOps.customerChange.keepExisting')}
           </Button>
           <Button onClick={applyPendingCustomerChange} className="gap-1">
-            <Check className="h-4 w-4" /> Apply Recalculated Prices
+            <Check className="h-4 w-4" /> {t('registerOps.customerChange.applyRecalculated')}
           </Button>
         </DialogFooter>
       </DialogContent>

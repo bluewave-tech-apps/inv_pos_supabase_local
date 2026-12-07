@@ -22,16 +22,17 @@ const reconService = new StockReconciliationsService();
 export const startStockReconciliationServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => StartReconciliationRequestSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     return await reconService.startReconciliation(
       {
         ...data,
-        companyId: data.companyId || ctx.companyId.toString(),
+        companyId: ctx.companyId.toString(),
       },
       ctx.employeeId?.toString()
     );
@@ -43,12 +44,13 @@ export const startStockReconciliationServerFn = createServerFn({ method: 'POST' 
 export const submitPhysicalCountsServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => SubmitReconciliationCountsRequestSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     return await reconService.submitPhysicalCounts(data, ctx.employeeId?.toString());
   });
 
@@ -58,12 +60,13 @@ export const submitPhysicalCountsServerFn = createServerFn({ method: 'POST' })
 export const approveReconciliationAdjustmentServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => ApproveReconciliationAdjustmentRequestSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     return await reconService.approveAndPostAdjustment(data, ctx.employeeId?.toString());
   });
 
@@ -83,12 +86,13 @@ export const listStockReconciliationsServerFn = createServerFn({ method: 'GET' }
       .parse(data)
   )
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     return await reconService.listReconciliations(
       {
         ...data,
@@ -104,12 +108,13 @@ export const listStockReconciliationsServerFn = createServerFn({ method: 'GET' }
 export const getStockReconciliationByIdServerFn = createServerFn({ method: 'GET' })
   .validator((data: unknown) => z.object({ id: z.string().min(1) }).parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     return await reconService.getReconciliationById(data.id, ctx.employeeId?.toString());
   });
 

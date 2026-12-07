@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { Button } from '@/components/ui/button'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
@@ -10,8 +12,8 @@ import { getPromotionDashboardKpisServerFn } from '@/modules/promotions/api/repo
 export const Route = createFileRoute('/promotions/dashboard')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Promotions Analytics Dashboard',
-      description: 'Live promotion KPIs, attributed revenue, redemptions, and channel performance.',
+      title: i18n.t('promotions:meta.dashboardTitle'),
+      description: i18n.t('promotions:meta.dashboardDescription'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -21,6 +23,7 @@ export const Route = createFileRoute('/promotions/dashboard')({
 })
 
 function PromotionDashboardRoute() {
+  const { t } = useTranslation('promotions')
   const [kpis, setKpis] = useState<any>(null)
   const [loading, setLoading] = useState(true)
 
@@ -36,17 +39,17 @@ function PromotionDashboardRoute() {
       <div className="p-6 max-w-7xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Promotions Analytics Dashboard</h1>
+            <h1 className="text-2xl font-bold tracking-tight">{t('dashboard.routeTitle')}</h1>
             <p className="text-sm text-muted-foreground">
-              Real-time promotion utilization, discount impact, and multi-channel metrics.
+              {t('dashboard.routeSubtitle')}
             </p>
           </div>
           <div className="flex items-center gap-2">
             <Link to="/promotions/simulator">
-              <Button variant="outline" size="sm">Open Simulator</Button>
+              <Button variant="outline" size="sm">{t('dashboard.openSimulator')}</Button>
             </Link>
             <Link to="/promotions/reports">
-              <Button size="sm">View All 10 Reports</Button>
+              <Button size="sm">{t('dashboard.viewAllReports')}</Button>
             </Link>
           </div>
         </div>

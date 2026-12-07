@@ -2,6 +2,8 @@ import React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { getSalesChannelDetailServerFn } from '@/modules/sales-channels/api/sales-channels-core.api'
@@ -13,9 +15,8 @@ import { SalesChannelErrorFallback } from '@/modules/sales-channels/components/S
 export const Route = createFileRoute('/sales-channels/$channelId/integrations')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Channel Marketplace Integrations',
-      description:
-        'Manage external marketplace connectors, write-only encrypted secrets, external entity SKU mappings, and sync retry logs.',
+      title: i18n.t('sales-channels:seo.integrationsTitle'),
+      description: i18n.t('sales-channels:seo.integrationsDesc'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -25,6 +26,7 @@ export const Route = createFileRoute('/sales-channels/$channelId/integrations')(
 })
 
 function SalesChannelIntegrationsRoute() {
+  const { t } = useTranslation('sales-channels')
   const { channelId } = Route.useParams()
   const detailQuery = useQuery({
     queryKey: ['sales-channels', 'detail', channelId],
@@ -40,16 +42,16 @@ function SalesChannelIntegrationsRoute() {
             params={{ channelId }}
             className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to {detailQuery.data?.name ?? 'Channel Command Hub'}
+            <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
+            {t('routes.subpage.backTo', { name: detailQuery.data?.name ?? t('screens.detail') })}
           </Link>
           <h1 className="text-2xl font-bold tracking-tight">
             {detailQuery.data
-              ? `${detailQuery.data.name} — Marketplace Integrations`
-              : 'Marketplace Integrations'}
+              ? t('routes.integrations.titleWithChannel', { name: detailQuery.data.name })
+              : t('routes.integrations.titleFallback')}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Configure connectors for Shopify, Amazon, Noon, Salla, Zid, or custom webhooks with encrypted credential vaulting.
+            {t('routes.integrations.subtitle')}
           </p>
         </div>
 

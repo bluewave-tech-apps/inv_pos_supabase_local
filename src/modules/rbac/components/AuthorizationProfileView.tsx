@@ -130,24 +130,24 @@ export function AuthorizationProfileView({
   return (
     <div className="space-y-6">
       {/* Employee Identity Banner */}
-      <div className="p-5 rounded-2xl bg-[#111622] border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="p-5 rounded-2xl bg-card border border-border flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <div className="h-12 w-12 rounded-xl bg-gradient-to-tr from-amber-600 to-amber-400 text-slate-950 font-black text-xl flex items-center justify-center shadow-lg shadow-amber-500/10">
             {profile.fullName.charAt(0).toUpperCase()}
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-lg font-bold text-white">{profile.fullName}</h2>
+              <h2 className="text-lg font-bold text-foreground">{profile.fullName}</h2>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                 {profile.status}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 mt-1">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground mt-1">
               <span>{profile.email}</span>
               <span>•</span>
               <span>Emp ID: #{profile.employeeId}</span>
               <span>•</span>
-              <span className="font-mono text-[11px] text-slate-500">
+              <span className="font-mono text-[11px] text-muted-foreground">
                 Auth UUID: {profile.authUserId || 'Unlinked'}
               </span>
             </div>
@@ -155,30 +155,30 @@ export function AuthorizationProfileView({
         </div>
 
         {/* Quick KPI stats */}
-        <div className="flex items-center gap-2 border-t md:border-t-0 md:border-l border-slate-800 pt-3 md:pt-0 md:pl-5">
-          <div className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-center">
+        <div className="flex items-center gap-2 border-t md:border-t-0 md:border-l border-border pt-3 md:pt-0 md:pl-5">
+          <div className="px-3 py-1.5 rounded-lg bg-card border border-border text-center">
             <div className="text-base font-bold text-amber-400">{profile.roles.length}</div>
-            <div className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">{t('security.userProfile.rolesKpi')}</div>
+            <div className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">{t('security.userProfile.rolesKpi')}</div>
           </div>
-          <div className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-center">
+          <div className="px-3 py-1.5 rounded-lg bg-card border border-border text-center">
             <div className="text-base font-bold text-emerald-400">
               {profile.effectivePermissions.length}
             </div>
-            <div className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">
+            <div className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">
               {t('security.userProfile.permsKpi')}
             </div>
           </div>
-          <div className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-center">
+          <div className="px-3 py-1.5 rounded-lg bg-card border border-border text-center">
             <div className="text-base font-bold text-rose-400">{profile.overrides.length}</div>
-            <div className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">
+            <div className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">
               {t('security.userProfile.overridesKpi')}
             </div>
           </div>
-          <div className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-center">
+          <div className="px-3 py-1.5 rounded-lg bg-card border border-border text-center">
             <div className="text-base font-bold text-blue-400">
               {profile.accessibleScreens.length}
             </div>
-            <div className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">
+            <div className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">
               {t('security.userProfile.screensKpi')}
             </div>
           </div>
@@ -186,13 +186,13 @@ export function AuthorizationProfileView({
       </div>
 
       {/* Navigation Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-800 pb-2">
+      <div className="flex items-center gap-2 border-b border-border pb-2">
         <button
           onClick={() => setActiveTab('permissions')}
           className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
             activeTab === 'permissions'
-              ? 'bg-amber-500 text-slate-950 font-bold'
-              : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
+              ? 'bg-primary text-primary-foreground font-bold'
+              : 'text-muted-foreground hover:text-white hover:bg-secondary/80'
           }`}
         >
           <Key className="h-3.5 w-3.5" />
@@ -203,8 +203,8 @@ export function AuthorizationProfileView({
           onClick={() => setActiveTab('roles')}
           className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
             activeTab === 'roles'
-              ? 'bg-amber-500 text-slate-950 font-bold'
-              : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
+              ? 'bg-primary text-primary-foreground font-bold'
+              : 'text-muted-foreground hover:text-white hover:bg-secondary/80'
           }`}
         >
           <Shield className="h-3.5 w-3.5" />
@@ -215,8 +215,8 @@ export function AuthorizationProfileView({
           onClick={() => setActiveTab('overrides')}
           className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
             activeTab === 'overrides'
-              ? 'bg-amber-500 text-slate-950 font-bold'
-              : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
+              ? 'bg-primary text-primary-foreground font-bold'
+              : 'text-muted-foreground hover:text-white hover:bg-secondary/80'
           }`}
         >
           <ShieldAlert className="h-3.5 w-3.5" />
@@ -227,8 +227,8 @@ export function AuthorizationProfileView({
           onClick={() => setActiveTab('screens')}
           className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
             activeTab === 'screens'
-              ? 'bg-amber-500 text-slate-950 font-bold'
-              : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
+              ? 'bg-primary text-primary-foreground font-bold'
+              : 'text-muted-foreground hover:text-white hover:bg-secondary/80'
           }`}
         >
           <Monitor className="h-3.5 w-3.5" />
@@ -242,13 +242,13 @@ export function AuthorizationProfileView({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2 flex-1">
               <div className="relative flex-1 min-w-[200px] max-w-sm">
-                <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+                <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   type="search"
                   placeholder={t('security.userProfile.searchPermissionPlaceholder')}
                   value={permSearch}
                   onChange={(e) => setPermSearch(e.target.value)}
-                  className="pl-8 text-xs h-9 border-slate-800 bg-[#111622] text-white"
+                  className="pl-8 text-xs h-9 border-border bg-card text-foreground"
                 />
               </div>
 
@@ -256,7 +256,7 @@ export function AuthorizationProfileView({
                 <select
                   value={moduleFilter}
                   onChange={(e) => setModuleFilter(e.target.value)}
-                  className="h-9 rounded-md border border-slate-800 bg-[#111622] px-3 text-xs text-white focus:border-amber-400 focus:outline-none"
+                  className="h-9 rounded-md border border-border bg-card px-3 text-xs text-foreground focus:border-primary focus:outline-none"
                 >
                   <option value="all">{t('security.userProfile.allModules')}</option>
                   {moduleOptions.map(([modKey, modName]) => (
@@ -268,13 +268,13 @@ export function AuthorizationProfileView({
               )}
             </div>
 
-            <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 p-0.5 rounded-lg text-xs">
+            <div className="flex items-center gap-1 bg-card border border-border p-0.5 rounded-lg text-xs">
               <button
                 onClick={() => setStatusFilter('all')}
                 className={`px-2.5 py-1 rounded font-medium ${
                   statusFilter === 'all'
-                    ? 'bg-amber-500 text-slate-950 font-bold'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-primary text-primary-foreground font-bold'
+                    : 'text-muted-foreground hover:text-white'
                 }`}
               >
                 {t('security.userProfile.all')}
@@ -284,7 +284,7 @@ export function AuthorizationProfileView({
                 className={`px-2.5 py-1 rounded font-medium ${
                   statusFilter === 'granted'
                     ? 'bg-emerald-600 text-white font-bold'
-                    : 'text-slate-400 hover:text-white'
+                    : 'text-muted-foreground hover:text-white'
                 }`}
               >
                 {t('security.userProfile.granted')}
@@ -294,7 +294,7 @@ export function AuthorizationProfileView({
                 className={`px-2.5 py-1 rounded font-medium ${
                   statusFilter === 'denied'
                     ? 'bg-rose-600 text-white font-bold'
-                    : 'text-slate-400 hover:text-white'
+                    : 'text-muted-foreground hover:text-white'
                 }`}
               >
                 {t('security.userProfile.denied')}
@@ -302,9 +302,9 @@ export function AuthorizationProfileView({
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-[#111622] overflow-hidden divide-y divide-slate-800/60">
+          <div className="rounded-xl border border-border bg-card overflow-hidden divide-y divide-slate-800/60">
             {filteredPermissions.length === 0 ? (
-              <div className="p-8 text-center text-xs text-slate-500">
+              <div className="p-8 text-center text-xs text-muted-foreground">
                 {t('security.userProfile.noMatchingPerms')}
               </div>
             ) : (
@@ -317,7 +317,7 @@ export function AuthorizationProfileView({
                 return (
                   <div
                     key={key}
-                    className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-800/20 transition-colors"
+                    className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-secondary/80 transition-colors"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       {isGranted ? (
@@ -331,19 +331,19 @@ export function AuthorizationProfileView({
                       )}
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <code className="text-xs font-mono font-bold text-white">{key}</code>
+                          <code className="text-xs font-mono font-bold text-foreground">{key}</code>
                           {permEntity?.displayName && (
-                            <span className="text-[11px] text-slate-300 truncate">
+                            <span className="text-[11px] text-foreground/85 truncate">
                               {permEntity.displayName}
                             </span>
                           )}
                           {permEntity?.module?.key && (
-                            <span className="rounded bg-slate-800 px-1.5 py-0.2 font-mono text-[9px] text-slate-400">
+                            <span className="rounded bg-secondary px-1.5 py-0.2 font-mono text-[9px] text-muted-foreground">
                               {permEntity.module.key}
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-slate-400 mt-0.5">
+                        <div className="text-[11px] text-muted-foreground mt-0.5">
                           {override ? (
                             override.effect === 'DENY' ? (
                               <span className="text-rose-400 font-semibold">
@@ -355,11 +355,11 @@ export function AuthorizationProfileView({
                               </span>
                             )
                           ) : isGranted ? (
-                            <span className="text-slate-400">
+                            <span className="text-muted-foreground">
                               {t('security.userProfile.grantedThroughRole')}
                             </span>
                           ) : (
-                            <span className="text-slate-500">
+                            <span className="text-muted-foreground">
                               {t('security.userProfile.defaultDeny')}
                             </span>
                           )}
@@ -406,7 +406,7 @@ export function AuthorizationProfileView({
                               onClick={() =>
                                 handleQuickAction(key, () => onRevokeOverride(override.id))
                               }
-                              className="h-7 px-2 text-[11px] border-slate-700 bg-slate-900 text-slate-300 hover:text-white gap-1"
+                              className="h-7 px-2 text-[11px] border-border bg-card text-foreground/85 hover:text-white gap-1"
                             >
                               {isBusy ? (
                                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -470,14 +470,14 @@ export function AuthorizationProfileView({
       {activeTab === 'roles' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {profile.roles.length === 0 ? (
-            <div className="col-span-2 p-8 text-center text-xs text-slate-500 rounded-xl border border-slate-800 bg-[#111622]">
+            <div className="col-span-2 p-8 text-center text-xs text-muted-foreground rounded-xl border border-border bg-card">
               {t('security.userProfile.noRoles')}
             </div>
           ) : (
             profile.roles.map((r: { roleId: string; roleName: string; roleKey: string; scopeType: string; targetNames?: string[] }) => (
               <div
                 key={r.roleId}
-                className="p-4 rounded-xl border border-slate-800 bg-[#111622] space-y-2"
+                className="p-4 rounded-xl border border-border bg-card space-y-2"
               >
                 <div className="flex items-center justify-between">
                   <div className="font-bold text-sm text-amber-300">{r.roleName}</div>
@@ -485,13 +485,13 @@ export function AuthorizationProfileView({
                     {r.scopeType}
                   </span>
                 </div>
-                <code className="text-[11px] font-mono text-slate-500">{r.roleKey}</code>
+                <code className="text-[11px] font-mono text-muted-foreground">{r.roleKey}</code>
                 {r.targetNames && r.targetNames.length > 0 && (
                   <div className="pt-2 flex flex-wrap gap-1">
                     {r.targetNames.map((t: string, idx: number) => (
                       <span
                         key={idx}
-                        className="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300"
+                        className="text-[11px] px-2 py-0.5 rounded bg-secondary text-foreground/85"
                       >
                         {t}
                       </span>
@@ -508,18 +508,18 @@ export function AuthorizationProfileView({
       {activeTab === 'overrides' && (
         <div className="space-y-3">
           {profile.overrides.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500 rounded-xl border border-slate-800 bg-[#111622]">
+            <div className="p-8 text-center text-xs text-muted-foreground rounded-xl border border-border bg-card">
               {t('security.userProfile.noOverrides')}
             </div>
           ) : (
             profile.overrides.map((o: OverrideItem) => (
               <div
                 key={o.id}
-                className="p-4 rounded-xl border border-slate-800 bg-[#111622] flex items-center justify-between gap-4"
+                className="p-4 rounded-xl border border-border bg-card flex items-center justify-between gap-4"
               >
                 <div>
                   <div className="flex items-center gap-2">
-                    <code className="text-xs font-mono font-bold text-white">
+                    <code className="text-xs font-mono font-bold text-foreground">
                       {o.permissionKey}
                     </code>
                     <span
@@ -532,11 +532,11 @@ export function AuthorizationProfileView({
                       {o.effect}
                     </span>
                   </div>
-                  <div className="text-xs text-slate-400 mt-1">{o.reason}</div>
+                  <div className="text-xs text-muted-foreground mt-1">{o.reason}</div>
                 </div>
                 <div className="flex items-center gap-3">
                   {o.expiresAt && (
-                    <div className="text-right text-xs text-slate-500">
+                    <div className="text-right text-xs text-muted-foreground">
                       {t('security.userProfile.expires', { date: new Date(o.expiresAt).toLocaleDateString(i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US') })}
                     </div>
                   )}
@@ -547,7 +547,7 @@ export function AuthorizationProfileView({
                       variant="outline"
                       disabled={pendingActionKey === o.id}
                       onClick={() => handleQuickAction(o.id, () => onRevokeOverride(o.id))}
-                      className="h-7 px-2.5 text-[11px] border-slate-700 bg-slate-900 text-slate-300 hover:text-white gap-1"
+                      className="h-7 px-2.5 text-[11px] border-border bg-card text-foreground/85 hover:text-white gap-1"
                     >
                       {pendingActionKey === o.id ? (
                         <Loader2 className="h-3 w-3 animate-spin" />
@@ -566,12 +566,12 @@ export function AuthorizationProfileView({
 
       {/* Tab 4: Accessible Screens */}
       {activeTab === 'screens' && (
-        <div className="rounded-xl border border-slate-800 bg-[#111622] p-4">
+        <div className="rounded-xl border border-border bg-card p-4">
           <div className="flex flex-wrap gap-2">
             {profile.accessibleScreens.map((screen: string) => (
               <span
                 key={screen}
-                className="text-xs px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 font-mono"
+                className="text-xs px-2.5 py-1 rounded-lg bg-card border border-border text-foreground/85 font-mono"
               >
                 {screen}
               </span>

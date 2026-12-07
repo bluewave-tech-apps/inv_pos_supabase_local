@@ -7,6 +7,8 @@
 import React, { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber } from '@/lib/i18n/format';
 import {
   ArrowLeft,
   DollarSign,
@@ -30,6 +32,7 @@ export const Route = createFileRoute('/purchasing/reports/price-variance')({
 });
 
 function PriceVarianceReportPage() {
+  const { t, i18n } = useTranslation('purchasing');
   const [page, setPage] = useState(1);
   const pageSize = 20;
 
@@ -63,16 +66,16 @@ function PriceVarianceReportPage() {
         <div className="flex items-center gap-3">
           <Link to="/purchasing/reports">
             <Button variant="ghost" size="icon" className="h-9 w-9">
-              <ArrowLeft className="h-5 w-5" />
+              <ArrowLeft className="h-5 w-5 rtl:rotate-180" />
             </Button>
           </Link>
           <div>
             <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
               <DollarSign className="h-6 w-6 text-primary" />
-              Purchase Price Variance (PPV) Report
+              {t('reports.ppvTitle')}
             </h1>
             <p className="text-sm text-muted-foreground">
-              Monitor discrepancies between committed PO purchase prices and actual vendor invoice/delivery prices
+              {t('reports.ppvSubtitle')}
             </p>
           </div>
         </div>
@@ -93,7 +96,7 @@ function PriceVarianceReportPage() {
         <Card className="shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-semibold uppercase text-muted-foreground">
-              Net Price Variance Impact
+              {t('reports.ppvNetImpact')}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -103,10 +106,10 @@ function PriceVarianceReportPage() {
               }`}
             >
               {netVariance > 0 ? '+' : ''}
-              {netVariance.toFixed(2)} EGP
+              {formatLocaleNumber(netVariance, i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} EGP
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              Net commercial deviation across recorded delivery lines
+              {t('reports.ppvNetImpactDesc')}
             </p>
           </CardContent>
         </Card>
@@ -114,15 +117,15 @@ function PriceVarianceReportPage() {
         <Card className="shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-semibold uppercase text-muted-foreground flex items-center gap-1.5">
-              <TrendingUp className="h-4 w-4 text-red-500" /> Unfavorable Variances
+              <TrendingUp className="h-4 w-4 text-red-500" /> {t('reports.ppvUnfavorable')}
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold font-mono text-red-600">
-              {unfavorableItems.length} lines
+              {t('reports.ppvLinesCount', { count: unfavorableItems.length })}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              Higher vendor delivery prices exceeding PO contract
+              {t('reports.ppvUnfavorableDesc')}
             </p>
           </CardContent>
         </Card>
@@ -130,15 +133,15 @@ function PriceVarianceReportPage() {
         <Card className="shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-semibold uppercase text-muted-foreground flex items-center gap-1.5">
-              <TrendingDown className="h-4 w-4 text-emerald-500" /> Favorable Variances
+              <TrendingDown className="h-4 w-4 text-emerald-500" /> {t('reports.ppvFavorable')}
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold font-mono text-emerald-600">
-              {favorableItems.length} lines
+              {t('reports.ppvLinesCount', { count: favorableItems.length })}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              Lower delivery prices or vendor discounts
+              {t('reports.ppvFavorableDesc')}
             </p>
           </CardContent>
         </Card>
@@ -147,7 +150,7 @@ function PriceVarianceReportPage() {
       {/* Variance Table */}
       <div className="space-y-4">
         <div className="flex justify-between items-center">
-          <h2 className="text-lg font-semibold tracking-tight">Recorded Variance Events ({totalCount})</h2>
+          <h2 className="text-lg font-semibold tracking-tight">{t('reports.ppvRecordedEvents', { count: totalCount })}</h2>
         </div>
 
         <PriceVarianceTable items={items} isLoading={isLoading} />
@@ -156,7 +159,7 @@ function PriceVarianceReportPage() {
         {totalPages > 1 && (
           <div className="flex items-center justify-between pt-2">
             <span className="text-xs text-muted-foreground">
-              Page {page} of {totalPages}
+              {t('common.pageOf', { page, totalPages })}
             </span>
             <div className="flex items-center gap-2">
               <Button
@@ -165,7 +168,7 @@ function PriceVarianceReportPage() {
                 onClick={() => setPage((p) => Math.max(p - 1, 1))}
                 disabled={page <= 1}
               >
-                <ChevronLeft className="h-4 w-4" />
+                <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
               </Button>
               <Button
                 variant="outline"
@@ -173,7 +176,7 @@ function PriceVarianceReportPage() {
                 onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
                 disabled={page >= totalPages}
               >
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRight className="h-4 w-4 rtl:rotate-180" />
               </Button>
             </div>
           </div>

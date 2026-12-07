@@ -134,7 +134,8 @@ export class DeliveryPodService {
         await tx.fulfillment.update({
           where: { id: shipment.fulfillmentId },
           data: {
-            status: 'DELIVERED',
+            status: 'COMPLETED',
+            completedAt: new Date(),
           },
         });
 
@@ -142,10 +143,11 @@ export class DeliveryPodService {
           {
             companyId: companyIdBig,
             fulfillmentId: shipment.fulfillmentId,
-            fromStatus: shipment.fulfillment.status,
-            toStatus: 'DELIVERED',
+            previousStatus: shipment.fulfillment.status,
+            newStatus: 'COMPLETED',
+            changedByEmployeeId: actorEmployeeId ?? null,
+            operationType: 'SUBMIT_POD',
             reason: 'Delivered with verified Proof of Delivery',
-            actorEmployeeId,
           },
           tx
         );
@@ -155,12 +157,12 @@ export class DeliveryPodService {
         {
           companyId: companyIdBig,
           shipmentId: shipmentIdBig,
-          fromStatus: shipment.status,
-          toStatus: targetStatus,
+          previousStatus: shipment.status,
+          newStatus: targetStatus,
+          changedByEmployeeId: actorEmployeeId ?? null,
           reason: requiresReview
             ? 'POD submitted; awaiting manager review'
             : 'POD verified; delivery completed',
-          actorEmployeeId,
         },
         tx
       );
@@ -203,7 +205,7 @@ export class DeliveryPodService {
         data: {
           companyId: companyIdBig,
           fulfillmentId: shipment.fulfillmentId,
-          exceptionType: 'DELIVERY_FAILURE',
+          exceptionType: 'DELIVERY_FAILED',
           severity: 'HIGH',
           status: 'OPEN',
           reportedByEmployeeId: actorEmployeeId ? BigInt(actorEmployeeId) : null,
@@ -215,10 +217,10 @@ export class DeliveryPodService {
         {
           companyId: companyIdBig,
           shipmentId: shipmentIdBig,
-          fromStatus: shipment.status,
-          toStatus: 'DELIVERY_FAILED',
+          previousStatus: shipment.status,
+          newStatus: 'DELIVERY_FAILED',
+          changedByEmployeeId: actorEmployeeId ?? null,
           reason: `Delivery failure recorded: ${validated.failureReasonCode}`,
-          actorEmployeeId,
         },
         tx
       );
@@ -295,10 +297,10 @@ export class DeliveryPodService {
         {
           companyId: companyIdBig,
           shipmentId: shipmentIdBig,
-          fromStatus: shipment.status,
-          toStatus: 'CANCELLED',
+          previousStatus: shipment.status,
+          newStatus: 'CANCELLED',
+          changedByEmployeeId: actorEmployeeId ?? null,
           reason: validated.cancellationReason,
-          actorEmployeeId,
         },
         tx
       );

@@ -79,7 +79,7 @@ export function SalesChannelsTable({
     () => [
       {
         accessorKey: 'code',
-        header: () => t('table.code', { defaultValue: 'Code' }),
+        header: () => t('core.table.code'),
         cell: ({ row }) => (
           <Link
             to="/sales-channels/$channelId"
@@ -92,7 +92,7 @@ export function SalesChannelsTable({
       },
       {
         accessorKey: 'name',
-        header: () => t('table.name', { defaultValue: 'Channel Name' }),
+        header: () => t('fields.name'),
         cell: ({ row }) => (
           <div className="space-y-0.5">
             <div className="font-medium text-sm">{row.original.name}</div>
@@ -106,22 +106,22 @@ export function SalesChannelsTable({
       },
       {
         accessorKey: 'channelTypeName',
-        header: () => t('table.type', { defaultValue: 'Channel Type' }),
+        header: () => t('fields.channelType'),
         cell: ({ row }) => (
           <div className="flex items-center gap-1.5">
             <Store className="h-3.5 w-3.5 text-muted-foreground" />
             <span className="text-xs">{row.original.channelTypeName}</span>
             <Badge variant="outline" className="text-[10px]">
               {row.original.isInternal
-                ? t('labels.internal', { defaultValue: 'Internal' })
-                : t('labels.external', { defaultValue: 'External' })}
+                ? t('core.labels.internal')
+                : t('core.labels.external')}
             </Badge>
           </div>
         ),
       },
       {
         accessorKey: 'defaultCurrencyCode',
-        header: () => t('table.currency', { defaultValue: 'Currency' }),
+        header: () => t('core.table.currency'),
         cell: ({ row }) => (
           <span className="font-mono text-xs">
             {row.original.defaultCurrencyCode ?? `#${row.original.defaultCurrencyId}`}
@@ -130,14 +130,14 @@ export function SalesChannelsTable({
       },
       {
         accessorKey: 'status',
-        header: () => t('table.status', { defaultValue: 'Status' }),
+        header: () => t('fields.status'),
         cell: ({ row }) => <SalesChannelStatusBadge status={row.original.status} />,
       },
       {
         id: 'actions',
         header: () => (
-          <div className="text-right">
-            {t('table.actions', { defaultValue: 'Actions' })}
+          <div className="text-end">
+            {t('core.table.actions')}
           </div>
         ),
         cell: ({ row }) => {
@@ -148,7 +148,12 @@ export function SalesChannelsTable({
                 to="/sales-channels/$channelId"
                 params={{ channelId: ch.id }}
               >
-                <Button variant="ghost" size="sm" className="h-7 px-2" title="View Hub">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 px-2"
+                  title={t('core.table.viewHub')}
+                >
                   <Eye className="h-3.5 w-3.5" />
                 </Button>
               </Link>
@@ -158,7 +163,12 @@ export function SalesChannelsTable({
                   to="/sales-channels/$channelId/edit"
                   params={{ channelId: ch.id }}
                 >
-                  <Button variant="ghost" size="sm" className="h-7 px-2" title="Edit">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2"
+                    title={t('core.table.edit')}
+                  >
                     <Pencil className="h-3.5 w-3.5" />
                   </Button>
                 </Link>
@@ -170,7 +180,7 @@ export function SalesChannelsTable({
                     variant="ghost"
                     size="sm"
                     className="h-7 px-2 text-emerald-600 hover:text-emerald-700"
-                    title="Activate"
+                    title={t('core.table.activate')}
                     onClick={() => onLifecycleAction(ch, 'activate')}
                   >
                     <PlayCircle className="h-3.5 w-3.5" />
@@ -184,7 +194,7 @@ export function SalesChannelsTable({
                     variant="ghost"
                     size="sm"
                     className="h-7 px-2 text-amber-600 hover:text-amber-700"
-                    title="Deactivate / Suspend"
+                    title={t('core.table.deactivateOrSuspend')}
                     onClick={() => onLifecycleAction(ch, 'deactivate')}
                   >
                     <PauseCircle className="h-3.5 w-3.5" />
@@ -198,7 +208,7 @@ export function SalesChannelsTable({
                     variant="ghost"
                     size="sm"
                     className="h-7 px-2 text-rose-600 hover:text-rose-700"
-                    title="Delete unused channel"
+                    title={t('core.table.deleteUnused')}
                     onClick={() => onLifecycleAction(ch, 'delete')}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -225,22 +235,20 @@ export function SalesChannelsTable({
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <CardTitle className="text-base flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-amber-500" />
-            {t('directory.title', { defaultValue: 'Registered Sales Channels' })}
-            <Badge variant="secondary" className="ml-1 font-mono text-xs">
+            {t('core.directory.title')}
+            <Badge variant="secondary" className="ms-1 font-mono text-xs">
               {total}
             </Badge>
           </CardTitle>
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative w-56">
-              <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+              <Search className="absolute start-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t('filters.searchPlaceholder', {
-                  defaultValue: 'Search code or name...',
-                })}
-                className="pl-8 h-8 text-xs"
+                placeholder={t('core.filters.searchPlaceholder')}
+                className="ps-8 h-8 text-xs"
               />
             </div>
 
@@ -249,25 +257,25 @@ export function SalesChannelsTable({
               onChange={(e) =>
                 setStatusFilter(e.target.value as SalesChannelStatus | 'ALL')
               }
-              className="h-8 rounded-md border border-slate-300 dark:border-[#222d42] bg-white dark:bg-[#0b0e14] px-2.5 text-xs"
+              className="h-8 rounded-md border border-border bg-card px-2.5 text-xs"
             >
               <option value="ALL">
-                {t('filters.allStatuses', { defaultValue: 'All Statuses' })}
+                {t('core.filters.allStatuses')}
               </option>
-              <option value="DRAFT">DRAFT</option>
-              <option value="ACTIVE">ACTIVE</option>
-              <option value="INACTIVE">INACTIVE</option>
-              <option value="SUSPENDED">SUSPENDED</option>
-              <option value="ARCHIVED">ARCHIVED</option>
+              <option value="DRAFT">{t('statuses.DRAFT')}</option>
+              <option value="ACTIVE">{t('statuses.ACTIVE')}</option>
+              <option value="INACTIVE">{t('statuses.INACTIVE')}</option>
+              <option value="SUSPENDED">{t('statuses.SUSPENDED')}</option>
+              <option value="ARCHIVED">{t('statuses.ARCHIVED')}</option>
             </select>
 
             <select
               value={channelTypeFilter}
               onChange={(e) => setChannelTypeFilter(e.target.value)}
-              className="h-8 rounded-md border border-slate-300 dark:border-[#222d42] bg-white dark:bg-[#0b0e14] px-2.5 text-xs"
+              className="h-8 rounded-md border border-border bg-card px-2.5 text-xs"
             >
               <option value="ALL">
-                {t('filters.allTypes', { defaultValue: 'All Types' })}
+                {t('core.filters.allTypes')}
               </option>
               {channelTypes.map((ct) => (
                 <option key={ct.id} value={ct.code}>
@@ -283,16 +291,16 @@ export function SalesChannelsTable({
                   e.target.value as 'ALL' | 'INTERNAL' | 'EXTERNAL'
                 )
               }
-              className="h-8 rounded-md border border-slate-300 dark:border-[#222d42] bg-white dark:bg-[#0b0e14] px-2.5 text-xs"
+              className="h-8 rounded-md border border-border bg-card px-2.5 text-xs"
             >
               <option value="ALL">
-                {t('filters.allOwnership', { defaultValue: 'All Channels' })}
+                {t('core.filters.allOwnership')}
               </option>
               <option value="INTERNAL">
-                {t('labels.internal', { defaultValue: 'Internal' })}
+                {t('core.labels.internal')}
               </option>
               <option value="EXTERNAL">
-                {t('labels.external', { defaultValue: 'External' })}
+                {t('core.labels.external')}
               </option>
             </select>
 
@@ -306,7 +314,7 @@ export function SalesChannelsTable({
                 className="h-8 text-xs"
                 onClick={resetFilters}
               >
-                {t('filters.reset', { defaultValue: 'Reset' })}
+                {t('core.filters.reset')}
               </Button>
             )}
           </div>
@@ -314,7 +322,7 @@ export function SalesChannelsTable({
       </CardHeader>
 
       <CardContent>
-        <div className="rounded-md border border-slate-200 dark:border-[#1e2638] overflow-hidden">
+        <div className="rounded-md border border-border overflow-hidden">
           <Table>
             <TableHeader>
               {table.getHeaderGroups().map((hg) => (
@@ -339,7 +347,7 @@ export function SalesChannelsTable({
                     colSpan={columns.length}
                     className="h-24 text-center text-sm text-muted-foreground"
                   >
-                    {t('common.loading', { defaultValue: 'Loading channels...' })}
+                    {t('core.directory.loading')}
                   </TableCell>
                 </TableRow>
               ) : table.getRowModel().rows.length === 0 ? (
@@ -348,9 +356,7 @@ export function SalesChannelsTable({
                     colSpan={columns.length}
                     className="h-24 text-center text-sm text-muted-foreground"
                   >
-                    {t('directory.empty', {
-                      defaultValue: 'No sales channels match the active filters.',
-                    })}
+                    {t('core.directory.empty')}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -380,7 +386,7 @@ export function SalesChannelsTable({
         {totalPages > 1 && (
           <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
             <span>
-              Page {page} of {totalPages}
+              {t('core.pagination.pageOf', { page, totalPages })}
             </span>
             <div className="flex items-center gap-2">
               <Button
@@ -390,7 +396,7 @@ export function SalesChannelsTable({
                 disabled={page <= 1}
                 onClick={() => setPage(page - 1)}
               >
-                Previous
+                {t('core.actions.previous')}
               </Button>
               <Button
                 variant="outline"
@@ -399,7 +405,7 @@ export function SalesChannelsTable({
                 disabled={page >= totalPages}
                 onClick={() => setPage(page + 1)}
               >
-                Next
+                {t('core.actions.next')}
               </Button>
             </div>
           </div>

@@ -1,13 +1,16 @@
 /**
  * Supervisor Price Override Authorizer Service
- * Feature: 012-price-list-engine (US9: T079)
+ * Feature: 012-price-list-engine / Extended in 022-sales-pricing-channels (US3: T037)
  *
- * Enforces discount thresholds, verifies supervisor credentials,
- * and records immutable audit records for manual cashier price overrides.
+ * Delegates policy threshold checks to unified PriceOverridePolicyService,
+ * verifies supervisor PINs via PosPinService when supervisorEmployeeId is provided,
+ * and records immutable audit records via PricingAuditService / PriceChangeAuditService.
  */
 
 import Decimal from 'decimal.js'
 import { PricingAuditService } from './pricing-audit.service'
+import { priceOverridePolicyService } from './price-override-policy.service'
+import { posPinService } from '@/modules/pos/services/pos-pin.service'
 
 export interface AuthorizePriceOverrideInput {
   companyId: string
@@ -17,7 +20,12 @@ export interface AuthorizePriceOverrideInput {
   reasonCode: string
   reasonNotes?: string | null
   supervisorPin?: string | null
-  maxCashierDiscountPercent?: number // defaults to 10%
+  supervisorEmployeeId?: string | null
+  terminalId?: string | null
+  salesChannelId?: string | null
+  productId?: string | null
+  variantId?: string | null
+  maxCashierDiscountPercent?: number
 }
 
 export interface AuthorizePriceOverrideResult {
@@ -28,11 +36,12 @@ export interface AuthorizePriceOverrideResult {
   varianceAmount: string
   requiresSupervisor: boolean
   approvedByEmployeeId?: string
+  effectiveMaxDiscountPercent?: string
 }
 
 export class PriceOverrideAuthorizerService {
   /**
-   * Evaluates and authorizes a cashier manual price override
+   * Evaluates and authorizes a cashier manual price override against unified policy
    */
   public static async evaluateAndAuthorizeOverride(
     input: AuthorizePriceOverrideInput
@@ -55,13 +64,21 @@ export class PriceOverrideAuthorizerService {
       discountPct = origDec.minus(propDec).dividedBy(origDec).times(100)
     }
 
-    const threshold = new Decimal(input.maxCashierDiscountPercent ?? 10)
+    const effectivePolicy = await priceOverridePolicyService.resolveEffectivePolicyForContext({
+      companyId: input.companyId,
+      employeeId: input.cashierEmployeeId,
+      salesChannelId: input.salesChannelId ?? null,
+      productId: input.productId ?? null,
+      productVariantId: input.variantId ?? null,
+      legacyFallbackMaxDiscountPercent: input.maxCashierDiscountPercent ?? 10,
+    })
+
+    const threshold = new Decimal(effectivePolicy.effectiveMaxDiscountPercent)
     const requiresSupervisor = discountPct.greaterThan(threshold)
 
     let approvedBy = input.cashierEmployeeId
 
     if (requiresSupervisor) {
-      // If discount exceeds threshold, supervisor PIN or credential is required
       if (!input.supervisorPin || input.supervisorPin.trim().length === 0) {
         throw new Error(
           `Price override of ${discountPct.toFixed(2)}% exceeds the ${threshold.toFixed(
@@ -69,10 +86,23 @@ export class PriceOverrideAuthorizerService {
           )}% cashier threshold and requires supervisor PIN authorization.`
         )
       }
-      approvedBy = `SUPERVISOR:${input.supervisorPin.trim()}`
+
+      // Verify real PIN against EmployeePosCredential when supervisorEmployeeId & terminalId are given
+      if (input.supervisorEmployeeId && input.terminalId) {
+        await posPinService.verifyPin({
+          companyId: input.companyId,
+          terminalId: input.terminalId,
+          employeeId: input.supervisorEmployeeId,
+          pin: input.supervisorPin.trim(),
+          purpose: 'SUPERVISOR_OVERRIDE',
+          actorEmployeeId: input.cashierEmployeeId,
+        })
+        approvedBy = input.supervisorEmployeeId
+      } else {
+        approvedBy = `SUPERVISOR:${input.supervisorPin.trim()}`
+      }
     }
 
-    // Audit log
     await PricingAuditService.logPriceAudit({
       entityType: 'POS_PRICE_OVERRIDE',
       entityId: `${input.cashierEmployeeId}-${Date.now()}`,
@@ -87,6 +117,7 @@ export class PriceOverrideAuthorizerService {
         reasonCode: input.reasonCode,
         reasonNotes: input.reasonNotes,
         requiresSupervisor,
+        effectiveMaxDiscountPercent: threshold.toFixed(4),
       },
     })
 
@@ -98,6 +129,7 @@ export class PriceOverrideAuthorizerService {
       varianceAmount: variance.toFixed(4),
       requiresSupervisor,
       approvedByEmployeeId: approvedBy,
+      effectiveMaxDiscountPercent: threshold.toFixed(4),
     }
   }
 }

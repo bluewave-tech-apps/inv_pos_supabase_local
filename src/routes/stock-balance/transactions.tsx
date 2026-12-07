@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from 'react'
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
@@ -13,6 +13,8 @@ import {
   ArrowRightLeft,
   PackageCheck,
   RotateCcw,
+  Undo2,
+  ExternalLink,
   SlidersHorizontal,
   RefreshCw,
   Clock,
@@ -27,10 +29,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
 import { StockBalanceLayout } from '@/modules/stock-balance/components/layout/StockBalanceLayout'
 import { OpeningStockModal } from '@/modules/stock-balance/components/stock-transactions/OpeningStockModal'
 import { TransferDispatchModal } from '@/modules/stock-balance/components/stock-transactions/TransferDispatchModal'
 import { TransferReceiptModal } from '@/modules/stock-balance/components/stock-transactions/TransferReceiptModal'
+import { TransferRecallDialog } from '@/modules/stock-balance/components/stock-transactions/TransferRecallDialog'
 import { TransactionReversalDialog } from '@/modules/stock-balance/components/stock-transactions/TransactionReversalDialog'
 import {
   listStockTransactionsServerFn,
@@ -43,11 +47,15 @@ export const Route = createFileRoute('/stock-balance/transactions')({
 
 function InventoryTransactionsPage() {
   const { t } = useTranslation()
+  const { hasPermission } = useAuthorization()
+  const canApproveAdjustments = hasPermission('inventory.adjustments.approve')
+
   const [isOpeningStockOpen, setIsOpeningStockOpen] = useState(false)
   const [isTransferDispatchOpen, setIsTransferDispatchOpen] = useState(false)
   const [isTransferReceiptOpen, setIsTransferReceiptOpen] = useState(false)
   const [selectedDispatchForReceipt, setSelectedDispatchForReceipt] = useState<any>(null)
   const [reversalTarget, setReversalTarget] = useState<any>(null)
+  const [recallTarget, setRecallTarget] = useState<any>(null)
 
   const [statusFilter, setStatusFilter] = useState<string>('')
   const [typeFilter, setTypeFilter] = useState<string>('')
@@ -111,7 +119,7 @@ function InventoryTransactionsPage() {
       <Button
         size="sm"
         onClick={() => setIsOpeningStockOpen(true)}
-        className="bg-amber-400 text-slate-950 hover:bg-amber-300 font-semibold text-xs"
+        className="bg-primary text-primary-foreground hover:bg-primary-hover font-semibold text-xs"
       >
         <PackagePlus className="w-4 h-4 mr-1.5" />
         {t('stockBalance.openingStock', 'Opening Stock')}
@@ -211,17 +219,50 @@ function InventoryTransactionsPage() {
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <Badge
-                        className={
-                          tx.status === 'POSTED'
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                            : tx.status === 'REVERSED'
-                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                              : 'bg-muted text-muted-foreground'
-                        }
-                      >
-                        {tx.status}
-                      </Badge>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge
+                          className={
+                            tx.status === 'POSTED'
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                              : tx.status === 'REVERSED'
+                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                                : 'bg-muted text-muted-foreground'
+                          }
+                        >
+                          {tx.status}
+                        </Badge>
+                        {tx.transactionType === 'TRANSFER_DISPATCH' &&
+                          tx.status === 'POSTED' &&
+                          !tx.isFormalTransfer &&
+                          tx.receiptStatus && (
+                            <Badge
+                              variant={
+                                tx.receiptStatus === 'FULLY_RECEIVED'
+                                  ? 'success'
+                                  : tx.receiptStatus === 'PARTIALLY_RECEIVED'
+                                    ? 'warning'
+                                    : tx.receiptStatus === 'RETURNED_TO_SOURCE'
+                                      ? 'secondary'
+                                      : 'info'
+                              }
+                              className="text-[10px] font-mono"
+                            >
+                              {tx.receiptStatus === 'FULLY_RECEIVED'
+                                ? 'Received'
+                                : tx.receiptStatus === 'PARTIALLY_RECEIVED'
+                                  ? `Partial (${parseFloat(tx.totalRemainingInTransitQty || '0').toLocaleString(undefined, { maximumFractionDigits: 4 })} left)`
+                                  : tx.receiptStatus === 'RETURNED_TO_SOURCE'
+                                    ? 'Returned to Source'
+                                    : 'Pending Receipt'}
+                            </Badge>
+                          )}
+                        {tx.isFormalTransfer && tx.formalTransferNumber && (
+                          <Badge variant="outline" className="text-[10px] font-mono">
+                            {tx.formalTransferNumber}
+                            {tx.formalTransferStatus ? ` • ${tx.formalTransferStatus}` : ''}
+                          </Badge>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell>
                       <div className="text-xs">
@@ -230,6 +271,13 @@ function InventoryTransactionsPage() {
                         {tx.destinationWarehouseName && (
                           <span className="text-muted-foreground block text-[11px]">
                             → {tx.destinationWarehouseName}
+                          </span>
+                        )}
+                        {tx.transactionType === 'TRANSFER_RECEIPT' && tx.referenceId && (
+                          <span className="text-muted-foreground block text-[11px] font-mono">
+                            {tx.referenceType === 'TRANSFER_DISPATCH_RECALL'
+                              ? `Recalled: ${tx.referenceId}`
+                              : `Dispatch: ${tx.referenceId}`}
                           </span>
                         )}
                       </div>
@@ -243,28 +291,137 @@ function InventoryTransactionsPage() {
                     </TableCell>
                     <TableCell className="text-center">
                       <div className="flex items-center justify-center gap-1">
-                        {tx.transactionType === 'TRANSFER_DISPATCH' && tx.status === 'POSTED' && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950"
-                            title="Confirm Transfer Receipt"
-                            onClick={() => handleOpenReceiptForTx(tx)}
-                          >
-                            <PackageCheck className="h-3.5 w-3.5" />
-                          </Button>
-                        )}
+                        {tx.isFormalTransfer ? (
+                          <>
+                            {tx.formalTransferId && (
+                              <Button
+                                asChild
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950"
+                                title={`Open Formal Transfer ${tx.formalTransferNumber || ''} for Receiving or Exception Reconciliation`}
+                              >
+                                <Link
+                                  to="/inventory/transfers/$transferId"
+                                  params={{ transferId: tx.formalTransferId }}
+                                >
+                                  <ExternalLink className="h-3.5 w-3.5" />
+                                </Link>
+                              </Button>
+                            )}
+                            <span
+                              className="inline-flex"
+                              title="Posted transfer documents cannot be reversed directly (011 FR-029). Use formal receiving or transfer exception reconciliation."
+                            >
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                disabled
+                                className="h-7 w-7 opacity-40 cursor-not-allowed"
+                                aria-label="Direct reversal prohibited by FR-029"
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" />
+                              </Button>
+                            </span>
+                          </>
+                        ) : tx.transactionType === 'TRANSFER_DISPATCH' &&
+                          tx.status === 'POSTED' ? (
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className={
+                                tx.receiptStatus === 'FULLY_RECEIVED' ||
+                                tx.receiptStatus === 'RETURNED_TO_SOURCE'
+                                  ? 'h-7 w-7 text-muted-foreground hover:bg-muted'
+                                  : 'h-7 w-7 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950'
+                              }
+                              title={
+                                tx.receiptStatus === 'RETURNED_TO_SOURCE'
+                                  ? 'View Transfer Recall History (Returned to Source)'
+                                  : tx.receiptStatus === 'FULLY_RECEIVED'
+                                    ? 'View Transfer Receipt History (Fully Received)'
+                                    : 'Confirm Transfer Receipt'
+                              }
+                              onClick={() => handleOpenReceiptForTx(tx)}
+                            >
+                              <PackageCheck className="h-3.5 w-3.5" />
+                            </Button>
 
-                        {tx.status === 'POSTED' && tx.transactionType !== 'INVENTORY_REVERSAL' && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950"
-                            title="Execute Compensatory Reversal"
-                            onClick={() => setReversalTarget(tx)}
+                            {tx.canRecallToSource ? (
+                              <span
+                                className="inline-flex"
+                                title={
+                                  canApproveAdjustments
+                                    ? 'Recall Remaining Transit Stock to Source Warehouse'
+                                    : 'Requires inventory.adjustments.approve permission to recall dispatch'
+                                }
+                              >
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  disabled={!canApproveAdjustments}
+                                  className="h-7 w-7 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950 disabled:opacity-40"
+                                  onClick={() => setRecallTarget(tx)}
+                                  aria-label="Recall transfer dispatch to source"
+                                >
+                                  <Undo2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </span>
+                            ) : (
+                              <span
+                                className="inline-flex"
+                                title="Posted transfer dispatches cannot be reversed directly (011 FR-029). All transit stock has already been settled."
+                              >
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  disabled
+                                  className="h-7 w-7 opacity-40 cursor-not-allowed"
+                                  aria-label="Direct reversal prohibited by FR-029"
+                                >
+                                  <RotateCcw className="h-3.5 w-3.5" />
+                                </Button>
+                              </span>
+                            )}
+                          </>
+                        ) : tx.transactionType === 'TRANSFER_RECEIPT' &&
+                          tx.status === 'POSTED' ? (
+                          <span
+                            className="inline-flex"
+                            title="Posted transfer receipts cannot be reversed directly (011 FR-029)."
                           >
-                            <RotateCcw className="h-3.5 w-3.5" />
-                          </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              disabled
+                              className="h-7 w-7 opacity-40 cursor-not-allowed"
+                              aria-label="Direct reversal prohibited by FR-029"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                            </Button>
+                          </span>
+                        ) : (
+                          tx.canReverse && (
+                            <span
+                              className="inline-flex"
+                              title={
+                                canApproveAdjustments
+                                  ? 'Execute Compensatory Reversal'
+                                  : 'Requires inventory.adjustments.approve permission to reverse'
+                              }
+                            >
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                disabled={!canApproveAdjustments}
+                                className="h-7 w-7 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950 disabled:opacity-40"
+                                onClick={() => setReversalTarget(tx)}
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" />
+                              </Button>
+                            </span>
+                          )
                         )}
                       </div>
                     </TableCell>
@@ -309,6 +466,14 @@ function InventoryTransactionsPage() {
           onClose={() => setReversalTarget(null)}
           onSuccess={() => refetch()}
           targetTransaction={reversalTarget}
+        />
+
+        {/* Standalone Transfer Dispatch Recall Dialog */}
+        <TransferRecallDialog
+          isOpen={!!recallTarget}
+          onClose={() => setRecallTarget(null)}
+          onSuccess={() => refetch()}
+          targetDispatch={recallTarget}
         />
       </div>
     </StockBalanceLayout>

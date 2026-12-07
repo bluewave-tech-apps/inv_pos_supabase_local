@@ -10,8 +10,9 @@ import {
   ShieldAlert,
   ShieldCheck,
   XCircle,
-  Truck,
   Receipt,
+  Package,
+  FilePlus2,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -25,13 +26,15 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { OrderTimeline } from './OrderTimeline';
+import { OrderPriceHistoryTab } from './OrderPriceHistoryTab';
+import { PermissionGate } from '@/modules/rbac/components/PermissionGate';
 
 interface SalesOrderDetailViewProps {
   order: any;
   onConfirm?: () => void;
   onApprove?: (approvalId: string, decision: 'APPROVED' | 'REJECTED') => void;
   onCancel?: () => void;
-  onFulfillLine?: (line: any) => void;
+  onCreateInvoice?: () => void;
   isBusy?: boolean;
 }
 
@@ -40,10 +43,13 @@ export function SalesOrderDetailView({
   onConfirm,
   onApprove,
   onCancel,
-  onFulfillLine,
+  onCreateInvoice,
   isBusy,
 }: SalesOrderDetailViewProps) {
   const pendingApproval = (order.approvals || []).find((a: any) => a.status === 'PENDING');
+  const hasUninvoicedLines = (order.lines || []).some(
+    (l: any) => Number(l.orderedQuantity ?? 0) > Number(l.invoicedQuantity ?? 0)
+  );
 
   return (
     <div className="space-y-6">
@@ -132,6 +138,33 @@ export function SalesOrderDetailView({
               Cancel Order
             </Button>
           )}
+
+        {(order.status === 'CONFIRMED' ||
+          order.status === 'PROCESSING' ||
+          order.status === 'PARTIALLY_FULFILLED') &&
+          order.fulfillmentStatus !== 'FULFILLED' && (
+            <Button variant="outline" asChild>
+              <Link
+                to="/fulfillment/awaiting-fulfillment"
+                search={{ search: order.orderNumber }}
+              >
+                <Package className="w-4 h-4 mr-2" />
+                Process in Warehouse Fulfillment
+              </Link>
+            </Button>
+          )}
+
+        {(order.status === 'CONFIRMED' ||
+          order.status === 'PROCESSING' ||
+          order.status === 'PARTIALLY_FULFILLED' ||
+          order.status === 'FULFILLED') &&
+          hasUninvoicedLines &&
+          onCreateInvoice && (
+            <Button variant="secondary" onClick={onCreateInvoice} disabled={isBusy}>
+              <FilePlus2 className="w-4 h-4 mr-2" />
+              Create Invoice
+            </Button>
+          )}
       </div>
 
       <Card>
@@ -150,42 +183,68 @@ export function SalesOrderDetailView({
                 <TableHead className="text-right">Invoiced</TableHead>
                 <TableHead className="text-right">Unit Price</TableHead>
                 <TableHead className="text-right">Line Total</TableHead>
-                <TableHead className="text-right">Action</TableHead>
+                <TableHead className="text-right">Fulfillment</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(order.lines || []).map((line: any) => (
-                <TableRow key={line.id}>
-                  <TableCell>
-                    <div className="font-medium">{line.itemName}</div>
-                    <div className="text-xs text-muted-foreground font-mono">{line.itemSku}</div>
-                  </TableCell>
-                  <TableCell>{line.warehouseName}</TableCell>
-                  <TableCell className="text-right font-mono">{line.orderedQuantity}</TableCell>
-                  <TableCell className="text-right font-mono">{line.reservedQuantity}</TableCell>
-                  <TableCell className="text-right font-mono">{line.fulfilledQuantity}</TableCell>
-                  <TableCell className="text-right font-mono">{line.invoicedQuantity || '0.0000'}</TableCell>
-                  <TableCell className="text-right font-mono">{line.unitPrice}</TableCell>
-                  <TableCell className="text-right font-mono font-medium">{line.lineTotal}</TableCell>
-                  <TableCell className="text-right">
-                    {Number(line.remainingQuantity) > 0 &&
-                      (order.status === 'CONFIRMED' ||
-                        order.status === 'PROCESSING' ||
-                        order.status === 'PARTIALLY_FULFILLED') &&
-                      onFulfillLine && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={isBusy}
-                          onClick={() => onFulfillLine(line)}
-                        >
-                          <Truck className="w-3.5 h-3.5 mr-1" />
-                          Dispatch Remaining
+              {(order.lines || []).map((line: any) => {
+                const activeFul = (order.orderFulfillments || []).find(
+                  (f: any) =>
+                    f.status !== 'CANCELLED' &&
+                    f.status !== 'COMPLETED' &&
+                    (f.lines || []).some(
+                      (fl: any) =>
+                        fl.salesOrderLineId === line.id &&
+                        Number(fl.requestedQuantity) -
+                          Number(fl.issuedQuantity) -
+                          Number(fl.cancelledQuantity) >
+                          0
+                    )
+                );
+
+                return (
+                  <TableRow key={line.id}>
+                    <TableCell>
+                      <div className="font-medium">{line.itemName}</div>
+                      <div className="text-xs text-muted-foreground font-mono">{line.itemSku}</div>
+                    </TableCell>
+                    <TableCell>{line.warehouseName}</TableCell>
+                    <TableCell className="text-right font-mono">{line.orderedQuantity}</TableCell>
+                    <TableCell className="text-right font-mono">{line.reservedQuantity}</TableCell>
+                    <TableCell className="text-right font-mono">{line.fulfilledQuantity}</TableCell>
+                    <TableCell className="text-right font-mono">{line.invoicedQuantity || '0.0000'}</TableCell>
+                    <TableCell className="text-right font-mono">{line.unitPrice}</TableCell>
+                    <TableCell className="text-right font-mono font-medium">{line.lineTotal}</TableCell>
+                    <TableCell className="text-right">
+                      {Number(line.remainingQuantity) <= 0 ? (
+                        <Badge variant="secondary">Fulfilled</Badge>
+                      ) : activeFul ? (
+                        <Button size="sm" variant="outline" asChild>
+                          <Link
+                            to="/fulfillment/orders/$fulfillmentId"
+                            params={{ fulfillmentId: activeFul.id }}
+                          >
+                            <Package className="w-3.5 h-3.5 mr-1" />
+                            {activeFul.fulfillmentNumber} ({activeFul.status})
+                          </Link>
                         </Button>
-                      )}
-                  </TableCell>
-                </TableRow>
-              ))}
+                      ) : (order.status === 'CONFIRMED' ||
+                          order.status === 'PROCESSING' ||
+                          order.status === 'PARTIALLY_FULFILLED') ? (
+                        <Button size="sm" variant="outline" asChild>
+                          <Link
+                            to="/fulfillment/awaiting-fulfillment"
+                            search={{ search: order.orderNumber }}
+                          >
+                            <Package className="w-3.5 h-3.5 mr-1" />
+                            Allocate in Warehouse
+                          </Link>
+                        </Button>
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </CardContent>
@@ -237,6 +296,12 @@ export function SalesOrderDetailView({
           </CardContent>
         </Card>
       </div>
+
+      {order?.id && (
+        <PermissionGate permission="sales.pricing.audit.view">
+          <OrderPriceHistoryTab salesOrderId={String(order.id)} />
+        </PermissionGate>
+      )}
     </div>
   );
 }

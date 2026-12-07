@@ -73,7 +73,8 @@ function triggerCsvDownload(filename: string, content: string, mimeType: string)
 }
 
 export const PosReportsPanel: React.FC = () => {
-  const { t } = useTranslation('pos')
+  const { t, i18n } = useTranslation('pos')
+  const isAr = i18n.language.startsWith('ar')
   const [activeReport, setActiveReport] = useState<PosReportTab>('DAILY_SALES')
   const [branchId, setBranchId] = useState<string>('ALL')
   const [terminalId, setTerminalId] = useState<string>('ALL')
@@ -154,7 +155,7 @@ export const PosReportsPanel: React.FC = () => {
           : paymentMixData?.reportContext
 
   const money = (val: number | null | undefined, signed = false) =>
-    formatPosMoney(val, activeCurrency, { signed, locale: 'en-US' })
+    formatPosMoney(val, activeCurrency, { signed, locale: isAr ? 'ar-EG' : 'en-US' })
 
   const exportMutation = useMutation({
     mutationFn: () =>
@@ -169,7 +170,7 @@ export const PosReportsPanel: React.FC = () => {
       setExportErr(null)
       triggerCsvDownload(res.filename, res.content, res.mimeType)
     },
-    onError: (err) => setExportErr(err instanceof Error ? err.message : 'Failed to export report.'),
+    onError: (err) => setExportErr(err instanceof Error ? err.message : t('existingAudit.reports.exportFailed')),
   })
 
   const handleRefresh = () => {
@@ -295,9 +296,13 @@ export const PosReportsPanel: React.FC = () => {
         header: t('reports.colOperators', 'Opened / Closed By'),
         cell: ({ row }) => (
           <div className="text-xs">
-            <div>Open: {row.original.openedByName}</div>
+            <div>
+              {t('existingAudit.reports.openPrefix', { name: row.original.openedByName })}
+            </div>
             <div className="text-muted-foreground print:text-slate-600">
-              Close: {row.original.closedByName ?? 'Open'}
+              {t('existingAudit.reports.closePrefix', {
+                name: row.original.closedByName ?? t('existingAudit.reports.stillOpen'),
+              })}
             </div>
           </div>
         ),
@@ -345,14 +350,16 @@ export const PosReportsPanel: React.FC = () => {
           if (row.original.varianceApproved === null) return '—'
           return (
             <Badge variant={row.original.varianceApproved ? 'default' : 'destructive'}>
-              {row.original.varianceApproved ? 'Approved' : 'Unapproved'}
+              {row.original.varianceApproved
+                ? t('existingAudit.reports.approvedBadge')
+                : t('existingAudit.reports.unapprovedBadge')}
             </Badge>
           )
         },
       },
       {
         id: 'xzReport',
-        header: () => <div className="text-end print:hidden">X / Z</div>,
+        header: () => <div className="text-end print:hidden">{t('existingAudit.reports.colXz')}</div>,
         cell: ({ row }) => (
           <div className="flex justify-end print:hidden">
             <Button
@@ -362,14 +369,16 @@ export const PosReportsPanel: React.FC = () => {
               className="h-7 text-xs"
               onClick={() => setXzSessionId(row.original.registerSessionId)}
             >
-              <ReceiptText className="h-3.5 w-3.5 mr-1" />
-              {row.original.status === 'OPEN' ? 'X-Report' : 'Z-Report'}
+              <ReceiptText className="h-3.5 w-3.5 me-1" />
+              {row.original.status === 'OPEN'
+                ? t('existingAudit.reports.xReportBtn')
+                : t('existingAudit.reports.zReportBtn')}
             </Button>
           </div>
         ),
       },
     ],
-    [activeCurrency]
+    [activeCurrency, t, isAr]
   )
 
   const productColumns = useMemo<ColumnDef<PosProductSalesReportRow>[]>(
@@ -500,11 +509,11 @@ export const PosReportsPanel: React.FC = () => {
 
   const activeBranchName =
     branchId === 'ALL'
-      ? 'All Authorized Branches'
+      ? t('existingAudit.reports.allAuthorizedBranches')
       : options?.branches.find((b) => b.id === branchId)?.name ?? branchId
   const activeTerminalName =
     terminalId === 'ALL'
-      ? 'All Terminals'
+      ? t('existingAudit.reports.allTerminals')
       : options?.terminals.find((tItem) => tItem.id === terminalId)?.code ?? terminalId
 
   const reportTitles: Record<PosReportTab, string> = {
@@ -530,7 +539,7 @@ export const PosReportsPanel: React.FC = () => {
             size="sm"
             onClick={() => setActiveReport('DAILY_SALES')}
           >
-            <BarChart3 className="mr-1.5 h-4 w-4" />
+            <BarChart3 className="me-1.5 h-4 w-4" />
             {t('reports.tabDailySales', 'Daily Terminal Sales')}
           </Button>
           <Button
@@ -538,7 +547,7 @@ export const PosReportsPanel: React.FC = () => {
             size="sm"
             onClick={() => setActiveReport('CASH_VARIANCE')}
           >
-            <Scale className="mr-1.5 h-4 w-4" />
+            <Scale className="me-1.5 h-4 w-4" />
             {t('reports.tabCashVariance', 'Register Cash Variance')}
           </Button>
           <Button
@@ -546,7 +555,7 @@ export const PosReportsPanel: React.FC = () => {
             size="sm"
             onClick={() => setActiveReport('PRODUCT_SALES')}
           >
-            <Package className="mr-1.5 h-4 w-4" />
+            <Package className="me-1.5 h-4 w-4" />
             {t('reports.tabProductSales', 'Sales by Product')}
           </Button>
           <Button
@@ -554,14 +563,14 @@ export const PosReportsPanel: React.FC = () => {
             size="sm"
             onClick={() => setActiveReport('PAYMENT_MIX')}
           >
-            <CreditCard className="mr-1.5 h-4 w-4" />
+            <CreditCard className="me-1.5 h-4 w-4" />
             {t('reports.tabPaymentMix', 'Payment Mix')}
           </Button>
         </div>
 
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={handleRefresh}>
-            <RefreshCw className={`mr-1.5 h-4 w-4 ${isFetchingAny ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`me-1.5 h-4 w-4 ${isFetchingAny ? 'animate-spin' : ''}`} />
             {t('reports.refresh', 'Refresh')}
           </Button>
           <Button
@@ -571,7 +580,7 @@ export const PosReportsPanel: React.FC = () => {
               printWithPageSize('A4_LANDSCAPE', `POS-${activeReport}-${new Date().toISOString().slice(0, 10)}`)
             }
           >
-            <Printer className="mr-1.5 h-4 w-4" />
+            <Printer className="me-1.5 h-4 w-4" />
             {t('reports.printPdf', 'Print / Save PDF')}
           </Button>
           <Button
@@ -579,7 +588,7 @@ export const PosReportsPanel: React.FC = () => {
             onClick={() => exportMutation.mutate()}
             disabled={exportMutation.isPending}
           >
-            <Download className="mr-1.5 h-4 w-4" />
+            <Download className="me-1.5 h-4 w-4" />
             {t('reports.exportCsv', 'Export CSV')}
           </Button>
         </div>
@@ -590,10 +599,10 @@ export const PosReportsPanel: React.FC = () => {
         <CardContent className="grid grid-cols-1 gap-4 pt-6 sm:grid-cols-2 lg:grid-cols-5">
           <Select value={branchId} onValueChange={setBranchId}>
             <SelectTrigger>
-              <SelectValue placeholder="Branch" />
+              <SelectValue placeholder={t('existingAudit.reports.branchPlaceholder')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="ALL">All Branches</SelectItem>
+              <SelectItem value="ALL">{t('existingAudit.reports.allBranches')}</SelectItem>
               {(options?.branches ?? []).map((b) => (
                 <SelectItem key={b.id} value={b.id}>
                   {b.code} — {b.name}
@@ -604,10 +613,10 @@ export const PosReportsPanel: React.FC = () => {
 
           <Select value={terminalId} onValueChange={setTerminalId}>
             <SelectTrigger>
-              <SelectValue placeholder="Terminal" />
+              <SelectValue placeholder={t('existingAudit.reports.terminalPlaceholder')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="ALL">All Terminals</SelectItem>
+              <SelectItem value="ALL">{t('existingAudit.reports.allTerminals')}</SelectItem>
               {(options?.terminals ?? []).map((tItem) => (
                 <SelectItem key={tItem.id} value={tItem.id}>
                   {tItem.code} — {tItem.name}
@@ -622,18 +631,18 @@ export const PosReportsPanel: React.FC = () => {
           {activeReport === 'CASH_VARIANCE' && (
             <div className="flex items-center gap-2">
               <Switch checked={onlyWithVariance} onCheckedChange={setOnlyWithVariance} />
-              <span className="text-xs">Only Discrepancies</span>
+              <span className="text-xs">{t('existingAudit.reports.onlyDiscrepancies')}</span>
             </div>
           )}
 
           {activeReport === 'PRODUCT_SALES' && (
             <div className="relative">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 value={productSearch}
                 onChange={(e) => setProductSearch(e.target.value)}
-                placeholder="Search SKU or product..."
-                className="pl-8"
+                placeholder={t('existingAudit.reports.searchProductPlaceholder')}
+                className="ps-8"
               />
             </div>
           )}
@@ -645,10 +654,10 @@ export const PosReportsPanel: React.FC = () => {
         reportTitle={reportTitles[activeReport]}
         reportContext={activeContext}
         filtersSummary={[
-          { label: 'Branch', value: activeBranchName },
-          { label: 'Terminal', value: activeTerminalName },
-          ...(fromDate ? [{ label: 'From', value: fromDate }] : []),
-          ...(toDate ? [{ label: 'To', value: toDate }] : []),
+          { label: t('existingAudit.reports.filterBranch'), value: activeBranchName },
+          { label: t('existingAudit.reports.filterTerminal'), value: activeTerminalName },
+          ...(fromDate ? [{ label: t('existingAudit.reports.filterFrom'), value: fromDate }] : []),
+          ...(toDate ? [{ label: t('existingAudit.reports.filterTo'), value: toDate }] : []),
         ]}
       >
         {/* TAB 1: DAILY TERMINAL SALES */}
@@ -657,7 +666,9 @@ export const PosReportsPanel: React.FC = () => {
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 print-break-inside-avoid">
               <Card>
                 <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">Gross Sales</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {t('existingAudit.reports.kpiGrossSales')}
+                  </div>
                   <div className="font-mono-numbers text-lg font-bold">
                     {money(salesData?.totals.grossSales)}
                   </div>
@@ -665,7 +676,9 @@ export const PosReportsPanel: React.FC = () => {
               </Card>
               <Card>
                 <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">Discounts</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {t('existingAudit.reports.kpiDiscounts')}
+                  </div>
                   <div className="font-mono-numbers text-lg font-bold">
                     {money(salesData?.totals.discountTotal)}
                   </div>
@@ -673,7 +686,9 @@ export const PosReportsPanel: React.FC = () => {
               </Card>
               <Card>
                 <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">Tax (VAT)</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {t('existingAudit.reports.kpiTaxVat')}
+                  </div>
                   <div className="font-mono-numbers text-lg font-bold">
                     {money(salesData?.totals.taxTotal)}
                   </div>
@@ -681,7 +696,9 @@ export const PosReportsPanel: React.FC = () => {
               </Card>
               <Card>
                 <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">Total Billed</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {t('existingAudit.reports.kpiTotalBilled')}
+                  </div>
                   <div className="font-mono-numbers text-lg font-bold">
                     {money(salesData?.totals.netSales)}
                   </div>
@@ -689,7 +706,9 @@ export const PosReportsPanel: React.FC = () => {
               </Card>
               <Card>
                 <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">Returns</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {t('existingAudit.reports.kpiReturns')}
+                  </div>
                   <div className="font-mono-numbers text-lg font-bold text-destructive print:text-rose-700">
                     {money(salesData?.totals.returnsTotal)}
                   </div>
@@ -697,7 +716,9 @@ export const PosReportsPanel: React.FC = () => {
               </Card>
               <Card>
                 <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">Net Revenue</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {t('existingAudit.reports.kpiNetRevenue')}
+                  </div>
                   <div className="font-mono-numbers text-lg font-extrabold text-primary print:text-slate-950">
                     {money(salesData?.totals.netRevenue)}
                   </div>
@@ -709,9 +730,11 @@ export const PosReportsPanel: React.FC = () => {
               <CardHeader className="print:hidden">
                 <CardTitle className="text-base">{reportTitles.DAILY_SALES}</CardTitle>
                 <CardDescription>
-                  Net Revenue: {money(salesData?.totals.netRevenue)} across{' '}
-                  {salesData?.totals.invoiceCount ?? 0} invoices (Avg Ticket:{' '}
-                  {money(salesData?.totals.averageTicket)})
+                  {t('existingAudit.reports.dailySalesDesc', {
+                    netRevenue: money(salesData?.totals.netRevenue),
+                    count: salesData?.totals.invoiceCount ?? 0,
+                    avgTicket: money(salesData?.totals.averageTicket),
+                  })}
                 </CardDescription>
               </CardHeader>
               <CardContent className="print:p-0">
@@ -731,7 +754,7 @@ export const PosReportsPanel: React.FC = () => {
                     {salesTable.getRowModel().rows.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={salesColumns.length} className="text-center text-muted-foreground">
-                          No POS sales records match your filters.
+                          {t('existingAudit.reports.emptySales')}
                         </TableCell>
                       </TableRow>
                     ) : (
@@ -750,7 +773,7 @@ export const PosReportsPanel: React.FC = () => {
                     <TableFooter>
                       <TableRow>
                         <TableCell colSpan={2} className="font-bold">
-                          TOTAL ({salesData.rows.length} rows)
+                          {t('existingAudit.reports.totalRows', { count: salesData.rows.length })}
                         </TableCell>
                         <TableCell className="text-end font-mono-numbers font-bold">
                           {salesData.totals.invoiceCount}
@@ -797,7 +820,9 @@ export const PosReportsPanel: React.FC = () => {
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 print-break-inside-avoid">
               <Card>
                 <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">Sessions</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {t('existingAudit.reports.kpiSessions')}
+                  </div>
                   <div className="font-mono-numbers text-lg font-bold">
                     {varianceData?.totals.sessionsCount ?? 0}
                   </div>
@@ -805,7 +830,9 @@ export const PosReportsPanel: React.FC = () => {
               </Card>
               <Card>
                 <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">Expected Cash</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {t('existingAudit.reports.kpiExpectedCash')}
+                  </div>
                   <div className="font-mono-numbers text-lg font-bold">
                     {money(varianceData?.totals.totalExpectedCash)}
                   </div>
@@ -813,7 +840,9 @@ export const PosReportsPanel: React.FC = () => {
               </Card>
               <Card>
                 <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">Actual Counted</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {t('existingAudit.reports.kpiActualCounted')}
+                  </div>
                   <div className="font-mono-numbers text-lg font-bold">
                     {money(varianceData?.totals.totalActualCash)}
                   </div>
@@ -821,7 +850,9 @@ export const PosReportsPanel: React.FC = () => {
               </Card>
               <Card>
                 <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">Cumulative Variance</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {t('existingAudit.reports.kpiCumulativeVariance')}
+                  </div>
                   <div className="font-mono-numbers text-lg font-bold text-destructive print:text-rose-700">
                     {money(varianceData?.totals.totalVariance, true)}
                   </div>
@@ -829,7 +860,9 @@ export const PosReportsPanel: React.FC = () => {
               </Card>
               <Card>
                 <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">Unapproved</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {t('existingAudit.reports.kpiUnapproved')}
+                  </div>
                   <div className="font-mono-numbers text-lg font-bold">
                     {varianceData?.totals.unapprovedVarianceCount ?? 0}
                   </div>
@@ -841,7 +874,7 @@ export const PosReportsPanel: React.FC = () => {
               <CardHeader className="print:hidden">
                 <CardTitle className="text-base">{reportTitles.CASH_VARIANCE}</CardTitle>
                 <CardDescription>
-                  Click X-Report / Z-Report on any session to preview or print the drawer slip.
+                  {t('existingAudit.reports.cashVarianceDesc')}
                 </CardDescription>
               </CardHeader>
               <CardContent className="print:p-0">
@@ -861,7 +894,7 @@ export const PosReportsPanel: React.FC = () => {
                     {varianceTable.getRowModel().rows.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={varianceColumns.length} className="text-center text-muted-foreground">
-                          No register sessions match your filters.
+                          {t('existingAudit.reports.emptyVariance')}
                         </TableCell>
                       </TableRow>
                     ) : (
@@ -880,7 +913,9 @@ export const PosReportsPanel: React.FC = () => {
                     <TableFooter>
                       <TableRow>
                         <TableCell colSpan={3} className="font-bold">
-                          TOTAL ({varianceData.totals.sessionsCount} sessions)
+                          {t('existingAudit.reports.totalSessions', {
+                            count: varianceData.totals.sessionsCount,
+                          })}
                         </TableCell>
                         <TableCell className="text-end font-mono-numbers font-bold">
                           {money(varianceData.totals.totalExpectedCash)}
@@ -907,7 +942,9 @@ export const PosReportsPanel: React.FC = () => {
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 print-break-inside-avoid">
               <Card>
                 <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">Distinct SKUs</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {t('existingAudit.reports.kpiDistinctSkus')}
+                  </div>
                   <div className="font-mono-numbers text-lg font-bold">
                     {productData?.totals.itemCount ?? 0}
                   </div>
@@ -915,7 +952,9 @@ export const PosReportsPanel: React.FC = () => {
               </Card>
               <Card>
                 <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">Units Sold</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {t('existingAudit.reports.kpiUnitsSold')}
+                  </div>
                   <div className="font-mono-numbers text-lg font-bold">
                     {formatPosQuantity(productData?.totals.qtySold)}
                   </div>
@@ -923,7 +962,9 @@ export const PosReportsPanel: React.FC = () => {
               </Card>
               <Card>
                 <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">Net Product Sales</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {t('existingAudit.reports.kpiNetProductSales')}
+                  </div>
                   <div className="font-mono-numbers text-lg font-bold">
                     {money(productData?.totals.netAmount)}
                   </div>
@@ -931,7 +972,9 @@ export const PosReportsPanel: React.FC = () => {
               </Card>
               <Card>
                 <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">Est. Gross Margin</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {t('existingAudit.reports.kpiEstGrossMargin')}
+                  </div>
                   <div className="font-mono-numbers text-lg font-bold text-emerald-500 print:text-emerald-700">
                     {money(productData?.totals.grossMargin)}
                   </div>
@@ -939,7 +982,9 @@ export const PosReportsPanel: React.FC = () => {
               </Card>
               <Card>
                 <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">Margin %</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {t('existingAudit.reports.kpiMarginPercent')}
+                  </div>
                   <div className="font-mono-numbers text-lg font-bold">
                     {(productData?.totals.marginPercent ?? 0).toFixed(1)}%
                   </div>
@@ -950,7 +995,9 @@ export const PosReportsPanel: React.FC = () => {
             {productData && productData.byCategory.length > 0 && (
               <Card className="print-break-inside-avoid">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">Top Categories by Revenue Share</CardTitle>
+                  <CardTitle className="text-sm">
+                    {t('existingAudit.reports.topCategoriesTitle')}
+                  </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2.5">
                   {productData.byCategory.slice(0, 6).map((c) => (
@@ -994,7 +1041,7 @@ export const PosReportsPanel: React.FC = () => {
                     {productTable.getRowModel().rows.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={productColumns.length} className="text-center text-muted-foreground">
-                          No product sales match your filters.
+                          {t('existingAudit.reports.emptyProducts')}
                         </TableCell>
                       </TableRow>
                     ) : (
@@ -1013,7 +1060,9 @@ export const PosReportsPanel: React.FC = () => {
                     <TableFooter>
                       <TableRow>
                         <TableCell colSpan={2} className="font-bold">
-                          TOTAL ({productData.totals.itemCount} items)
+                          {t('existingAudit.reports.totalItems', {
+                            count: productData.totals.itemCount,
+                          })}
                         </TableCell>
                         <TableCell className="text-end font-mono-numbers font-bold">
                           {formatPosQuantity(productData.totals.qtySold)}
@@ -1046,7 +1095,9 @@ export const PosReportsPanel: React.FC = () => {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 print-break-inside-avoid">
               <Card>
                 <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">Total Collected</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {t('existingAudit.reports.kpiTotalCollected')}
+                  </div>
                   <div className="font-mono-numbers text-lg font-bold">
                     {money(paymentMixData?.totals.totalAmount)}
                   </div>
@@ -1054,7 +1105,9 @@ export const PosReportsPanel: React.FC = () => {
               </Card>
               <Card>
                 <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">Tender Transactions</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {t('existingAudit.reports.kpiTenderTransactions')}
+                  </div>
                   <div className="font-mono-numbers text-lg font-bold">
                     {paymentMixData?.totals.transactionCount ?? 0}
                   </div>
@@ -1062,7 +1115,9 @@ export const PosReportsPanel: React.FC = () => {
               </Card>
               <Card>
                 <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">Average Payment</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {t('existingAudit.reports.kpiAveragePayment')}
+                  </div>
                   <div className="font-mono-numbers text-lg font-bold">
                     {money(paymentMixData?.totals.averageTicket)}
                   </div>
@@ -1073,7 +1128,9 @@ export const PosReportsPanel: React.FC = () => {
             {paymentMixData && paymentMixData.rows.length > 0 && (
               <Card className="print-break-inside-avoid">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">Tender Share Distribution</CardTitle>
+                  <CardTitle className="text-sm">
+                    {t('existingAudit.reports.tenderShareTitle')}
+                  </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   {paymentMixData.rows.map((pm) => (
@@ -1116,7 +1173,7 @@ export const PosReportsPanel: React.FC = () => {
                     {paymentMixTable.getRowModel().rows.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={paymentMixColumns.length} className="text-center text-muted-foreground">
-                          No payment tender transactions match your filters.
+                          {t('existingAudit.reports.emptyPayments')}
                         </TableCell>
                       </TableRow>
                     ) : (
@@ -1134,7 +1191,9 @@ export const PosReportsPanel: React.FC = () => {
                   {paymentMixData && paymentMixData.rows.length > 0 && (
                     <TableFooter>
                       <TableRow>
-                        <TableCell className="font-bold">TOTAL</TableCell>
+                        <TableCell className="font-bold">
+                          {t('existingAudit.reports.totalLabel')}
+                        </TableCell>
                         <TableCell className="text-end font-mono-numbers font-bold">
                           {paymentMixData.totals.transactionCount}
                         </TableCell>

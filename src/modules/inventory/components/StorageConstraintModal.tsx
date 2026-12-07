@@ -3,7 +3,8 @@
  * Feature: 006-inventory-items-tracking (US4 / T040)
  */
 
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
+import { toast } from 'sonner'
 import {
   Thermometer,
   Droplets,
@@ -15,8 +16,23 @@ import {
   Building2,
   MapPin,
   Globe,
+  AlertCircle,
+  AlertTriangle,
+  Loader2,
 } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { Combobox, type ComboboxOption } from '@/components/ui/combobox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
@@ -27,6 +43,14 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import {
   useStorageConstraintsQuery,
   useResolvedStorageConstraintsQuery,
@@ -66,22 +90,57 @@ export function StorageConstraintModal({
   const [maxStorageQty, setMaxStorageQty] = useState<string>('')
   const [specialHandlingNotes, setSpecialHandlingNotes] = useState<string>('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [deleteConstraintId, setDeleteConstraintId] = useState<string | null>(null)
 
   // Simulator state
   const [simWarehouseId, setSimWarehouseId] = useState<string>('')
   const [simLocationId, setSimLocationId] = useState<string>('')
 
   const { data: formLocations = [] } = useWarehouseLocationsForStorageQuery(
-    selectedWarehouseId || null
+    selectedWarehouseId || null,
   )
   const { data: simLocations = [] } = useWarehouseLocationsForStorageQuery(
-    simWarehouseId || null
+    simWarehouseId || null,
   )
 
   const { data: resolvedConstraints } = useResolvedStorageConstraintsQuery(
     inventoryItemId,
     simWarehouseId,
-    simLocationId || null
+    simLocationId || null,
+  )
+
+  const warehouseOptions: ComboboxOption[] = useMemo(
+    () =>
+      warehouseSettings.map((ws: InventoryItemWarehouseAssignmentDto) => ({
+        value: ws.warehouseId,
+        label: ws.warehouseName,
+        subLabel: ws.branchName,
+        badge: ws.warehouseCode,
+        keywords: [ws.warehouseCode, ws.warehouseName],
+      })),
+    [warehouseSettings],
+  )
+
+  const formLocationOptions: ComboboxOption[] = useMemo(
+    () =>
+      formLocations.map((loc) => ({
+        value: loc.id,
+        label: loc.name,
+        badge: loc.locationCode,
+        keywords: [loc.locationCode, loc.name],
+      })),
+    [formLocations],
+  )
+
+  const simLocationOptions: ComboboxOption[] = useMemo(
+    () =>
+      simLocations.map((loc) => ({
+        value: loc.id,
+        label: loc.name,
+        badge: loc.locationCode,
+        keywords: [loc.locationCode, loc.name],
+      })),
+    [simLocations],
   )
 
   const handleSave = async (e: React.FormEvent) => {
@@ -103,8 +162,23 @@ export function StorageConstraintModal({
         maxStorageQty: maxStorageQty !== '' ? Number(maxStorageQty) : null,
         specialHandlingNotes: specialHandlingNotes.trim() || null,
       })
+      toast.success('Storage constraint saved.')
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to save storage constraint')
+    }
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!deleteConstraintId) return
+    try {
+      await deleteMutation.mutateAsync({
+        constraintId: deleteConstraintId,
+        changeReason: 'Removed via UI',
+      })
+      toast.success('Storage constraint removed.')
+      setDeleteConstraintId(null)
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to remove storage constraint')
     }
   }
 
@@ -132,7 +206,7 @@ export function StorageConstraintModal({
             3-Tier Storage Hierarchy Resolution Simulator
           </CardTitle>
           <CardDescription>
-            Preview effective environmental & physical limits using{' '}
+            Preview effective environmental &amp; physical limits using{' '}
             <code className="text-xs font-mono">
               LOCATION_OVERRIDE &gt; WAREHOUSE_OVERRIDE &gt; ITEM_DEFAULT
             </code>
@@ -141,96 +215,93 @@ export function StorageConstraintModal({
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label>Target Warehouse</Label>
-              <select
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+              <Label className="text-xs font-medium">Target Warehouse</Label>
+              <Combobox
+                options={warehouseOptions}
                 value={simWarehouseId}
-                onChange={(e) => {
-                  setSimWarehouseId(e.target.value)
+                onChange={(val) => {
+                  setSimWarehouseId(val)
                   setSimLocationId('')
                 }}
-              >
-                <option value="">Select warehouse to test...</option>
-                {warehouseSettings.map((ws: InventoryItemWarehouseAssignmentDto) => (
-                  <option key={ws.warehouseId} value={ws.warehouseId}>
-                    {ws.warehouseCode} — {ws.warehouseName}
-                  </option>
-                ))}
-              </select>
+                allowClear
+                placeholder="Select warehouse to test..."
+                searchPlaceholder="Search warehouse..."
+                triggerClassName="h-9 text-xs"
+              />
             </div>
             <div className="space-y-1.5">
-              <Label>Target Storage Location (Optional)</Label>
-              <select
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+              <Label className="text-xs font-medium">Target Storage Location (Optional)</Label>
+              <Combobox
+                options={simLocationOptions}
                 value={simLocationId}
-                onChange={(e) => setSimLocationId(e.target.value)}
+                onChange={setSimLocationId}
                 disabled={!simWarehouseId}
-              >
-                <option value="">Warehouse-level only (no bin)</option>
-                {simLocations.map((loc) => (
-                  <option key={loc.id} value={loc.id}>
-                    {loc.locationCode} — {loc.name}
-                  </option>
-                ))}
-              </select>
+                allowClear
+                clearLabel="Warehouse-level only (no bin)"
+                placeholder={
+                  simWarehouseId ? 'Warehouse-level only (no bin)' : 'Select warehouse first...'
+                }
+                searchPlaceholder="Search bin code or name..."
+                triggerClassName="h-9 text-xs"
+              />
             </div>
           </div>
 
           {simWarehouseId && resolvedConstraints && (
-            <div className="rounded-lg border bg-muted/30 p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">Effective Highest Scope:</span>
+            <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium">Effective Highest Scope:</span>
                 {getScopeBadge(resolvedConstraints.effectiveScope)}
               </div>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-                <div className="rounded border bg-background p-2.5">
-                  <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+                <div className="rounded border border-border bg-background p-2.5">
+                  <div className="flex items-center justify-between text-xs text-muted-foreground mb-1 gap-1">
                     <span className="flex items-center gap-1">
                       <Thermometer className="h-3.5 w-3.5" /> Temp (°C)
                     </span>
                     {getScopeBadge(resolvedConstraints.appliedRulesOrigins.temperatureOrigin)}
                   </div>
-                  <div className="font-semibold">
+                  <div className="font-semibold font-mono text-xs">
                     {resolvedConstraints.minTemperature ?? '—'}°C to{' '}
                     {resolvedConstraints.maxTemperature ?? '—'}°C
                   </div>
                 </div>
 
-                <div className="rounded border bg-background p-2.5">
-                  <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
+                <div className="rounded border border-border bg-background p-2.5">
+                  <div className="flex items-center justify-between text-xs text-muted-foreground mb-1 gap-1">
                     <span className="flex items-center gap-1">
                       <Droplets className="h-3.5 w-3.5" /> Humidity (%)
                     </span>
                     {getScopeBadge(resolvedConstraints.appliedRulesOrigins.humidityOrigin)}
                   </div>
-                  <div className="font-semibold">
+                  <div className="font-semibold font-mono text-xs">
                     {resolvedConstraints.minHumidity ?? '—'}% to{' '}
                     {resolvedConstraints.maxHumidity ?? '—'}%
                   </div>
                 </div>
 
-                <div className="rounded border bg-background p-2.5">
-                  <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
+                <div className="rounded border border-border bg-background p-2.5">
+                  <div className="flex items-center justify-between text-xs text-muted-foreground mb-1 gap-1">
                     <span className="flex items-center gap-1">
                       <Scale className="h-3.5 w-3.5" /> Max Weight
                     </span>
                     {getScopeBadge(resolvedConstraints.appliedRulesOrigins.weightOrigin)}
                   </div>
-                  <div className="font-semibold">
+                  <div className="font-semibold font-mono text-xs">
                     {resolvedConstraints.maxWeight !== null
                       ? `${resolvedConstraints.maxWeight} kg`
                       : 'Unrestricted'}
                   </div>
                 </div>
 
-                <div className="rounded border bg-background p-2.5">
-                  <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
+                <div className="rounded border border-border bg-background p-2.5">
+                  <div className="flex items-center justify-between text-xs text-muted-foreground mb-1 gap-1">
                     <span className="flex items-center gap-1">
                       <Layers className="h-3.5 w-3.5" /> Max Stack
                     </span>
                     {getScopeBadge(resolvedConstraints.appliedRulesOrigins.stackOrigin)}
                   </div>
-                  <div className="font-semibold">
+                  <div className="font-semibold font-mono text-xs">
                     {resolvedConstraints.maxStackHeight !== null
                       ? `${resolvedConstraints.maxStackHeight} tiers`
                       : 'Unrestricted'}
@@ -239,7 +310,7 @@ export function StorageConstraintModal({
               </div>
               {resolvedConstraints.specialHandlingNotes && (
                 <div className="text-xs text-muted-foreground flex items-center gap-1.5 pt-1">
-                  <ShieldAlert className="h-3.5 w-3.5 text-amber-500" />
+                  <ShieldAlert className="h-3.5 w-3.5 text-amber-500 shrink-0" />
                   <span>
                     <strong>Handling Notes:</strong> {resolvedConstraints.specialHandlingNotes}
                   </span>
@@ -255,8 +326,8 @@ export function StorageConstraintModal({
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
-              <Plus className="h-4 w-4" />
-              Configure Storage & Environmental Constraint
+              <Plus className="h-4 w-4 text-primary" />
+              Configure Storage &amp; Environmental Constraint
             </CardTitle>
             <CardDescription>
               Leave Warehouse and Location empty to define the Item Default, or select a Warehouse /
@@ -266,72 +337,77 @@ export function StorageConstraintModal({
           <CardContent>
             <form onSubmit={handleSave} className="space-y-4">
               {errorMessage && (
-                <div className="rounded-md bg-destructive/10 border border-destructive/30 px-3 py-2 text-sm text-destructive">
-                  {errorMessage}
-                </div>
+                <Alert variant="destructive">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>{errorMessage}</AlertDescription>
+                </Alert>
               )}
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label>Scope Warehouse (Optional)</Label>
-                  <select
-                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+                  <Label className="text-xs font-medium">Scope Warehouse (Optional)</Label>
+                  <Combobox
+                    options={warehouseOptions}
                     value={selectedWarehouseId}
-                    onChange={(e) => {
-                      setSelectedWarehouseId(e.target.value)
+                    onChange={(val) => {
+                      setSelectedWarehouseId(val)
                       setSelectedLocationId('')
                     }}
-                  >
-                    <option value="">Item-Wide Default (All Warehouses)</option>
-                    {warehouseSettings.map((ws: InventoryItemWarehouseAssignmentDto) => (
-                      <option key={ws.warehouseId} value={ws.warehouseId}>
-                        {ws.warehouseCode} — {ws.warehouseName}
-                      </option>
-                    ))}
-                  </select>
+                    allowClear
+                    clearLabel="Item-Wide Default (All Warehouses)"
+                    placeholder="Item-Wide Default (All Warehouses)"
+                    searchPlaceholder="Search warehouse..."
+                    triggerClassName="h-9 text-xs"
+                  />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label>Scope Storage Bin / Location (Optional)</Label>
-                  <select
-                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+                  <Label className="text-xs font-medium">
+                    Scope Storage Bin / Location (Optional)
+                  </Label>
+                  <Combobox
+                    options={formLocationOptions}
                     value={selectedLocationId}
-                    onChange={(e) => setSelectedLocationId(e.target.value)}
+                    onChange={setSelectedLocationId}
                     disabled={!selectedWarehouseId}
-                  >
-                    <option value="">Entire Warehouse (No specific bin)</option>
-                    {formLocations.map((loc) => (
-                      <option key={loc.id} value={loc.id}>
-                        {loc.locationCode} — {loc.name}
-                      </option>
-                    ))}
-                  </select>
+                    allowClear
+                    clearLabel="Entire Warehouse (No specific bin)"
+                    placeholder={
+                      selectedWarehouseId
+                        ? 'Entire Warehouse (No specific bin)'
+                        : 'Select scope warehouse first...'
+                    }
+                    searchPlaceholder="Search bin code or name..."
+                    triggerClassName="h-9 text-xs"
+                  />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div className="space-y-1.5">
-                  <Label>Min Temp (°C)</Label>
+                  <Label className="text-xs">Min Temp (°C)</Label>
                   <Input
                     type="number"
                     step="0.1"
                     placeholder="e.g. 2"
                     value={minTemp}
                     onChange={(e) => setMinTemp(e.target.value)}
+                    className="h-9 text-xs"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Max Temp (°C)</Label>
+                  <Label className="text-xs">Max Temp (°C)</Label>
                   <Input
                     type="number"
                     step="0.1"
                     placeholder="e.g. 8"
                     value={maxTemp}
                     onChange={(e) => setMaxTemp(e.target.value)}
+                    className="h-9 text-xs"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Min Humidity (%)</Label>
+                  <Label className="text-xs">Min Humidity (%)</Label>
                   <Input
                     type="number"
                     min="0"
@@ -340,10 +416,11 @@ export function StorageConstraintModal({
                     placeholder="e.g. 30"
                     value={minHumidity}
                     onChange={(e) => setMinHumidity(e.target.value)}
+                    className="h-9 text-xs"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Max Humidity (%)</Label>
+                  <Label className="text-xs">Max Humidity (%)</Label>
                   <Input
                     type="number"
                     min="0"
@@ -352,13 +429,14 @@ export function StorageConstraintModal({
                     placeholder="e.g. 65"
                     value={maxHumidity}
                     onChange={(e) => setMaxHumidity(e.target.value)}
+                    className="h-9 text-xs"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div className="space-y-1.5">
-                  <Label>Max Weight (kg)</Label>
+                  <Label className="text-xs">Max Weight (kg)</Label>
                   <Input
                     type="number"
                     min="0"
@@ -366,10 +444,11 @@ export function StorageConstraintModal({
                     placeholder="e.g. 500"
                     value={maxWeight}
                     onChange={(e) => setMaxWeight(e.target.value)}
+                    className="h-9 text-xs"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Max Stack Height</Label>
+                  <Label className="text-xs">Max Stack Height</Label>
                   <Input
                     type="number"
                     min="1"
@@ -377,10 +456,11 @@ export function StorageConstraintModal({
                     placeholder="e.g. 4"
                     value={maxStackHeight}
                     onChange={(e) => setMaxStackHeight(e.target.value)}
+                    className="h-9 text-xs"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Min Bin Qty</Label>
+                  <Label className="text-xs">Min Bin Qty</Label>
                   <Input
                     type="number"
                     min="0"
@@ -388,10 +468,11 @@ export function StorageConstraintModal({
                     placeholder="e.g. 10"
                     value={minStorageQty}
                     onChange={(e) => setMinStorageQty(e.target.value)}
+                    className="h-9 text-xs"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Max Bin Qty</Label>
+                  <Label className="text-xs">Max Bin Qty</Label>
                   <Input
                     type="number"
                     min="0"
@@ -399,21 +480,26 @@ export function StorageConstraintModal({
                     placeholder="e.g. 200"
                     value={maxStorageQty}
                     onChange={(e) => setMaxStorageQty(e.target.value)}
+                    className="h-9 text-xs"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <Label>Special Handling & Hazmat Instructions</Label>
+                <Label className="text-xs">Special Handling &amp; Hazmat Instructions</Label>
                 <Input
                   placeholder="e.g. Store away from direct heat sources; fragile glass vials"
                   value={specialHandlingNotes}
                   onChange={(e) => setSpecialHandlingNotes(e.target.value)}
+                  className="h-9 text-xs"
                 />
               </div>
 
               <div className="flex justify-end">
-                <Button type="submit" disabled={upsertMutation.isPending}>
+                <Button type="submit" disabled={upsertMutation.isPending} className="w-full sm:w-auto">
+                  {upsertMutation.isPending && (
+                    <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                  )}
                   {upsertMutation.isPending ? 'Saving...' : 'Save Storage Constraint'}
                 </Button>
               </div>
@@ -427,84 +513,111 @@ export function StorageConstraintModal({
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Configured Storage Constraint Tiers</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-0">
           {isLoading ? (
-            <div className="text-sm text-muted-foreground py-4">Loading constraints...</div>
+            <div className="text-xs text-muted-foreground p-6">Loading constraints...</div>
           ) : constraints.length === 0 ? (
-            <div className="text-sm text-muted-foreground py-6 text-center border rounded-md">
+            <div className="text-xs text-muted-foreground p-8 text-center">
               No storage constraints configured for this inventory item.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b text-left text-muted-foreground">
-                    <th className="py-2 pr-4">Scope Tier</th>
-                    <th className="py-2 pr-4">Target Target</th>
-                    <th className="py-2 pr-4">Temp (°C)</th>
-                    <th className="py-2 pr-4">Humidity (%)</th>
-                    <th className="py-2 pr-4">Max Weight / Stack</th>
-                    <th className="py-2 pr-4">Handling Notes</th>
-                    <th className="py-2 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {constraints.map((c) => (
-                    <tr key={c.id}>
-                      <td className="py-2.5 pr-4">{getScopeBadge(c.scope)}</td>
-                      <td className="py-2.5 pr-4">
-                        {c.scope === 'ITEM_DEFAULT' ? (
-                          <span className="flex items-center gap-1 text-muted-foreground">
-                            <Globe className="h-3.5 w-3.5" /> Enterprise Default
-                          </span>
-                        ) : c.scope === 'WAREHOUSE_OVERRIDE' ? (
-                          <span className="flex items-center gap-1">
-                            <Building2 className="h-3.5 w-3.5 text-blue-500" />
-                            {c.warehouseCode} — {c.warehouseName}
-                          </span>
-                        ) : (
-                          <span className="flex items-center gap-1">
-                            <MapPin className="h-3.5 w-3.5 text-purple-500" />
-                            {c.warehouseCode} / {c.locationCode}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2.5 pr-4">
-                        {c.minTemperature ?? '—'}°C .. {c.maxTemperature ?? '—'}°C
-                      </td>
-                      <td className="py-2.5 pr-4">
-                        {c.minHumidity ?? '—'}% .. {c.maxHumidity ?? '—'}%
-                      </td>
-                      <td className="py-2.5 pr-4">
-                        {c.maxWeight ?? '—'} kg / {c.maxStackHeight ?? '—'} tiers
-                      </td>
-                      <td className="py-2.5 pr-4 max-w-xs truncate">
-                        {c.specialHandlingNotes ?? '—'}
-                      </td>
-                      <td className="py-2.5 text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() =>
-                            deleteMutation.mutate({
-                              constraintId: c.id,
-                              changeReason: 'Removed via UI',
-                            })
-                          }
-                          disabled={deleteMutation.isPending}
-                        >
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Scope Tier</TableHead>
+                  <TableHead>Target Scope</TableHead>
+                  <TableHead>Temp (°C)</TableHead>
+                  <TableHead>Humidity (%)</TableHead>
+                  <TableHead>Max Weight / Stack</TableHead>
+                  <TableHead>Handling Notes</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {constraints.map((c) => (
+                  <TableRow key={c.id}>
+                    <TableCell>{getScopeBadge(c.scope)}</TableCell>
+                    <TableCell className="text-xs">
+                      {c.scope === 'ITEM_DEFAULT' ? (
+                        <span className="flex items-center gap-1 text-muted-foreground">
+                          <Globe className="h-3.5 w-3.5" /> Enterprise Default
+                        </span>
+                      ) : c.scope === 'WAREHOUSE_OVERRIDE' ? (
+                        <span className="flex items-center gap-1">
+                          <Building2 className="h-3.5 w-3.5 text-blue-500" />
+                          {c.warehouseCode} — {c.warehouseName}
+                        </span>
+                      ) : (
+                        <span className="flex items-center gap-1">
+                          <MapPin className="h-3.5 w-3.5 text-purple-500" />
+                          {c.warehouseCode} / {c.locationCode}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">
+                      {c.minTemperature ?? '—'}°C .. {c.maxTemperature ?? '—'}°C
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">
+                      {c.minHumidity ?? '—'}% .. {c.maxHumidity ?? '—'}%
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">
+                      {c.maxWeight ?? '—'} kg / {c.maxStackHeight ?? '—'} tiers
+                    </TableCell>
+                    <TableCell className="max-w-xs truncate text-xs text-muted-foreground">
+                      {c.specialHandlingNotes ?? '—'}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setDeleteConstraintId(c.id)}
+                        disabled={deleteMutation.isPending}
+                        className="h-7 px-2 text-destructive hover:bg-destructive/10"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           )}
         </CardContent>
       </Card>
+
+      <AlertDialog
+        open={Boolean(deleteConstraintId)}
+        onOpenChange={(open) => !open && !deleteMutation.isPending && setDeleteConstraintId(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="w-4 h-4" />
+              Delete Storage Constraint?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Removing this constraint tier causes affected locations or warehouses to inherit the
+              next parent rule in the hierarchy.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteMutation.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault()
+                void handleConfirmDelete()
+              }}
+              disabled={deleteMutation.isPending}
+              className="bg-rose-600 text-white hover:bg-rose-500"
+            >
+              {deleteMutation.isPending && (
+                <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+              )}
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
-

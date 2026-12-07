@@ -77,7 +77,7 @@ function CurrenciesPage() {
     try {
       const code = formData.code.trim().toUpperCase()
       if (!/^[A-Z]{3}$/.test(code)) {
-        throw new Error('Currency code must be exactly 3 uppercase letters (ISO 4217)')
+        throw new Error(t('lookups.pages.currencies.errIsoCode'))
       }
 
       await createCurrencyServerFn({
@@ -92,7 +92,7 @@ function CurrenciesPage() {
       setIsDialogOpen(false)
       loadData()
     } catch (err: any) {
-      setFormError(err?.message || 'Failed to create currency')
+      setFormError(err?.message || t('lookups.pages.currencies.errCreate'))
     } finally {
       setIsSubmitting(false)
     }
@@ -114,11 +114,11 @@ function CurrenciesPage() {
       header: t('lookups.pages.currencies.colSymbol'),
       accessorKey: 'symbol',
       cell: (item) => item.symbol ? (
-        <span className="font-mono text-sm font-bold text-slate-900 dark:text-slate-100">
+        <span className="font-mono text-sm font-bold text-foreground">
           {item.symbol}
         </span>
       ) : (
-        <span className="text-slate-400">—</span>
+        <span className="text-muted-foreground">—</span>
       ),
     },
     {
@@ -129,14 +129,14 @@ function CurrenciesPage() {
           {t('lookups.pages.currencies.baseAccountingCurrency')}
         </span>
       ) : (
-        <span className="text-xs text-slate-500">{t('lookups.pages.currencies.foreignCurrency')}</span>
+        <span className="text-xs text-muted-foreground">{t('lookups.pages.currencies.foreignCurrency')}</span>
       ),
     },
     {
       header: t('lookups.pages.currencies.colDecimals'),
       accessorKey: 'decimalPlaces',
       cell: (item) => (
-        <span className="font-mono text-xs text-slate-500">
+        <span className="font-mono text-xs text-muted-foreground">
           {item.decimalPlaces}
         </span>
       ),
@@ -190,13 +190,13 @@ function CurrenciesPage() {
         <div className="space-y-3.5">
           <div className="grid grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
                 {t('lookups.pages.currencies.codeLabel')} <span className="text-rose-500">*</span>
               </label>
               <Input
                 type="text"
                 maxLength={3}
-                placeholder="e.g. USD / EUR / SAR"
+                placeholder={t('lookups.pages.currencies.placeholderCode')}
                 value={formData.code}
                 onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
                 required
@@ -205,12 +205,12 @@ function CurrenciesPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
                 {t('lookups.pages.currencies.symbolLabel')}
               </label>
               <Input
                 type="text"
-                placeholder="e.g. $ / € / ﷼"
+                placeholder={t('lookups.pages.currencies.placeholderSymbol')}
                 value={formData.symbol}
                 onChange={(e) => setFormData({ ...formData, symbol: e.target.value })}
                 className="font-mono text-xs"
@@ -219,12 +219,12 @@ function CurrenciesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.currencies.nameLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
-              placeholder="e.g. United States Dollar"
+              placeholder={t('lookups.pages.currencies.placeholderName')}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required
@@ -233,7 +233,7 @@ function CurrenciesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.currencies.decimalsLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
@@ -253,9 +253,9 @@ function CurrenciesPage() {
               id="cur-active"
               checked={formData.isActive}
               onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-              className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
+              className="rounded border-slate-300 text-amber-500 focus:ring-ring"
             />
-            <label htmlFor="cur-active" className="text-xs text-slate-700 dark:text-slate-300">
+            <label htmlFor="cur-active" className="text-xs text-muted-foreground">
               {t('lookups.pages.currencies.activeLabel')}
             </label>
           </div>

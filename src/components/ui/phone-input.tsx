@@ -163,7 +163,7 @@ export const PhoneInput: React.FC<PhoneInputProps> = ({
             type="button"
             variant="outline"
             disabled={disabled}
-            className="h-8 px-2.5 flex items-center gap-1.5 shrink-0 bg-background border-input hover:bg-muted/60 text-xs font-mono font-medium focus:ring-1 focus:ring-ring"
+            className="h-9 px-2.5 rounded-[8px] flex items-center gap-1.5 shrink-0 bg-card border-input hover:bg-surface-subtle text-xs font-mono font-medium focus:ring-2 focus:ring-ring"
           >
             <span className="text-sm leading-none">{selectedCountry.flag}</span>
             <span className="text-foreground text-xs">{selectedCountry.dialCode}</span>

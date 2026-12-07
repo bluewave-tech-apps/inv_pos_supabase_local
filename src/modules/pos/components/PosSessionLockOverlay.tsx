@@ -6,6 +6,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -56,6 +57,7 @@ export function PosSessionLockOverlay({
   onRefresh,
   children,
 }: PosSessionLockOverlayProps) {
+  const { t } = useTranslation('pos');
   const { hasPermission } = useAuthorization();
   const [isOpenDialogOpen, setIsOpenDialogOpen] = useState(false);
 
@@ -98,10 +100,10 @@ export function PosSessionLockOverlay({
             <CardContent className="p-6 flex flex-col items-center text-center gap-3">
               <Loader2 className="w-6 h-6 animate-spin text-primary" />
               <div className="text-sm font-medium">
-                Checking terminal session status...
+                {t('cartOps.sessionLock.checkingTitle')}
               </div>
               <p className="text-xs text-muted-foreground">
-                POS actions are paused until the terminal session state is verified.
+                {t('cartOps.sessionLock.checkingDesc')}
               </p>
             </CardContent>
           </Card>
@@ -112,7 +114,7 @@ export function PosSessionLockOverlay({
         <div
           className="absolute inset-0 z-30 flex items-start sm:items-center justify-center p-4 sm:p-8 bg-background/65 backdrop-blur-[2px] rounded-lg"
           role="region"
-          aria-label="POS Terminal Session Locked"
+          aria-label={t('cartOps.sessionLock.lockedAria')}
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.97, y: 8 }}
@@ -130,7 +132,9 @@ export function PosSessionLockOverlay({
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     <Badge variant="destructive" className="gap-1">
                       <Clock className="w-3 h-3" />
-                      {terminal ? 'No Open Session' : 'No Active Terminal'}
+                      {terminal
+                        ? t('cartOps.sessionLock.badgeNoOpenSession')
+                        : t('cartOps.sessionLock.badgeNoActiveTerminal')}
                     </Badge>
                     {terminal && (
                       <Badge variant="outline" className="font-mono text-xs">
@@ -141,14 +145,14 @@ export function PosSessionLockOverlay({
 
                   <h2 className="text-lg font-bold tracking-tight">
                     {terminal
-                      ? 'POS Terminal Session Required'
-                      : 'No Active POS Terminal Found'}
+                      ? t('cartOps.sessionLock.titleSessionRequired')
+                      : t('cartOps.sessionLock.titleNoTerminal')}
                   </h2>
 
                   <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
                     {terminal
-                      ? 'Product selection, barcode scanning, cart modifications, returns, and checkout are locked until an active cash drawer session is opened for this terminal.'
-                      : 'Configure or activate a POS terminal before taking orders or managing drawer sessions.'}
+                      ? t('cartOps.sessionLock.descSessionRequired')
+                      : t('cartOps.sessionLock.descNoTerminal')}
                   </p>
                 </div>
 
@@ -156,14 +160,14 @@ export function PosSessionLockOverlay({
                   <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                     <Button asChild size="sm">
                       <Link to="/pos/admin/terminals">
-                        <Settings className="w-4 h-4 mr-1.5" />
-                        Configure POS Terminals
+                        <Settings className="w-4 h-4 me-1.5" />
+                        {t('cartOps.sessionLock.configureTerminals')}
                       </Link>
                     </Button>
                     {onRefresh && (
                       <Button variant="outline" size="sm" onClick={onRefresh}>
-                        <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
-                        Refresh Status
+                        <RefreshCw className="w-3.5 h-3.5 me-1.5" />
+                        {t('cartOps.sessionLock.refreshStatus')}
                       </Button>
                     )}
                   </div>
@@ -171,35 +175,33 @@ export function PosSessionLockOverlay({
                   <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                     <Button size="sm" onClick={handleOpenDialog} className="gap-1.5">
                       <Play className="w-4 h-4" />
-                      Open New Session
+                      {t('cartOps.sessionLock.openNewSession')}
                     </Button>
                     <Button variant="outline" size="sm" asChild className="gap-1.5">
                       <Link to="/pos/sessions">
                         <ExternalLink className="w-3.5 h-3.5" />
-                        Manage Drawer Sessions
+                        {t('cartOps.sessionLock.manageDrawerSessions')}
                       </Link>
                     </Button>
                     {onRefresh && (
                       <Button variant="ghost" size="sm" onClick={onRefresh} className="gap-1.5">
                         <RefreshCw className="w-3.5 h-3.5" />
-                        Refresh Status
+                        {t('cartOps.sessionLock.refreshStatus')}
                       </Button>
                     )}
                   </div>
                 ) : (
                   <div className="space-y-3 pt-1">
-                    <div className="p-3 rounded-md border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 text-xs flex items-start gap-2 text-left">
+                    <div className="p-3 rounded-md border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 text-xs flex items-start gap-2 text-start">
                       <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                       <span>
-                        You do not have permission to open a terminal session. Please contact a
-                        supervisor or switch to another terminal with an active session using the
-                        header selector.
+                        {t('cartOps.sessionLock.noPermissionNotice')}
                       </span>
                     </div>
                     {onRefresh && (
                       <Button variant="outline" size="sm" onClick={onRefresh} className="gap-1.5">
                         <RefreshCw className="w-3.5 h-3.5" />
-                        Refresh Status
+                        {t('cartOps.sessionLock.refreshStatus')}
                       </Button>
                     )}
                   </div>

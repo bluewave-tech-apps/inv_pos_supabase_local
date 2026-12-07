@@ -10,7 +10,10 @@ import {
   AssignChannelPriceListContractSchema,
   UpdateChannelPriceListContractSchema,
 } from '../schemas/sales-channels-listings.schema'
-import type { SalesChannelPriceListAssignmentDto } from '../types/sales-channels.types'
+import type {
+  CompanyActivePriceListDto,
+  SalesChannelPriceListAssignmentDto,
+} from '../types/sales-channels.types'
 import { salesChannelAuditService } from './sales-channel-audit.service'
 import { salesChannelAuthService } from './sales-channel-auth.service'
 
@@ -24,13 +27,7 @@ export class SalesChannelPricingError extends Error {
   }
 }
 
-export interface AvailablePriceListOptionDto {
-  id: string
-  code: string
-  name: string
-  status: string
-  currencyId: number | null
-  currencyCode: string | null
+export interface AvailablePriceListOptionDto extends CompanyActivePriceListDto {
   currencyMatchesChannel: boolean
 }
 
@@ -71,6 +68,7 @@ export class SalesChannelPricingService {
             id: true,
             code: true,
             name: true,
+            status: true,
             versions: {
               orderBy: [{ effectiveFrom: 'desc' }, { versionNumber: 'desc' }],
               include: {
@@ -87,47 +85,66 @@ export class SalesChannelPricingService {
   }
 
   /**
-   * Lists company price lists annotated with currency compatibility against the channel.
+   * Lists ONLY ACTIVE, non-archived company price lists with currency & published-version metadata.
+   * Used by the Create Sales Channel wizard and Channel Pricing attachment selector.
+   */
+  async listCompanyActivePriceLists(
+    companyId: string | bigint
+  ): Promise<CompanyActivePriceListDto[]> {
+    const cid = BigInt(String(companyId))
+    const priceLists = await prisma.priceList.findMany({
+      where: { companyId: cid, status: 'ACTIVE', archivedAt: null },
+      include: {
+        versions: {
+          orderBy: [{ effectiveFrom: 'desc' }, { versionNumber: 'desc' }],
+          include: { currency: { select: { id: true, code: true } } },
+        },
+      },
+      orderBy: [{ isDefault: 'desc' }, { name: 'asc' }],
+    })
+
+    return priceLists.map((pl) => {
+      const ver = this.pickRepresentativeVersion(pl.versions)
+      const publishedVer = pl.versions.find((v) => v.status === 'PUBLISHED') ?? null
+      return {
+        id: pl.id.toString(),
+        code: pl.code,
+        name: pl.name,
+        type: pl.type,
+        status: pl.status,
+        currencyId: ver?.currencyId ?? null,
+        currencyCode: ver?.currency?.code ?? null,
+        hasPublishedVersion: Boolean(publishedVer),
+        publishedVersionNumber: publishedVer?.versionNumber ?? null,
+      }
+    })
+  }
+
+  /**
+   * Lists ACTIVE, non-archived company price lists annotated with currency compatibility against the channel.
    */
   async listAvailablePriceLists(
     companyId: string | bigint,
     channelId: string
   ): Promise<AvailablePriceListOptionDto[]> {
     const cid = BigInt(String(companyId))
-    const [channel, priceLists] = await Promise.all([
+    const [channel, activePriceLists] = await Promise.all([
       prisma.salesChannel.findFirst({
         where: { id: channelId, companyId: cid },
         select: { defaultCurrencyId: true },
       }),
-      prisma.priceList.findMany({
-        where: { companyId: cid, archivedAt: null },
-        include: {
-          versions: {
-            orderBy: [{ effectiveFrom: 'desc' }, { versionNumber: 'desc' }],
-            include: { currency: { select: { id: true, code: true } } },
-          },
-        },
-        orderBy: [{ isDefault: 'desc' }, { name: 'asc' }],
-      }),
+      this.listCompanyActivePriceLists(cid),
     ])
 
     if (!channel) {
       throw new SalesChannelPricingError(`Sales channel ${channelId} not found.`, 'NOT_FOUND')
     }
 
-    return priceLists.map((pl) => {
-      const ver = this.pickRepresentativeVersion(pl.versions)
-      return {
-        id: pl.id.toString(),
-        code: pl.code,
-        name: pl.name,
-        status: pl.status,
-        currencyId: ver?.currencyId ?? null,
-        currencyCode: ver?.currency?.code ?? null,
-        currencyMatchesChannel:
-          ver !== null && ver.currencyId === channel.defaultCurrencyId,
-      }
-    })
+    return activePriceLists.map((pl) => ({
+      ...pl,
+      currencyMatchesChannel:
+        pl.currencyId !== null && pl.currencyId === channel.defaultCurrencyId,
+    }))
   }
 
   /**
@@ -181,6 +198,13 @@ export class SalesChannelPricingService {
       throw new SalesChannelPricingError(
         `Price list ${validated.priceListId} not found.`,
         'NOT_FOUND'
+      )
+    }
+
+    if (priceList.status !== 'ACTIVE' || priceList.archivedAt !== null) {
+      throw new SalesChannelPricingError(
+        `PRICE_LIST_NOT_ACTIVE: Price list '${priceList.name}' is ${priceList.status}. Only ACTIVE, non-archived price lists can be assigned to a sales channel.`,
+        'PRICE_LIST_NOT_ACTIVE'
       )
     }
 
@@ -258,6 +282,7 @@ export class SalesChannelPricingService {
             id: true,
             code: true,
             name: true,
+            status: true,
             versions: {
               orderBy: [{ effectiveFrom: 'desc' }, { versionNumber: 'desc' }],
               include: { currency: { select: { id: true, code: true } } },
@@ -376,6 +401,7 @@ export class SalesChannelPricingService {
             id: true,
             code: true,
             name: true,
+            status: true,
             versions: {
               orderBy: [{ effectiveFrom: 'desc' }, { versionNumber: 'desc' }],
               include: { currency: { select: { id: true, code: true } } },
@@ -509,8 +535,10 @@ export class SalesChannelPricingService {
       priceList: {
         code: string
         name: string
+        status?: string
         versions: Array<{
           status: string
+          versionNumber?: number
           currencyId: number
           currency: { id: number; code: string }
         }>
@@ -518,6 +546,7 @@ export class SalesChannelPricingService {
     }
   ): SalesChannelPriceListAssignmentDto {
     const ver = this.pickRepresentativeVersion(row.priceList.versions)
+    const publishedVer = row.priceList.versions.find((v) => v.status === 'PUBLISHED') ?? null
     return {
       id: row.id.toString(),
       companyId: row.companyId.toString(),
@@ -525,6 +554,9 @@ export class SalesChannelPricingService {
       priceListId: row.priceListId.toString(),
       priceListCode: row.priceList.code,
       priceListName: row.priceList.name,
+      priceListStatus: row.priceList.status ?? 'ACTIVE',
+      hasPublishedVersion: Boolean(publishedVer),
+      publishedVersionNumber: publishedVer?.versionNumber ?? null,
       currencyId: ver?.currencyId ?? null,
       currencyCode: ver?.currency.code ?? null,
       priority: row.priority,

@@ -25,11 +25,11 @@ import { formatPosMoney } from '../../utils/pos-format'
 
 type ReceiptPaperFormat = Exclude<PosPaperSize, 'A4_LANDSCAPE'>
 
-const PAPER_FORMATS: Array<{ value: ReceiptPaperFormat; label: string }> = [
-  { value: 'THERMAL_80MM', label: '80mm Thermal' },
-  { value: 'THERMAL_58MM', label: '58mm Thermal' },
-  { value: 'A4', label: 'A4 Tax Invoice' },
-  { value: 'A5', label: 'A5 Tax Invoice' },
+const PAPER_FORMATS: Array<{ value: ReceiptPaperFormat; labelKey: string }> = [
+  { value: 'THERMAL_80MM', labelKey: 'existingAudit.paperFormats.THERMAL_80MM' },
+  { value: 'THERMAL_58MM', labelKey: 'existingAudit.paperFormats.THERMAL_58MM' },
+  { value: 'A4', labelKey: 'existingAudit.paperFormats.A4' },
+  { value: 'A5', labelKey: 'existingAudit.paperFormats.A5' },
 ]
 
 function getOrCreatePrintPortal(): HTMLElement | null {
@@ -119,7 +119,7 @@ export const PosCheckoutReceiptModal: React.FC<PosCheckoutReceiptModalProps> = (
       <Dialog open={open && Boolean(receipt)} onOpenChange={onOpenChange}>
         <DialogContent className="w-[95vw] max-w-3xl max-h-[92vh] overflow-y-auto print:hidden">
           <DialogHeader>
-            <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 pe-6">
               <DialogTitle className="flex items-center gap-2">
                 <CheckCircle2 className="h-5 w-5 text-emerald-500" />
                 <span>
@@ -133,7 +133,9 @@ export const PosCheckoutReceiptModal: React.FC<PosCheckoutReceiptModalProps> = (
                   </Badge>
                   {Number(receipt.changeDue) > 0 && (
                     <Badge variant="secondary" className="font-mono-numbers">
-                      Change: {formatPosMoney(receipt.changeDue, receipt.printPayload.currency)}
+                      {t('existingAudit.checkoutReceipt.changePrefix', {
+                        amount: formatPosMoney(receipt.changeDue, receipt.printPayload.currency),
+                      })}
                     </Badge>
                   )}
                 </div>
@@ -159,7 +161,7 @@ export const PosCheckoutReceiptModal: React.FC<PosCheckoutReceiptModalProps> = (
                   className="h-8 text-xs"
                   onClick={() => setPaperSize(fmt.value)}
                 >
-                  {fmt.label}
+                  {t(fmt.labelKey)}
                 </Button>
               ))}
             </div>
@@ -174,7 +176,7 @@ export const PosCheckoutReceiptModal: React.FC<PosCheckoutReceiptModalProps> = (
           </div>
 
           {/* Receipt Preview */}
-          <div className="rounded-lg bg-slate-100 dark:bg-slate-900/50 p-4 overflow-x-auto">
+          <div className="rounded-lg bg-muted p-4 overflow-x-auto">
             {receipt && (
               <PosReceiptDocument
                 receipt={receipt.printPayload}
@@ -189,7 +191,7 @@ export const PosCheckoutReceiptModal: React.FC<PosCheckoutReceiptModalProps> = (
             {receipt ? (
               <Button variant="ghost" size="sm" asChild>
                 <Link to="/pos/receipt/$invoiceId" params={{ invoiceId: receipt.invoiceId }}>
-                  <ExternalLink className="h-3.5 w-3.5 mr-1.5" />
+                  <ExternalLink className="h-3.5 w-3.5 me-1.5" />
                   {t('receipt.openFullPage', 'Open Full Receipt & Audit Log')}
                 </Link>
               </Button>
@@ -199,11 +201,11 @@ export const PosCheckoutReceiptModal: React.FC<PosCheckoutReceiptModalProps> = (
 
             <div className="flex items-center gap-2">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-                <Receipt className="h-4 w-4 mr-1.5" />
+                <Receipt className="h-4 w-4 me-1.5" />
                 {t('receipt.newSale', 'New Sale / Close')}
               </Button>
               <Button type="button" onClick={handlePrintNow}>
-                <Printer className="h-4 w-4 mr-1.5" />
+                <Printer className="h-4 w-4 me-1.5" />
                 {t('receipt.printReceipt', 'Print / Save PDF')}
               </Button>
             </div>

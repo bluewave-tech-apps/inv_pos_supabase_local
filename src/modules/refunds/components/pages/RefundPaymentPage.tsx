@@ -80,7 +80,7 @@ const PAYMENT_METHODS: PaymentMethodOption[] = [
 ]
 
 export function RefundPaymentPage({ refundId }: { refundId: string }) {
-  const { i18n } = useTranslation('refunds')
+  const { t, i18n } = useTranslation('refunds')
   const isAr = i18n.language === 'ar'
   const { data: refund, isLoading } = useRefundDetail(refundId)
   const processMut = useProcessRefundPayment(refundId)
@@ -136,7 +136,7 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
   if (isLoading) {
     return (
       <div className="p-6 text-sm text-muted-foreground">
-        {isAr ? 'جاري تحميل بيانات الدفع...' : 'Loading refund payment details...'}
+        {t('payment.loadingDetails', 'Loading refund payment details...')}
       </div>
     )
   }
@@ -144,7 +144,7 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
   if (!refund) {
     return (
       <div className="p-6 text-sm text-destructive">
-        {isAr ? 'تعذر العثور على طلب الاسترداد.' : 'Refund request not found.'}
+        {t('payment.notFound', 'Refund request not found.')}
       </div>
     )
   }
@@ -199,15 +199,11 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
           simulateFailure: r.simulateFailure || undefined,
           idempotencyKey: r.idempotencyKey,
         })),
-          posSessionId: posSessionId.trim() || refund.cashSessionId || null,
-          posTerminalId: posTerminalId.trim() || refund.posTerminalId || null,
-          executeSynchronously: true,
+        posSessionId: posSessionId.trim() || refund.cashSessionId || null,
+        posTerminalId: posTerminalId.trim() || refund.posTerminalId || null,
+        executeSynchronously: true,
       })
-      setSuccessMsg(
-        isAr
-          ? 'تم إرسال وتنفيذ دفعات الاسترداد بنجاح.'
-          : 'Refund payout(s) processed successfully.',
-      )
+      setSuccessMsg(t('payment.payoutsSuccess', 'Refund payout(s) processed successfully.'))
       setRows([
         {
           id: `split-${Date.now()}`,
@@ -220,7 +216,7 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
         },
       ])
     } catch (err: any) {
-      setErrorMsg(err?.message ?? 'Payment processing failed')
+      setErrorMsg(err?.message ?? t('payment.payoutsFailed', 'Payment processing failed'))
     }
   }
 
@@ -232,11 +228,9 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
         refundPaymentId,
         externalReference: retryRefs[refundPaymentId] || null,
       })
-      setSuccessMsg(
-        isAr ? 'تمت إعادة محاولة الدفع بنجاح.' : 'Payment retry succeeded.',
-      )
+      setSuccessMsg(t('payment.retrySuccess', 'Payment retry succeeded.'))
     } catch (err: any) {
-      setErrorMsg(err?.message ?? 'Retry failed')
+      setErrorMsg(err?.message ?? t('payment.retryFailed', 'Retry failed'))
     }
   }
 
@@ -246,9 +240,7 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
     const ref = (reconcileRefs[refundPaymentId] ?? '').trim()
     if (!ref) {
       setErrorMsg(
-        isAr
-          ? 'يرجى إدخال مرجع التسوية الخارجي.'
-          : 'External settlement reference is required to reconcile.',
+        t('payment.reconcileRefRequired', 'External settlement reference is required to reconcile.'),
       )
       return
     }
@@ -257,11 +249,9 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
         refundPaymentId,
         externalReference: ref,
       })
-      setSuccessMsg(
-        isAr ? 'تمت مطابقة الدفعة بنجاح.' : 'Payment reconciled successfully.',
-      )
+      setSuccessMsg(t('payment.reconcileSuccess', 'Payment reconciled successfully.'))
     } catch (err: any) {
-      setErrorMsg(err?.message ?? 'Reconciliation failed')
+      setErrorMsg(err?.message ?? t('payment.reconcileFailed', 'Reconciliation failed'))
     }
   }
 
@@ -271,20 +261,20 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
         <div className="flex items-center gap-3">
           <Button asChild variant="outline" size="sm">
             <Link to="/refunds/$refundId" params={{ refundId }}>
-              <ArrowLeft className="h-4 w-4 me-1.5" />
-              {isAr ? 'العودة إلى التفاصيل' : 'Back to Details'}
+              <ArrowLeft className="h-4 w-4 me-1.5 rtl:rotate-180" />
+              {t('payment.backToDetails', 'Back to Details')}
             </Link>
           </Button>
           <div>
             <h1 className="text-xl font-bold flex items-center gap-2">
               <CreditCard className="h-5 w-5 text-primary" />
-              {isAr ? 'تنفيذ ومطابقة دفع الاسترداد' : 'Refund Payment & Reconciliation'} —{' '}
-              {refund.refundNumber}
+              {t('payment.title', 'Refund Payment & Reconciliation')} — {refund.refundNumber}
             </h1>
             <p className="text-xs text-muted-foreground mt-0.5">
-              {isAr ? 'الفاتورة:' : 'Invoice:'}{' '}
-              {refund.salesInvoiceNumber ?? refund.salesInvoiceId ?? 'N/A'} •{' '}
-              {isAr ? 'العميل:' : 'Customer:'} {refund.customerName ?? 'Walk-in'}
+              {t('payment.invoiceLabel', 'Invoice:')}{' '}
+              {refund.salesInvoiceNumber ?? refund.salesInvoiceId ?? t('common.na', 'N/A')} •{' '}
+              {t('payment.customerLabel', 'Customer:')}{' '}
+              {refund.customerName ?? t('fields.walkInCustomer', 'Walk-in Customer')}
             </p>
           </div>
         </div>
@@ -313,7 +303,7 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-medium text-muted-foreground">
-              {isAr ? 'صافي مبلغ الاسترداد المعتمد' : 'Authorized Net Refund'}
+              {t('payment.authorizedNetRefund', 'Authorized Net Refund')}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -325,7 +315,7 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-medium text-muted-foreground">
-              {isAr ? 'إجمالي المبالغ المدفوعة' : 'Settled Payouts'}
+              {t('payment.settledPayouts', 'Settled Payouts')}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -337,7 +327,7 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-medium text-muted-foreground">
-              {isAr ? 'الرصيد المتبقي للصرف' : 'Remaining Payable'}
+              {t('payment.remainingPayable', 'Remaining Payable')}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -349,7 +339,7 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-medium text-muted-foreground">
-              {isAr ? 'مجموع التوزيع الحالي' : 'Current Allocation'}
+              {t('payment.currentAllocation', 'Current Allocation')}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -365,7 +355,7 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <CardTitle className="text-base">
-              {isAr ? 'توزيع طرق الدفع (دفع مقسم)' : 'Split Payment Allocator'}
+              {t('payment.splitAllocatorTitle', 'Split Payment Allocator')}
             </CardTitle>
             <div className="flex items-center gap-2">
               <Button
@@ -374,11 +364,11 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
                 size="sm"
                 onClick={handleFillRemaining}
               >
-                {isAr ? 'تعبئة المتبقي' : 'Fill Remaining'}
+                {t('payment.fillRemaining', 'Fill Remaining')}
               </Button>
               <Button type="button" variant="outline" size="sm" onClick={addSplitRow}>
                 <Plus className="h-4 w-4 me-1" />
-                {isAr ? 'إضافة وسيلة دفع' : 'Add Split Tender'}
+                {t('payment.addSplitTender', 'Add Split Tender')}
               </Button>
             </div>
           </CardHeader>
@@ -387,22 +377,28 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <Label className="text-xs">
-                    {isAr ? 'معرف جلسة نقطة البيع (اختياري)' : 'POS Session ID (optional)'}
+                    {t('payment.posSessionId', 'POS Session ID (optional)')}
                   </Label>
-                    <Input
+                  <Input
                     value={posSessionId}
                     onChange={(e) => setPosSessionId(e.target.value)}
-                    placeholder={refund.cashSessionId ?? 'Session ID for Cash Out'}
+                    placeholder={
+                      refund.cashSessionId ??
+                      t('payment.posSessionPlaceholder', 'Session ID for Cash Out')
+                    }
                   />
                 </div>
                 <div>
                   <Label className="text-xs">
-                    {isAr ? 'معرف جهاز الكاشير (اختياري)' : 'POS Terminal ID (optional)'}
+                    {t('payment.posTerminalId', 'POS Terminal ID (optional)')}
                   </Label>
                   <Input
                     value={posTerminalId}
                     onChange={(e) => setPosTerminalId(e.target.value)}
-                    placeholder={refund.posTerminalId ?? 'Terminal ID'}
+                    placeholder={
+                      refund.posTerminalId ??
+                      t('payment.posTerminalPlaceholder', 'Terminal ID')
+                    }
                   />
                 </div>
               </div>
@@ -415,7 +411,7 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
                   >
                     <div className="md:col-span-3">
                       <Label className="text-xs">
-                        {isAr ? 'وسيلة الدفع' : `Method #${idx + 1}`}
+                        {t('payment.methodIndex', 'Method #{{index}}', { index: idx + 1 })}
                       </Label>
                       <Select
                         value={row.paymentMethod}
@@ -431,14 +427,14 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
                         <SelectContent>
                           {PAYMENT_METHODS.map((m) => (
                             <SelectItem key={m} value={m}>
-                              {m}
+                              {t(`paymentMethods.${m}`, m)}
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     </div>
                     <div className="md:col-span-2">
-                      <Label className="text-xs">{isAr ? 'المبلغ' : 'Amount'}</Label>
+                      <Label className="text-xs">{t('payment.amount', 'Amount')}</Label>
                       <Input
                         type="number"
                         step="0.01"
@@ -451,34 +447,34 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
                     </div>
                     <div className="md:col-span-3">
                       <Label className="text-xs">
-                        {isAr ? 'المرجع الخارجي' : 'External Reference'}
+                        {t('payment.externalReference', 'External Reference')}
                       </Label>
                       <Input
                         value={row.externalReference}
                         onChange={(e) =>
                           updateRow(row.id, { externalReference: e.target.value })
                         }
-                        placeholder="Auth / Transfer ref"
+                        placeholder={t('payment.externalRefPlaceholder', 'Auth / Transfer ref')}
                       />
                     </div>
                     <div className="md:col-span-3">
                       {row.paymentMethod === 'GIFT_CARD' ? (
                         <>
                           <Label className="text-xs">
-                            {isAr ? 'رقم بطاقة الهدايا' : 'Gift Card Number'}
+                            {t('payment.giftCardNumber', 'Gift Card Number')}
                           </Label>
                           <Input
                             value={row.giftCardNumber}
                             onChange={(e) =>
                               updateRow(row.id, { giftCardNumber: e.target.value })
                             }
-                            placeholder="GC-..."
+                            placeholder={t('payment.giftCardPlaceholder', 'GC-...')}
                           />
                         </>
                       ) : (
                         <>
                           <Label className="text-xs">
-                            {isAr ? 'مفتاح عدم التكرار' : 'Idempotency Key'}
+                            {t('payment.idempotencyKey', 'Idempotency Key')}
                           </Label>
                           <Input
                             value={row.idempotencyKey}
@@ -508,12 +504,8 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
                 <Button type="submit" disabled={processMut.isPending}>
                   <CreditCard className="h-4 w-4 me-2" />
                   {processMut.isPending
-                    ? isAr
-                      ? 'جاري التنفيذ...'
-                      : 'Processing Payouts...'
-                    : isAr
-                      ? 'تنفيذ دفع الاسترداد'
-                      : 'Process Refund Payment'}
+                    ? t('payment.processingPayouts', 'Processing Payouts...')
+                    : t('payment.processPayment', 'Process Refund Payment')}
                 </Button>
               </div>
             </form>
@@ -525,33 +517,33 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">
-            {isAr ? 'سجل المدفوعات ومحاولات البوابة' : 'Refund Payments & Attempt History'}
+            {t('payment.ledgerTitle', 'Refund Payments & Attempt History')}
           </CardTitle>
         </CardHeader>
         <CardContent>
           {(refund.payments ?? []).length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              {isAr
-                ? 'لم يتم تسجيل أي دفعات استرداد بعد.'
-                : 'No refund payments initiated yet.'}
+              {t('payment.emptyLedger', 'No refund payments initiated yet.')}
             </p>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{isAr ? 'الوسيلة' : 'Method'}</TableHead>
-                  <TableHead>{isAr ? 'المبلغ' : 'Amount'}</TableHead>
-                  <TableHead>{isAr ? 'الحالة' : 'Status'}</TableHead>
-                  <TableHead>{isAr ? 'المرجع الخارجي' : 'Reference'}</TableHead>
-                  <TableHead>{isAr ? 'المحاولات' : 'Gateway Attempts'}</TableHead>
-                  <TableHead>{isAr ? 'المطابقة' : 'Reconciled'}</TableHead>
-                  <TableHead className="text-end">{isAr ? 'إجراءات' : 'Actions'}</TableHead>
+                  <TableHead>{t('payment.colMethod', 'Method')}</TableHead>
+                  <TableHead>{t('payment.colAmount', 'Amount')}</TableHead>
+                  <TableHead>{t('payment.colStatus', 'Status')}</TableHead>
+                  <TableHead>{t('payment.colReference', 'Reference')}</TableHead>
+                  <TableHead>{t('payment.colAttempts', 'Gateway Attempts')}</TableHead>
+                  <TableHead>{t('payment.colReconciled', 'Reconciled')}</TableHead>
+                  <TableHead className="text-end">{t('payment.colActions', 'Actions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {(refund.payments ?? []).map((payment) => (
                   <TableRow key={payment.id}>
-                    <TableCell className="font-medium">{payment.paymentMethod}</TableCell>
+                    <TableCell className="font-medium">
+                      {t(`paymentMethods.${payment.paymentMethod}`, payment.paymentMethod)}
+                    </TableCell>
                     <TableCell className="font-mono">
                       {Number(payment.amount).toFixed(2)}
                     </TableCell>
@@ -565,7 +557,7 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
                               : 'secondary'
                         }
                       >
-                        {payment.status}
+                        {t(`paymentStatuses.${payment.status}`, payment.status)}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-xs font-mono">
@@ -580,7 +572,7 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
                           >
                             <span className="font-mono">#{a.attemptNumber}</span>
                             <Badge variant="outline" className="text-[10px] py-0">
-                              {a.status}
+                              {t(`paymentStatuses.${a.status}`, a.status)}
                             </Badge>
                             <span>{a.providerName}</span>
                             {a.errorMessage && (
@@ -594,11 +586,11 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
                       {payment.isReconciled ? (
                         <Badge variant="outline" className="text-emerald-600 border-emerald-500/40">
                           <ShieldCheck className="h-3 w-3 me-1" />
-                          {isAr ? 'مطابق' : 'Reconciled'}
+                          {t('payment.reconciledBadge', 'Reconciled')}
                         </Badge>
                       ) : (
                         <span className="text-xs text-muted-foreground">
-                          {isAr ? 'بانتظار المطابقة' : 'Pending'}
+                          {t('payment.pendingBadge', 'Pending')}
                         </span>
                       )}
                     </TableCell>
@@ -608,7 +600,7 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
                           <div className="flex items-center gap-1.5">
                             <Input
                               className="h-8 w-32 text-xs"
-                              placeholder="New ref (opt)"
+                              placeholder={t('payment.retryRefPlaceholder', 'New ref (opt)')}
                               value={retryRefs[payment.id] ?? ''}
                               onChange={(e) =>
                                 setRetryRefs((prev) => ({
@@ -624,7 +616,7 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
                               onClick={() => handleRetry(payment.id)}
                             >
                               <RefreshCw className="h-3.5 w-3.5 me-1" />
-                              {isAr ? 'إعادة' : 'Retry'}
+                              {t('payment.retry', 'Retry')}
                             </Button>
                           </div>
                         )}
@@ -632,7 +624,7 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
                           <div className="flex items-center gap-1.5">
                             <Input
                               className="h-8 w-36 text-xs"
-                              placeholder="Bank / Gateway ref"
+                              placeholder={t('payment.reconcileRefPlaceholder', 'Bank / Gateway ref')}
                               value={reconcileRefs[payment.id] ?? ''}
                               onChange={(e) =>
                                 setReconcileRefs((prev) => ({
@@ -648,7 +640,7 @@ export function RefundPaymentPage({ refundId }: { refundId: string }) {
                               onClick={() => handleReconcile(payment.id)}
                             >
                               <ShieldCheck className="h-3.5 w-3.5 me-1" />
-                              {isAr ? 'مطابقة' : 'Reconcile'}
+                              {t('payment.reconcile', 'Reconcile')}
                             </Button>
                           </div>
                         )}

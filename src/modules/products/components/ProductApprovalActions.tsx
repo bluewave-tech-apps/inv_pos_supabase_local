@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Send,
   CheckCircle,
@@ -49,6 +50,7 @@ export function ProductApprovalActions({
   onStatusChanged,
   onOpenHistory,
 }: ProductApprovalActionsProps) {
+  const { t } = useTranslation()
   const [activeModal, setActiveModal] = useState<ActionModalType>(null)
   const [modalText, setModalText] = useState('')
   const [isLoading, setIsLoading] = useState(false)
@@ -94,7 +96,7 @@ export function ProductApprovalActions({
       setActiveModal(null)
       onStatusChanged()
     } catch (err: any) {
-      setActionError(err.message || 'Failed to complete lifecycle action')
+      setActionError(err.message || t('products.approvalActions.errActionFailed'))
     } finally {
       setIsLoading(false)
     }
@@ -113,7 +115,7 @@ export function ProductApprovalActions({
               className="gap-1.5"
             >
               <Send className="h-4 w-4" />
-              Submit for Approval
+              {t('products.approvalActions.submitForApproval')}
             </Button>
             <Button
               variant="outline"
@@ -122,7 +124,7 @@ export function ProductApprovalActions({
               className="gap-1.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/20"
             >
               <Play className="h-4 w-4" />
-              Activate Directly
+              {t('products.approvalActions.activateDirectly')}
             </Button>
           </>
         )}
@@ -137,7 +139,7 @@ export function ProductApprovalActions({
               className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
             >
               <CheckCircle className="h-4 w-4" />
-              Approve Product
+              {t('products.approvalActions.approveProduct')}
             </Button>
             <Button
               variant="outline"
@@ -146,7 +148,7 @@ export function ProductApprovalActions({
               className="gap-1.5 text-destructive hover:bg-destructive/10"
             >
               <XCircle className="h-4 w-4" />
-              Reject Submission
+              {t('products.approvalActions.rejectSubmission')}
             </Button>
           </>
         )}
@@ -160,7 +162,7 @@ export function ProductApprovalActions({
             className="gap-1.5 text-amber-600 hover:text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/20"
           >
             <Pause className="h-4 w-4" />
-            Deactivate
+            {t('products.approvalActions.deactivate')}
           </Button>
         )}
 
@@ -174,7 +176,7 @@ export function ProductApprovalActions({
               className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
             >
               <Play className="h-4 w-4" />
-              Reactivate
+              {t('products.approvalActions.reactivate')}
             </Button>
             <Button
               variant="outline"
@@ -183,7 +185,7 @@ export function ProductApprovalActions({
               className="gap-1.5 text-destructive hover:bg-destructive/10"
             >
               <Archive className="h-4 w-4" />
-              Permanently Archive
+              {t('products.approvalActions.permanentlyArchive')}
             </Button>
           </>
         )}
@@ -194,10 +196,10 @@ export function ProductApprovalActions({
             variant="ghost"
             size="sm"
             onClick={onOpenHistory}
-            className="gap-1.5 text-muted-foreground hover:text-foreground ml-auto"
+            className="gap-1.5 text-muted-foreground hover:text-foreground ms-auto"
           >
             <History className="h-4 w-4" />
-            Governance Timeline
+            {t('products.approvalActions.governanceTimeline')}
           </Button>
         )}
       </div>
@@ -207,26 +209,10 @@ export function ProductApprovalActions({
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {activeModal === 'SUBMIT' && 'Submit Product for Approval'}
-              {activeModal === 'APPROVE' && 'Approve Product for Activation'}
-              {activeModal === 'REJECT' && 'Reject Product Submission'}
-              {activeModal === 'ACTIVATE' && 'Activate Product'}
-              {activeModal === 'DEACTIVATE' && 'Deactivate Product'}
-              {activeModal === 'ARCHIVE' && 'Permanently Archive Product'}
+              {activeModal ? t(`products.approvalActions.modalTitle.${activeModal}`) : null}
             </DialogTitle>
             <DialogDescription>
-              {activeModal === 'SUBMIT' &&
-                'Submitting will lock the product master record while governance review is underway.'}
-              {activeModal === 'APPROVE' &&
-                'Approval activates this product across procurement, receiving, and POS checkouts. Segregation of duties applies.'}
-              {activeModal === 'REJECT' &&
-                'Please document clear feedback explaining why this product submission is rejected.'}
-              {activeModal === 'ACTIVATE' &&
-                'Product will become active and available across all sales channels and purchasing.'}
-              {activeModal === 'DEACTIVATE' &&
-                'Deactivated products cannot be placed on new purchase or sales orders.'}
-              {activeModal === 'ARCHIVE' &&
-                'Archiving is permanent. This product cannot be reactivated and its SKU cannot be reused.'}
+              {activeModal ? t(`products.approvalActions.modalDesc.${activeModal}`) : null}
             </DialogDescription>
           </DialogHeader>
 
@@ -239,7 +225,9 @@ export function ProductApprovalActions({
 
           <div className="space-y-2 py-2">
             <label className="text-xs font-semibold text-muted-foreground">
-              {activeModal === 'REJECT' ? 'Rejection Reason * (Mandatory)' : 'Notes / Remarks (Optional)'}
+              {activeModal === 'REJECT'
+                ? t('products.approvalActions.rejectionReasonRequired')
+                : t('products.approvalActions.notesOptional')}
             </label>
             <textarea
               required={activeModal === 'REJECT'}
@@ -248,8 +236,8 @@ export function ProductApprovalActions({
               onChange={(e) => setModalText(e.target.value)}
               placeholder={
                 activeModal === 'REJECT'
-                  ? 'Document required corrections...'
-                  : 'Add optional reviewer notes...'
+                  ? t('products.approvalActions.rejectionPlaceholder')
+                  : t('products.approvalActions.notesPlaceholder')
               }
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
@@ -262,7 +250,7 @@ export function ProductApprovalActions({
               disabled={isLoading}
               onClick={() => setActiveModal(null)}
             >
-              Cancel
+              {t('products.common.cancel')}
             </Button>
             <Button
               type="button"
@@ -274,7 +262,9 @@ export function ProductApprovalActions({
                   : ''
               }
             >
-              {isLoading ? 'Processing...' : 'Confirm Action'}
+              {isLoading
+                ? t('products.approvalActions.processing')
+                : t('products.approvalActions.confirmAction')}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -3,6 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
+import { useTranslation } from 'react-i18next'
 import {
   AlertTriangle,
   Banknote,
@@ -148,6 +149,8 @@ export function PosTerminalForm({
   onSubmit,
   onCancel,
 }: PosTerminalFormProps) {
+  const { t, i18n } = useTranslation('pos')
+  const locale = i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US'
   const navigate = useNavigate()
 
   const defaultValues: TerminalFormValues = useMemo(
@@ -259,28 +262,35 @@ export function PosTerminalForm({
         badge: lookups.storeWarehouses.some(
           (sw) => sw.storeId === selectedStoreId && sw.warehouseId === w.id && sw.isPrimary
         )
-          ? 'Primary'
+          ? t('adminExt.terminalForm.primaryBadge')
           : undefined,
         keywords: [w.code, w.name, w.branchName],
       })),
-    [eligibleWarehouses, lookups.storeWarehouses, selectedStoreId]
+    [eligibleWarehouses, lookups.storeWarehouses, selectedStoreId, t]
   )
 
   const priceListOptions = useMemo<ComboboxOption[]>(
     () =>
       lookups.priceLists.map((pl) => {
         const effDate = pl.effectiveFrom
-          ? new Date(pl.effectiveFrom).toLocaleDateString()
-          : 'Active'
+          ? new Date(pl.effectiveFrom).toLocaleDateString(locale)
+          : t('adminExt.terminalForm.activeLabel')
         return {
           value: pl.id,
           label: `${pl.name} (${pl.code})`,
-          subLabel: `v${pl.activeVersionNumber ?? 1} · ${pl.currencyCode ?? 'N/A'} · ${pl.pricedItemsCount} items · Eff. ${effDate}`,
-          badge: pl.isDefault ? `${pl.type} · Default` : pl.type,
+          subLabel: t('adminExt.terminalForm.priceListSubLabel', {
+            version: pl.activeVersionNumber ?? 1,
+            currency: pl.currencyCode ?? t('adminExt.terminalForm.na'),
+            count: pl.pricedItemsCount,
+            date: effDate,
+          }),
+          badge: pl.isDefault
+            ? t('adminExt.terminalForm.priceListDefaultBadge', { type: pl.type })
+            : pl.type,
           keywords: [pl.code, pl.name, pl.type, pl.currencyCode ?? ''],
         }
       }),
-    [lookups.priceLists]
+    [lookups.priceLists, locale, t]
   )
 
   const currencyOptions = useMemo<ComboboxOption[]>(
@@ -296,11 +306,11 @@ export function PosTerminalForm({
 
   const templateOptions = useMemo<ComboboxOption[]>(
     () =>
-      lookups.receiptTemplates.map((t) => ({
-        value: t.id,
-        label: t.name,
-        badge: t.type,
-        keywords: [t.name, t.type],
+      lookups.receiptTemplates.map((tpl) => ({
+        value: tpl.id,
+        label: tpl.name,
+        badge: tpl.type,
+        keywords: [tpl.name, tpl.type],
       })),
     [lookups.receiptTemplates]
   )
@@ -308,32 +318,32 @@ export function PosTerminalForm({
   const capabilityItems = [
     {
       field: 'allowCashSales' as const,
-      label: 'Cash Tender Sales',
-      hint: 'Accept physical cash and drawer change calculation',
+      label: t('adminExt.terminalForm.capabilities.allowCashSales.label'),
+      hint: t('adminExt.terminalForm.capabilities.allowCashSales.hint'),
       icon: Banknote,
     },
     {
       field: 'allowCardSales' as const,
-      label: 'Card & Terminal Sales',
-      hint: 'Accept debit/credit card payments & references',
+      label: t('adminExt.terminalForm.capabilities.allowCardSales.label'),
+      hint: t('adminExt.terminalForm.capabilities.allowCardSales.hint'),
       icon: CreditCard,
     },
     {
       field: 'allowReturns' as const,
-      label: 'POS Returns & Exchanges',
-      hint: 'Process customer refunds & exchanges at this counter',
+      label: t('adminExt.terminalForm.capabilities.allowReturns.label'),
+      hint: t('adminExt.terminalForm.capabilities.allowReturns.hint'),
       icon: RotateCcw,
     },
     {
       field: 'allowDiscounts' as const,
-      label: 'Manual Line Discounts',
-      hint: 'Permit cashiers to apply discounts within role limits',
+      label: t('adminExt.terminalForm.capabilities.allowDiscounts.label'),
+      hint: t('adminExt.terminalForm.capabilities.allowDiscounts.hint'),
       icon: Percent,
     },
     {
       field: 'allowOfflineSales' as const,
-      label: 'Offline Queue Mode',
-      hint: 'Queue sales locally when internet connection drops',
+      label: t('adminExt.terminalForm.capabilities.allowOfflineSales.label'),
+      hint: t('adminExt.terminalForm.capabilities.allowOfflineSales.hint'),
       icon: WifiOff,
     },
   ]
@@ -350,7 +360,7 @@ export function PosTerminalForm({
       {errorMessage && (
         <Alert variant="destructive">
           <AlertTriangle className="h-4 w-4" />
-          <AlertTitle>Unable to Save Terminal Configuration</AlertTitle>
+          <AlertTitle>{t('adminExt.terminalForm.saveErrorTitle')}</AlertTitle>
           <AlertDescription>{errorMessage}</AlertDescription>
         </Alert>
       )}
@@ -366,16 +376,18 @@ export function PosTerminalForm({
                   <Monitor className="h-4 w-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-base">Identity &amp; Store Assignment</CardTitle>
+                  <CardTitle className="text-base">
+                    {t('adminExt.terminalForm.identityTitle')}
+                  </CardTitle>
                   <CardDescription className="text-xs">
-                    Register code, store ownership, default fulfillment warehouse, and hardware type.
+                    {t('adminExt.terminalForm.identityDescription')}
                   </CardDescription>
                 </div>
               </div>
             </CardHeader>
             <CardContent className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="terminalCode">Terminal Code</Label>
+                <Label htmlFor="terminalCode">{t('adminExt.terminalForm.terminalCode')}</Label>
                 <Input
                   id="terminalCode"
                   placeholder="POS-01"
@@ -390,8 +402,12 @@ export function PosTerminalForm({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="name">Terminal Name</Label>
-                <Input id="name" placeholder="Front Counter 1" {...form.register('name')} />
+                <Label htmlFor="name">{t('adminExt.terminalForm.terminalName')}</Label>
+                <Input
+                  id="name"
+                  placeholder={t('adminExt.terminalForm.terminalNamePlaceholder')}
+                  {...form.register('name')}
+                />
                 {form.formState.errors.name && (
                   <p className="text-xs text-rose-400">{form.formState.errors.name.message}</p>
                 )}
@@ -399,7 +415,7 @@ export function PosTerminalForm({
 
               <div className="space-y-2">
                 <Label htmlFor="storeId" className="flex items-center gap-1.5">
-                  <span>Store (Branch derived automatically)</span>
+                  <span>{t('adminExt.terminalForm.storeLabel')}</span>
                   {mode === 'edit' && <Lock className="h-3 w-3 text-muted-foreground" />}
                 </Label>
                 <Combobox
@@ -414,18 +430,20 @@ export function PosTerminalForm({
                       shouldValidate: true,
                     })
                   }}
-                  placeholder="Select store..."
-                  searchPlaceholder="Search store or branch..."
+                  placeholder={t('adminExt.terminalForm.selectStorePlaceholder')}
+                  searchPlaceholder={t('adminExt.terminalForm.searchStorePlaceholder')}
                 />
                 {mode === 'edit' && (
                   <p className="text-[11px] text-muted-foreground">
-                    Store ownership is locked after terminal creation to preserve audit history.
+                    {t('adminExt.terminalForm.storeLockedHint')}
                   </p>
                 )}
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="defaultWarehouseId">Default Warehouse</Label>
+                <Label htmlFor="defaultWarehouseId">
+                  {t('adminExt.terminalForm.defaultWarehouse')}
+                </Label>
                 <Combobox
                   id="defaultWarehouseId"
                   options={warehouseOptions}
@@ -436,9 +454,9 @@ export function PosTerminalForm({
                       shouldValidate: true,
                     })
                   }
-                  placeholder="Select default warehouse..."
-                  searchPlaceholder="Search authorized warehouses..."
-                  emptyText="No authorized warehouses found for this store."
+                  placeholder={t('adminExt.terminalForm.selectWarehousePlaceholder')}
+                  searchPlaceholder={t('adminExt.terminalForm.searchWarehousePlaceholder')}
+                  emptyText={t('adminExt.terminalForm.emptyWarehouses')}
                   error={Boolean(form.formState.errors.defaultWarehouseId)}
                 />
                 {form.formState.errors.defaultWarehouseId && (
@@ -449,7 +467,7 @@ export function PosTerminalForm({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="terminalType">Terminal Type</Label>
+                <Label htmlFor="terminalType">{t('adminExt.terminalForm.terminalType')}</Label>
                 <Select
                   value={watchedValues.terminalType}
                   onValueChange={(val) =>
@@ -460,23 +478,27 @@ export function PosTerminalForm({
                   }
                 >
                   <SelectTrigger id="terminalType">
-                    <SelectValue placeholder="Select terminal type" />
+                    <SelectValue placeholder={t('adminExt.terminalForm.selectTerminalType')} />
                   </SelectTrigger>
                   <SelectContent>
-                    {PosTerminalTypeSchema.options.map((t) => (
-                      <SelectItem key={t} value={t}>
-                        {TERMINAL_TYPE_META[t]?.label ?? t}
+                    {PosTerminalTypeSchema.options.map((termType) => (
+                      <SelectItem key={termType} value={termType}>
+                        {t(`adminExt.terminalForm.terminalTypes.${termType}.label`, {
+                          defaultValue: TERMINAL_TYPE_META[termType]?.label ?? termType,
+                        })}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 <p className="text-[11px] text-muted-foreground">
-                  {TERMINAL_TYPE_META[watchedValues.terminalType]?.hint}
+                  {t(`adminExt.terminalForm.terminalTypes.${watchedValues.terminalType}.hint`, {
+                    defaultValue: TERMINAL_TYPE_META[watchedValues.terminalType]?.hint ?? '',
+                  })}
                 </p>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="ipAddress">Assigned Static IP (optional)</Label>
+                <Label htmlFor="ipAddress">{t('adminExt.terminalForm.staticIp')}</Label>
                 <Input
                   id="ipAddress"
                   className="font-mono"
@@ -496,15 +518,18 @@ export function PosTerminalForm({
                     <Tag className="h-4 w-4" />
                   </div>
                   <div>
-                    <CardTitle className="text-base">Pricing &amp; Commercial Defaults</CardTitle>
+                    <CardTitle className="text-base">
+                      {t('adminExt.terminalForm.pricingTitle')}
+                    </CardTitle>
                     <CardDescription className="text-xs">
-                      Only active, non-archived Price Lists with an effective published version are
-                      eligible for live POS pricing.
+                      {t('adminExt.terminalForm.pricingDescription')}
                     </CardDescription>
                   </div>
                 </div>
                 <Badge variant="outline" className="text-[11px]">
-                  {lookups.priceLists.length} Active List{lookups.priceLists.length === 1 ? '' : 's'}
+                  {t('adminExt.terminalForm.activeListsCount', {
+                    count: lookups.priceLists.length,
+                  })}
                 </Badge>
               </div>
             </CardHeader>
@@ -513,21 +538,21 @@ export function PosTerminalForm({
                 <Alert variant="warning">
                   <AlertTriangle className="h-4 w-4" />
                   <AlertTitle>
-                    Previously assigned Price List is no longer active &amp; published
+                    {t('adminExt.terminalForm.inactivePriceListTitle')}
                   </AlertTitle>
                   <AlertDescription className="space-y-2">
                     <p>
-                      This terminal currently references{' '}
-                      <strong>
-                        {savedInactivePriceList.name} ({savedInactivePriceList.code})
-                      </strong>
-                      , which is{' '}
-                      {savedInactivePriceList.archivedAt
-                        ? 'archived'
-                        : savedInactivePriceList.status !== 'ACTIVE'
-                          ? `status ${savedInactivePriceList.status}`
-                          : 'missing an effective published version'}
-                      . Select an active replacement below or clear to use Company Standard Pricing.
+                      {t('adminExt.terminalForm.inactivePriceListDesc', {
+                        name: savedInactivePriceList.name,
+                        code: savedInactivePriceList.code,
+                        reason: savedInactivePriceList.archivedAt
+                          ? t('adminExt.terminalForm.reasonArchived')
+                          : savedInactivePriceList.status !== 'ACTIVE'
+                            ? t('adminExt.terminalForm.reasonStatus', {
+                                status: savedInactivePriceList.status,
+                              })
+                            : t('adminExt.terminalForm.reasonMissingPublished'),
+                      })}
                     </p>
                   </AlertDescription>
                 </Alert>
@@ -535,31 +560,32 @@ export function PosTerminalForm({
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div className="space-y-2 md:col-span-2">
-                  <Label htmlFor="defaultPriceListId">Default Price List (Active &amp; Published Only)</Label>
+                  <Label htmlFor="defaultPriceListId">
+                    {t('adminExt.terminalForm.defaultPriceListLabel')}
+                  </Label>
                   <Combobox
                     id="defaultPriceListId"
                     options={priceListOptions}
                     value={watchedValues.defaultPriceListId ?? ''}
                     allowClear
-                    clearLabel="Company Standard Pricing (Auto-Resolve via Scope Hierarchy)"
+                    clearLabel={t('adminExt.terminalForm.defaultPriceListClear')}
                     onChange={(val) =>
                       form.setValue('defaultPriceListId', val || null, {
                         shouldDirty: true,
                         shouldValidate: true,
                       })
                     }
-                    placeholder="Company Standard Pricing (Auto-Resolve)"
-                    searchPlaceholder="Search active price lists by name, code, or currency..."
-                    emptyText="No active published price lists available."
+                    placeholder={t('adminExt.terminalForm.defaultPriceListPlaceholder')}
+                    searchPlaceholder={t('adminExt.terminalForm.defaultPriceListSearch')}
+                    emptyText={t('adminExt.terminalForm.defaultPriceListEmpty')}
                     footerAction={{
-                      label: 'Manage Price Lists & Versions',
+                      label: t('adminExt.terminalForm.managePriceLists'),
                       icon: <ExternalLink className="h-3.5 w-3.5" />,
                       onClick: () => void navigate({ to: '/products/price-lists' }),
                     }}
                   />
                   <p className="text-[11px] text-muted-foreground">
-                    Applied at terminal scope (Rank 500): overrides store/branch/company pricing,
-                    while customer and customer-group price lists still take precedence at checkout.
+                    {t('adminExt.terminalForm.defaultPriceListHint')}
                   </p>
                 </div>
 
@@ -581,34 +607,36 @@ export function PosTerminalForm({
                         </div>
                         <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground pt-0.5">
                           <span>
-                            Version:{' '}
+                            {t('adminExt.terminalForm.plVersion')}:{' '}
                             <strong className="text-foreground">
                               v{selectedActivePriceList.activeVersionNumber ?? 1}
                             </strong>
                           </span>
                           <span>
-                            Currency:{' '}
+                            {t('adminExt.terminalForm.plCurrency')}:{' '}
                             <strong className="text-foreground">
-                              {selectedActivePriceList.currencyCode || 'N/A'}
+                              {selectedActivePriceList.currencyCode || t('adminExt.terminalForm.na')}
                             </strong>
                           </span>
                           <span>
-                            Tax Mode:{' '}
+                            {t('adminExt.terminalForm.plTaxMode')}:{' '}
                             <strong className="text-foreground">
-                              {selectedActivePriceList.taxInclusive ? 'Tax Inclusive' : 'Tax Exclusive'}
+                              {selectedActivePriceList.taxInclusive
+                                ? t('adminExt.terminalForm.taxInclusive')
+                                : t('adminExt.terminalForm.taxExclusive')}
                             </strong>
                           </span>
                           <span>
-                            Priced Items:{' '}
+                            {t('adminExt.terminalForm.plPricedItems')}:{' '}
                             <strong className="text-foreground">
                               {selectedActivePriceList.pricedItemsCount}
                             </strong>
                           </span>
                           {selectedActivePriceList.effectiveFrom && (
                             <span>
-                              Effective:{' '}
+                              {t('adminExt.terminalForm.plEffective')}:{' '}
                               <strong className="text-foreground">
-                                {new Date(selectedActivePriceList.effectiveFrom).toLocaleDateString()}
+                                {new Date(selectedActivePriceList.effectiveFrom).toLocaleDateString(locale)}
                               </strong>
                             </span>
                           )}
@@ -619,8 +647,8 @@ export function PosTerminalForm({
                           to="/products/price-lists/$priceListId/items"
                           params={{ priceListId: selectedActivePriceList.id }}
                         >
-                          <ExternalLink className="mr-1.5 h-3 w-3" />
-                          View Items
+                          <ExternalLink className="me-1.5 h-3 w-3" />
+                          {t('adminExt.terminalForm.viewItems')}
                         </Link>
                       </Button>
                     </div>
@@ -628,7 +656,9 @@ export function PosTerminalForm({
                 )}
 
                 <div className="space-y-2">
-                  <Label htmlFor="defaultCurrencyId">Default Terminal Currency</Label>
+                  <Label htmlFor="defaultCurrencyId">
+                    {t('adminExt.terminalForm.defaultCurrency')}
+                  </Label>
                   <Combobox
                     id="defaultCurrencyId"
                     options={currencyOptions}
@@ -639,20 +669,22 @@ export function PosTerminalForm({
                         : ''
                     }
                     allowClear
-                    clearLabel="Inherit from Price List / POS Settings"
+                    clearLabel={t('adminExt.terminalForm.defaultCurrencyClear')}
                     onChange={(val) =>
                       form.setValue('defaultCurrencyId', val ? Number(val) : null, {
                         shouldDirty: true,
                         shouldValidate: true,
                       })
                     }
-                    placeholder="Select default currency..."
-                    searchPlaceholder="Search currency code or name..."
+                    placeholder={t('adminExt.terminalForm.defaultCurrencyPlaceholder')}
+                    searchPlaceholder={t('adminExt.terminalForm.defaultCurrencySearch')}
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="salesChannel">Sales Channel Code</Label>
+                  <Label htmlFor="salesChannel">
+                    {t('adminExt.terminalForm.salesChannelCode')}
+                  </Label>
                   <Input
                     id="salesChannel"
                     className="font-mono uppercase"
@@ -660,7 +692,7 @@ export function PosTerminalForm({
                     {...form.register('salesChannel')}
                   />
                   <p className="text-[11px] text-muted-foreground">
-                    Commercial channel identifier used for pricing &amp; analytics (default: POS).
+                    {t('adminExt.terminalForm.salesChannelHint')}
                   </p>
                 </div>
               </div>
@@ -675,16 +707,20 @@ export function PosTerminalForm({
                   <SlidersHorizontal className="h-4 w-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-base">Inventory &amp; Fulfillment Policies</CardTitle>
+                  <CardTitle className="text-base">
+                    {t('adminExt.terminalForm.policiesTitle')}
+                  </CardTitle>
                   <CardDescription className="text-xs">
-                    Control warehouse selection, stock shortage behavior, and return routing.
+                    {t('adminExt.terminalForm.policiesDescription')}
                   </CardDescription>
                 </div>
               </div>
             </CardHeader>
             <CardContent className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="warehouseSelectionPolicy">Warehouse Selection Policy</Label>
+                <Label htmlFor="warehouseSelectionPolicy">
+                  {t('adminExt.terminalForm.warehouseSelectionPolicy')}
+                </Label>
                 <Select
                   value={watchedValues.warehouseSelectionPolicy}
                   onValueChange={(val) =>
@@ -701,18 +737,28 @@ export function PosTerminalForm({
                   <SelectContent>
                     {PosWarehousePolicySchema.options.map((o) => (
                       <SelectItem key={o} value={o}>
-                        {WAREHOUSE_POLICY_META[o]?.label ?? o.replace(/_/g, ' ')}
+                        {t(`adminExt.terminalForm.warehousePolicies.${o}.label`, {
+                          defaultValue: WAREHOUSE_POLICY_META[o]?.label ?? o.replace(/_/g, ' '),
+                        })}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 <p className="text-[11px] text-muted-foreground">
-                  {WAREHOUSE_POLICY_META[watchedValues.warehouseSelectionPolicy]?.hint}
+                  {t(
+                    `adminExt.terminalForm.warehousePolicies.${watchedValues.warehouseSelectionPolicy}.hint`,
+                    {
+                      defaultValue:
+                        WAREHOUSE_POLICY_META[watchedValues.warehouseSelectionPolicy]?.hint ?? '',
+                    }
+                  )}
                 </p>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="alternativeWarehousePolicy">Alternative Warehouse Policy</Label>
+                <Label htmlFor="alternativeWarehousePolicy">
+                  {t('adminExt.terminalForm.alternativeWarehousePolicy')}
+                </Label>
                 <Select
                   value={watchedValues.alternativeWarehousePolicy}
                   onValueChange={(val) =>
@@ -729,18 +775,22 @@ export function PosTerminalForm({
                   <SelectContent>
                     {PosWarehousePolicySchema.options.map((o) => (
                       <SelectItem key={o} value={o}>
-                        {WAREHOUSE_POLICY_META[o]?.label ?? o.replace(/_/g, ' ')}
+                        {t(`adminExt.terminalForm.warehousePolicies.${o}.label`, {
+                          defaultValue: WAREHOUSE_POLICY_META[o]?.label ?? o.replace(/_/g, ' '),
+                        })}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 <p className="text-[11px] text-muted-foreground">
-                  Controls how fallback warehouses are used when default stock is depleted.
+                  {t('adminExt.terminalForm.alternativeWarehouseHint')}
                 </p>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="inventoryAvailabilityPolicy">Stock Shortage Policy</Label>
+                <Label htmlFor="inventoryAvailabilityPolicy">
+                  {t('adminExt.terminalForm.shortagePolicy')}
+                </Label>
                 <Select
                   value={watchedValues.inventoryAvailabilityPolicy}
                   onValueChange={(val) =>
@@ -757,18 +807,28 @@ export function PosTerminalForm({
                   <SelectContent>
                     {PosAvailabilityPolicySchema.options.map((o) => (
                       <SelectItem key={o} value={o}>
-                        {AVAILABILITY_POLICY_META[o]?.label ?? o.replace(/_/g, ' ')}
+                        {t(`adminExt.terminalForm.availabilityPolicies.${o}.label`, {
+                          defaultValue: AVAILABILITY_POLICY_META[o]?.label ?? o.replace(/_/g, ' '),
+                        })}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 <p className="text-[11px] text-muted-foreground">
-                  {AVAILABILITY_POLICY_META[watchedValues.inventoryAvailabilityPolicy]?.hint}
+                  {t(
+                    `adminExt.terminalForm.availabilityPolicies.${watchedValues.inventoryAvailabilityPolicy}.hint`,
+                    {
+                      defaultValue:
+                        AVAILABILITY_POLICY_META[watchedValues.inventoryAvailabilityPolicy]?.hint ?? '',
+                    }
+                  )}
                 </p>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="returnWarehousePolicy">Return Destination Policy</Label>
+                <Label htmlFor="returnWarehousePolicy">
+                  {t('adminExt.terminalForm.returnDestinationPolicy')}
+                </Label>
                 <Select
                   value={watchedValues.returnWarehousePolicy}
                   onValueChange={(val) =>
@@ -785,13 +845,21 @@ export function PosTerminalForm({
                   <SelectContent>
                     {PosReturnWarehousePolicySchema.options.map((o) => (
                       <SelectItem key={o} value={o}>
-                        {RETURN_POLICY_META[o]?.label ?? o.replace(/_/g, ' ')}
+                        {t(`adminExt.terminalForm.returnPolicies.${o}.label`, {
+                          defaultValue: RETURN_POLICY_META[o]?.label ?? o.replace(/_/g, ' '),
+                        })}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 <p className="text-[11px] text-muted-foreground">
-                  {RETURN_POLICY_META[watchedValues.returnWarehousePolicy]?.hint}
+                  {t(
+                    `adminExt.terminalForm.returnPolicies.${watchedValues.returnWarehousePolicy}.hint`,
+                    {
+                      defaultValue:
+                        RETURN_POLICY_META[watchedValues.returnWarehousePolicy]?.hint ?? '',
+                    }
+                  )}
                 </p>
               </div>
             </CardContent>
@@ -805,9 +873,11 @@ export function PosTerminalForm({
                   <FileText className="h-4 w-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-base">Capabilities &amp; Receipt Customization</CardTitle>
+                  <CardTitle className="text-base">
+                    {t('adminExt.terminalForm.capabilitiesTitle')}
+                  </CardTitle>
                   <CardDescription className="text-xs">
-                    Toggle tender &amp; register permissions and customize printed customer receipts.
+                    {t('adminExt.terminalForm.capabilitiesDescription')}
                   </CardDescription>
                 </div>
               </div>
@@ -861,28 +931,32 @@ export function PosTerminalForm({
 
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="receiptTemplateId">Receipt Layout Template</Label>
+                  <Label htmlFor="receiptTemplateId">
+                    {t('adminExt.terminalForm.receiptTemplateLabel')}
+                  </Label>
                   <Combobox
                     id="receiptTemplateId"
                     options={templateOptions}
                     value={watchedValues.receiptTemplateId ?? ''}
                     allowClear
-                    clearLabel="Company Default Receipt Layout"
+                    clearLabel={t('adminExt.terminalForm.receiptTemplateDefault')}
                     onChange={(val) =>
                       form.setValue('receiptTemplateId', val || null, {
                         shouldDirty: true,
                         shouldValidate: true,
                       })
                     }
-                    placeholder="Company Default Receipt Layout"
-                    searchPlaceholder="Search invoice/receipt templates..."
+                    placeholder={t('adminExt.terminalForm.receiptTemplateDefault')}
+                    searchPlaceholder={t('adminExt.terminalForm.receiptTemplateSearch')}
                   />
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <Label htmlFor="receiptHeader">Receipt Header Note</Label>
+                      <Label htmlFor="receiptHeader">
+                        {t('adminExt.terminalForm.receiptHeaderLabel')}
+                      </Label>
                       <span className="text-[10px] font-mono text-muted-foreground">
                         {(watchedValues.receiptHeader ?? '').length}/1000
                       </span>
@@ -890,13 +964,15 @@ export function PosTerminalForm({
                     <Textarea
                       id="receiptHeader"
                       rows={3}
-                      placeholder="Welcome to our store! Tax Reg #..."
+                      placeholder={t('adminExt.terminalForm.receiptHeaderPlaceholder')}
                       {...form.register('receiptHeader')}
                     />
                   </div>
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <Label htmlFor="receiptFooter">Receipt Footer Note</Label>
+                      <Label htmlFor="receiptFooter">
+                        {t('adminExt.terminalForm.receiptFooterLabel')}
+                      </Label>
                       <span className="text-[10px] font-mono text-muted-foreground">
                         {(watchedValues.receiptFooter ?? '').length}/1000
                       </span>
@@ -904,7 +980,7 @@ export function PosTerminalForm({
                     <Textarea
                       id="receiptFooter"
                       rows={3}
-                      placeholder="Thank you for shopping! Returns accepted within 14 days with receipt."
+                      placeholder={t('adminExt.terminalForm.receiptFooterPlaceholder')}
                       {...form.register('receiptFooter')}
                     />
                   </div>
@@ -921,7 +997,7 @@ export function PosTerminalForm({
               <div className="flex items-center justify-between gap-2">
                 <CardTitle className="text-sm font-semibold flex items-center gap-2">
                   <ShieldCheck className="h-4 w-4 text-amber-400" />
-                  Live Configuration Summary
+                  {t('adminExt.terminalForm.liveSummaryTitle')}
                 </CardTitle>
                 {initialTerminal && <PosStatusBadge status={initialTerminal.status} />}
               </div>
@@ -929,64 +1005,74 @@ export function PosTerminalForm({
             <CardContent className="space-y-3 text-xs">
               <div className="rounded-md bg-muted/40 p-2.5 space-y-1">
                 <div className="font-mono font-semibold text-sm text-foreground">
-                  {watchedValues.terminalCode || 'NEW-TERMINAL'}
+                  {watchedValues.terminalCode || t('adminExt.terminalForm.newTerminalCode')}
                 </div>
                 <div className="text-muted-foreground truncate">
-                  {watchedValues.name || 'Untitled Terminal'}
+                  {watchedValues.name || t('adminExt.terminalForm.untitledTerminal')}
                 </div>
               </div>
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-muted-foreground flex items-center gap-1.5">
-                    <Store className="h-3.5 w-3.5" /> Store
+                    <Store className="h-3.5 w-3.5" /> {t('adminExt.terminalForm.summaryStore')}
                   </span>
-                  <span className="font-medium text-right truncate max-w-[180px]">
-                    {selectedStore ? `${selectedStore.name}` : 'Unassigned'}
+                  <span className="font-medium text-end truncate max-w-[180px]">
+                    {selectedStore ? `${selectedStore.name}` : t('adminExt.terminalForm.unassigned')}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-muted-foreground flex items-center gap-1.5">
-                    <Warehouse className="h-3.5 w-3.5" /> Warehouse
+                    <Warehouse className="h-3.5 w-3.5" /> {t('adminExt.terminalForm.summaryWarehouse')}
                   </span>
-                  <span className="font-medium text-right truncate max-w-[180px]">
+                  <span className="font-medium text-end truncate max-w-[180px]">
                     {selectedWarehouse
                       ? `${selectedWarehouse.name} (${selectedWarehouse.code})`
-                      : 'Not selected'}
+                      : t('adminExt.terminalForm.notSelected')}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-muted-foreground flex items-center gap-1.5">
-                    <Tag className="h-3.5 w-3.5" /> Price List
+                    <Tag className="h-3.5 w-3.5" /> {t('adminExt.terminalForm.summaryPriceList')}
                   </span>
-                  <span className="font-medium text-right truncate max-w-[180px]">
+                  <span className="font-medium text-end truncate max-w-[180px]">
                     {selectedActivePriceList ? (
                       <span className="text-emerald-400">{selectedActivePriceList.code}</span>
                     ) : savedInactivePriceList ? (
                       <span className="text-amber-400">
-                        {savedInactivePriceList.code} (Inactive)
+                        {t('adminExt.terminalForm.inactiveCode', { code: savedInactivePriceList.code })}
                       </span>
                     ) : (
-                      'Company Standard'
+                      t('adminExt.terminalForm.companyStandard')
                     )}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground">Currency</span>
+                  <span className="text-muted-foreground">{t('adminExt.terminalForm.summaryCurrency')}</span>
                   <span className="font-mono font-medium">
-                    {selectedActivePriceList?.currencyCode || selectedCurrency?.code || 'Inherit'}
+                    {selectedActivePriceList?.currencyCode ||
+                      selectedCurrency?.code ||
+                      t('adminExt.terminalForm.inheritLabel')}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground">Shortage Policy</span>
+                  <span className="text-muted-foreground">{t('adminExt.terminalForm.summaryShortagePolicy')}</span>
                   <Badge variant="outline" className="text-[10px]">
-                    {watchedValues.inventoryAvailabilityPolicy.replace(/_/g, ' ')}
+                    {t(
+                      `adminExt.terminalForm.availabilityPolicies.${watchedValues.inventoryAvailabilityPolicy}.label`,
+                      {
+                        defaultValue: watchedValues.inventoryAvailabilityPolicy.replace(/_/g, ' '),
+                      }
+                    )}
                   </Badge>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground">Capabilities</span>
+                  <span className="text-muted-foreground">{t('adminExt.terminalForm.summaryCapabilities')}</span>
                   <span className="font-medium">
-                    {enabledCapabilitiesCount} / {capabilityItems.length} enabled
+                    {t('adminExt.terminalForm.capabilitiesEnabledCount', {
+                      enabled: enabledCapabilitiesCount,
+                      total: capabilityItems.length,
+                    })}
                   </span>
                 </div>
               </div>
@@ -996,8 +1082,7 @@ export function PosTerminalForm({
               <div className="flex items-start gap-2 rounded-md border border-border/60 bg-muted/20 p-2 text-[11px] text-muted-foreground">
                 <Info className="h-3.5 w-3.5 shrink-0 mt-0.5 text-sky-400" />
                 <span>
-                  Changes apply immediately to newly opened and active POS sessions on this
-                  terminal.
+                  {t('adminExt.terminalForm.liveApplyNote')}
                 </span>
               </div>
             </CardContent>
@@ -1006,7 +1091,9 @@ export function PosTerminalForm({
           {mode === 'edit' && initialTerminal && (
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-semibold">Terminal Resources</CardTitle>
+                <CardTitle className="text-sm font-semibold">
+                  {t('adminExt.terminalForm.terminalResourcesTitle')}
+                </CardTitle>
               </CardHeader>
               <CardContent className="grid grid-cols-1 gap-2">
                 <Button variant="outline" size="sm" className="justify-start" asChild>
@@ -1014,9 +1101,10 @@ export function PosTerminalForm({
                     to="/pos/admin/terminals/$terminalId/warehouses"
                     params={{ terminalId: initialTerminal.id }}
                   >
-                    <Warehouse className="mr-2 h-3.5 w-3.5 text-sky-400" />
-                    Manage Warehouses (
-                    {initialTerminal.warehouses?.filter((w) => w.isActive).length ?? 0})
+                    <Warehouse className="me-2 h-3.5 w-3.5 text-sky-400" />
+                    {t('adminExt.terminalForm.manageWarehousesBtn', {
+                      count: initialTerminal.warehouses?.filter((w) => w.isActive).length ?? 0,
+                    })}
                   </Link>
                 </Button>
                 <Button variant="outline" size="sm" className="justify-start" asChild>
@@ -1024,8 +1112,10 @@ export function PosTerminalForm({
                     to="/pos/admin/terminals/$terminalId/employees"
                     params={{ terminalId: initialTerminal.id }}
                   >
-                    <Users className="mr-2 h-3.5 w-3.5 text-emerald-400" />
-                    Manage Assigned Staff ({initialTerminal.employees?.length ?? 0})
+                    <Users className="me-2 h-3.5 w-3.5 text-emerald-400" />
+                    {t('adminExt.terminalForm.manageStaffBtn', {
+                      count: initialTerminal.employees?.length ?? 0,
+                    })}
                   </Link>
                 </Button>
               </CardContent>
@@ -1043,10 +1133,10 @@ export function PosTerminalForm({
                 variant="outline"
                 className="border-amber-500/40 bg-amber-500/10 text-amber-400"
               >
-                Unsaved changes
+                {t('adminExt.terminalForm.unsavedChanges')}
               </Badge>
             ) : (
-              <span className="text-muted-foreground">All changes synced</span>
+              <span className="text-muted-foreground">{t('adminExt.terminalForm.allChangesSynced')}</span>
             )}
           </div>
 
@@ -1059,11 +1149,11 @@ export function PosTerminalForm({
                 disabled={isSubmitting}
                 onClick={() => form.reset(defaultValues)}
               >
-                Reset
+                {t('adminExt.terminalForm.resetBtn')}
               </Button>
             )}
             <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
-              Cancel
+              {t('adminExt.terminalForm.cancelBtn')}
             </Button>
             {mode === 'create' ? (
               <>
@@ -1073,26 +1163,26 @@ export function PosTerminalForm({
                   disabled={isSubmitting}
                   onClick={() => void submitWithStatus('DRAFT')()}
                 >
-                  {isSubmitting && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-                  Save as Draft
+                  {isSubmitting && <Loader2 className="me-1.5 h-3.5 w-3.5 animate-spin" />}
+                  {t('adminExt.terminalForm.saveAsDraftBtn')}
                 </Button>
                 <Button
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => void submitWithStatus('ACTIVE')()}
                 >
-                  {isSubmitting && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-                  Create &amp; Activate
+                  {isSubmitting && <Loader2 className="me-1.5 h-3.5 w-3.5 animate-spin" />}
+                  {t('adminExt.terminalForm.createAndActivateBtn')}
                 </Button>
               </>
             ) : (
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? (
-                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                  <Loader2 className="me-1.5 h-4 w-4 animate-spin" />
                 ) : (
-                  <Save className="mr-1.5 h-4 w-4" />
+                  <Save className="me-1.5 h-4 w-4" />
                 )}
-                Save Terminal Changes
+                {t('adminExt.terminalForm.saveChangesBtn')}
               </Button>
             )}
           </div>

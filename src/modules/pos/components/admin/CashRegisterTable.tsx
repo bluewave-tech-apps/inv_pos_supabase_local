@@ -98,7 +98,7 @@ export function CashRegisterTable({
       setName('')
       await refresh()
     },
-    onError: (err) => setErrorMessage(err instanceof Error ? err.message : 'Failed to create register.'),
+    onError: (err) => setErrorMessage(err instanceof Error ? err.message : t('existingAudit.cashRegisterTable.createFailed')),
   })
 
   const toggleStatusMutation = useMutation({
@@ -113,12 +113,12 @@ export function CashRegisterTable({
         },
       }),
     onSuccess: refresh,
-    onError: (err) => setErrorMessage(err instanceof Error ? err.message : 'Failed to update register.'),
+    onError: (err) => setErrorMessage(err instanceof Error ? err.message : t('existingAudit.cashRegisterTable.updateFailed')),
   })
 
   const pairMutation = useMutation({
     mutationFn: () => {
-      if (!pairTarget) throw new Error('No register selected.')
+      if (!pairTarget) throw new Error(t('existingAudit.cashRegisterTable.noRegisterSelected'))
       return pairTerminalRegisterServerFn({
         data: {
           posTerminalId: pairTerminalId,
@@ -133,11 +133,11 @@ export function CashRegisterTable({
       setPairTarget(null)
       await refresh()
     },
-    onError: (err) => setErrorMessage(err instanceof Error ? err.message : 'Failed to pair register.'),
+    onError: (err) => setErrorMessage(err instanceof Error ? err.message : t('existingAudit.cashRegisterTable.pairFailed')),
   })
 
   const sameStoreTerminals = pairTarget
-    ? terminals.filter((t) => t.storeId === pairTarget.storeId)
+    ? terminals.filter((term) => term.storeId === pairTarget.storeId)
     : []
 
   return (
@@ -152,12 +152,12 @@ export function CashRegisterTable({
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="flex items-center gap-2 text-base">
             <Vault className="h-4 w-4 text-amber-400" />
-            Store Cash Registers ({registers.length})
+            {t('existingAudit.cashRegisterTable.storeCashRegistersCount', { count: registers.length })}
           </CardTitle>
           {canCreate && (
             <Button size="sm" onClick={() => setCreateOpen(true)}>
-              <Plus className="mr-1.5 h-4 w-4" />
-              New Cash Register
+              <Plus className="me-1.5 h-4 w-4" />
+              {t('existingAudit.cashRegisterTable.newRegisterButton')}
             </Button>
           )}
         </CardHeader>
@@ -170,14 +170,14 @@ export function CashRegisterTable({
                 <TableHead>{t('registers.status', 'Status')}</TableHead>
                 <TableHead>{t('registers.activeDrawerSession', 'Active Drawer Session')}</TableHead>
                 <TableHead>{t('registers.pairedTerminals', 'Paired Terminals')}</TableHead>
-                <TableHead className="text-right">{t('registers.actions', 'Actions')}</TableHead>
+                <TableHead className="text-end">{t('registers.actions', 'Actions')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {registers.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
-                    No cash registers configured yet.
+                    {t('existingAudit.cashRegisterTable.empty')}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -208,31 +208,35 @@ export function CashRegisterTable({
                             {reg.activeSession.status} (#{reg.activeSession.id})
                           </Badge>
                           <div className="text-[11px] text-muted-foreground">
-                            Expected: {reg.activeSession.expectedCash.toFixed(2)}
+                            {t('existingAudit.cashRegisterTable.expectedPrefix', {
+                              amount: reg.activeSession.expectedCash.toFixed(2),
+                            })}
                           </div>
                         </div>
                       ) : (
-                        <span className="text-muted-foreground">Closed / Available</span>
+                        <span className="text-muted-foreground">
+                          {t('registers.closedAvailable')}
+                        </span>
                       )}
                     </TableCell>
                     <TableCell className="text-xs">
                       {reg.pairedTerminals.length === 0 ? (
-                        <span className="text-muted-foreground">Unpaired</span>
+                        <span className="text-muted-foreground">{t('registers.unpaired')}</span>
                       ) : (
                         <div className="flex flex-wrap gap-1">
                           {reg.pairedTerminals.map((link) => {
-                            const term = terminals.find((t) => t.id === link.posTerminalId)
+                            const term = terminals.find((item) => item.id === link.posTerminalId)
                             return (
                               <Badge key={link.id} variant="outline" className="text-[11px]">
                                 {term?.terminalCode ?? link.posTerminalId}
-                                {link.isDefault ? ' (Default)' : ''}
+                                {link.isDefault ? ` ${t('existingAudit.cashRegisterTable.defaultSuffix')}` : ''}
                               </Badge>
                             )
                           })}
                         </div>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       <div className="flex justify-end gap-1.5">
                         {canPair && (
                           <Button
@@ -240,14 +244,14 @@ export function CashRegisterTable({
                             variant="outline"
                             onClick={() => {
                               setPairTarget(reg)
-                              const firstStoreTerm = terminals.find((t) => t.storeId === reg.storeId)
+                              const firstStoreTerm = terminals.find((item) => item.storeId === reg.storeId)
                               setPairTerminalId(firstStoreTerm?.id ?? '')
                               setPairIsDefault(false)
                               setPairIsActive(true)
                             }}
                           >
-                            <Link2 className="mr-1 h-3.5 w-3.5" />
-                            Pair Terminal
+                            <Link2 className="me-1 h-3.5 w-3.5" />
+                            {t('registers.pairToTerminal')}
                           </Button>
                         )}
                         {canUpdate && (
@@ -257,7 +261,9 @@ export function CashRegisterTable({
                             disabled={toggleStatusMutation.isPending}
                             onClick={() => toggleStatusMutation.mutate(reg)}
                           >
-                            {reg.isActive ? 'Deactivate' : 'Activate'}
+                            {reg.isActive
+                              ? t('existingAudit.cashRegisterTable.deactivate')
+                              : t('existingAudit.cashRegisterTable.activate')}
                           </Button>
                         )}
                       </div>
@@ -273,14 +279,14 @@ export function CashRegisterTable({
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Create Cash Register</DialogTitle>
+            <DialogTitle>{t('registers.createRegister')}</DialogTitle>
             <DialogDescription>
-              Create a store-scoped physical cash drawer that can be flexibly paired to terminals.
+              {t('existingAudit.cashRegisterTable.createDesc')}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">
             <div className="space-y-1.5">
-              <Label>Store</Label>
+              <Label>{t('registers.store')}</Label>
               <select
                 value={storeId || stores[0]?.id || ''}
                 onChange={(e) => setStoreId(e.target.value)}
@@ -295,7 +301,7 @@ export function CashRegisterTable({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label>Register Code</Label>
+                <Label>{t('registers.registerCode')}</Label>
                 <Input
                   value={registerCode}
                   onChange={(e) => setRegisterCode(e.target.value)}
@@ -303,7 +309,7 @@ export function CashRegisterTable({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Currency</Label>
+                <Label>{t('registers.currency')}</Label>
                 <select
                   value={currencyId}
                   onChange={(e) => setCurrencyId(Number(e.target.value))}
@@ -318,23 +324,25 @@ export function CashRegisterTable({
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label>Register Name</Label>
+              <Label>{t('registers.registerName')}</Label>
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Front Counter Drawer A"
+                placeholder={t('existingAudit.cashRegisterTable.registerNamePlaceholder')}
               />
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateOpen(false)}>
-              Cancel
+              {t('existingAudit.cashRegisterTable.cancel')}
             </Button>
             <Button
               disabled={createMutation.isPending || registerCode.trim().length < 2 || name.trim().length < 2}
               onClick={() => createMutation.mutate()}
             >
-              {createMutation.isPending ? 'Creating...' : 'Create Register'}
+              {createMutation.isPending
+                ? t('existingAudit.cashRegisterTable.creating')
+                : t('existingAudit.cashRegisterTable.createButton')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -348,50 +356,59 @@ export function CashRegisterTable({
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Pair Register to Terminal</DialogTitle>
+            <DialogTitle>{t('registers.pairToTerminal')}</DialogTitle>
             <DialogDescription>
-              Link {pairTarget?.registerCode} to any terminal in store {pairTarget?.storeName}.
+              {t('existingAudit.cashRegisterTable.pairDesc', {
+                code: pairTarget?.registerCode ?? '',
+                store: pairTarget?.storeName ?? '',
+              })}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-1.5">
-              <Label>Store Terminal</Label>
+              <Label>{t('registers.storeTerminal')}</Label>
               <select
                 value={pairTerminalId}
                 onChange={(e) => setPairTerminalId(e.target.value)}
                 className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
               >
-                <option value="">Select terminal...</option>
-                {sameStoreTerminals.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.terminalCode} — {t.name}
+                <option value="">{t('existingAudit.cashRegisterTable.selectTerminal')}</option>
+                {sameStoreTerminals.map((term) => (
+                  <option key={term.id} value={term.id}>
+                    {term.terminalCode} — {term.name}
                   </option>
                 ))}
               </select>
             </div>
             <div className="flex items-center justify-between rounded-md border border-border p-3">
               <div>
-                <div className="text-xs font-medium">Set as Default Drawer</div>
+                <div className="text-xs font-medium">
+                  {t('existingAudit.cashRegisterTable.setDefaultLabel')}
+                </div>
                 <div className="text-[11px] text-muted-foreground">
-                  Pre-select this cash register when opening sessions on the terminal.
+                  {t('existingAudit.cashRegisterTable.setDefaultDesc')}
                 </div>
               </div>
               <Switch checked={pairIsDefault} onCheckedChange={setPairIsDefault} />
             </div>
             <div className="flex items-center justify-between rounded-md border border-border p-3">
-              <div className="text-xs font-medium">Pairing Active</div>
+              <div className="text-xs font-medium">
+                {t('existingAudit.cashRegisterTable.pairingActiveLabel')}
+              </div>
               <Switch checked={pairIsActive} onCheckedChange={setPairIsActive} />
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPairTarget(null)}>
-              Cancel
+              {t('existingAudit.cashRegisterTable.cancel')}
             </Button>
             <Button
               disabled={!pairTerminalId || pairMutation.isPending}
               onClick={() => pairMutation.mutate()}
             >
-              {pairMutation.isPending ? 'Saving...' : 'Save Pairing'}
+              {pairMutation.isPending
+                ? t('existingAudit.cashRegisterTable.saving')
+                : t('existingAudit.cashRegisterTable.savePairing')}
             </Button>
           </DialogFooter>
         </DialogContent>

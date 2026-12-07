@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Sparkles,
   ShoppingCart,
@@ -32,6 +33,7 @@ export const DefaultSourcesSelector: React.FC<DefaultSourcesSelectorProps> = ({
   onSaveDefaults,
   isLoading = false,
 }) => {
+  const { t } = useTranslation('stores')
   const currentSalesDefault = assignments.find((a) => a.isDefaultSalesSource)?.warehouseId || ''
   const currentFulfillmentDefault = assignments.find((a) => a.isDefaultFulfillmentSource)?.warehouseId || ''
   const currentReplenishmentDefault = assignments.find((a) => a.isDefaultReplenishmentSource)?.warehouseId || ''
@@ -71,17 +73,17 @@ export const DefaultSourcesSelector: React.FC<DefaultSourcesSelectorProps> = ({
         <div>
           <h4 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
             <Sparkles className="h-4 w-4 text-amber-500" />
-            Default Operational Source Governance
+            {t('defaults.title')}
           </h4>
           <p className="text-xs text-zinc-500 mt-0.5">
-            Atomically designate primary facilities for POS sales, multi-channel fulfillment, and stock replenishment.
+            {t('defaults.subtitle')}
           </p>
         </div>
 
         {successMessage && (
           <span className="text-xs font-semibold text-emerald-600 flex items-center gap-1">
             <Check className="h-3.5 w-3.5" />
-            Defaults Updated!
+            {t('defaults.updatedToast')}
           </span>
         )}
       </div>
@@ -91,17 +93,17 @@ export const DefaultSourcesSelector: React.FC<DefaultSourcesSelectorProps> = ({
         <div className="p-3.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-800/30 space-y-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-blue-700 dark:text-blue-400">
             <ShoppingCart className="h-4 w-4" />
-            <span>Default Sales Source</span>
+            <span>{t('routing.defaultSales')}</span>
           </div>
           <p className="text-[11px] text-zinc-500">
-            Primary inventory source deducted during retail checkout & direct POS orders.
+            {t('defaults.salesDesc')}
           </p>
           <select
             value={salesWhId}
             onChange={(e) => setSalesWhId(e.target.value)}
             className="w-full h-9 px-2.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-medium"
           >
-            <option value="">No Default Selected</option>
+            <option value="">{t('defaults.noDefault')}</option>
             {sellableWarehouses.map((a) => (
               <option key={a.warehouseId} value={a.warehouseId}>
                 {a.warehouseCode} - {a.warehouseName}
@@ -111,7 +113,7 @@ export const DefaultSourcesSelector: React.FC<DefaultSourcesSelectorProps> = ({
           {sellableWarehouses.length === 0 && (
             <p className="text-[10px] text-amber-600 flex items-center gap-1">
               <AlertCircle className="h-3 w-3" />
-              No approved sellable warehouses linked.
+              {t('defaults.noSellableWarning')}
             </p>
           )}
         </div>
@@ -120,17 +122,17 @@ export const DefaultSourcesSelector: React.FC<DefaultSourcesSelectorProps> = ({
         <div className="p-3.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-800/30 space-y-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-purple-700 dark:text-purple-400">
             <Truck className="h-4 w-4" />
-            <span>Default Fulfillment Source</span>
+            <span>{t('routing.defaultFulfillment')}</span>
           </div>
           <p className="text-[11px] text-zinc-500">
-            Default warehouse routed for online sales orders, split shipments, and customer delivery.
+            {t('defaults.fulfillmentDesc')}
           </p>
           <select
             value={fulfillmentWhId}
             onChange={(e) => setFulfillmentWhId(e.target.value)}
             className="w-full h-9 px-2.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-medium"
           >
-            <option value="">No Default Selected</option>
+            <option value="">{t('defaults.noDefault')}</option>
             {fulfillableWarehouses.map((a) => (
               <option key={a.warehouseId} value={a.warehouseId}>
                 {a.warehouseCode} - {a.warehouseName}
@@ -143,17 +145,17 @@ export const DefaultSourcesSelector: React.FC<DefaultSourcesSelectorProps> = ({
         <div className="p-3.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-800/30 space-y-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-amber-700 dark:text-amber-400">
             <RotateCcw className="h-4 w-4" />
-            <span>Default Restock Source</span>
+            <span>{t('defaults.restockSource')}</span>
           </div>
           <p className="text-[11px] text-zinc-500">
-            Parent warehouse or hub automatically drafted on reorder point triggers.
+            {t('defaults.restockDesc')}
           </p>
           <select
             value={replenishmentWhId}
             onChange={(e) => setReplenishmentWhId(e.target.value)}
             className="w-full h-9 px-2.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-medium"
           >
-            <option value="">No Default Selected</option>
+            <option value="">{t('defaults.noDefault')}</option>
             {replenishableWarehouses.map((a) => (
               <option key={a.warehouseId} value={a.warehouseId}>
                 {a.warehouseCode} - {a.warehouseName}
@@ -166,7 +168,7 @@ export const DefaultSourcesSelector: React.FC<DefaultSourcesSelectorProps> = ({
       <div className="flex justify-end pt-2">
         <Button type="submit" size="sm" disabled={isSubmitting || isLoading} className="gap-1.5">
           <Check className="h-4 w-4" />
-          {isSubmitting ? 'Saving Defaults...' : 'Apply Default Operational Sources'}
+          {isSubmitting ? t('defaults.saving') : t('defaults.apply')}
         </Button>
       </div>
     </form>

@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { PromotionsListTable } from '@/modules/promotions/components/PromotionsListTable'
@@ -15,8 +17,8 @@ import type { PromotionDto } from '@/modules/promotions/types/promotions.types'
 export const Route = createFileRoute('/promotions/')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Promotions Catalog',
-      description: 'Manage commercial promotions, lifecycle versions, priorities, and budgets.',
+      title: i18n.t('promotions:meta.catalogTitle'),
+      description: i18n.t('promotions:meta.catalogDescription'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -26,6 +28,7 @@ export const Route = createFileRoute('/promotions/')({
 })
 
 function PromotionsListRoute() {
+  const { t } = useTranslation('promotions')
   const [items, setItems] = useState<PromotionDto[]>([])
   const [loading, setLoading] = useState(true)
   const [filters, setFilters] = useState<{ search?: string; status?: string }>({})
@@ -70,7 +73,7 @@ function PromotionsListRoute() {
                 companyId: '1',
                 sourcePromotionId: promo.id,
                 newCode: `${promo.code}_COPY`,
-                newName: `${promo.name} (Copy)`,
+                newName: `${promo.name} ${t('common.copySuffix')}`,
               },
             })
             await load()

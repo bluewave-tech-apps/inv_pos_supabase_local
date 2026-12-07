@@ -137,7 +137,7 @@ function RegionsPage() {
       setIsDialogOpen(false)
       loadData(formData.countryId)
     } catch (err: any) {
-      setFormError(err?.message || 'Failed to create region')
+      setFormError(err?.message || t('lookups.pages.regions.errCreate'))
     } finally {
       setIsSubmitting(false)
     }
@@ -156,7 +156,7 @@ function RegionsPage() {
       sortable: true,
     },
     {
-      header: 'Type',
+      header: t('lookups.pages.regions.regionTypeLabel'),
       accessorKey: 'regionType',
       sortable: true,
     },
@@ -164,12 +164,12 @@ function RegionsPage() {
       header: t('lookups.pages.regions.colParent'),
       accessorKey: 'parentRegionName',
       cell: (item) => item.parentRegionName ? (
-        <span className="inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
+        <span className="inline-flex items-center gap-1 font-medium text-muted-foreground">
           <MapPin className="h-3 w-3 text-amber-500" />
           {item.parentRegionName}
         </span>
       ) : (
-        <span className="text-slate-400 italic">None (Top-Level)</span>
+        <span className="text-muted-foreground italic">{t('lookups.pages.regions.noneTopLevel')}</span>
       ),
     },
     {
@@ -185,7 +185,7 @@ function RegionsPage() {
         {nodes.map((node) => (
           <div key={node.id} className="space-y-1">
             <div
-              className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121824] hover:bg-slate-50 dark:hover:bg-[#161d2c] transition-colors"
+              className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-card hover:bg-secondary/70 transition-colors"
               style={{ marginLeft: `${depth * 24}px` }}
             >
               <div className="flex items-center gap-2.5">
@@ -193,14 +193,14 @@ function RegionsPage() {
                 <span className="font-mono text-xs font-bold text-amber-600 dark:text-amber-400">
                   {node.code}
                 </span>
-                <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                <span className="text-xs font-semibold text-foreground">
                   {node.name}
                 </span>
-                <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">
+                <span className="text-[10px] px-1.5 py-0.2 rounded bg-muted text-muted-foreground">
                   {node.regionType}
                 </span>
               </div>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+              <span className="text-[11px] text-muted-foreground font-mono">
                 ID: {node.id}
               </span>
             </div>
@@ -224,43 +224,43 @@ function RegionsPage() {
         actionLabel={t('lookups.pages.regions.actionLabel')}
         onAction={handleOpenCreate}
       >
-        <div className="flex rounded-md border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-100 dark:bg-[#161d2c] text-xs">
+        <div className="flex rounded-md border border-border p-0.5 bg-secondary text-xs">
           <button
             type="button"
             onClick={() => setViewMode('table')}
             className={`flex items-center gap-1 px-2.5 py-1 rounded font-medium transition-colors ${
               viewMode === 'table'
-                ? 'bg-white dark:bg-[#20293a] text-slate-900 dark:text-slate-100 shadow-xs'
+                ? 'bg-white text-foreground shadow-xs'
                 : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
             <TableIcon className="h-3.5 w-3.5" />
-            Table
+            {t('lookups.pages.regions.viewTable')}
           </button>
           <button
             type="button"
             onClick={() => setViewMode('tree')}
             className={`flex items-center gap-1 px-2.5 py-1 rounded font-medium transition-colors ${
               viewMode === 'tree'
-                ? 'bg-white dark:bg-[#20293a] text-amber-600 dark:text-amber-400 shadow-xs'
+                ? 'bg-white text-amber-600 dark:text-amber-400 shadow-xs'
                 : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
             <ListTree className="h-3.5 w-3.5" />
-            Hierarchy Tree
+            {t('lookups.pages.regions.viewTree')}
           </button>
         </div>
       </LookupPageHeader>
 
       {/* Country Selector Filter */}
-      <div className="flex items-center gap-3 bg-white dark:bg-[#121824] p-3 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs">
-        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+      <div className="flex items-center gap-3 bg-card p-3 rounded-lg border border-border shadow-xs">
+        <label className="text-xs font-semibold text-muted-foreground">
           {t('lookups.pages.regions.countryLabel')}:
         </label>
         <select
           value={selectedCountryId}
           onChange={(e) => handleCountryFilterChange(Number(e.target.value))}
-          className="flex h-8 rounded-md border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs min-w-56"
+          className="flex h-8 rounded-md border border-border bg-surface-subtle px-3 py-1 text-xs text-foreground shadow-xs min-w-56"
         >
           {countries.map((c) => (
             <option key={c.id} value={c.id}>
@@ -268,8 +268,8 @@ function RegionsPage() {
             </option>
           ))}
         </select>
-        <span className="text-[11px] text-slate-400 italic">
-          (Regions enforce same-country parent validation with zero circular loops)
+        <span className="text-[11px] text-muted-foreground italic">
+          {t('lookups.pages.regions.validationHint')}
         </span>
       </div>
 
@@ -284,13 +284,13 @@ function RegionsPage() {
           createButtonLabel={t('lookups.pages.regions.createButton')}
         />
       ) : (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0f1420] p-4">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-1.5">
+        <div className="rounded-xl border border-border bg-surface-subtle/50 p-4">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-1.5">
             <ListTree className="h-4 w-4 text-amber-500" />
-            Administrative Hierarchy Tree
+            {t('lookups.pages.regions.treeTitle')}
           </h3>
           {treeData.length === 0 ? (
-            <p className="text-xs text-slate-400 py-6 text-center">No regional divisions defined for this country</p>
+            <p className="text-xs text-muted-foreground py-6 text-center">{t('lookups.pages.regions.noDivisions')}</p>
           ) : (
             renderTreeNodes(treeData)
           )}
@@ -314,13 +314,13 @@ function RegionsPage() {
 
         <div className="space-y-3.5">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.regions.countryLabel')} <span className="text-rose-500">*</span>
             </label>
             <select
               value={formData.countryId}
               onChange={(e) => setFormData({ ...formData, countryId: Number(e.target.value), parentRegionId: '' })}
-              className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+              className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
             >
               {countries.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -331,15 +331,15 @@ function RegionsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.regions.parentLabel')}
             </label>
             <select
               value={formData.parentRegionId}
               onChange={(e) => setFormData({ ...formData, parentRegionId: e.target.value })}
-              className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+              className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
             >
-              <option value="">None (Top-Level Province / Governorate)</option>
+              <option value="">{t('lookups.pages.regions.noneTopLevelProvince')}</option>
               {flatData.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.name} ({r.code})
@@ -350,12 +350,12 @@ function RegionsPage() {
 
           <div className="grid grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
                 {t('lookups.pages.regions.codeLabel')} <span className="text-rose-500">*</span>
               </label>
               <Input
                 type="text"
-                placeholder="e.g. EG-C"
+                placeholder={t('lookups.pages.regions.placeholderCode')}
                 value={formData.code}
                 onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
                 required
@@ -364,12 +364,12 @@ function RegionsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Region Type <span className="text-rose-500">*</span>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
+                {t('lookups.pages.regions.regionTypeLabel')} <span className="text-rose-500">*</span>
               </label>
               <Input
                 type="text"
-                placeholder="e.g. Governorate / State"
+                placeholder={t('lookups.pages.regions.placeholderType')}
                 value={formData.regionType}
                 onChange={(e) => setFormData({ ...formData, regionType: e.target.value })}
                 required
@@ -379,12 +379,12 @@ function RegionsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.regions.nameLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
-              placeholder="e.g. Cairo"
+              placeholder={t('lookups.pages.regions.placeholderName')}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required
@@ -398,9 +398,9 @@ function RegionsPage() {
               id="region-active"
               checked={formData.isActive}
               onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-              className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
+              className="rounded border-slate-300 text-amber-500 focus:ring-ring"
             />
-            <label htmlFor="region-active" className="text-xs text-slate-700 dark:text-slate-300">
+            <label htmlFor="region-active" className="text-xs text-muted-foreground">
               {t('lookups.pages.regions.activeLabel')}
             </label>
           </div>

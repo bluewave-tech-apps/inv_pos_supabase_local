@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { getTenantContext } from '@/modules/products/api/tenant-context.server';
 import { SupplierBankingService } from '../services/supplier-banking.service';
 import { SupplierCreditService } from '../services/supplier-credit.service';
+import { sanitizeBankingCryptoError } from '../utils/banking-crypto';
 import {
   CreateSupplierBankAccountSchema,
   VerifySupplierBankAccountSchema,
@@ -59,11 +60,15 @@ export const createSupplierBankAccountServerFn = createServerFn({ method: 'POST'
   .validator((data: unknown) => CreateSupplierBankAccountSchema.parse(data))
   .handler(async ({ data }) => {
     const ctx = await getTenantContext();
-    return await getBankingService().createBankAccount(data, {
-      companyId: ctx.companyId,
-      employeeId: ctx.employeeId || 1n,
-      userId: ctx.userId ?? undefined,
-    });
+    try {
+      return await getBankingService().createBankAccount(data, {
+        companyId: ctx.companyId,
+        employeeId: ctx.employeeId || 1n,
+        userId: ctx.userId ?? undefined,
+      });
+    } catch (error) {
+      throw sanitizeBankingCryptoError(error, 'encrypt');
+    }
   });
 
 /**
@@ -73,13 +78,17 @@ export const unmaskSupplierBankAccountServerFn = createServerFn({ method: 'POST'
   .validator((bankAccountId: unknown) => z.string().min(1).parse(bankAccountId))
   .handler(async ({ data: bankAccountId }) => {
     const ctx = await getTenantContext();
-    return await getBankingService().unmaskBankAccount(BigInt(bankAccountId), {
-      companyId: ctx.companyId,
-      employeeId: ctx.employeeId || 1n,
-      // In production, user roles/permissions come from session/JWT.
-      // We pass through permissions based on role or grant view for authorized finance sessions.
-      permissions: ['suppliers.bank.view'],
-    });
+    try {
+      return await getBankingService().unmaskBankAccount(BigInt(bankAccountId), {
+        companyId: ctx.companyId,
+        employeeId: ctx.employeeId || 1n,
+        // In production, user roles/permissions come from session/JWT.
+        // We pass through permissions based on role or grant view for authorized finance sessions.
+        permissions: ['suppliers.bank.view'],
+      });
+    } catch (error) {
+      throw sanitizeBankingCryptoError(error, 'decrypt');
+    }
   });
 
 /**

@@ -1,6 +1,7 @@
 import React from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { CheckSquare, PauseCircle, PlayCircle, StopCircle, X } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { PermissionGate } from '@/modules/rbac/components/PermissionGate'
 
@@ -17,6 +18,7 @@ export function BulkListingActionBar({
   onBulkAction,
   onClearSelection,
 }: BulkListingActionBarProps) {
+  const { t } = useTranslation('sales-channels')
   return (
     <AnimatePresence>
       {selectedCount > 0 && (
@@ -29,7 +31,7 @@ export function BulkListingActionBar({
           <div className="flex items-center gap-2 font-medium text-amber-900 dark:text-amber-100">
             <CheckSquare className="h-4 w-4 text-amber-600 dark:text-amber-400" />
             <span>
-              {selectedCount} listing{selectedCount === 1 ? '' : 's'} selected (max 500 per batch)
+              {t('listings.bulkBar.selectedCount', { count: selectedCount })}
             </span>
           </div>
 
@@ -42,7 +44,7 @@ export function BulkListingActionBar({
                 onClick={() => onBulkAction('PUBLISHED')}
               >
                 <PlayCircle className="h-3.5 w-3.5" />
-                Bulk Publish
+                {t('actions.bulkPublish')}
               </Button>
               <Button
                 size="sm"
@@ -52,7 +54,7 @@ export function BulkListingActionBar({
                 onClick={() => onBulkAction('UNPUBLISHED')}
               >
                 <PauseCircle className="h-3.5 w-3.5" />
-                Bulk Unpublish
+                {t('actions.bulkUnpublish')}
               </Button>
               <Button
                 size="sm"
@@ -62,7 +64,7 @@ export function BulkListingActionBar({
                 onClick={() => onBulkAction('SUSPENDED')}
               >
                 <StopCircle className="h-3.5 w-3.5" />
-                Bulk Suspend
+                {t('actions.bulkSuspend')}
               </Button>
             </PermissionGate>
             <Button
@@ -73,7 +75,7 @@ export function BulkListingActionBar({
               onClick={onClearSelection}
             >
               <X className="h-3.5 w-3.5" />
-              Clear
+              {t('listings.bulkBar.clear')}
             </Button>
           </div>
         </motion.div>

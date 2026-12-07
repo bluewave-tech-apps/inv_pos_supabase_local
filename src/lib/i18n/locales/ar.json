@@ -158,6 +158,7 @@
     "salesFulfillment": "تجهيز وصرف المستودعات",
     "salesInvoices": "فواتير المبيعات",
     "salesCredit": "مراقبة الائتمان",
+    "salesSettings": "إعدادات المبيعات والتسعير",
     "sectionFulfillment": "التنفيذ والتوصيل",
     "fulfillmentDashboard": "لوحة التنفيذ والشحن",
     "fulfillmentAllocation": "تخصيص المستودعات",
@@ -233,6 +234,9 @@
     "notFound": "الصفحة غير موجودة",
     "notFoundTitle": "٤٠٤ - الصفحة غير موجودة",
     "notFoundDescription": "لم يتم العثور على المسار أو الصفحة المطلوبة، أو قد تم نقلها في النظام.",
+    "unexpectedTitle": "حدث خطأ غير متوقع",
+    "unexpectedDescription": "حدث خطأ أثناء عرض هذه الصفحة. يمكنك المحاولة مرة أخرى أو العودة إلى لوحة التحكم.",
+    "retry": "إعادة المحاولة",
     "returnHome": "العودة للوحة التحكم",
     "goBack": "رجوع للخلف",
     "openSearch": "البحث في الصفحات (Ctrl+K)"
@@ -297,7 +301,30 @@
       "page": "صفحة",
       "all": "الكل",
       "searchPlaceholder": "بحث في السجلات..."
-    }
+    },
+    "datePicker": {
+      "placeholder": "اختر تاريخاً",
+      "clearDate": "مسح التاريخ"
+    },
+    "combobox": {
+      "placeholder": "اختر خياراً...",
+      "searchPlaceholder": "اكتب للبحث...",
+      "emptyText": "لم يتم العثور على نتائج مطابقة.",
+      "loading": "جارٍ التحميل...",
+      "clearSelection": "مسح الاختيار",
+      "noneOption": "بدون (مسح الاختيار)"
+    },
+    "cancel": "إلغاء",
+    "close": "إغلاق",
+    "saving": "جاري الحفظ...",
+    "saveChanges": "حفظ التغييرات",
+    "description": "الوصف",
+    "createdAt": "تاريخ الإنشاء",
+    "updatedAt": "تاريخ التحديث",
+    "loading": "جاري التحميل...",
+    "dismiss": "إغلاق",
+    "more": "المزيد",
+    "systemReserved": "محجوز للنظام"
   },
   "admin": {
     "title": "القياس والتحكم الإداري والعمليات",
@@ -1054,6 +1081,34 @@
       "lastUpdated": "آخر تحديث:",
       "author": "المسؤول:"
     },
+    "media": {
+      "galleryTitle": "صور المنتج",
+      "coverBadge": "الغلاف",
+      "coverBtn": "غلاف",
+      "setAsCover": "تعيين كصورة رئيسية",
+      "addPhoto": "إضافة صورة",
+      "uploading": "جارٍ رفع الصورة...",
+      "dropzoneTitle": "انقر أو اسحب صور المنتج هنا",
+      "dropzoneSub": "اضغط للاختيار من المعرض أو الكاميرا",
+      "limitsHint": "JPG و PNG و WebP • الحد الأقصى 1 ميجابايت للصورة • حتى 5 صور",
+      "maxReached": "تم الوصول للحد الأقصى (5 صور). احذف صورة أولاً.",
+      "maxReachedShort": "تم الوصول للحد الأقصى (5 صور)",
+      "noImagesYet": "لا توجد صور مرفوعة للمنتج",
+      "lockedNotice": "الصور مقفلة أثناء انتظار اعتماد المنتج أو أرشفته.",
+      "moveEarlier": "تقديم للأمام",
+      "moveLater": "تأخير للخلف",
+      "deletePhoto": "حذف الصورة",
+      "deleteConfirmTitle": "حذف صورة المنتج؟",
+      "deleteConfirmDesc": "سيتم حذف \"{{fileName}}\" نهائياً من التخزين. إذا كانت صورة الغلاف، ستصبح الصورة التالية هي الغلاف تلقائياً.",
+      "deleteAction": "حذف الصورة",
+      "deleting": "جارٍ الحذف...",
+      "expandView": "عرض ملء الشاشة",
+      "closeLightbox": "إغلاق العارض",
+      "prevSlide": "الصورة السابقة",
+      "nextSlide": "الصورة التالية",
+      "legacyTitle": "صورة خارجية قديمة",
+      "legacyHint": "ارفع صوراً أعلاه لاستبدالها بمعرض الصور المدار."
+    },
     "variantsPage": {
       "loading": "جارٍ تحميل المنتج والمتغيرات...",
       "loadError": "فشل في تحميل المنتج",
@@ -1232,7 +1287,14 @@
         "safetyDesc": "أسعار غير متداخلة وبدون أي انحراف في التحويل"
       },
       "searchPlaceholder": "تصفية البيانات المرجعية بالاسم أو المجال أو الوصف...",
-      "itemsCount": "{{count}} عنصر"
+      "itemsCount": "{{count}} عنصر",
+      "breadcrumbLabel": "مسار التنقل",
+      "badges": {
+        "singleCompany": "شركة واحدة",
+        "boundarySafe": "تحقق حدودي آمن",
+        "precision12Dec": "دقة 12 خانة عشرية",
+        "gistValidated": "تحقق GiST"
+      }
     },
     "domains": {
       "geography": {
@@ -1410,7 +1472,12 @@
         "phoneLabel": "مفتاح الاتصال الدولي",
         "activeLabel": "دولة نشطة ومتاحة للعناوين والضرائب",
         "errIso2": "يجب أن يتكون رمز ISO-2 من حرفين كبيرين بالضبط",
-        "errIso3": "يجب أن يتكون رمز ISO-3 من 3 أحرف كبيرة بالضبط"
+        "errIso3": "يجب أن يتكون رمز ISO-3 من 3 أحرف كبيرة بالضبط",
+        "errCreate": "فشل إنشاء الدولة",
+        "placeholderCode2": "مثال: EG",
+        "placeholderCode3": "مثال: EGY",
+        "placeholderName": "مثال: مصر",
+        "placeholderPhone": "مثال: +20"
       },
       "regions": {
         "title": "المناطق الإدارية",
@@ -1430,7 +1497,19 @@
         "codeLabel": "كود المنطقة",
         "nameLabel": "اسم المنطقة",
         "parentLabel": "المنطقة الرئيسية (اختياري)",
-        "activeLabel": "منطقة نشطة للمنشآت التشغيلية"
+        "activeLabel": "منطقة نشطة للمنشآت التشغيلية",
+        "errCreate": "فشل إنشاء المنطقة",
+        "placeholderCode": "مثال: EG-C",
+        "placeholderType": "مثال: محافظة / ولاية",
+        "placeholderName": "مثال: القاهرة",
+        "viewTable": "جدول",
+        "viewTree": "شجرة التسلسل الإداري",
+        "validationHint": "(تفرض المناطق التحقق من الأب في نفس الدولة بدون حلقات دائرية)",
+        "treeTitle": "شجرة التسلسل الإداري",
+        "noDivisions": "لا توجد تقسيمات إقليمية معرفة لهذه الدولة",
+        "noneTopLevel": "لا يوجد (مستوى أعلى)",
+        "noneTopLevelProvince": "لا يوجد (محافظة / ولاية رئيسية)",
+        "regionTypeLabel": "نوع المنطقة"
       },
       "addressTypes": {
         "title": "أنواع العناوين",
@@ -1448,7 +1527,11 @@
         "codeLabel": "كود النوع",
         "nameLabel": "اسم النوع",
         "descLabel": "الوصف",
-        "activeLabel": "دور تصنيف نشط"
+        "activeLabel": "دور تصنيف نشط",
+        "errCreate": "فشل إنشاء نوع العنوان",
+        "placeholderCode": "مثال: FACTORY",
+        "placeholderName": "مثال: منشأة مصنع إنتاجي",
+        "placeholderDesc": "الدور في اللوجستيات أو الفوترة أو العمليات الميدانية..."
       },
       "addresses": {
         "title": "سجل العناوين",
@@ -1466,7 +1549,41 @@
         "colCountry": "الدولة",
         "colPostal": "الرمز البريدي",
         "colGps": "إحداثيات GPS",
-        "colStatus": "الحالة"
+        "colStatus": "الحالة",
+        "errLatRange": "يجب أن يكون خط العرض بين -90 و 90 درجة",
+        "errLngRange": "يجب أن يكون خط الطول بين -180 و 180 درجة",
+        "errSave": "فشل حفظ العنوان",
+        "placeholderCity": "مثال: القاهرة",
+        "placeholderDistrict": "مثال: مصر الجديدة",
+        "placeholderStreet": "مثال: 15 شارع الميرغني",
+        "placeholderBuilding": "مثال: مبنى 4ب",
+        "placeholderPostal": "مثال: 11341",
+        "placeholderLat": "مثال: 30.044420",
+        "placeholderLng": "مثال: 31.235712",
+        "placeholderLandmark": "مثال: بوابة 2، بجوار المستودع اللوجستي",
+        "bldgPrefix": "مبنى {{num}}",
+        "floorPrefix": "طابق {{num}}",
+        "aptPrefix": "شقة {{num}}",
+        "unmapped": "غير محدد على الخريطة",
+        "countryLabel": "الدولة",
+        "adminRegionOptional": "المنطقة الإدارية (اختياري)",
+        "regionNone": "لا يوجد (وطني / غير محدد)",
+        "cityLabel": "المدينة / المحافظة",
+        "districtLabel": "الحي / المنطقة",
+        "streetLabel": "اسم الشارع / الطريق",
+        "buildingLabel": "رقم / اسم المبنى",
+        "postalLabel": "الرمز البريدي",
+        "latLabel": "خط العرض GPS (-90 إلى +90)",
+        "lngLabel": "خط الطول GPS (-180 إلى +180)",
+        "landmarksLabel": "علامات إرشادية / توجيهات إضافية",
+        "associateTitle": "اختياري: ربط العنوان بمنشأة تشغيلية",
+        "targetEntityLabel": "الكيان المستهدف",
+        "entityNone": "لا يوجد (سجل العناوين فقط)",
+        "entityBranch": "فرع",
+        "entityWarehouse": "مستودع",
+        "selectFacilityLabel": "اختر المنشأة",
+        "selectFacilityOption": "اختر المنشأة...",
+        "addressRoleLabel": "دور العنوان"
       },
       "company": {
         "title": "ملف تعريف المؤسسة",
@@ -1500,7 +1617,9 @@
         "emailLabel": "البريد الإلكتروني للشركة",
         "phoneLabel": "الهاتف الرئيسي",
         "websiteLabel": "رابط الموقع الإلكتروني الرسمي",
-        "saveBtn": "حفظ ملف المنشأة"
+        "saveBtn": "حفظ ملف المنشأة",
+        "errLoad": "فشل تحميل ملف الشركة",
+        "errUpdate": "فشل تحديث ملف الشركة"
       },
       "branchTypes": {
         "title": "أنواع الفروع",
@@ -1518,7 +1637,10 @@
         "colClassification": "اسم تصنيف الفرع",
         "codeLabel": "رمز التصنيف",
         "nameLabel": "الاسم المعروض",
-        "activeLabel": "نشط للاختيار في الفروع الجديدة"
+        "activeLabel": "نشط للاختيار في الفروع الجديدة",
+        "errCreate": "فشل إنشاء نوع الفرع",
+        "placeholderCode": "مثال: FULFILLMENT_HUB",
+        "placeholderName": "مثال: مركز تجهيز وشحن"
       },
       "branches": {
         "title": "الفروع والمواقع",
@@ -1599,7 +1721,30 @@
         "saveAssignment": "تعيين المدير",
         "managerAssignRestricted": "للقراءة فقط",
         "managerCreateHelp": "عيّن موظفاً نشطاً وموثقاً لقيادة هذا الفرع.",
-        "noManagerPill": "بدون مدير"
+        "noManagerPill": "بدون مدير",
+        "viewDetails": "عرض تفاصيل الفرع",
+        "editBranch": "تعديل الفرع",
+        "detailsTitle": "تفاصيل الفرع",
+        "detailsSubtitle": "الملف الشامل للفرع وبيانات الاتصال والمدير التنفيذي المعين",
+        "editAction": "تعديل الفرع",
+        "editTitle": "تعديل الفرع",
+        "editDescription": "تحديث بيانات ملف الفرع ومعلومات الاتصال والتسلسل الإداري",
+        "colCompany": "الشركة",
+        "errSelectCompany": "يرجى اختيار الشركة.",
+        "errCreate": "فشل إنشاء الفرع",
+        "errAssignManager": "فشل تعيين مدير الفرع.",
+        "errLoadDetails": "فشل تحميل تفاصيل الفرع",
+        "errUpdate": "فشل تحديث بيانات الفرع",
+        "executiveFallback": "مدير تنفيذي للفرع",
+        "staffFallback": "موظف",
+        "rootLevelFallback": "لا يوجد (فرع رئيسي)",
+        "enterpriseFallback": "المؤسسة",
+        "placeholderCode": "مثال: BR-ALEX-01",
+        "placeholderEditCode": "BR-001",
+        "placeholderName": "مثال: مركز توزيع الإسكندرية",
+        "placeholderEditName": "مثال: الفرع الرئيسي بالقاهرة",
+        "placeholderEmail": "branch@company.com",
+        "placeholderPhone": "+20 3 555 1234"
       },
       "departments": {
         "title": "الأقسام",
@@ -1625,7 +1770,10 @@
         "fieldParentNone": "لا يوجد (قسم رئيسي)",
         "fieldCode": "رمز القسم",
         "fieldName": "اسم القسم",
-        "fieldActive": "قسم نشط"
+        "fieldActive": "قسم نشط",
+        "errCreate": "فشل إنشاء القسم",
+        "placeholderCode": "مثال: DEPT-LOG-01",
+        "placeholderName": "مثال: الاستلام وفحص الجودة"
       },
       "businessActivities": {
         "title": "الأنشطة التجارية",
@@ -1646,7 +1794,12 @@
         "codeLabel": "رمز النشاط",
         "nameLabel": "اسم النشاط",
         "descLabel": "الوصف",
-        "activeLabel": "نشاط تجاري نشط"
+        "activeLabel": "نشاط تجاري نشط",
+        "errCreate": "فشل إنشاء النشاط التجاري",
+        "errSetPrimary": "فشل تعيين النشاط الرئيسي",
+        "placeholderCode": "مثال: WHOLESALE_FOOD",
+        "placeholderName": "مثال: تجارة الجملة للمواد الغذائية والمشروبات",
+        "placeholderDesc": "الوصف التشغيلي أو شروط الترخيص..."
       },
       "stores": {
         "title": "سجل المتاجر ومنافذ البيع",
@@ -1686,7 +1839,11 @@
         "strictZeroFloor": "صفر قطعي (غير مسموح)",
         "backToStores": "العودة إلى دليل المتاجر",
         "loadError": "المتجر غير موجود أو تعذر تحميله.",
-        "confirmDeactivate": "هل أنت متأكد من رغبتك في إلغاء ربط هذا المستودع؟"
+        "confirmDeactivate": "هل أنت متأكد من رغبتك في إلغاء ربط هذا المستودع؟",
+        "errStatusUpdate": "فشل تحديث حالة المتجر",
+        "errOperation": "فشلت العملية",
+        "localBranchFallback": "فرع محلي",
+        "subtitleSummary": "الفرع: {{branchCode}} - {{branchName}} • النوع: {{storeType}} • العملة الأساسية: {{currencyCode}}"
       },
       "storeApprovals": {
         "title": "اعتمادات تعيينات المستودعات",
@@ -1821,7 +1978,10 @@
         "typeCode": "رمز النوع",
         "displayName": "الاسم المعروض",
         "activeType": "نوع مستودع نشط",
-        "errorCreate": "فشل إنشاء نوع المستودع"
+        "errorCreate": "فشل إنشاء نوع المستودع",
+        "placeholderCode": "مثال: COLD_STORAGE",
+        "placeholderName": "مثال: مستودع تبريد متحكم بالحرارة",
+        "placeholderDesc": "الخصائص التشغيلية أو قيود التخزين..."
       },
       "warehouseStatuses": {
         "title": "حالات المستودعات",
@@ -1839,7 +1999,9 @@
         "statusCode": "رمز الحالة",
         "displayName": "الاسم المعروض",
         "activeStatus": "تشغيلي (يسمح بتخزين وانتقاء المخزون)",
-        "errorCreate": "فشل إنشاء حالة المستودع"
+        "errorCreate": "فشل إنشاء حالة المستودع",
+        "placeholderCode": "مثال: UNDER_MAINTENANCE",
+        "placeholderName": "مثال: تحت الصيانة"
       },
       "zones": {
         "title": "مناطق المستودعات",
@@ -1861,7 +2023,10 @@
         "zoneType": "النوع الوظيفي للمنطقة",
         "zoneName": "اسم المنطقة",
         "activeZone": "منطقة تشغيلية نشطة",
-        "errorCreate": "فشل إنشاء منطقة المستودع"
+        "errorCreate": "فشل إنشاء منطقة المستودع",
+        "placeholderCode": "مثال: ZN-RECEIVE-01",
+        "placeholderName": "مثال: رصيف الاستلام وفحص الجودة",
+        "placeholderDesc": "السعة التشغيلية أو نطاق الحرارة أو حدود التجهيز..."
       },
       "zoneTypes": {
         "title": "أنواع مناطق المستودعات",
@@ -1879,7 +2044,10 @@
         "typeCode": "رمز نوع المنطقة",
         "displayName": "الاسم المعروض",
         "activeType": "نوع منطقة نشط",
-        "errorCreate": "فشل إنشاء نوع المنطقة"
+        "errorCreate": "فشل إنشاء نوع المنطقة",
+        "placeholderCode": "مثال: CROSS_DOCK",
+        "placeholderName": "مثال: منطقة عبور وإعادة شحن (Cross-Dock)",
+        "placeholderDesc": "الوصف التشغيلي أو قواعد مناولة المواد..."
       },
       "locations": {
         "title": "مواقع التخزين في المستودعات",
@@ -1919,7 +2087,12 @@
         "maxWeightKg": "سعة الوزن القصوى (كجم)",
         "maxVolumeM3": "سعة الحجم القصوى (م³)",
         "activeCoordinate": "إحداثي تخزين نشط ومتاح للتخزين والانتقاء",
-        "errorCreate": "فشل إنشاء موقع التخزين"
+        "errorCreate": "فشل إنشاء موقع التخزين",
+        "colName": "الاسم",
+        "placeholderCode": "مثال: A01-R02-S03-B04",
+        "placeholderName": "مثال: صف 1 رف مبرد خانة 4",
+        "placeholderWeight": "مثال: 1500.000",
+        "placeholderVolume": "مثال: 4.250"
       },
       "locationTypes": {
         "title": "أنواع مواقع التخزين",
@@ -1937,7 +2110,10 @@
         "typeCode": "رمز النوع",
         "displayName": "الاسم المعروض",
         "activeType": "نوع موقع نشط",
-        "errorCreate": "فشل إنشاء نوع الموقع"
+        "errorCreate": "فشل إنشاء نوع الموقع",
+        "placeholderCode": "مثال: FLOW_RACK",
+        "placeholderName": "مثال: رف انسيابي للكرتون",
+        "placeholderDesc": "المواصفات البُعدية أو قدرات التخزين..."
       },
       "storageConditions": {
         "title": "شروط التخزين البيئية",
@@ -1978,7 +2154,16 @@
         "handlingNotes": "ملاحظات المناولة التشغيلية",
         "errTempMinMax": "لا يمكن أن تتجاوز درجة الحرارة الدنيا درجة الحرارة القصوى",
         "errHumidityMinMax": "لا يمكن أن تتجاوز الرطوبة الدنيا الرطوبة القصوى",
-        "errConfigure": "فشل تهيئة حدود المستودع"
+        "errConfigure": "فشل تهيئة حدود المستودع",
+        "colDescription": "الوصف",
+        "placeholderCode": "مثال: ULTRA_LOW_FREEZER",
+        "placeholderName": "مثال: تجميد فائق البرودة (-80°م)",
+        "placeholderDesc": "متطلبات حفظ الأدوية واللقاحات أو التبريد العميق...",
+        "placeholderMinTemp": "مثال: 2.0",
+        "placeholderMaxTemp": "مثال: 8.0",
+        "placeholderMinHum": "مثال: 35",
+        "placeholderMaxHum": "مثال: 65",
+        "placeholderNotes": "مثال: حساسات سلسلة التبريد المعايرة تسجل القراءات كل 5 دقائق"
       },
       "serviceBranches": {
         "title": "تصاريح خدمة المستودع المركزي",
@@ -2006,7 +2191,16 @@
         "colCode": "كود الفئة",
         "colName": "بعد القياس",
         "colDescription": "وصف الاستخدام",
-        "colStatus": "الحالة"
+        "colStatus": "الحالة",
+        "errCreate": "فشل إنشاء فئة الوحدات",
+        "placeholderCode": "مثال: TIME_DURATION",
+        "placeholderName": "مثال: الوقت والمدة",
+        "placeholderDesc": "فواصل زمنية قياسية لمدة الورديات وعمر التشغيلات",
+        "unitsCount": "{{count}} وحدة",
+        "dimensionCodeLabel": "رمز البُعد القياسي",
+        "categoryNameLabel": "اسم الفئة",
+        "descriptionLabel": "الوصف",
+        "activeLabel": "بُعد قياس نشط"
       },
       "units": {
         "title": "وحدات القياس",
@@ -2045,7 +2239,12 @@
         "fieldBaseUnitHelp": "يمكن أن توجد وحدة أساسية واحدة فقط لكل فئة. يجب أن يكون معامل الوحدة الأساسية 1.0 بالضبط.",
         "fieldFactor": "المعامل الخطي للأساس",
         "fieldPrecision": "المنازل العشرية المعروضة (0 - 6)",
-        "fieldActive": "وحدة نشطة متاحة لعناصر الدليل وحركات المخزون"
+        "fieldActive": "وحدة نشطة متاحة لعناصر الدليل وحركات المخزون",
+        "errCreate": "فشل إنشاء وحدة القياس",
+        "placeholderCode": "مثال: KG / LTR / PCS",
+        "placeholderSymbol": "مثال: كجم / لتر / قطعة",
+        "placeholderName": "مثال: كيلوجرام / لتر / كرتونة 24 قطعة",
+        "placeholderFactor": "مثال: 0.001 (من جرام إلى كجم)"
       },
       "currencies": {
         "title": "العملات",
@@ -2068,7 +2267,12 @@
         "symbolLabel": "الرمز",
         "nameLabel": "اسم العملة",
         "decimalsLabel": "الدقة العشرية (0 - 6)",
-        "activeLabel": "عملة نشطة متاحة للمعاملات وجداول أسعار الصرف"
+        "activeLabel": "عملة نشطة متاحة للمعاملات وجداول أسعار الصرف",
+        "errIsoCode": "يجب أن يتكون رمز العملة من 3 أحرف إنجليزية كبيرة بالضبط (ISO 4217)",
+        "errCreate": "فشل إنشاء العملة",
+        "placeholderCode": "مثال: USD / EUR / SAR",
+        "placeholderSymbol": "مثال: $ / € / ﷼",
+        "placeholderName": "مثال: الدولار الأمريكي"
       },
       "exchangeRates": {
         "title": "أسعار صرف العملات التاريخية",
@@ -2104,7 +2308,13 @@
         "fieldRateType": "نوع السعر",
         "fieldEffectiveFrom": "ساري من",
         "fieldEffectiveTo": "ساري حتى (اختياري)",
-        "fieldSource": "المصدر / مرجع التسعير"
+        "fieldSource": "المصدر / مرجع التسعير",
+        "errDistinct": "يجب أن تكون عملة المصدر مختلفة عن عملة الهدف",
+        "errPositiveRate": "يجب أن يكون سعر الصرف رقماً موجباً أكبر من الصفر",
+        "errCreate": "فشل تسجيل سعر الصرف",
+        "placeholderRate": "مثال: 50.250000000000",
+        "placeholderSource": "مثال: التسعير الرسمي للبنك المركزي",
+        "effectiveRateForDate": "سعر الصرف الساري لتاريخ {{date}}:"
       },
       "taxJurisdictions": {
         "title": "الولايات الضريبية",
@@ -2122,7 +2332,11 @@
         "countryLabel": "الدولة",
         "codeLabel": "رمز الجهة الضريبية",
         "nameLabel": "اسم الهيئة المعروض",
-        "activeLabel": "جهة ضريبية نشطة"
+        "activeLabel": "جهة ضريبية نشطة",
+        "errCreate": "فشل إنشاء النطاق الضريبي",
+        "placeholderCode": "مثال: ETA_EGYPT",
+        "placeholderName": "مثال: مصلحة الضرائب المصرية (ETA)",
+        "countryIdLabel": "معرف الدولة {{id}}"
       },
       "taxes": {
         "title": "الضرائب القانونية",
@@ -2148,7 +2362,10 @@
         "fieldCode": "رمز الضريبة",
         "fieldName": "اسم الضريبة",
         "fieldCompound": "ضريبة مركبة (تُحسب فوق الضرائب القانونية الأخرى المعمول بها)",
-        "fieldActive": "ضريبة قانونية نشطة"
+        "fieldActive": "ضريبة قانونية نشطة",
+        "errCreate": "فشل إنشاء الضريبة النظامية",
+        "placeholderCode": "مثال: VAT_STANDARD",
+        "placeholderName": "مثال: ضريبة القيمة المضافة (القياسية 14%)"
       },
       "taxTypes": {
         "title": "أنواع الضرائب",
@@ -2166,7 +2383,11 @@
         "codeLabel": "رمز النوع",
         "nameLabel": "الاسم المعروض",
         "descLabel": "الوصف",
-        "activeLabel": "نوع ضريبة نشط"
+        "activeLabel": "نوع ضريبة نشط",
+        "errCreate": "فشل إنشاء نوع الضريبة",
+        "placeholderCode": "مثال: EXCISE",
+        "placeholderName": "مثال: ضريبة انتقائية خاصة",
+        "placeholderDesc": "المرجع القانوني أو الأساس الضريبي أو نطاق التطبيق..."
       },
       "taxCategories": {
         "title": "الفئات الضريبية",
@@ -2184,7 +2405,11 @@
         "codeLabel": "رمز الفئة",
         "nameLabel": "الاسم المعروض",
         "descLabel": "الوصف",
-        "activeLabel": "فئة ضريبية نشطة"
+        "activeLabel": "فئة ضريبية نشطة",
+        "errCreate": "فشل إنشاء الفئة الضريبية",
+        "placeholderCode": "مثال: REVERSE_CHARGE",
+        "placeholderName": "مثال: آلية الاحتساب العكسي (استيراد B2B)",
+        "placeholderDesc": "قواعد تطبيق الضريبة على بنود الفاتورة..."
       },
       "taxRates": {
         "title": "معدلات الضرائب بفترات سريان",
@@ -2210,7 +2435,11 @@
         "fieldTax": "عنصر الضريبة القانونية",
         "fieldRate": "نسبة الضريبة المئوية [0.0 - 100.0]",
         "fieldEffectiveFrom": "ساري من",
-        "fieldEffectiveTo": "ساري حتى (اختياري)"
+        "fieldEffectiveTo": "ساري حتى (اختياري)",
+        "errRateRange": "يجب أن تكون نسبة الضريبة بين 0.0% و 100.0%",
+        "errCreate": "فشل تسجيل جدول نسبة الضريبة",
+        "placeholderRate": "مثال: 14.000000",
+        "effectiveTaxRateOnDate": "نسبة الضريبة السارية بتاريخ {{date}}:"
       }
     },
     "promotions": {
@@ -2260,6 +2489,52 @@
       "releaseCoupon": "إلغاء حجز الكوبون",
       "disableCoupon": "تعطيل الكوبون",
       "assignCustomer": "تخصيص للعميل"
+    },
+    "navigation": {
+      "lookups": "البيانات المرجعية"
+    },
+    "categories": {
+      "warehouse": "المستودع"
+    },
+    "table": {
+      "searchPlaceholder": "البحث في السجلات...",
+      "createNew": "إنشاء جديد",
+      "emptyMessage": "لا توجد سجلات مطابقة لمعايير البحث",
+      "allCount": "الكل ({{count}})",
+      "active": "نشط",
+      "inactive": "غير نشط",
+      "dismiss": "إغلاق",
+      "actions": "الإجراءات",
+      "editTooltip": "تعديل السجل",
+      "activateTooltip": "تفعيل السجل",
+      "deactivateTooltip": "تعطيل السجل",
+      "deleteTooltip": "حذف السجل",
+      "showingRange": "عرض {{from}} إلى {{to}} من أصل {{total}} سجل",
+      "perPage": "لكل صفحة:",
+      "deactivateTitle": "تعطيل السجل",
+      "activateTitle": "تفعيل السجل",
+      "deactivateDesc": "هل أنت متأكد من تعطيل هذا السجل؟ لا يمكن اختيار السجلات غير النشطة في المعاملات الجديدة.",
+      "activateDesc": "هل أنت متأكد من تفعيل هذا السجل؟ سيصبح متاحاً للاختيار فوراً.",
+      "cancel": "إلغاء",
+      "confirmDeactivate": "تأكيد التعطيل",
+      "confirmActivate": "تأكيد التفعيل",
+      "deleteTitle": "حذف السجل الرئيسي",
+      "deleteDesc": "هل أنت متأكد من حذف هذا السجل؟ لا يمكن التراجع عن هذا الإجراء. إذا كان السجل مرتبطاً بمعاملات أو نماذج تشغيلية، فسيمنع النظام حذفه.",
+      "deleteConfirm": "حذف السجل",
+      "errUpdateStatus": "فشل تحديث حالة السجل",
+      "errDeleteReferenced": "لا يمكن حذف بيانات مرجعية مرتبطة بسجلات أخرى"
+    },
+    "dialog": {
+      "saveRecord": "حفظ السجل",
+      "cancel": "إلغاء"
+    },
+    "status": {
+      "active": "نشط",
+      "inactive": "غير نشط"
+    },
+    "select": {
+      "parentRequired": "يرجى اختيار العنصر الأب أولاً",
+      "placeholder": "اختر..."
     }
   },
   "pos": {
@@ -2466,5 +2741,51 @@
     "colTotal": "الإجمالي",
     "colOutstanding": "المتبقي",
     "colActions": "الإجراءات"
+  },
+  "maps": {
+    "searchPlaceholder": "ابحث عن مكان أو شارع أو معلم قريب...",
+    "searchInCountry": "النطاق: {{country}}",
+    "searchWorldwide": "بحث عالمي",
+    "searching": "جاري البحث عن الأماكن...",
+    "noResults": "لم يتم العثور على نتائج مطابقة.",
+    "clearSearch": "مسح البحث",
+    "myLocation": "موقعي الحالي",
+    "locating": "جاري تحديد الموقع...",
+    "locationUnavailable": "الموقع الحالي غير متاح.",
+    "locationPermissionDenied": "تم رفض إذن الموقع. يرجى تفعيله من إعدادات المتصفح.",
+    "locationTimeout": "انتهت مهلة طلب الموقع. يرجى المحاولة مرة أخرى.",
+    "geolocationUnsupported": "تحديد الموقع الجغرافي غير مدعوم في هذا المتصفح أو السياق.",
+    "mapTypeRoadmap": "خريطة",
+    "mapTypeSatellite": "قمر صناعي",
+    "mapTypeHybrid": "هجين",
+    "fullscreen": "ملء الشاشة",
+    "exitFullscreen": "إنهاء ملء الشاشة",
+    "copyCoordinates": "نسخ الإحداثيات",
+    "coordinatesCopied": "تم النسخ!",
+    "openInGoogleMaps": "فتح في خرائط جوجل",
+    "resolvingAddress": "جاري استخراج تفاصيل العنوان...",
+    "clickOrDragHint": "اضغط على أي مكان بالخريطة أو اسحب الدبوس لتعديل الموقع.",
+    "autoFillFromMap": "تعبئة العنوان تلقائياً من الخريطة",
+    "autoFillHint": "يحدّث الدولة والمنطقة والمدينة والحي والشارع والرمز البريدي تلقائياً.",
+    "applyToForm": "تطبيق على النموذج",
+    "missingApiKeyTitle": "مفتاح خرائط جوجل غير مهيأ",
+    "missingApiKeyDescription": "أضف VITE_GOOGLE_MAPS_APIKEY في ملف .env لتفعيل التحديد التفاعلي على الخريطة.",
+    "loadErrorTitle": "تعذر تحميل خرائط جوجل",
+    "loadErrorDescription": "يرجى التحقق من VITE_GOOGLE_MAPS_APIKEY والتأكد من تفعيل Maps JavaScript API و Places API و Geocoding API.",
+    "loadingMap": "جاري تحميل الخريطة...",
+    "selectedLocation": "الموقع المحدد",
+    "noLocationSelected": "لم يتم تحديد موقع بعد"
+  },
+  "rateLimit": {
+    "bannerTitle": "تم الوصول إلى حد الطلبات المؤقت",
+    "bannerDescription": "تم تقييد الطلبات مؤقتاً لحماية استقرار النظام ونقاط البيع.",
+    "retryIn": "إعادة المحاولة خلال {{countdown}}",
+    "dismiss": "إخفاء تنبيه حد الطلبات",
+    "toastTitle": "تم تجاوز حد الطلبات",
+    "toastDescription": "يتم إرسال الطلبات بسرعة كبيرة. يرجى الانتظار {{seconds}} ثانية قبل المحاولة مرة أخرى.",
+    "authLockedTitle": "محاولات متكررة كثيرة",
+    "authLockedCountdown": "يرجى الانتظار {{countdown}} قبل المحاولة مرة أخرى.",
+    "waitButtonLabel": "انتظر {{countdown}}",
+    "syncPausedToast": "تم إيقاف المزامنة مؤقتاً لمدة {{seconds}} ثانية بسبب حد الطلبات. العمليات المحفوظة آمنة."
   }
 }

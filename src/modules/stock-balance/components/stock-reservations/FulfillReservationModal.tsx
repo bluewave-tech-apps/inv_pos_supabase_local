@@ -55,8 +55,17 @@ export function FulfillReservationModal({
 
   if (!reservation) return null;
 
+  const isWorkflowManaged =
+    reservation.referenceType === 'SALES_ORDER' || reservation.referenceType === 'FULFILLMENT';
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isWorkflowManaged) {
+      setErrorMessage(
+        'This reservation is managed by the Sales / Warehouse Fulfillment workflow and cannot be fulfilled directly here.'
+      );
+      return;
+    }
     setErrorMessage(null);
     setSuccessMessage(null);
 
@@ -183,7 +192,11 @@ export function FulfillReservationModal({
             <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
               Cancel
             </Button>
-            <Button type="submit" disabled={isSubmitting} className="bg-emerald-600 hover:bg-emerald-700">
+            <Button
+              type="submit"
+              disabled={isSubmitting || isWorkflowManaged}
+              className="bg-emerald-600 hover:bg-emerald-700"
+            >
               {isSubmitting && <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />}
               Dispatch & Fulfill
             </Button>

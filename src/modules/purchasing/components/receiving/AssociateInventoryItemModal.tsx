@@ -6,6 +6,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
@@ -81,6 +82,7 @@ export const AssociateInventoryItemModal: React.FC<AssociateInventoryItemModalPr
   warehouseName,
   onAssociated,
 }) => {
+  const { t } = useTranslation('purchasing');
   const [mode, setMode] = useState<'create' | 'link'>('create');
   const [inventoryCode, setInventoryCode] = useState('');
   const [isBatchTracked, setIsBatchTracked] = useState(false);
@@ -136,7 +138,7 @@ export const AssociateInventoryItemModal: React.FC<AssociateInventoryItemModalPr
 
   const quickCreateMutation = useMutation({
     mutationFn: async () => {
-      if (!line) throw new Error('Missing receipt line context.');
+      if (!line) throw new Error(t('tracking.errMissingLineContext'));
       setErrorMessage(null);
       return await quickOnboardAndAssociateLineServerFn({
         data: {
@@ -169,13 +171,13 @@ export const AssociateInventoryItemModal: React.FC<AssociateInventoryItemModalPr
       onClose();
     },
     onError: (err: unknown) => {
-      setErrorMessage(formatPurchasingError(err, 'Failed to create and link inventory item.'));
+      setErrorMessage(formatPurchasingError(err, t('tracking.errCreateLinkFailed')));
     },
   });
 
   const linkExistingMutation = useMutation({
     mutationFn: async (selected: { id: string; inventoryCode: string; variantId: string }) => {
-      if (!line) throw new Error('Missing receipt line context.');
+      if (!line) throw new Error(t('tracking.errMissingLineContext'));
       setErrorMessage(null);
       if (line.purchaseReceiptLineId) {
         await associateReceiptLineInventoryItemServerFn({
@@ -197,7 +199,7 @@ export const AssociateInventoryItemModal: React.FC<AssociateInventoryItemModalPr
       onClose();
     },
     onError: (err: unknown) => {
-      setErrorMessage(formatPurchasingError(err, 'Failed to associate existing inventory item.'));
+      setErrorMessage(formatPurchasingError(err, t('tracking.errAssociateExistingFailed')));
     },
   });
 
@@ -211,12 +213,10 @@ export const AssociateInventoryItemModal: React.FC<AssociateInventoryItemModalPr
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
             <PackagePlus className="h-5 w-5 text-primary" />
-            Associate Inventory Item — Line #{line.lineNumber}
+            {t('tracking.associateTitle', { lineNumber: line.lineNumber })}
           </DialogTitle>
           <DialogDescription>
-            Inventory posting requires an active Inventory Item master record for{' '}
-            <span className="font-semibold text-foreground">{line.productName}</span>{' '}
-            <span className="font-mono text-xs">(SKU: {line.sku})</span>.
+            {t('tracking.associateDesc', { productName: line.productName, sku: line.sku })}
           </DialogDescription>
         </DialogHeader>
 
@@ -235,7 +235,7 @@ export const AssociateInventoryItemModal: React.FC<AssociateInventoryItemModalPr
             }`}
           >
             <PackagePlus className="h-3.5 w-3.5" />
-            Create &amp; Link New Item
+            {t('tracking.modeCreateLink')}
           </button>
           <button
             type="button"
@@ -250,7 +250,7 @@ export const AssociateInventoryItemModal: React.FC<AssociateInventoryItemModalPr
             }`}
           >
             <Link2 className="h-3.5 w-3.5" />
-            Link Existing Item
+            {t('tracking.modeLinkExisting')}
           </button>
         </div>
 
@@ -267,8 +267,7 @@ export const AssociateInventoryItemModal: React.FC<AssociateInventoryItemModalPr
               <div className="p-3 rounded-md bg-blue-500/10 border border-blue-500/20 text-xs text-blue-700 dark:text-blue-300 flex items-start gap-2">
                 <Info className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
-                  This is a standalone product without variants. A default Product Variant will be
-                  provisioned automatically using SKU <span className="font-mono font-semibold">{line.sku}</span>.
+                  {t('tracking.standaloneInfo', { sku: line.sku })}
                 </span>
               </div>
             )}
@@ -276,7 +275,7 @@ export const AssociateInventoryItemModal: React.FC<AssociateInventoryItemModalPr
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-muted-foreground">
-                  Inventory Code *
+                  {t('tracking.inventoryCodeRequired')}
                 </label>
                 <Input
                   value={inventoryCode}
@@ -285,20 +284,20 @@ export const AssociateInventoryItemModal: React.FC<AssociateInventoryItemModalPr
                   className="h-9 font-mono text-xs"
                 />
                 <p className="text-[11px] text-muted-foreground">
-                  Letters, numbers, hyphens, and underscores only.
+                  {t('tracking.inventoryCodeHint')}
                 </p>
               </div>
 
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-muted-foreground">
-                  Stock Base UOM
+                  {t('tracking.stockBaseUom')}
                 </label>
                 <Input
                   readOnly
                   value={
                     line.baseUomName
                       ? `${line.baseUomName}${line.baseUomCode ? ` (${line.baseUomCode})` : ''}`
-                      : 'Product Base UOM'
+                      : t('tracking.productBaseUomFallback')
                   }
                   className="h-9 bg-muted/40 text-xs"
                 />
@@ -309,10 +308,10 @@ export const AssociateInventoryItemModal: React.FC<AssociateInventoryItemModalPr
             <div className="p-3 rounded-md border bg-muted/20 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-foreground">
-                  Inventory Tracking Policy
+                  {t('tracking.trackingPolicyTitle')}
                 </span>
                 <div className="flex items-center gap-2">
-                  <label className="text-[11px] text-muted-foreground">Issue Strategy:</label>
+                  <label className="text-[11px] text-muted-foreground">{t('tracking.issueStrategyLabel')}</label>
                   <select
                     value={issueStrategy}
                     onChange={(e) => {
@@ -326,7 +325,7 @@ export const AssociateInventoryItemModal: React.FC<AssociateInventoryItemModalPr
                     className="h-7 px-2 rounded border bg-background text-xs"
                   >
                     <option value="FIFO">FIFO</option>
-                    <option value="FEFO">FEFO (Batch + Expiry)</option>
+                    <option value="FEFO">{t('tracking.strategyFefo')}</option>
                     <option value="LIFO">LIFO</option>
                     <option value="SPECIFIC">SPECIFIC</option>
                   </select>
@@ -347,7 +346,7 @@ export const AssociateInventoryItemModal: React.FC<AssociateInventoryItemModalPr
                     }}
                     className="rounded border-border"
                   />
-                  Batch / Lot Tracked
+                  {t('tracking.batchLotTracked')}
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -356,7 +355,7 @@ export const AssociateInventoryItemModal: React.FC<AssociateInventoryItemModalPr
                     onChange={(e) => setIsSerialTracked(e.target.checked)}
                     className="rounded border-border"
                   />
-                  Serial Number Tracked
+                  {t('tracking.serialNumberTracked')}
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -371,7 +370,7 @@ export const AssociateInventoryItemModal: React.FC<AssociateInventoryItemModalPr
                     }}
                     className="rounded border-border"
                   />
-                  Expiry Date Tracked
+                  {t('tracking.expiryDateTracked')}
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -380,7 +379,7 @@ export const AssociateInventoryItemModal: React.FC<AssociateInventoryItemModalPr
                     onChange={(e) => setIsMfgDateTracked(e.target.checked)}
                     className="rounded border-border"
                   />
-                  Mfg Date Tracked
+                  {t('tracking.mfgDateTracked')}
                 </label>
               </div>
             </div>
@@ -395,16 +394,16 @@ export const AssociateInventoryItemModal: React.FC<AssociateInventoryItemModalPr
                 />
                 <Warehouse className="h-3.5 w-3.5 text-primary shrink-0" />
                 <span>
-                  Assign to receiving warehouse{' '}
-                  <span className="font-semibold">{warehouseName || `#${warehouseId}`}</span>{' '}
-                  (enable receiving &amp; purchasing)
+                  {t('tracking.assignWarehouseLabel', {
+                    warehouse: warehouseName || `#${warehouseId}`,
+                  })}
                 </span>
               </label>
             )}
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button
                 type="button"
@@ -413,31 +412,31 @@ export const AssociateInventoryItemModal: React.FC<AssociateInventoryItemModalPr
                 className="gap-1.5"
               >
                 <CheckCircle2 className="h-4 w-4" />
-                {quickCreateMutation.isPending ? 'Creating & Linking...' : 'Create & Link Inventory Item'}
+                {quickCreateMutation.isPending ? t('tracking.creatingLinking') : t('tracking.createLinkBtn')}
               </Button>
             </DialogFooter>
           </div>
         ) : (
           <div className="space-y-3 text-sm">
             <div className="relative">
-              <Search className="h-4 w-4 absolute left-3 top-2.5 text-muted-foreground" />
+              <Search className="h-4 w-4 absolute start-3 top-2.5 text-muted-foreground" />
               <Input
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Filter active inventory items for this product by code or SKU..."
-                className="pl-9 h-9 text-xs"
+                placeholder={t('tracking.searchExistingPlaceholder')}
+                className="ps-9 h-9 text-xs"
               />
             </div>
 
             <div className="max-h-60 overflow-y-auto border rounded-md divide-y">
               {isLoadingMatches ? (
                 <div className="p-6 text-center text-xs text-muted-foreground">
-                  Searching matching inventory items...
+                  {t('tracking.searchingMatches')}
                 </div>
               ) : matchingItems.length === 0 ? (
                 <div className="p-6 text-center space-y-2">
                   <p className="text-xs text-muted-foreground">
-                    No active Inventory Item exists yet for this product/variant.
+                    {t('tracking.noMatchingItems')}
                   </p>
                   <Button
                     type="button"
@@ -447,7 +446,7 @@ export const AssociateInventoryItemModal: React.FC<AssociateInventoryItemModalPr
                     className="gap-1.5 text-xs"
                   >
                     <PackagePlus className="h-3.5 w-3.5" />
-                    Switch to Create &amp; Link New Item
+                    {t('tracking.switchToCreate')}
                   </Button>
                 </div>
               ) : (
@@ -466,7 +465,7 @@ export const AssociateInventoryItemModal: React.FC<AssociateInventoryItemModalPr
                         </Badge>
                       </div>
                       <div className="text-xs text-muted-foreground truncate">
-                        {item.productName} • {item.variantName} (SKU: {item.sku})
+                        {item.productName} • {item.variantName} ({t('common.sku')}: {item.sku})
                       </div>
                     </div>
                     <Button
@@ -476,7 +475,7 @@ export const AssociateInventoryItemModal: React.FC<AssociateInventoryItemModalPr
                       onClick={() => linkExistingMutation.mutate(item)}
                       className="h-7 text-xs shrink-0"
                     >
-                      {linkExistingMutation.isPending ? 'Linking...' : 'Link Item'}
+                      {linkExistingMutation.isPending ? t('tracking.linking') : t('tracking.linkItem')}
                     </Button>
                   </div>
                 ))
@@ -485,7 +484,7 @@ export const AssociateInventoryItemModal: React.FC<AssociateInventoryItemModalPr
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>
-                Close
+                {t('common.close')}
               </Button>
             </DialogFooter>
           </div>

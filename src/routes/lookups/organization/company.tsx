@@ -79,7 +79,7 @@ function CompanyProfilePage() {
           })
         }
       } catch (err: any) {
-        setErrorMessage(err?.message || 'Failed to load enterprise profile')
+        setErrorMessage(err?.message || t('lookups.pages.company.errLoad'))
       } finally {
         setIsLoading(false)
       }
@@ -112,7 +112,7 @@ function CompanyProfilePage() {
       setSaveSuccess(true)
       setTimeout(() => setSaveSuccess(false), 4000)
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Failed to update company profile')
+      setErrorMessage(err?.message || t('lookups.pages.company.errUpdate'))
     } finally {
       setIsSaving(false)
     }
@@ -156,16 +156,16 @@ function CompanyProfilePage() {
       )}
 
       {isLoading ? (
-        <div className="flex items-center justify-center p-12 text-slate-400">
+        <div className="flex items-center justify-center p-12 text-muted-foreground">
           <Loader2 className="h-6 w-6 animate-spin mr-2" />
           <span className="text-xs">{t('lookups.pages.company.loading')}</span>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-6 bg-white dark:bg-[#121824] p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
+        <form onSubmit={handleSubmit} className="space-y-6 bg-card p-6 rounded-xl border border-border shadow-xs">
           {/* Section: Legal Identity */}
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
-              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
                 <Building2 className="h-4 w-4 text-amber-500" />
                 {t('lookups.pages.company.secLegal')}
               </h2>
@@ -174,7 +174,7 @@ function CompanyProfilePage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-muted-foreground mb-1">
                   {t('lookups.pages.company.codeLabel')} <span className="text-rose-500">*</span>
                 </label>
                 <Input
@@ -187,7 +187,7 @@ function CompanyProfilePage() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-muted-foreground mb-1">
                   {t('lookups.pages.company.legalNameLabel')} <span className="text-rose-500">*</span>
                 </label>
                 <Input
@@ -200,7 +200,7 @@ function CompanyProfilePage() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-muted-foreground mb-1">
                   {t('lookups.pages.company.commercialNameLabel')}
                 </label>
                 <Input
@@ -212,13 +212,13 @@ function CompanyProfilePage() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-muted-foreground mb-1">
                   {t('lookups.pages.company.countryLabel')} <span className="text-rose-500">*</span>
                 </label>
                 <select
                   value={formData.countryId}
                   onChange={(e) => setFormData({ ...formData, countryId: Number(e.target.value) })}
-                  className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+                  className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
                 >
                   {countries.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -232,14 +232,14 @@ function CompanyProfilePage() {
 
           {/* Section: Statutory & Currency Locks */}
           <div className="space-y-4 pt-2">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+            <h2 className="text-sm font-bold text-foreground flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
               <Coins className="h-4 w-4 text-yellow-500" />
               {t('lookups.pages.company.secStatutory')}
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-muted-foreground mb-1">
                   {t('lookups.pages.company.tinLabel')}
                 </label>
                 <Input
@@ -251,7 +251,7 @@ function CompanyProfilePage() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-muted-foreground mb-1">
                   {t('lookups.pages.company.crLabel')}
                 </label>
                 <Input
@@ -263,11 +263,11 @@ function CompanyProfilePage() {
               </div>
 
               {/* Locked Base Currency Control */}
-              <div className="sm:col-span-2 p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#161d2c] space-y-2">
+              <div className="sm:col-span-2 p-3.5 rounded-lg border border-border bg-surface-subtle space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Lock className="h-4 w-4 text-amber-500" />
-                    <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                    <span className="text-xs font-bold text-foreground">
                       {t('lookups.pages.company.baseCurrency')}
                     </span>
                   </div>
@@ -275,14 +275,14 @@ function CompanyProfilePage() {
                     {t('lookups.pages.company.lockedBadge')}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] text-muted-foreground">
                   {t('lookups.pages.company.lockedHelp')}
                 </p>
                 <div className="flex items-center gap-3 pt-1">
                   <select
                     value={formData.defaultCurrencyId}
                     onChange={(e) => setFormData({ ...formData, defaultCurrencyId: Number(e.target.value) })}
-                    className="flex h-9 w-60 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#121824] px-3 py-1 text-xs font-bold text-slate-900 dark:text-slate-100 shadow-xs"
+                    className="flex h-9 w-60 rounded-md border border-border bg-card px-3 py-1 text-xs font-bold text-foreground shadow-xs"
                   >
                     {currencies.map((cur) => (
                       <option key={cur.id} value={cur.id}>
@@ -291,7 +291,7 @@ function CompanyProfilePage() {
                     ))}
                   </select>
                   {selectedCurrency && (
-                    <span className="text-xs text-slate-600 dark:text-slate-400">
+                    <span className="text-xs text-muted-foreground">
                       Symbol: <strong className="font-mono">{selectedCurrency.symbol}</strong> ({selectedCurrency.decimalPlaces} decimal places)
                     </span>
                   )}
@@ -302,14 +302,14 @@ function CompanyProfilePage() {
 
           {/* Section: Communications & Web */}
           <div className="space-y-4 pt-2">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+            <h2 className="text-sm font-bold text-foreground flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
               <Globe className="h-4 w-4 text-sky-500" />
               {t('lookups.pages.company.secContact')}
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-muted-foreground mb-1">
                   {t('lookups.pages.company.emailLabel')}
                 </label>
                 <Input
@@ -321,7 +321,7 @@ function CompanyProfilePage() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-muted-foreground mb-1">
                   {t('lookups.pages.company.phoneLabel')}
                 </label>
                 <Input
@@ -333,7 +333,7 @@ function CompanyProfilePage() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-muted-foreground mb-1">
                   {t('lookups.pages.company.websiteLabel')}
                 </label>
                 <Input
@@ -346,11 +346,11 @@ function CompanyProfilePage() {
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
             <Button
               type="submit"
               disabled={isSaving}
-              className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-medium text-xs sm:text-sm px-6 shadow-sm gap-1.5"
+              className="bg-primary hover:bg-primary-hover text-primary-foreground font-medium text-xs sm:text-sm px-6 shadow-sm gap-1.5"
             >
               {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
               <span>{t('lookups.pages.company.saveBtn')}</span>

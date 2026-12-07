@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Undo2, Plus, Trash2 } from 'lucide-react';
 
 interface PurchaseReturnDialogProps {
@@ -26,11 +27,12 @@ export const PurchaseReturnDialog: React.FC<PurchaseReturnDialogProps> = ({
   onClose,
   onSubmit,
 }) => {
+  const { t } = useTranslation('purchasing');
   const [purchaseReceiptId, setPurchaseReceiptId] = useState('');
   const [supplierCreditNoteRef, setSupplierCreditNoteRef] = useState('');
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState([
-    { purchaseReceiptLineId: '', quantity: '1', reason: 'Damaged / Defective Batch' },
+    { purchaseReceiptLineId: '', quantity: '1', reason: t('returns.defaultReasonBatch') },
   ]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -58,10 +60,10 @@ export const PurchaseReturnDialog: React.FC<PurchaseReturnDialogProps> = ({
         <div className="mb-4 flex items-center justify-between border-b pb-3">
           <div className="flex items-center gap-2">
             <Undo2 className="h-5 w-5 text-amber-600" />
-            <h3 className="text-lg font-bold text-slate-900">New Vendor Purchase Return</h3>
+            <h3 className="text-lg font-bold text-slate-900">{t('returns.dialogTitle')}</h3>
           </div>
-          <button onClick={onClose} className="text-sm text-slate-500 hover:text-slate-800">
-            Close
+          <button type="button" onClick={onClose} className="text-sm text-slate-500 hover:text-slate-800">
+            {t('common.close')}
           </button>
         </div>
 
@@ -69,26 +71,26 @@ export const PurchaseReturnDialog: React.FC<PurchaseReturnDialogProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-slate-700">
-                Purchase Receipt ID
+                {t('returns.purchaseReceiptIdLabel')}
               </label>
               <input
                 type="text"
                 required
                 value={purchaseReceiptId}
                 onChange={(e) => setPurchaseReceiptId(e.target.value)}
-                placeholder="e.g. 1"
+                placeholder={t('returns.purchaseReceiptIdPlaceholder')}
                 className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"
               />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700">
-                Supplier Credit Note Ref
+                {t('returns.creditNoteRefLabel')}
               </label>
               <input
                 type="text"
                 value={supplierCreditNoteRef}
                 onChange={(e) => setSupplierCreditNoteRef(e.target.value)}
-                placeholder="Optional SCN-..."
+                placeholder={t('returns.creditNoteRefPlaceholder')}
                 className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"
               />
             </div>
@@ -96,25 +98,25 @@ export const PurchaseReturnDialog: React.FC<PurchaseReturnDialogProps> = ({
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase text-slate-500">Return Lines</span>
+              <span className="text-xs font-semibold uppercase text-muted-foreground">{t('returns.returnLinesLabel')}</span>
               <button
                 type="button"
                 onClick={() =>
                   setLines([
                     ...lines,
-                    { purchaseReceiptLineId: '', quantity: '1', reason: 'Damaged' },
+                    { purchaseReceiptLineId: '', quantity: '1', reason: t('returns.defaultReasonItem') },
                   ])
                 }
                 className="inline-flex items-center gap-1 rounded bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200"
               >
-                <Plus className="h-3.5 w-3.5" /> Add Line
+                <Plus className="h-3.5 w-3.5" /> {t('returns.addLineBtn')}
               </button>
             </div>
 
             {lines.map((line, idx) => (
               <div key={idx} className="grid grid-cols-12 gap-2 rounded-lg border p-2.5">
                 <div className="col-span-4">
-                  <label className="block text-[11px] text-slate-500">Receipt Line ID</label>
+                  <label className="block text-[11px] text-muted-foreground">{t('returns.receiptLineIdLabel')}</label>
                   <input
                     type="text"
                     required
@@ -128,7 +130,7 @@ export const PurchaseReturnDialog: React.FC<PurchaseReturnDialogProps> = ({
                   />
                 </div>
                 <div className="col-span-3">
-                  <label className="block text-[11px] text-slate-500">Quantity</label>
+                  <label className="block text-[11px] text-muted-foreground">{t('returns.quantityLabel')}</label>
                   <input
                     type="number"
                     step="0.01"
@@ -143,7 +145,7 @@ export const PurchaseReturnDialog: React.FC<PurchaseReturnDialogProps> = ({
                   />
                 </div>
                 <div className="col-span-4">
-                  <label className="block text-[11px] text-slate-500">Reason</label>
+                  <label className="block text-[11px] text-muted-foreground">{t('returns.reasonLabel')}</label>
                   <input
                     type="text"
                     value={line.reason}
@@ -171,7 +173,7 @@ export const PurchaseReturnDialog: React.FC<PurchaseReturnDialogProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700">Notes</label>
+            <label className="block text-xs font-medium text-slate-700">{t('returns.notesLabel')}</label>
             <textarea
               rows={2}
               value={notes}
@@ -186,14 +188,14 @@ export const PurchaseReturnDialog: React.FC<PurchaseReturnDialogProps> = ({
               onClick={onClose}
               className="rounded-lg border px-4 py-2 text-sm text-slate-600 hover:bg-slate-50"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
               className="rounded-lg bg-amber-600 px-5 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
             >
-              {isSubmitting ? 'Submitting...' : 'Submit Purchase Return'}
+              {isSubmitting ? t('returns.submitting') : t('returns.submitReturnBtn')}
             </button>
           </div>
         </form>

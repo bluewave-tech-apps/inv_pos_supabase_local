@@ -13,6 +13,7 @@ import {
 } from '../schemas/store.schema'
 import { StoresService } from '../services/stores.service'
 import { getTenantContext } from '@/modules/products/api/tenant-context.server'
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
 import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server'
 import type {
   StoreSummaryDTO,
@@ -26,6 +27,9 @@ import type {
 export const getStoresServerFn = createServerFn({ method: 'POST' })
   .validator((filter: unknown) => StoreFilterSchema.parse(filter || {}))
   .handler(async ({ data }): Promise<PaginatedStoresDTO> => {
+    await requireAuthenticatedContext({
+      requiredPermission: ['organization.store.view', 'organization.store.view_details'],
+    })
     return StoresService.getStores(data)
   })
 
@@ -36,13 +40,12 @@ export const getStoreByIdServerFn = createServerFn({ method: 'GET' })
   .validator((id: unknown) => z.string().uuid().parse(id))
   .handler(async ({ data }): Promise<StoreDetailDTO> => {
     const { employeeId } = await getTenantContext()
-    if (employeeId) {
-      await authorizeOperation({
-        requiredPermission: 'organization.store.view_details',
-        employeeId: employeeId.toString(),
-        throwOnDenied: false,
-      })
-    }
+    if (!employeeId) throw new Error('UNAUTHORIZED: Active employee context required')
+    await authorizeOperation({
+      requiredPermission: 'organization.store.view_details',
+      employeeId: employeeId.toString(),
+      throwOnDenied: true,
+    })
     return StoresService.getStoreById(data)
   })
 
@@ -53,18 +56,16 @@ export const createStoreServerFn = createServerFn({ method: 'POST' })
   .validator((input: unknown) => CreateStoreSchema.parse(input))
   .handler(async ({ data }): Promise<StoreSummaryDTO> => {
     const { employeeId } = await getTenantContext()
+    if (!employeeId) throw new Error('UNAUTHORIZED: Active employee context required')
 
-    // Optional RBAC check if employee is logged in
-    if (employeeId) {
-      await authorizeOperation({
-        requiredPermission: 'organization.store.create',
-        branchId: data.branchId,
-        employeeId: employeeId.toString(),
-        throwOnDenied: false, // fallback to permissive if dev/headless
-      })
-    }
+    await authorizeOperation({
+      requiredPermission: 'organization.store.create',
+      branchId: data.branchId,
+      employeeId: employeeId.toString(),
+      throwOnDenied: true,
+    })
 
-    return StoresService.createStore(data, employeeId ?? undefined)
+    return StoresService.createStore(data, employeeId)
   })
 
 /**
@@ -81,14 +82,13 @@ export const updateStoreServerFn = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }): Promise<StoreSummaryDTO> => {
     const { employeeId } = await getTenantContext()
-    if (employeeId) {
-      await authorizeOperation({
-        requiredPermission: 'organization.store.update',
-        employeeId: employeeId.toString(),
-        throwOnDenied: false,
-      })
-    }
-    return StoresService.updateStore(data.id, data.data, employeeId ?? undefined)
+    if (!employeeId) throw new Error('UNAUTHORIZED: Active employee context required')
+    await authorizeOperation({
+      requiredPermission: 'organization.store.update',
+      employeeId: employeeId.toString(),
+      throwOnDenied: true,
+    })
+    return StoresService.updateStore(data.id, data.data, employeeId)
   })
 
 /**
@@ -105,17 +105,16 @@ export const updateStoreStatusServerFn = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }): Promise<StoreSummaryDTO> => {
     const { employeeId } = await getTenantContext()
-    if (employeeId) {
-      const requiredPermission = data.status.isActive
-        ? 'organization.store.activate'
-        : 'organization.store.deactivate'
-      await authorizeOperation({
-        requiredPermission,
-        employeeId: employeeId.toString(),
-        throwOnDenied: false,
-      })
-    }
-    return StoresService.updateStoreStatus(data.id, data.status, employeeId ?? undefined)
+    if (!employeeId) throw new Error('UNAUTHORIZED: Active employee context required')
+    const requiredPermission = data.status.isActive
+      ? 'organization.store.activate'
+      : 'organization.store.deactivate'
+    await authorizeOperation({
+      requiredPermission,
+      employeeId: employeeId.toString(),
+      throwOnDenied: true,
+    })
+    return StoresService.updateStoreStatus(data.id, data.status, employeeId)
   })
 
 /**
@@ -124,5 +123,12 @@ export const updateStoreStatusServerFn = createServerFn({ method: 'POST' })
 export const getStoreAuditHistoryServerFn = createServerFn({ method: 'GET' })
   .validator((id: unknown) => z.string().uuid().parse(id))
   .handler(async ({ data }) => {
+    const { employeeId } = await getTenantContext()
+    if (!employeeId) throw new Error('UNAUTHORIZED: Active employee context required')
+    await authorizeOperation({
+      requiredPermission: 'organization.store.view_details',
+      employeeId: employeeId.toString(),
+      throwOnDenied: true,
+    })
     return StoresService.getStoreAuditHistory(data)
   })

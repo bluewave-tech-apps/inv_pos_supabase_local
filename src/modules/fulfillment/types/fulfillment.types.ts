@@ -76,6 +76,8 @@ export type ExceptionSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
 export type ExceptionStatus = 'OPEN' | 'INVESTIGATING' | 'RESOLVED' | 'IGNORED';
 
+export type FulfillmentExceptionStatus = ExceptionStatus;
+
 export type DeliveryReviewStatus = 'APPROVED' | 'REJECTED';
 
 export type PosDeliveryMethod =

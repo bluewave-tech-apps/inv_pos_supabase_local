@@ -263,6 +263,15 @@ export class StockReservationsService implements IStockReservationsService {
       throw new Error(`Reservation #${validated.reservationId} not found.`);
     }
 
+    if (
+      reservation.referenceType === 'SALES_ORDER' ||
+      reservation.referenceType === 'FULFILLMENT'
+    ) {
+      throw new Error(
+        `Reservation #${reservation.reservationNumber} is linked to ${reservation.referenceType} (${reservation.referenceId ?? 'N/A'}) and cannot be fulfilled directly from Stock Reservations. Please fulfill it through the Warehouse Fulfillment workflow.`
+      );
+    }
+
     if (reservation.status !== 'ACTIVE' && reservation.status !== 'PARTIALLY_FULFILLED') {
       throw new Error(
         `Reservation #${reservation.reservationNumber} cannot be fulfilled in ${reservation.status} status.`
@@ -298,31 +307,33 @@ export class StockReservationsService implements IStockReservationsService {
       });
     }
 
-    // 1. Post physical dispatch via posting engine first
-    await this.postingEngine.postTransaction(
-      {
-        companyId: reservation.companyId.toString(),
-        warehouseId: reservation.lines[0].warehouseId.toString(),
-        transactionType: 'SALES_ISSUE',
-        referenceType: 'STOCK_RESERVATION',
-        referenceId: reservation.reservationNumber,
-        notes: validated.notes || `Fulfillment of reservation #${reservation.reservationNumber}`,
-        idempotencyKey: validated.idempotencyKey,
-        lines: postingLines.map((p) => ({
-          inventoryItemId: p.lineRecord.inventoryItemId.toString(),
-          warehouseId: p.lineRecord.warehouseId.toString(),
-          locationId: p.lineRecord.locationId ? p.lineRecord.locationId.toString() : null,
-          batchId: p.lineRecord.batchId ? p.lineRecord.batchId.toString() : null,
-          stockStatus: 'AVAILABLE' as const,
-          quantity: p.qtyToFulfill.toFixed(4),
-          direction: 'OUT' as const,
-        })),
-      },
-      actorEmployeeId
-    );
-
-    // 2. Decrement reserved balance and update reservation records in ACID transaction
+    // Execute physical dispatch + reservation balance release atomically in one transaction
     return await prisma.$transaction(async (tx) => {
+      // 1. Post physical dispatch via posting engine inside the same ACID transaction
+      await this.postingEngine.postTransaction(
+        {
+          companyId: reservation.companyId.toString(),
+          warehouseId: reservation.lines[0].warehouseId.toString(),
+          transactionType: 'SALES_ISSUE',
+          referenceType: 'STOCK_RESERVATION',
+          referenceId: reservation.reservationNumber,
+          notes: validated.notes || `Fulfillment of reservation #${reservation.reservationNumber}`,
+          idempotencyKey: validated.idempotencyKey,
+          lines: postingLines.map((p) => ({
+            inventoryItemId: p.lineRecord.inventoryItemId.toString(),
+            warehouseId: p.lineRecord.warehouseId.toString(),
+            locationId: p.lineRecord.locationId ? p.lineRecord.locationId.toString() : null,
+            batchId: p.lineRecord.batchId ? p.lineRecord.batchId.toString() : null,
+            stockStatus: 'AVAILABLE' as const,
+            quantity: p.qtyToFulfill.toFixed(4),
+            direction: 'OUT' as const,
+          })),
+        },
+        actorEmployeeId,
+        tx
+      );
+
+      // 2. Decrement reserved balance and update reservation records
       for (const p of postingLines) {
         const line = p.lineRecord;
         const qty = p.qtyToFulfill;

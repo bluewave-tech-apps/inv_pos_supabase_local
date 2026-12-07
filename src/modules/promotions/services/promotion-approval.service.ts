@@ -97,13 +97,17 @@ export class PromotionApprovalService {
     })
   }
 
-  async approveVersion(rawInput: z.infer<typeof PromotionVersionActionSchema>) {
+  async approveVersion(
+    rawInput: z.infer<typeof PromotionVersionActionSchema>,
+    options: { allowSelfApproval?: boolean } = {}
+  ) {
     const input = PromotionVersionActionSchema.parse(rawInput)
     await authorizePromotionOperation({
       permission: 'promotions.promotion.approve',
       employeeId: input.actorEmployeeId ?? null,
     })
 
+    const allowSelfApproval = options.allowSelfApproval ?? false
     const cid = BigInt(input.companyId)
     const pid = BigInt(input.promotionId)
     const vid = BigInt(input.versionId)
@@ -118,17 +122,19 @@ export class PromotionApprovalService {
         throw new Error(`Version must be PENDING_APPROVAL before approving (current: ${version.status})`)
       }
 
-      // Segregation of duties guard: creator/submitter cannot self-approve
-      if (
+      // Segregation of duties guard: creator/submitter cannot self-approve unless authorized via bypass_sod
+      const isSelfApproval =
         actorId != null &&
         ((version.submittedByEmployeeId != null && version.submittedByEmployeeId === actorId) ||
           (version.createdByEmployeeId != null &&
             version.createdByEmployeeId === actorId &&
             version.submittedByEmployeeId == null))
-      ) {
+
+      if (isSelfApproval && !allowSelfApproval) {
         throw new Error('Segregation of duties violation: submitter cannot self-approve promotion')
       }
 
+      const sodBypassed = isSelfApproval && allowSelfApproval
       const now = new Date()
       const updatedVersion = await tx.promotionVersion.update({
         where: { id: vid },
@@ -158,6 +164,16 @@ export class PromotionApprovalService {
           entityId: vid.toString(),
           action: 'PROMOTION_APPROVED',
           actorEmployeeId: actorId,
+          reason: sodBypassed
+            ? input.reason
+              ? `[SoD Bypass Authorized] ${input.reason}`
+              : '[SoD Bypass Authorized] Self-approved with promotions.promotion.bypass_sod privilege'
+            : (input.reason ?? null),
+          afterState: {
+            status: 'APPROVED',
+            approvalStatus: 'APPROVED',
+            ...(sodBypassed ? { sodBypassed: true } : {}),
+          },
         },
         tx
       )
@@ -172,6 +188,7 @@ export class PromotionApprovalService {
             versionId: vid.toString(),
             companyId: cid.toString(),
             approvedByEmployeeId: actorId?.toString() ?? null,
+            ...(sodBypassed ? { sodBypassed: true } : {}),
           },
         },
         tx as any

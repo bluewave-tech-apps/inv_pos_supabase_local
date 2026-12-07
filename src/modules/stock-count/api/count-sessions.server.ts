@@ -5,6 +5,8 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { prisma } from '@/lib/db/prisma';
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import {
   CreateCountSessionSchema,
   TransitionSessionStatusSchema,
@@ -18,8 +20,12 @@ export const createCountSessionServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { countSessionService } = await import('../services/count-session.service');
-    return await countSessionService.createSession(payload.data, payload.actorEmployeeId);
+    return await countSessionService.createSession(
+      { ...payload.data, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
+    );
   });
 
 export const transitionCountSessionStatusServerFn = createServerFn({ method: 'POST' })
@@ -30,13 +36,32 @@ export const transitionCountSessionStatusServerFn = createServerFn({ method: 'PO
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
+    const existing = await prisma.inventoryCountSession.findFirst({
+      where: { id: payload.data.sessionId, companyId: ctx.companyId },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new Error('FORBIDDEN: Stock count session not found in your company');
+    }
     const { countSessionService } = await import('../services/count-session.service');
-    return await countSessionService.transitionStatus(payload.data, payload.actorEmployeeId);
+    return await countSessionService.transitionStatus(
+      payload.data,
+      ctx.employeeId.toString()
+    );
   });
 
 export const getCountSessionByIdServerFn = createServerFn({ method: 'GET' })
   .validator(z.object({ id: z.string() }))
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
+    const existing = await prisma.inventoryCountSession.findFirst({
+      where: { id: payload.id, companyId: ctx.companyId },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new Error('FORBIDDEN: Stock count session not found in your company');
+    }
     const { countSessionService } = await import('../services/count-session.service');
     return await countSessionService.getSessionById(payload.id);
   });
@@ -44,7 +69,7 @@ export const getCountSessionByIdServerFn = createServerFn({ method: 'GET' })
 export const listCountSessionsServerFn = createServerFn({ method: 'GET' })
   .validator(
     z.object({
-      companyId: z.string(),
+      companyId: z.string().optional(),
       warehouseId: z.string().optional(),
       status: z.string().optional(),
       countType: z.string().optional(),
@@ -54,8 +79,12 @@ export const listCountSessionsServerFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { countSessionService } = await import('../services/count-session.service');
-    return await countSessionService.listSessions(payload);
+    return await countSessionService.listSessions({
+      ...payload,
+      companyId: ctx.companyId.toString(),
+    });
   });
 
 

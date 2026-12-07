@@ -17,8 +17,8 @@ function addOriginWithWebsocket(origins: Set<string>, rawUrl: string | undefined
       origins.add(parsed.origin)
     }
   } catch {
-    // Allow literal CSP tokens like 'self' or wildcard host patterns if valid non-whitespace
-    if (!/\s/.test(trimmed)) {
+    // Allow literal CSP tokens like 'self' or wildcard host patterns if free of whitespace/delimiters
+    if (!/[\s;'"]/.test(trimmed)) {
       origins.add(trimmed)
     }
   }
@@ -29,7 +29,14 @@ export function resolveConnectSrcOrigins(
     ? process.env
     : {},
 ): string[] {
-  const origins = new Set<string>(["'self'", 'https://*.supabase.co', 'wss://*.supabase.co'])
+  const origins = new Set<string>([
+    "'self'",
+    'https://*.supabase.co',
+    'wss://*.supabase.co',
+    'https://maps.googleapis.com',
+    'https://places.googleapis.com',
+    'https://maps.gstatic.com',
+  ])
 
   if (env.NODE_ENV !== 'production') {
     origins.add('http://localhost:8001')
@@ -56,11 +63,11 @@ export function buildContentSecurityPolicy(
   const connectSrc = resolveConnectSrcOrigins(env).join(' ')
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-    "style-src 'self' 'unsafe-inline'",
+    "script-src 'self' 'unsafe-inline' https://maps.googleapis.com https://maps.gstatic.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src 'self' data: https: blob:",
-    "font-src 'self' data:",
-    "worker-src 'self'",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "worker-src 'self' blob:",
     "manifest-src 'self'",
     `connect-src ${connectSrc}`,
     "frame-ancestors 'none'",
@@ -74,9 +81,9 @@ export const defaultSecurityHeaders: Record<string, string> = {
   'X-Content-Type-Options': 'nosniff',
   // Referrer control
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  // Permissions Policy (camera allowed for self to enable in-browser POS barcode scanner)
+  // Permissions Policy (camera & geolocation allowed for self to enable POS barcode scanner and map picker)
   'Permissions-Policy':
-    'camera=(self), microphone=(), geolocation=(), browsing-topics=()',
+    'camera=(self), microphone=(), geolocation=(self), browsing-topics=()',
   // Content Security Policy (PWA-ready: allows same-origin Service Worker & Web App Manifest)
   'Content-Security-Policy': buildContentSecurityPolicy(),
 }
@@ -128,7 +135,7 @@ export function applyPwaCacheHeaders(pathname: string, headers: Headers): Header
     if (!headers.has('Cache-Control')) {
       headers.set('Cache-Control', 'public, max-age=31536000, immutable')
     }
-  } else if (pathname.startsWith('/icons/')) {
+  } else if (pathname.startsWith('/icons/') || pathname === '/favicon.ico') {
     if (!headers.has('Cache-Control')) {
       headers.set('Cache-Control', 'public, max-age=86400')
     }

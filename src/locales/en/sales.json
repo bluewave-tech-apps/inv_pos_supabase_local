@@ -64,5 +64,25 @@
     "overrideModalTitle": "Credit Hold Override Authorization",
     "overrideJustification": "Override Justification & Security Audit Note",
     "overridePlaceholder": "e.g., Wire confirmation received from customer CFO and approved by credit committee..."
+  },
+  "settings": {
+    "title": "Sales, Pricing & Channels Settings Hub",
+    "tabs": {
+      "general": "General",
+      "channels": "Channels",
+      "defaultChannel": "Default Assignment",
+      "overridePolicies": "Override Limits",
+      "minimumPrices": "Minimum Prices",
+      "customerPricing": "Customer Pricing",
+      "promotions": "Promotions",
+      "priceAudit": "Price Audit",
+      "approvalRules": "Approval Rules"
+    }
+  },
+  "channelResolution": {
+    "userDefault": "User Default",
+    "roleDefault": "Role Default",
+    "companyDefault": "Company Default",
+    "conflictWarning": "Multiple roles define conflicting default channels"
   }
 }

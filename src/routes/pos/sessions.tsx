@@ -6,6 +6,9 @@
 import React, { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import i18nInstance from '@/lib/i18n';
+import { generateSeoMeta } from '@/lib/seo/meta';
 import {
   AlertCircle,
   Clock,
@@ -111,10 +114,17 @@ function extractErrorMessage(err: unknown, fallback: string): string {
 }
 
 export const Route = createFileRoute('/pos/sessions')({
+  head: () => ({
+    meta: generateSeoMeta({
+      title: i18nInstance.t('pos:opsSeo.sessionsTitle'),
+      description: i18nInstance.t('pos:opsSeo.sessionsDesc'),
+    }),
+  }),
   component: POSSessionsReconciliationPage,
 });
 
 function POSSessionsReconciliationPage() {
+  const { t } = useTranslation('pos');
   const queryClient = useQueryClient();
   const { hasPermission } = useAuthorization();
   const canReconcile = hasPermission('pos.session.reconcile');
@@ -145,7 +155,7 @@ function POSSessionsReconciliationPage() {
       refetch();
     },
     onError: (err: unknown) => {
-      setErrorMessage(extractErrorMessage(err, 'Failed to open POS session.'));
+      setErrorMessage(extractErrorMessage(err, t('opsRoutes.sessions.openError')));
     },
   });
 
@@ -158,7 +168,7 @@ function POSSessionsReconciliationPage() {
       refetch();
     },
     onError: (err: unknown) => {
-      setErrorMessage(extractErrorMessage(err, 'Failed to close POS session.'));
+      setErrorMessage(extractErrorMessage(err, t('opsRoutes.sessions.closeError')));
     },
   });
 
@@ -171,7 +181,7 @@ function POSSessionsReconciliationPage() {
       refetch();
     },
     onError: (err: unknown) => {
-      setErrorMessage(extractErrorMessage(err, 'Failed to record drawer cash movement.'));
+      setErrorMessage(extractErrorMessage(err, t('opsRoutes.sessions.movementError')));
     },
   });
 
@@ -190,7 +200,7 @@ function POSSessionsReconciliationPage() {
       refetch();
     },
     onError: (err: unknown) => {
-      const msg = extractErrorMessage(err, 'Failed to reconcile POS session.');
+      const msg = extractErrorMessage(err, t('opsRoutes.sessions.reconcileError'));
       setReconcileError(msg);
       setErrorMessage(msg);
     },
@@ -203,21 +213,21 @@ function POSSessionsReconciliationPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
             <Clock className="w-6 h-6 text-primary" />
-            POS Cash Drawer Sessions & Shift Reconciliation
+            {t('opsRoutes.sessions.title')}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Track opening floats, cash sales, petty cash movements, closing counts, and manager variance sign-offs.
+            {t('opsRoutes.sessions.subtitle')}
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => refetch()}>
-            <RefreshCw className="w-4 h-4 mr-1.5" />
-            Refresh
+            <RefreshCw className="w-4 h-4 me-1.5" />
+            {t('opsRoutes.sessions.refresh')}
           </Button>
           <Button size="sm" onClick={() => setIsOpenModal(true)}>
-            <Plus className="w-4 h-4 mr-1.5" />
-            Open New Shift
+            <Plus className="w-4 h-4 me-1.5" />
+            {t('opsRoutes.sessions.openNewShift')}
           </Button>
         </div>
       </div>
@@ -237,7 +247,7 @@ function POSSessionsReconciliationPage() {
             size="icon"
             className="h-6 w-6 text-destructive hover:text-destructive"
             onClick={() => setErrorMessage(null)}
-            aria-label="Dismiss error"
+            aria-label={t('opsRoutes.sessions.dismissError')}
           >
             <X className="w-4 h-4" />
           </Button>
@@ -249,28 +259,28 @@ function POSSessionsReconciliationPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Session #</TableHead>
-                <TableHead>Terminal</TableHead>
-                <TableHead>Cashier</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Opening Float</TableHead>
-                <TableHead className="text-right">Expected Cash</TableHead>
-                <TableHead className="text-right">Actual Cash</TableHead>
-                <TableHead className="text-right">Variance</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>{t('opsRoutes.sessions.colSession')}</TableHead>
+                <TableHead>{t('opsRoutes.sessions.colTerminal')}</TableHead>
+                <TableHead>{t('opsRoutes.sessions.colCashier')}</TableHead>
+                <TableHead>{t('opsRoutes.sessions.colStatus')}</TableHead>
+                <TableHead className="text-end">{t('opsRoutes.sessions.colOpeningFloat')}</TableHead>
+                <TableHead className="text-end">{t('opsRoutes.sessions.colExpectedCash')}</TableHead>
+                <TableHead className="text-end">{t('opsRoutes.sessions.colActualCash')}</TableHead>
+                <TableHead className="text-end">{t('opsRoutes.sessions.colVariance')}</TableHead>
+                <TableHead className="text-end">{t('opsRoutes.sessions.colActions')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 <TableRow>
                   <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
-                    Loading sessions...
+                    {t('opsRoutes.sessions.loading')}
                   </TableCell>
                 </TableRow>
               ) : sessions.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
-                    No POS drawer sessions recorded yet.
+                    {t('opsRoutes.sessions.empty')}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -293,20 +303,20 @@ function POSSessionsReconciliationPage() {
                                 : 'secondary'
                         }
                       >
-                        {s.status}
+                        {t(`opsRoutes.sessions.statusLabels.${s.status}`, { defaultValue: s.status })}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-right font-mono">
+                    <TableCell className="text-end font-mono">
                       ${Number(s.openingFloat).toFixed(2)}
                     </TableCell>
-                    <TableCell className="text-right font-mono font-semibold">
+                    <TableCell className="text-end font-mono font-semibold">
                       ${Number(s.expectedCash).toFixed(2)}
                     </TableCell>
-                    <TableCell className="text-right font-mono">
+                    <TableCell className="text-end font-mono">
                       {s.actualCash ? `$${Number(s.actualCash).toFixed(2)}` : '—'}
                     </TableCell>
                     <TableCell
-                      className={`text-right font-mono font-bold ${
+                      className={`text-end font-mono font-bold ${
                         Number(s.cashVariance) < 0
                           ? 'text-destructive'
                           : Number(s.cashVariance) > 0
@@ -316,7 +326,7 @@ function POSSessionsReconciliationPage() {
                     >
                       {s.cashVariance ? `$${Number(s.cashVariance).toFixed(2)}` : '—'}
                     </TableCell>
-                    <TableCell className="text-right space-x-1">
+                    <TableCell className="text-end space-x-1">
                       {s.status === 'OPEN' && (
                         <>
                           <Button
@@ -324,16 +334,16 @@ function POSSessionsReconciliationPage() {
                             variant="outline"
                             onClick={() => setMovementSessionId(s.id)}
                           >
-                            <ArrowUpDown className="w-3.5 h-3.5 mr-1" />
-                            Cash In/Out
+                            <ArrowUpDown className="w-3.5 h-3.5 me-1" />
+                            {t('opsRoutes.sessions.cashInOut')}
                           </Button>
                           <Button
                             size="sm"
                             variant="secondary"
                             onClick={() => setClosingSession(s)}
                           >
-                            <Lock className="w-3.5 h-3.5 mr-1" />
-                            Close
+                            <Lock className="w-3.5 h-3.5 me-1" />
+                            {t('opsRoutes.sessions.close')}
                           </Button>
                         </>
                       )}
@@ -347,13 +357,13 @@ function POSSessionsReconciliationPage() {
                             }}
                             disabled={reconcileMutation.isPending}
                           >
-                            <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
-                            Manager Reconcile
+                            <CheckCircle2 className="w-3.5 h-3.5 me-1" />
+                            {t('opsRoutes.sessions.managerReconcile')}
                           </Button>
                         )}
                       {s.status === 'RECONCILED' && s.reconciledByName && (
                         <span className="text-xs text-muted-foreground">
-                          Reconciled by {s.reconciledByName}
+                          {t('opsRoutes.sessions.reconciledBy', { name: s.reconciledByName })}
                         </span>
                       )}
                     </TableCell>

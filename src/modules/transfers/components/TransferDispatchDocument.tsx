@@ -82,7 +82,7 @@ export const TransferDispatchDocument: React.FC<TransferDispatchDocumentProps> =
             Transfer Reference: <span className="font-mono font-semibold">{transferNumber}</span>
           </p>
           {manifestNumber && (
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted-foreground">
               Manifest #: <span className="font-mono">{manifestNumber}</span>
             </p>
           )}
@@ -93,7 +93,7 @@ export const TransferDispatchDocument: React.FC<TransferDispatchDocumentProps> =
             VIRTUAL TRANSIT CUSTODY (WH-TRANSIT-VIRTUAL)
           </Badge>
           <div className="flex items-center gap-1.5 text-xs text-slate-600">
-            <Calendar className="h-3.5 w-3.5 text-slate-400" />
+            <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
             <span>Dispatched: {new Date(dispatchedAt).toLocaleString()}</span>
           </div>
           {/* Barcode Representation */}
@@ -106,8 +106,8 @@ export const TransferDispatchDocument: React.FC<TransferDispatchDocumentProps> =
       {/* Custody Route & Carrier Details */}
       <div className="my-6 grid grid-cols-1 gap-4 md:grid-cols-3">
         <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
-          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase text-slate-500">
-            <Warehouse className="h-3.5 w-3.5 text-slate-400" />
+          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase text-muted-foreground">
+            <Warehouse className="h-3.5 w-3.5 text-muted-foreground" />
             Origin Warehouse (Source)
           </div>
           <p className="mt-1.5 text-sm font-bold text-slate-900">{sourceWarehouseName}</p>
@@ -117,7 +117,7 @@ export const TransferDispatchDocument: React.FC<TransferDispatchDocumentProps> =
         </div>
 
         <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
-          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase text-slate-500">
+          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase text-muted-foreground">
             <Warehouse className="h-3.5 w-3.5 text-indigo-500" />
             Destination Warehouse
           </div>
@@ -128,7 +128,7 @@ export const TransferDispatchDocument: React.FC<TransferDispatchDocumentProps> =
         </div>
 
         <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
-          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase text-slate-500">
+          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase text-muted-foreground">
             <Truck className="h-3.5 w-3.5 text-emerald-600" />
             Carrier & Vehicle Logistics
           </div>
@@ -160,11 +160,11 @@ export const TransferDispatchDocument: React.FC<TransferDispatchDocumentProps> =
           <tbody className="divide-y divide-slate-100">
             {items.map((item, idx) => (
               <tr key={item.id}>
-                <td className="px-4 py-2.5 text-xs text-slate-500">{idx + 1}</td>
+                <td className="px-4 py-2.5 text-xs text-muted-foreground">{idx + 1}</td>
                 <td className="px-4 py-2.5">
                   <div className="font-mono font-semibold text-slate-900">{item.inventoryCode}</div>
                   {item.productName && (
-                    <div className="text-xs text-slate-500">{item.productName}</div>
+                    <div className="text-xs text-muted-foreground">{item.productName}</div>
                   )}
                 </td>
                 <td className="px-4 py-2.5 font-mono text-xs text-slate-700">
@@ -196,17 +196,17 @@ export const TransferDispatchDocument: React.FC<TransferDispatchDocumentProps> =
         <div>
           <p className="font-semibold text-slate-800">Source Warehouse Dispatcher</p>
           <div className="mt-8 border-b border-dashed border-slate-400" />
-          <p className="mt-1 text-[11px] text-slate-400">Name, Signature & Date</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">Name, Signature & Date</p>
         </div>
         <div>
           <p className="font-semibold text-slate-800">Carrier / Driver Custody Handover</p>
           <div className="mt-8 border-b border-dashed border-slate-400" />
-          <p className="mt-1 text-[11px] text-slate-400">Driver Name, Plate & Signature</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">Driver Name, Plate & Signature</p>
         </div>
         <div>
           <p className="font-semibold text-slate-800">Destination Warehouse Receiver</p>
           <div className="mt-8 border-b border-dashed border-slate-400" />
-          <p className="mt-1 text-[11px] text-slate-400">Receiving Officer Signature & Stamp</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">Receiving Officer Signature & Stamp</p>
         </div>
       </div>
     </div>

@@ -1,15 +1,28 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource/ibm-plex-sans-arabic/400.css";
+@import "@fontsource/ibm-plex-sans-arabic/600.css";
+@import "@fontsource/ibm-plex-sans-arabic/700.css";
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", "Inter", system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter Variable", "Inter", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-surface-elevated: var(--surface-elevated);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-text: var(--primary-text);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -20,99 +33,202 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-input: var(--input);
   --color-ring: var(--ring);
 }
 
 :root {
-  --background: #f8fafc;
-  --foreground: #090d16;
+  color-scheme: light;
+  --background: #f5f5f7;
+  --foreground: #1d1d1f;
   --card: #ffffff;
-  --card-foreground: #090d16;
+  --card-foreground: #1d1d1f;
   --popover: #ffffff;
-  --popover-foreground: #090d16;
-  --primary: #f59e0b; /* ClickHouse Amber/Yellow */
-  --primary-foreground: #1c1917;
-  --secondary: #f1f5f9;
-  --secondary-foreground: #334155;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
-  --accent: #facc15;
-  --accent-foreground: #1c1917;
-  --destructive: #ef4444;
+  --popover-foreground: #1d1d1f;
+  --chrome: rgba(245, 245, 247, 0.80);
+  --sidebar: #f5f5f7;
+  --surface-subtle: #fafafc;
+  --surface-elevated: #ffffff;
+  --primary: #0066cc;
+  --primary-hover: #0071e3;
+  --primary-text: #0066cc;
+  --primary-foreground: #ffffff;
+  --secondary: #e8e8ed;
+  --secondary-foreground: #1d1d1f;
+  --muted: #f0f0f3;
+  --muted-foreground: #6e6e73;
+  --accent: rgba(0, 102, 204, 0.10);
+  --accent-foreground: #0066cc;
+  --destructive: #d70015;
   --destructive-foreground: #ffffff;
-  --border: #e2e8f0;
-  --input: #e2e8f0;
-  --ring: #f59e0b;
-  --radius: 0.375rem;
+  --border: rgba(0, 0, 0, 0.08);
+  --border-strong: #c7c7cc;
+  --input: #d2d2d7;
+  --ring: #0071e3;
+  --radius: 0.5rem;
+  --radius-card: 18px;
+  --radius-md: 11px;
+  --radius-sm: 8px;
 
-  /* Airtable Semantic Color Badges */
-  --airtable-blue-bg: #e0f2fe;
-  --airtable-blue-text: #0369a1;
-  --airtable-teal-bg: #ccfbf1;
-  --airtable-teal-text: #0f766e;
-  --airtable-purple-bg: #f3e8ff;
-  --airtable-purple-text: #7e22ce;
-  --airtable-amber-bg: #fef3c7;
-  --airtable-amber-text: #b45309;
-  --airtable-rose-bg: #ffe4e6;
-  --airtable-rose-text: #be123c;
-  --airtable-emerald-bg: #d1fae5;
-  --airtable-emerald-text: #047857;
+  /* Apple HIG Semantic Status Tokens (Light) */
+  --status-blue-bg: rgba(0, 102, 204, 0.10);
+  --status-blue-border: rgba(0, 102, 204, 0.22);
+  --status-blue-text: #0055b3;
+  --status-blue-dot: #0066cc;
+
+  --status-emerald-bg: rgba(36, 138, 61, 0.10);
+  --status-emerald-border: rgba(36, 138, 61, 0.22);
+  --status-emerald-text: #1c7430;
+  --status-emerald-dot: #248a3d;
+
+  --status-amber-bg: rgba(201, 52, 0, 0.10);
+  --status-amber-border: rgba(201, 52, 0, 0.22);
+  --status-amber-text: #a83b00;
+  --status-amber-dot: #c93400;
+
+  --status-rose-bg: rgba(215, 0, 21, 0.10);
+  --status-rose-border: rgba(215, 0, 21, 0.22);
+  --status-rose-text: #c40014;
+  --status-rose-dot: #d70015;
+
+  --status-purple-bg: rgba(137, 68, 171, 0.10);
+  --status-purple-border: rgba(137, 68, 171, 0.22);
+  --status-purple-text: #7a2fa0;
+  --status-purple-dot: #8944ab;
+
+  --status-teal-bg: rgba(0, 113, 164, 0.10);
+  --status-teal-border: rgba(0, 113, 164, 0.22);
+  --status-teal-text: #006491;
+  --status-teal-dot: #0071a4;
+
+  --status-slate-bg: rgba(29, 29, 31, 0.06);
+  --status-slate-border: rgba(29, 29, 31, 0.12);
+  --status-slate-text: #515154;
+  --status-slate-dot: #6e6e73;
 }
 
 .dark {
-  --background: #0b0e14; /* ClickHouse deep telemetry background */
-  --foreground: #f8fafc;
-  --card: #111622; /* ClickHouse deep card */
-  --card-foreground: #f8fafc;
-  --popover: #111622;
-  --popover-foreground: #f8fafc;
-  --primary: #facc15; /* ClickHouse Yellow #FACC15 */
-  --primary-foreground: #111622;
-  --secondary: #1e2638;
-  --secondary-foreground: #cbd5e1;
-  --muted: #1e2638;
-  --muted-foreground: #94a3b8;
-  --accent: #facc15;
-  --accent-foreground: #111622;
-  --destructive: #dc2626;
-  --destructive-foreground: #f8fafc;
-  --border: #222d42;
-  --input: #222d42;
-  --ring: #facc15;
+  color-scheme: dark;
+  --background: #000000;
+  --foreground: #f5f5f7;
+  --card: #1c1c1e;
+  --card-foreground: #f5f5f7;
+  --popover: #272729;
+  --popover-foreground: #ffffff;
+  --chrome: rgba(22, 22, 23, 0.80);
+  --sidebar: #161617;
+  --surface-subtle: #252527;
+  --surface-elevated: #2a2a2c;
+  --primary: #0071e3;
+  --primary-hover: #1482ff;
+  --primary-text: #2997ff;
+  --primary-foreground: #ffffff;
+  --secondary: #272729;
+  --secondary-foreground: #f5f5f7;
+  --muted: #1c1c1e;
+  --muted-foreground: #a1a1a6;
+  --accent: rgba(41, 151, 255, 0.16);
+  --accent-foreground: #2997ff;
+  --destructive: #ff453a;
+  --destructive-foreground: #ffffff;
+  --border: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.20);
+  --input: #3a3a3c;
+  --ring: #2997ff;
 
-  /* Airtable Dark Semantic Badges */
-  --airtable-blue-bg: #0c4a6e;
-  --airtable-blue-text: #7dd3fc;
-  --airtable-teal-bg: #134e4a;
-  --airtable-teal-text: #5eead4;
-  --airtable-purple-bg: #581c87;
-  --airtable-purple-text: #d8b4fe;
-  --airtable-amber-bg: #78350f;
-  --airtable-amber-text: #fde68a;
-  --airtable-rose-bg: #881337;
-  --airtable-rose-text: #fecdd3;
-  --airtable-emerald-bg: #064e3b;
-  --airtable-emerald-text: #6ee7b7;
+  /* Apple HIG Semantic Status Tokens (Dark) */
+  --status-blue-bg: rgba(41, 151, 255, 0.16);
+  --status-blue-border: rgba(41, 151, 255, 0.28);
+  --status-blue-text: #64b5ff;
+  --status-blue-dot: #2997ff;
+
+  --status-emerald-bg: rgba(48, 209, 88, 0.16);
+  --status-emerald-border: rgba(48, 209, 88, 0.28);
+  --status-emerald-text: #30d158;
+  --status-emerald-dot: #30d158;
+
+  --status-amber-bg: rgba(255, 159, 10, 0.16);
+  --status-amber-border: rgba(255, 159, 10, 0.28);
+  --status-amber-text: #ff9f0a;
+  --status-amber-dot: #ff9f0a;
+
+  --status-rose-bg: rgba(255, 69, 58, 0.16);
+  --status-rose-border: rgba(255, 69, 58, 0.28);
+  --status-rose-text: #ff6961;
+  --status-rose-dot: #ff453a;
+
+  --status-purple-bg: rgba(191, 90, 242, 0.16);
+  --status-purple-border: rgba(191, 90, 242, 0.28);
+  --status-purple-text: #d08cff;
+  --status-purple-dot: #bf5af2;
+
+  --status-teal-bg: rgba(100, 210, 255, 0.16);
+  --status-teal-border: rgba(100, 210, 255, 0.28);
+  --status-teal-text: #64d2ff;
+  --status-teal-dot: #64d2ff;
+
+  --status-slate-bg: rgba(255, 255, 255, 0.08);
+  --status-slate-border: rgba(255, 255, 255, 0.14);
+  --status-slate-text: #cccccc;
+  --status-slate-dot: #a1a1a6;
 }
 
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-feature-settings: "rlig" 1, "calt" 1;
+  font-family: var(--font-sans);
+  font-feature-settings: "ss03" 1, "cv05" 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background-color: rgba(0, 102, 204, 0.2);
+  color: var(--foreground);
+}
+
+.dark ::selection {
+  background-color: rgba(41, 151, 255, 0.3);
+  color: #ffffff;
+}
+
+/* Apple Frosted Glass Chrome */
+.apple-glass {
+  background-color: var(--chrome);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+/* Apple Display Headline Cadence */
+.apple-display {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.022em;
+}
+
+/* Single Apple Product Elevation Shadow (reserved for product renders/imagery) */
+.apple-product-shadow {
+  box-shadow: 3px 5px 30px 0 rgba(0, 0, 0, 0.22);
 }
 
 /* Monospace telemetry styles for inventory, POS numbers and SKUs */
 .font-mono-numbers {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
-/* Arabic Typography & RTL layout adjustments */
-[dir="rtl"] {
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Cairo", "Tajawal", "Noto Sans Arabic", sans-serif;
+/* Arabic Typography & RTL layout adjustments (never negative tracking on Arabic glyphs) */
+[dir="rtl"],
+[dir="rtl"] .font-sans {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "IBM Plex Sans Arabic", "Cairo", "Tajawal", system-ui, sans-serif;
   text-align: right;
+  letter-spacing: 0 !important;
+}
+
+[dir="rtl"] .apple-display {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "IBM Plex Sans Arabic", "Cairo", "Tajawal", system-ui, sans-serif;
+  letter-spacing: 0 !important;
 }
 
 [dir="rtl"] input,
@@ -122,34 +238,35 @@ body {
 
 /* Arabic-safe sans-serif stack for receipts and formal print documents */
 .receipt-sans {
-  font-family: "Cairo", "Tajawal", "Noto Sans Arabic", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  font-family: "IBM Plex Sans Arabic", "Cairo", "Tajawal", "Noto Sans Arabic", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
 
 @media print {
   :root,
   .dark {
+    color-scheme: light !important;
     --background: #ffffff;
-    --foreground: #0f172a;
+    --foreground: #1d1d1f;
     --card: #ffffff;
-    --card-foreground: #0f172a;
+    --card-foreground: #1d1d1f;
     --popover: #ffffff;
-    --popover-foreground: #0f172a;
-    --primary: #0f172a;
+    --popover-foreground: #1d1d1f;
+    --primary: #1d1d1f;
     --primary-foreground: #ffffff;
-    --secondary: #f1f5f9;
-    --secondary-foreground: #0f172a;
-    --muted: #f8fafc;
-    --muted-foreground: #475569;
-    --accent: #f1f5f9;
-    --accent-foreground: #0f172a;
-    --border: #cbd5e1;
-    --input: #cbd5e1;
+    --secondary: #f5f5f7;
+    --secondary-foreground: #1d1d1f;
+    --muted: #fafafc;
+    --muted-foreground: #515154;
+    --accent: #f5f5f7;
+    --accent-foreground: #1d1d1f;
+    --border: #d2d2d7;
+    --input: #d2d2d7;
   }
 
   html,
   body {
     background: #ffffff !important;
-    color: #0f172a !important;
+    color: #1d1d1f !important;
     color-scheme: light !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
@@ -194,6 +311,6 @@ body {
     margin: 0 !important;
     padding: 0 !important;
     background: #ffffff !important;
-    color: #0f172a !important;
+    color: #1d1d1f !important;
   }
 }

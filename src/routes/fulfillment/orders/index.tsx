@@ -33,6 +33,7 @@ function FulfillmentOrdersListPage() {
   const filtered = fulfillments.filter((f) => {
     const matchesSearch =
       f.fulfillmentNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (f.salesOrderNumber?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
       (f.salesOrderId?.toString() || '').includes(searchTerm);
     const matchesStatus = statusFilter === 'ALL' || f.status === statusFilter;
     return matchesSearch && matchesStatus;
@@ -79,13 +80,19 @@ function FulfillmentOrdersListPage() {
                 <option value="ALL">All Statuses</option>
                 <option value="PENDING_ALLOCATION">Pending Allocation</option>
                 <option value="ALLOCATED">Allocated</option>
+                <option value="RESERVED">Reserved</option>
+                <option value="PARTIALLY_FULFILLED">Partially Fulfilled</option>
                 <option value="PICKING">Picking</option>
                 <option value="PICKED">Picked</option>
+                <option value="QUALITY_PASSED">Quality Passed</option>
+                <option value="QUALITY_FAILED">Quality Failed</option>
+                <option value="PACKING">Packing</option>
                 <option value="PACKED">Packed</option>
                 <option value="READY_FOR_PICKUP">Ready for Pickup</option>
                 <option value="READY_FOR_DISPATCH">Ready for Dispatch</option>
                 <option value="DISPATCHED">Dispatched</option>
-                <option value="DELIVERED">Delivered</option>
+                <option value="COMPLETED">Completed</option>
+                <option value="CANCELLED">Cancelled</option>
               </select>
             </div>
           </div>
@@ -119,10 +126,16 @@ function FulfillmentOrdersListPage() {
                         {f.fulfillmentNumber}
                       </TableCell>
                       <TableCell className="font-mono text-xs">
-                        #{f.salesOrderId?.toString() || 'N/A'}
+                        <Link
+                          to="/sales/orders/$orderId"
+                          params={{ orderId: f.salesOrderId }}
+                          className="text-primary hover:underline"
+                        >
+                          {f.salesOrderNumber || `#${f.salesOrderId}`}
+                        </Link>
                       </TableCell>
                       <TableCell className="text-xs">
-                        Warehouse #{f.warehouseId?.toString() || 'Default'}
+                        {f.warehouseName || `Warehouse #${f.warehouseId}`}
                       </TableCell>
                       <TableCell className="text-xs">
                         <Badge variant="outline" className="text-[10px]">
@@ -141,7 +154,10 @@ function FulfillmentOrdersListPage() {
                         {new Date(f.createdAt).toLocaleDateString()}
                       </TableCell>
                       <TableCell className="text-right">
-                        <Link to={`/fulfillment/orders/${f.id}`}>
+                        <Link
+                          to="/fulfillment/orders/$fulfillmentId"
+                          params={{ fulfillmentId: f.id }}
+                        >
                           <Button size="sm" variant="ghost" className="h-8 text-xs">
                             <Eye className="w-3.5 h-3.5 mr-1" /> View Details
                           </Button>

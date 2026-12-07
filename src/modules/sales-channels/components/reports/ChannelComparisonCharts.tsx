@@ -1,6 +1,7 @@
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 import { motion } from 'framer-motion'
-import { BarChart3, TrendingUp, Package } from 'lucide-react'
+import { BarChart3, Package } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import type {
   ChannelSalesReportRowDto,
@@ -18,6 +19,9 @@ export function ChannelComparisonCharts({
   topProducts = [],
   groupBy = 'CHANNEL',
 }: ChannelComparisonChartsProps) {
+  const { t, i18n } = useTranslation('sales-channels')
+  const locale = i18n.language?.startsWith('ar') ? 'ar-EG' : 'en-US'
+  const groupByLabel = t(`reports.groupBy.${groupBy}`, { defaultValue: groupBy })
   const maxNet = Math.max(...rows.map((r) => parseFloat(r.netRevenueAmount) || 1), 1)
 
   return (
@@ -29,10 +33,10 @@ export function ChannelComparisonCharts({
             <div>
               <CardTitle className="text-base font-semibold flex items-center gap-2">
                 <BarChart3 className="w-5 h-5 text-primary" />
-                Revenue Breakdown by {groupBy}
+                {t('reports.charts.revenueBreakdownTitle', { groupBy: groupByLabel })}
               </CardTitle>
               <CardDescription>
-                Net revenue and order volume comparison
+                {t('reports.charts.revenueBreakdownDesc')}
               </CardDescription>
             </div>
           </div>
@@ -40,13 +44,12 @@ export function ChannelComparisonCharts({
         <CardContent>
           {rows.length === 0 ? (
             <div className="py-12 text-center text-sm text-muted-foreground">
-              No sales recorded for the selected filter range.
+              {t('reports.charts.noSales')}
             </div>
           ) : (
             <div className="space-y-4">
               {rows.slice(0, 8).map((row, index) => {
                 const net = parseFloat(row.netRevenueAmount) || 0
-                const gross = parseFloat(row.grossSalesAmount) || 0
                 const percent = Math.min(100, Math.max(4, Math.round((net / maxNet) * 100)))
 
                 return (
@@ -55,12 +58,12 @@ export function ChannelComparisonCharts({
                       <span className="font-medium truncate max-w-[220px]">
                         {row.groupLabel}
                       </span>
-                      <div className="text-right flex items-center gap-2">
+                      <div className="text-end flex items-center gap-2">
                         <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                          ${net.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          ${net.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                         <span className="text-xs text-muted-foreground">
-                          ({row.orderCount} orders)
+                          {t('reports.charts.ordersCount', { count: row.orderCount })}
                         </span>
                       </div>
                     </div>
@@ -85,33 +88,33 @@ export function ChannelComparisonCharts({
         <CardHeader>
           <CardTitle className="text-base font-semibold flex items-center gap-2">
             <Package className="w-5 h-5 text-indigo-500" />
-            Top Products
+            {t('reports.charts.topProductsTitle')}
           </CardTitle>
           <CardDescription>
-            Best selling items across channels
+            {t('reports.charts.topProductsDesc')}
           </CardDescription>
         </CardHeader>
         <CardContent>
           {topProducts.length === 0 ? (
             <div className="py-8 text-center text-sm text-muted-foreground">
-              No item sales data found.
+              {t('reports.charts.noTopProducts')}
             </div>
           ) : (
             <div className="divide-y divide-border">
-              {topProducts.slice(0, 5).map((p, i) => (
+              {topProducts.slice(0, 5).map((p) => (
                 <div key={p.inventoryItemId} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between text-sm">
-                  <div className="min-w-0 pr-2">
+                  <div className="min-w-0 pe-2">
                     <p className="font-medium truncate text-foreground">{p.productName}</p>
                     <p className="text-xs text-muted-foreground truncate">
-                      {p.sku} &bull; {p.salesChannelName ?? 'All Channels'}
+                      {p.sku} &bull; {p.salesChannelName ?? t('reports.charts.allChannels')}
                     </p>
                   </div>
-                  <div className="text-right shrink-0">
+                  <div className="text-end shrink-0">
                     <p className="font-semibold text-foreground">
                       ${parseFloat(p.grossRevenue).toFixed(2)}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {parseFloat(p.unitsSold).toFixed(0)} units
+                      {t('reports.charts.unitsSold', { count: Number(parseFloat(p.unitsSold).toFixed(0)) })}
                     </p>
                   </div>
                 </div>

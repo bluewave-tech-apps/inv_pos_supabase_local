@@ -1,8 +1,10 @@
 import React from 'react'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { ArrowLeft, Vault } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import i18nInstance from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { listCashRegistersServerFn } from '@/modules/pos/api/pos-registers.api'
@@ -13,8 +15,8 @@ import { usePosOperatorStore } from '@/modules/pos/stores/pos-operator.store'
 export const Route = createFileRoute('/pos/open-register')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Open Cash Register',
-      description: 'Declare opening cash float and open a POS cash drawer session.',
+      title: i18nInstance.t('pos:opsSeo.openRegisterTitle'),
+      description: i18nInstance.t('pos:opsSeo.openRegisterDesc'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -24,6 +26,7 @@ export const Route = createFileRoute('/pos/open-register')({
 })
 
 function OpenCashRegisterPage() {
+  const { t } = useTranslation('pos')
   const navigate = useNavigate()
   const { activeTerminal, setSessionIds } = usePosOperatorStore()
 
@@ -41,26 +44,29 @@ function OpenCashRegisterPage() {
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" asChild>
             <Link to="/pos">
-              <ArrowLeft className="mr-1.5 h-4 w-4" />
-              Back to POS
+              <ArrowLeft className="me-1.5 h-4 w-4 rtl:rotate-180" />
+              {t('opsRoutes.nav.backToPos')}
             </Link>
           </Button>
           <div>
             <h1 className="flex items-center gap-2 text-2xl font-bold">
               <Vault className="h-5 w-5 text-amber-400" />
-              Open Cash Register
+              {t('opsRoutes.openRegister.title')}
             </h1>
             <p className="text-sm text-muted-foreground">
               {activeTerminal
-                ? `Terminal ${activeTerminal.terminalCode} (${activeTerminal.storeName})`
-                : 'Select a store cash register and verify opening float.'}
+                ? t('opsRoutes.openRegister.terminalContext', {
+                    code: activeTerminal.terminalCode,
+                    store: activeTerminal.storeName,
+                  })
+                : t('opsRoutes.openRegister.defaultSubtitle')}
             </p>
           </div>
         </div>
 
         {isLoading ? (
           <div className="rounded-lg border border-border p-10 text-center text-sm text-muted-foreground">
-            Loading store cash registers...
+            {t('opsRoutes.openRegister.loading')}
           </div>
         ) : (
           <OpenRegisterForm

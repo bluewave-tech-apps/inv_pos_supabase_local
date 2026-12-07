@@ -123,7 +123,7 @@ export const TransferDamageModal: React.FC<TransferDamageModalProps> = ({
 
           <div>
             <label className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-              <Camera className="h-3.5 w-3.5 text-slate-500" />
+              <Camera className="h-3.5 w-3.5 text-muted-foreground" />
               Photographic Evidence URLs {requirePhotoOnDamage ? '*' : '(Optional)'}
             </label>
             <div className="flex gap-2">

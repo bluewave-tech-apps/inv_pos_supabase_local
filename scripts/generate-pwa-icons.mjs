@@ -68,7 +68,11 @@ function renderIcon(size, maskable = false) {
   const cx = size / 2
   const cy = size / 2
   const cubeR = (innerMax - innerMin) * 0.36
-  const stroke = Math.max(3, Math.round(size * 0.045))
+  const stroke =
+    size <= 48
+      ? Math.max(1.4, size * 0.075)
+      : Math.max(3, Math.round(size * 0.045))
+  const edgeWidth = size <= 48 ? 1 : Math.max(2, Math.round(size * 0.015))
 
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
@@ -77,10 +81,10 @@ function renderIcon(size, maskable = false) {
       // Inner rounded panel
       if (!maskable && x >= innerMin && x <= innerMax && y >= innerMin && y <= innerMax) {
         const edge =
-          x < innerMin + Math.max(2, Math.round(size * 0.015)) ||
-          x > innerMax - Math.max(2, Math.round(size * 0.015)) ||
-          y < innerMin + Math.max(2, Math.round(size * 0.015)) ||
-          y > innerMax - Math.max(2, Math.round(size * 0.015))
+          x < innerMin + edgeWidth ||
+          x > innerMax - edgeWidth ||
+          y < innerMin + edgeWidth ||
+          y > innerMax - edgeWidth
         color = edge ? border : card
       }
 
@@ -118,6 +122,32 @@ function renderIcon(size, maskable = false) {
   return encodePng(size, size, buf)
 }
 
+function encodeIco(frames) {
+  const header = Buffer.alloc(6)
+  header.writeUInt16LE(0, 0) // reserved
+  header.writeUInt16LE(1, 2) // ICO image type
+  header.writeUInt16LE(frames.length, 4)
+
+  const dirEntries = []
+  let offset = 6 + 16 * frames.length
+
+  for (const { size, png } of frames) {
+    const entry = Buffer.alloc(16)
+    entry.writeUInt8(size >= 256 ? 0 : size, 0)
+    entry.writeUInt8(size >= 256 ? 0 : size, 1)
+    entry.writeUInt8(0, 2) // colorCount
+    entry.writeUInt8(0, 3) // reserved
+    entry.writeUInt16LE(1, 4) // planes
+    entry.writeUInt16LE(32, 6) // bitCount
+    entry.writeUInt32LE(png.length, 8) // bytesInRes
+    entry.writeUInt32LE(offset, 12) // imageOffset
+    dirEntries.push(entry)
+    offset += png.length
+  }
+
+  return Buffer.concat([header, ...dirEntries, ...frames.map((f) => f.png)])
+}
+
 const targets = [
   { name: 'icon-192.png', size: 192, maskable: false },
   { name: 'icon-512.png', size: 512, maskable: false },
@@ -130,3 +160,11 @@ for (const t of targets) {
   fs.writeFileSync(path.join(outDir, t.name), png)
   console.log(`[pwa-icons] Generated ${t.name} (${png.length} bytes)`)
 }
+
+const faviconFrames = [16, 32].map((size) => ({
+  size,
+  png: renderIcon(size, false),
+}))
+const faviconIco = encodeIco(faviconFrames)
+fs.writeFileSync(path.resolve(process.cwd(), 'public', 'favicon.ico'), faviconIco)
+console.log(`[pwa-icons] Generated favicon.ico (${faviconIco.length} bytes)`)

@@ -170,16 +170,16 @@ export function RolePermissionMatrix({
   return (
     <div className="space-y-6">
       {/* Top Role Selector & Action Toolbar */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 rounded-xl border border-slate-800 bg-[#0f1420] p-4 shadow-xl">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 rounded-xl border border-border bg-card p-4 shadow-xl">
         <div className="flex items-center gap-3 flex-1 flex-wrap">
           <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+            <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
               {t('security.matrix.selectRole')}
             </label>
             <select
               value={selectedRoleId}
               onChange={(e) => setSelectedRoleId(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white font-semibold focus:border-amber-400 focus:outline-none min-w-[220px]"
+              className="rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground font-semibold focus:border-primary focus:outline-none min-w-[220px]"
             >
               <optgroup label={t('security.matrix.systemRoles')}>
                 {roles
@@ -203,12 +203,12 @@ export function RolePermissionMatrix({
           </div>
 
           <div className="relative flex-1 max-w-xs mt-5">
-            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder={t('security.matrix.searchMatrix')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-8 text-xs border-slate-800 bg-slate-900/80 text-white placeholder:text-slate-500 h-9"
+              className="pl-8 text-xs border-border bg-card/80 text-foreground placeholder:text-slate-500 h-9"
             />
           </div>
         </div>
@@ -231,7 +231,7 @@ export function RolePermissionMatrix({
             size="sm"
             onClick={handleReset}
             disabled={!isDirty || isSaving}
-            className="border-slate-700 text-slate-300 hover:bg-slate-800 text-xs h-9"
+            className="border-border text-foreground/85 hover:bg-secondary/80 text-xs h-9"
           >
             <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
             {t('common.actions.reset')}
@@ -241,7 +241,7 @@ export function RolePermissionMatrix({
             size="sm"
             onClick={handleSave}
             disabled={isSuperAdminRole || !isDirty || isSaving}
-            className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs h-9 gap-1.5 shadow-md shadow-amber-500/20"
+            className="bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs h-9 gap-1.5 shadow-md"
           >
             {isSaving ? (
               <>
@@ -261,15 +261,15 @@ export function RolePermissionMatrix({
       {/* Role Summary Banner */}
       {selectedRole && (
         <div className="space-y-2">
-          <div className="rounded-lg border border-slate-800 bg-[#111622] p-4 flex items-center justify-between text-xs">
+          <div className="rounded-lg border border-border bg-card p-4 flex items-center justify-between text-xs">
             <div className="flex items-center gap-3">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400 font-bold border border-amber-500/20">
                 <Shield className="h-4 w-4" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-bold text-white text-sm">{selectedRole.name}</span>
-                  <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono text-slate-400">
+                  <span className="font-bold text-foreground text-sm">{selectedRole.name}</span>
+                  <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
                     {selectedRole.key}
                   </span>
                   <span className="rounded bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-400 font-semibold">
@@ -282,13 +282,13 @@ export function RolePermissionMatrix({
                     </span>
                   )}
                 </div>
-                <p className="text-slate-400 text-[11px] mt-0.5">{selectedRole.description}</p>
+                <p className="text-muted-foreground text-[11px] mt-0.5">{selectedRole.description}</p>
               </div>
             </div>
 
             <div className="text-right font-mono">
-              <div className="text-white font-bold">{currentGrantedSet.size} / {permissions.length}</div>
-              <div className="text-[10px] text-slate-500">{t('security.matrix.permissionsActive')}</div>
+              <div className="text-foreground font-bold">{currentGrantedSet.size} / {permissions.length}</div>
+              <div className="text-[10px] text-muted-foreground">{t('security.matrix.permissionsActive')}</div>
             </div>
           </div>
 
@@ -310,21 +310,21 @@ export function RolePermissionMatrix({
           const allSelected = grantedInModule === modulePerms.length && modulePerms.length > 0
 
           return (
-            <Card key={modKey} className="border-slate-800 bg-[#0f1420] overflow-hidden shadow-lg">
-              <CardHeader className="bg-slate-900/60 border-b border-slate-800 py-3 px-4">
+            <Card key={modKey} className="border-border bg-card overflow-hidden shadow-lg">
+              <CardHeader className="bg-card/60 border-b border-border py-3 px-4">
                 <div className="flex items-center justify-between">
                   <button
                     type="button"
                     onClick={() => toggleModuleCollapse(modKey)}
-                    className="flex items-center gap-2.5 text-left text-slate-200 hover:text-white transition-colors"
+                    className="flex items-center gap-2.5 text-left text-foreground hover:text-white transition-colors"
                   >
                     {isCollapsed ? (
-                      <ChevronRight className="h-4 w-4 text-slate-400" />
+                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
                     ) : (
-                      <ChevronDown className="h-4 w-4 text-slate-400" />
+                      <ChevronDown className="h-4 w-4 text-muted-foreground" />
                     )}
-                    <span className="font-bold text-sm text-white">{modGroup.moduleName}</span>
-                    <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-mono text-slate-400">
+                    <span className="font-bold text-sm text-foreground">{modGroup.moduleName}</span>
+                    <span className="rounded bg-secondary px-2 py-0.5 text-[10px] font-mono text-muted-foreground">
                       {grantedInModule} {t('security.matrix.of')} {modulePerms.length}
                     </span>
                   </button>
@@ -335,7 +335,7 @@ export function RolePermissionMatrix({
                       size="sm"
                       disabled={isSuperAdminRole}
                       onClick={() => toggleModulePermissions(modulePerms, !allSelected)}
-                      className="h-7 text-[11px] text-slate-400 hover:text-white disabled:opacity-40"
+                      className="h-7 text-[11px] text-muted-foreground hover:text-white disabled:opacity-40"
                     >
                       {allSelected ? t('security.matrix.deselectAll') : t('security.matrix.selectAll')}
                     </Button>
@@ -347,7 +347,7 @@ export function RolePermissionMatrix({
                 <CardContent className="p-4 space-y-4">
                   {Object.entries(modGroup.resources).map(([resourceName, resPerms]) => (
                     <div key={resourceName} className="space-y-2">
-                      <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-400 border-b border-slate-800/80 pb-1">
+                      <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-muted-foreground border-b border-border/80 pb-1">
                         {t('security.matrix.resource')}: {resourceName}
                       </div>
 
@@ -364,7 +364,7 @@ export function RolePermissionMatrix({
                               } ${
                                 isGranted
                                   ? 'border-amber-500/40 bg-amber-500/10 text-white'
-                                  : 'border-slate-800/80 bg-slate-900/30 text-slate-400 hover:border-slate-700'
+                                  : 'border-border/80 bg-card/30 text-muted-foreground hover:border-border-strong'
                               }`}
                             >
                               <div className="mt-0.5">
@@ -376,7 +376,7 @@ export function RolePermissionMatrix({
                               </div>
                               <div className="space-y-0.5 flex-1 min-w-0">
                                 <div className="flex items-center justify-between gap-1">
-                                  <span className="font-semibold text-xs text-white truncate">
+                                  <span className="font-semibold text-xs text-foreground truncate">
                                     {perm.displayName}
                                   </span>
                                   {perm.sensitivity !== 'STANDARD' && (
@@ -393,7 +393,7 @@ export function RolePermissionMatrix({
                                     </span>
                                   )}
                                 </div>
-                                <div className="font-mono text-[10px] text-slate-400 truncate">
+                                <div className="font-mono text-[10px] text-muted-foreground truncate">
                                   {perm.key}
                                 </div>
                               </div>

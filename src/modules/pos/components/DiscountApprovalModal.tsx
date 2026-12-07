@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { ShieldAlert, CheckCircle2, KeyRound, Loader2 } from 'lucide-react';
 import {
   Dialog,
@@ -23,6 +24,7 @@ import {
   listEligiblePosEmployeesServerFn,
   verifyEmployeePinServerFn,
 } from '../api/pos-employees.api';
+import { getEffectiveOverrideLimitPreviewServerFn } from '@/modules/pricing/api/price-override-policy.api';
 import { usePOSCartStore, type POSCartItem } from '../stores/pos-cart.store';
 
 export interface DiscountApprovalModalProps {
@@ -40,6 +42,7 @@ export function DiscountApprovalModal({
   item,
   mode,
 }: DiscountApprovalModalProps) {
+  const { t } = useTranslation('pos');
   const [newValue, setNewValue] = useState('');
   const [reason, setReason] = useState('');
   const [supervisorId, setSupervisorId] = useState('');
@@ -55,46 +58,70 @@ export function DiscountApprovalModal({
     queryFn: () => listEligiblePosEmployeesServerFn({}),
   });
 
+  const { data: effectiveLimit } = useQuery({
+    queryKey: ['pricing', 'effective-override-policy-pos', item?.productId, item?.productVariantId],
+    enabled: open,
+    queryFn: () =>
+      getEffectiveOverrideLimitPreviewServerFn({
+        data: {
+          productId: item?.productId ?? null,
+          productVariantId: item?.productVariantId ?? null,
+        },
+      }),
+  });
+
   const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!item) return;
 
     const num = Number(newValue);
     if (Number.isNaN(num) || num < 0) {
-      setError('Enter a valid non-negative numeric amount.');
+      setError(t('registerOps.discountApproval.invalidAmount'));
       return;
     }
     if (reason.trim().length < 3) {
-      setError('A brief business reason (min 3 characters) is required for audit compliance.');
+      setError(t('registerOps.discountApproval.reasonRequired'));
       return;
     }
 
     setSubmitting(true);
     setError(null);
     try {
+      if (supervisorId && !supervisorPin.trim()) {
+        setError(t('registerOps.discountApproval.pinRequired'));
+        setSubmitting(false);
+        return;
+      }
+
+      let approvalId: string | null = null;
       if (supervisorId && supervisorPin.trim()) {
-        await verifyEmployeePinServerFn({
+        const verification = await verifyEmployeePinServerFn({
           data: {
             terminalId,
             employeeId: supervisorId,
             pin: supervisorPin.trim(),
             purpose: 'SUPERVISOR_OVERRIDE',
+            operationType: mode,
+            reason: reason.trim(),
+            inventoryItemId: item.inventoryItemId,
           },
         });
-        setOverrideApproval(reason.trim(), supervisorId);
+        approvalId = verification.approvalId ?? null;
+        if (!approvalId) {
+          throw new Error(t('registerOps.discountApproval.noApprovalToken'));
+        }
+        setOverrideApproval(reason.trim(), supervisorId, approvalId);
       }
 
       if (mode === 'MANUAL_DISCOUNT') {
         updateItemDiscount(item.inventoryItemId, num.toFixed(4));
-        if (supervisorId) {
-          setOverrideApproval(reason.trim(), supervisorId);
-        }
       } else {
         updateItemPriceOverride(
           item.inventoryItemId,
           num.toFixed(4),
           reason.trim(),
-          supervisorId || undefined
+          supervisorId || undefined,
+          approvalId
         );
       }
 
@@ -103,7 +130,7 @@ export function DiscountApprovalModal({
       setSupervisorPin('');
       onOpenChange(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Authorization failed');
+      setError(err instanceof Error ? err.message : t('registerOps.discountApproval.authFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -115,19 +142,39 @@ export function DiscountApprovalModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ShieldAlert className="h-5 w-5 text-amber-500" />
-            {mode === 'MANUAL_DISCOUNT' ? 'Authorize Manual Discount' : 'Authorize Price Override'}
+            {mode === 'MANUAL_DISCOUNT'
+              ? t('registerOps.discountApproval.titleManualDiscount')
+              : t('registerOps.discountApproval.titlePriceOverride')}
           </DialogTitle>
           <DialogDescription>
             {item
-              ? `Item: ${item.name} (${item.sku}) · Current $${Number(item.unitPrice).toFixed(2)}`
-              : 'Provide reason and optional supervisor PIN override.'}
+              ? `${t('registerOps.discountApproval.itemSummary', {
+                  name: item.name,
+                  sku: item.sku,
+                  unitPrice: Number(item.unitPrice).toFixed(2),
+                })}${
+                  item.basePrice
+                    ? t('registerOps.discountApproval.refPriceSuffix', {
+                        basePrice: Number(item.basePrice).toFixed(2),
+                      })
+                    : ''
+                }${
+                  effectiveLimit
+                    ? t('registerOps.discountApproval.limitSuffix', {
+                        limit: Number(effectiveLimit.effectiveMaxDiscountPercent).toFixed(1),
+                      })
+                    : ''
+                }`
+              : t('registerOps.discountApproval.fallbackDesc')}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleApply} className="space-y-4">
           <div className="space-y-1.5">
             <Label>
-              {mode === 'MANUAL_DISCOUNT' ? 'Line Discount Amount ($)' : 'Override Unit Price ($)'}
+              {mode === 'MANUAL_DISCOUNT'
+                ? t('registerOps.discountApproval.discountAmountLabel')
+                : t('registerOps.discountApproval.overridePriceLabel')}
             </Label>
             <Input
               type="number"
@@ -141,11 +188,11 @@ export function DiscountApprovalModal({
           </div>
 
           <div className="space-y-1.5">
-            <Label>Reason</Label>
+            <Label>{t('registerOps.discountApproval.reasonLabel')}</Label>
             <Input
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="e.g. Price match, loyalty courtesy, damaged packaging..."
+              placeholder={t('registerOps.discountApproval.reasonPlaceholder')}
               required
             />
           </div>
@@ -153,12 +200,12 @@ export function DiscountApprovalModal({
           <div className="rounded-md border p-3 space-y-3 bg-muted/30">
             <p className="text-xs font-medium flex items-center gap-1.5">
               <KeyRound className="h-3.5 w-3.5 text-primary" />
-              Supervisor Override Verification (Required above threshold / SELF_SERVICE)
+              {t('registerOps.discountApproval.supervisorHeading')}
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <Select value={supervisorId} onValueChange={setSupervisorId}>
                 <SelectTrigger className="h-9">
-                  <SelectValue placeholder="Select supervisor..." />
+                  <SelectValue placeholder={t('registerOps.discountApproval.selectSupervisor')} />
                 </SelectTrigger>
                 <SelectContent>
                   {supervisors.map((emp) => (
@@ -173,7 +220,7 @@ export function DiscountApprovalModal({
                 inputMode="numeric"
                 value={supervisorPin}
                 onChange={(e) => setSupervisorPin(e.target.value)}
-                placeholder="Supervisor PIN"
+                placeholder={t('registerOps.discountApproval.supervisorPinPlaceholder')}
                 className="h-9"
               />
             </div>
@@ -183,15 +230,15 @@ export function DiscountApprovalModal({
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t('registerOps.discountApproval.cancel')}
             </Button>
             <Button type="submit" disabled={submitting}>
               {submitting ? (
-                <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                <Loader2 className="h-4 w-4 animate-spin me-1" />
               ) : (
-                <CheckCircle2 className="h-4 w-4 mr-1" />
+                <CheckCircle2 className="h-4 w-4 me-1" />
               )}
-              Apply Override
+              {t('registerOps.discountApproval.applyButton')}
             </Button>
           </DialogFooter>
         </form>

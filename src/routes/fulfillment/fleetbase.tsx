@@ -181,7 +181,7 @@ function FleetbaseHubPage() {
           <Button
             asChild
             size="sm"
-            className="text-xs gap-1.5 h-9 bg-slate-900 hover:bg-slate-800 text-white"
+            className="text-xs gap-1.5 h-9 bg-card hover:bg-secondary/80 text-foreground"
           >
             <a
               href={`${fleetbaseConsoleUrl}/customer-portal/auth/login`}

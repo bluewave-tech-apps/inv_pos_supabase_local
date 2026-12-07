@@ -1,13 +1,16 @@
 import { createFileRoute } from '@tanstack/react-router'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { RefundPaymentPage } from '@/modules/refunds/components/pages/RefundPaymentPage'
 
 export const Route = createFileRoute('/refunds/$refundId/payment')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Refund Payment & Reconciliation',
-      description:
+      title: i18n.t('refunds:seo.paymentTitle', 'Refund Payment & Reconciliation'),
+      description: i18n.t(
+        'refunds:seo.paymentDesc',
         'Execute split refund payments, retry failed gateway attempts, and reconcile financial settlements.',
+      ),
     }),
   }),
   component: RefundPaymentRouteComponent,

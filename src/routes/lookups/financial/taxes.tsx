@@ -118,7 +118,7 @@ function TaxesPage() {
       setIsDialogOpen(false)
       loadData()
     } catch (err: any) {
-      setFormError(err?.message || 'Failed to create statutory tax')
+      setFormError(err?.message || t('lookups.pages.taxes.errCreate'))
     } finally {
       setIsSubmitting(false)
     }
@@ -146,7 +146,7 @@ function TaxesPage() {
       accessorKey: 'taxTypeName',
       sortable: true,
       cell: (item) => (
-        <span className="font-medium text-slate-700 dark:text-slate-300">
+        <span className="font-medium text-muted-foreground">
           {item.taxTypeName}
         </span>
       ),
@@ -163,7 +163,7 @@ function TaxesPage() {
           {t('lookups.pages.taxes.compoundBadge')}
         </span>
       ) : (
-        <span className="text-slate-400 text-xs">{t('lookups.pages.taxes.simpleBadge')}</span>
+        <span className="text-muted-foreground text-xs">{t('lookups.pages.taxes.simpleBadge')}</span>
       ),
     },
     {
@@ -215,13 +215,13 @@ function TaxesPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.taxes.fieldJurisdiction')} <span className="text-rose-500">*</span>
             </label>
             <select
               value={formData.jurisdictionId}
               onChange={(e) => setFormData({ ...formData, jurisdictionId: e.target.value })}
-              className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+              className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
             >
               {jurisdictions.map((j) => (
                 <option key={j.id} value={j.id}>
@@ -232,13 +232,13 @@ function TaxesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.taxes.fieldType')} <span className="text-rose-500">*</span>
             </label>
             <select
               value={formData.taxTypeId}
               onChange={(e) => setFormData({ ...formData, taxTypeId: Number(e.target.value) })}
-              className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+              className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
             >
               {taxTypes.map((tt) => (
                 <option key={tt.id} value={tt.id}>
@@ -249,13 +249,13 @@ function TaxesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.taxes.fieldCategory')} <span className="text-rose-500">*</span>
             </label>
             <select
               value={formData.taxCategoryId}
               onChange={(e) => setFormData({ ...formData, taxCategoryId: Number(e.target.value) })}
-              className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+              className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
             >
               {taxCategories.map((tc) => (
                 <option key={tc.id} value={tc.id}>
@@ -266,12 +266,12 @@ function TaxesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.taxes.fieldCode')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
-              placeholder="e.g. VAT_STANDARD"
+              placeholder={t('lookups.pages.taxes.placeholderCode')}
               value={formData.code}
               onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
               required
@@ -280,12 +280,12 @@ function TaxesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.taxes.fieldName')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
-              placeholder="e.g. Value Added Tax (Standard 14%)"
+              placeholder={t('lookups.pages.taxes.placeholderName')}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required
@@ -301,9 +301,9 @@ function TaxesPage() {
               id="tax-compound"
               checked={formData.isCompound}
               onChange={(e) => setFormData({ ...formData, isCompound: e.target.checked })}
-              className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
+              className="rounded border-slate-300 text-amber-500 focus:ring-ring"
             />
-            <label htmlFor="tax-compound" className="text-xs text-slate-700 dark:text-slate-300">
+            <label htmlFor="tax-compound" className="text-xs text-muted-foreground">
               {t('lookups.pages.taxes.fieldCompound')}
             </label>
           </div>
@@ -314,9 +314,9 @@ function TaxesPage() {
               id="tax-active"
               checked={formData.isActive}
               onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-              className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
+              className="rounded border-slate-300 text-amber-500 focus:ring-ring"
             />
-            <label htmlFor="tax-active" className="text-xs text-slate-700 dark:text-slate-300">
+            <label htmlFor="tax-active" className="text-xs text-muted-foreground">
               {t('lookups.pages.taxes.fieldActive')}
             </label>
           </div>

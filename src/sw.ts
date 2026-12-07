@@ -25,12 +25,10 @@ registerRoute(
   new NetworkOnly()
 )
 
-// Never cache auth, health probes, or Supabase realtime/auth endpoints
+// Never cache API responses, auth, health probes, server functions, or Supabase realtime/auth endpoints
 registerRoute(
   ({ url }) =>
-    url.pathname.startsWith('/api/health') ||
-    url.pathname.startsWith('/api/ready') ||
-    url.pathname.startsWith('/api/auth') ||
+    url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/_serverFn') ||
     url.pathname.includes('/auth/v1/') ||
     url.pathname.includes('/realtime/v1/'),
@@ -70,10 +68,23 @@ registerRoute(
 )
 
 // SSR HTML Navigations: NetworkFirst with 3s timeout, falling back to cached page or /offline.html
+// Reject private / no-store responses so sensitive authenticated pages are never cached.
+const noPrivateHtmlCachePlugin = {
+  cacheWillUpdate: async ({ response }: { response: Response }) => {
+    if (!response || response.status !== 200) return null
+    const cacheControl = (response.headers.get('cache-control') || '').toLowerCase()
+    if (cacheControl.includes('no-store') || cacheControl.includes('private')) {
+      return null
+    }
+    return response
+  },
+}
+
 const navigationHandler = new NetworkFirst({
   cacheName: PAGES_CACHE,
   networkTimeoutSeconds: 3,
   plugins: [
+    noPrivateHtmlCachePlugin,
     new ExpirationPlugin({
       maxEntries: 60,
       maxAgeSeconds: 7 * 24 * 60 * 60, // 7 days
@@ -113,6 +124,7 @@ self.addEventListener('message', (event) => {
     event.waitUntil(
       Promise.all([
         caches.delete(PAGES_CACHE),
+        caches.delete(IMAGES_CACHE),
       ])
     )
   }
@@ -185,12 +197,20 @@ async function readIdbStoreValue<T>(storeName: string, key: string): Promise<T |
 
 async function replayQueuesFromBackgroundSync(): Promise<void> {
   try {
+    const authEnvelope = await readIdbStoreValue<
+      PersistedZustandEnvelope<{
+        employeeProfile?: { companyId?: string | null } | null
+      }>
+    >('keyval', 'app_auth_session_v1').catch(() => null)
+    const activeCompanyId = authEnvelope?.state?.employeeProfile?.companyId ?? null
+
     // 1. Replay POS offline queue if pending
     const posEnvelope = await readIdbStoreValue<
       PersistedZustandEnvelope<{
         operations?: Array<{
           localOperationId: string
           idempotencyKey: string
+          companyId?: string | null
           posTerminalId: string
           posDeviceId?: string | null
           operationType: 'CHECKOUT' | 'CASH_MOVEMENT'
@@ -202,7 +222,10 @@ async function replayQueuesFromBackgroundSync(): Promise<void> {
     >('pos_offline_queue', 'pos_offline_operations_queue_v1')
 
     const pendingPos = (posEnvelope?.state?.operations ?? []).filter(
-      (op) => op.status === 'QUEUED' || op.status === 'FAILED'
+      (op) =>
+        (op.status === 'QUEUED' || op.status === 'FAILED') &&
+        Boolean(op.companyId) &&
+        (!activeCompanyId || op.companyId === activeCompanyId)
     )
 
     if (pendingPos.length > 0) {
@@ -214,7 +237,7 @@ async function replayQueuesFromBackgroundSync(): Promise<void> {
       }
 
       for (const [terminalId, ops] of byTerminal.entries()) {
-        await fetch('/api/pos/offline/sync', {
+        const res = await fetch('/api/pos/offline/sync', {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
@@ -230,6 +253,9 @@ async function replayQueuesFromBackgroundSync(): Promise<void> {
             })),
           }),
         })
+        if (!res.ok) {
+          throw new Error(`POS sync failed with HTTP ${res.status}`)
+        }
       }
     }
 
@@ -240,14 +266,21 @@ async function replayQueuesFromBackgroundSync(): Promise<void> {
       }>
     >('stock_count_offline_queue', 'stock-count-offline-cache')
 
-    const pendingCounts = scEnvelope?.state?.queuedEntries ?? []
+    const pendingCounts = (scEnvelope?.state?.queuedEntries ?? []).filter(
+      (entry) =>
+        Boolean(entry.companyId) &&
+        (!activeCompanyId || String(entry.companyId) === activeCompanyId)
+    )
     if (pendingCounts.length > 0) {
-      await fetch('/api/stock-count/offline/sync', {
+      const res = await fetch('/api/stock-count/offline/sync', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ entries: pendingCounts }),
       })
+      if (!res.ok) {
+        throw new Error(`Stock count sync failed with HTTP ${res.status}`)
+      }
     }
   } catch {
     // Allow browser Background Sync to retry on next backoff window

@@ -54,8 +54,8 @@ export function DashboardDataTable<TData extends object>({
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center gap-2 rounded-md border border-[#222d42] bg-[#0f141f] py-10 text-xs text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
+      <div className="flex items-center justify-center gap-2 rounded-md border border-border bg-card py-10 text-xs text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin text-primary-text" />
         <span>{isRtl ? 'جارٍ التحميل...' : 'Loading operational data...'}</span>
       </div>
     )

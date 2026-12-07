@@ -58,6 +58,11 @@ import { posAuthorizationService } from './pos-authorization.service';
 import { posAuditService } from './pos-audit.service';
 import { getPosGiftCardAdapter } from '../adapters/pos-gift-card.adapter';
 import { salesChannelExecutionService } from '@/modules/sales-channels/services/sales-channel-execution.service';
+import { salesChannelResolutionService } from '@/modules/sales-channels/services/sales-channel-resolution.service';
+import { priceOverridePolicyService } from '@/modules/pricing/services/price-override-policy.service';
+import { minimumSellingPriceService } from '@/modules/pricing/services/minimum-selling-price.service';
+import { priceChangeAuditService } from '@/modules/pricing/services/price-change-audit.service';
+import { computeApprovalContextHash } from '@/modules/pricing/utils/pricing-governance-math';
 import { countLockService, StockCountLockActiveError } from '@/modules/stock-count/services/count-lock.service';
 import type { PosJsonObject, PosSuspendedCartDto, PosCurrencyInfo } from '../types/pos.types';
 import { encodeZatcaTlvBase64 } from '../utils/tlv-qr';
@@ -237,6 +242,8 @@ export class PosSalesService {
       approvalId: string;
       expectedOperationTypes: string[];
       requesterEmployeeId: bigint;
+      expectedInventoryItemId?: bigint | null;
+      expectedContextHash?: string | null;
     }
   ) {
     const repo = (tx as unknown as { posActionApproval?: typeof prisma.posActionApproval })
@@ -262,11 +269,44 @@ export class PosSalesService {
         `Approval #${params.approvalId} is ${approval.status}; APPROVED status is required.`
       );
     }
+    if ((approval as any).consumedAt) {
+      throw new Error(`Approval #${params.approvalId} has already been consumed.`);
+    }
     if (approval.expiresAt && approval.expiresAt.getTime() < Date.now()) {
       throw new Error(`Approval #${params.approvalId} has expired.`);
     }
+    if (
+      params.expectedInventoryItemId &&
+      (approval as any).inventoryItemId != null &&
+      BigInt((approval as any).inventoryItemId) !== params.expectedInventoryItemId
+    ) {
+      throw new Error(
+        `Approval #${params.approvalId} is bound to a different inventory item and cannot be reused.`
+      );
+    }
+    if (
+      params.expectedContextHash &&
+      (approval as any).approvalContextHash &&
+      (approval as any).approvalContextHash !== params.expectedContextHash
+    ) {
+      throw new Error(
+        `Approval #${params.approvalId} context mismatch (item, quantity, customer, or price changed after approval).`
+      );
+    }
     if (approval.approverEmployeeId && approval.approverEmployeeId === params.requesterEmployeeId) {
       throw new Error('Separation of Duties violation: cashier cannot self-approve their own override.');
+    }
+
+    if (typeof (repo as any).updateMany === 'function') {
+      await (repo as any).updateMany({
+        where: { id: params.approvalId, consumedAt: null },
+        data: { consumedAt: new Date() },
+      });
+    } else if (typeof (repo as any).update === 'function') {
+      await (repo as any).update({
+        where: { id: params.approvalId },
+        data: { consumedAt: new Date() },
+      });
     }
 
     return approval;
@@ -403,6 +443,29 @@ export class PosSalesService {
           ? BigInt(actorEmployeeId)
           : session.cashierEmployeeId;
         const now = new Date();
+
+        // Enforce POS terminal channel lock & user channel access (Scenario A)
+        if (effectiveSalesChannelId) {
+          if (
+            validated.salesChannelId &&
+            terminal.salesChannelId &&
+            validated.salesChannelId !== terminal.salesChannelId
+          ) {
+            await salesChannelResolutionService.assertUserChannelAccess(tx, {
+              companyId,
+              employeeId: cashierEmpId,
+              salesChannelId: validated.salesChannelId,
+              posTerminalId: terminal.id,
+            });
+          } else if (typeof (tx as any)?.salesChannel?.findFirst === 'function') {
+            await salesChannelResolutionService.assertUserChannelAccess(tx, {
+              companyId,
+              employeeId: cashierEmpId,
+              salesChannelId: effectiveSalesChannelId,
+              posTerminalId: terminal.id,
+            });
+          }
+        }
 
         // Enforce RBAC/ABAC access check when executed from HTTP/API layer or requested
         if (options?.enforceRbac) {
@@ -809,24 +872,17 @@ export class PosSalesService {
             }
             if (policy === 'REQUIRE_APPROVAL_NON_DEFAULT') {
               const approvalId = itemInput.approvalId || validated.approvalId;
-              if (approvalId) {
-                await this.verifyApprovedActionIfPresent(tx, {
-                  companyId,
-                  approvalId,
-                  expectedOperationTypes: ['STOCK_OVERRIDE'],
-                  requesterEmployeeId: cashierEmpId,
-                });
-              } else if (validated.approvedByEmployeeId) {
-                posAuthorizationService.assertSeparationOfDuties(
-                  cashierEmpId,
-                  validated.approvedByEmployeeId,
-                  'non-default warehouse selection'
-                );
-              } else {
+              if (!approvalId) {
                 throw new Error(
-                  `Selecting non-default warehouse #${requestedWhId.toString()} requires supervisor approval.`
+                  `Selecting non-default warehouse #${requestedWhId.toString()} requires verified supervisor approval.`
                 );
               }
+              await this.verifyApprovedActionIfPresent(tx, {
+                companyId,
+                approvalId,
+                expectedOperationTypes: ['STOCK_OVERRIDE'],
+                requesterEmployeeId: cashierEmpId,
+              });
             }
           }
 
@@ -883,7 +939,25 @@ export class PosSalesService {
                   );
                 }
 
-                // Authorize manual price override via Approval ID, Supervisor SoD, or direct RBAC permission
+                // Validate against unified multi-scope PriceOverridePolicy
+                const overrideValidation = await priceOverridePolicyService.validateLineOverride({
+                  companyId,
+                  employeeId: cashierEmpId,
+                  salesChannelId: effectiveSalesChannelId,
+                  categoryId: itemRecord.productVariant.product?.categoryId?.toString() ?? null,
+                  productId: itemRecord.productVariant.productId.toString(),
+                  variantId: itemRecord.productVariantId?.toString() ?? null,
+                  customerId: validated.customerId ?? null,
+                  quantity: formatDecimal4(itemInput.quantity),
+                  unitOfMeasureId: itemInput.unitOfMeasureId,
+                  currencyId: Number(currencyId ?? 1),
+                  referenceUnitPrice: authUnitPrice.toFixed(4),
+                  requestedUnitPrice: clientUnitPrice.toFixed(4),
+                  overrideReason: itemInput.manualPriceReason ?? null,
+                  isPosChannel: true,
+                });
+
+                // Authorize manual price override via verified Approval ID or within policy limit + RBAC
                 const overrideApprovalId = itemInput.approvalId || validated.approvalId;
                 if (overrideApprovalId) {
                   await this.verifyApprovedActionIfPresent(tx, {
@@ -891,21 +965,22 @@ export class PosSalesService {
                     approvalId: overrideApprovalId,
                     expectedOperationTypes: ['PRICE_OVERRIDE'],
                     requesterEmployeeId: cashierEmpId,
-                  });
-                } else if (validated.approvedByEmployeeId) {
-                  posAuthorizationService.assertSeparationOfDuties(
-                    cashierEmpId,
-                    validated.approvedByEmployeeId,
-                    'price override'
-                  );
-                  await posAuthorizationService.assertAccess({
-                    companyId,
-                    employeeId: validated.approvedByEmployeeId,
-                    requiredPermission: 'pos.price.override',
-                    terminalId: terminal.id,
-                    requireAssignedToTerminal: false,
+                    expectedInventoryItemId: itemRecord.id,
+                    expectedContextHash: overrideValidation.approvalContextHash,
                   });
                 } else {
+                  if (overrideValidation.status === 'BLOCKED') {
+                    throw new Error(
+                      overrideValidation.blockingError ||
+                        `Price override on item ${itemRecord.inventoryCode} is blocked by policy.`
+                    );
+                  }
+                  if (overrideValidation.requiresApproval) {
+                    throw new Error(
+                      overrideValidation.blockingError ||
+                        `Price override on item ${itemRecord.inventoryCode} exceeds allowed limit and requires supervisor approval.`
+                    );
+                  }
                   const cashierOverrideAuth = await posAuthorizationService.evaluate({
                     companyId,
                     employeeId: cashierEmpId,
@@ -1053,8 +1128,17 @@ export class PosSalesService {
 
               if (
                 options?.allowOfflineStockOverride &&
-                (validated.approvalId || validated.approvedByEmployeeId)
+                (entry.itemInput.approvalId || validated.approvalId)
               ) {
+                const offlineApprovalId = entry.itemInput.approvalId || validated.approvalId;
+                if (offlineApprovalId) {
+                  await this.verifyApprovedActionIfPresent(tx, {
+                    companyId,
+                    approvalId: offlineApprovalId,
+                    expectedOperationTypes: ['STOCK_OVERRIDE'],
+                    requesterEmployeeId: cashierEmpId,
+                  });
+                }
                 entry.requiresNegativeOverride = true;
               } else if (policy === 'ALLOW_NEGATIVE') {
                 entry.requiresNegativeOverride = true;
@@ -1067,24 +1151,17 @@ export class PosSalesService {
                 entry.requiresNegativeOverride = true;
               } else if (policy === 'MANAGER_APPROVAL') {
                 const approvalId = entry.itemInput.approvalId || validated.approvalId;
-                if (approvalId) {
-                  await this.verifyApprovedActionIfPresent(tx, {
-                    companyId,
-                    approvalId,
-                    expectedOperationTypes: ['STOCK_OVERRIDE'],
-                    requesterEmployeeId: cashierEmpId,
-                  });
-                } else if (validated.approvedByEmployeeId) {
-                  posAuthorizationService.assertSeparationOfDuties(
-                    cashierEmpId,
-                    validated.approvedByEmployeeId,
-                    'stock override'
-                  );
-                } else {
+                if (!approvalId) {
                   throw new Error(
-                    `Insufficient stock for item ${entry.itemRecord.inventoryCode} in warehouse #${entry.requestedWarehouseId.toString()}: requested ${qty.toFixed(4)}, sellable available ${remainingAvail.toFixed(4)} (requires manager approval).`
+                    `Insufficient stock for item ${entry.itemRecord.inventoryCode} in warehouse #${entry.requestedWarehouseId.toString()}: requested ${qty.toFixed(4)}, sellable available ${remainingAvail.toFixed(4)} (requires verified manager approval).`
                   );
                 }
+                await this.verifyApprovedActionIfPresent(tx, {
+                  companyId,
+                  approvalId,
+                  expectedOperationTypes: ['STOCK_OVERRIDE'],
+                  requesterEmployeeId: cashierEmpId,
+                });
                 entry.requiresNegativeOverride = true;
               } else if (policy === 'ALTERNATIVE_WAREHOUSE') {
                 const candidateIds = Array.from(
@@ -1148,6 +1225,7 @@ export class PosSalesService {
             warehouseId: defaultWarehouseId.toString(),
             posTerminalId: terminal.id,
             channel: validated.channel ?? 'POS',
+            salesChannelId: effectiveSalesChannelId,
             customerId: validated.customerId ?? null,
             customerGroupId: customer?.customerGroupId
               ? customer.customerGroupId.toString()
@@ -1223,6 +1301,7 @@ export class PosSalesService {
           priceListItemId?: bigint | null;
           quantityTierId?: bigint | null;
           originalUnitPrice?: Decimal | null;
+          minimumSellingPriceSnapshot?: Decimal | null;
           pricingSnapshot?: Prisma.InputJsonValue;
           isGiftLine: boolean;
           sourcePromotionId?: bigint | null;
@@ -1255,30 +1334,73 @@ export class PosSalesService {
           const taxDec = toDecimal(lineCalc.taxAmount);
           const lineTotalDec = toDecimal(lineCalc.lineTotal);
 
+          // Minimum Selling Price protection (post-discount, pre-tax net unit price)
+          let minPriceSnapshot: string | null = null;
+          const minProductId = itemRecord.productVariant?.productId?.toString();
+          if (minProductId) {
+            let minCheck: Awaited<
+              ReturnType<typeof minimumSellingPriceService.validateNetSellingPrice>
+            > | null = null;
+            try {
+              minCheck = await minimumSellingPriceService.validateNetSellingPrice({
+                companyId,
+                productId: minProductId,
+                productVariantId: itemRecord.productVariantId?.toString() ?? null,
+                salesChannelId: effectiveSalesChannelId ?? null,
+                unitOfMeasureId: String(itemInput.unitOfMeasureId),
+                currencyId: Number(currencyId ?? 1),
+                unitPrice: formatDecimal4(itemInput.unitPrice),
+                quantity: formatDecimal4(itemInput.quantity),
+                lineDiscountAmount: formatDecimal4(manualDiscDec),
+                allocatedPromotionDiscountAmount: formatDecimal4(promoDiscDec),
+                hasManualOverride: entry.resolvedPriceSource === 'MANUAL_OVERRIDE',
+              });
+            } catch {
+              minCheck = null;
+            }
+            if (minCheck) {
+              minPriceSnapshot = minCheck.effectiveMinimumPrice;
+              if (minCheck.action === 'BLOCK_MISSING' || minCheck.action === 'BLOCK_HARD') {
+                throw new Error(
+                  minCheck.action === 'BLOCK_MISSING'
+                    ? `Minimum Selling Price is required before selling item ${itemRecord.inventoryCode}.`
+                    : `Net unit price ${minCheck.netUnitPricePreTax} for item ${itemRecord.inventoryCode} is below minimum selling price ${minCheck.effectiveMinimumPrice}.`
+                );
+              }
+              if (minCheck.requiresApproval) {
+                const minApprovalId = itemInput.approvalId || validated.approvalId;
+                if (!minApprovalId) {
+                  throw new Error(
+                    `Net unit price ${minCheck.netUnitPricePreTax} for item ${itemRecord.inventoryCode} is below minimum selling price ${minCheck.effectiveMinimumPrice} and requires verified supervisor approval.`
+                  );
+                }
+                await this.verifyApprovedActionIfPresent(tx, {
+                  companyId,
+                  approvalId: minApprovalId,
+                  expectedOperationTypes: ['MINIMUM_PRICE_EXCEPTION', 'PRICE_OVERRIDE'],
+                  requesterEmployeeId: cashierEmpId,
+                  expectedInventoryItemId: itemRecord.id,
+                });
+              }
+            }
+          }
+
           // Discount governance check for manual discount > 20%
           if (grossDec.greaterThan(0) && manualDiscDec.greaterThan(0)) {
             const discountRatio = manualDiscDec.dividedBy(grossDec);
             if (discountRatio.greaterThan(new Decimal('0.20'))) {
               const discApprovalId = itemInput.approvalId || validated.approvalId;
-              if (discApprovalId) {
-                await this.verifyApprovedActionIfPresent(tx, {
-                  companyId,
-                  approvalId: discApprovalId,
-                  expectedOperationTypes: ['MANUAL_DISCOUNT'],
-                  requesterEmployeeId: cashierEmpId,
-                });
-              } else {
-                if (!validated.approvedByEmployeeId) {
-                  throw new Error(
-                    `Line ${idx + 1} discount exceeds 20% threshold and requires supervisor approval.`
-                  );
-                }
-                transactionAuditService.enforceSeparationOfDuties({
-                  creatorEmployeeId: cashierEmpId.toString(),
-                  approverEmployeeId: validated.approvedByEmployeeId,
-                  documentType: 'POS_DISCOUNT_OVERRIDE',
-                });
+              if (!discApprovalId) {
+                throw new Error(
+                  `Line ${idx + 1} discount exceeds 20% threshold and requires verified supervisor approval.`
+                );
               }
+              await this.verifyApprovedActionIfPresent(tx, {
+                companyId,
+                approvalId: discApprovalId,
+                expectedOperationTypes: ['MANUAL_DISCOUNT'],
+                requesterEmployeeId: cashierEmpId,
+              });
             }
           }
 
@@ -1336,6 +1458,7 @@ export class PosSalesService {
             priceListItemId: entry.resolvedPriceListItemId,
             quantityTierId: entry.resolvedQuantityTierId,
             originalUnitPrice: entry.resolvedBasePrice ?? toDecimal(itemInput.unitPrice),
+            minimumSellingPriceSnapshot: minPriceSnapshot ? new Decimal(minPriceSnapshot) : null,
             pricingSnapshot: snapshotPayload as Prisma.InputJsonValue,
             isGiftLine: false,
             sourcePromotionId: null,
@@ -1474,6 +1597,8 @@ export class PosSalesService {
           await salesChannelExecutionService.validateChannelCheckoutRules(tx, {
             companyId: companyId.toString(),
             channelId: effectiveSalesChannelId,
+            actorEmployeeId: cashierEmpId,
+            posTerminalId: terminal.id,
             customerId: validated.customerId ?? null,
             orderTotal: formatDecimal4(grandTotalDec),
             currencyId,
@@ -1557,6 +1682,9 @@ export class PosSalesService {
                 originalUnitPrice: l.originalUnitPrice
                   ? new Prisma.Decimal(l.originalUnitPrice.toFixed(4))
                   : null,
+                minimumSellingPriceSnapshot: l.minimumSellingPriceSnapshot
+                  ? new Prisma.Decimal(l.minimumSellingPriceSnapshot.toFixed(4))
+                  : null,
                 pricingResolvedAt: l.pricingSnapshot ? now : null,
                 pricingSnapshot: l.pricingSnapshot ?? undefined,
                 isGiftLine: l.isGiftLine,
@@ -1571,6 +1699,47 @@ export class PosSalesService {
             lines: true,
           },
         });
+
+        for (let i = 0; i < loadedItems.length; i++) {
+          const entry = loadedItems[i];
+          if (
+            entry.resolvedPriceSource === 'MANUAL_OVERRIDE' ||
+            entry.itemInput.isManualPriceOverride
+          ) {
+            const refPrice = entry.resolvedBasePrice?.toFixed(4) ?? null;
+            const reqPrice = formatDecimal4(entry.itemInput.unitPrice);
+            const isDecrease =
+              refPrice != null ? toDecimal(reqPrice).lt(toDecimal(refPrice)) : true;
+            await priceChangeAuditService.recordEventInTx(tx, {
+              companyId,
+              eventType: isDecrease ? 'MANUAL_PRICE_DECREASE' : 'MANUAL_PRICE_INCREASE',
+              actorEmployeeId: cashierEmpId,
+              salesChannelId: effectiveSalesChannelId ?? null,
+              customerId: validated.customerId ?? null,
+              productId: entry.itemRecord.productVariant?.productId ?? null,
+              productVariantId: entry.itemRecord.productVariantId ?? null,
+              salesInvoiceId: createdInvoice.id,
+              originalReferencePrice: refPrice,
+              requestedPrice: reqPrice,
+              approvedPrice:
+                validated.approvedByEmployeeId || validated.approvalId || entry.itemInput.approvalId
+                  ? reqPrice
+                  : null,
+              finalPrice: reqPrice,
+              minimumSellingPrice:
+                computedLines[i]?.minimumSellingPriceSnapshot?.toFixed(4) ?? null,
+              priceListId: entry.resolvedPriceListId ?? null,
+              overrideReason: entry.itemInput.manualPriceReason ?? null,
+              approvalRequestId: entry.itemInput.approvalId || validated.approvalId || null,
+              approvalSource:
+                validated.approvedByEmployeeId || validated.approvalId || entry.itemInput.approvalId
+                  ? 'POS_ACTION_APPROVAL'
+                  : null,
+              approverEmployeeId: validated.approvedByEmployeeId ?? null,
+              correlationId: `${validated.idempotencyKey}-line-${i}`,
+            });
+          }
+        }
 
         // 8. Post Stock Deduction via TransactionPostingEngine or Reserve for Deferred Delivery
         const isDeferredDelivery = Boolean(

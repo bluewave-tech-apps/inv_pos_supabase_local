@@ -79,7 +79,14 @@ const resources = {
       payments: enPayments,
       pos: { ...(enTranslations.pos || {}), ...enPos },
       pricing: enPricing,
-      products: { ...(enTranslations.products || {}), ...enProducts },
+      products: {
+        ...(enTranslations.products || {}),
+        ...enProducts,
+        importExport: {
+          ...(enTranslations.products?.importExport || {}),
+          ...(enProducts.importExport || {}),
+        },
+      },
       promotions: enPromotions,
       purchasing: enPurchasing,
       rbac: enRbac,
@@ -145,7 +152,14 @@ const resources = {
       payments: arPayments,
       pos: { ...(arTranslations.pos || {}), ...arPos },
       pricing: arPricing,
-      products: { ...(arTranslations.products || {}), ...arProducts },
+      products: {
+        ...(arTranslations.products || {}),
+        ...arProducts,
+        importExport: {
+          ...(arTranslations.products?.importExport || {}),
+          ...(arProducts.importExport || {}),
+        },
+      },
       promotions: arPromotions,
       purchasing: arPurchasing,
       rbac: arRbac,

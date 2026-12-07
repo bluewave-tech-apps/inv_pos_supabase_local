@@ -32,7 +32,7 @@ export interface UIState {
 }
 
 export function getSystemTheme(): 'light' | 'dark' {
-  if (typeof window === 'undefined') return 'dark'
+  if (typeof window === 'undefined') return 'light'
   return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
     ? 'dark'
     : 'light'
@@ -46,9 +46,16 @@ export function applyThemeToDocument(theme: ThemeMode): 'light' | 'dark' {
     if (resolved === 'dark') {
       root.classList.add('dark')
       root.setAttribute('data-theme', 'dark')
+      root.style.colorScheme = 'dark'
     } else {
       root.classList.remove('dark')
       root.setAttribute('data-theme', 'light')
+      root.style.colorScheme = 'light'
+    }
+
+    const themeColorMeta = document.querySelector('meta[name="theme-color"]')
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute('content', resolved === 'dark' ? '#000000' : '#f5f5f7')
     }
   }
 
@@ -61,9 +68,9 @@ export const useUIStore = create<UIState>()(
   devtools(
     persist(
       (set, get) => ({
-        // Theme State
-        theme: 'dark',
-        resolvedTheme: 'dark',
+        // Theme State (default to OS preference via 'system')
+        theme: 'system',
+        resolvedTheme: getSystemTheme(),
 
         setTheme: (theme: ThemeMode) => {
           const resolved = applyThemeToDocument(theme)
@@ -71,7 +78,7 @@ export const useUIStore = create<UIState>()(
         },
 
         initializeTheme: () => {
-          const currentTheme = get().theme || 'dark'
+          const currentTheme = get().theme || 'system'
           const resolved = applyThemeToDocument(currentTheme)
           set({ resolvedTheme: resolved }, false, 'ui/initializeTheme')
 
@@ -136,7 +143,7 @@ export const useUIStore = create<UIState>()(
           set({ contentWidth: width }, false, 'ui/setContentWidth'),
 
         resetLayoutConfig: () => {
-          const defaultTheme: ThemeMode = 'dark'
+          const defaultTheme: ThemeMode = 'system'
           const resolved = applyThemeToDocument(defaultTheme)
           set(
             {
@@ -167,6 +174,6 @@ export const useUIStore = create<UIState>()(
         },
       },
     ),
-    { name: 'UIStore' },
+    { name: 'UIStore', enabled: import.meta.env.DEV },
   ),
 )

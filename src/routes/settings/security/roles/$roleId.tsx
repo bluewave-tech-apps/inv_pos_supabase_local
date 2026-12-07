@@ -21,8 +21,8 @@ function RoleDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="flex h-64 items-center justify-center text-slate-400 gap-2 text-xs">
-        <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
+      <div className="flex h-64 items-center justify-center text-muted-foreground gap-2 text-xs">
+        <Loader2 className="h-4 w-4 animate-spin text-primary-text" />
         {t('common.actions.loading')}
       </div>
     )
@@ -30,7 +30,7 @@ function RoleDetailPage() {
 
   if (!role) {
     return (
-      <div className="p-8 text-center text-slate-400 text-xs">
+      <div className="p-8 text-center text-muted-foreground text-xs">
         {t('security.roles.noRoles')}
       </div>
     )
@@ -40,7 +40,7 @@ function RoleDetailPage() {
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       <Link
         to={'/settings/security/roles' as any}
-        className="inline-flex items-center text-xs text-slate-400 hover:text-white"
+        className="inline-flex items-center text-xs text-muted-foreground hover:text-white"
       >
         <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
         {t('security.roles.title')}

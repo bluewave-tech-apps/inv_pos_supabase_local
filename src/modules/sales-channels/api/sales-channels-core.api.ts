@@ -24,22 +24,26 @@ export const listSalesChannelLookupsServerFn = createServerFn({ method: 'GET' })
       '../utils/sales-channel-request-guard.server'
     )
     const { salesChannelService } = await import('../services/sales-channel.service')
+    const { salesChannelPricingService } = await import(
+      '../services/sales-channel-pricing.service'
+    )
     const { prisma } = await import('@/lib/db/prisma')
 
     const ctx = await requireAuthorizedSalesChannelContext({
       requiredPermission: 'sales_channels.view',
     })
 
-    const [channelTypes, currencies] = await Promise.all([
+    const [channelTypes, currencies, activePriceLists] = await Promise.all([
       salesChannelService.listChannelTypes(ctx.companyId, true),
       prisma.currency.findMany({
         where: { isActive: true },
         orderBy: [{ code: 'asc' }],
         select: { id: true, code: true, name: true, symbol: true, decimalPlaces: true },
       }),
+      salesChannelPricingService.listCompanyActivePriceLists(ctx.companyId),
     ])
 
-    return { channelTypes, currencies }
+    return { channelTypes, currencies, activePriceLists }
   }
 )
 
@@ -138,6 +142,17 @@ export const createSalesChannelServerFn = createServerFn({ method: 'POST' })
       requiredPermission:
         data.status === 'ACTIVE' ? 'sales_channels.activate' : 'sales_channels.create',
     })
+    if (data.defaultPriceListId) {
+      const { salesChannelAuthService } = await import(
+        '../services/sales-channel-auth.service'
+      )
+      await salesChannelAuthService.assertAccess({
+        companyId: ctx.companyId,
+        employeeId: ctx.employeeId,
+        authUserId: ctx.userId,
+        requiredPermission: 'sales_channels.pricing.assign',
+      })
+    }
     return salesChannelService.createChannel({
       companyId: ctx.companyId,
       actorEmployeeId: ctx.employeeId,

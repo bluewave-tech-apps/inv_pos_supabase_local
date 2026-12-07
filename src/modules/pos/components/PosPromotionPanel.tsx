@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { RefreshCw, Percent } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { PermissionGate } from '@/modules/rbac/components/PermissionGate'
@@ -20,6 +21,7 @@ export function PosPromotionPanel({
   maxCashierDiscountPercent,
   currencySymbol = '$',
 }: PosPromotionPanelProps) {
+  const { t } = useTranslation('pos')
   const {
     items,
     customerId,
@@ -110,10 +112,10 @@ export function PosPromotionPanel({
     <div className="space-y-2 border-t pt-2.5">
       <div className="flex items-center justify-between">
         <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-          Promotions &amp; Coupons
+          {t('cartOps.promotions.title')}
           {maxCashierDiscountPercent !== undefined ? (
-            <span className="ml-1 text-[10px] font-normal text-muted-foreground/80">
-              (Cap {maxCashierDiscountPercent}%)
+            <span className="ms-1 text-[10px] font-normal text-muted-foreground/80">
+              {t('cartOps.promotions.capLabel', { percent: maxCashierDiscountPercent })}
             </span>
           ) : null}
         </span>
@@ -128,8 +130,8 @@ export function PosPromotionPanel({
                 onClick={() => setManualOpen(true)}
                 disabled={items.length === 0}
               >
-                <Percent className="w-3 h-3 mr-1" />
-                Manual Disc
+                <Percent className="w-3 h-3 me-1" />
+                {t('cartOps.promotions.manualDiscBtn')}
               </Button>
             </PermissionGate>
           )}
@@ -140,7 +142,7 @@ export function PosPromotionPanel({
             className="h-6 w-6 p-0"
             onClick={runPreview}
             disabled={isRefreshing || items.length === 0}
-            title="Recalculate Promotions"
+            title={t('cartOps.promotions.recalculateTitle')}
           >
             <RefreshCw className={`w-3 h-3 ${isRefreshing ? 'animate-spin' : ''}`} />
           </Button>

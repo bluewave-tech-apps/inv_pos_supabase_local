@@ -146,27 +146,27 @@ export function CommandSearchDialog({
         {/* Navigation Group */}
         <CommandGroup heading={t("command.navigation")}>
           <CommandItem onSelect={() => handleSelectRoute("/")}>
-            <Activity className="mr-2 h-4 w-4 text-amber-400" />
+            <Activity className="mr-2 h-4 w-4 text-primary-text-text" />
             <span>{t("nav.dashboard")}</span>
             <CommandShortcut>/</CommandShortcut>
           </CommandItem>
 
           <CommandItem onSelect={() => handleSelectRoute("/inventory")}>
-            <Boxes className="mr-2 h-4 w-4 text-sky-400" />
+            <Boxes className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
             <span>{t("nav.inventory")}</span>
           </CommandItem>
 
           <CommandItem
             onSelect={() => handleSelectRoute("/inventory/movements")}
           >
-            <Truck className="mr-2 h-4 w-4 text-sky-400" />
+            <Truck className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
             <span>{t("nav.movements")}</span>
           </CommandItem>
 
           <CommandItem
             onSelect={() => handleSelectRoute("/suppliers")}
           >
-            <Truck className="mr-2 h-4 w-4 text-sky-400" />
+            <Truck className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
             <span>{t("nav.suppliers")}</span>
           </CommandItem>
 
@@ -175,14 +175,14 @@ export function CommandSearchDialog({
               <CommandItem
                 onSelect={() => handleSelectRoute("/settings/security")}
               >
-                <ShieldCheck className="mr-2 h-4 w-4 text-amber-400" />
+                <ShieldCheck className="mr-2 h-4 w-4 text-primary-text-text" />
                 <span>{t("nav.sectionSecurity")}</span>
               </CommandItem>
 
               <CommandItem
                 onSelect={() => handleSelectRoute("/settings/security/roles")}
               >
-                <KeyRound className="mr-2 h-4 w-4 text-amber-400" />
+                <KeyRound className="mr-2 h-4 w-4 text-primary-text-text" />
                 <span>{t("nav.roles")}</span>
               </CommandItem>
 
@@ -191,7 +191,7 @@ export function CommandSearchDialog({
                   handleSelectRoute("/settings/security/permissions")
                 }
               >
-                <KeyRound className="mr-2 h-4 w-4 text-amber-400" />
+                <KeyRound className="mr-2 h-4 w-4 text-primary-text-text" />
                 <span>{t("nav.permissions")}</span>
               </CommandItem>
 
@@ -200,7 +200,7 @@ export function CommandSearchDialog({
                   handleSelectRoute("/settings/security/role-matrix")
                 }
               >
-                <Grid3X3 className="mr-2 h-4 w-4 text-amber-400" />
+                <Grid3X3 className="mr-2 h-4 w-4 text-primary-text-text" />
                 <span>{t("nav.roleMatrix")}</span>
               </CommandItem>
 
@@ -209,7 +209,7 @@ export function CommandSearchDialog({
                   handleSelectRoute("/settings/security/assignments")
                 }
               >
-                <Users className="mr-2 h-4 w-4 text-amber-400" />
+                <Users className="mr-2 h-4 w-4 text-primary-text-text" />
                 <span>{t("nav.assignments")}</span>
               </CommandItem>
 
@@ -218,14 +218,14 @@ export function CommandSearchDialog({
                   handleSelectRoute("/settings/security/overrides")
                 }
               >
-                <ShieldAlert className="mr-2 h-4 w-4 text-rose-400" />
+                <ShieldAlert className="mr-2 h-4 w-4 text-[var(--status-rose-text)]" />
                 <span>{t("nav.overrides")}</span>
               </CommandItem>
             </>
           )}
 
           <CommandItem onSelect={() => handleSelectRoute("/admin")}>
-            <Settings className="mr-2 h-4 w-4 text-amber-400" />
+            <Settings className="mr-2 h-4 w-4 text-primary-text-text" />
             <span>{t("nav.admin")}</span>
           </CommandItem>
         </CommandGroup>
@@ -247,7 +247,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/products/price-lists")}
                 >
-                  <BadgePercent className="mr-2 h-4 w-4 text-amber-500" />
+                  <BadgePercent className="mr-2 h-4 w-4 text-primary-text-text" />
                   <span>{t("nav.priceLists")}</span>
                 </CommandItem>
               )}
@@ -259,7 +259,7 @@ export function CommandSearchDialog({
                     handleSelectRoute("/products/price-lists/assignments")
                   }
                 >
-                  <Layers className="mr-2 h-4 w-4 text-amber-500" />
+                  <Layers className="mr-2 h-4 w-4 text-primary-text-text" />
                   <span>{t("nav.priceListAssignments")}</span>
                 </CommandItem>
               )}
@@ -271,7 +271,7 @@ export function CommandSearchDialog({
                     handleSelectRoute("/products/price-lists/preview")
                   }
                 >
-                  <Sliders className="mr-2 h-4 w-4 text-sky-400" />
+                  <Sliders className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
                   <span>{t("nav.priceListSimulator")}</span>
                 </CommandItem>
               )}
@@ -283,7 +283,7 @@ export function CommandSearchDialog({
                     handleSelectRoute("/products/price-lists/settings")
                   }
                 >
-                  <Settings className="mr-2 h-4 w-4 text-slate-400" />
+                  <Settings className="mr-2 h-4 w-4 text-muted-foreground" />
                   <span>{t("nav.priceListSettings")}</span>
                 </CommandItem>
               )}
@@ -307,7 +307,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/purchasing/dashboard")}
                 >
-                  <LayoutDashboard className="mr-2 h-4 w-4 text-amber-500" />
+                  <LayoutDashboard className="mr-2 h-4 w-4 text-primary-text-text" />
                   <span>{t("nav.purchasingDashboard")}</span>
                 </CommandItem>
               )}
@@ -318,7 +318,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/purchasing/orders")}
                 >
-                  <Receipt className="mr-2 h-4 w-4 text-amber-500" />
+                  <Receipt className="mr-2 h-4 w-4 text-primary-text-text" />
                   <span>{t("nav.purchaseOrders")}</span>
                 </CommandItem>
               )}
@@ -331,7 +331,7 @@ export function CommandSearchDialog({
                     handleSelectRoute("/purchasing/orders/create")
                   }
                 >
-                  <Plus className="mr-2 h-4 w-4 text-emerald-500" />
+                  <Plus className="mr-2 h-4 w-4 text-[var(--status-emerald-text)]" />
                   <span>{t("nav.createPurchaseOrder")}</span>
                 </CommandItem>
               )}
@@ -342,7 +342,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/purchasing/receipts")}
                 >
-                  <Truck className="mr-2 h-4 w-4 text-amber-500" />
+                  <Truck className="mr-2 h-4 w-4 text-primary-text-text" />
                   <span>{t("nav.goodsReceipts")}</span>
                 </CommandItem>
               )}
@@ -354,7 +354,7 @@ export function CommandSearchDialog({
                   <CommandItem
                     onSelect={() => handleSelectRoute("/purchasing/reports")}
                   >
-                    <TrendingUp className="mr-2 h-4 w-4 text-sky-400" />
+                    <TrendingUp className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
                     <span>{t("nav.purchasingReports")}</span>
                   </CommandItem>
                   <CommandItem
@@ -364,7 +364,7 @@ export function CommandSearchDialog({
                       )
                     }
                   >
-                    <TrendingUp className="mr-2 h-4 w-4 text-sky-400" />
+                    <TrendingUp className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
                     <span>Price Variance Analysis</span>
                   </CommandItem>
                 </>
@@ -393,7 +393,7 @@ export function CommandSearchDialog({
                 isAuthLoading ||
                 hasPermission("sales.reports.view")) && (
                 <CommandItem onSelect={() => handleSelectRoute("/sales")}>
-                  <TrendingUp className="mr-2 h-4 w-4 text-amber-500" />
+                  <TrendingUp className="mr-2 h-4 w-4 text-primary-text-text" />
                   <span>{t("nav.salesDashboard")}</span>
                 </CommandItem>
               )}
@@ -403,7 +403,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/sales/orders")}
                 >
-                  <ShoppingBag className="mr-2 h-4 w-4 text-amber-500" />
+                  <ShoppingBag className="mr-2 h-4 w-4 text-primary-text-text" />
                   <span>{t("nav.salesOrders")}</span>
                 </CommandItem>
               )}
@@ -416,7 +416,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/sales/orders/create")}
                 >
-                  <Plus className="mr-2 h-4 w-4 text-emerald-500" />
+                  <Plus className="mr-2 h-4 w-4 text-[var(--status-emerald-text)]" />
                   <span>{t("nav.createSalesOrder")}</span>
                 </CommandItem>
               )}
@@ -426,7 +426,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/sales/fulfillment")}
                 >
-                  <Package className="mr-2 h-4 w-4 text-sky-400" />
+                  <Package className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
                   <span>{t("nav.salesFulfillment")}</span>
                 </CommandItem>
               )}
@@ -440,7 +440,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/sales/invoices")}
                 >
-                  <FileText className="mr-2 h-4 w-4 text-emerald-500" />
+                  <FileText className="mr-2 h-4 w-4 text-[var(--status-emerald-text)]" />
                   <span>{t("nav.salesInvoices")}</span>
                 </CommandItem>
               )}
@@ -450,8 +450,18 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/sales/credit")}
                 >
-                  <ShieldAlert className="mr-2 h-4 w-4 text-amber-500" />
+                  <ShieldAlert className="mr-2 h-4 w-4 text-primary-text-text" />
                   <span>{t("nav.salesCredit")}</span>
+                </CommandItem>
+              )}
+              {(isSuperAdmin ||
+                isAuthLoading ||
+                hasPermission("sales.settings.view")) && (
+                <CommandItem
+                  onSelect={() => handleSelectRoute("/sales/settings")}
+                >
+                  <Settings className="mr-2 h-4 w-4 text-primary-text" />
+                  <span>{t("nav.salesSettings", "Sales & Pricing Settings")}</span>
                 </CommandItem>
               )}
             </CommandGroup>
@@ -484,7 +494,7 @@ export function CommandSearchDialog({
                   "fulfillment_delivery.shipments.view",
                 ])) && (
                 <CommandItem onSelect={() => handleSelectRoute("/fulfillment")}>
-                  <LayoutDashboard className="mr-2 h-4 w-4 text-amber-500" />
+                  <LayoutDashboard className="mr-2 h-4 w-4 text-primary-text-text" />
                   <span>{t("nav.fulfillmentDashboard")}</span>
                 </CommandItem>
               )}
@@ -494,7 +504,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/fulfillment/allocation")}
                 >
-                  <Layers className="mr-2 h-4 w-4 text-sky-400" />
+                  <Layers className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
                   <span>{t("nav.fulfillmentAllocation")}</span>
                 </CommandItem>
               )}
@@ -504,7 +514,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/fulfillment/picking")}
                 >
-                  <PackageCheck className="mr-2 h-4 w-4 text-indigo-400" />
+                  <PackageCheck className="mr-2 h-4 w-4 text-[var(--status-purple-text)]" />
                   <span>{t("nav.fulfillmentPicking")}</span>
                 </CommandItem>
               )}
@@ -514,7 +524,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/fulfillment/packing")}
                 >
-                  <Box className="mr-2 h-4 w-4 text-sky-400" />
+                  <Box className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
                   <span>{t("nav.fulfillmentPacking")}</span>
                 </CommandItem>
               )}
@@ -524,7 +534,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/fulfillment/shipments")}
                 >
-                  <Truck className="mr-2 h-4 w-4 text-amber-500" />
+                  <Truck className="mr-2 h-4 w-4 text-primary-text-text" />
                   <span>{t("nav.fulfillmentShipments")}</span>
                 </CommandItem>
               )}
@@ -534,7 +544,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/fulfillment/dispatch")}
                 >
-                  <Send className="mr-2 h-4 w-4 text-amber-500" />
+                  <Send className="mr-2 h-4 w-4 text-primary-text-text" />
                   <span>{t("nav.fulfillmentDispatch")}</span>
                 </CommandItem>
               )}
@@ -544,7 +554,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/fulfillment/pickup")}
                 >
-                  <Store className="mr-2 h-4 w-4 text-emerald-500" />
+                  <Store className="mr-2 h-4 w-4 text-[var(--status-emerald-text)]" />
                   <span>{t("nav.fulfillmentPickup")}</span>
                 </CommandItem>
               )}
@@ -554,7 +564,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/fulfillment/tracking")}
                 >
-                  <Navigation className="mr-2 h-4 w-4 text-sky-400" />
+                  <Navigation className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
                   <span>{t("nav.fulfillmentTracking")}</span>
                 </CommandItem>
               )}
@@ -564,7 +574,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/fulfillment/review")}
                 >
-                  <ShieldCheck className="mr-2 h-4 w-4 text-purple-400" />
+                  <ShieldCheck className="mr-2 h-4 w-4 text-[var(--status-purple-text)]" />
                   <span>{t("nav.fulfillmentReview")}</span>
                 </CommandItem>
               )}
@@ -574,7 +584,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/fulfillment/exceptions")}
                 >
-                  <AlertTriangle className="mr-2 h-4 w-4 text-rose-400" />
+                  <AlertTriangle className="mr-2 h-4 w-4 text-[var(--status-rose-text)]" />
                   <span>{t("nav.fulfillmentExceptions")}</span>
                 </CommandItem>
               )}
@@ -604,7 +614,7 @@ export function CommandSearchDialog({
                 isAuthLoading ||
                 hasPermission("customers.view")) && (
                 <CommandItem onSelect={() => handleSelectRoute("/customers")}>
-                  <Users className="mr-2 h-4 w-4 text-sky-500" />
+                  <Users className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
                   <span>{t("nav.customersDirectory")}</span>
                 </CommandItem>
               )}
@@ -614,7 +624,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/customers/create")}
                 >
-                  <Plus className="mr-2 h-4 w-4 text-emerald-500" />
+                  <Plus className="mr-2 h-4 w-4 text-[var(--status-emerald-text)]" />
                   <span>{t("nav.createCustomer")}</span>
                 </CommandItem>
               )}
@@ -624,7 +634,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/customers/groups")}
                 >
-                  <FolderTree className="mr-2 h-4 w-4 text-violet-500" />
+                  <FolderTree className="mr-2 h-4 w-4 text-[var(--status-purple-text)]" />
                   <span>{t("nav.customerGroups")}</span>
                 </CommandItem>
               )}
@@ -634,7 +644,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/customers/tags")}
                 >
-                  <Tag className="mr-2 h-4 w-4 text-pink-500" />
+                  <Tag className="mr-2 h-4 w-4 text-[var(--status-amber-text)]" />
                   <span>{t("nav.customerTags")}</span>
                 </CommandItem>
               )}
@@ -644,7 +654,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/customers/credit")}
                 >
-                  <ShieldAlert className="mr-2 h-4 w-4 text-amber-500" />
+                  <ShieldAlert className="mr-2 h-4 w-4 text-primary-text-text" />
                   <span>{t("nav.customerCredit")}</span>
                 </CommandItem>
               )}
@@ -656,7 +666,7 @@ export function CommandSearchDialog({
                     handleSelectRoute("/customers/credit-approvals")
                   }
                 >
-                  <ShieldCheck className="mr-2 h-4 w-4 text-emerald-500" />
+                  <ShieldCheck className="mr-2 h-4 w-4 text-[var(--status-emerald-text)]" />
                   <span>{t("nav.customerCreditApprovals")}</span>
                 </CommandItem>
               )}
@@ -666,7 +676,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/customers/merge")}
                 >
-                  <GitMerge className="mr-2 h-4 w-4 text-orange-500" />
+                  <GitMerge className="mr-2 h-4 w-4 text-[var(--status-amber-text)]" />
                   <span>{t("nav.customerMerge")}</span>
                 </CommandItem>
               )}
@@ -678,7 +688,7 @@ export function CommandSearchDialog({
                     handleSelectRoute("/customers/import-export")
                   }
                 >
-                  <Upload className="mr-2 h-4 w-4 text-cyan-500" />
+                  <Upload className="mr-2 h-4 w-4 text-[var(--status-teal-text)]" />
                   <span>{t("nav.customerImportExport")}</span>
                 </CommandItem>
               )}
@@ -688,7 +698,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/customers/reports")}
                 >
-                  <TrendingUp className="mr-2 h-4 w-4 text-emerald-500" />
+                  <TrendingUp className="mr-2 h-4 w-4 text-[var(--status-emerald-text)]" />
                   <span>{t("nav.customerReports")}</span>
                 </CommandItem>
               )}
@@ -698,7 +708,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/customers/settings")}
                 >
-                  <Settings className="mr-2 h-4 w-4 text-slate-400" />
+                  <Settings className="mr-2 h-4 w-4 text-muted-foreground" />
                   <span>{t("nav.customerSettings")}</span>
                 </CommandItem>
               )}
@@ -722,7 +732,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/transactions")}
                 >
-                  <ArrowRightLeft className="mr-2 h-4 w-4 text-indigo-400" />
+                  <ArrowRightLeft className="mr-2 h-4 w-4 text-[var(--status-purple-text)]" />
                   <span>{t("nav.transactionsHub")}</span>
                 </CommandItem>
               )}
@@ -734,7 +744,7 @@ export function CommandSearchDialog({
                     handleSelectRoute("/transactions/reconciliation")
                   }
                 >
-                  <ShieldCheck className="mr-2 h-4 w-4 text-emerald-400" />
+                  <ShieldCheck className="mr-2 h-4 w-4 text-[var(--status-emerald-text)]" />
                   <span>{t("nav.transactionsReconciliation")}</span>
                 </CommandItem>
               )}
@@ -753,17 +763,17 @@ export function CommandSearchDialog({
               heading={t("nav.sectionSuppliers", "Suppliers & Vendors")}
             >
               <CommandItem onSelect={() => handleSelectRoute("/suppliers")}>
-                <Truck className="mr-2 h-4 w-4 text-sky-400" />
+                <Truck className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
                 <span>{t("nav.suppliers", "Suppliers Directory")}</span>
               </CommandItem>
               <CommandItem onSelect={() => handleSelectRoute("/suppliers/new")}>
-                <Plus className="mr-2 h-4 w-4 text-emerald-500" />
+                <Plus className="mr-2 h-4 w-4 text-[var(--status-emerald-text)]" />
                 <span>{t("suppliers.newSupplier", "Register Supplier")}</span>
               </CommandItem>
               <CommandItem
                 onSelect={() => handleSelectRoute("/suppliers/reports")}
               >
-                <TrendingUp className="mr-2 h-4 w-4 text-sky-400" />
+                <TrendingUp className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
                 <span>{t("nav.supplierReports", "Supplier Reports & Analytics")}</span>
               </CommandItem>
             </CommandGroup>
@@ -787,7 +797,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/sales-channels")}
                 >
-                  <Store className="mr-2 h-4 w-4 text-emerald-500" />
+                  <Store className="mr-2 h-4 w-4 text-[var(--status-emerald-text)]" />
                   <span>{t("nav.salesChannels", "Sales Channels")}</span>
                 </CommandItem>
               )}
@@ -797,7 +807,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/sales-channels/new")}
                 >
-                  <Plus className="mr-2 h-4 w-4 text-emerald-500" />
+                  <Plus className="mr-2 h-4 w-4 text-[var(--status-emerald-text)]" />
                   <span>{t("nav.createSalesChannel", "Create Sales Channel")}</span>
                 </CommandItem>
               )}
@@ -807,7 +817,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/sales-channels/reports")}
                 >
-                  <TrendingUp className="mr-2 h-4 w-4 text-emerald-500" />
+                  <TrendingUp className="mr-2 h-4 w-4 text-[var(--status-emerald-text)]" />
                   <span>{t("nav.salesChannelReports", "Sales Channel Reports")}</span>
                 </CommandItem>
               )}
@@ -817,7 +827,7 @@ export function CommandSearchDialog({
                 <CommandItem
                   onSelect={() => handleSelectRoute("/sales-channels/audit-logs")}
                 >
-                  <History className="mr-2 h-4 w-4 text-emerald-500" />
+                  <History className="mr-2 h-4 w-4 text-[var(--status-emerald-text)]" />
                   <span>{t("nav.salesChannelAuditLogs", "Sales Channel Audit Logs")}</span>
                 </CommandItem>
               )}
@@ -838,115 +848,115 @@ export function CommandSearchDialog({
             <CommandGroup heading={t("nav.sectionPos", "Point of Sale (POS)")}>
               {(isSuperAdmin || isAuthLoading || hasPermission("pos.sale.create")) && (
                 <CommandItem onSelect={() => handleSelectRoute("/pos")}>
-                  <Monitor className="mr-2 h-4 w-4 text-amber-400" />
+                  <Monitor className="mr-2 h-4 w-4 text-primary-text-text" />
                   <span>{t("nav.posWorkspace")}</span>
                 </CommandItem>
               )}
               {(isSuperAdmin || isAuthLoading || hasPermission("pos.terminal.view")) && (
                 <CommandItem onSelect={() => handleSelectRoute("/pos/login")}>
-                  <LogIn className="mr-2 h-4 w-4 text-amber-400" />
+                  <LogIn className="mr-2 h-4 w-4 text-primary-text-text" />
                   <span>{t("nav.posLogin")}</span>
                 </CommandItem>
               )}
               {(isSuperAdmin || isAuthLoading || hasPermission("pos.session.view")) && (
                 <CommandItem onSelect={() => handleSelectRoute("/pos/sessions")}>
-                  <Clock className="mr-2 h-4 w-4 text-amber-400" />
+                  <Clock className="mr-2 h-4 w-4 text-primary-text-text" />
                   <span>{t("nav.posSessions")}</span>
                 </CommandItem>
               )}
               {(isSuperAdmin || isAuthLoading || hasPermission("pos.cart.resume")) && (
                 <CommandItem onSelect={() => handleSelectRoute("/pos/suspended-carts")}>
-                  <PauseCircle className="mr-2 h-4 w-4 text-amber-400" />
+                  <PauseCircle className="mr-2 h-4 w-4 text-primary-text-text" />
                   <span>{t("nav.posSuspendedCarts")}</span>
                 </CommandItem>
               )}
               {(isSuperAdmin || isAuthLoading || hasPermission("pos.return.create")) && (
                 <CommandItem onSelect={() => handleSelectRoute("/pos/returns")}>
-                  <RotateCcw className="mr-2 h-4 w-4 text-amber-400" />
+                  <RotateCcw className="mr-2 h-4 w-4 text-primary-text-text" />
                   <span>{t("nav.posReturns")}</span>
                 </CommandItem>
               )}
               {(isSuperAdmin || isAuthLoading || hasPermission("pos.sale.history.view")) && (
                 <CommandItem onSelect={() => handleSelectRoute("/pos/history")}>
-                  <History className="mr-2 h-4 w-4 text-amber-400" />
+                  <History className="mr-2 h-4 w-4 text-primary-text-text" />
                   <span>{t("nav.posHistory")}</span>
                 </CommandItem>
               )}
               {(isSuperAdmin || isAuthLoading || hasPermission("pos.offline.queue.view")) && (
                 <CommandItem onSelect={() => handleSelectRoute("/pos/offline-queue")}>
-                  <WifiOff className="mr-2 h-4 w-4 text-amber-400" />
+                  <WifiOff className="mr-2 h-4 w-4 text-primary-text-text" />
                   <span>{t("nav.posOfflineQueue")}</span>
                 </CommandItem>
               )}
               {(isSuperAdmin || isAuthLoading || hasPermission("pos.admin.view")) && (
                 <CommandItem onSelect={() => handleSelectRoute("/pos/admin")}>
-                  <LayoutDashboard className="mr-2 h-4 w-4 text-sky-400" />
+                  <LayoutDashboard className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
                   <span>{t("nav.posAdminDashboard")}</span>
                 </CommandItem>
               )}
               {(isSuperAdmin || isAuthLoading || hasPermission("pos.terminal.view")) && (
                 <CommandItem onSelect={() => handleSelectRoute("/pos/admin/terminals")}>
-                  <Monitor className="mr-2 h-4 w-4 text-sky-400" />
+                  <Monitor className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
                   <span>{t("nav.posTerminals")}</span>
                 </CommandItem>
               )}
               {(isSuperAdmin || isAuthLoading || hasPermission("pos.register.view")) && (
                 <CommandItem onSelect={() => handleSelectRoute("/pos/admin/registers")}>
-                  <Calculator className="mr-2 h-4 w-4 text-sky-400" />
+                  <Calculator className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
                   <span>{t("nav.posRegisters")}</span>
                 </CommandItem>
               )}
               {(isSuperAdmin || isAuthLoading || hasPermission("pos.register_session.view")) && (
                 <CommandItem onSelect={() => handleSelectRoute("/pos/admin/register-sessions")}>
-                  <Clock className="mr-2 h-4 w-4 text-sky-400" />
+                  <Clock className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
                   <span>{t("nav.posRegisterSessions")}</span>
                 </CommandItem>
               )}
               {(isSuperAdmin || isAuthLoading || hasPermission("pos.approval.view")) && (
                 <CommandItem onSelect={() => handleSelectRoute("/pos/admin/approvals")}>
-                  <ShieldCheck className="mr-2 h-4 w-4 text-sky-400" />
+                  <ShieldCheck className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
                   <span>{t("nav.posApprovals")}</span>
                 </CommandItem>
               )}
               {(isSuperAdmin || isAuthLoading || hasPermission("pos.device.view")) && (
                 <CommandItem onSelect={() => handleSelectRoute("/pos/admin/devices")}>
-                  <Printer className="mr-2 h-4 w-4 text-sky-400" />
+                  <Printer className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
                   <span>{t("nav.posDevices")}</span>
                 </CommandItem>
               )}
               {(isSuperAdmin || isAuthLoading || hasPermission("pos.payment_method.view")) && (
                 <CommandItem onSelect={() => handleSelectRoute("/pos/admin/payment-methods")}>
-                  <CreditCard className="mr-2 h-4 w-4 text-sky-400" />
+                  <CreditCard className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
                   <span>{t("nav.posPaymentMethods")}</span>
                 </CommandItem>
               )}
               {(isSuperAdmin || isAuthLoading || hasPermission("pos.admin.roles.view")) && (
                 <CommandItem onSelect={() => handleSelectRoute("/pos/admin/roles")}>
-                  <KeyRound className="mr-2 h-4 w-4 text-sky-400" />
+                  <KeyRound className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
                   <span>{t("nav.posRoles")}</span>
                 </CommandItem>
               )}
               {(isSuperAdmin || isAuthLoading || hasPermission("pos.settings.view")) && (
                 <CommandItem onSelect={() => handleSelectRoute("/pos/admin/settings/general")}>
-                  <Settings className="mr-2 h-4 w-4 text-sky-400" />
+                  <Settings className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
                   <span>{t("nav.posSettings")}</span>
                 </CommandItem>
               )}
               {(isSuperAdmin || isAuthLoading || hasPermission("pos.reports.view")) && (
                 <CommandItem onSelect={() => handleSelectRoute("/pos/admin/reports")}>
-                  <TrendingUp className="mr-2 h-4 w-4 text-sky-400" />
+                  <TrendingUp className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
                   <span>{t("nav.posReports")}</span>
                 </CommandItem>
               )}
               {(isSuperAdmin || isAuthLoading || hasPermission("pos.reports.performance.view")) && (
                 <CommandItem onSelect={() => handleSelectRoute("/pos/admin/employee-performance")}>
-                  <Users className="mr-2 h-4 w-4 text-sky-400" />
+                  <Users className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
                   <span>{t("nav.posEmployeePerformance")}</span>
                 </CommandItem>
               )}
               {(isSuperAdmin || isAuthLoading || hasPermission("pos.admin.audit.view")) && (
                 <CommandItem onSelect={() => handleSelectRoute("/pos/admin/audit-logs")}>
-                  <FileText className="mr-2 h-4 w-4 text-sky-400" />
+                  <FileText className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
                   <span>{t("nav.posAuditLogs")}</span>
                 </CommandItem>
               )}
@@ -958,7 +968,7 @@ export function CommandSearchDialog({
         {/* Lookups & Master Data Group */}
         <CommandGroup heading={t("nav.sectionLookups")}>
           <CommandItem onSelect={() => handleSelectRoute("/lookups")}>
-            <FolderTree className="mr-2 h-4 w-4 text-amber-400" />
+            <FolderTree className="mr-2 h-4 w-4 text-primary-text-text" />
             <span>{t("nav.lookupsHub")}</span>
             <CommandShortcut>⌘L</CommandShortcut>
           </CommandItem>
@@ -967,13 +977,13 @@ export function CommandSearchDialog({
           <CommandItem
             onSelect={() => handleSelectRoute("/lookups/geography/countries")}
           >
-            <Globe className="mr-2 h-4 w-4 text-sky-400" />
+            <Globe className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
             <span>{t("nav.lookupsCountries")}</span>
           </CommandItem>
           <CommandItem
             onSelect={() => handleSelectRoute("/lookups/geography/regions")}
           >
-            <Globe className="mr-2 h-4 w-4 text-sky-400" />
+            <Globe className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
             <span>{t("nav.lookupsRegions")}</span>
           </CommandItem>
           <CommandItem
@@ -981,13 +991,13 @@ export function CommandSearchDialog({
               handleSelectRoute("/lookups/geography/address-types")
             }
           >
-            <Globe className="mr-2 h-4 w-4 text-sky-400" />
+            <Globe className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
             <span>{t("nav.lookupsAddressTypes")}</span>
           </CommandItem>
           <CommandItem
             onSelect={() => handleSelectRoute("/lookups/geography/addresses")}
           >
-            <Globe className="mr-2 h-4 w-4 text-sky-400" />
+            <Globe className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
             <span>{t("nav.lookupsAddresses")}</span>
           </CommandItem>
 
@@ -995,7 +1005,7 @@ export function CommandSearchDialog({
           <CommandItem
             onSelect={() => handleSelectRoute("/lookups/organization/company")}
           >
-            <Building2 className="mr-2 h-4 w-4 text-emerald-400" />
+            <Building2 className="mr-2 h-4 w-4 text-[var(--status-emerald-text)]" />
             <span>{t("nav.lookupsCompany")}</span>
           </CommandItem>
           <CommandItem
@@ -1003,13 +1013,13 @@ export function CommandSearchDialog({
               handleSelectRoute("/lookups/organization/branch-types")
             }
           >
-            <Building2 className="mr-2 h-4 w-4 text-emerald-400" />
+            <Building2 className="mr-2 h-4 w-4 text-[var(--status-emerald-text)]" />
             <span>{t("nav.lookupsBranchTypes")}</span>
           </CommandItem>
           <CommandItem
             onSelect={() => handleSelectRoute("/lookups/organization/branches")}
           >
-            <Building2 className="mr-2 h-4 w-4 text-emerald-400" />
+            <Building2 className="mr-2 h-4 w-4 text-[var(--status-emerald-text)]" />
             <span>{t("nav.lookupsBranches")}</span>
           </CommandItem>
           <CommandItem
@@ -1017,7 +1027,7 @@ export function CommandSearchDialog({
               handleSelectRoute("/lookups/organization/departments")
             }
           >
-            <Building2 className="mr-2 h-4 w-4 text-emerald-400" />
+            <Building2 className="mr-2 h-4 w-4 text-[var(--status-emerald-text)]" />
             <span>{t("nav.lookupsDepartments")}</span>
           </CommandItem>
           <CommandItem
@@ -1025,7 +1035,7 @@ export function CommandSearchDialog({
               handleSelectRoute("/lookups/organization/business-activities")
             }
           >
-            <Building2 className="mr-2 h-4 w-4 text-emerald-400" />
+            <Building2 className="mr-2 h-4 w-4 text-[var(--status-emerald-text)]" />
             <span>{t("nav.lookupsBusinessActivities")}</span>
           </CommandItem>
 
@@ -1033,31 +1043,31 @@ export function CommandSearchDialog({
           <CommandItem
             onSelect={() => handleSelectRoute("/lookups/warehouse/warehouses")}
           >
-            <Warehouse className="mr-2 h-4 w-4 text-amber-500" />
+            <Warehouse className="mr-2 h-4 w-4 text-primary-text-text" />
             <span>{t("nav.lookupsWarehouses")}</span>
           </CommandItem>
           <CommandItem
             onSelect={() => handleSelectRoute("/lookups/warehouse/types")}
           >
-            <Warehouse className="mr-2 h-4 w-4 text-amber-500" />
+            <Warehouse className="mr-2 h-4 w-4 text-primary-text-text" />
             <span>{t("nav.lookupsWarehouseTypes")}</span>
           </CommandItem>
           <CommandItem
             onSelect={() => handleSelectRoute("/lookups/warehouse/statuses")}
           >
-            <Warehouse className="mr-2 h-4 w-4 text-amber-500" />
+            <Warehouse className="mr-2 h-4 w-4 text-primary-text-text" />
             <span>{t("nav.lookupsWarehouseStatuses")}</span>
           </CommandItem>
           <CommandItem
             onSelect={() => handleSelectRoute("/lookups/warehouse/zones")}
           >
-            <Warehouse className="mr-2 h-4 w-4 text-amber-500" />
+            <Warehouse className="mr-2 h-4 w-4 text-primary-text-text" />
             <span>{t("nav.lookupsZones")}</span>
           </CommandItem>
           <CommandItem
             onSelect={() => handleSelectRoute("/lookups/warehouse/locations")}
           >
-            <Warehouse className="mr-2 h-4 w-4 text-amber-500" />
+            <Warehouse className="mr-2 h-4 w-4 text-primary-text-text" />
             <span>{t("nav.lookupsLocations")}</span>
           </CommandItem>
           <CommandItem
@@ -1065,7 +1075,7 @@ export function CommandSearchDialog({
               handleSelectRoute("/lookups/warehouse/storage-conditions")
             }
           >
-            <Warehouse className="mr-2 h-4 w-4 text-amber-500" />
+            <Warehouse className="mr-2 h-4 w-4 text-primary-text-text" />
             <span>{t("nav.lookupsStorageConditions")}</span>
           </CommandItem>
 
@@ -1073,7 +1083,7 @@ export function CommandSearchDialog({
           <CommandItem
             onSelect={() => handleSelectRoute("/lookups/measurements/units")}
           >
-            <Scale className="mr-2 h-4 w-4 text-purple-400" />
+            <Scale className="mr-2 h-4 w-4 text-[var(--status-purple-text)]" />
             <span>{t("nav.lookupsUnits")}</span>
           </CommandItem>
           <CommandItem
@@ -1081,7 +1091,7 @@ export function CommandSearchDialog({
               handleSelectRoute("/lookups/measurements/categories")
             }
           >
-            <Scale className="mr-2 h-4 w-4 text-purple-400" />
+            <Scale className="mr-2 h-4 w-4 text-[var(--status-purple-text)]" />
             <span>{t("nav.lookupsUnitCategories")}</span>
           </CommandItem>
 
@@ -1089,7 +1099,7 @@ export function CommandSearchDialog({
           <CommandItem
             onSelect={() => handleSelectRoute("/lookups/financial/currencies")}
           >
-            <Coins className="mr-2 h-4 w-4 text-yellow-400" />
+            <Coins className="mr-2 h-4 w-4 text-[var(--status-amber-text)]" />
             <span>{t("nav.lookupsCurrencies")}</span>
           </CommandItem>
           <CommandItem
@@ -1097,7 +1107,7 @@ export function CommandSearchDialog({
               handleSelectRoute("/lookups/financial/exchange-rates")
             }
           >
-            <Coins className="mr-2 h-4 w-4 text-yellow-400" />
+            <Coins className="mr-2 h-4 w-4 text-[var(--status-amber-text)]" />
             <span>{t("nav.lookupsExchangeRates")}</span>
           </CommandItem>
           <CommandItem
@@ -1105,19 +1115,19 @@ export function CommandSearchDialog({
               handleSelectRoute("/lookups/financial/tax-jurisdictions")
             }
           >
-            <Coins className="mr-2 h-4 w-4 text-yellow-400" />
+            <Coins className="mr-2 h-4 w-4 text-[var(--status-amber-text)]" />
             <span>{t("nav.lookupsTaxJurisdictions")}</span>
           </CommandItem>
           <CommandItem
             onSelect={() => handleSelectRoute("/lookups/financial/taxes")}
           >
-            <Coins className="mr-2 h-4 w-4 text-yellow-400" />
+            <Coins className="mr-2 h-4 w-4 text-[var(--status-amber-text)]" />
             <span>{t("nav.lookupsTaxes")}</span>
           </CommandItem>
           <CommandItem
             onSelect={() => handleSelectRoute("/lookups/financial/tax-rates")}
           >
-            <Coins className="mr-2 h-4 w-4 text-yellow-400" />
+            <Coins className="mr-2 h-4 w-4 text-[var(--status-amber-text)]" />
             <span>{t("nav.lookupsTaxRates")}</span>
           </CommandItem>
         </CommandGroup>
@@ -1127,53 +1137,53 @@ export function CommandSearchDialog({
         {/* Quick Actions Group */}
         <CommandGroup heading={t("command.actions")}>
           <CommandItem onSelect={() => handleSetTheme("light")}>
-            <Sun className="mr-2 h-4 w-4 text-amber-400" />
+            <Sun className="mr-2 h-4 w-4 text-primary-text-text" />
             <span>{t("command.switchThemeLight")}</span>
           </CommandItem>
 
           <CommandItem onSelect={() => handleSetTheme("dark")}>
-            <Moon className="mr-2 h-4 w-4 text-sky-400" />
+            <Moon className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
             <span>{t("command.switchThemeDark")}</span>
           </CommandItem>
 
           <CommandItem onSelect={() => handleSetTheme("system")}>
-            <Laptop className="mr-2 h-4 w-4 text-slate-400" />
+            <Laptop className="mr-2 h-4 w-4 text-muted-foreground" />
             <span>{t("command.switchThemeSystem")}</span>
           </CommandItem>
 
           {language !== "ar" ? (
             <CommandItem onSelect={() => handleToggleLanguage("ar")}>
-              <Languages className="mr-2 h-4 w-4 text-emerald-400" />
+              <Languages className="mr-2 h-4 w-4 text-[var(--status-emerald-text)]" />
               <span>{t("command.switchLangAr")}</span>
             </CommandItem>
           ) : (
             <CommandItem onSelect={() => handleToggleLanguage("en")}>
-              <Languages className="mr-2 h-4 w-4 text-sky-400" />
+              <Languages className="mr-2 h-4 w-4 text-[var(--status-blue-text)]" />
               <span>{t("command.switchLangEn")}</span>
             </CommandItem>
           )}
 
           <CommandItem onSelect={handleToggleFullscreen}>
-            <Maximize2 className="mr-2 h-4 w-4 text-amber-400" />
+            <Maximize2 className="mr-2 h-4 w-4 text-primary-text-text" />
             <span>{t("command.toggleFullscreen")}</span>
             <CommandShortcut>F11</CommandShortcut>
           </CommandItem>
 
           <CommandItem onSelect={() => handleSelectRoute("/admin")}>
-            <User className="mr-2 h-4 w-4 text-slate-300" />
+            <User className="mr-2 h-4 w-4 text-muted-foreground" />
             <span>{t("command.viewProfile")}</span>
           </CommandItem>
 
           <CommandItem onSelect={() => handleSelectRoute("/admin")}>
-            <Settings className="mr-2 h-4 w-4 text-slate-300" />
+            <Settings className="mr-2 h-4 w-4 text-muted-foreground" />
             <span>{t("command.systemSettings")}</span>
           </CommandItem>
 
           <CommandItem
             onSelect={handleSignOut}
-            className="text-rose-400 aria-selected:text-rose-300"
+            className="text-[var(--status-rose-text)] aria-selected:text-[var(--status-rose-text)]"
           >
-            <LogOut className="mr-2 h-4 w-4 text-rose-400" />
+            <LogOut className="mr-2 h-4 w-4 text-[var(--status-rose-text)]" />
             <span>{t("command.signOut")}</span>
           </CommandItem>
         </CommandGroup>

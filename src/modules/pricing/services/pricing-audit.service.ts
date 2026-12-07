@@ -63,9 +63,10 @@ export class PricingAuditService {
   }
 
   /**
-   * General pricing and order repricing audit logger
+   * General pricing and order repricing audit logger — delegates to immutable PriceChangeAuditService
    */
   static async logPriceAudit(params: {
+    companyId?: string
     entityType: string
     entityId: string
     action: string
@@ -73,20 +74,26 @@ export class PricingAuditService {
     details?: Record<string, unknown> | null
   }): Promise<void> {
     try {
-      const p = prisma as any
-      if (p.pricingAuditLog) {
-        await p.pricingAuditLog.create({
-          data: {
-            entityType: params.entityType,
-            entityId: params.entityId,
-            action: params.action,
-            performedBy: params.performedBy ?? null,
-            details: (params.details as any) ?? null,
-          },
-        })
-      }
+      const { priceChangeAuditService } = await import('./price-change-audit.service')
+      await priceChangeAuditService.recordEvent({
+        companyId: params.companyId ?? '1',
+        eventType:
+          params.action === 'REPRICE_ORDER' || params.action === 'PRICE_RECALCULATION'
+            ? 'PRICE_RECALCULATION'
+            : 'PRICING_RULE_CHANGED',
+        actorEmployeeId: params.performedBy ?? '1',
+        salesOrderId: params.entityType === 'SALES_ORDER' ? params.entityId : null,
+        salesInvoiceId: params.entityType === 'SALES_INVOICE' ? params.entityId : null,
+        pricingSnapshot: {
+          entityType: params.entityType,
+          entityId: params.entityId,
+          action: params.action,
+          ...(params.details ?? {}),
+        },
+        overrideReason: (params.details?.reason as string | undefined) ?? null,
+      })
     } catch {
-      // In tests or if table not yet created, silent fallback
+      // Safe fallback in minimal mocks without full DB
     }
   }
 

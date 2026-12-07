@@ -14,8 +14,10 @@ import {
 } from '@/modules/transfers/services/transfer-settings.service';
 import type {
   CreatePurchaseOrderRequest,
+  UpdateDraftPurchaseOrderRequest,
   PurchaseOrderDTO,
   PurchaseOrderLineDTO,
+  PurchaseOrderApprovalDTO,
   PurchaseOrderFilter,
   PurchaseOrderLineCalculationResult,
   PurchaseOrderTotalsCalculationResult,
@@ -24,13 +26,16 @@ import type {
 } from '../types/purchasing.types';
 import {
   CreatePurchaseOrderRequestSchema,
+  UpdateDraftPurchaseOrderRequestSchema,
   ReassignPurchaseOrderWarehouseSchema,
   type ReassignPurchaseOrderWarehouseInput,
+  type PurchaseOrderLineInput,
 } from '../schemas/purchase-order.schema';
 import {
   calculateLineFinancials,
   calculateOrderTotals,
 } from '../utils/purchasing-calculations';
+import { PurchasingAuditService } from './purchasing-audit.service';
 
 const PO_DEFAULT_INCLUDE = {
   branch: true,
@@ -43,6 +48,12 @@ const PO_DEFAULT_INCLUDE = {
   currency: true,
   createdByEmployee: true,
   approvedByEmployee: true,
+  approvals: {
+    include: {
+      approverEmployee: true,
+    },
+    orderBy: [{ decidedAt: 'asc' as const }, { id: 'asc' as const }],
+  },
   lines: {
     include: {
       product: true,
@@ -56,6 +67,7 @@ const PO_DEFAULT_INCLUDE = {
 
 export class PurchaseOrderService {
   private transferSettingsService = new TransferSettingsService();
+  private auditService = new PurchasingAuditService();
   /**
    * Universal precision calculation of a single PO line's Base UOM quantity, discounts, taxes, and total
    */
@@ -99,25 +111,22 @@ export class PurchaseOrderService {
   }
 
   /**
-   * Create a new draft Purchase Order with single-warehouse validation & financial calculations
+   * Shared validation and line financial/inventory preparation for creating or updating draft POs
    */
-  async createPurchaseOrder(
-    request: CreatePurchaseOrderRequest,
-    actorEmployeeId?: string
-  ): Promise<PurchaseOrderDTO> {
-    const validated = CreatePurchaseOrderRequestSchema.parse(request);
-
-    const companyId = BigInt(validated.companyId);
-    const branchId = BigInt(validated.branchId);
-    const warehouseId = BigInt(validated.warehouseId);
-    const supplierId = BigInt(validated.supplierId);
-    const actorId = actorEmployeeId ? BigInt(actorEmployeeId) : null;
+  private async validateHeaderAndPrepareLines(params: {
+    companyId: bigint;
+    branchId: bigint;
+    warehouseId: bigint;
+    supplierId: bigint;
+    lines: PurchaseOrderLineInput[];
+  }) {
+    const { companyId, branchId, warehouseId, supplierId, lines } = params;
 
     // Single-Warehouse Integrity Check: Warehouse must belong to the selected Branch
     const warehouse = await prisma.warehouse.findFirst({
       where: {
         id: warehouseId,
-        branchId: branchId,
+        branchId,
         ...ACTIVE_NON_DELETED_WAREHOUSE_WHERE,
       },
     });
@@ -155,7 +164,7 @@ export class PurchaseOrderService {
 
     // Calculate all line financials and auto-resolve InventoryItem when present
     const calculatedLines = await Promise.all(
-      validated.lines.map(async (line, idx) => {
+      lines.map(async (line, idx) => {
         const calc = PurchaseOrderService.calculateLineFinancials({
           orderedQuantity: line.orderedQuantity,
           unitPrice: line.unitPrice,
@@ -193,7 +202,7 @@ export class PurchaseOrderService {
           taxRatePercent: new Decimal(line.taxRatePercent || '0'),
           taxAmount: new Decimal(calc.taxAmount),
           lineTotal: new Decimal(calc.lineTotal),
-          isInspectionRequired: line.isInspectionRequired,
+          isInspectionRequired: line.isInspectionRequired ?? false,
           notes: line.notes ?? null,
           _calc: calc,
         };
@@ -203,6 +212,33 @@ export class PurchaseOrderService {
     const totals = PurchaseOrderService.calculateOrderTotals(
       calculatedLines.map((l) => l._calc)
     );
+
+    return { supplier, calculatedLines, totals };
+  }
+
+  /**
+   * Create a new draft Purchase Order with single-warehouse validation & financial calculations
+   */
+  async createPurchaseOrder(
+    request: CreatePurchaseOrderRequest,
+    actorEmployeeId?: string
+  ): Promise<PurchaseOrderDTO> {
+    const validated = CreatePurchaseOrderRequestSchema.parse(request);
+
+    const companyId = BigInt(validated.companyId);
+    const branchId = BigInt(validated.branchId);
+    const warehouseId = BigInt(validated.warehouseId);
+    const supplierId = BigInt(validated.supplierId);
+    const actorId = actorEmployeeId ? BigInt(actorEmployeeId) : null;
+
+    const { supplier, calculatedLines, totals } =
+      await this.validateHeaderAndPrepareLines({
+        companyId,
+        branchId,
+        warehouseId,
+        supplierId,
+        lines: validated.lines,
+      });
 
     const poNumber = await this.generatePONumber(companyId);
 
@@ -260,15 +296,113 @@ export class PurchaseOrderService {
   }
 
   /**
-   * Get single Purchase Order by ID
+   * Update a DRAFT Purchase Order (header and lines) before submission or after return for correction
    */
-  async getPurchaseOrderById(id: string): Promise<PurchaseOrderDTO | null> {
+  async updateDraftPurchaseOrder(
+    request: UpdateDraftPurchaseOrderRequest,
+    _actorEmployeeId?: string
+  ): Promise<PurchaseOrderDTO> {
+    const validated = UpdateDraftPurchaseOrderRequestSchema.parse(request);
+
+    const poId = BigInt(validated.purchaseOrderId);
+    const companyId = BigInt(validated.companyId);
+    const branchId = BigInt(validated.branchId);
+    const warehouseId = BigInt(validated.warehouseId);
+    const supplierId = BigInt(validated.supplierId);
+
+    const existing = await prisma.purchaseOrder.findUnique({
+      where: { id: poId },
+    });
+    if (!existing) {
+      throw new Error('Purchase Order not found.');
+    }
+    this.assertTenantOwnership(existing, companyId);
+    if (existing.status !== 'DRAFT') {
+      throw new Error(
+        `Only DRAFT purchase orders can be edited. Current status: ${existing.status}`
+      );
+    }
+
+    const { supplier, calculatedLines, totals } =
+      await this.validateHeaderAndPrepareLines({
+        companyId,
+        branchId,
+        warehouseId,
+        supplierId,
+        lines: validated.lines,
+      });
+
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.purchaseOrderLine.deleteMany({
+        where: { purchaseOrderId: poId },
+      });
+
+      return await tx.purchaseOrder.update({
+        where: { id: poId },
+        data: {
+          branchId,
+          warehouseId,
+          supplierId,
+          orderDate: new Date(validated.orderDate),
+          expectedDeliveryDate: validated.expectedDeliveryDate
+            ? new Date(validated.expectedDeliveryDate)
+            : null,
+          currencyId: validated.currencyId ? parseInt(validated.currencyId, 10) : null,
+          exchangeRate: new Decimal(validated.exchangeRate || '1.000000'),
+          paymentTerms: validated.paymentTerms ?? supplier.paymentTerms ?? null,
+          referenceNumber: validated.referenceNumber ?? null,
+          notes: validated.notes ?? null,
+          subtotal: new Decimal(totals.subtotal),
+          discountAmount: new Decimal(totals.discountAmount),
+          taxAmount: new Decimal(totals.taxAmount),
+          grandTotal: new Decimal(totals.grandTotal),
+          lines: {
+            create: calculatedLines.map((l) => ({
+              lineNumber: l.lineNumber,
+              productId: l.productId,
+              variantId: l.variantId,
+              inventoryItemId: l.inventoryItemId,
+              purchaseUomId: l.purchaseUomId,
+              conversionFactor: l.conversionFactor,
+              orderedQuantity: l.orderedQuantity,
+              orderedBaseQuantity: l.orderedBaseQuantity,
+              receivedBaseQuantity: l.receivedBaseQuantity,
+              remainingBaseQuantity: l.remainingBaseQuantity,
+              unitPrice: l.unitPrice,
+              discountType: l.discountType,
+              discountValue: l.discountValue,
+              discountAmount: l.discountAmount,
+              taxRatePercent: l.taxRatePercent,
+              taxAmount: l.taxAmount,
+              lineTotal: l.lineTotal,
+              isInspectionRequired: l.isInspectionRequired,
+              notes: l.notes,
+            })),
+          },
+        },
+        include: PO_DEFAULT_INCLUDE,
+      });
+    });
+
+    return this.mapToDTO(updated);
+  }
+
+  /**
+   * Get single Purchase Order by ID (with optional tenant isolation)
+   */
+  async getPurchaseOrderById(
+    id: string,
+    companyId?: string | bigint
+  ): Promise<PurchaseOrderDTO | null> {
     const po = await prisma.purchaseOrder.findUnique({
       where: { id: BigInt(id) },
       include: PO_DEFAULT_INCLUDE,
     });
 
     if (!po) return null;
+    if (companyId !== undefined && po.companyId !== BigInt(companyId)) {
+      return null;
+    }
     return this.mapToDTO(po);
   }
 
@@ -329,6 +463,28 @@ export class PurchaseOrderService {
   }
 
   /**
+   * Helper: Enforce tenant ownership when companyId is provided
+   */
+  private assertTenantOwnership(
+    po: { companyId: bigint },
+    companyId?: string | bigint
+  ): void {
+    if (companyId !== undefined && po.companyId !== BigInt(companyId)) {
+      throw new Error('Purchase Order not found.');
+    }
+  }
+
+  /**
+   * Helper: Compute sequential approval audit step number across return/resubmit cycles
+   */
+  private async getNextApprovalStepNumber(purchaseOrderId: bigint): Promise<number> {
+    const existingCount = await prisma.purchaseOrderApproval.count({
+      where: { purchaseOrderId },
+    });
+    return existingCount + 1;
+  }
+
+  /**
    * Helper: Resolve valid employee ID
    */
   private async resolveEmployeeId(
@@ -348,12 +504,14 @@ export class PurchaseOrderService {
   async submitPurchaseOrder(
     id: string,
     comments?: string,
-    actorEmployeeId?: string
+    actorEmployeeId?: string,
+    companyId?: string | bigint
   ): Promise<PurchaseOrderDTO> {
     const po = await prisma.purchaseOrder.findUnique({
       where: { id: BigInt(id) },
     });
     if (!po) throw new Error('Purchase Order not found.');
+    this.assertTenantOwnership(po, companyId);
     if (po.status !== 'DRAFT') {
       throw new Error(`Only DRAFT purchase orders can be submitted. Current status: ${po.status}`);
     }
@@ -362,6 +520,8 @@ export class PurchaseOrderService {
       actorEmployeeId,
       po.createdByEmployeeId
     );
+    const stepNumber = await this.getNextApprovalStepNumber(po.id);
+    const trimmedComments = comments?.trim() || 'Submitted for review';
 
     const updated = await prisma.purchaseOrder.update({
       where: { id: BigInt(id) },
@@ -370,14 +530,22 @@ export class PurchaseOrderService {
         submittedAt: new Date(),
         approvals: {
           create: {
-            stepNumber: 1,
+            stepNumber,
             approverEmployeeId,
             decision: 'SUBMITTED',
-            comments: comments ?? 'Submitted for review',
+            comments: trimmedComments,
           },
         },
       },
       include: PO_DEFAULT_INCLUDE,
+    });
+
+    await this.auditService.logPOApproval({
+      purchaseOrderId: id,
+      employeeId: approverEmployeeId.toString(),
+      decision: 'SUBMITTED',
+      comments: trimmedComments,
+      revisionNumber: updated.revisionNumber,
     });
 
     return this.mapToDTO(updated);
@@ -389,12 +557,14 @@ export class PurchaseOrderService {
   async approvePurchaseOrder(
     id: string,
     comments?: string,
-    approverEmployeeId?: string
+    approverEmployeeId?: string,
+    companyId?: string | bigint
   ): Promise<PurchaseOrderDTO> {
     const po = await prisma.purchaseOrder.findUnique({
       where: { id: BigInt(id) },
     });
     if (!po) throw new Error('Purchase Order not found.');
+    this.assertTenantOwnership(po, companyId);
     if (po.status !== 'PENDING_APPROVAL') {
       throw new Error(
         `Only PENDING_APPROVAL purchase orders can be approved. Current status: ${po.status}`
@@ -405,6 +575,8 @@ export class PurchaseOrderService {
       approverEmployeeId,
       po.createdByEmployeeId
     );
+    const stepNumber = await this.getNextApprovalStepNumber(po.id);
+    const trimmedComments = comments?.trim() || 'Approved';
 
     const updated = await prisma.purchaseOrder.update({
       where: { id: BigInt(id) },
@@ -414,14 +586,22 @@ export class PurchaseOrderService {
         approvedByEmployeeId: approverId,
         approvals: {
           create: {
-            stepNumber: 2,
+            stepNumber,
             approverEmployeeId: approverId,
             decision: 'APPROVED',
-            comments: comments ?? 'Approved',
+            comments: trimmedComments,
           },
         },
       },
       include: PO_DEFAULT_INCLUDE,
+    });
+
+    await this.auditService.logPOApproval({
+      purchaseOrderId: id,
+      employeeId: approverId.toString(),
+      decision: 'APPROVED',
+      comments: trimmedComments,
+      revisionNumber: updated.revisionNumber,
     });
 
     return this.mapToDTO(updated);
@@ -433,38 +613,54 @@ export class PurchaseOrderService {
   async rejectPurchaseOrder(
     id: string,
     rejectionReason: string,
-    approverEmployeeId?: string
+    approverEmployeeId?: string,
+    companyId?: string | bigint
   ): Promise<PurchaseOrderDTO> {
     const po = await prisma.purchaseOrder.findUnique({
       where: { id: BigInt(id) },
     });
     if (!po) throw new Error('Purchase Order not found.');
+    this.assertTenantOwnership(po, companyId);
     if (po.status !== 'PENDING_APPROVAL') {
       throw new Error(
         `Only PENDING_APPROVAL purchase orders can be rejected. Current status: ${po.status}`
       );
     }
 
+    const trimmedReason = rejectionReason.trim();
+    if (trimmedReason.length < 3) {
+      throw new Error('Rejection reason must be at least 3 characters.');
+    }
+
     const approverId = await this.resolveEmployeeId(
       approverEmployeeId,
       po.createdByEmployeeId
     );
+    const stepNumber = await this.getNextApprovalStepNumber(po.id);
 
     const updated = await prisma.purchaseOrder.update({
       where: { id: BigInt(id) },
       data: {
         status: 'REJECTED',
-        closureReason: rejectionReason,
+        closureReason: trimmedReason,
         approvals: {
           create: {
-            stepNumber: 2,
+            stepNumber,
             approverEmployeeId: approverId,
             decision: 'REJECTED',
-            comments: rejectionReason,
+            comments: trimmedReason,
           },
         },
       },
       include: PO_DEFAULT_INCLUDE,
+    });
+
+    await this.auditService.logPOApproval({
+      purchaseOrderId: id,
+      employeeId: approverId.toString(),
+      decision: 'REJECTED',
+      comments: trimmedReason,
+      revisionNumber: updated.revisionNumber,
     });
 
     return this.mapToDTO(updated);
@@ -476,12 +672,19 @@ export class PurchaseOrderService {
   async returnForCorrection(
     id: string,
     comments: string,
-    approverEmployeeId?: string
+    approverEmployeeId?: string,
+    companyId?: string | bigint
   ): Promise<PurchaseOrderDTO> {
+    const trimmedComments = comments.trim();
+    if (trimmedComments.length < 3) {
+      throw new Error('Correction instructions must be at least 3 characters.');
+    }
+
     const po = await prisma.purchaseOrder.findUnique({
       where: { id: BigInt(id) },
     });
     if (!po) throw new Error('Purchase Order not found.');
+    this.assertTenantOwnership(po, companyId);
     if (po.status !== 'PENDING_APPROVAL') {
       throw new Error(
         `Only PENDING_APPROVAL purchase orders can be returned. Current status: ${po.status}`
@@ -492,21 +695,31 @@ export class PurchaseOrderService {
       approverEmployeeId,
       po.createdByEmployeeId
     );
+    const stepNumber = await this.getNextApprovalStepNumber(po.id);
 
     const updated = await prisma.purchaseOrder.update({
       where: { id: BigInt(id) },
       data: {
         status: 'DRAFT',
+        submittedAt: null,
         approvals: {
           create: {
-            stepNumber: 2,
+            stepNumber,
             approverEmployeeId: approverId,
             decision: 'RETURNED_FOR_CORRECTION',
-            comments,
+            comments: trimmedComments,
           },
         },
       },
       include: PO_DEFAULT_INCLUDE,
+    });
+
+    await this.auditService.logPOApproval({
+      purchaseOrderId: id,
+      employeeId: approverId.toString(),
+      decision: 'RETURNED_FOR_CORRECTION',
+      comments: trimmedComments,
+      revisionNumber: updated.revisionNumber,
     });
 
     return this.mapToDTO(updated);
@@ -919,6 +1132,17 @@ export class PurchaseOrderService {
         lineTotal: new Decimal(l.lineTotal.toString()).toFixed(4),
         isInspectionRequired: l.isInspectionRequired,
         notes: l.notes ?? null,
+      })),
+      approvals: (po.approvals || []).map((a: any): PurchaseOrderApprovalDTO => ({
+        id: a.id.toString(),
+        stepNumber: a.stepNumber,
+        decision: a.decision,
+        approverEmployeeId: a.approverEmployeeId.toString(),
+        approverName: a.approverEmployee
+          ? `${a.approverEmployee.firstName} ${a.approverEmployee.lastName}`
+          : null,
+        comments: a.comments ?? null,
+        decidedAt: a.decidedAt.toISOString(),
       })),
       createdAt: po.createdAt.toISOString(),
       updatedAt: po.updatedAt.toISOString(),

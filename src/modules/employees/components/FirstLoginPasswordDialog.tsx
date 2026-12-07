@@ -71,7 +71,7 @@ export function FirstLoginPasswordDialog() {
 
   const strengthDetails = useMemo(() => {
     if (newPassword.length === 0) {
-      return { label: 'Enter password', color: 'bg-slate-700', textColor: 'text-slate-400', percent: 0 }
+      return { label: 'Enter password', color: 'bg-slate-700', textColor: 'text-muted-foreground', percent: 0 }
     }
     switch (strengthScore) {
       case 1:
@@ -156,7 +156,7 @@ export function FirstLoginPasswordDialog() {
         hideCloseButton
         onPointerDownOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
-        className="max-w-md border-amber-500/30 bg-[#0e131f] text-slate-100 shadow-2xl"
+        className="max-w-md border-amber-500/30 bg-background text-foreground shadow-2xl"
       >
         <DialogHeader className="space-y-2 text-left">
           <div className="flex items-center gap-3">
@@ -164,10 +164,10 @@ export function FirstLoginPasswordDialog() {
               <ShieldAlert className="h-5 w-5" />
             </div>
             <div>
-              <DialogTitle className="text-base font-bold text-white flex items-center gap-2">
+              <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
                 {t('employees.passwordModal.title')}
               </DialogTitle>
-              <DialogDescription className="text-xs text-slate-400">
+              <DialogDescription className="text-xs text-muted-foreground">
                 {t('employees.passwordModal.subtitle')}
               </DialogDescription>
             </div>
@@ -175,7 +175,7 @@ export function FirstLoginPasswordDialog() {
         </DialogHeader>
 
         {errorMessage && (
-          <div className="rounded-lg border border-red-500/30 bg-red-950/40 p-2.5 text-xs text-red-300">
+          <div className="rounded-[11px] border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] p-2.5 text-xs text-[var(--status-rose-text)]">
             {errorMessage}
           </div>
         )}
@@ -183,8 +183,8 @@ export function FirstLoginPasswordDialog() {
         <form onSubmit={handleSubmit} className="space-y-4 pt-1">
           {/* New Password */}
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-300 flex items-center gap-1.5">
-              <Lock className="h-3.5 w-3.5 text-amber-400" />
+            <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+              <Lock className="h-3.5 w-3.5 text-primary-text" />
               {t('employees.passwordModal.newPassword')} *
             </label>
             <div className="relative">
@@ -193,13 +193,13 @@ export function FirstLoginPasswordDialog() {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Enter new strong password"
-                className="pr-10 border-slate-800 bg-slate-900/80 text-white font-mono text-sm focus:border-amber-400"
+                className="pr-10 border-border bg-card/80 text-foreground font-mono text-sm focus:border-primary"
                 autoFocus
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-white"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -209,12 +209,12 @@ export function FirstLoginPasswordDialog() {
           {/* Strength Bar */}
           <div className="space-y-1.5">
             <div className="flex justify-between items-center text-[11px]">
-              <span className="text-slate-400">Password Strength:</span>
+              <span className="text-muted-foreground">Password Strength:</span>
               <span className={`font-semibold ${strengthDetails.textColor}`}>
                 {strengthDetails.label}
               </span>
             </div>
-            <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+            <div className="h-1.5 w-full bg-secondary rounded-full overflow-hidden">
               <div
                 className={`h-full transition-all duration-300 ${strengthDetails.color}`}
                 style={{ width: `${strengthDetails.percent}%` }}
@@ -224,7 +224,7 @@ export function FirstLoginPasswordDialog() {
 
           {/* Confirm Password */}
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-300">
+            <label className="text-xs font-medium text-foreground/85">
               {t('employees.passwordModal.confirmPassword')} *
             </label>
             <div className="relative">
@@ -233,12 +233,12 @@ export function FirstLoginPasswordDialog() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Re-type your new password"
-                className="pr-10 border-slate-800 bg-slate-900/80 text-white font-mono text-sm focus:border-amber-400"
+                className="pr-10 border-border bg-card/80 text-foreground font-mono text-sm focus:border-primary"
               />
               <button
                 type="button"
                 onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-white"
               >
                 {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -249,32 +249,32 @@ export function FirstLoginPasswordDialog() {
           </div>
 
           {/* Live Validation Checklist Hints */}
-          <div className="p-3 rounded-lg border border-slate-800 bg-slate-900/50 space-y-1.5">
-            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1">
+          <div className="p-3 rounded-lg border border-border bg-card/50 space-y-1.5">
+            <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider block mb-1">
               Security Requirements
             </span>
             <div className="grid grid-cols-1 gap-1 text-xs">
-              <div className={`flex items-center gap-2 ${checks.minLength ? 'text-emerald-400' : 'text-slate-500'}`}>
+              <div className={`flex items-center gap-2 ${checks.minLength ? 'text-emerald-400' : 'text-muted-foreground'}`}>
                 {checks.minLength ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <X className="h-3.5 w-3.5 text-slate-600" />}
                 <span>At least 8 characters long</span>
               </div>
-              <div className={`flex items-center gap-2 ${checks.hasUpper ? 'text-emerald-400' : 'text-slate-500'}`}>
+              <div className={`flex items-center gap-2 ${checks.hasUpper ? 'text-emerald-400' : 'text-muted-foreground'}`}>
                 {checks.hasUpper ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <X className="h-3.5 w-3.5 text-slate-600" />}
                 <span>At least one uppercase letter (A-Z)</span>
               </div>
-              <div className={`flex items-center gap-2 ${checks.hasLower ? 'text-emerald-400' : 'text-slate-500'}`}>
+              <div className={`flex items-center gap-2 ${checks.hasLower ? 'text-emerald-400' : 'text-muted-foreground'}`}>
                 {checks.hasLower ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <X className="h-3.5 w-3.5 text-slate-600" />}
                 <span>At least one lowercase letter (a-z)</span>
               </div>
-              <div className={`flex items-center gap-2 ${checks.hasNumber ? 'text-emerald-400' : 'text-slate-500'}`}>
+              <div className={`flex items-center gap-2 ${checks.hasNumber ? 'text-emerald-400' : 'text-muted-foreground'}`}>
                 {checks.hasNumber ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <X className="h-3.5 w-3.5 text-slate-600" />}
                 <span>At least one number (0-9)</span>
               </div>
-              <div className={`flex items-center gap-2 ${checks.hasSpecial ? 'text-emerald-400' : 'text-slate-500'}`}>
+              <div className={`flex items-center gap-2 ${checks.hasSpecial ? 'text-emerald-400' : 'text-muted-foreground'}`}>
                 {checks.hasSpecial ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <X className="h-3.5 w-3.5 text-slate-600" />}
                 <span>At least one special symbol (!@#$%^&*)</span>
               </div>
-              <div className={`flex items-center gap-2 ${checks.matches ? 'text-emerald-400' : 'text-slate-500'}`}>
+              <div className={`flex items-center gap-2 ${checks.matches ? 'text-emerald-400' : 'text-muted-foreground'}`}>
                 {checks.matches ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <X className="h-3.5 w-3.5 text-slate-600" />}
                 <span>Passwords match</span>
               </div>
@@ -282,13 +282,13 @@ export function FirstLoginPasswordDialog() {
           </div>
 
           {/* Action Buttons */}
-          <div className="flex items-center justify-between pt-3 border-t border-slate-800">
+          <div className="flex items-center justify-between pt-3 border-t border-border">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={handleLogout}
-              className="border-slate-800 text-slate-400 hover:text-rose-400 hover:bg-rose-950/20"
+              className="border-border text-muted-foreground hover:text-rose-400 hover:bg-rose-950/20"
             >
               <LogOut className="mr-1.5 h-3.5 w-3.5" />
               {t('navbar.signOut')}
@@ -297,7 +297,7 @@ export function FirstLoginPasswordDialog() {
             <Button
               type="submit"
               disabled={!isFormValid || isSubmitting}
-              className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold"
+              className="bg-primary hover:bg-primary-hover text-primary-foreground font-semibold"
             >
               {isSubmitting ? (
                 <>

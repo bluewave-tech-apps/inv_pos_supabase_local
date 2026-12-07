@@ -2,6 +2,7 @@ import React from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ShieldAlert, Save } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -27,6 +28,7 @@ export function ChannelInventoryPolicyForm({
   errorMessage,
   onSave,
 }: ChannelInventoryPolicyFormProps) {
+  const { t } = useTranslation('sales-channels')
   const form = useForm({
     resolver: zodResolver(UpdateChannelInventoryPolicyContractSchema),
     defaultValues: {
@@ -43,14 +45,14 @@ export function ChannelInventoryPolicyForm({
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-3">
         <div>
-          <CardTitle className="text-base">Channel Inventory Pooling & Safety Policy</CardTitle>
+          <CardTitle className="text-base">{t('inventory.policy.title')}</CardTitle>
           <p className="text-xs text-muted-foreground">
-            Computes live sellable quantities directly from central warehouse StockBalance.
+            {t('inventory.policy.subtitle')}
           </p>
         </div>
         <Badge variant="outline" className="gap-1 text-[11px] border-emerald-500 text-emerald-700 dark:text-emerald-300">
           <ShieldAlert className="h-3.5 w-3.5" />
-          allowNegativeStock: FALSE (Locked)
+          {t('inventory.policy.negativeStockLocked')}
         </Badge>
       </CardHeader>
 
@@ -70,7 +72,7 @@ export function ChannelInventoryPolicyForm({
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="space-y-1">
-              <Label htmlFor="inv-policy-mode">Pooling Mode</Label>
+              <Label htmlFor="inv-policy-mode">{t('inventory.policy.fields.poolingMode')}</Label>
               <select
                 id="inv-policy-mode"
                 disabled={!canManage || isSaving}
@@ -81,16 +83,16 @@ export function ChannelInventoryPolicyForm({
                     e.target.value as 'SHARED' | 'ALLOCATED' | 'PRIORITY_BASED'
                   )
                 }
-                className="h-9 w-full rounded-md border border-slate-300 dark:border-[#222d42] bg-white dark:bg-[#0b0e14] px-2.5 text-xs"
+                className="h-9 w-full rounded-md border border-border bg-card px-2.5 text-xs"
               >
-                <option value="SHARED">SHARED (Pool across locations)</option>
-                <option value="ALLOCATED">ALLOCATED (Soft caps per warehouse)</option>
-                <option value="PRIORITY_BASED">PRIORITY_BASED (Ordered deduction)</option>
+                <option value="SHARED">{t('inventoryPolicies.SHARED')}</option>
+                <option value="ALLOCATED">{t('inventoryPolicies.ALLOCATED')}</option>
+                <option value="PRIORITY_BASED">{t('inventoryPolicies.PRIORITY_BASED')}</option>
               </select>
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="inv-safety-stock">Safety Stock</Label>
+              <Label htmlFor="inv-safety-stock">{t('fields.safetyStock')}</Label>
               <Input
                 id="inv-safety-stock"
                 disabled={!canManage || isSaving}
@@ -99,7 +101,7 @@ export function ChannelInventoryPolicyForm({
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="inv-buffer-qty">Buffer Quantity</Label>
+              <Label htmlFor="inv-buffer-qty">{t('fields.bufferQuantity')}</Label>
               <Input
                 id="inv-buffer-qty"
                 disabled={!canManage || isSaving}
@@ -108,10 +110,12 @@ export function ChannelInventoryPolicyForm({
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="inv-max-sellable">Max Sellable Cap (Optional)</Label>
+              <Label htmlFor="inv-max-sellable">
+                {t('inventory.policy.fields.maxSellableOptional')}
+              </Label>
               <Input
                 id="inv-max-sellable"
-                placeholder="No cap"
+                placeholder={t('inventory.policy.placeholders.noCap')}
                 disabled={!canManage || isSaving}
                 {...form.register('maxSellableQuantity')}
               />
@@ -128,7 +132,7 @@ export function ChannelInventoryPolicyForm({
             <div className="flex justify-end">
               <Button type="submit" size="sm" disabled={isSaving} className="gap-1.5">
                 <Save className="h-3.5 w-3.5" />
-                {isSaving ? 'Saving Policy...' : 'Save Inventory Policy'}
+                {isSaving ? t('inventory.policy.saving') : t('actions.saveInventoryPolicy')}
               </Button>
             </div>
           )}

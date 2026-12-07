@@ -77,14 +77,14 @@ function InventoryItemsDirectoryPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold tracking-tight text-white">
+            <h1 className="text-xl font-bold tracking-tight text-foreground">
               {t('inventory.title')}
             </h1>
             <AirtableBadge variant="purple" dot={false}>
               {t('inventory.trackedItemsBadge', { count: data?.total ?? 0 })}
             </AirtableBadge>
           </div>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-muted-foreground">
             {t('inventory.subtitle')}
           </p>
         </div>
@@ -92,21 +92,21 @@ function InventoryItemsDirectoryPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/inventory/batches"
-            className="inline-flex items-center gap-1.5 rounded border border-[#222d42] bg-[#161d2c] px-3 py-1.5 text-xs text-slate-300 hover:bg-[#1e2638]"
+            className="inline-flex items-center gap-1.5 rounded border border-border bg-secondary px-3 py-1.5 text-xs text-foreground/85 hover:bg-secondary/80"
           >
             <Layers className="h-3.5 w-3.5 text-purple-400" />
             {t('inventory.batches')}
           </Link>
           <Link
             to="/inventory/serials"
-            className="inline-flex items-center gap-1.5 rounded border border-[#222d42] bg-[#161d2c] px-3 py-1.5 text-xs text-slate-300 hover:bg-[#1e2638]"
+            className="inline-flex items-center gap-1.5 rounded border border-border bg-secondary px-3 py-1.5 text-xs text-foreground/85 hover:bg-secondary/80"
           >
             <Barcode className="h-3.5 w-3.5 text-sky-400" />
             {t('inventory.serials')}
           </Link>
           <Link
             to="/inventory/movements"
-            className="inline-flex items-center gap-1.5 rounded border border-[#222d42] bg-[#161d2c] px-3 py-1.5 text-xs text-slate-300 hover:bg-[#1e2638]"
+            className="inline-flex items-center gap-1.5 rounded border border-border bg-secondary px-3 py-1.5 text-xs text-foreground/85 hover:bg-secondary/80"
           >
             <Truck className="h-3.5 w-3.5 text-emerald-400" />
             {t('inventory.movements')}
@@ -114,7 +114,7 @@ function InventoryItemsDirectoryPage() {
           <Button
             size="sm"
             onClick={() => setCreateModalOpen(true)}
-            className="flex items-center gap-1.5 bg-amber-400 text-slate-950 hover:bg-amber-300 font-semibold text-xs h-8"
+            className="flex items-center gap-1.5 bg-primary text-primary-foreground hover:bg-primary-hover font-semibold text-xs h-8"
           >
             <Plus className="h-3.5 w-3.5" />
             {t('inventory.newItem')}
@@ -123,20 +123,20 @@ function InventoryItemsDirectoryPage() {
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-md border border-[#222d42] bg-[#111622] p-2.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-md border border-border bg-card p-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-72">
-            <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-500" />
+            <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('inventory.searchPlaceholder')}
-              className="pl-8 h-7 text-xs bg-[#0b0e14] border-[#222d42]"
+              className="pl-8 h-7 text-xs bg-background border-border"
             />
             {search && (
               <button
                 onClick={() => setSearch('')}
-                className="absolute right-2 top-2 text-slate-400 hover:text-white"
+                className="absolute right-2 top-2 text-muted-foreground hover:text-white"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -146,7 +146,7 @@ function InventoryItemsDirectoryPage() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as InventoryItemStatus | 'ALL')}
-            className="h-7 rounded border border-[#222d42] bg-[#0b0e14] px-2.5 text-xs text-slate-200 focus:border-amber-400 focus:outline-none"
+            className="h-7 rounded border border-border bg-background px-2.5 text-xs text-foreground focus:border-primary focus:outline-none"
           >
             <option value="ALL">{t('inventory.allStatuses')}</option>
             <option value="ACTIVE">{t('inventory.statusActive')}</option>
@@ -165,7 +165,7 @@ function InventoryItemsDirectoryPage() {
           )}
         </div>
 
-        <div className="text-[11px] font-mono text-slate-400">
+        <div className="text-[11px] font-mono text-muted-foreground">
           {t('inventory.ledgerDecoupled')}
         </div>
       </div>

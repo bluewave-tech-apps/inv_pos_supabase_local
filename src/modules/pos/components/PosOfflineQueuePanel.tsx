@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   flexRender,
@@ -49,14 +50,20 @@ import {
   syncPosOfflineOperationsServerFn,
 } from '../api/pos-offline.api'
 import { usePosOfflineQueueStore } from '../stores/pos-offline-queue.store'
+import { useAuthStore } from '@/modules/auth/hooks/useAuth'
 import type { PosOfflineOperationDto, PosOfflineOperationStatus } from '../types/pos.types'
 
 export const PosOfflineQueuePanel: React.FC = () => {
+  const { t, i18n } = useTranslation('pos')
+  const locale = i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US'
   const qc = useQueryClient()
+  const activeCompanyId = useAuthStore(
+    (s) => s.employeeProfile?.companyId ?? s.employeeProfile?.primaryBranchId ?? null
+  )
   const {
     isOnline,
     isSyncing,
-    operations: localOps,
+    operations: rawLocalOps,
     lastSyncedAt,
     setOnlineStatus,
     setSyncing,
@@ -64,6 +71,14 @@ export const PosOfflineQueuePanel: React.FC = () => {
     markOperationResult,
     removeSyncedOperations,
   } = usePosOfflineQueueStore()
+
+  const localOps = React.useMemo(
+    () =>
+      activeCompanyId
+        ? rawLocalOps.filter((op) => Boolean(op.companyId) && op.companyId === activeCompanyId)
+        : [],
+    [rawLocalOps, activeCompanyId]
+  )
 
   const [statusFilter, setStatusFilter] = useState<'ALL' | PosOfflineOperationStatus>('ALL')
   const [resolveTarget, setResolveTarget] = useState<PosOfflineOperationDto | null>(null)
@@ -140,10 +155,10 @@ export const PosOfflineQueuePanel: React.FC = () => {
         }
       }
       setLastSyncResult(new Date().toISOString())
-      setFeedback('Synchronized pending offline queue with server.')
+      setFeedback(t('cartOps.offline.syncSuccess'))
       qc.invalidateQueries({ queryKey: ['pos-offline-operations'] })
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Offline batch sync failed.'
+      const msg = err instanceof Error ? err.message : t('cartOps.offline.syncFailed')
       setErrorMsg(msg)
       setLastSyncResult(new Date().toISOString(), msg)
     } finally {
@@ -166,39 +181,53 @@ export const PosOfflineQueuePanel: React.FC = () => {
       setApprovalId('')
       setNotes('')
       setErrorMsg(null)
-      setFeedback(`Operation ${updated.localOperationId} updated to ${updated.status}.`)
+      setFeedback(
+        t('cartOps.offline.conflictUpdated', {
+          id: updated.localOperationId,
+          status: t(`cartOps.offline.statuses.${updated.status}`, {
+            defaultValue: updated.status,
+          }),
+        })
+      )
       qc.invalidateQueries({ queryKey: ['pos-offline-operations'] })
     },
-    onError: (err) => setErrorMsg(err instanceof Error ? err.message : 'Failed to resolve conflict.'),
+    onError: (err) =>
+      setErrorMsg(err instanceof Error ? err.message : t('cartOps.offline.resolveFailed')),
   })
 
   const columns = React.useMemo<ColumnDef<PosOfflineOperationDto>[]>(
     () => [
       {
         accessorKey: 'localOperationId',
-        header: 'Local Op ID',
+        header: t('cartOps.offline.colLocalOpId'),
         cell: ({ row }) => (
           <div>
             <div className="font-mono text-xs font-semibold">{row.original.localOperationId}</div>
-            <div className="text-[11px] text-muted-foreground">{row.original.operationType}</div>
+            <div className="text-[11px] text-muted-foreground">
+              {t(`cartOps.offline.opTypes.${row.original.operationType}`, {
+                defaultValue: row.original.operationType,
+              })}
+            </div>
           </div>
         ),
       },
       {
         accessorKey: 'posTerminalId',
-        header: 'Terminal',
+        header: t('cartOps.offline.colTerminal'),
         cell: ({ row }) => <span className="font-mono text-xs">{row.original.posTerminalId}</span>,
       },
       {
         accessorKey: 'offlineCreatedAt',
-        header: 'Queued At',
+        header: t('cartOps.offline.colQueuedAt'),
         cell: ({ row }) => (
-          <span className="text-xs">{new Date(row.original.offlineCreatedAt).toLocaleString()}</span>
+          <span className="text-xs">
+            {new Date(row.original.offlineCreatedAt).toLocaleString(locale)}
+          </span>
         ),
       },
       {
         accessorKey: 'status',
-        header: 'Status',
+        header: t('cartOps.offline.colStatus'),
         cell: ({ row }) => {
           const st = row.original.status
           const variant =
@@ -209,7 +238,9 @@ export const PosOfflineQueuePanel: React.FC = () => {
                 : 'secondary'
           return (
             <div className="space-y-0.5">
-              <Badge variant={variant}>{st}</Badge>
+              <Badge variant={variant}>
+                {t(`cartOps.offline.statuses.${st}`, { defaultValue: st })}
+              </Badge>
               {row.original.conflictType && (
                 <div className="font-mono text-[10px] text-destructive">
                   {row.original.conflictType}
@@ -221,11 +252,11 @@ export const PosOfflineQueuePanel: React.FC = () => {
       },
       {
         accessorKey: 'errorMessage',
-        header: 'Invoice / Conflict Details',
+        header: t('cartOps.offline.colDetails'),
         cell: ({ row }) =>
           row.original.syncedInvoiceId ? (
             <span className="font-mono text-xs text-emerald-700">
-              Invoice #{row.original.syncedInvoiceId}
+              {t('cartOps.offline.invoiceNumber', { id: row.original.syncedInvoiceId })}
             </span>
           ) : (
             <span className="text-xs text-destructive">{row.original.errorMessage ?? '—'}</span>
@@ -244,12 +275,12 @@ export const PosOfflineQueuePanel: React.FC = () => {
                 setResolutionAction('RETRY_WITH_OVERRIDE')
               }}
             >
-              Resolve Conflict
+              {t('cartOps.offline.resolveConflict')}
             </Button>
           ) : null,
       },
     ],
-    []
+    [t, locale]
   )
 
   const table = useReactTable({
@@ -285,28 +316,32 @@ export const PosOfflineQueuePanel: React.FC = () => {
               ) : (
                 <WifiOff className="h-4 w-4 text-amber-500" />
               )}
-              Terminal Connectivity & Local Sync Buffer
+              {t('cartOps.offline.connectivityTitle')}
             </CardTitle>
             <CardDescription>
-              Local pending operations: {localPendingCount}
-              {lastSyncedAt ? ` · Last synced: ${new Date(lastSyncedAt).toLocaleTimeString()}` : ''}
+              {t('cartOps.offline.localPending', { count: localPendingCount })}
+              {lastSyncedAt
+                ? t('cartOps.offline.lastSynced', {
+                    time: new Date(lastSyncedAt).toLocaleTimeString(locale),
+                  })
+                : ''}
             </CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
             <Badge variant={isOnline ? 'default' : 'destructive'}>
-              {isOnline ? 'Online' : 'Offline Mode'}
+              {isOnline ? t('cartOps.offline.online') : t('cartOps.offline.offlineMode')}
             </Badge>
             <Button
               size="sm"
               onClick={() => void syncLocalQueue()}
               disabled={isSyncing || !isOnline || localPendingCount === 0}
             >
-              <CloudUpload className="mr-1.5 h-4 w-4" />
-              Sync Now ({localPendingCount})
+              <CloudUpload className="me-1.5 h-4 w-4" />
+              {t('cartOps.offline.syncNow', { count: localPendingCount })}
             </Button>
             {localOps.some((o) => o.status === 'SYNCED') && (
               <Button size="sm" variant="ghost" onClick={removeSyncedOperations}>
-                <Trash2 className="mr-1.5 h-4 w-4" /> Clear Synced
+                <Trash2 className="me-1.5 h-4 w-4" /> {t('cartOps.offline.clearSynced')}
               </Button>
             )}
           </div>
@@ -317,13 +352,13 @@ export const PosOfflineQueuePanel: React.FC = () => {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
         <Card>
           <CardContent className="pt-4">
-            <div className="text-xs text-muted-foreground">Pending</div>
+            <div className="text-xs text-muted-foreground">{t('cartOps.offline.counterPending')}</div>
             <div className="text-xl font-bold">{serverQueue?.counts.pending ?? 0}</div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
-            <div className="text-xs text-muted-foreground">Synced</div>
+            <div className="text-xs text-muted-foreground">{t('cartOps.offline.counterSynced')}</div>
             <div className="flex items-center gap-1 text-xl font-bold text-emerald-600">
               <CheckCircle2 className="h-4 w-4" />
               {serverQueue?.counts.synced ?? 0}
@@ -332,7 +367,7 @@ export const PosOfflineQueuePanel: React.FC = () => {
         </Card>
         <Card>
           <CardContent className="pt-4">
-            <div className="text-xs text-muted-foreground">Conflicts</div>
+            <div className="text-xs text-muted-foreground">{t('cartOps.offline.counterConflicts')}</div>
             <div className="flex items-center gap-1 text-xl font-bold text-destructive">
               <AlertTriangle className="h-4 w-4" />
               {serverQueue?.counts.conflict ?? 0}
@@ -341,19 +376,19 @@ export const PosOfflineQueuePanel: React.FC = () => {
         </Card>
         <Card>
           <CardContent className="pt-4">
-            <div className="text-xs text-muted-foreground">Failed</div>
+            <div className="text-xs text-muted-foreground">{t('cartOps.offline.counterFailed')}</div>
             <div className="text-xl font-bold text-amber-600">{serverQueue?.counts.failed ?? 0}</div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
-            <div className="text-xs text-muted-foreground">Resolved</div>
+            <div className="text-xs text-muted-foreground">{t('cartOps.offline.counterResolved')}</div>
             <div className="text-xl font-bold">{serverQueue?.counts.resolved ?? 0}</div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
-            <div className="text-xs text-muted-foreground">Discarded</div>
+            <div className="text-xs text-muted-foreground">{t('cartOps.offline.counterDiscarded')}</div>
             <div className="text-xl font-bold text-muted-foreground">
               {serverQueue?.counts.discarded ?? 0}
             </div>
@@ -365,9 +400,9 @@ export const PosOfflineQueuePanel: React.FC = () => {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
-            <CardTitle className="text-base">Server Offline Operations & Conflicts</CardTitle>
+            <CardTitle className="text-base">{t('cartOps.offline.serverQueueTitle')}</CardTitle>
             <CardDescription>
-              Supervisor override (with Separation of Duties) required for stock or stale conflicts.
+              {t('cartOps.offline.serverQueueDesc')}
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
@@ -379,15 +414,21 @@ export const PosOfflineQueuePanel: React.FC = () => {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ALL">All Statuses</SelectItem>
-                <SelectItem value="CONFLICT">CONFLICT</SelectItem>
-                <SelectItem value="FAILED">FAILED</SelectItem>
-                <SelectItem value="SYNCED">SYNCED</SelectItem>
-                <SelectItem value="RESOLVED">RESOLVED</SelectItem>
-                <SelectItem value="DISCARDED">DISCARDED</SelectItem>
+                <SelectItem value="ALL">{t('cartOps.offline.allStatuses')}</SelectItem>
+                <SelectItem value="CONFLICT">{t('cartOps.offline.statuses.CONFLICT')}</SelectItem>
+                <SelectItem value="FAILED">{t('cartOps.offline.statuses.FAILED')}</SelectItem>
+                <SelectItem value="SYNCED">{t('cartOps.offline.statuses.SYNCED')}</SelectItem>
+                <SelectItem value="RESOLVED">{t('cartOps.offline.statuses.RESOLVED')}</SelectItem>
+                <SelectItem value="DISCARDED">{t('cartOps.offline.statuses.DISCARDED')}</SelectItem>
               </SelectContent>
             </Select>
-            <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={t('cartOps.offline.refreshAria')}
+              onClick={() => void refetch()}
+              disabled={isFetching}
+            >
               <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
             </Button>
           </div>
@@ -409,7 +450,7 @@ export const PosOfflineQueuePanel: React.FC = () => {
               {table.getRowModel().rows.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={columns.length} className="text-center text-muted-foreground">
-                    No offline operations recorded yet.
+                    {t('cartOps.offline.emptyTable')}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -435,14 +476,18 @@ export const PosOfflineQueuePanel: React.FC = () => {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Resolve Offline Conflict ({resolveTarget?.localOperationId})</DialogTitle>
+            <DialogTitle>
+              {t('cartOps.offline.resolveDialogTitle', {
+                id: resolveTarget?.localOperationId ?? '',
+              })}
+            </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="rounded bg-destructive/10 p-3 text-xs text-destructive">
               {resolveTarget?.errorMessage}
             </div>
             <div className="space-y-1.5">
-              <Label>Resolution Strategy</Label>
+              <Label>{t('cartOps.offline.strategyLabel')}</Label>
               <Select
                 value={resolutionAction}
                 onValueChange={(v) =>
@@ -454,26 +499,30 @@ export const PosOfflineQueuePanel: React.FC = () => {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="RETRY_WITH_OVERRIDE">
-                    Retry Checkout with Supervisor Override
+                    {t('cartOps.offline.strategyRetryOverride')}
                   </SelectItem>
-                  <SelectItem value="ACCEPT_BACKORDER">Accept for Manual Backorder</SelectItem>
-                  <SelectItem value="DISCARD">Discard Conflicted Operation</SelectItem>
+                  <SelectItem value="ACCEPT_BACKORDER">
+                    {t('cartOps.offline.strategyAcceptBackorder')}
+                  </SelectItem>
+                  <SelectItem value="DISCARD">
+                    {t('cartOps.offline.strategyDiscard')}
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Supervisor Approval ID (Optional UUID)</Label>
+              <Label>{t('cartOps.offline.approvalIdLabel')}</Label>
               <Input
-                placeholder="Approved PosActionApproval UUID"
+                placeholder={t('cartOps.offline.approvalIdPlaceholder')}
                 value={approvalId}
                 onChange={(e) => setApprovalId(e.target.value)}
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Resolution Notes</Label>
+              <Label>{t('cartOps.offline.notesLabel')}</Label>
               <Textarea
                 rows={2}
-                placeholder="Document audit reason for supervisor decision..."
+                placeholder={t('cartOps.offline.notesPlaceholder')}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
@@ -481,13 +530,13 @@ export const PosOfflineQueuePanel: React.FC = () => {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setResolveTarget(null)}>
-              Cancel
+              {t('cartOps.offline.cancel')}
             </Button>
             <Button
               onClick={() => resolveMutation.mutate()}
               disabled={resolveMutation.isPending}
             >
-              Confirm Resolution
+              {t('cartOps.offline.confirmResolution')}
             </Button>
           </DialogFooter>
         </DialogContent>

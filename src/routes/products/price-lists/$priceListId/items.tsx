@@ -6,9 +6,17 @@
 
 import React, { useEffect, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { ArrowLeft, Layers, BadgePercent } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { PriceItemsTable } from '@/modules/pricing/components/PriceItemsTable'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { getPriceListByIdServerFn } from '@/modules/pricing/api/price-lists.api'
@@ -43,6 +51,7 @@ function PriceListItemsRouteComponent() {
 }
 
 function PriceListItemsContent() {
+  const { t } = useTranslation('pricing')
   const { priceListId } = Route.useParams()
   const [priceList, setPriceList] = useState<PriceListDTO | null>(null)
   const [versions, setVersions] = useState<PriceListVersionDTO[]>([])
@@ -159,7 +168,7 @@ function PriceListItemsContent() {
   if (isLoading && !priceList) {
     return (
       <div className="p-8 text-center text-muted-foreground text-xs">
-        Loading items...
+        {t('routes.items.loading')}
       </div>
     )
   }
@@ -173,7 +182,7 @@ function PriceListItemsContent() {
           params={{ priceListId }}
         >
           <Button variant="ghost" size="sm" className="gap-1.5 text-xs">
-            <ArrowLeft className="h-4 w-4" /> Back to Price List Details
+            <ArrowLeft className="h-4 w-4 rtl:rotate-180" /> {t('routes.items.backToDetails')}
           </Button>
         </Link>
       </div>
@@ -185,30 +194,38 @@ function PriceListItemsContent() {
             <div>
               <CardTitle className="text-xl font-bold flex items-center gap-2">
                 <BadgePercent className="h-5 w-5 text-primary" />
-                {priceList?.name} — Items & Tiers
+                {t('routes.items.titleSuffix', { name: priceList?.name })}
               </CardTitle>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Managing selling prices for {items.length} items
+                {t('routes.items.subtitle', { count: items.length })}
               </p>
             </div>
 
             {/* Version dropdown */}
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground flex items-center gap-1">
-                <Layers className="h-3.5 w-3.5" /> Version:
+                <Layers className="h-3.5 w-3.5" /> {t('routes.items.versionLabel')}
               </span>
-              <select
-                aria-label="Select price list version"
-                value={selectedVersion?.id ?? ''}
-                onChange={(e) => handleSelectVersion(e.target.value)}
-                className="h-9 rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-xs focus:outline-hidden font-medium"
-              >
-                {versions.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    Version {v.versionNumber} ({v.status})
-                  </option>
-                ))}
-              </select>
+              <div className="w-56">
+                <Select
+                  value={selectedVersion?.id ?? ''}
+                  onValueChange={handleSelectVersion}
+                >
+                  <SelectTrigger aria-label={t('routes.items.selectVersionAria')} className="h-9 text-xs font-medium">
+                    <SelectValue placeholder={t('routes.items.selectVersionPlaceholder')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {versions.map((v) => (
+                      <SelectItem key={v.id} value={v.id}>
+                        {t('routes.items.versionOption', {
+                          number: v.versionNumber,
+                          status: t(`versionStatus.${v.status}`, { defaultValue: v.status }),
+                        })}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </div>
         </CardHeader>

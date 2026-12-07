@@ -18,6 +18,7 @@ export const FleetbaseDispatchRequestSchema = z.object({
   scheduledAt: z.string().datetime().optional().nullable(),
   autoDispatch: z.boolean().default(false),
   pickupPlaceId: z.string().optional().nullable(),
+  dropoffPlaceId: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
 });
 
@@ -87,6 +88,9 @@ export const FleetbasePlaceSchema = z.object({
   address: z.string().optional().nullable(),
   street1: z.string().optional().nullable(),
   street2: z.string().optional().nullable(),
+  building: z.string().optional().nullable(),
+  district: z.string().optional().nullable(),
+  neighborhood: z.string().optional().nullable(),
   city: z.string().optional().nullable(),
   province: z.string().optional().nullable(),
   postal_code: z.string().optional().nullable(),
@@ -151,32 +155,51 @@ export const FleetbaseOrderSummarySchema = z.object({
 // Webhook & Approval Schemas
 // =============================================================================
 
+export const FleetbaseWebhookTrackingNumberSchema = z.union([
+  z.string(),
+  z
+    .object({
+      id: z.string().optional(),
+      tracking_number: z.string().optional().nullable(),
+      status: z.string().optional().nullable(),
+      status_code: z.string().optional().nullable(),
+      url: z.string().optional().nullable(),
+    })
+    .passthrough(),
+]);
+
+export const FleetbaseWebhookDriverSchema = z
+  .object({
+    id: z.string().optional(),
+    name: z.string().optional().nullable(),
+    phone: z.string().optional().nullable(),
+    location: z.any().optional().nullable(),
+  })
+  .passthrough();
+
 export const FleetbaseWebhookPayloadSchema = z.object({
   id: z.string().min(1, 'Event ID is required'),
   event: z.string().min(1, 'Event name is required'),
   api_version: z.string().optional(),
-  data: z.object({
-    id: z.string(),
-    status: z.string().optional(),
-    tracking_number: z.string().optional(),
-    driver: z
-      .object({
-        id: z.string(),
-        name: z.string().optional(),
-        phone: z.string().optional(),
-      })
-      .optional()
-      .nullable(),
-    location: z
-      .object({
-        coordinates: z.array(z.number()).optional(),
-        latitude: z.number().optional(),
-        longitude: z.number().optional(),
-      })
-      .optional()
-      .nullable(),
-    meta: z.record(z.string(), z.any()).optional().nullable(),
-  }),
+  data: z
+    .object({
+      id: z.string(),
+      public_id: z.string().optional().nullable(),
+      status: z.string().optional(),
+      tracking_number: FleetbaseWebhookTrackingNumberSchema.optional().nullable(),
+      driver: FleetbaseWebhookDriverSchema.optional().nullable(),
+      driver_assigned: FleetbaseWebhookDriverSchema.optional().nullable(),
+      location: z
+        .object({
+          coordinates: z.union([z.array(z.number()), z.string()]).optional(),
+          latitude: z.number().optional(),
+          longitude: z.number().optional(),
+        })
+        .optional()
+        .nullable(),
+      meta: z.record(z.string(), z.any()).optional().nullable(),
+    })
+    .passthrough(),
   created_at: z.string().optional(),
 });
 
@@ -185,12 +208,72 @@ export const FleetbaseApproveAndDispatchSchema = z.object({
   shipmentId: z.string().min(1, 'Shipment ID is required'),
   orderConfigId: z.string().min(1, 'Fleetbase Order Type is required'),
   pickupPlaceId: z.string().optional().nullable(),
+  dropoffPlaceId: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
   autoDispatch: z.boolean().default(true),
 });
 
+// =============================================================================
+// Sync & Live Tracking Snapshot Schemas
+// =============================================================================
+
+export const FleetbaseTrackingStatusItemSchema = z.object({
+  id: z.string(),
+  status: z.string(),
+  code: z.string().nullable(),
+  details: z.string().nullable(),
+  createdAt: z.string().nullable(),
+});
+
+export const FleetbaseSyncResultSchema = z.object({
+  checkedCount: z.number(),
+  updatedCount: z.number(),
+  completedCount: z.number(),
+  backfilledTrackingCount: z.number(),
+  errors: z.array(z.string()),
+  syncedAt: z.string(),
+});
+
+export const FleetbasePlaceSummarySchema = z.object({
+  id: z.string().nullable(),
+  name: z.string().nullable(),
+  address: z.string().nullable(),
+  latitude: z.number().nullable(),
+  longitude: z.number().nullable(),
+});
+
+export const FleetbaseLiveTrackingSnapshotSchema = z.object({
+  shipmentId: z.string(),
+  shipmentNumber: z.string(),
+  shipmentStatus: z.string(),
+  fulfillmentStatus: z.string().nullable(),
+  carrierCode: z.string().nullable(),
+  fleetbaseOrderId: z.string().nullable(),
+  trackingNumber: z.string().nullable(),
+  trackingUrl: z.string().nullable(),
+  fleetbaseStatus: z.string().nullable(),
+  trackingStatusLabel: z.string().nullable(),
+  trackingStatuses: z.array(FleetbaseTrackingStatusItemSchema),
+  isActive: z.boolean(),
+  telemetry: FleetbaseDriverTelemetrySchema.nullable(),
+  driver: z
+    .object({
+      id: z.string().nullable(),
+      name: z.string().nullable(),
+      phone: z.string().nullable(),
+      vehicleName: z.string().nullable(),
+      vehiclePlate: z.string().nullable(),
+    })
+    .nullable(),
+  pickup: FleetbasePlaceSummarySchema.nullable(),
+  dropoff: FleetbasePlaceSummarySchema.nullable(),
+  syncedAt: z.string(),
+  statusChanged: z.boolean(),
+});
+
 // Type definitions
 export type FleetbaseDispatchRequest = z.infer<typeof FleetbaseDispatchRequestSchema>;
+export type FleetbaseDispatchRequestInput = z.input<typeof FleetbaseDispatchRequestSchema>;
 export type FleetbaseAssignDriverRequest = z.infer<typeof FleetbaseAssignDriverSchema>;
 export type FleetbaseDriverTelemetry = z.infer<typeof FleetbaseDriverTelemetrySchema>;
 export type FleetbaseFlowStep = z.infer<typeof FleetbaseFlowStepSchema>;
@@ -200,3 +283,7 @@ export type FleetbaseAccountInfoDTO = z.infer<typeof FleetbaseAccountInfoSchema>
 export type FleetbaseOrderSummaryDTO = z.infer<typeof FleetbaseOrderSummarySchema>;
 export type FleetbaseWebhookPayload = z.infer<typeof FleetbaseWebhookPayloadSchema>;
 export type FleetbaseApproveAndDispatchInput = z.infer<typeof FleetbaseApproveAndDispatchSchema>;
+export type FleetbaseTrackingStatusItemDTO = z.infer<typeof FleetbaseTrackingStatusItemSchema>;
+export type FleetbaseSyncResultDTO = z.infer<typeof FleetbaseSyncResultSchema>;
+export type FleetbasePlaceSummaryDTO = z.infer<typeof FleetbasePlaceSummarySchema>;
+export type FleetbaseLiveTrackingSnapshotDTO = z.infer<typeof FleetbaseLiveTrackingSnapshotSchema>;

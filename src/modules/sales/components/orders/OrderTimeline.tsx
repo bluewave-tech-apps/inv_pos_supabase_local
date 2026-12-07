@@ -4,6 +4,7 @@
  */
 
 import React from 'react';
+import { Link } from '@tanstack/react-router';
 import { CheckCircle2, Clock, FileText, Package, ShieldCheck, XCircle, Receipt } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 
@@ -30,6 +31,14 @@ interface OrderTimelineProps {
       status: string;
       createdAt: string;
     }>;
+    orderFulfillments?: Array<{
+      id: string;
+      fulfillmentNumber: string;
+      warehouseName: string;
+      status: string;
+      priority?: string;
+      createdAt: string;
+    }>;
     invoices?: Array<{
       id: string;
       invoiceNumber: string;
@@ -52,9 +61,10 @@ export function OrderTimeline({ order }: OrderTimelineProps) {
               {new Date(order.createdAt).toLocaleString()}
             </span>
           </div>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Current Status: <Badge variant="outline">{order.status}</Badge>
-          </p>
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-0.5">
+            <span>Current Status:</span>
+            <Badge variant="outline">{order.status}</Badge>
+          </div>
         </div>
       </div>
 
@@ -77,6 +87,27 @@ export function OrderTimeline({ order }: OrderTimelineProps) {
               </span>
             </div>
             <p className="text-muted-foreground mt-0.5">{app.requestReason}</p>
+          </div>
+        </div>
+      ))}
+
+      {(order.orderFulfillments ?? []).map((ful) => (
+        <div key={`f20-${ful.id}`} className="flex items-start gap-3 border-l-2 border-muted pl-4 ml-2">
+          <Package className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
+          <div className="flex-1 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <Link
+                to="/fulfillment/orders/$fulfillmentId"
+                params={{ fulfillmentId: ful.id }}
+                className="font-medium text-primary hover:underline"
+              >
+                Warehouse Fulfillment {ful.fulfillmentNumber} ({ful.warehouseName})
+              </Link>
+              <Badge variant="secondary">{ful.status}</Badge>
+            </div>
+            <p className="text-muted-foreground mt-0.5">
+              Created {new Date(ful.createdAt).toLocaleString()}
+            </p>
           </div>
         </div>
       ))}

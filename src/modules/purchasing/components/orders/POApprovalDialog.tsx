@@ -4,7 +4,8 @@
  * @module modules/purchasing/components/orders/POApprovalDialog
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
@@ -32,7 +33,14 @@ export const POApprovalDialog: React.FC<POApprovalDialogProps> = ({
   poNumber,
   isSubmitting = false,
 }) => {
+  const { t } = useTranslation('purchasing');
   const [comments, setComments] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) {
+      setComments('');
+    }
+  }, [isOpen]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,19 +54,19 @@ export const POApprovalDialog: React.FC<POApprovalDialogProps> = ({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-primary">
               <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-              Approve Purchase Order
+              {t('approval.approveTitle')}
             </DialogTitle>
             <DialogDescription>
-              Are you sure you want to approve purchase order <strong>{poNumber}</strong>? Once approved, the order is commercially binding and eligible for physical goods receipt.
+              {t('approval.approveConfirmDesc', { poNumber })}
             </DialogDescription>
           </DialogHeader>
 
           <div className="py-4">
             <label className="text-xs font-medium text-muted-foreground block mb-1.5">
-              Approval Comments (Optional)
+              {t('approval.commentsOptional')}
             </label>
             <Input
-              placeholder="e.g. Approved per quarterly procurement budget"
+              placeholder={t('approval.commentsPlaceholder')}
               value={comments}
               onChange={(e) => setComments(e.target.value)}
             />
@@ -66,14 +74,14 @@ export const POApprovalDialog: React.FC<POApprovalDialogProps> = ({
 
           <DialogFooter className="gap-2 sm:gap-0">
             <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
               disabled={isSubmitting}
               className="bg-emerald-600 hover:bg-emerald-700 text-white"
             >
-              {isSubmitting ? 'Approving...' : 'Confirm Approval'}
+              {isSubmitting ? t('approval.approving') : t('approval.confirmApproval')}
             </Button>
           </DialogFooter>
         </form>
@@ -97,12 +105,20 @@ export const PORejectionDialog: React.FC<PORejectionDialogProps> = ({
   poNumber,
   isSubmitting = false,
 }) => {
+  const { t } = useTranslation('purchasing');
   const [reason, setReason] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) {
+      setReason('');
+    }
+  }, [isOpen]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reason.trim()) return;
-    onConfirm(reason);
+    const trimmed = reason.trim();
+    if (trimmed.length < 3) return;
+    onConfirm(trimmed);
   };
 
   return (
@@ -112,19 +128,19 @@ export const PORejectionDialog: React.FC<PORejectionDialogProps> = ({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive">
               <XCircle className="w-5 h-5" />
-              Reject Purchase Order
+              {t('approval.rejectTitle')}
             </DialogTitle>
             <DialogDescription>
-              Rejecting purchase order <strong>{poNumber}</strong> will terminate the workflow and close the order. A mandatory rejection reason is required for audit trails.
+              {t('approval.rejectConfirmDesc', { poNumber })}
             </DialogDescription>
           </DialogHeader>
 
           <div className="py-4">
             <label className="text-xs font-medium text-muted-foreground block mb-1.5">
-              Mandatory Rejection Reason *
+              {t('approval.mandatoryReasonLabel')}
             </label>
             <Input
-              placeholder="Provide reason for rejection (min 3 chars)..."
+              placeholder={t('approval.rejectReasonPlaceholder')}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               required
@@ -134,14 +150,14 @@ export const PORejectionDialog: React.FC<PORejectionDialogProps> = ({
 
           <DialogFooter className="gap-2 sm:gap-0">
             <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
               variant="destructive"
               disabled={isSubmitting || reason.trim().length < 3}
             >
-              {isSubmitting ? 'Rejecting...' : 'Confirm Rejection'}
+              {isSubmitting ? t('approval.rejecting') : t('approval.confirmRejection')}
             </Button>
           </DialogFooter>
         </form>
@@ -165,12 +181,21 @@ export const POReturnDialog: React.FC<POReturnDialogProps> = ({
   poNumber,
   isSubmitting = false,
 }) => {
+  const { t } = useTranslation('purchasing');
   const [comments, setComments] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) {
+      setComments('');
+    }
+  }, [isOpen]);
+
+  const trimmedComments = comments.trim();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!comments.trim()) return;
-    onConfirm(comments);
+    if (trimmedComments.length < 3) return;
+    onConfirm(trimmedComments);
   };
 
   return (
@@ -180,35 +205,36 @@ export const POReturnDialog: React.FC<POReturnDialogProps> = ({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-amber-600">
               <RotateCcw className="w-5 h-5" />
-              Return for Correction
+              {t('approval.returnTitle')}
             </DialogTitle>
             <DialogDescription>
-              Return purchase order <strong>{poNumber}</strong> to the author in Draft status for correction. Please indicate what needs to be changed.
+              {t('approval.returnConfirmDesc', { poNumber })}
             </DialogDescription>
           </DialogHeader>
 
           <div className="py-4">
             <label className="text-xs font-medium text-muted-foreground block mb-1.5">
-              Correction Instructions *
+              {t('approval.correctionInstructionsLabel')}
             </label>
             <Input
-              placeholder="Describe corrections needed..."
+              placeholder={t('approval.correctionPlaceholder')}
               value={comments}
               onChange={(e) => setComments(e.target.value)}
               required
+              minLength={3}
             />
           </div>
 
           <DialogFooter className="gap-2 sm:gap-0">
             <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
               className="bg-amber-600 hover:bg-amber-700 text-white"
-              disabled={isSubmitting || !comments.trim()}
+              disabled={isSubmitting || trimmedComments.length < 3}
             >
-              {isSubmitting ? 'Returning...' : 'Return Order'}
+              {isSubmitting ? t('approval.returning') : t('approval.returnOrderButton')}
             </Button>
           </DialogFooter>
         </form>

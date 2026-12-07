@@ -38,6 +38,7 @@ function CreateSalesOrderPage() {
         data: {
           customerId: payload.customerId,
           branchId: payload.branchId || undefined,
+          salesChannelId: payload.salesChannelId || undefined,
           orderDate: payload.orderDate,
           deliveryDate: payload.deliveryDate || undefined,
           notes: payload.notes || undefined,
@@ -53,6 +54,7 @@ function CreateSalesOrderPage() {
             basePrice: l.basePrice ?? null,
             priceSource: l.priceSource ?? null,
             pricingSnapshot: l.pricingSnapshot ?? null,
+            manualPriceReason: l.manualPriceReason ?? null,
           })),
         },
       }),

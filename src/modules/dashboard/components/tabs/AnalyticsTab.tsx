@@ -136,7 +136,7 @@ export function AnalyticsTab({
                 branches.map((b) => (
                   <div
                     key={String(b.branchId)}
-                    className="flex items-center justify-between rounded-lg border border-[#222d42] bg-[#0b0e14]/70 px-3 py-2"
+                    className="flex items-center justify-between rounded-lg border border-border bg-background/70 px-3 py-2"
                   >
                     <div>
                       <div className="font-medium text-foreground">{String(b.branchName)}</div>
@@ -176,7 +176,7 @@ export function AnalyticsTab({
                 methods.map((m) => (
                   <div
                     key={String(m.paymentMethod)}
-                    className="flex items-center justify-between rounded-lg border border-[#222d42] bg-[#0b0e14]/70 px-3 py-2"
+                    className="flex items-center justify-between rounded-lg border border-border bg-background/70 px-3 py-2"
                   >
                     <div className="flex items-center gap-2">
                       <AirtableBadge variant="slate">{String(m.paymentMethod)}</AirtableBadge>

@@ -190,16 +190,37 @@ export class CustomerNotesDocsService {
     rawInput: AttachCustomerDocumentInput & { base64Content?: string },
     actorEmployeeId: string | bigint
   ): Promise<CustomerDocumentDto> {
+    const ALLOWED_DOCUMENT_MIMES = new Set([
+      'application/pdf',
+      'image/png',
+      'image/jpeg',
+      'image/webp',
+    ]);
+    const MAX_DOCUMENT_BYTES = 15 * 1024 * 1024;
+
     const cid = BigInt(String(companyId));
     const custId = BigInt(String(customerId));
     const empId = BigInt(String(actorEmployeeId));
 
+    const expectedPrefix = `${cid.toString()}/${custId.toString()}/`;
     let fileKey = rawInput.fileKey?.trim();
-    if (!fileKey) {
+    if (fileKey) {
+      if (
+        fileKey.includes('..') ||
+        fileKey.includes('\\') ||
+        !fileKey.startsWith(expectedPrefix)
+      ) {
+        throw new CustomerDomainError(
+          'Invalid document storage key for customer scope.',
+          'INVALID_FILE_KEY',
+          400
+        );
+      }
+    } else {
       const safeName = (rawInput.fileName || 'document')
         .replace(/[^a-zA-Z0-9._-]/g, '_')
         .slice(0, 100);
-      fileKey = `${cid.toString()}/${custId.toString()}/${randomUUID()}-${safeName}`;
+      fileKey = `${expectedPrefix}${randomUUID()}-${safeName}`;
     }
 
     const input = AttachCustomerDocumentInputSchema.parse({
@@ -207,13 +228,36 @@ export class CustomerNotesDocsService {
       fileKey,
     });
 
+    const normalizedMime = input.mimeType.trim().toLowerCase();
+    if (!ALLOWED_DOCUMENT_MIMES.has(normalizedMime)) {
+      throw new CustomerDomainError(
+        `Unsupported document MIME type '${input.mimeType}'. Allowed: PDF, PNG, JPEG, WEBP.`,
+        'INVALID_MIME_TYPE',
+        400
+      );
+    }
+    if (input.fileSizeBytes > MAX_DOCUMENT_BYTES) {
+      throw new CustomerDomainError(
+        'Document exceeds maximum allowed upload size of 15 MB.',
+        'FILE_TOO_LARGE',
+        400
+      );
+    }
+
     if (rawInput.base64Content) {
       const admin = getSupabaseAdmin();
       const buffer = Buffer.from(rawInput.base64Content, 'base64');
+      if (buffer.byteLength > MAX_DOCUMENT_BYTES) {
+        throw new CustomerDomainError(
+          'Decoded document payload exceeds maximum allowed upload size of 15 MB.',
+          'FILE_TOO_LARGE',
+          400
+        );
+      }
       const { error } = await admin.storage
         .from(CUSTOMER_DOCUMENTS_BUCKET)
         .upload(input.fileKey, buffer, {
-          contentType: input.mimeType,
+          contentType: normalizedMime,
           upsert: false,
         });
       if (error) {

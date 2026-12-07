@@ -5,7 +5,9 @@
  */
 
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 import { AlertTriangle, ShieldAlert, ArrowRight } from 'lucide-react'
+import { formatLocaleDate } from '@/lib/i18n/format'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -42,27 +44,26 @@ export function AssignmentConflictDialog({
   conflictingAssignments,
   message,
 }: AssignmentConflictDialogProps) {
+  const { t, i18n } = useTranslation('pricing')
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[600px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-destructive">
             <ShieldAlert className="h-5 w-5" />
-            Pricing Scope Assignment Conflict Detected
+            {t('conflictDialog.title')}
           </DialogTitle>
           <DialogDescription>
-            {message ||
-              'Two or more active assignments share the exact same Specificity Rank and Priority for the target scope. The centralized engine strictly forbids non-deterministic ties.'}
+            {message || t('conflictDialog.defaultMessage')}
           </DialogDescription>
         </DialogHeader>
 
         <div className="py-3 space-y-3">
           <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-md text-destructive text-xs">
-            <p className="font-semibold mb-1">Architecture Invariant (SC-008)</p>
+            <p className="font-semibold mb-1">{t('conflictDialog.invariantTitle')}</p>
             <p>
-              Under zero-ambiguity pricing rules, when two price lists target the same commercial scope
-              with identical priority and overlapping validity windows, resolution aborts with a CONFLICT error.
-              Please adjust one assignment to have a higher priority integer or non-overlapping validity dates.
+              {t('conflictDialog.invariantBody')}
             </p>
           </div>
 
@@ -70,34 +71,36 @@ export function AssignmentConflictDialog({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="text-xs">Price List</TableHead>
-                  <TableHead className="text-xs">Scope</TableHead>
-                  <TableHead className="text-xs">Target</TableHead>
-                  <TableHead className="text-xs">Priority</TableHead>
-                  <TableHead className="text-xs">Valid Window</TableHead>
+                  <TableHead className="text-xs">{t('conflictDialog.colPriceList')}</TableHead>
+                  <TableHead className="text-xs">{t('conflictDialog.colScope')}</TableHead>
+                  <TableHead className="text-xs">{t('conflictDialog.colTarget')}</TableHead>
+                  <TableHead className="text-xs">{t('conflictDialog.colPriority')}</TableHead>
+                  <TableHead className="text-xs">{t('conflictDialog.colValidWindow')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {conflictingAssignments.map((a, idx) => (
                   <TableRow key={idx}>
                     <TableCell className="font-medium text-xs">
-                      {a.priceListName || a.priceListCode || `List #${a.priceListId}`}
+                      {a.priceListName || a.priceListCode || t('assignmentsUi.listFallback', { id: a.priceListId })}
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className="text-[10px]">
-                        {a.scopeType}
+                        {a.scopeType ? t(`scopes.${a.scopeType}`, { defaultValue: a.scopeType }) : '—'}
                       </Badge>
                     </TableCell>
                     <TableCell className="font-mono text-xs">
-                      {a.targetId || 'COMPANY'}
+                      {a.targetId || t('conflictDialog.companyFallback')}
                     </TableCell>
                     <TableCell className="font-mono font-bold text-xs text-primary">
                       {a.priority}
                     </TableCell>
                     <TableCell className="text-[11px] text-muted-foreground">
-                      {a.validFrom ? new Date(a.validFrom).toLocaleDateString() : 'Immediate'}
-                      {' → '}
-                      {a.validTo ? new Date(a.validTo).toLocaleDateString() : 'Open'}
+                      {a.validFrom ? formatLocaleDate(a.validFrom, i18n.language) : t('conflictDialog.immediate')}
+                      {' '}
+                      <span className="inline-block rtl:rotate-180">→</span>
+                      {' '}
+                      {a.validTo ? formatLocaleDate(a.validTo, i18n.language) : t('conflictDialog.openEnd')}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -108,7 +111,7 @@ export function AssignmentConflictDialog({
 
         <DialogFooter>
           <Button variant="default" onClick={onClose}>
-            Acknowledge & Adjust
+            {t('conflictDialog.acknowledgeBtn')}
           </Button>
         </DialogFooter>
       </DialogContent>

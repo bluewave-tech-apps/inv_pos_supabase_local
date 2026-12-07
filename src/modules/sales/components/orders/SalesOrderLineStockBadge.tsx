@@ -80,7 +80,7 @@ export function SalesOrderLineStockBadge({
       <div className="flex flex-wrap items-center gap-2 text-[11px]">
         <Badge
           variant="secondary"
-          className="gap-1 bg-slate-500/15 text-slate-300 border-slate-500/30"
+          className="gap-1 bg-slate-500/15 text-foreground/85 border-slate-500/30"
         >
           <InfinityIcon className="h-3 w-3" />
           Non-Stock Item

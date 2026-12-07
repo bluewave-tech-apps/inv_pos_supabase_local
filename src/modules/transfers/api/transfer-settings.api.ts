@@ -5,25 +5,30 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 
 export const getTransferSettingsFn = createServerFn({ method: 'GET' })
   .validator((data: unknown) =>
     z
       .object({
-        companyId: z.union([z.string(), z.number()]).transform(String),
+        companyId: z.union([z.string(), z.number()]).transform(String).optional(),
       })
-      .parse(data)
+      .optional()
+      .parse(data ?? {})
   )
-  .handler(async ({ data }) => {
+  .handler(async () => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['transfers.settings', 'transfers.request.view'],
+    });
     const { transferSettingsService } = await import('../services/transfer-settings.service');
-    return await transferSettingsService.getOrCreateSettings(data.companyId);
+    return await transferSettingsService.getOrCreateSettings(ctx.companyId.toString());
   });
 
 export const updateTransferSettingsFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) =>
     z
       .object({
-        companyId: z.union([z.string(), z.number()]).transform(String),
+        companyId: z.union([z.string(), z.number()]).transform(String).optional(),
         allowPartialDispatch: z.boolean().optional(),
         allowPartialReceipt: z.boolean().optional(),
         allowOverReceipt: z.boolean().optional(),
@@ -35,7 +40,12 @@ export const updateTransferSettingsFn = createServerFn({ method: 'POST' })
       .parse(data)
   )
   .handler(async ({ data }) => {
+    const ctx = await requireAuthenticatedContext({ requiredPermission: 'transfers.settings.manage' });
     const { transferSettingsService } = await import('../services/transfer-settings.service');
-    return await transferSettingsService.updateSettings(data);
+    return await transferSettingsService.updateSettings({
+      ...data,
+      companyId: ctx.companyId.toString(),
+      actorEmployeeId: ctx.employeeId.toString(),
+    });
   });
 

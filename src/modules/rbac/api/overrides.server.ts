@@ -7,6 +7,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { prisma } from '@/lib/db/prisma'
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
 import { logSecurityEvent } from '../services/audit.server'
 import { authorizeOperation } from '../services/operation-authorizer.server'
 import {
@@ -36,7 +37,14 @@ export const getOverridesServerFn = createServerFn({ method: 'GET' })
       .parse(data || {})
   )
   .handler(async ({ data }): Promise<{ overrides: PermissionOverrideEntity[]; total: number }> => {
-    const where: any = {}
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['security.overrides.view', 'security.overrides'],
+    })
+    const safeLimit = Math.min(Math.max(Math.trunc(data.limit ?? 50), 1), 200)
+    const safeOffset = Math.max(Math.trunc(data.offset ?? 0), 0)
+    const where: any = {
+      employee: { primaryBranch: { companyId: ctx.companyId } },
+    }
 
     if (data.employeeId) {
       where.employeeId = BigInt(data.employeeId)
@@ -55,8 +63,8 @@ export const getOverridesServerFn = createServerFn({ method: 'GET' })
       prisma.userPermissionOverride.count({ where }),
       prisma.userPermissionOverride.findMany({
         where,
-        take: data.limit,
-        skip: data.offset,
+        take: safeLimit,
+        skip: safeOffset,
         orderBy: { createdAt: 'desc' },
         include: {
           employee: {

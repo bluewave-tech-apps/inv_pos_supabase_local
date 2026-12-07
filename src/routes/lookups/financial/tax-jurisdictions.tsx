@@ -94,7 +94,7 @@ function TaxJurisdictionsPage() {
       setIsDialogOpen(false)
       loadData()
     } catch (err: any) {
-      setFormError(err?.message || 'Failed to create tax jurisdiction')
+      setFormError(err?.message || t('lookups.pages.taxJurisdictions.errCreate'))
     } finally {
       setIsSubmitting(false)
     }
@@ -115,11 +115,13 @@ function TaxJurisdictionsPage() {
     {
       header: t('lookups.pages.taxJurisdictions.colCountry'),
       cell: (item) => item.country ? (
-        <span className="font-semibold text-slate-900 dark:text-slate-100">
+        <span className="font-semibold text-foreground">
           {item.country.name} ({item.country.iso2})
         </span>
       ) : (
-        <span className="text-slate-400">Country ID {item.countryId}</span>
+        <span className="text-muted-foreground">
+          {t('lookups.pages.taxJurisdictions.countryIdLabel', { id: item.countryId })}
+        </span>
       ),
     },
     {
@@ -170,13 +172,13 @@ function TaxJurisdictionsPage() {
 
         <div className="space-y-3.5">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.taxJurisdictions.countryLabel')} <span className="text-rose-500">*</span>
             </label>
             <select
               value={formData.countryId}
               onChange={(e) => setFormData({ ...formData, countryId: Number(e.target.value) })}
-              className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#161d2c] px-3 py-1 text-xs text-slate-900 dark:text-slate-100 shadow-xs"
+              className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
             >
               {countries.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -187,12 +189,12 @@ function TaxJurisdictionsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.taxJurisdictions.codeLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
-              placeholder="e.g. ETA_EGYPT"
+              placeholder={t('lookups.pages.taxJurisdictions.placeholderCode')}
               value={formData.code}
               onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
               required
@@ -201,12 +203,12 @@ function TaxJurisdictionsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.taxJurisdictions.nameLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
-              placeholder="e.g. Egyptian Tax Authority (ETA)"
+              placeholder={t('lookups.pages.taxJurisdictions.placeholderName')}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required
@@ -220,9 +222,9 @@ function TaxJurisdictionsPage() {
               id="tj-active"
               checked={formData.isActive}
               onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-              className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
+              className="rounded border-slate-300 text-amber-500 focus:ring-ring"
             />
-            <label htmlFor="tj-active" className="text-xs text-slate-700 dark:text-slate-300">
+            <label htmlFor="tj-active" className="text-xs text-muted-foreground">
               {t('lookups.pages.taxJurisdictions.activeLabel')}
             </label>
           </div>

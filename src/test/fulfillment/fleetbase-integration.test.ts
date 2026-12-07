@@ -99,6 +99,17 @@ describe('Fleetbase Platform Integration & Webhook Tests', () => {
 
       expect(result.destinationPlaceId).toBe('plc_existing_123');
       expect(result.success).toBe(true);
+      expect(prisma.shipmentStatusHistory.create).toHaveBeenCalledWith({
+        data: {
+          companyId: 1n,
+          shipmentId: 702n,
+          previousStatus: 'READY_FOR_DISPATCH',
+          newStatus: 'PENDING_PROVIDER',
+          changedByEmployeeId: null,
+          externalEventId: null,
+          reason: expect.stringContaining('Synchronized to Fleetbase as order #'),
+        },
+      });
     });
   });
 
@@ -180,15 +191,43 @@ describe('Fleetbase Platform Integration & Webhook Tests', () => {
         event: 'order.in_transit',
         data: { id: 'ord_1' },
       };
+      const rawPayload = JSON.stringify(payload);
+      const signatureHeader = crypto.createHmac('sha256', secret).update(rawPayload).digest('hex');
 
       const result = await webhookService.processInboundWebhook({
-        rawPayload: payload,
+        rawPayload,
+        signatureHeader,
+        webhookSecret: secret,
         companyId: '1',
       });
 
       expect(result.isDuplicate).toBe(true);
       expect(prisma.externalDeliveryEvent.create).not.toHaveBeenCalled();
       expect(prisma.shipment.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects webhooks with missing or invalid HMAC signature', async () => {
+      const payload = {
+        id: 'evt_forged_1',
+        event: 'order.delivered',
+        data: { id: 'ord_fleet_1' },
+      };
+      await expect(
+        webhookService.processInboundWebhook({
+          rawPayload: JSON.stringify(payload),
+          webhookSecret: secret,
+          companyId: '1',
+        })
+      ).rejects.toThrow(/UNAUTHORIZED_WEBHOOK/i);
+
+      await expect(
+        webhookService.processInboundWebhook({
+          rawPayload: JSON.stringify(payload),
+          signatureHeader: '00'.repeat(32),
+          webhookSecret: secret,
+          companyId: '1',
+        })
+      ).rejects.toThrow(/UNAUTHORIZED_WEBHOOK/i);
     });
 
     it('processes authentic delivery event and transitions shipment to IN_TRANSIT with zero stock mutation', async () => {
@@ -211,9 +250,13 @@ describe('Fleetbase Platform Integration & Webhook Tests', () => {
         event: 'order.in_transit',
         data: { id: 'ord_fleet_1', tracking_number: 'TRK-FLT-99' },
       };
+      const rawPayload = JSON.stringify(payload);
+      const signatureHeader = crypto.createHmac('sha256', secret).update(rawPayload).digest('hex');
 
       const result = await webhookService.processInboundWebhook({
-        rawPayload: payload,
+        rawPayload,
+        signatureHeader,
+        webhookSecret: secret,
         companyId: '1',
       });
 
@@ -224,6 +267,17 @@ describe('Fleetbase Platform Integration & Webhook Tests', () => {
           data: expect.objectContaining({ status: 'IN_TRANSIT' }),
         })
       );
+      expect(prisma.shipmentStatusHistory.create).toHaveBeenCalledWith({
+        data: {
+          companyId: 1n,
+          shipmentId: 701n,
+          previousStatus: 'DISPATCHED',
+          newStatus: 'IN_TRANSIT',
+          changedByEmployeeId: null,
+          externalEventId: 'evt_new_1',
+          reason: 'Fleetbase event: order.in_transit',
+        },
+      });
     });
   });
 

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import {
   Tag,
@@ -52,6 +53,8 @@ export function PosCouponInput({
   onAddPromotionCode,
   onRemovePromotionCode,
 }: PosCouponInputProps) {
+  const { t, i18n } = useTranslation('pos')
+  const locale = i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US'
   const [open, setOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [code, setCode] = useState('')
@@ -92,13 +95,17 @@ export function PosCouponInput({
   const handleSelectFromDropdown = async (item: PosPromoCouponSearchItem) => {
     const nowMs = Date.now()
     if (new Date(item.validTo).getTime() < nowMs) {
-      setFeedback({ ok: false, msg: `${item.code} has expired.` })
+      setFeedback({ ok: false, msg: t('cartOps.coupon.expiredError', { code: item.code }) })
       return
     }
     if (item.availability === 'UPCOMING' || new Date(item.validFrom).getTime() > nowMs) {
       setFeedback({
         ok: false,
-        msg: `${item.code} (${item.rewardSummary}) starts on ${new Date(item.validFrom).toLocaleDateString()}.`,
+        msg: t('cartOps.coupon.startsOnError', {
+          code: item.code,
+          summary: item.rewardSummary,
+          date: new Date(item.validFrom).toLocaleDateString(locale),
+        }),
       })
       return
     }
@@ -112,7 +119,10 @@ export function PosCouponInput({
       }
       setFeedback({
         ok: true,
-        msg: `Promotion ${normalized} (${item.rewardSummary}) applied`,
+        msg: t('cartOps.coupon.promoApplied', {
+          code: normalized,
+          summary: item.rewardSummary,
+        }),
       })
       setOpen(false)
       return
@@ -129,14 +139,17 @@ export function PosCouponInput({
         onAddCoupon(normalized)
         setFeedback({
           ok: true,
-          msg: `Coupon ${normalized} (${item.rewardSummary}) applied`,
+          msg: t('cartOps.coupon.couponApplied', {
+            code: normalized,
+            summary: item.rewardSummary,
+          }),
         })
         setOpen(false)
       } else {
-        setFeedback({ ok: false, msg: res.reason || 'Coupon is not valid' })
+        setFeedback({ ok: false, msg: res.reason || t('cartOps.coupon.couponInvalid') })
       }
     } catch (err: any) {
-      setFeedback({ ok: false, msg: err?.message || 'Unable to validate coupon' })
+      setFeedback({ ok: false, msg: err?.message || t('cartOps.coupon.validateCouponError') })
     } finally {
       setIsValidating(false)
     }
@@ -164,13 +177,20 @@ export function PosCouponInput({
       if (res.isValid) {
         onAddCoupon(trimmed)
         setCode('')
-        const summary = matchedDbItem?.rewardSummary ? ` (${matchedDbItem.rewardSummary})` : ''
-        setFeedback({ ok: true, msg: `Coupon ${trimmed}${summary} applied` })
+        setFeedback({
+          ok: true,
+          msg: matchedDbItem?.rewardSummary
+            ? t('cartOps.coupon.couponApplied', {
+                code: trimmed,
+                summary: matchedDbItem.rewardSummary,
+              })
+            : t('cartOps.coupon.couponAppliedSimple', { code: trimmed }),
+        })
       } else {
-        setFeedback({ ok: false, msg: res.reason || 'Promo or coupon code is not valid' })
+        setFeedback({ ok: false, msg: res.reason || t('cartOps.coupon.codeInvalid') })
       }
     } catch (err: any) {
-      setFeedback({ ok: false, msg: err?.message || 'Unable to validate code' })
+      setFeedback({ ok: false, msg: err?.message || t('cartOps.coupon.validateCodeError') })
     } finally {
       setIsValidating(false)
     }
@@ -192,7 +212,7 @@ export function PosCouponInput({
             >
               <span className="flex items-center gap-1.5 truncate">
                 <TicketPercent className="w-3.5 h-3.5 text-primary shrink-0" />
-                <span className="truncate">Browse DB Promotions &amp; Coupons...</span>
+                <span className="truncate">{t('cartOps.coupon.browseTrigger')}</span>
               </span>
               <ChevronsUpDown className="w-3.5 h-3.5 opacity-60 shrink-0" />
             </Button>
@@ -210,7 +230,11 @@ export function PosCouponInput({
                       : 'text-muted-foreground hover:bg-muted'
                   }`}
                 >
-                  {m === 'ALL' ? 'All Offers' : m === 'PROMOTION' ? 'Promo Codes' : 'Coupons'}
+                  {m === 'ALL'
+                    ? t('cartOps.coupon.filterAll')
+                    : m === 'PROMOTION'
+                      ? t('cartOps.coupon.filterPromo')
+                      : t('cartOps.coupon.filterCoupon')}
                 </button>
               ))}
             </div>
@@ -218,18 +242,18 @@ export function PosCouponInput({
               <CommandInput
                 value={searchQuery}
                 onValueChange={setSearchQuery}
-                placeholder="Search promo code, coupon, or name..."
+                placeholder={t('cartOps.coupon.searchPlaceholder')}
                 className="h-8 text-xs"
               />
               <CommandList className="max-h-[240px]">
                 {isSearching ? (
                   <div className="py-6 text-center text-xs text-muted-foreground flex items-center justify-center gap-1.5">
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    Searching promotions &amp; coupons...
+                    {t('cartOps.coupon.searching')}
                   </div>
                 ) : visibleItems.length === 0 ? (
                   <CommandEmpty className="py-6 text-center text-xs text-muted-foreground">
-                    No active/valid promotions or coupons found.
+                    {t('cartOps.coupon.empty')}
                   </CommandEmpty>
                 ) : (
                   <CommandGroup>
@@ -258,7 +282,9 @@ export function PosCouponInput({
                                 variant={item.kind === 'PROMOTION' ? 'default' : 'secondary'}
                                 className="text-[9px] px-1 py-0 h-4 shrink-0"
                               >
-                                {item.kind === 'PROMOTION' ? 'PROMO' : 'COUPON'}
+                                {item.kind === 'PROMOTION'
+                                  ? t('cartOps.coupon.badgePromo')
+                                  : t('cartOps.coupon.badgeCoupon')}
                               </Badge>
                               <span className="font-mono font-bold truncate">{item.code}</span>
                             </div>
@@ -275,15 +301,19 @@ export function PosCouponInput({
                             {isUpcoming ? (
                               <span className="flex items-center gap-1 text-[10px] text-amber-600 dark:text-amber-400 shrink-0">
                                 <CalendarClock className="w-3 h-3" />
-                                Starts {new Date(item.validFrom).toLocaleDateString()}
+                                {t('cartOps.coupon.startsDate', {
+                                  date: new Date(item.validFrom).toLocaleDateString(locale),
+                                })}
                               </span>
                             ) : isAlreadyApplied ? (
                               <span className="text-[10px] text-emerald-600 font-medium shrink-0">
-                                Applied
+                                {t('cartOps.coupon.applied')}
                               </span>
                             ) : (
                               <span className="text-[10px] shrink-0">
-                                Valid til {new Date(item.validTo).toLocaleDateString()}
+                                {t('cartOps.coupon.validTil', {
+                                  date: new Date(item.validTo).toLocaleDateString(locale),
+                                })}
                               </span>
                             )}
                           </div>
@@ -301,16 +331,16 @@ export function PosCouponInput({
       {/* Direct Promo / Coupon Code Entry */}
       <form onSubmit={handleApply} className="flex items-center gap-1.5">
         <div className="relative flex-1">
-          <Tag className="w-3.5 h-3.5 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Tag className="w-3.5 h-3.5 absolute start-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder="Enter promo or coupon code..."
-            className="h-8 pl-7 text-xs font-mono uppercase"
+            placeholder={t('cartOps.coupon.inputPlaceholder')}
+            className="h-8 ps-7 text-xs font-mono uppercase"
           />
         </div>
         <Button type="submit" size="sm" variant="secondary" disabled={isValidating || !code.trim()}>
-          {isValidating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Apply'}
+          {isValidating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : t('cartOps.coupon.applyBtn')}
         </Button>
       </form>
 
@@ -338,7 +368,7 @@ export function PosCouponInput({
               <Badge
                 key={`promo-${p}`}
                 variant="default"
-                className="text-[10px] gap-1 pr-1 font-mono"
+                className="text-[10px] gap-1 pe-1 font-mono"
               >
                 <Sparkles className="w-2.5 h-2.5" />
                 {p}
@@ -347,8 +377,8 @@ export function PosCouponInput({
                   <button
                     type="button"
                     onClick={() => onRemovePromotionCode(p)}
-                    className="hover:text-destructive ml-0.5"
-                    aria-label={`Remove promotion ${p}`}
+                    className="hover:text-destructive ms-0.5"
+                    aria-label={t('cartOps.coupon.removePromoAria', { code: p })}
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -362,15 +392,15 @@ export function PosCouponInput({
               <Badge
                 key={`coupon-${c}`}
                 variant="secondary"
-                className="text-[10px] gap-1 pr-1 font-mono"
+                className="text-[10px] gap-1 pe-1 font-mono"
               >
                 {c}
                 {info?.rewardSummary ? ` (${info.rewardSummary})` : ''}
                 <button
                   type="button"
                   onClick={() => onRemoveCoupon(c)}
-                  className="hover:text-destructive ml-0.5"
-                  aria-label={`Remove coupon ${c}`}
+                  className="hover:text-destructive ms-0.5"
+                  aria-label={t('cartOps.coupon.removeCouponAria', { code: c })}
                 >
                   <X className="w-3 h-3" />
                 </button>

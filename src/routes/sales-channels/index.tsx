@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BarChart3, FileText, Plus, ShieldCheck, Tag } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { PermissionGate, ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import {
@@ -29,9 +30,8 @@ import type { SalesChannelDto } from '@/modules/sales-channels/types/sales-chann
 export const Route = createFileRoute('/sales-channels/')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Sales Channels Directory',
-      description:
-        'Enterprise omnichannel governance directory, channel types, dual-control lifecycle approvals, and commercial policy overview.',
+      title: i18n.t('sales-channels:seo.indexTitle'),
+      description: i18n.t('sales-channels:seo.indexDesc'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -136,14 +136,12 @@ function SalesChannelsIndexRoute() {
         'status' in res &&
         res.status === 'PENDING_APPROVAL'
       ) {
-        setApprovalBanner(
-          'Transition held under ApprovalPolicy and queued for secondary dual-control approval.'
-        )
+        setApprovalBanner(t('routes.index.approvalHeldBanner'))
       }
       queryClient.invalidateQueries({ queryKey: ['sales-channels'] })
     },
     onError: (err) => {
-      setLifecycleError(err instanceof Error ? err.message : 'Action failed')
+      setLifecycleError(err instanceof Error ? err.message : t('routes.index.actionFailed'))
     },
   })
 
@@ -155,7 +153,7 @@ function SalesChannelsIndexRoute() {
       queryClient.invalidateQueries({ queryKey: ['sales-channels', 'lookups'] })
     },
     onError: (err) => {
-      setTypeError(err instanceof Error ? err.message : 'Failed to create channel type')
+      setTypeError(err instanceof Error ? err.message : t('routes.index.createTypeFailed'))
     },
   })
 
@@ -177,7 +175,7 @@ function SalesChannelsIndexRoute() {
       queryClient.invalidateQueries({ queryKey: ['sales-channels'] })
     },
     onError: (err) => {
-      setApprovalError(err instanceof Error ? err.message : 'Approval decision failed')
+      setApprovalError(err instanceof Error ? err.message : t('routes.index.approvalDecisionFailed'))
     },
   })
 
@@ -189,13 +187,10 @@ function SalesChannelsIndexRoute() {
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">
-              {t('module.title', { defaultValue: 'Sales Channels Management' })}
+              {t('title')}
             </h1>
             <p className="text-sm text-muted-foreground">
-              {t('module.subtitle', {
-                defaultValue:
-                  'Govern omnichannel storefronts, catalog listings, pricing, fulfillment locations, inventory policies, payments, and integrations.',
-              })}
+              {t('subtitle')}
             </p>
           </div>
 
@@ -207,7 +202,7 @@ function SalesChannelsIndexRoute() {
               onClick={() => setChannelTypeModalOpen(true)}
             >
               <Tag className="h-4 w-4" />
-              Channel Types
+              {t('routes.index.channelTypes')}
             </Button>
 
             <Button
@@ -217,20 +212,20 @@ function SalesChannelsIndexRoute() {
               onClick={() => setPendingApprovalsDrawerOpen(true)}
             >
               <ShieldCheck className="h-4 w-4 text-amber-500" />
-              Pending Approvals ({pendingApprovalsCount})
+              {t('routes.index.pendingApprovals', { count: pendingApprovalsCount })}
             </Button>
 
             <Link to="/sales-channels/reports">
               <Button variant="outline" size="sm" className="gap-1.5">
                 <BarChart3 className="h-4 w-4 text-primary" />
-                Reports
+                {t('routes.index.reports')}
               </Button>
             </Link>
 
             <Link to="/sales-channels/audit-logs">
               <Button variant="outline" size="sm" className="gap-1.5">
                 <FileText className="h-4 w-4 text-primary" />
-                Audit Logs
+                {t('routes.index.auditLogs')}
               </Button>
             </Link>
 
@@ -238,7 +233,7 @@ function SalesChannelsIndexRoute() {
               <Link to="/sales-channels/create">
                 <Button size="sm" className="gap-1.5">
                   <Plus className="h-4 w-4" />
-                  New Sales Channel
+                  {t('actions.createChannel')}
                 </Button>
               </Link>
             </PermissionGate>
@@ -257,7 +252,7 @@ function SalesChannelsIndexRoute() {
               className="h-6 text-xs"
               onClick={() => setApprovalBanner(null)}
             >
-              Dismiss
+              {t('routes.index.dismiss')}
             </Button>
           </div>
         )}

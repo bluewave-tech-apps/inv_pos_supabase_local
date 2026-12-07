@@ -81,7 +81,7 @@ export function PermissionCatalogTable({
         )
       default:
         return (
-          <span className="inline-flex items-center rounded bg-slate-800 border border-slate-700 px-2 py-0.5 text-[10px] font-medium text-slate-300">
+          <span className="inline-flex items-center rounded bg-secondary border border-border px-2 py-0.5 text-[10px] font-medium text-foreground/85">
             {t('security.permissions.standard')}
           </span>
         )
@@ -94,13 +94,13 @@ export function PermissionCatalogTable({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-3 flex-1 flex-wrap">
           <div className="relative flex-1 min-w-[240px] max-w-md">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               type="search"
               placeholder={t('security.permissions.searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 border-slate-800 bg-[#111622] text-white placeholder:text-slate-500 focus:border-amber-400"
+              className="pl-9 border-border bg-card text-foreground placeholder:text-slate-500 focus:border-primary"
             />
           </div>
 
@@ -111,7 +111,7 @@ export function PermissionCatalogTable({
                 e.target.value === 'all' ? 'all' : Number(e.target.value)
               )
             }
-            className="rounded-md border border-slate-800 bg-[#111622] px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+            className="rounded-md border border-border bg-card px-3 py-2 text-xs text-foreground focus:border-primary focus:outline-none"
           >
             <option value="all">{t('security.permissions.allModules')}</option>
             {modules.map((m) => (
@@ -124,7 +124,7 @@ export function PermissionCatalogTable({
           <select
             value={selectedSensitivity}
             onChange={(e) => setSelectedSensitivity(e.target.value)}
-            className="rounded-md border border-slate-800 bg-[#111622] px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+            className="rounded-md border border-border bg-card px-3 py-2 text-xs text-foreground focus:border-primary focus:outline-none"
           >
             <option value="all">{t('security.permissions.allSensitivities')}</option>
             <option value="STANDARD">{t('security.permissions.standard')}</option>
@@ -134,29 +134,29 @@ export function PermissionCatalogTable({
           </select>
         </div>
 
-        <div className="text-xs text-slate-400 font-mono">
+        <div className="text-xs text-muted-foreground font-mono">
           {t('security.permissions.showingCount', { filtered: filtered.length, total: permissions.length })}
         </div>
       </div>
 
       {/* Permissions Table */}
-      <div className="rounded-lg border border-slate-800 bg-[#0f1420] overflow-hidden shadow-xl">
+      <div className="rounded-lg border border-border bg-card overflow-hidden shadow-xl">
         <Table>
-          <TableHeader className="bg-slate-900/80 border-b border-slate-800">
-            <TableRow className="border-slate-800 hover:bg-transparent">
-              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+          <TableHeader className="bg-card/80 border-b border-border">
+            <TableRow className="border-border hover:bg-transparent">
+              <TableHead className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {t('security.permissions.colKeyLabel')}
               </TableHead>
-              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              <TableHead className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {t('security.permissions.colModule')}
               </TableHead>
-              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              <TableHead className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {t('security.permissions.colResourceAction')}
               </TableHead>
-              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              <TableHead className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {t('security.permissions.colSensitivity')}
               </TableHead>
-              <TableHead className="text-center text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              <TableHead className="text-center text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {t('security.permissions.colRoleGrants')}
               </TableHead>
             </TableRow>
@@ -164,7 +164,7 @@ export function PermissionCatalogTable({
           <TableBody>
             {filtered.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="h-28 text-center text-slate-500 text-xs">
+                <TableCell colSpan={5} className="h-28 text-center text-muted-foreground text-xs">
                   {t('security.permissions.noMatch')}
                 </TableCell>
               </TableRow>
@@ -172,40 +172,40 @@ export function PermissionCatalogTable({
               filtered.map((p) => (
                 <TableRow
                   key={p.id}
-                  className="border-slate-800/60 hover:bg-slate-900/50 transition-colors"
+                  className="border-border/60 hover:bg-secondary/80 transition-colors"
                 >
                   <TableCell className="py-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="flex h-7 w-7 items-center justify-center rounded bg-slate-800 text-amber-400 font-mono text-xs border border-slate-700">
+                      <div className="flex h-7 w-7 items-center justify-center rounded bg-secondary text-amber-400 font-mono text-xs border border-border">
                         <KeyRound className="h-3.5 w-3.5" />
                       </div>
                       <div>
-                        <div className="font-bold text-white text-sm">{p.displayName}</div>
+                        <div className="font-bold text-foreground text-sm">{p.displayName}</div>
                         <div className="font-mono text-[11px] text-amber-400/90">{p.key}</div>
                         {p.description && (
-                          <div className="text-[11px] text-slate-400 mt-0.5">{p.description}</div>
+                          <div className="text-[11px] text-muted-foreground mt-0.5">{p.description}</div>
                         )}
                       </div>
                     </div>
                   </TableCell>
 
-                  <TableCell className="text-xs text-slate-300">
-                    <span className="font-medium text-white">{p.module?.name || '—'}</span>
-                    <div className="font-mono text-[10px] text-slate-500">{p.module?.key}</div>
+                  <TableCell className="text-xs text-foreground/85">
+                    <span className="font-medium text-foreground">{p.module?.name || '—'}</span>
+                    <div className="font-mono text-[10px] text-muted-foreground">{p.module?.key}</div>
                   </TableCell>
 
                   <TableCell>
                     <div className="flex items-center gap-1 font-mono text-xs">
-                      <span className="text-slate-300">{p.resource}</span>
-                      <span className="text-slate-500">:</span>
+                      <span className="text-foreground/85">{p.resource}</span>
+                      <span className="text-muted-foreground">:</span>
                       <span className="text-amber-400 font-bold">{p.action}</span>
                     </div>
                   </TableCell>
 
                   <TableCell>{renderSensitivityBadge(p.sensitivity)}</TableCell>
 
-                  <TableCell className="text-center font-mono text-xs text-slate-300">
-                    <span className="rounded bg-slate-800 px-2 py-0.5 border border-slate-700">
+                  <TableCell className="text-center font-mono text-xs text-foreground/85">
+                    <span className="rounded bg-secondary px-2 py-0.5 border border-border">
                       {t('security.permissions.rolesCount', { count: p.roleCount })}
                     </span>
                   </TableCell>

@@ -79,6 +79,21 @@ export const RejectPurchaseOrderRequestSchema = z.object({
 });
 export type RejectPurchaseOrderRequest = z.infer<typeof RejectPurchaseOrderRequestSchema>;
 
+export const ReturnPurchaseOrderRequestSchema = z.object({
+  purchaseOrderId: z.string().min(1, 'Purchase Order ID is required'),
+  comments: z
+    .string()
+    .trim()
+    .min(3, 'Correction instructions must be at least 3 characters')
+    .max(1000),
+});
+export type ReturnPurchaseOrderRequest = z.infer<typeof ReturnPurchaseOrderRequestSchema>;
+
+export const UpdateDraftPurchaseOrderRequestSchema = CreatePurchaseOrderRequestSchema.extend({
+  purchaseOrderId: z.string().min(1, 'Purchase Order ID is required'),
+});
+export type UpdateDraftPurchaseOrderRequest = z.input<typeof UpdateDraftPurchaseOrderRequestSchema>;
+
 export const RevisePurchaseOrderRequestSchema = z.object({
   purchaseOrderId: z.string(),
   revisionReason: z.string().min(5, 'Formal revision reason is required').max(2000),
@@ -146,6 +161,16 @@ export interface PurchaseOrderLineDTO {
   notes?: string | null;
 }
 
+export interface PurchaseOrderApprovalDTO {
+  id: string;
+  stepNumber: number;
+  decision: string;
+  approverEmployeeId: string;
+  approverName?: string | null;
+  comments?: string | null;
+  decidedAt: string;
+}
+
 export interface PurchaseOrderDTO {
   id: string;
   companyId: string;
@@ -182,6 +207,7 @@ export interface PurchaseOrderDTO {
   submittedAt?: string | null;
   closedAt?: string | null;
   lines: PurchaseOrderLineDTO[];
+  approvals?: PurchaseOrderApprovalDTO[];
   createdAt: string;
   updatedAt: string;
 }

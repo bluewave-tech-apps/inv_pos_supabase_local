@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Trash2, Percent, DollarSign, Warehouse } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -32,12 +33,13 @@ export function CartLineEditor({
   allowDiscounts = true,
   onRequestOverride,
 }: CartLineEditorProps) {
+  const { t } = useTranslation('pos');
   const { updateItemQuantity, updateItemWarehouse, removeItem } = usePOSCartStore();
   const activeWarehouseId = item.warehouseId || defaultWarehouseId;
   const activeWarehouse = warehouses.find((w) => w.warehouseId === activeWarehouseId);
   const warehouseLabel = activeWarehouse
     ? `${activeWarehouse.warehouseCode ? `${activeWarehouse.warehouseCode} - ` : ''}${activeWarehouse.warehouseName}`
-    : 'Select warehouse';
+    : t('registerOps.cartLine.selectWarehouse');
 
   return (
     <div className="rounded-lg border bg-card p-3 space-y-2.5">
@@ -47,20 +49,55 @@ export function CartLineEditor({
             <span className="font-medium text-sm truncate">{item.name}</span>
             {item.isManualPriceOverride && (
               <Badge variant="outline" className="text-[10px] border-amber-500 text-amber-600">
-                Override
+                {t('registerOps.cartLine.overrideBadge')}
               </Badge>
             )}
           </div>
           <p className="text-xs font-mono text-muted-foreground">
-            {item.sku} · Unit ${Number(item.unitPrice).toFixed(2)} / {item.unitSymbol}
+            {t('registerOps.cartLine.unitPriceMeta', {
+              sku: item.sku,
+              price: Number(item.unitPrice).toFixed(2),
+              unit: item.unitSymbol,
+            })}
+            {item.isManualPriceOverride && item.basePrice && (
+              <span className="ms-2 text-amber-500">
+                {t('registerOps.cartLine.refPriceMeta', {
+                  price: Number(item.basePrice).toFixed(2),
+                })}
+              </span>
+            )}
           </p>
+          {(() => {
+            const minPriceStr =
+              item.minimumSellingPrice ??
+              item.pricingSnapshot?.minimumSellingPrice?.effectiveMinimumPrice ??
+              null;
+            if (!minPriceStr) return null;
+            const qty = Math.max(1, Number(item.quantity) || 1);
+            const netUnit = (Number(item.unitPrice) * qty - Number(item.discountAmount || 0)) / qty;
+            if (netUnit >= Number(minPriceStr)) return null;
+            return (
+              <p className="text-[11px] font-medium text-destructive">
+                {t('registerOps.cartLine.belowMinPrice', {
+                  minPrice: Number(minPriceStr).toFixed(2),
+                })}
+              </p>
+            );
+          })()}
+          {item.isManualPriceOverride && item.manualPriceReason && (
+            <p className="text-[11px] text-amber-600 truncate">
+              {t('registerOps.cartLine.reasonPrefix', { reason: item.manualPriceReason })}
+            </p>
+          )}
         </div>
 
-        <div className="text-right shrink-0">
+        <div className="text-end shrink-0">
           <p className="font-semibold text-sm tabular-nums">${Number(item.lineTotal).toFixed(2)}</p>
           {Number(item.discountAmount) > 0 && (
             <p className="text-[11px] text-emerald-600 tabular-nums">
-              -${Number(item.discountAmount).toFixed(2)} disc
+              {t('registerOps.cartLine.discountMeta', {
+                amount: Number(item.discountAmount).toFixed(2),
+              })}
             </p>
           )}
         </div>
@@ -73,7 +110,7 @@ export function CartLineEditor({
             min={1}
             step={1}
             value={item.quantity}
-            ariaLabel={`Quantity for ${item.name}`}
+            ariaLabel={t('registerOps.cartLine.quantityAria', { name: item.name })}
             onChange={(val) => updateItemQuantity(item.inventoryItemId, val)}
           />
         </div>
@@ -108,10 +145,10 @@ export function CartLineEditor({
               size="sm"
               className="h-7 px-2 text-xs"
               onClick={() => onRequestOverride(item, 'MANUAL_DISCOUNT')}
-              title="Apply / Request Discount"
+              title={t('registerOps.cartLine.discountTooltip')}
             >
-              <Percent className="h-3 w-3 mr-1" />
-              Disc
+              <Percent className="h-3 w-3 me-1" />
+              {t('registerOps.cartLine.discButton')}
             </Button>
           )}
           {onRequestOverride && (
@@ -121,10 +158,10 @@ export function CartLineEditor({
               size="sm"
               className="h-7 px-2 text-xs"
               onClick={() => onRequestOverride(item, 'PRICE_OVERRIDE')}
-              title="Price Override"
+              title={t('registerOps.cartLine.priceOverrideTooltip')}
             >
-              <DollarSign className="h-3 w-3 mr-1" />
-              Price
+              <DollarSign className="h-3 w-3 me-1" />
+              {t('registerOps.cartLine.priceButton')}
             </Button>
           )}
           <Button

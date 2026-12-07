@@ -158,6 +158,7 @@
     "salesFulfillment": "Warehouse Fulfillment",
     "salesInvoices": "Sales Invoices",
     "salesCredit": "Credit Control",
+    "salesSettings": "Sales & Pricing Settings",
     "sectionFulfillment": "Fulfillment & Delivery",
     "fulfillmentDashboard": "Fulfillment Dashboard",
     "fulfillmentAllocation": "Warehouse Allocation",
@@ -233,6 +234,9 @@
     "notFound": "Page Not Found",
     "notFoundTitle": "404 - Page Not Found",
     "notFoundDescription": "The requested route or resource could not be found or has been relocated within the workspace.",
+    "unexpectedTitle": "Something Went Wrong",
+    "unexpectedDescription": "An unexpected error occurred while rendering this page. You can try again or return to the dashboard.",
+    "retry": "Try Again",
     "returnHome": "Back to Dashboard",
     "goBack": "Go Back",
     "openSearch": "Search Pages (Ctrl+K)"
@@ -297,7 +301,30 @@
       "page": "Page",
       "all": "All",
       "searchPlaceholder": "Search records..."
-    }
+    },
+    "datePicker": {
+      "placeholder": "Pick a date",
+      "clearDate": "Clear date"
+    },
+    "combobox": {
+      "placeholder": "Select an option...",
+      "searchPlaceholder": "Type to search...",
+      "emptyText": "No matching results found.",
+      "loading": "Loading...",
+      "clearSelection": "Clear selection",
+      "noneOption": "None (Clear selection)"
+    },
+    "cancel": "Cancel",
+    "close": "Close",
+    "saving": "Saving...",
+    "saveChanges": "Save Changes",
+    "description": "Description",
+    "createdAt": "Created At",
+    "updatedAt": "Updated At",
+    "loading": "Loading...",
+    "dismiss": "Dismiss",
+    "more": "More",
+    "systemReserved": "System Reserved"
   },
   "admin": {
     "title": "Admin Telemetry & Operations",
@@ -1054,6 +1081,34 @@
       "lastUpdated": "Last Updated:",
       "author": "Author:"
     },
+    "media": {
+      "galleryTitle": "Product Photos",
+      "coverBadge": "Cover",
+      "coverBtn": "Cover",
+      "setAsCover": "Set as Cover",
+      "addPhoto": "Add Photo",
+      "uploading": "Uploading photo...",
+      "dropzoneTitle": "Click or drop product photos here",
+      "dropzoneSub": "Tap to choose from gallery or camera",
+      "limitsHint": "JPG, PNG, WebP • Max 1 MB each • Up to 5 photos",
+      "maxReached": "Maximum of 5 images reached. Delete an existing photo first.",
+      "maxReachedShort": "Maximum 5 images reached",
+      "noImagesYet": "No product photos uploaded",
+      "lockedNotice": "Images are locked while product is pending approval or archived.",
+      "moveEarlier": "Move earlier",
+      "moveLater": "Move later",
+      "deletePhoto": "Delete photo",
+      "deleteConfirmTitle": "Delete Product Image?",
+      "deleteConfirmDesc": "This permanently deletes \"{{fileName}}\" from storage. If this is the cover photo, the next image will automatically become the cover.",
+      "deleteAction": "Delete Image",
+      "deleting": "Deleting...",
+      "expandView": "Open fullscreen viewer",
+      "closeLightbox": "Close viewer",
+      "prevSlide": "Previous image",
+      "nextSlide": "Next image",
+      "legacyTitle": "Legacy External Image",
+      "legacyHint": "Upload photos above to replace with managed gallery images."
+    },
     "variantsPage": {
       "loading": "Loading product and variants...",
       "loadError": "Failed to load product",
@@ -1232,7 +1287,14 @@
         "safetyDesc": "Non-overlapping rates & zero conversion drift"
       },
       "searchPlaceholder": "Filter lookups by name, domain, or description...",
-      "itemsCount": "{{count}} items"
+      "itemsCount": "{{count}} items",
+      "breadcrumbLabel": "Breadcrumb",
+      "badges": {
+        "singleCompany": "Single-Company",
+        "boundarySafe": "Boundary-Safe",
+        "precision12Dec": "12-Dec Precision",
+        "gistValidated": "GiST Validated"
+      }
     },
     "domains": {
       "geography": {
@@ -1410,7 +1472,12 @@
         "phoneLabel": "International Phone Prefix",
         "activeLabel": "Active country available for addresses and taxes",
         "errIso2": "ISO-2 must be exactly 2 uppercase letters",
-        "errIso3": "ISO-3 must be exactly 3 uppercase letters"
+        "errIso3": "ISO-3 must be exactly 3 uppercase letters",
+        "errCreate": "Failed to create country",
+        "placeholderCode2": "e.g. EG",
+        "placeholderCode3": "e.g. EGY",
+        "placeholderName": "e.g. Egypt",
+        "placeholderPhone": "e.g. +20"
       },
       "regions": {
         "title": "Administrative Regions",
@@ -1430,7 +1497,19 @@
         "codeLabel": "Region Code",
         "nameLabel": "Region Name",
         "parentLabel": "Parent Region (Optional)",
-        "activeLabel": "Active region for operational facilities"
+        "activeLabel": "Active region for operational facilities",
+        "errCreate": "Failed to create region",
+        "placeholderCode": "e.g. EG-C",
+        "placeholderType": "e.g. Governorate / State",
+        "placeholderName": "e.g. Cairo",
+        "viewTable": "Table",
+        "viewTree": "Hierarchy Tree",
+        "validationHint": "(Regions enforce same-country parent validation with zero circular loops)",
+        "treeTitle": "Administrative Hierarchy Tree",
+        "noDivisions": "No regional divisions defined for this country",
+        "noneTopLevel": "None (Top-Level)",
+        "noneTopLevelProvince": "None (Top-Level Province / Governorate)",
+        "regionTypeLabel": "Region Type"
       },
       "addressTypes": {
         "title": "Address Types",
@@ -1448,7 +1527,11 @@
         "codeLabel": "Type Code",
         "nameLabel": "Type Name",
         "descLabel": "Description",
-        "activeLabel": "Active classification role"
+        "activeLabel": "Active classification role",
+        "errCreate": "Failed to create address type",
+        "placeholderCode": "e.g. FACTORY",
+        "placeholderName": "e.g. Manufacturing Plant Facility",
+        "placeholderDesc": "Role in logistics, billing, or physical operations..."
       },
       "addresses": {
         "title": "Address Catalog",
@@ -1466,7 +1549,41 @@
         "colCountry": "Country",
         "colPostal": "Postal Code",
         "colGps": "GPS Coordinates",
-        "colStatus": "Status"
+        "colStatus": "Status",
+        "errLatRange": "Latitude must be between -90 and 90 degrees",
+        "errLngRange": "Longitude must be between -180 and 180 degrees",
+        "errSave": "Failed to save address",
+        "placeholderCity": "e.g. Cairo",
+        "placeholderDistrict": "e.g. Heliopolis",
+        "placeholderStreet": "e.g. 15 El-Merghany Street",
+        "placeholderBuilding": "e.g. Building 4B",
+        "placeholderPostal": "e.g. 11341",
+        "placeholderLat": "e.g. 30.044420",
+        "placeholderLng": "e.g. 31.235712",
+        "placeholderLandmark": "e.g. Gate 2, beside logistics depot",
+        "bldgPrefix": "Bldg {{num}}",
+        "floorPrefix": "Fl {{num}}",
+        "aptPrefix": "Apt {{num}}",
+        "unmapped": "Unmapped",
+        "countryLabel": "Country",
+        "adminRegionOptional": "Administrative Region (Optional)",
+        "regionNone": "None (National / Unspecified)",
+        "cityLabel": "City / Municipality",
+        "districtLabel": "District / Area",
+        "streetLabel": "Street Name / Avenue",
+        "buildingLabel": "Building Number / Name",
+        "postalLabel": "Postal Code / ZIP",
+        "latLabel": "GPS Latitude (-90 to +90)",
+        "lngLabel": "GPS Longitude (-180 to +180)",
+        "landmarksLabel": "Additional Landmarks / Directions",
+        "associateTitle": "Optional: Associate with Operating Facility",
+        "targetEntityLabel": "Target Entity",
+        "entityNone": "None (Address Catalog only)",
+        "entityBranch": "Branch",
+        "entityWarehouse": "Warehouse",
+        "selectFacilityLabel": "Select Facility",
+        "selectFacilityOption": "Select facility...",
+        "addressRoleLabel": "Address Role"
       },
       "company": {
         "title": "Enterprise Company Profile",
@@ -1500,7 +1617,9 @@
         "emailLabel": "Corporate Email",
         "phoneLabel": "Main Phone",
         "websiteLabel": "Official Website URL",
-        "saveBtn": "Save Enterprise Profile"
+        "saveBtn": "Save Enterprise Profile",
+        "errLoad": "Failed to load enterprise profile",
+        "errUpdate": "Failed to update company profile"
       },
       "branchTypes": {
         "title": "Branch Types",
@@ -1518,7 +1637,10 @@
         "colClassification": "Branch Classification Name",
         "codeLabel": "Classification Code",
         "nameLabel": "Display Name",
-        "activeLabel": "Active for selection in new branches"
+        "activeLabel": "Active for selection in new branches",
+        "errCreate": "Failed to create branch type",
+        "placeholderCode": "e.g. FULFILLMENT_HUB",
+        "placeholderName": "e.g. Fulfillment Hub"
       },
       "branches": {
         "title": "Branches & Sites",
@@ -1599,7 +1721,30 @@
         "saveAssignment": "Assign Manager",
         "managerAssignRestricted": "Read-only",
         "managerCreateHelp": "Designate an active, authenticated employee to lead this branch.",
-        "noManagerPill": "No Manager"
+        "noManagerPill": "No Manager",
+        "viewDetails": "View Branch Details",
+        "editBranch": "Edit Branch",
+        "detailsTitle": "Branch Details",
+        "detailsSubtitle": "Comprehensive branch profile, contact details, and assigned executive manager",
+        "editAction": "Edit Branch",
+        "editTitle": "Edit Branch",
+        "editDescription": "Update branch profile details, contact information, and operational hierarchy",
+        "colCompany": "Company",
+        "errSelectCompany": "Please select a company.",
+        "errCreate": "Failed to create branch",
+        "errAssignManager": "Failed to assign branch manager.",
+        "errLoadDetails": "Failed to load branch details",
+        "errUpdate": "Failed to update branch",
+        "executiveFallback": "Branch Executive",
+        "staffFallback": "Staff",
+        "rootLevelFallback": "None (Root Level Branch)",
+        "enterpriseFallback": "Enterprise",
+        "placeholderCode": "e.g. BR-ALEX-01",
+        "placeholderEditCode": "BR-001",
+        "placeholderName": "e.g. Alexandria Distribution Hub",
+        "placeholderEditName": "e.g. Cairo Main Branch",
+        "placeholderEmail": "branch@company.com",
+        "placeholderPhone": "+20 3 555 1234"
       },
       "departments": {
         "title": "Departments",
@@ -1625,7 +1770,10 @@
         "fieldParentNone": "None (Top-Level Division)",
         "fieldCode": "Department Code",
         "fieldName": "Department Name",
-        "fieldActive": "Active department"
+        "fieldActive": "Active department",
+        "errCreate": "Failed to create department",
+        "placeholderCode": "e.g. DEPT-LOG-01",
+        "placeholderName": "e.g. Inbound Receiving & QA"
       },
       "businessActivities": {
         "title": "Business Activities",
@@ -1646,7 +1794,12 @@
         "codeLabel": "Activity Code",
         "nameLabel": "Activity Name",
         "descLabel": "Description",
-        "activeLabel": "Active commercial activity"
+        "activeLabel": "Active commercial activity",
+        "errCreate": "Failed to create business activity",
+        "errSetPrimary": "Failed to set primary activity",
+        "placeholderCode": "e.g. WHOLESALE_FOOD",
+        "placeholderName": "e.g. Wholesale of Food, Beverages and Tobacco",
+        "placeholderDesc": "Operational description or license terms..."
       },
       "stores": {
         "title": "Store Master & Sales Locations",
@@ -1686,7 +1839,11 @@
         "strictZeroFloor": "Strict Zero-Floor",
         "backToStores": "Back to Stores Directory",
         "loadError": "Store not found or failed to load.",
-        "confirmDeactivate": "Are you sure you want to deactivate this warehouse link?"
+        "confirmDeactivate": "Are you sure you want to deactivate this warehouse link?",
+        "errStatusUpdate": "Failed to update store status",
+        "errOperation": "Operation failed",
+        "localBranchFallback": "Local Branch",
+        "subtitleSummary": "Branch: {{branchCode}} - {{branchName}} • Type: {{storeType}} • Base Currency: {{currencyCode}}"
       },
       "storeApprovals": {
         "title": "Warehouse Assignment Approvals",
@@ -1821,7 +1978,10 @@
         "typeCode": "Type Code",
         "displayName": "Display Name",
         "activeType": "Active warehouse type",
-        "errorCreate": "Failed to create warehouse type"
+        "errorCreate": "Failed to create warehouse type",
+        "placeholderCode": "e.g. COLD_STORAGE",
+        "placeholderName": "e.g. Temperature-Controlled Cold Storage",
+        "placeholderDesc": "Operational characteristics or restrictions..."
       },
       "warehouseStatuses": {
         "title": "Warehouse Statuses",
@@ -1839,7 +1999,9 @@
         "statusCode": "Status Code",
         "displayName": "Display Name",
         "activeStatus": "Operational (allows stock storage and picking)",
-        "errorCreate": "Failed to create warehouse status"
+        "errorCreate": "Failed to create warehouse status",
+        "placeholderCode": "e.g. UNDER_MAINTENANCE",
+        "placeholderName": "e.g. Under Maintenance"
       },
       "zones": {
         "title": "Warehouse Zones",
@@ -1861,7 +2023,10 @@
         "zoneType": "Functional Zone Type",
         "zoneName": "Zone Name",
         "activeZone": "Active operational zone",
-        "errorCreate": "Failed to create warehouse zone"
+        "errorCreate": "Failed to create warehouse zone",
+        "placeholderCode": "e.g. ZN-RECEIVE-01",
+        "placeholderName": "e.g. Inbound Dock & QA Receiving Bay",
+        "placeholderDesc": "Operational capacity, temperature range, or staging limits..."
       },
       "zoneTypes": {
         "title": "Warehouse Zone Types",
@@ -1879,7 +2044,10 @@
         "typeCode": "Zone Type Code",
         "displayName": "Display Name",
         "activeType": "Active zone type",
-        "errorCreate": "Failed to create zone type"
+        "errorCreate": "Failed to create zone type",
+        "placeholderCode": "e.g. CROSS_DOCK",
+        "placeholderName": "e.g. Cross-Docking Transshipment Area",
+        "placeholderDesc": "Operational description or material handling rules..."
       },
       "locations": {
         "title": "Warehouse Storage Locations",
@@ -1919,7 +2087,12 @@
         "maxWeightKg": "Maximum Weight Capacity (kg)",
         "maxVolumeM3": "Maximum Volume Capacity (m³)",
         "activeCoordinate": "Active storage coordinate available for putaway and picking",
-        "errorCreate": "Failed to create storage location"
+        "errorCreate": "Failed to create storage location",
+        "colName": "Name",
+        "placeholderCode": "e.g. A01-R02-S03-B04",
+        "placeholderName": "e.g. Row 1 Cold Rack Top Shelf Bin 4",
+        "placeholderWeight": "e.g. 1500.000",
+        "placeholderVolume": "e.g. 4.250"
       },
       "locationTypes": {
         "title": "Storage Location Types",
@@ -1937,7 +2110,10 @@
         "typeCode": "Type Code",
         "displayName": "Display Name",
         "activeType": "Active location type",
-        "errorCreate": "Failed to create location type"
+        "errorCreate": "Failed to create location type",
+        "placeholderCode": "e.g. FLOW_RACK",
+        "placeholderName": "e.g. Carton Flow Gravity Rack",
+        "placeholderDesc": "Dimensional characteristics or storage capabilities..."
       },
       "storageConditions": {
         "title": "Environmental Storage Conditions",
@@ -1978,7 +2154,16 @@
         "handlingNotes": "Operational Handling Notes",
         "errTempMinMax": "Minimum temperature cannot exceed maximum temperature",
         "errHumidityMinMax": "Minimum humidity cannot exceed maximum humidity",
-        "errConfigure": "Failed to configure warehouse limits"
+        "errConfigure": "Failed to configure warehouse limits",
+        "colDescription": "Description",
+        "placeholderCode": "e.g. ULTRA_LOW_FREEZER",
+        "placeholderName": "e.g. Ultra-Low Deep Freeze (-80°C)",
+        "placeholderDesc": "Pharmaceutical, vaccine, or cryogenic requirements...",
+        "placeholderMinTemp": "e.g. 2.0",
+        "placeholderMaxTemp": "e.g. 8.0",
+        "placeholderMinHum": "e.g. 35",
+        "placeholderMaxHum": "e.g. 65",
+        "placeholderNotes": "e.g. Calibrated cold-chain sensors log telemetry every 5 minutes"
       },
       "serviceBranches": {
         "title": "Central Warehouse Service Authorizations",
@@ -2006,7 +2191,16 @@
         "colCode": "Category Code",
         "colName": "Measurement Dimension",
         "colDescription": "Usage Description",
-        "colStatus": "Status"
+        "colStatus": "Status",
+        "errCreate": "Failed to create unit category",
+        "placeholderCode": "e.g. TIME_DURATION",
+        "placeholderName": "e.g. Time & Duration",
+        "placeholderDesc": "Standard temporal intervals for shift durations and batch aging",
+        "unitsCount": "{{count}} units",
+        "dimensionCodeLabel": "Dimension Code",
+        "categoryNameLabel": "Category Name",
+        "descriptionLabel": "Description",
+        "activeLabel": "Active measurement dimension"
       },
       "units": {
         "title": "Units of Measure",
@@ -2045,7 +2239,12 @@
         "fieldBaseUnitHelp": "Only one base unit can exist per category. The base unit must have factor equal to exactly 1.0.",
         "fieldFactor": "Linear Factor to Base",
         "fieldPrecision": "Display Decimal Places (0 - 6)",
-        "fieldActive": "Active unit available for catalog items and stock movements"
+        "fieldActive": "Active unit available for catalog items and stock movements",
+        "errCreate": "Failed to create unit of measure",
+        "placeholderCode": "e.g. KG / LTR / PCS",
+        "placeholderSymbol": "e.g. kg / L / pcs",
+        "placeholderName": "e.g. Kilogram / Liter / Box of 24",
+        "placeholderFactor": "e.g. 0.001 (for Gram -> KG)"
       },
       "currencies": {
         "title": "Currencies",
@@ -2068,7 +2267,12 @@
         "symbolLabel": "Symbol / Glyph",
         "nameLabel": "Currency Name",
         "decimalsLabel": "Decimal Precision (0 - 6)",
-        "activeLabel": "Active currency available for transactions and exchange rate schedules"
+        "activeLabel": "Active currency available for transactions and exchange rate schedules",
+        "errIsoCode": "Currency code must be exactly 3 uppercase letters (ISO 4217)",
+        "errCreate": "Failed to create currency",
+        "placeholderCode": "e.g. USD / EUR / SAR",
+        "placeholderSymbol": "e.g. $ / € / ﷼",
+        "placeholderName": "e.g. United States Dollar"
       },
       "exchangeRates": {
         "title": "Historical Currency Exchange Rates",
@@ -2104,7 +2308,13 @@
         "fieldRateType": "Rate Type",
         "fieldEffectiveFrom": "Effective From",
         "fieldEffectiveTo": "Effective To (Optional)",
-        "fieldSource": "Source / Quotation Reference"
+        "fieldSource": "Source / Quotation Reference",
+        "errDistinct": "From currency and To currency must be distinct",
+        "errPositiveRate": "Rate must be a strictly positive numeric factor",
+        "errCreate": "Failed to record currency rate",
+        "placeholderRate": "e.g. 50.250000000000",
+        "placeholderSource": "e.g. Central Bank Official Fixing",
+        "effectiveRateForDate": "Effective Rate for {{date}}:"
       },
       "taxJurisdictions": {
         "title": "Tax Jurisdictions",
@@ -2122,7 +2332,11 @@
         "countryLabel": "Country",
         "codeLabel": "Jurisdiction Code",
         "nameLabel": "Authority Display Name",
-        "activeLabel": "Active tax jurisdiction"
+        "activeLabel": "Active tax jurisdiction",
+        "errCreate": "Failed to create tax jurisdiction",
+        "placeholderCode": "e.g. ETA_EGYPT",
+        "placeholderName": "e.g. Egyptian Tax Authority (ETA)",
+        "countryIdLabel": "Country ID {{id}}"
       },
       "taxes": {
         "title": "Statutory Taxes",
@@ -2148,7 +2362,10 @@
         "fieldCode": "Tax Code",
         "fieldName": "Tax Name",
         "fieldCompound": "Compound Tax (Calculated on top of other applicable statutory taxes)",
-        "fieldActive": "Active statutory tax"
+        "fieldActive": "Active statutory tax",
+        "errCreate": "Failed to create statutory tax",
+        "placeholderCode": "e.g. VAT_STANDARD",
+        "placeholderName": "e.g. Value Added Tax (Standard 14%)"
       },
       "taxTypes": {
         "title": "Tax Types",
@@ -2166,7 +2383,11 @@
         "codeLabel": "Type Code",
         "nameLabel": "Display Name",
         "descLabel": "Description",
-        "activeLabel": "Active tax type"
+        "activeLabel": "Active tax type",
+        "errCreate": "Failed to create tax type",
+        "placeholderCode": "e.g. EXCISE",
+        "placeholderName": "e.g. Special Excise Duty",
+        "placeholderDesc": "Statutory law reference, taxable basis, or applicability..."
       },
       "taxCategories": {
         "title": "Tax Categories",
@@ -2184,7 +2405,11 @@
         "codeLabel": "Category Code",
         "nameLabel": "Display Name",
         "descLabel": "Description",
-        "activeLabel": "Active tax category"
+        "activeLabel": "Active tax category",
+        "errCreate": "Failed to create tax category",
+        "placeholderCode": "e.g. REVERSE_CHARGE",
+        "placeholderName": "e.g. Reverse Charge Mechanism (B2B Import)",
+        "placeholderDesc": "Rules governing application on invoice line items..."
       },
       "taxRates": {
         "title": "Date-Effective Tax Rates",
@@ -2210,7 +2435,11 @@
         "fieldTax": "Statutory Tax Item",
         "fieldRate": "Tax Rate Percentage [0.0 - 100.0]",
         "fieldEffectiveFrom": "Effective From",
-        "fieldEffectiveTo": "Effective To (Optional)"
+        "fieldEffectiveTo": "Effective To (Optional)",
+        "errRateRange": "Tax rate percentage must be between 0.0% and 100.0%",
+        "errCreate": "Failed to record tax rate schedule",
+        "placeholderRate": "e.g. 14.000000",
+        "effectiveTaxRateOnDate": "Effective Tax Rate on {{date}}:"
       }
     },
     "promotions": {
@@ -2260,6 +2489,52 @@
       "releaseCoupon": "Release Coupon",
       "disableCoupon": "Disable Coupon",
       "assignCustomer": "Assign to Customer"
+    },
+    "navigation": {
+      "lookups": "Lookups"
+    },
+    "categories": {
+      "warehouse": "Warehouse"
+    },
+    "table": {
+      "searchPlaceholder": "Search records...",
+      "createNew": "Create New",
+      "emptyMessage": "No records found matching criteria",
+      "allCount": "All ({{count}})",
+      "active": "Active",
+      "inactive": "Inactive",
+      "dismiss": "Dismiss",
+      "actions": "Actions",
+      "editTooltip": "Edit Record",
+      "activateTooltip": "Activate Record",
+      "deactivateTooltip": "Deactivate Record",
+      "deleteTooltip": "Delete Record",
+      "showingRange": "Showing {{from}} to {{to}} of {{total}} records",
+      "perPage": "Per page:",
+      "deactivateTitle": "Deactivate Record",
+      "activateTitle": "Activate Record",
+      "deactivateDesc": "Are you sure you want to deactivate this record? Inactive records cannot be selected in new transactions.",
+      "activateDesc": "Are you sure you want to activate this record? It will immediately become available for selection.",
+      "cancel": "Cancel",
+      "confirmDeactivate": "Confirm Deactivate",
+      "confirmActivate": "Confirm Activate",
+      "deleteTitle": "Delete Master Record",
+      "deleteDesc": "Are you sure you want to delete this record? This action cannot be undone. If this record is referenced by transactions or operational models, database referential integrity will prevent deletion.",
+      "deleteConfirm": "Delete Record",
+      "errUpdateStatus": "Failed to update record status",
+      "errDeleteReferenced": "Cannot delete referenced master data"
+    },
+    "dialog": {
+      "saveRecord": "Save Record",
+      "cancel": "Cancel"
+    },
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "select": {
+      "parentRequired": "Please select a parent option first",
+      "placeholder": "Select an option..."
     }
   },
   "pos": {
@@ -2466,5 +2741,51 @@
     "colTotal": "Total",
     "colOutstanding": "Outstanding",
     "colActions": "Actions"
+  },
+  "maps": {
+    "searchPlaceholder": "Search for a place, street, or landmark...",
+    "searchInCountry": "Scope: {{country}}",
+    "searchWorldwide": "Worldwide",
+    "searching": "Searching places...",
+    "noResults": "No matching places found.",
+    "clearSearch": "Clear search",
+    "myLocation": "Use My Location",
+    "locating": "Locating...",
+    "locationUnavailable": "Current location is unavailable.",
+    "locationPermissionDenied": "Location permission was denied. Please enable it in your browser settings.",
+    "locationTimeout": "Location request timed out. Please try again.",
+    "geolocationUnsupported": "Geolocation is not supported in this browser or context.",
+    "mapTypeRoadmap": "Map",
+    "mapTypeSatellite": "Satellite",
+    "mapTypeHybrid": "Hybrid",
+    "fullscreen": "Fullscreen",
+    "exitFullscreen": "Exit fullscreen",
+    "copyCoordinates": "Copy coordinates",
+    "coordinatesCopied": "Copied!",
+    "openInGoogleMaps": "Open in Google Maps",
+    "resolvingAddress": "Resolving address details...",
+    "clickOrDragHint": "Click anywhere on the map or drag the pin to adjust location.",
+    "autoFillFromMap": "Auto-fill address from map",
+    "autoFillHint": "Updates country, region, city, district, street & postal code automatically.",
+    "applyToForm": "Apply to form",
+    "missingApiKeyTitle": "Google Maps API Key Not Configured",
+    "missingApiKeyDescription": "Set VITE_GOOGLE_MAPS_APIKEY in your .env file to enable interactive map selection.",
+    "loadErrorTitle": "Unable to Load Google Maps",
+    "loadErrorDescription": "Please verify VITE_GOOGLE_MAPS_APIKEY and ensure Maps JavaScript API, Places API, and Geocoding API are enabled.",
+    "loadingMap": "Loading map...",
+    "selectedLocation": "Selected location",
+    "noLocationSelected": "No location selected yet"
+  },
+  "rateLimit": {
+    "bannerTitle": "Request rate limit reached",
+    "bannerDescription": "Traffic is temporarily throttled to protect terminal stability.",
+    "retryIn": "Retry in {{countdown}}",
+    "dismiss": "Dismiss rate limit notice",
+    "toastTitle": "Request limit reached",
+    "toastDescription": "You are sending requests too quickly. Please wait {{seconds}}s before trying again.",
+    "authLockedTitle": "Too many attempts",
+    "authLockedCountdown": "Please wait {{countdown}} before trying again.",
+    "waitButtonLabel": "Wait {{countdown}}",
+    "syncPausedToast": "Offline sync paused for {{seconds}}s due to rate limit. Queued items are safe."
   }
 }

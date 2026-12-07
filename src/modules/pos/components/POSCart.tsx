@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   ShoppingCart,
   Trash2,
@@ -78,6 +79,7 @@ export function POSCart({
   branchId,
   className,
 }: POSCartProps) {
+  const { t } = useTranslation('pos');
   const {
     items,
     customerId,
@@ -117,9 +119,13 @@ export function POSCart({
   const customerOptions = useMemo<ComboboxOption[]>(() => {
     const walkInOption: ComboboxOption = {
       value: '__WALK_IN__',
-      label: 'Walk-In Retail Customer',
-      subLabel: requireCustomerOnSale ? 'Blocked by POS policy' : 'Standard retail counter sale',
-      badge: requireCustomerOnSale ? 'Restricted' : 'Default',
+      label: t('cartOps.cart.walkInLabel'),
+      subLabel: requireCustomerOnSale
+        ? t('cartOps.cart.walkInBlocked')
+        : t('cartOps.cart.walkInDefaultSub'),
+      badge: requireCustomerOnSale
+        ? t('cartOps.cart.restrictedBadge')
+        : t('cartOps.cart.defaultBadge'),
       keywords: ['walk-in', 'walkin', 'anonymous', 'retail'],
     };
     const mapped = customers.map((c) => ({
@@ -127,13 +133,19 @@ export function POSCart({
       label: `${c.name} (${c.code})`,
       subLabel:
         Number(c.availableCreditBalance) > 0
-          ? `Store Credit: ${currencySymbol}${Number(c.availableCreditBalance).toFixed(2)}`
-          : `Customer Code: ${c.code}`,
-      badge: Number(c.discountPercent) > 0 ? `${c.discountPercent}% VIP` : undefined,
+          ? t('cartOps.cart.storeCreditSub', {
+              currency: currencySymbol,
+              amount: Number(c.availableCreditBalance).toFixed(2),
+            })
+          : t('cartOps.cart.customerCodeSub', { code: c.code }),
+      badge:
+        Number(c.discountPercent) > 0
+          ? t('cartOps.cart.vipBadge', { percent: c.discountPercent })
+          : undefined,
       keywords: [c.name, c.code],
     }));
     return [walkInOption, ...mapped];
-  }, [customers, currencySymbol, requireCustomerOnSale]);
+  }, [customers, currencySymbol, requireCustomerOnSale, t]);
 
   const handleSelectCustomerValue = async (rawVal: string) => {
     if (disabled) return;
@@ -166,7 +178,7 @@ export function POSCart({
           if (diff && diff.hasPriceChanges) {
             setPendingCustomerChange({
               customerId: null,
-              customerName: 'Walk-In Customer',
+              customerName: t('cartOps.cart.walkInName'),
               diff,
             });
             return;
@@ -284,10 +296,10 @@ export function POSCart({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-base flex items-center gap-2">
             <ShoppingCart className="w-5 h-5 text-primary" />
-            <span>Active Register Cart ({items.length})</span>
+            <span>{t('cartOps.cart.title', { count: items.length })}</span>
             {resumedFromSuspendedCartId && (
               <Badge variant="secondary" className="text-[10px]">
-                Resumed
+                {t('cartOps.cart.resumedBadge')}
               </Badge>
             )}
           </CardTitle>
@@ -307,10 +319,10 @@ export function POSCart({
                       setHeldModalOpen(true);
                     }}
                     className="h-7 px-2 text-xs gap-1"
-                    title="Hold / Park Current Order"
+                    title={t('cartOps.cart.holdTooltip')}
                   >
                     <PauseCircle className="w-3.5 h-3.5 text-amber-500" />
-                    Hold
+                    {t('cartOps.cart.holdBtn')}
                   </Button>
                 </PermissionGate>
 
@@ -326,10 +338,10 @@ export function POSCart({
                       setHeldModalOpen(true);
                     }}
                     className="h-7 px-2 text-xs gap-1"
-                    title="View & Resume Held Orders"
+                    title={t('cartOps.cart.heldTooltip')}
                   >
                     <Play className="w-3 h-3 text-primary" />
-                    Held ({heldOrdersCount})
+                    {t('cartOps.cart.heldBtn', { count: heldOrdersCount })}
                   </Button>
                 </PermissionGate>
               </>
@@ -346,7 +358,7 @@ export function POSCart({
                 }}
                 className="text-destructive h-7 px-2 text-xs"
               >
-                Clear
+                {t('cartOps.cart.clearBtn')}
               </Button>
             )}
           </div>
@@ -361,7 +373,7 @@ export function POSCart({
                 anyOf={['pos.customer.select', 'pos.sale.create']}
                 fallback={
                   <div className="text-xs text-muted-foreground px-2 py-1 border rounded">
-                    {customerName || 'Walk-In Retail Customer'}
+                    {customerName || t('cartOps.cart.walkInLabel')}
                   </div>
                 }
               >
@@ -370,17 +382,17 @@ export function POSCart({
                   value={customerId || '__WALK_IN__'}
                   onChange={handleSelectCustomerValue}
                   disabled={disabled || isRecalculating}
-                  placeholder="Select or search customer..."
-                  searchPlaceholder="Search customer by name, code, or VIP tier..."
-                  emptyText="No matching customers found."
+                  placeholder={t('cartOps.cart.selectCustomerPlaceholder')}
+                  searchPlaceholder={t('cartOps.cart.searchCustomerPlaceholder')}
+                  emptyText={t('cartOps.cart.noMatchingCustomers')}
                   allowClear={!requireCustomerOnSale && Boolean(customerId)}
-                  clearLabel="Reset to Walk-In Retail Customer"
+                  clearLabel={t('cartOps.cart.resetWalkIn')}
                   triggerClassName="h-8 text-xs"
                   error={isMissingRequiredCustomer}
                   footerAction={
                     canQuickCreateCustomer
                       ? {
-                          label: 'Quick Create / Search Customer...',
+                          label: t('cartOps.cart.quickCreateCustomer'),
                           icon: <UserPlus className="w-3.5 h-3.5" />,
                           onClick: () => setCustomerDrawerOpen(true),
                         }
@@ -394,19 +406,21 @@ export function POSCart({
           {isMissingRequiredCustomer && (
             <div className="flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2 py-1 rounded">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-              <span>POS policy requires selecting a customer before checkout.</span>
+              <span>{t('cartOps.cart.customerRequiredPolicy')}</span>
             </div>
           )}
 
           {customerId && (
             <div className="flex items-center justify-between text-xs bg-muted/50 px-2.5 py-1.5 rounded">
               <span className="truncate">
-                Customer: <strong>{customerName}</strong>
+                {t('cartOps.cart.customerPrefix')} <strong>{customerName}</strong>
               </span>
               {Number(availableStoreCredit) > 0 && (
                 <Badge variant="secondary" className="text-[10px] shrink-0">
-                  Credit: {currencySymbol}
-                  {Number(availableStoreCredit).toFixed(2)}
+                  {t('cartOps.cart.creditBadge', {
+                    currency: currencySymbol,
+                    amount: Number(availableStoreCredit).toFixed(2),
+                  })}
                 </Badge>
               )}
             </div>
@@ -422,7 +436,7 @@ export function POSCart({
       >
         {items.length === 0 ? (
           <div className="py-12 text-center text-muted-foreground text-sm">
-            Scan a barcode/QR code or click a product variant to add items to the cart.
+            {t('cartOps.cart.emptyCart')}
           </div>
         ) : (
           items.map((item) => {
@@ -444,7 +458,7 @@ export function POSCart({
                     <div className="font-medium text-foreground truncate">{item.name}</div>
                     {item.variantName && item.variantName !== 'Default' && (
                       <div className="text-[11px] text-muted-foreground truncate">
-                        Variant: {item.variantName}
+                        {t('cartOps.cart.variantPrefix', { variant: item.variantName })}
                       </div>
                     )}
                     <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
@@ -456,7 +470,10 @@ export function POSCart({
                         variant={isOverStock ? 'destructive' : 'outline'}
                         className="text-[9px] px-1 py-0 h-4"
                       >
-                        Stock: {availNum.toFixed(0)} {item.unitSymbol}
+                        {t('cartOps.cart.stockBadge', {
+                          avail: availNum.toFixed(0),
+                          unit: item.unitSymbol,
+                        })}
                       </Badge>
                       {item.priceListCode && (
                         <Badge variant="outline" className="text-[10px] px-1 py-0 h-4">
@@ -468,7 +485,7 @@ export function POSCart({
                           variant="secondary"
                           className="text-[10px] px-1 py-0 h-4 bg-amber-500/10 text-amber-600"
                         >
-                          Fallback
+                          {t('cartOps.cart.fallbackBadge')}
                         </Badge>
                       )}
                       {item.isManualPriceOverride && (
@@ -476,7 +493,7 @@ export function POSCart({
                           variant="secondary"
                           className="text-[10px] px-1 py-0 h-4 bg-purple-500/10 text-purple-600"
                         >
-                          Override
+                          {t('cartOps.cart.overrideBadge')}
                         </Badge>
                       )}
                     </div>
@@ -489,8 +506,10 @@ export function POSCart({
                           className="text-[10px] px-1.5 py-0 h-4 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 gap-1"
                         >
                           <Sparkles className="w-2.5 h-2.5" />
-                          Promo -{currencySymbol}
-                          {promoDiscNum.toFixed(2)}
+                          {t('cartOps.cart.promoBadge', {
+                            currency: currencySymbol,
+                            amount: promoDiscNum.toFixed(2),
+                          })}
                           {promoAlloc.appliedPromotions.length > 0
                             ? ` (${promoAlloc.appliedPromotions.map((p) => p.code).join(', ')})`
                             : ''}
@@ -500,7 +519,7 @@ export function POSCart({
                   </div>
 
                   <div className="flex items-center gap-1 shrink-0">
-                    <div className="text-right">
+                    <div className="text-end">
                       {promoDiscNum > 0 ? (
                         <>
                           <span className="block text-[10px] line-through text-muted-foreground">
@@ -526,7 +545,7 @@ export function POSCart({
                           variant="ghost"
                           size="sm"
                           disabled={disabled}
-                          title="Manual Price Override"
+                          title={t('cartOps.cart.priceOverrideTitle')}
                           onClick={() => handleOpenOverride(item)}
                           className="h-6 w-6 p-0 text-muted-foreground hover:text-primary"
                         >
@@ -539,6 +558,7 @@ export function POSCart({
                       variant="ghost"
                       size="sm"
                       disabled={disabled}
+                      aria-label={t('cartOps.cart.removeItemAria', { name: item.name })}
                       onClick={() => {
                         if (!disabled) removeItem(item.inventoryItemId);
                       }}
@@ -555,7 +575,7 @@ export function POSCart({
                       htmlFor={`cart-qty-${item.inventoryItemId}`}
                       className="text-[10px] font-medium text-muted-foreground block"
                     >
-                      Qty ({item.unitSymbol})
+                      {t('cartOps.cart.qtyLabel', { unit: item.unitSymbol })}
                     </Label>
                     <NumberStepperInput
                       id={`cart-qty-${item.inventoryItemId}`}
@@ -565,7 +585,7 @@ export function POSCart({
                       step={1}
                       disabled={disabled}
                       value={item.quantity}
-                      ariaLabel={`Quantity for ${item.name}`}
+                      ariaLabel={t('cartOps.cart.qtyAria', { name: item.name })}
                       onChange={(val) => {
                         if (!disabled) updateItemQuantity(item.inventoryItemId, val);
                       }}
@@ -577,7 +597,7 @@ export function POSCart({
                       className="text-[10px] font-medium text-muted-foreground flex items-center gap-1"
                     >
                       <Tag className="w-2.5 h-2.5" />
-                      <span>Discount ({currencySymbol.trim()})</span>
+                      <span>{t('cartOps.cart.discountLabel', { currency: currencySymbol.trim() })}</span>
                     </Label>
                     <NumberStepperInput
                       id={`cart-disc-${item.inventoryItemId}`}
@@ -588,7 +608,7 @@ export function POSCart({
                       precision={2}
                       disabled={disabled || !canApplyLineDiscount}
                       value={item.discountAmount}
-                      ariaLabel={`Discount for ${item.name}`}
+                      ariaLabel={t('cartOps.cart.discountAria', { name: item.name })}
                       onChange={(val) => {
                         if (!disabled) updateItemDiscount(item.inventoryItemId, val);
                       }}
@@ -612,14 +632,14 @@ export function POSCart({
 
         <div className="space-y-1 text-xs">
           <div className="flex justify-between">
-            <span className="text-muted-foreground">Subtotal</span>
+            <span className="text-muted-foreground">{t('cartOps.cart.subtotal')}</span>
             <span>
               {currencySymbol}
               {Number(totals.subtotal).toFixed(2)}
             </span>
           </div>
           <div className="flex justify-between text-amber-600">
-            <span>Discounts</span>
+            <span>{t('cartOps.cart.discounts')}</span>
             <span>
               -{currencySymbol}
               {Number(totals.discountTotal).toFixed(2)}
@@ -627,7 +647,7 @@ export function POSCart({
           </div>
           {Number(totals.promotionDiscountTotal) > 0 && (
             <div className="flex justify-between text-emerald-600 text-[11px]">
-              <span>↳ Promo / Coupon Savings</span>
+              <span>{t('cartOps.cart.promoSavings')}</span>
               <span>
                 -{currencySymbol}
                 {Number(totals.promotionDiscountTotal).toFixed(2)}
@@ -635,14 +655,14 @@ export function POSCart({
             </div>
           )}
           <div className="flex justify-between">
-            <span className="text-muted-foreground">Tax</span>
+            <span className="text-muted-foreground">{t('cartOps.cart.tax')}</span>
             <span>
               {currencySymbol}
               {Number(totals.taxTotal).toFixed(2)}
             </span>
           </div>
           <div className="flex justify-between text-base font-bold pt-1 border-t">
-            <span>Grand Total</span>
+            <span>{t('cartOps.cart.grandTotal')}</span>
             <span className="text-primary">
               {currencySymbol}
               {roundedGrandTotal.toFixed(2)}
@@ -654,7 +674,7 @@ export function POSCart({
           permission="pos.sale.create"
           fallback={
             <Button className="w-full" size="lg" disabled>
-              Missing Permission (pos.sale.create)
+              {t('cartOps.cart.missingPermission')}
             </Button>
           }
         >
@@ -666,9 +686,11 @@ export function POSCart({
               if (!disabled) onProceedToPayment();
             }}
           >
-            <CreditCard className="w-4 h-4 mr-2" />
-            Settle &amp; Pay ({currencySymbol}
-            {roundedGrandTotal.toFixed(2)})
+            <CreditCard className="w-4 h-4 me-2" />
+            {t('cartOps.cart.settleAndPay', {
+              currency: currencySymbol,
+              total: roundedGrandTotal.toFixed(2),
+            })}
           </Button>
         </PermissionGate>
       </div>

@@ -6,6 +6,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber } from '@/lib/i18n/format';
 import {
   Dialog,
   DialogContent,
@@ -57,7 +58,7 @@ export const QualityInspectionModal: React.FC<QualityInspectionModalProps> = ({
   onSubmit,
   isSubmitting = false,
 }) => {
-  const { t } = useTranslation('purchasing');
+  const { t, i18n } = useTranslation('purchasing');
   const [accepted, setAccepted] = useState('0.0000');
   const [damagedStock, setDamagedStock] = useState('0.0000');
   const [damagedRejected, setDamagedRejected] = useState('0.0000');
@@ -95,7 +96,7 @@ export const QualityInspectionModal: React.FC<QualityInspectionModalProps> = ({
       quarantineBaseQuantity: quarantine || '0',
     });
   } catch {
-    reconResult = { isValid: false, discrepancy: null, error: 'Invalid numeric input' };
+    reconResult = { isValid: false, discrepancy: null, error: t('inspection.invalidNumericInput') };
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -134,12 +135,12 @@ export const QualityInspectionModal: React.FC<QualityInspectionModalProps> = ({
         <div className="p-3 bg-muted/50 rounded-lg flex justify-between items-center text-sm border">
           <div>
             <div className="font-semibold text-foreground">{lineData.productName}</div>
-            <div className="text-xs text-muted-foreground">SKU: {lineData.sku}</div>
+            <div className="text-xs text-muted-foreground">{t('common.sku')}: {lineData.sku}</div>
           </div>
-          <div className="text-right">
+          <div className="text-end">
             <div className="text-xs text-muted-foreground">{t('inspection.deliveredBaseQty', 'Delivered Base Qty')}</div>
             <div className="font-mono font-bold text-base text-primary">
-              {Number(totalInspected).toLocaleString(undefined, {
+              {formatLocaleNumber(totalInspected, i18n.language, {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 4,
               })}
@@ -151,14 +152,14 @@ export const QualityInspectionModal: React.FC<QualityInspectionModalProps> = ({
           {/* 5-Way Defect Classification Matrix */}
           <div className="space-y-3">
             <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-              <Boxes className="h-3.5 w-3.5" /> 5-Way Quantity Breakdown (Base UOM)
+              <Boxes className="h-3.5 w-3.5" /> {t('inspection.fiveWayBreakdown')}
             </h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
               {/* 1. Accepted */}
               <div className="p-2.5 rounded-md border bg-emerald-500/5 border-emerald-500/20 space-y-1">
                 <label className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                  Accepted (Prime Stock)
+                  {t('inspection.bucketAccepted')}
                 </label>
                 <Input
                   type="number"
@@ -166,14 +167,14 @@ export const QualityInspectionModal: React.FC<QualityInspectionModalProps> = ({
                   step="any"
                   value={accepted}
                   onChange={(e) => setAccepted(e.target.value)}
-                  className="h-8 font-mono text-sm text-right bg-background"
+                  className="h-8 font-mono text-sm text-end bg-background"
                 />
               </div>
 
               {/* 2. Damaged Stock */}
               <div className="p-2.5 rounded-md border bg-amber-500/5 border-amber-500/20 space-y-1">
                 <label className="text-xs font-medium text-amber-700 dark:text-amber-400">
-                  Damaged Stock (In-Warehouse)
+                  {t('inspection.bucketDamagedStock')}
                 </label>
                 <Input
                   type="number"
@@ -181,14 +182,14 @@ export const QualityInspectionModal: React.FC<QualityInspectionModalProps> = ({
                   step="any"
                   value={damagedStock}
                   onChange={(e) => setDamagedStock(e.target.value)}
-                  className="h-8 font-mono text-sm text-right bg-background"
+                  className="h-8 font-mono text-sm text-end bg-background"
                 />
               </div>
 
               {/* 3. Damaged Rejected */}
               <div className="p-2.5 rounded-md border bg-red-500/5 border-red-500/20 space-y-1">
                 <label className="text-xs font-medium text-red-700 dark:text-red-400">
-                  Damaged Rejected (Scrap)
+                  {t('inspection.bucketDamagedRejected')}
                 </label>
                 <Input
                   type="number"
@@ -196,14 +197,14 @@ export const QualityInspectionModal: React.FC<QualityInspectionModalProps> = ({
                   step="any"
                   value={damagedRejected}
                   onChange={(e) => setDamagedRejected(e.target.value)}
-                  className="h-8 font-mono text-sm text-right bg-background"
+                  className="h-8 font-mono text-sm text-end bg-background"
                 />
               </div>
 
               {/* 4. Rejected */}
               <div className="p-2.5 rounded-md border bg-rose-500/5 border-rose-500/20 space-y-1">
                 <label className="text-xs font-medium text-rose-700 dark:text-rose-400">
-                  Commercial Rejected (Return)
+                  {t('inspection.bucketCommercialRejected')}
                 </label>
                 <Input
                   type="number"
@@ -211,14 +212,14 @@ export const QualityInspectionModal: React.FC<QualityInspectionModalProps> = ({
                   step="any"
                   value={rejected}
                   onChange={(e) => setRejected(e.target.value)}
-                  className="h-8 font-mono text-sm text-right bg-background"
+                  className="h-8 font-mono text-sm text-end bg-background"
                 />
               </div>
 
               {/* 5. Quarantine */}
               <div className="p-2.5 rounded-md border bg-purple-500/5 border-purple-500/20 space-y-1">
                 <label className="text-xs font-medium text-purple-700 dark:text-purple-400">
-                  Quarantine (Pending Lab/Test)
+                  {t('inspection.bucketQuarantine')}
                 </label>
                 <Input
                   type="number"
@@ -226,28 +227,28 @@ export const QualityInspectionModal: React.FC<QualityInspectionModalProps> = ({
                   step="any"
                   value={quarantine}
                   onChange={(e) => setQuarantine(e.target.value)}
-                  className="h-8 font-mono text-sm text-right bg-background"
+                  className="h-8 font-mono text-sm text-end bg-background"
                 />
               </div>
 
               {/* Reconciliation Status Badge */}
               <div className="p-2.5 rounded-md border flex flex-col justify-center items-center gap-1 text-center bg-card">
                 <span className="text-[11px] text-muted-foreground font-medium">
-                  Reconciliation Status
+                  {t('inspection.reconciliationStatus')}
                 </span>
                 {reconResult.isValid ? (
                   <Badge
                     variant="outline"
                     className="bg-emerald-500/10 text-emerald-600 border-emerald-300 gap-1 text-xs"
                   >
-                    <CheckCircle2 className="h-3 w-3" /> 100% Balanced
+                    <CheckCircle2 className="h-3 w-3" /> {t('inspection.balanced')}
                   </Badge>
                 ) : (
                   <Badge
                     variant="outline"
                     className="bg-destructive/10 text-destructive border-destructive/30 gap-1 text-xs"
                   >
-                    <AlertTriangle className="h-3 w-3" /> Discrepancy
+                    <AlertTriangle className="h-3 w-3" /> {t('inspection.discrepancy')}
                   </Badge>
                 )}
               </div>
@@ -258,61 +259,61 @@ export const QualityInspectionModal: React.FC<QualityInspectionModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1 block">
-                Defect Reason Code
+                {t('inspection.damageTypesTitle')}
               </label>
               <select
                 className="w-full h-8 px-2 rounded-md border bg-background text-xs focus:outline-none focus:ring-1 focus:ring-ring"
                 value={defectReasonCode}
                 onChange={(e) => setDefectReasonCode(e.target.value)}
               >
-                <option value="TRANSIT_DAMAGE">Transit Damage</option>
-                <option value="EXPIRED_CLOSE_EXPIRY">Expired / Close to Expiry</option>
-                <option value="PACKAGING_COMPROMISED">Packaging Broken / Leaking</option>
-                <option value="WRONG_SPECIFICATION">Wrong Model / Specification</option>
-                <option value="POOR_QUALITY">Substandard Workmanship</option>
-                <option value="CONTAMINATED">Contaminated / Infested</option>
+                <option value="TRANSIT_DAMAGE">{t('inspection.transitDamage')}</option>
+                <option value="EXPIRED_CLOSE_EXPIRY">{t('inspection.expiredClose')}</option>
+                <option value="PACKAGING_COMPROMISED">{t('inspection.brokenPackaging')}</option>
+                <option value="WRONG_SPECIFICATION">{t('inspection.wrongSpecification')}</option>
+                <option value="POOR_QUALITY">{t('inspection.substandardWork')}</option>
+                <option value="CONTAMINATED">{t('inspection.contaminated')}</option>
               </select>
             </div>
 
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1 block">
-                Defect Severity
+                {t('inspection.severityTitle')}
               </label>
               <select
                 className="w-full h-8 px-2 rounded-md border bg-background text-xs focus:outline-none focus:ring-1 focus:ring-ring"
                 value={severity}
                 onChange={(e) => setSeverity(e.target.value as QualityInspectionSeverity)}
               >
-                <option value="MINOR">Minor (Cosmetic only)</option>
-                <option value="MAJOR">Major (Function impaired)</option>
-                <option value="CRITICAL">Critical (Safety / Legal risk)</option>
+                <option value="MINOR">{t('inspection.severityMinor')}</option>
+                <option value="MAJOR">{t('inspection.severityMajor')}</option>
+                <option value="CRITICAL">{t('inspection.severityCritical')}</option>
               </select>
             </div>
 
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1 block">
-                Action Taken
+                {t('inspection.dispositionTitle')}
               </label>
               <select
                 className="w-full h-8 px-2 rounded-md border bg-background text-xs focus:outline-none focus:ring-1 focus:ring-ring"
                 value={actionTaken}
                 onChange={(e) => setActionTaken(e.target.value as QualityInspectionAction)}
               >
-                <option value="ACCEPT_ALL">Accept All Prime</option>
-                <option value="SEGREGATE_SCRAP">Segregate Scrap</option>
-                <option value="VENDOR_RETURN">Return to Vendor (RTV)</option>
-                <option value="QUARANTINE_HOLD">Quarantine Hold</option>
-                <option value="REJECT_ALL">Reject Entire Batch</option>
+                <option value="ACCEPT_ALL">{t('inspection.actionAcceptPrime')}</option>
+                <option value="SEGREGATE_SCRAP">{t('inspection.actionSegregateScrap')}</option>
+                <option value="VENDOR_RETURN">{t('inspection.actionRtv')}</option>
+                <option value="QUARANTINE_HOLD">{t('inspection.actionQuarantine')}</option>
+                <option value="REJECT_ALL">{t('inspection.actionRejectEntire')}</option>
               </select>
             </div>
           </div>
 
           <div>
             <label className="text-xs font-medium text-muted-foreground mb-1 block flex items-center gap-1">
-              <FileText className="h-3 w-3" /> QA Notes & Defect Description
+              <FileText className="h-3 w-3" /> {t('inspection.notesLabel')}
             </label>
             <Input
-              placeholder="Detailed findings, lab reference, seal numbers..."
+              placeholder={t('inspection.notesPlaceholder')}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               className="h-8 text-xs"
@@ -321,7 +322,7 @@ export const QualityInspectionModal: React.FC<QualityInspectionModalProps> = ({
 
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" size="sm" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
@@ -330,7 +331,7 @@ export const QualityInspectionModal: React.FC<QualityInspectionModalProps> = ({
               className="gap-1.5"
             >
               <ShieldCheck className="h-4 w-4" />
-              {isSubmitting ? 'Recording QA...' : 'Certify & Save Classification'}
+              {isSubmitting ? t('inspection.recording') : t('inspection.certifyAndSave')}
             </Button>
           </DialogFooter>
         </form>

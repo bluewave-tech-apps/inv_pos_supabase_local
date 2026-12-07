@@ -5,6 +5,8 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { prisma } from '@/lib/db/prisma';
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import {
   CreateCountPlanSchema,
   UpdateCountPlanSchema,
@@ -18,8 +20,12 @@ export const createCountPlanServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { countPlanService } = await import('../services/count-plan.service');
-    return await countPlanService.createPlan(payload.data, payload.actorEmployeeId);
+    return await countPlanService.createPlan(
+      { ...payload.data, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
+    );
   });
 
 export const updateCountPlanServerFn = createServerFn({ method: 'POST' })
@@ -30,13 +36,29 @@ export const updateCountPlanServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
+    const existing = await prisma.inventoryCountPlan.findFirst({
+      where: { id: payload.data.id, companyId: ctx.companyId },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new Error('FORBIDDEN: Count plan not found in your company');
+    }
     const { countPlanService } = await import('../services/count-plan.service');
-    return await countPlanService.updatePlan(payload.data, payload.actorEmployeeId);
+    return await countPlanService.updatePlan(payload.data, ctx.employeeId.toString());
   });
 
 export const getCountPlanByIdServerFn = createServerFn({ method: 'GET' })
   .validator(z.object({ id: z.string() }))
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
+    const existing = await prisma.inventoryCountPlan.findFirst({
+      where: { id: payload.id, companyId: ctx.companyId },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new Error('FORBIDDEN: Count plan not found in your company');
+    }
     const { countPlanService } = await import('../services/count-plan.service');
     return await countPlanService.getPlanById(payload.id);
   });
@@ -44,7 +66,7 @@ export const getCountPlanByIdServerFn = createServerFn({ method: 'GET' })
 export const listCountPlansServerFn = createServerFn({ method: 'GET' })
   .validator(
     z.object({
-      companyId: z.string(),
+      companyId: z.string().optional(),
       isActive: z.boolean().optional(),
       countType: z.string().optional(),
       search: z.string().optional(),
@@ -53,8 +75,12 @@ export const listCountPlansServerFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext();
     const { countPlanService } = await import('../services/count-plan.service');
-    return await countPlanService.listPlans(payload);
+    return await countPlanService.listPlans({
+      ...payload,
+      companyId: ctx.companyId.toString(),
+    });
   });
 
 

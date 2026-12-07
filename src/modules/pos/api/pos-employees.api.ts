@@ -131,6 +131,7 @@ export const verifyEmployeePinServerFn = createServerFn({ method: 'POST' })
     })
     return posEmployeeService.verifyOperatorPin({
       companyId: ctx.companyId,
+      requesterEmployeeId: ctx.employeeId,
       data,
     })
   })

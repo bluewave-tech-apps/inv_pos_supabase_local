@@ -16,6 +16,10 @@ import type {
   BulkPricingResolutionResult,
   PricingSnapshotDTO,
 } from '@/modules/pricing/types/pricing.types'
+import type {
+  UnifiedPricingContextInput,
+  UnifiedPricingResult,
+} from '@/modules/pricing/types/advanced-pricing.types'
 
 export interface POSLinePricingItem {
   inventoryItemId: string
@@ -175,6 +179,46 @@ export class PosPricingService {
       explicitChannelId
     )
     return resolved.salesChannelId
+  }
+
+  /**
+   * Unified POS Cart Pricing via centralized PricingResolutionService.resolveUnifiedCartPricing
+   */
+  public static async resolveUnifiedPosCart(params: {
+    companyId: string
+    actorEmployeeId: string
+    currencyId: number
+    currencyCode?: string
+    customerId?: string | null
+    customerGroupIds?: string[]
+    posTerminalId?: string | null
+    salesChannelId?: string | null
+    storeId?: string | null
+    branchId?: string | null
+    lines: UnifiedPricingContextInput['lines']
+  }): Promise<UnifiedPricingResult> {
+    const terminalCtx = await this.resolveTerminalCommercialContext(
+      params.companyId,
+      params.posTerminalId,
+      params.salesChannelId,
+      params.storeId,
+      params.branchId
+    )
+
+    return PricingResolutionService.resolveUnifiedCartPricing({
+      companyId: params.companyId,
+      actorEmployeeId: params.actorEmployeeId,
+      salesChannelId: terminalCtx.salesChannelId ?? null,
+      branchId: terminalCtx.branchId ?? null,
+      storeId: terminalCtx.storeId ?? null,
+      posTerminalId: params.posTerminalId ?? null,
+      customerId: params.customerId ?? null,
+      customerGroupIds: params.customerGroupIds,
+      currencyId: params.currencyId,
+      currencyCode: params.currencyCode,
+      transactionDate: new Date().toISOString(),
+      lines: params.lines,
+    })
   }
 
   /**
