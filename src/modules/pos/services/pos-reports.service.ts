@@ -37,6 +37,7 @@ export interface PosReportQueryParams {
   toDate?: string
   onlyWithVariance?: boolean
   enforceRbac?: boolean
+  skipPermissionAssert?: boolean
 }
 
 export interface PosDashboardKpisDto {
@@ -139,16 +140,21 @@ function parseDateBounds(fromDate?: string, toDate?: string): { gte?: Date; lte?
   if (!fromDate && !toDate) return undefined
   const range: { gte?: Date; lte?: Date } = {}
   if (fromDate) {
-    range.gte = new Date(fromDate)
+    const d = new Date(fromDate)
+    if (!Number.isNaN(d.getTime())) {
+      range.gte = d
+    }
   }
   if (toDate) {
     const d = new Date(toDate)
-    if (toDate.length <= 10) {
-      d.setUTCHours(23, 59, 59, 999)
+    if (!Number.isNaN(d.getTime())) {
+      if (toDate.length <= 10) {
+        d.setUTCHours(23, 59, 59, 999)
+      }
+      range.lte = d
     }
-    range.lte = d
   }
-  return range
+  return range.gte || range.lte ? range : undefined
 }
 
 export class PosReportsService {
@@ -207,6 +213,7 @@ export class PosReportsService {
     legacyAliasPermission?: string
     requestedBranchId?: string
     enforceRbac?: boolean
+    skipPermissionAssert?: boolean
   }): Promise<BranchAccessResolution> {
     if (params.enforceRbac === false || !params.actorEmployeeId) {
       return {
@@ -215,14 +222,16 @@ export class PosReportsService {
       }
     }
 
-    await posAuthorizationService.assertAccess({
-      companyId: params.companyId,
-      employeeId: params.actorEmployeeId,
-      authUserId: params.authUserId,
-      requiredPermission: params.requiredPermission,
-      legacyAliasPermission: params.legacyAliasPermission,
-      requireAssignedToTerminal: false,
-    })
+    if (!params.skipPermissionAssert) {
+      await posAuthorizationService.assertAccess({
+        companyId: params.companyId,
+        employeeId: params.actorEmployeeId,
+        authUserId: params.authUserId,
+        requiredPermission: params.requiredPermission,
+        legacyAliasPermission: params.legacyAliasPermission,
+        requireAssignedToTerminal: false,
+      })
+    }
 
     const now = new Date()
     const [assignments, overrides, terminalLinks] = await Promise.all([
@@ -345,6 +354,7 @@ export class PosReportsService {
       legacyAliasPermission: 'pos.admin.dashboard.view',
       requestedBranchId: params.branchId,
       enforceRbac: params.enforceRbac,
+      skipPermissionAssert: params.skipPermissionAssert,
     })
 
     const branchWhere =
@@ -620,6 +630,7 @@ export class PosReportsService {
       requiredPermission: 'pos.reports.view',
       requestedBranchId: params.branchId,
       enforceRbac: params.enforceRbac,
+      skipPermissionAssert: params.skipPermissionAssert,
     })
 
     const branchWhere =
@@ -868,6 +879,7 @@ export class PosReportsService {
       legacyAliasPermission: 'pos.reports.view',
       requestedBranchId: params.branchId,
       enforceRbac: params.enforceRbac,
+      skipPermissionAssert: params.skipPermissionAssert,
     })
 
     const branchWhere =
@@ -984,6 +996,7 @@ export class PosReportsService {
       legacyAliasPermission: 'pos.reports.view',
       requestedBranchId: params.branchId,
       enforceRbac: params.enforceRbac,
+      skipPermissionAssert: params.skipPermissionAssert,
     })
 
     const branchWhere =
@@ -1002,7 +1015,7 @@ export class PosReportsService {
           ...(params.terminalId ? { posTerminalId: params.terminalId } : {}),
           ...(dateBounds ? { startedAt: dateBounds } : {}),
         },
-        include: {
+        select: {
           employee: { select: { id: true, firstName: true, lastName: true, employeeNumber: true } },
         },
       }),
@@ -1010,13 +1023,19 @@ export class PosReportsService {
         where: {
           companyId,
           salesChannel: 'POS',
+          status: { in: ['POSTED', 'CANCELLED', 'REVERSED'] },
           ...branchWhere,
           ...(params.storeId ? { storeId: params.storeId } : {}),
           ...(params.terminalId ? { posTerminalId: params.terminalId } : {}),
           ...(dateBounds ? { postedAt: dateBounds } : {}),
         },
-        include: {
-          cashierEmployee: { select: { id: true, firstName: true, lastName: true, employeeNumber: true } },
+        select: {
+          status: true,
+          grandTotal: true,
+          discountAmount: true,
+          cashierEmployee: {
+            select: { id: true, firstName: true, lastName: true, employeeNumber: true },
+          },
         },
       }),
       prisma.salesReturn.findMany({
@@ -1031,21 +1050,28 @@ export class PosReportsService {
             ...(params.terminalId ? { posTerminalId: params.terminalId } : {}),
           },
         },
-        include: {
-          createdByEmployee: { select: { id: true, firstName: true, lastName: true, employeeNumber: true } },
+        select: {
+          totalRefundAmount: true,
+          createdByEmployee: {
+            select: { id: true, firstName: true, lastName: true, employeeNumber: true },
+          },
         },
       }),
       prisma.posRegisterSession.findMany({
         where: {
           companyId,
           closedByEmployeeId: { not: null },
+          cashVariance: { not: null },
           ...branchWhere,
           ...(params.storeId ? { storeId: params.storeId } : {}),
           ...(params.terminalId ? { posTerminalId: params.terminalId } : {}),
           ...(dateBounds ? { closedAt: dateBounds } : {}),
         },
-        include: {
-          closedByEmployee: { select: { id: true, firstName: true, lastName: true, employeeNumber: true } },
+        select: {
+          cashVariance: true,
+          closedByEmployee: {
+            select: { id: true, firstName: true, lastName: true, employeeNumber: true },
+          },
         },
       }),
     ])
@@ -1208,6 +1234,7 @@ export class PosReportsService {
       requiredPermission: 'pos.reports.view',
       requestedBranchId: params.branchId,
       enforceRbac: params.enforceRbac,
+      skipPermissionAssert: params.skipPermissionAssert,
     })
 
     const branchWhere =
@@ -1436,6 +1463,7 @@ export class PosReportsService {
       requiredPermission: 'pos.reports.view',
       requestedBranchId: params.branchId,
       enforceRbac: params.enforceRbac,
+      skipPermissionAssert: params.skipPermissionAssert,
     })
 
     const branchWhere =
@@ -1512,6 +1540,7 @@ export class PosReportsService {
     registerSessionId: string
     canViewBlindCount?: boolean
     enforceRbac?: boolean
+    skipPermissionAssert?: boolean
   }): Promise<PosRegisterXZReportDto> {
     const companyId = BigInt(String(params.companyId))
     const actorId = params.actorEmployeeId ? BigInt(String(params.actorEmployeeId)) : undefined
@@ -1523,6 +1552,7 @@ export class PosReportsService {
       requiredPermission: 'pos.reports.register_variance.view',
       legacyAliasPermission: 'pos.reports.view',
       enforceRbac: params.enforceRbac,
+      skipPermissionAssert: params.skipPermissionAssert,
     })
 
     const session = await prisma.posRegisterSession.findFirst({
@@ -1762,6 +1792,7 @@ export class PosReportsService {
     branchId?: string
     filter?: PosAuditLogFilter
     enforceRbac?: boolean
+    skipPermissionAssert?: boolean
   }): Promise<{
     total: number
     limit: number
@@ -1778,6 +1809,7 @@ export class PosReportsService {
       requiredPermission: 'pos.admin.audit.view',
       requestedBranchId: params.branchId,
       enforceRbac: params.enforceRbac,
+      skipPermissionAssert: params.skipPermissionAssert,
     })
 
     const raw = await posAuditService.queryLogs(companyId, params.filter ?? {})
@@ -1836,7 +1868,7 @@ export class PosReportsService {
     const companyId = BigInt(String(params.companyId))
     const actorId = params.actorEmployeeId ? BigInt(String(params.actorEmployeeId)) : undefined
 
-    if (params.enforceRbac !== false && actorId) {
+    if (params.enforceRbac !== false && actorId && !params.skipPermissionAssert) {
       await posAuthorizationService.assertAccess({
         companyId,
         employeeId: actorId,

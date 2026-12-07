@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Prisma } from '@/generated/prisma/client'
 import { prisma } from '@/lib/db/prisma'
+import { posAuthorizationService } from '@/modules/pos/services/pos-authorization.service'
 import { posReportsService } from '@/modules/pos/services/pos-reports.service'
 import { posSalesService } from '@/modules/pos/services/pos-sales.service'
 
@@ -167,5 +168,130 @@ describe('POS Reports Suite & Enriched Receipt Integration Verification', () => 
     expect(cfg2.defaultPaperSize).toBe('THERMAL_58MM')
     expect(cfg2.showTaxBreakdown).toBe(false)
     expect(cfg2.showQrCode).toBe(false)
+  })
+
+  it('ignores malformed/partial date strings gracefully and supports branch/terminal/variance filters with skipPermissionAssert', async () => {
+    const company = await prisma.company.findFirstOrThrow({ where: { isActive: true } })
+    const companyId = company.id
+    const adminEmp = await prisma.employee.findFirstOrThrow({
+      where: { status: 'ACTIVE' },
+      orderBy: { id: 'asc' },
+    })
+    const terminal = await prisma.posTerminal.findFirst({
+      where: { companyId, deletedAt: null },
+      orderBy: { terminalCode: 'asc' },
+    })
+
+    const [salesWithBadDates, varianceToggleOn, varianceToggleOff, productReport, mixReport] =
+      await Promise.all([
+        posReportsService.getTerminalSalesReport({
+          companyId,
+          actorEmployeeId: adminEmp.id,
+          branchId: terminal?.branchId.toString(),
+          terminalId: terminal?.id,
+          fromDate: 'not-a-date',
+          toDate: '2026-99-99',
+          enforceRbac: true,
+          skipPermissionAssert: true,
+        }),
+        posReportsService.getCashVarianceReport({
+          companyId,
+          actorEmployeeId: adminEmp.id,
+          onlyWithVariance: true,
+          enforceRbac: true,
+          skipPermissionAssert: true,
+        }),
+        posReportsService.getCashVarianceReport({
+          companyId,
+          actorEmployeeId: adminEmp.id,
+          onlyWithVariance: false,
+          enforceRbac: true,
+          skipPermissionAssert: true,
+        }),
+        posReportsService.getProductSalesReport({
+          companyId,
+          actorEmployeeId: adminEmp.id,
+          branchId: terminal?.branchId.toString(),
+          enforceRbac: true,
+          skipPermissionAssert: true,
+        }),
+        posReportsService.getPaymentMixReport({
+          companyId,
+          actorEmployeeId: adminEmp.id,
+          terminalId: terminal?.id,
+          enforceRbac: true,
+          skipPermissionAssert: true,
+        }),
+      ])
+
+    expect(Array.isArray(salesWithBadDates.rows)).toBe(true)
+    expect(Array.isArray(varianceToggleOn.rows)).toBe(true)
+    expect(Array.isArray(varianceToggleOff.rows)).toBe(true)
+    expect(varianceToggleOff.rows.length).toBeGreaterThanOrEqual(varianceToggleOn.rows.length)
+    expect(Array.isArray(productReport.rows)).toBe(true)
+    expect(Array.isArray(mixReport.rows)).toBe(true)
+  })
+
+  it('executes Employee Performance report with branch, terminal, combined+malformed dates, and skipThresholdLookup authorization', async () => {
+    const company = await prisma.company.findFirstOrThrow({ where: { isActive: true } })
+    const companyId = company.id
+    const adminEmp = await prisma.employee.findFirstOrThrow({
+      where: { status: 'ACTIVE' },
+      orderBy: { id: 'asc' },
+    })
+    const terminal = await prisma.posTerminal.findFirst({
+      where: { companyId, deletedAt: null },
+      orderBy: { terminalCode: 'asc' },
+    })
+
+    const [byBranch, byTerminal, combinedMalformed, authEval] = await Promise.all([
+      posReportsService.getEmployeePerformanceReport({
+        companyId,
+        actorEmployeeId: adminEmp.id,
+        branchId: terminal?.branchId.toString(),
+        enforceRbac: true,
+        skipPermissionAssert: true,
+      }),
+      posReportsService.getEmployeePerformanceReport({
+        companyId,
+        actorEmployeeId: adminEmp.id,
+        terminalId: terminal?.id,
+        enforceRbac: true,
+        skipPermissionAssert: true,
+      }),
+      posReportsService.getEmployeePerformanceReport({
+        companyId,
+        actorEmployeeId: adminEmp.id,
+        branchId: terminal?.branchId.toString(),
+        terminalId: terminal?.id,
+        fromDate: 'not-a-date',
+        toDate: '2026-99-99',
+        enforceRbac: true,
+        skipPermissionAssert: true,
+      }),
+      posAuthorizationService.evaluate({
+        companyId,
+        employeeId: adminEmp.id,
+        requiredPermission: 'pos.reports.performance.view',
+        legacyAliasPermission: 'pos.reports.view',
+        terminalId: terminal?.id,
+        requireAssignedToTerminal: false,
+        skipThresholdLookup: true,
+      }),
+    ])
+
+    for (const report of [byBranch, byTerminal, combinedMalformed]) {
+      expect(Array.isArray(report.rows)).toBe(true)
+      expect(typeof report.totals.shiftCount).toBe('number')
+      expect(typeof report.totals.salesCount).toBe('number')
+      expect(typeof report.totals.grossSales).toBe('number')
+      expect(typeof report.totals.netSales).toBe('number')
+      expect(typeof report.totals.averageTicket).toBe('number')
+      expect(typeof report.totals.cashVarianceTotal).toBe('number')
+    }
+
+    expect(authEval.allowed).toBe(true)
+    expect(authEval.effectiveMaxDiscountPercent).toBeNull()
+    expect(authEval.effectiveMaxRefundAmount).toBeNull()
   })
 })

@@ -5,6 +5,7 @@ import {
   CreateCouponCampaignInputSchema,
   DisableCouponInputSchema,
   GenerateCouponsInputSchema,
+  ListCouponsInputSchema,
   RedeemCouponInputSchema,
   ReserveCouponInputSchema,
   ValidateCouponInputSchema,
@@ -61,13 +62,7 @@ export const generateBulkCouponsServerFn = createServerFn({ method: 'POST' })
   })
 
 export const listCouponsServerFn = createServerFn({ method: 'GET' })
-  .validator(
-    z.object({
-      companyId: z.string().optional().default('1'),
-      search: z.string().optional(),
-      status: z.string().optional(),
-    })
-  )
+  .validator(ListCouponsInputSchema)
   .handler(async ({ data }) => {
     const { requireAuthenticatedContext } = await import(
       '@/modules/auth/services/request-guard.server'
@@ -76,7 +71,10 @@ export const listCouponsServerFn = createServerFn({ method: 'GET' })
       requiredPermission: 'promotions.coupon.view',
     })
     return serializeBigInts(
-      await couponLifecycleService.listCoupons(ctx.companyId.toString(), data.search, data.status)
+      await couponLifecycleService.listCouponsPaginated({
+        ...data,
+        companyId: ctx.companyId.toString(),
+      })
     )
   })
 

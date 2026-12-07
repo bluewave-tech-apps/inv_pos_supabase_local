@@ -1,5 +1,11 @@
-import React, { useMemo, useState } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import React, { useCallback, useDeferredValue, useMemo, useState, useTransition } from 'react'
+import {
+  keepPreviousData,
+  useIsFetching,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import {
   flexRender,
   getCoreRowModel,
@@ -7,6 +13,7 @@ import {
   type ColumnDef,
 } from '@tanstack/react-table'
 import {
+  AlertTriangle,
   BarChart3,
   CreditCard,
   Download,
@@ -14,6 +21,7 @@ import {
   Printer,
   ReceiptText,
   RefreshCw,
+  RotateCcw,
   Scale,
   Search,
 } from 'lucide-react'
@@ -49,6 +57,7 @@ import {
 } from '../../api/pos-reports.api'
 import type { PosCashVarianceReportRow } from '../../services/pos-reports.service'
 import type {
+  PosCurrencyInfo,
   PosDailySalesReportRow,
   PosPaymentMixReportRow,
   PosProductSalesReportRow,
@@ -59,6 +68,31 @@ import { PosPrintableReportLayout } from '../reports/PosPrintableReportLayout'
 import { RegisterXZReportDialog } from '../reports/RegisterXZReportDialog'
 
 type PosReportTab = 'DAILY_SALES' | 'CASH_VARIANCE' | 'PRODUCT_SALES' | 'PAYMENT_MIX'
+
+interface ReportFilterInput {
+  branchId?: string
+  terminalId?: string
+  fromDate?: string
+  toDate?: string
+}
+
+interface FilterSummaryEntry {
+  label: string
+  value: string
+}
+
+const DEFAULT_CURRENCY: PosCurrencyInfo = { code: 'USD', symbol: '$', decimalPlaces: 2 }
+const EMPTY_SALES_ROWS: PosDailySalesReportRow[] = []
+const EMPTY_VARIANCE_ROWS: PosCashVarianceReportRow[] = []
+const EMPTY_PRODUCT_ROWS: PosProductSalesReportRow[] = []
+const EMPTY_MIX_ROWS: PosPaymentMixReportRow[] = []
+
+const REPORT_QUERY_PREFIX: Record<PosReportTab, string> = {
+  DAILY_SALES: 'pos-terminal-sales-report',
+  CASH_VARIANCE: 'pos-cash-variance-report',
+  PRODUCT_SALES: 'pos-product-sales-report',
+  PAYMENT_MIX: 'pos-payment-mix-report',
+}
 
 function triggerCsvDownload(filename: string, content: string, mimeType: string) {
   const blob = new Blob([content], { type: mimeType })
@@ -72,129 +106,66 @@ function triggerCsvDownload(filename: string, content: string, mimeType: string)
   URL.revokeObjectURL(url)
 }
 
-export const PosReportsPanel: React.FC = () => {
-  const { t, i18n } = useTranslation('pos')
-  const isAr = i18n.language.startsWith('ar')
-  const [activeReport, setActiveReport] = useState<PosReportTab>('DAILY_SALES')
-  const [branchId, setBranchId] = useState<string>('ALL')
-  const [terminalId, setTerminalId] = useState<string>('ALL')
-  const [fromDate, setFromDate] = useState<string>('')
-  const [toDate, setToDate] = useState<string>('')
-  const [onlyWithVariance, setOnlyWithVariance] = useState<boolean>(false)
-  const [productSearch, setProductSearch] = useState<string>('')
-  const [exportErr, setExportErr] = useState<string | null>(null)
-  const [xzSessionId, setXzSessionId] = useState<string | null>(null)
+function ReportErrorNotice({
+  error,
+  onRetry,
+}: {
+  error: unknown
+  onRetry: () => void
+}) {
+  const { t } = useTranslation('pos')
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive print:hidden">
+      <div className="flex items-center gap-2">
+        <AlertTriangle className="h-4 w-4 shrink-0" />
+        <span>
+          {error instanceof Error
+            ? error.message
+            : t('errorBoundary.defaultMessage', 'Failed to load report data.')}
+        </span>
+      </div>
+      <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+        <RotateCcw className="me-1.5 h-3.5 w-3.5" />
+        {t('errorBoundary.retry', 'Retry')}
+      </Button>
+    </div>
+  )
+}
 
-  const { data: options } = useQuery({
-    queryKey: ['pos-report-filter-options'],
-    queryFn: () => getPosReportFilterOptionsServerFn(),
-  })
+interface DailySalesReportSectionProps {
+  filterInput: ReportFilterInput
+  filtersSummary: FilterSummaryEntry[]
+  reportTitle: string
+  isAr: boolean
+}
 
-  const filterInput = {
-    branchId: branchId !== 'ALL' ? branchId : undefined,
-    terminalId: terminalId !== 'ALL' ? terminalId : undefined,
-    fromDate: fromDate || undefined,
-    toDate: toDate || undefined,
-  }
+const DailySalesReportSection = React.memo(function DailySalesReportSection({
+  filterInput,
+  filtersSummary,
+  reportTitle,
+  isAr,
+}: DailySalesReportSectionProps) {
+  const { t } = useTranslation('pos')
 
-  const { data: salesData, isFetching: isFetchingSales, refetch: refetchSales } = useQuery({
-    queryKey: ['pos-terminal-sales-report', filterInput],
-    enabled: activeReport === 'DAILY_SALES',
+  const { data, isFetching, isPlaceholderData, isError, error, refetch } = useQuery({
+    queryKey: [REPORT_QUERY_PREFIX.DAILY_SALES, filterInput],
     queryFn: () => getPosTerminalSalesReportServerFn({ data: filterInput }),
+    placeholderData: keepPreviousData,
   })
 
-  const {
-    data: varianceData,
-    isFetching: isFetchingVar,
-    refetch: refetchVariance,
-  } = useQuery({
-    queryKey: ['pos-cash-variance-report', filterInput, onlyWithVariance],
-    enabled: activeReport === 'CASH_VARIANCE',
-    queryFn: () =>
-      getPosCashVarianceReportServerFn({
-        data: { ...filterInput, onlyWithVariance },
-      }),
-  })
+  const { code: currencyCode, symbol: currencySymbol, decimalPlaces: currencyDecimals } =
+    data?.currency ?? DEFAULT_CURRENCY
+  const money = useCallback(
+    (val: number | null | undefined, signed = false) =>
+      formatPosMoney(
+        val,
+        { code: currencyCode, symbol: currencySymbol, decimalPlaces: currencyDecimals },
+        { signed, locale: isAr ? 'ar-EG' : 'en-US' },
+      ),
+    [currencyCode, currencySymbol, currencyDecimals, isAr],
+  )
 
-  const {
-    data: productData,
-    isFetching: isFetchingProd,
-    refetch: refetchProd,
-  } = useQuery({
-    queryKey: ['pos-product-sales-report', filterInput],
-    enabled: activeReport === 'PRODUCT_SALES',
-    queryFn: () => getPosProductSalesReportServerFn({ data: filterInput }),
-  })
-
-  const {
-    data: paymentMixData,
-    isFetching: isFetchingMix,
-    refetch: refetchMix,
-  } = useQuery({
-    queryKey: ['pos-payment-mix-report', filterInput],
-    enabled: activeReport === 'PAYMENT_MIX',
-    queryFn: () => getPosPaymentMixReportServerFn({ data: filterInput }),
-  })
-
-  const activeCurrency =
-    (activeReport === 'DAILY_SALES'
-      ? salesData?.currency
-      : activeReport === 'CASH_VARIANCE'
-        ? varianceData?.currency
-        : activeReport === 'PRODUCT_SALES'
-          ? productData?.currency
-          : paymentMixData?.currency) ?? { code: 'USD', symbol: '$', decimalPlaces: 2 }
-
-  const activeContext =
-    activeReport === 'DAILY_SALES'
-      ? salesData?.reportContext
-      : activeReport === 'CASH_VARIANCE'
-        ? varianceData?.reportContext
-        : activeReport === 'PRODUCT_SALES'
-          ? productData?.reportContext
-          : paymentMixData?.reportContext
-
-  const money = (val: number | null | undefined, signed = false) =>
-    formatPosMoney(val, activeCurrency, { signed, locale: isAr ? 'ar-EG' : 'en-US' })
-
-  const exportMutation = useMutation({
-    mutationFn: () =>
-      exportPosReportCsvServerFn({
-        data: {
-          reportType: activeReport,
-          ...filterInput,
-          onlyWithVariance,
-        },
-      }),
-    onSuccess: (res) => {
-      setExportErr(null)
-      triggerCsvDownload(res.filename, res.content, res.mimeType)
-    },
-    onError: (err) => setExportErr(err instanceof Error ? err.message : t('existingAudit.reports.exportFailed')),
-  })
-
-  const handleRefresh = () => {
-    if (activeReport === 'DAILY_SALES') void refetchSales()
-    else if (activeReport === 'CASH_VARIANCE') void refetchVariance()
-    else if (activeReport === 'PRODUCT_SALES') void refetchProd()
-    else void refetchMix()
-  }
-
-  const isFetchingAny = isFetchingSales || isFetchingVar || isFetchingProd || isFetchingMix
-
-  const filteredProductRows = useMemo(() => {
-    const rows = productData?.rows ?? []
-    const q = productSearch.trim().toLowerCase()
-    if (!q) return rows
-    return rows.filter(
-      (r) =>
-        r.productName.toLowerCase().includes(q) ||
-        r.sku.toLowerCase().includes(q) ||
-        r.categoryName.toLowerCase().includes(q)
-    )
-  }, [productData?.rows, productSearch])
-
-  const salesColumns = useMemo<ColumnDef<PosDailySalesReportRow>[]>(
+  const columns = useMemo<ColumnDef<PosDailySalesReportRow>[]>(
     () => [
       { accessorKey: 'date', header: t('reports.colDate', 'Date') },
       {
@@ -202,7 +173,9 @@ export const PosReportsPanel: React.FC = () => {
         header: t('reports.colTerminal', 'Terminal'),
         cell: ({ row }) => (
           <div>
-            <div className="font-mono-numbers text-xs font-semibold">{row.original.terminalCode}</div>
+            <div className="font-mono-numbers text-xs font-semibold">
+              {row.original.terminalCode}
+            </div>
             <div className="text-xs text-muted-foreground print:text-slate-600">
               {row.original.terminalName}
             </div>
@@ -212,12 +185,16 @@ export const PosReportsPanel: React.FC = () => {
       {
         accessorKey: 'invoiceCount',
         header: () => <div className="text-end">{t('reports.colInvoices', 'Inv.')}</div>,
-        cell: ({ row }) => <div className="text-end font-mono-numbers">{row.original.invoiceCount}</div>,
+        cell: ({ row }) => (
+          <div className="text-end font-mono-numbers">{row.original.invoiceCount}</div>
+        ),
       },
       {
         accessorKey: 'grossSales',
         header: () => <div className="text-end">{t('reports.colGross', 'Gross')}</div>,
-        cell: ({ row }) => <div className="text-end font-mono-numbers">{money(row.original.grossSales)}</div>,
+        cell: ({ row }) => (
+          <div className="text-end font-mono-numbers">{money(row.original.grossSales)}</div>
+        ),
       },
       {
         accessorKey: 'discountTotal',
@@ -229,13 +206,17 @@ export const PosReportsPanel: React.FC = () => {
       {
         accessorKey: 'taxTotal',
         header: () => <div className="text-end">{t('reports.colTax', 'Tax')}</div>,
-        cell: ({ row }) => <div className="text-end font-mono-numbers">{money(row.original.taxTotal)}</div>,
+        cell: ({ row }) => (
+          <div className="text-end font-mono-numbers">{money(row.original.taxTotal)}</div>
+        ),
       },
       {
         accessorKey: 'netSales',
         header: () => <div className="text-end">{t('reports.colBilled', 'Billed')}</div>,
         cell: ({ row }) => (
-          <div className="text-end font-mono-numbers font-medium">{money(row.original.netSales)}</div>
+          <div className="text-end font-mono-numbers font-medium">
+            {money(row.original.netSales)}
+          </div>
         ),
       },
       {
@@ -259,32 +240,252 @@ export const PosReportsPanel: React.FC = () => {
       {
         accessorKey: 'cashTotal',
         header: () => <div className="text-end">{t('reports.colCash', 'Cash')}</div>,
-        cell: ({ row }) => <div className="text-end font-mono-numbers">{money(row.original.cashTotal)}</div>,
+        cell: ({ row }) => (
+          <div className="text-end font-mono-numbers">{money(row.original.cashTotal)}</div>
+        ),
       },
       {
         accessorKey: 'cardTotal',
         header: () => <div className="text-end">{t('reports.colCard', 'Card')}</div>,
-        cell: ({ row }) => <div className="text-end font-mono-numbers">{money(row.original.cardTotal)}</div>,
+        cell: ({ row }) => (
+          <div className="text-end font-mono-numbers">{money(row.original.cardTotal)}</div>
+        ),
       },
       {
         accessorKey: 'otherPaymentsTotal',
         header: () => <div className="text-end">{t('reports.colOtherTenders', 'Other')}</div>,
         cell: ({ row }) => (
-          <div className="text-end font-mono-numbers">{money(row.original.otherPaymentsTotal)}</div>
+          <div className="text-end font-mono-numbers">
+            {money(row.original.otherPaymentsTotal)}
+          </div>
         ),
       },
     ],
-    [activeCurrency]
+    [money, t],
   )
 
-  const varianceColumns = useMemo<ColumnDef<PosCashVarianceReportRow>[]>(
+  const table = useReactTable({
+    data: data?.rows ?? EMPTY_SALES_ROWS,
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+  })
+
+  return (
+    <PosPrintableReportLayout
+      reportTitle={reportTitle}
+      reportContext={data?.reportContext}
+      filtersSummary={filtersSummary}
+    >
+      <div
+        className={`space-y-4 transition-opacity ${
+          isPlaceholderData || isFetching ? 'opacity-65' : 'opacity-100'
+        }`}
+      >
+        {isError && <ReportErrorNotice error={error} onRetry={() => void refetch()} />}
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 print-break-inside-avoid">
+          <Card>
+            <CardContent className="p-3.5">
+              <div className="text-[11px] text-muted-foreground">
+                {t('existingAudit.reports.kpiGrossSales')}
+              </div>
+              <div className="font-mono-numbers text-lg font-bold">
+                {money(data?.totals.grossSales)}
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-3.5">
+              <div className="text-[11px] text-muted-foreground">
+                {t('existingAudit.reports.kpiDiscounts')}
+              </div>
+              <div className="font-mono-numbers text-lg font-bold">
+                {money(data?.totals.discountTotal)}
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-3.5">
+              <div className="text-[11px] text-muted-foreground">
+                {t('existingAudit.reports.kpiTaxVat')}
+              </div>
+              <div className="font-mono-numbers text-lg font-bold">
+                {money(data?.totals.taxTotal)}
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-3.5">
+              <div className="text-[11px] text-muted-foreground">
+                {t('existingAudit.reports.kpiTotalBilled')}
+              </div>
+              <div className="font-mono-numbers text-lg font-bold">
+                {money(data?.totals.netSales)}
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-3.5">
+              <div className="text-[11px] text-muted-foreground">
+                {t('existingAudit.reports.kpiReturns')}
+              </div>
+              <div className="font-mono-numbers text-lg font-bold text-destructive print:text-rose-700">
+                {money(data?.totals.returnsTotal)}
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-3.5">
+              <div className="text-[11px] text-muted-foreground">
+                {t('existingAudit.reports.kpiNetRevenue')}
+              </div>
+              <div className="font-mono-numbers text-lg font-extrabold text-primary print:text-slate-950">
+                {money(data?.totals.netRevenue)}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card className="print:border-0 print:shadow-none">
+          <CardHeader className="print:hidden">
+            <CardTitle className="text-base">{reportTitle}</CardTitle>
+            <CardDescription>
+              {t('existingAudit.reports.dailySalesDesc', {
+                netRevenue: money(data?.totals.netRevenue),
+                count: data?.totals.invoiceCount ?? 0,
+                avgTicket: money(data?.totals.averageTicket),
+              })}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="print:p-0">
+            <Table>
+              <TableHeader>
+                {table.getHeaderGroups().map((hg) => (
+                  <TableRow key={hg.id}>
+                    {hg.headers.map((h) => (
+                      <TableHead key={h.id}>
+                        {flexRender(h.column.columnDef.header, h.getContext())}
+                      </TableHead>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableHeader>
+              <TableBody>
+                {table.getRowModel().rows.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={columns.length} className="text-center text-muted-foreground">
+                      {t('existingAudit.reports.emptySales')}
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  table.getRowModel().rows.map((r) => (
+                    <TableRow key={r.id}>
+                      {r.getVisibleCells().map((c) => (
+                        <TableCell key={c.id}>
+                          {flexRender(c.column.columnDef.cell, c.getContext())}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+              {data && data.rows.length > 0 && (
+                <TableFooter>
+                  <TableRow>
+                    <TableCell colSpan={2} className="font-bold">
+                      {t('existingAudit.reports.totalRows', { count: data.rows.length })}
+                    </TableCell>
+                    <TableCell className="text-end font-mono-numbers font-bold">
+                      {data.totals.invoiceCount}
+                    </TableCell>
+                    <TableCell className="text-end font-mono-numbers font-bold">
+                      {money(data.totals.grossSales)}
+                    </TableCell>
+                    <TableCell className="text-end font-mono-numbers font-bold">
+                      {money(data.totals.discountTotal)}
+                    </TableCell>
+                    <TableCell className="text-end font-mono-numbers font-bold">
+                      {money(data.totals.taxTotal)}
+                    </TableCell>
+                    <TableCell className="text-end font-mono-numbers font-bold">
+                      {money(data.totals.netSales)}
+                    </TableCell>
+                    <TableCell className="text-end font-mono-numbers font-bold text-destructive print:text-rose-700">
+                      {money(data.totals.returnsTotal)}
+                    </TableCell>
+                    <TableCell className="text-end font-mono-numbers font-extrabold">
+                      {money(data.totals.netRevenue)}
+                    </TableCell>
+                    <TableCell className="text-end font-mono-numbers font-bold">
+                      {money(data.totals.cashTotal)}
+                    </TableCell>
+                    <TableCell className="text-end font-mono-numbers font-bold">
+                      {money(data.totals.cardTotal)}
+                    </TableCell>
+                    <TableCell className="text-end font-mono-numbers font-bold">
+                      {money(data.totals.otherPaymentsTotal)}
+                    </TableCell>
+                  </TableRow>
+                </TableFooter>
+              )}
+            </Table>
+          </CardContent>
+        </Card>
+      </div>
+    </PosPrintableReportLayout>
+  )
+})
+
+interface CashVarianceReportSectionProps {
+  filterInput: ReportFilterInput
+  onlyWithVariance: boolean
+  filtersSummary: FilterSummaryEntry[]
+  reportTitle: string
+  isAr: boolean
+  onSelectXzSession: (sessionId: string) => void
+}
+
+const CashVarianceReportSection = React.memo(function CashVarianceReportSection({
+  filterInput,
+  onlyWithVariance,
+  filtersSummary,
+  reportTitle,
+  isAr,
+  onSelectXzSession,
+}: CashVarianceReportSectionProps) {
+  const { t } = useTranslation('pos')
+
+  const { data, isFetching, isPlaceholderData, isError, error, refetch } = useQuery({
+    queryKey: [REPORT_QUERY_PREFIX.CASH_VARIANCE, filterInput, onlyWithVariance],
+    queryFn: () =>
+      getPosCashVarianceReportServerFn({
+        data: { ...filterInput, onlyWithVariance },
+      }),
+    placeholderData: keepPreviousData,
+  })
+
+  const { code: currencyCode, symbol: currencySymbol, decimalPlaces: currencyDecimals } =
+    data?.currency ?? DEFAULT_CURRENCY
+  const money = useCallback(
+    (val: number | null | undefined, signed = false) =>
+      formatPosMoney(
+        val,
+        { code: currencyCode, symbol: currencySymbol, decimalPlaces: currencyDecimals },
+        { signed, locale: isAr ? 'ar-EG' : 'en-US' },
+      ),
+    [currencyCode, currencySymbol, currencyDecimals, isAr],
+  )
+
+  const columns = useMemo<ColumnDef<PosCashVarianceReportRow>[]>(
     () => [
       {
         accessorKey: 'registerCode',
         header: t('reports.colRegister', 'Register'),
         cell: ({ row }) => (
           <div>
-            <div className="font-mono-numbers text-xs font-semibold">{row.original.registerCode}</div>
+            <div className="font-mono-numbers text-xs font-semibold">
+              {row.original.registerCode}
+            </div>
             <div className="text-xs text-muted-foreground print:text-slate-600">
               {row.original.branchName}
             </div>
@@ -315,7 +516,9 @@ export const PosReportsPanel: React.FC = () => {
       {
         accessorKey: 'expectedCash',
         header: () => <div className="text-end">{t('reports.colExpected', 'Expected')}</div>,
-        cell: ({ row }) => <div className="text-end font-mono-numbers">{money(row.original.expectedCash)}</div>,
+        cell: ({ row }) => (
+          <div className="text-end font-mono-numbers">{money(row.original.expectedCash)}</div>
+        ),
       },
       {
         accessorKey: 'actualCash',
@@ -335,7 +538,9 @@ export const PosReportsPanel: React.FC = () => {
           return (
             <div
               className={`text-end font-mono-numbers font-semibold ${
-                Math.abs(v) > 0.01 ? 'text-destructive print:text-rose-700' : 'text-emerald-500 print:text-emerald-700'
+                Math.abs(v) > 0.01
+                  ? 'text-destructive print:text-rose-700'
+                  : 'text-emerald-500 print:text-emerald-700'
               }`}
             >
               {money(v, true)}
@@ -367,9 +572,9 @@ export const PosReportsPanel: React.FC = () => {
               size="sm"
               variant="outline"
               className="h-7 text-xs"
-              onClick={() => setXzSessionId(row.original.registerSessionId)}
+              onClick={() => onSelectXzSession(row.original.registerSessionId)}
             >
-              <ReceiptText className="h-3.5 w-3.5 me-1" />
+              <ReceiptText className="me-1 h-3.5 w-3.5" />
               {row.original.status === 'OPEN'
                 ? t('existingAudit.reports.xReportBtn')
                 : t('existingAudit.reports.zReportBtn')}
@@ -378,10 +583,196 @@ export const PosReportsPanel: React.FC = () => {
         ),
       },
     ],
-    [activeCurrency, t, isAr]
+    [money, t, onSelectXzSession],
   )
 
-  const productColumns = useMemo<ColumnDef<PosProductSalesReportRow>[]>(
+  const table = useReactTable({
+    data: data?.rows ?? EMPTY_VARIANCE_ROWS,
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+  })
+
+  return (
+    <PosPrintableReportLayout
+      reportTitle={reportTitle}
+      reportContext={data?.reportContext}
+      filtersSummary={filtersSummary}
+    >
+      <div
+        className={`space-y-4 transition-opacity ${
+          isPlaceholderData || isFetching ? 'opacity-65' : 'opacity-100'
+        }`}
+      >
+        {isError && <ReportErrorNotice error={error} onRetry={() => void refetch()} />}
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 print-break-inside-avoid">
+          <Card>
+            <CardContent className="p-3.5">
+              <div className="text-[11px] text-muted-foreground">
+                {t('existingAudit.reports.kpiSessions')}
+              </div>
+              <div className="font-mono-numbers text-lg font-bold">
+                {data?.totals.sessionsCount ?? 0}
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-3.5">
+              <div className="text-[11px] text-muted-foreground">
+                {t('existingAudit.reports.kpiExpectedCash')}
+              </div>
+              <div className="font-mono-numbers text-lg font-bold">
+                {money(data?.totals.totalExpectedCash)}
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-3.5">
+              <div className="text-[11px] text-muted-foreground">
+                {t('existingAudit.reports.kpiActualCounted')}
+              </div>
+              <div className="font-mono-numbers text-lg font-bold">
+                {money(data?.totals.totalActualCash)}
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-3.5">
+              <div className="text-[11px] text-muted-foreground">
+                {t('existingAudit.reports.kpiCumulativeVariance')}
+              </div>
+              <div className="font-mono-numbers text-lg font-bold text-destructive print:text-rose-700">
+                {money(data?.totals.totalVariance, true)}
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-3.5">
+              <div className="text-[11px] text-muted-foreground">
+                {t('existingAudit.reports.kpiUnapproved')}
+              </div>
+              <div className="font-mono-numbers text-lg font-bold">
+                {data?.totals.unapprovedVarianceCount ?? 0}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card className="print:border-0 print:shadow-none">
+          <CardHeader className="print:hidden">
+            <CardTitle className="text-base">{reportTitle}</CardTitle>
+            <CardDescription>{t('existingAudit.reports.cashVarianceDesc')}</CardDescription>
+          </CardHeader>
+          <CardContent className="print:p-0">
+            <Table>
+              <TableHeader>
+                {table.getHeaderGroups().map((hg) => (
+                  <TableRow key={hg.id}>
+                    {hg.headers.map((h) => (
+                      <TableHead key={h.id}>
+                        {flexRender(h.column.columnDef.header, h.getContext())}
+                      </TableHead>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableHeader>
+              <TableBody>
+                {table.getRowModel().rows.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={columns.length} className="text-center text-muted-foreground">
+                      {t('existingAudit.reports.emptyVariance')}
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  table.getRowModel().rows.map((r) => (
+                    <TableRow key={r.id}>
+                      {r.getVisibleCells().map((c) => (
+                        <TableCell key={c.id}>
+                          {flexRender(c.column.columnDef.cell, c.getContext())}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+              {data && data.rows.length > 0 && (
+                <TableFooter>
+                  <TableRow>
+                    <TableCell colSpan={3} className="font-bold">
+                      {t('existingAudit.reports.totalSessions', {
+                        count: data.totals.sessionsCount,
+                      })}
+                    </TableCell>
+                    <TableCell className="text-end font-mono-numbers font-bold">
+                      {money(data.totals.totalExpectedCash)}
+                    </TableCell>
+                    <TableCell className="text-end font-mono-numbers font-bold">
+                      {money(data.totals.totalActualCash)}
+                    </TableCell>
+                    <TableCell className="text-end font-mono-numbers font-bold">
+                      {money(data.totals.totalVariance, true)}
+                    </TableCell>
+                    <TableCell colSpan={2} />
+                  </TableRow>
+                </TableFooter>
+              )}
+            </Table>
+          </CardContent>
+        </Card>
+      </div>
+    </PosPrintableReportLayout>
+  )
+})
+
+interface ProductSalesReportSectionProps {
+  filterInput: ReportFilterInput
+  productSearch: string
+  filtersSummary: FilterSummaryEntry[]
+  reportTitle: string
+  isAr: boolean
+}
+
+const ProductSalesReportSection = React.memo(function ProductSalesReportSection({
+  filterInput,
+  productSearch,
+  filtersSummary,
+  reportTitle,
+  isAr,
+}: ProductSalesReportSectionProps) {
+  const { t } = useTranslation('pos')
+  const deferredSearch = useDeferredValue(productSearch)
+
+  const { data, isFetching, isPlaceholderData, isError, error, refetch } = useQuery({
+    queryKey: [REPORT_QUERY_PREFIX.PRODUCT_SALES, filterInput],
+    queryFn: () => getPosProductSalesReportServerFn({ data: filterInput }),
+    placeholderData: keepPreviousData,
+  })
+
+  const { code: currencyCode, symbol: currencySymbol, decimalPlaces: currencyDecimals } =
+    data?.currency ?? DEFAULT_CURRENCY
+  const money = useCallback(
+    (val: number | null | undefined, signed = false) =>
+      formatPosMoney(
+        val,
+        { code: currencyCode, symbol: currencySymbol, decimalPlaces: currencyDecimals },
+        { signed, locale: isAr ? 'ar-EG' : 'en-US' },
+      ),
+    [currencyCode, currencySymbol, currencyDecimals, isAr],
+  )
+
+  const filteredRows = useMemo(() => {
+    const rows = data?.rows ?? EMPTY_PRODUCT_ROWS
+    const q = deferredSearch.trim().toLowerCase()
+    if (!q) return rows
+    return rows.filter(
+      (r) =>
+        r.productName.toLowerCase().includes(q) ||
+        r.sku.toLowerCase().includes(q) ||
+        r.categoryName.toLowerCase().includes(q),
+    )
+  }, [data?.rows, deferredSearch])
+
+  const columns = useMemo<ColumnDef<PosProductSalesReportRow>[]>(
     () => [
       {
         accessorKey: 'productName',
@@ -406,24 +797,32 @@ export const PosReportsPanel: React.FC = () => {
         accessorKey: 'qtySold',
         header: () => <div className="text-end">{t('reports.colQty', 'Qty')}</div>,
         cell: ({ row }) => (
-          <div className="text-end font-mono-numbers">{formatPosQuantity(row.original.qtySold)}</div>
+          <div className="text-end font-mono-numbers">
+            {formatPosQuantity(row.original.qtySold)}
+          </div>
         ),
       },
       {
         accessorKey: 'grossAmount',
         header: () => <div className="text-end">{t('reports.colGross', 'Gross')}</div>,
-        cell: ({ row }) => <div className="text-end font-mono-numbers">{money(row.original.grossAmount)}</div>,
+        cell: ({ row }) => (
+          <div className="text-end font-mono-numbers">{money(row.original.grossAmount)}</div>
+        ),
       },
       {
         accessorKey: 'discountAmount',
         header: () => <div className="text-end">{t('reports.colDiscounts', 'Disc.')}</div>,
-        cell: ({ row }) => <div className="text-end font-mono-numbers">{money(row.original.discountAmount)}</div>,
+        cell: ({ row }) => (
+          <div className="text-end font-mono-numbers">{money(row.original.discountAmount)}</div>
+        ),
       },
       {
         accessorKey: 'netAmount',
         header: () => <div className="text-end">{t('reports.colNet', 'Net Sales')}</div>,
         cell: ({ row }) => (
-          <div className="text-end font-mono-numbers font-bold">{money(row.original.netAmount)}</div>
+          <div className="text-end font-mono-numbers font-bold">
+            {money(row.original.netAmount)}
+          </div>
         ),
       },
       {
@@ -441,10 +840,214 @@ export const PosReportsPanel: React.FC = () => {
         ),
       },
     ],
-    [activeCurrency]
+    [money, t],
   )
 
-  const paymentMixColumns = useMemo<ColumnDef<PosPaymentMixReportRow>[]>(
+  const table = useReactTable({
+    data: filteredRows,
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+  })
+
+  return (
+    <PosPrintableReportLayout
+      reportTitle={reportTitle}
+      reportContext={data?.reportContext}
+      filtersSummary={filtersSummary}
+    >
+      <div
+        className={`space-y-4 transition-opacity ${
+          isPlaceholderData || isFetching ? 'opacity-65' : 'opacity-100'
+        }`}
+      >
+        {isError && <ReportErrorNotice error={error} onRetry={() => void refetch()} />}
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 print-break-inside-avoid">
+          <Card>
+            <CardContent className="p-3.5">
+              <div className="text-[11px] text-muted-foreground">
+                {t('existingAudit.reports.kpiDistinctSkus')}
+              </div>
+              <div className="font-mono-numbers text-lg font-bold">
+                {data?.totals.itemCount ?? 0}
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-3.5">
+              <div className="text-[11px] text-muted-foreground">
+                {t('existingAudit.reports.kpiUnitsSold')}
+              </div>
+              <div className="font-mono-numbers text-lg font-bold">
+                {formatPosQuantity(data?.totals.qtySold)}
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-3.5">
+              <div className="text-[11px] text-muted-foreground">
+                {t('existingAudit.reports.kpiNetProductSales')}
+              </div>
+              <div className="font-mono-numbers text-lg font-bold">
+                {money(data?.totals.netAmount)}
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-3.5">
+              <div className="text-[11px] text-muted-foreground">
+                {t('existingAudit.reports.kpiEstGrossMargin')}
+              </div>
+              <div className="font-mono-numbers text-lg font-bold text-emerald-500 print:text-emerald-700">
+                {money(data?.totals.grossMargin)}
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-3.5">
+              <div className="text-[11px] text-muted-foreground">
+                {t('existingAudit.reports.kpiMarginPercent')}
+              </div>
+              <div className="font-mono-numbers text-lg font-bold">
+                {(data?.totals.marginPercent ?? 0).toFixed(1)}%
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {data && data.byCategory.length > 0 && (
+          <Card className="print-break-inside-avoid">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm">
+                {t('existingAudit.reports.topCategoriesTitle')}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
+              {data.byCategory.slice(0, 6).map((c) => (
+                <div key={c.categoryId} className="space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <span className="font-medium">{c.categoryName}</span>
+                    <span className="font-mono-numbers font-semibold">
+                      {money(c.netAmount)} ({c.sharePercent.toFixed(1)}%)
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-primary print:bg-slate-800"
+                      style={{ width: `${Math.min(100, c.sharePercent)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        )}
+
+        <Card className="print:border-0 print:shadow-none">
+          <CardHeader className="print:hidden">
+            <CardTitle className="text-base">{reportTitle}</CardTitle>
+          </CardHeader>
+          <CardContent className="print:p-0">
+            <Table>
+              <TableHeader>
+                {table.getHeaderGroups().map((hg) => (
+                  <TableRow key={hg.id}>
+                    {hg.headers.map((h) => (
+                      <TableHead key={h.id}>
+                        {flexRender(h.column.columnDef.header, h.getContext())}
+                      </TableHead>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableHeader>
+              <TableBody>
+                {table.getRowModel().rows.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={columns.length} className="text-center text-muted-foreground">
+                      {t('existingAudit.reports.emptyProducts')}
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  table.getRowModel().rows.map((r) => (
+                    <TableRow key={r.id}>
+                      {r.getVisibleCells().map((c) => (
+                        <TableCell key={c.id}>
+                          {flexRender(c.column.columnDef.cell, c.getContext())}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+              {data && filteredRows.length > 0 && (
+                <TableFooter>
+                  <TableRow>
+                    <TableCell colSpan={2} className="font-bold">
+                      {t('existingAudit.reports.totalItems', {
+                        count: data.totals.itemCount,
+                      })}
+                    </TableCell>
+                    <TableCell className="text-end font-mono-numbers font-bold">
+                      {formatPosQuantity(data.totals.qtySold)}
+                    </TableCell>
+                    <TableCell className="text-end font-mono-numbers font-bold">
+                      {money(data.totals.grossAmount)}
+                    </TableCell>
+                    <TableCell className="text-end font-mono-numbers font-bold">
+                      {money(data.totals.discountAmount)}
+                    </TableCell>
+                    <TableCell className="text-end font-mono-numbers font-extrabold">
+                      {money(data.totals.netAmount)}
+                    </TableCell>
+                    <TableCell className="text-end font-mono-numbers font-bold">
+                      {data.totals.marginPercent.toFixed(1)}%
+                    </TableCell>
+                    <TableCell className="text-end font-mono-numbers font-bold">100.0%</TableCell>
+                  </TableRow>
+                </TableFooter>
+              )}
+            </Table>
+          </CardContent>
+        </Card>
+      </div>
+    </PosPrintableReportLayout>
+  )
+})
+
+interface PaymentMixReportSectionProps {
+  filterInput: ReportFilterInput
+  filtersSummary: FilterSummaryEntry[]
+  reportTitle: string
+  isAr: boolean
+}
+
+const PaymentMixReportSection = React.memo(function PaymentMixReportSection({
+  filterInput,
+  filtersSummary,
+  reportTitle,
+  isAr,
+}: PaymentMixReportSectionProps) {
+  const { t } = useTranslation('pos')
+
+  const { data, isFetching, isPlaceholderData, isError, error, refetch } = useQuery({
+    queryKey: [REPORT_QUERY_PREFIX.PAYMENT_MIX, filterInput],
+    queryFn: () => getPosPaymentMixReportServerFn({ data: filterInput }),
+    placeholderData: keepPreviousData,
+  })
+
+  const { code: currencyCode, symbol: currencySymbol, decimalPlaces: currencyDecimals } =
+    data?.currency ?? DEFAULT_CURRENCY
+  const money = useCallback(
+    (val: number | null | undefined, signed = false) =>
+      formatPosMoney(
+        val,
+        { code: currencyCode, symbol: currencySymbol, decimalPlaces: currencyDecimals },
+        { signed, locale: isAr ? 'ar-EG' : 'en-US' },
+      ),
+    [currencyCode, currencySymbol, currencyDecimals, isAr],
+  )
+
+  const columns = useMemo<ColumnDef<PosPaymentMixReportRow>[]>(
     () => [
       {
         accessorKey: 'paymentMethod',
@@ -462,7 +1065,9 @@ export const PosReportsPanel: React.FC = () => {
         accessorKey: 'totalAmount',
         header: () => <div className="text-end">{t('reports.colCollected', 'Collected')}</div>,
         cell: ({ row }) => (
-          <div className="text-end font-mono-numbers font-bold">{money(row.original.totalAmount)}</div>
+          <div className="text-end font-mono-numbers font-bold">
+            {money(row.original.totalAmount)}
+          </div>
         ),
       },
       {
@@ -480,48 +1085,273 @@ export const PosReportsPanel: React.FC = () => {
         ),
       },
     ],
-    [activeCurrency]
+    [money, t],
   )
 
-  const salesTable = useReactTable({
-    data: salesData?.rows ?? [],
-    columns: salesColumns,
+  const table = useReactTable({
+    data: data?.rows ?? EMPTY_MIX_ROWS,
+    columns,
     getCoreRowModel: getCoreRowModel(),
   })
 
-  const varianceTable = useReactTable({
-    data: varianceData?.rows ?? [],
-    columns: varianceColumns,
-    getCoreRowModel: getCoreRowModel(),
+  return (
+    <PosPrintableReportLayout
+      reportTitle={reportTitle}
+      reportContext={data?.reportContext}
+      filtersSummary={filtersSummary}
+    >
+      <div
+        className={`space-y-4 transition-opacity ${
+          isPlaceholderData || isFetching ? 'opacity-65' : 'opacity-100'
+        }`}
+      >
+        {isError && <ReportErrorNotice error={error} onRetry={() => void refetch()} />}
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 print-break-inside-avoid">
+          <Card>
+            <CardContent className="p-3.5">
+              <div className="text-[11px] text-muted-foreground">
+                {t('existingAudit.reports.kpiTotalCollected')}
+              </div>
+              <div className="font-mono-numbers text-lg font-bold">
+                {money(data?.totals.totalAmount)}
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-3.5">
+              <div className="text-[11px] text-muted-foreground">
+                {t('existingAudit.reports.kpiTenderTransactions')}
+              </div>
+              <div className="font-mono-numbers text-lg font-bold">
+                {data?.totals.transactionCount ?? 0}
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-3.5">
+              <div className="text-[11px] text-muted-foreground">
+                {t('existingAudit.reports.kpiAveragePayment')}
+              </div>
+              <div className="font-mono-numbers text-lg font-bold">
+                {money(data?.totals.averageTicket)}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {data && data.rows.length > 0 && (
+          <Card className="print-break-inside-avoid">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm">
+                {t('existingAudit.reports.tenderShareTitle')}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {data.rows.map((pm) => (
+                <div key={pm.paymentMethod} className="space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <span className="font-semibold">
+                      {pm.paymentMethod} ({pm.transactionCount})
+                    </span>
+                    <span className="font-mono-numbers font-semibold">
+                      {money(pm.totalAmount)} ({pm.sharePercent.toFixed(1)}%)
+                    </span>
+                  </div>
+                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-primary print:bg-slate-800"
+                      style={{ width: `${Math.min(100, pm.sharePercent)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        )}
+
+        <Card className="print:border-0 print:shadow-none">
+          <CardContent className="pt-6 print:p-0">
+            <Table>
+              <TableHeader>
+                {table.getHeaderGroups().map((hg) => (
+                  <TableRow key={hg.id}>
+                    {hg.headers.map((h) => (
+                      <TableHead key={h.id}>
+                        {flexRender(h.column.columnDef.header, h.getContext())}
+                      </TableHead>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableHeader>
+              <TableBody>
+                {table.getRowModel().rows.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={columns.length} className="text-center text-muted-foreground">
+                      {t('existingAudit.reports.emptyPayments')}
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  table.getRowModel().rows.map((r) => (
+                    <TableRow key={r.id}>
+                      {r.getVisibleCells().map((c) => (
+                        <TableCell key={c.id}>
+                          {flexRender(c.column.columnDef.cell, c.getContext())}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+              {data && data.rows.length > 0 && (
+                <TableFooter>
+                  <TableRow>
+                    <TableCell className="font-bold">
+                      {t('existingAudit.reports.totalLabel')}
+                    </TableCell>
+                    <TableCell className="text-end font-mono-numbers font-bold">
+                      {data.totals.transactionCount}
+                    </TableCell>
+                    <TableCell className="text-end font-mono-numbers font-extrabold">
+                      {money(data.totals.totalAmount)}
+                    </TableCell>
+                    <TableCell className="text-end font-mono-numbers font-bold">
+                      {money(data.totals.averageTicket)}
+                    </TableCell>
+                    <TableCell className="text-end font-mono-numbers font-bold">100.0%</TableCell>
+                  </TableRow>
+                </TableFooter>
+              )}
+            </Table>
+          </CardContent>
+        </Card>
+      </div>
+    </PosPrintableReportLayout>
+  )
+})
+
+export const PosReportsPanel: React.FC = () => {
+  const { t, i18n } = useTranslation('pos')
+  const queryClient = useQueryClient()
+  const isAr = i18n.language.startsWith('ar')
+  const [isPendingTab, startTransition] = useTransition()
+
+  const [activeReport, setActiveReport] = useState<PosReportTab>('DAILY_SALES')
+  const [branchId, setBranchId] = useState<string>('ALL')
+  const [terminalId, setTerminalId] = useState<string>('ALL')
+  const [fromDate, setFromDate] = useState<string>('')
+  const [toDate, setToDate] = useState<string>('')
+  const [onlyWithVariance, setOnlyWithVariance] = useState<boolean>(false)
+  const [productSearch, setProductSearch] = useState<string>('')
+  const [exportErr, setExportErr] = useState<string | null>(null)
+  const [xzSessionId, setXzSessionId] = useState<string | null>(null)
+
+  const { data: options } = useQuery({
+    queryKey: ['pos-report-filter-options'],
+    queryFn: () => getPosReportFilterOptionsServerFn(),
+    staleTime: 60_000,
   })
 
-  const productTable = useReactTable({
-    data: filteredProductRows,
-    columns: productColumns,
-    getCoreRowModel: getCoreRowModel(),
+  const filteredTerminals = useMemo(() => {
+    const allTerminals = options?.terminals ?? []
+    if (branchId === 'ALL') return allTerminals
+    return allTerminals.filter((tItem) => tItem.branchId === branchId)
+  }, [options?.terminals, branchId])
+
+  const handleBranchChange = useCallback(
+    (nextBranchId: string) => {
+      setBranchId(nextBranchId)
+      if (nextBranchId !== 'ALL' && terminalId !== 'ALL') {
+        const selectedTerm = options?.terminals.find((tItem) => tItem.id === terminalId)
+        if (selectedTerm && selectedTerm.branchId !== nextBranchId) {
+          setTerminalId('ALL')
+        }
+      }
+    },
+    [options?.terminals, terminalId],
+  )
+
+  const handleTabChange = useCallback((nextTab: PosReportTab) => {
+    startTransition(() => {
+      setActiveReport(nextTab)
+    })
+  }, [])
+
+  const filterInput = useMemo<ReportFilterInput>(
+    () => ({
+      branchId: branchId !== 'ALL' ? branchId : undefined,
+      terminalId: terminalId !== 'ALL' ? terminalId : undefined,
+      fromDate: fromDate || undefined,
+      toDate: toDate || undefined,
+    }),
+    [branchId, terminalId, fromDate, toDate],
+  )
+
+  const activeFetchingCount = useIsFetching({
+    queryKey: [REPORT_QUERY_PREFIX[activeReport]],
+  })
+  const isFetchingActive = activeFetchingCount > 0 || isPendingTab
+
+  const exportMutation = useMutation({
+    mutationFn: () =>
+      exportPosReportCsvServerFn({
+        data: {
+          reportType: activeReport,
+          ...filterInput,
+          onlyWithVariance,
+        },
+      }),
+    onSuccess: (res) => {
+      setExportErr(null)
+      triggerCsvDownload(res.filename, res.content, res.mimeType)
+    },
+    onError: (err) =>
+      setExportErr(
+        err instanceof Error ? err.message : t('existingAudit.reports.exportFailed'),
+      ),
   })
 
-  const paymentMixTable = useReactTable({
-    data: paymentMixData?.rows ?? [],
-    columns: paymentMixColumns,
-    getCoreRowModel: getCoreRowModel(),
-  })
+  const handleRefresh = useCallback(() => {
+    void queryClient.invalidateQueries({
+      queryKey: [REPORT_QUERY_PREFIX[activeReport]],
+    })
+  }, [queryClient, activeReport])
 
-  const activeBranchName =
-    branchId === 'ALL'
-      ? t('existingAudit.reports.allAuthorizedBranches')
-      : options?.branches.find((b) => b.id === branchId)?.name ?? branchId
-  const activeTerminalName =
-    terminalId === 'ALL'
-      ? t('existingAudit.reports.allTerminals')
-      : options?.terminals.find((tItem) => tItem.id === terminalId)?.code ?? terminalId
+  const activeBranchName = useMemo(
+    () =>
+      branchId === 'ALL'
+        ? t('existingAudit.reports.allAuthorizedBranches')
+        : options?.branches.find((b) => b.id === branchId)?.name ?? branchId,
+    [branchId, options?.branches, t],
+  )
 
-  const reportTitles: Record<PosReportTab, string> = {
-    DAILY_SALES: t('reports.dailySalesTitle', 'Terminal Daily Sales & Z-Summary'),
-    CASH_VARIANCE: t('reports.cashVarianceTitle', 'Register Cash Variance & Reconciliation'),
-    PRODUCT_SALES: t('reports.productSalesTitle', 'POS Sales by Product & Category'),
-    PAYMENT_MIX: t('reports.paymentMixTitle', 'Payment Tender Mix Breakdown'),
-  }
+  const activeTerminalName = useMemo(
+    () =>
+      terminalId === 'ALL'
+        ? t('existingAudit.reports.allTerminals')
+        : options?.terminals.find((tItem) => tItem.id === terminalId)?.code ?? terminalId,
+    [terminalId, options?.terminals, t],
+  )
+
+  const filtersSummary = useMemo<FilterSummaryEntry[]>(
+    () => [
+      { label: t('existingAudit.reports.filterBranch'), value: activeBranchName },
+      { label: t('existingAudit.reports.filterTerminal'), value: activeTerminalName },
+      ...(fromDate ? [{ label: t('existingAudit.reports.filterFrom'), value: fromDate }] : []),
+      ...(toDate ? [{ label: t('existingAudit.reports.filterTo'), value: toDate }] : []),
+    ],
+    [activeBranchName, activeTerminalName, fromDate, toDate, t],
+  )
+
+  const reportTitles = useMemo<Record<PosReportTab, string>>(
+    () => ({
+      DAILY_SALES: t('reports.dailySalesTitle', 'Terminal Daily Sales & Z-Summary'),
+      CASH_VARIANCE: t('reports.cashVarianceTitle', 'Register Cash Variance & Reconciliation'),
+      PRODUCT_SALES: t('reports.productSalesTitle', 'POS Sales by Product & Category'),
+      PAYMENT_MIX: t('reports.paymentMixTitle', 'Payment Tender Mix Breakdown'),
+    }),
+    [t],
+  )
 
   return (
     <div className="space-y-6">
@@ -535,33 +1365,37 @@ export const PosReportsPanel: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div className="flex flex-wrap gap-2">
           <Button
+            type="button"
             variant={activeReport === 'DAILY_SALES' ? 'default' : 'outline'}
             size="sm"
-            onClick={() => setActiveReport('DAILY_SALES')}
+            onClick={() => handleTabChange('DAILY_SALES')}
           >
             <BarChart3 className="me-1.5 h-4 w-4" />
             {t('reports.tabDailySales', 'Daily Terminal Sales')}
           </Button>
           <Button
+            type="button"
             variant={activeReport === 'CASH_VARIANCE' ? 'default' : 'outline'}
             size="sm"
-            onClick={() => setActiveReport('CASH_VARIANCE')}
+            onClick={() => handleTabChange('CASH_VARIANCE')}
           >
             <Scale className="me-1.5 h-4 w-4" />
             {t('reports.tabCashVariance', 'Register Cash Variance')}
           </Button>
           <Button
+            type="button"
             variant={activeReport === 'PRODUCT_SALES' ? 'default' : 'outline'}
             size="sm"
-            onClick={() => setActiveReport('PRODUCT_SALES')}
+            onClick={() => handleTabChange('PRODUCT_SALES')}
           >
             <Package className="me-1.5 h-4 w-4" />
             {t('reports.tabProductSales', 'Sales by Product')}
           </Button>
           <Button
+            type="button"
             variant={activeReport === 'PAYMENT_MIX' ? 'default' : 'outline'}
             size="sm"
-            onClick={() => setActiveReport('PAYMENT_MIX')}
+            onClick={() => handleTabChange('PAYMENT_MIX')}
           >
             <CreditCard className="me-1.5 h-4 w-4" />
             {t('reports.tabPaymentMix', 'Payment Mix')}
@@ -569,21 +1403,26 @@ export const PosReportsPanel: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={handleRefresh}>
-            <RefreshCw className={`me-1.5 h-4 w-4 ${isFetchingAny ? 'animate-spin' : ''}`} />
+          <Button type="button" variant="outline" size="sm" onClick={handleRefresh}>
+            <RefreshCw className={`me-1.5 h-4 w-4 ${isFetchingActive ? 'animate-spin' : ''}`} />
             {t('reports.refresh', 'Refresh')}
           </Button>
           <Button
+            type="button"
             variant="outline"
             size="sm"
             onClick={() =>
-              printWithPageSize('A4_LANDSCAPE', `POS-${activeReport}-${new Date().toISOString().slice(0, 10)}`)
+              printWithPageSize(
+                'A4_LANDSCAPE',
+                `POS-${activeReport}-${new Date().toISOString().slice(0, 10)}`,
+              )
             }
           >
             <Printer className="me-1.5 h-4 w-4" />
             {t('reports.printPdf', 'Print / Save PDF')}
           </Button>
           <Button
+            type="button"
             size="sm"
             onClick={() => exportMutation.mutate()}
             disabled={exportMutation.isPending}
@@ -597,7 +1436,7 @@ export const PosReportsPanel: React.FC = () => {
       {/* Filters */}
       <Card className="print:hidden">
         <CardContent className="grid grid-cols-1 gap-4 pt-6 sm:grid-cols-2 lg:grid-cols-5">
-          <Select value={branchId} onValueChange={setBranchId}>
+          <Select value={branchId} onValueChange={handleBranchChange}>
             <SelectTrigger>
               <SelectValue placeholder={t('existingAudit.reports.branchPlaceholder')} />
             </SelectTrigger>
@@ -617,7 +1456,7 @@ export const PosReportsPanel: React.FC = () => {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="ALL">{t('existingAudit.reports.allTerminals')}</SelectItem>
-              {(options?.terminals ?? []).map((tItem) => (
+              {filteredTerminals.map((tItem) => (
                 <SelectItem key={tItem.id} value={tItem.id}>
                   {tItem.code} — {tItem.name}
                 </SelectItem>
@@ -649,576 +1488,53 @@ export const PosReportsPanel: React.FC = () => {
         </CardContent>
       </Card>
 
-      {/* Printable Report Body */}
-      <PosPrintableReportLayout
-        reportTitle={reportTitles[activeReport]}
-        reportContext={activeContext}
-        filtersSummary={[
-          { label: t('existingAudit.reports.filterBranch'), value: activeBranchName },
-          { label: t('existingAudit.reports.filterTerminal'), value: activeTerminalName },
-          ...(fromDate ? [{ label: t('existingAudit.reports.filterFrom'), value: fromDate }] : []),
-          ...(toDate ? [{ label: t('existingAudit.reports.filterTo'), value: toDate }] : []),
-        ]}
-      >
-        {/* TAB 1: DAILY TERMINAL SALES */}
-        {activeReport === 'DAILY_SALES' && (
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 print-break-inside-avoid">
-              <Card>
-                <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('existingAudit.reports.kpiGrossSales')}
-                  </div>
-                  <div className="font-mono-numbers text-lg font-bold">
-                    {money(salesData?.totals.grossSales)}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('existingAudit.reports.kpiDiscounts')}
-                  </div>
-                  <div className="font-mono-numbers text-lg font-bold">
-                    {money(salesData?.totals.discountTotal)}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('existingAudit.reports.kpiTaxVat')}
-                  </div>
-                  <div className="font-mono-numbers text-lg font-bold">
-                    {money(salesData?.totals.taxTotal)}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('existingAudit.reports.kpiTotalBilled')}
-                  </div>
-                  <div className="font-mono-numbers text-lg font-bold">
-                    {money(salesData?.totals.netSales)}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('existingAudit.reports.kpiReturns')}
-                  </div>
-                  <div className="font-mono-numbers text-lg font-bold text-destructive print:text-rose-700">
-                    {money(salesData?.totals.returnsTotal)}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('existingAudit.reports.kpiNetRevenue')}
-                  </div>
-                  <div className="font-mono-numbers text-lg font-extrabold text-primary print:text-slate-950">
-                    {money(salesData?.totals.netRevenue)}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
+      {/* Active Report Section (only the active tab mounts its query and table) */}
+      {activeReport === 'DAILY_SALES' && (
+        <DailySalesReportSection
+          filterInput={filterInput}
+          filtersSummary={filtersSummary}
+          reportTitle={reportTitles.DAILY_SALES}
+          isAr={isAr}
+        />
+      )}
 
-            <Card className="print:border-0 print:shadow-none">
-              <CardHeader className="print:hidden">
-                <CardTitle className="text-base">{reportTitles.DAILY_SALES}</CardTitle>
-                <CardDescription>
-                  {t('existingAudit.reports.dailySalesDesc', {
-                    netRevenue: money(salesData?.totals.netRevenue),
-                    count: salesData?.totals.invoiceCount ?? 0,
-                    avgTicket: money(salesData?.totals.averageTicket),
-                  })}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="print:p-0">
-                <Table>
-                  <TableHeader>
-                    {salesTable.getHeaderGroups().map((hg) => (
-                      <TableRow key={hg.id}>
-                        {hg.headers.map((h) => (
-                          <TableHead key={h.id}>
-                            {flexRender(h.column.columnDef.header, h.getContext())}
-                          </TableHead>
-                        ))}
-                      </TableRow>
-                    ))}
-                  </TableHeader>
-                  <TableBody>
-                    {salesTable.getRowModel().rows.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={salesColumns.length} className="text-center text-muted-foreground">
-                          {t('existingAudit.reports.emptySales')}
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      salesTable.getRowModel().rows.map((r) => (
-                        <TableRow key={r.id}>
-                          {r.getVisibleCells().map((c) => (
-                            <TableCell key={c.id}>
-                              {flexRender(c.column.columnDef.cell, c.getContext())}
-                            </TableCell>
-                          ))}
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                  {salesData && salesData.rows.length > 0 && (
-                    <TableFooter>
-                      <TableRow>
-                        <TableCell colSpan={2} className="font-bold">
-                          {t('existingAudit.reports.totalRows', { count: salesData.rows.length })}
-                        </TableCell>
-                        <TableCell className="text-end font-mono-numbers font-bold">
-                          {salesData.totals.invoiceCount}
-                        </TableCell>
-                        <TableCell className="text-end font-mono-numbers font-bold">
-                          {money(salesData.totals.grossSales)}
-                        </TableCell>
-                        <TableCell className="text-end font-mono-numbers font-bold">
-                          {money(salesData.totals.discountTotal)}
-                        </TableCell>
-                        <TableCell className="text-end font-mono-numbers font-bold">
-                          {money(salesData.totals.taxTotal)}
-                        </TableCell>
-                        <TableCell className="text-end font-mono-numbers font-bold">
-                          {money(salesData.totals.netSales)}
-                        </TableCell>
-                        <TableCell className="text-end font-mono-numbers font-bold text-destructive print:text-rose-700">
-                          {money(salesData.totals.returnsTotal)}
-                        </TableCell>
-                        <TableCell className="text-end font-mono-numbers font-extrabold">
-                          {money(salesData.totals.netRevenue)}
-                        </TableCell>
-                        <TableCell className="text-end font-mono-numbers font-bold">
-                          {money(salesData.totals.cashTotal)}
-                        </TableCell>
-                        <TableCell className="text-end font-mono-numbers font-bold">
-                          {money(salesData.totals.cardTotal)}
-                        </TableCell>
-                        <TableCell className="text-end font-mono-numbers font-bold">
-                          {money(salesData.totals.otherPaymentsTotal)}
-                        </TableCell>
-                      </TableRow>
-                    </TableFooter>
-                  )}
-                </Table>
-              </CardContent>
-            </Card>
-          </div>
-        )}
+      {activeReport === 'CASH_VARIANCE' && (
+        <CashVarianceReportSection
+          filterInput={filterInput}
+          onlyWithVariance={onlyWithVariance}
+          filtersSummary={filtersSummary}
+          reportTitle={reportTitles.CASH_VARIANCE}
+          isAr={isAr}
+          onSelectXzSession={setXzSessionId}
+        />
+      )}
 
-        {/* TAB 2: CASH VARIANCE */}
-        {activeReport === 'CASH_VARIANCE' && (
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 print-break-inside-avoid">
-              <Card>
-                <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('existingAudit.reports.kpiSessions')}
-                  </div>
-                  <div className="font-mono-numbers text-lg font-bold">
-                    {varianceData?.totals.sessionsCount ?? 0}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('existingAudit.reports.kpiExpectedCash')}
-                  </div>
-                  <div className="font-mono-numbers text-lg font-bold">
-                    {money(varianceData?.totals.totalExpectedCash)}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('existingAudit.reports.kpiActualCounted')}
-                  </div>
-                  <div className="font-mono-numbers text-lg font-bold">
-                    {money(varianceData?.totals.totalActualCash)}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('existingAudit.reports.kpiCumulativeVariance')}
-                  </div>
-                  <div className="font-mono-numbers text-lg font-bold text-destructive print:text-rose-700">
-                    {money(varianceData?.totals.totalVariance, true)}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('existingAudit.reports.kpiUnapproved')}
-                  </div>
-                  <div className="font-mono-numbers text-lg font-bold">
-                    {varianceData?.totals.unapprovedVarianceCount ?? 0}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
+      {activeReport === 'PRODUCT_SALES' && (
+        <ProductSalesReportSection
+          filterInput={filterInput}
+          productSearch={productSearch}
+          filtersSummary={filtersSummary}
+          reportTitle={reportTitles.PRODUCT_SALES}
+          isAr={isAr}
+        />
+      )}
 
-            <Card className="print:border-0 print:shadow-none">
-              <CardHeader className="print:hidden">
-                <CardTitle className="text-base">{reportTitles.CASH_VARIANCE}</CardTitle>
-                <CardDescription>
-                  {t('existingAudit.reports.cashVarianceDesc')}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="print:p-0">
-                <Table>
-                  <TableHeader>
-                    {varianceTable.getHeaderGroups().map((hg) => (
-                      <TableRow key={hg.id}>
-                        {hg.headers.map((h) => (
-                          <TableHead key={h.id}>
-                            {flexRender(h.column.columnDef.header, h.getContext())}
-                          </TableHead>
-                        ))}
-                      </TableRow>
-                    ))}
-                  </TableHeader>
-                  <TableBody>
-                    {varianceTable.getRowModel().rows.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={varianceColumns.length} className="text-center text-muted-foreground">
-                          {t('existingAudit.reports.emptyVariance')}
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      varianceTable.getRowModel().rows.map((r) => (
-                        <TableRow key={r.id}>
-                          {r.getVisibleCells().map((c) => (
-                            <TableCell key={c.id}>
-                              {flexRender(c.column.columnDef.cell, c.getContext())}
-                            </TableCell>
-                          ))}
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                  {varianceData && varianceData.rows.length > 0 && (
-                    <TableFooter>
-                      <TableRow>
-                        <TableCell colSpan={3} className="font-bold">
-                          {t('existingAudit.reports.totalSessions', {
-                            count: varianceData.totals.sessionsCount,
-                          })}
-                        </TableCell>
-                        <TableCell className="text-end font-mono-numbers font-bold">
-                          {money(varianceData.totals.totalExpectedCash)}
-                        </TableCell>
-                        <TableCell className="text-end font-mono-numbers font-bold">
-                          {money(varianceData.totals.totalActualCash)}
-                        </TableCell>
-                        <TableCell className="text-end font-mono-numbers font-bold">
-                          {money(varianceData.totals.totalVariance, true)}
-                        </TableCell>
-                        <TableCell colSpan={2} />
-                      </TableRow>
-                    </TableFooter>
-                  )}
-                </Table>
-              </CardContent>
-            </Card>
-          </div>
-        )}
+      {activeReport === 'PAYMENT_MIX' && (
+        <PaymentMixReportSection
+          filterInput={filterInput}
+          filtersSummary={filtersSummary}
+          reportTitle={reportTitles.PAYMENT_MIX}
+          isAr={isAr}
+        />
+      )}
 
-        {/* TAB 3: SALES BY PRODUCT & CATEGORY */}
-        {activeReport === 'PRODUCT_SALES' && (
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 print-break-inside-avoid">
-              <Card>
-                <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('existingAudit.reports.kpiDistinctSkus')}
-                  </div>
-                  <div className="font-mono-numbers text-lg font-bold">
-                    {productData?.totals.itemCount ?? 0}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('existingAudit.reports.kpiUnitsSold')}
-                  </div>
-                  <div className="font-mono-numbers text-lg font-bold">
-                    {formatPosQuantity(productData?.totals.qtySold)}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('existingAudit.reports.kpiNetProductSales')}
-                  </div>
-                  <div className="font-mono-numbers text-lg font-bold">
-                    {money(productData?.totals.netAmount)}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('existingAudit.reports.kpiEstGrossMargin')}
-                  </div>
-                  <div className="font-mono-numbers text-lg font-bold text-emerald-500 print:text-emerald-700">
-                    {money(productData?.totals.grossMargin)}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('existingAudit.reports.kpiMarginPercent')}
-                  </div>
-                  <div className="font-mono-numbers text-lg font-bold">
-                    {(productData?.totals.marginPercent ?? 0).toFixed(1)}%
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            {productData && productData.byCategory.length > 0 && (
-              <Card className="print-break-inside-avoid">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">
-                    {t('existingAudit.reports.topCategoriesTitle')}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2.5">
-                  {productData.byCategory.slice(0, 6).map((c) => (
-                    <div key={c.categoryId} className="space-y-1">
-                      <div className="flex justify-between text-xs">
-                        <span className="font-medium">{c.categoryName}</span>
-                        <span className="font-mono-numbers font-semibold">
-                          {money(c.netAmount)} ({c.sharePercent.toFixed(1)}%)
-                        </span>
-                      </div>
-                      <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-primary print:bg-slate-800"
-                          style={{ width: `${Math.min(100, c.sharePercent)}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </CardContent>
-              </Card>
-            )}
-
-            <Card className="print:border-0 print:shadow-none">
-              <CardHeader className="print:hidden">
-                <CardTitle className="text-base">{reportTitles.PRODUCT_SALES}</CardTitle>
-              </CardHeader>
-              <CardContent className="print:p-0">
-                <Table>
-                  <TableHeader>
-                    {productTable.getHeaderGroups().map((hg) => (
-                      <TableRow key={hg.id}>
-                        {hg.headers.map((h) => (
-                          <TableHead key={h.id}>
-                            {flexRender(h.column.columnDef.header, h.getContext())}
-                          </TableHead>
-                        ))}
-                      </TableRow>
-                    ))}
-                  </TableHeader>
-                  <TableBody>
-                    {productTable.getRowModel().rows.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={productColumns.length} className="text-center text-muted-foreground">
-                          {t('existingAudit.reports.emptyProducts')}
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      productTable.getRowModel().rows.map((r) => (
-                        <TableRow key={r.id}>
-                          {r.getVisibleCells().map((c) => (
-                            <TableCell key={c.id}>
-                              {flexRender(c.column.columnDef.cell, c.getContext())}
-                            </TableCell>
-                          ))}
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                  {productData && filteredProductRows.length > 0 && (
-                    <TableFooter>
-                      <TableRow>
-                        <TableCell colSpan={2} className="font-bold">
-                          {t('existingAudit.reports.totalItems', {
-                            count: productData.totals.itemCount,
-                          })}
-                        </TableCell>
-                        <TableCell className="text-end font-mono-numbers font-bold">
-                          {formatPosQuantity(productData.totals.qtySold)}
-                        </TableCell>
-                        <TableCell className="text-end font-mono-numbers font-bold">
-                          {money(productData.totals.grossAmount)}
-                        </TableCell>
-                        <TableCell className="text-end font-mono-numbers font-bold">
-                          {money(productData.totals.discountAmount)}
-                        </TableCell>
-                        <TableCell className="text-end font-mono-numbers font-extrabold">
-                          {money(productData.totals.netAmount)}
-                        </TableCell>
-                        <TableCell className="text-end font-mono-numbers font-bold">
-                          {productData.totals.marginPercent.toFixed(1)}%
-                        </TableCell>
-                        <TableCell className="text-end font-mono-numbers font-bold">100.0%</TableCell>
-                      </TableRow>
-                    </TableFooter>
-                  )}
-                </Table>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
-        {/* TAB 4: PAYMENT TENDER MIX */}
-        {activeReport === 'PAYMENT_MIX' && (
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 print-break-inside-avoid">
-              <Card>
-                <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('existingAudit.reports.kpiTotalCollected')}
-                  </div>
-                  <div className="font-mono-numbers text-lg font-bold">
-                    {money(paymentMixData?.totals.totalAmount)}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('existingAudit.reports.kpiTenderTransactions')}
-                  </div>
-                  <div className="font-mono-numbers text-lg font-bold">
-                    {paymentMixData?.totals.transactionCount ?? 0}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-3.5">
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('existingAudit.reports.kpiAveragePayment')}
-                  </div>
-                  <div className="font-mono-numbers text-lg font-bold">
-                    {money(paymentMixData?.totals.averageTicket)}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            {paymentMixData && paymentMixData.rows.length > 0 && (
-              <Card className="print-break-inside-avoid">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">
-                    {t('existingAudit.reports.tenderShareTitle')}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  {paymentMixData.rows.map((pm) => (
-                    <div key={pm.paymentMethod} className="space-y-1">
-                      <div className="flex justify-between text-xs">
-                        <span className="font-semibold">
-                          {pm.paymentMethod} ({pm.transactionCount})
-                        </span>
-                        <span className="font-mono-numbers font-semibold">
-                          {money(pm.totalAmount)} ({pm.sharePercent.toFixed(1)}%)
-                        </span>
-                      </div>
-                      <div className="h-2.5 w-full rounded-full bg-muted overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-primary print:bg-slate-800"
-                          style={{ width: `${Math.min(100, pm.sharePercent)}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </CardContent>
-              </Card>
-            )}
-
-            <Card className="print:border-0 print:shadow-none">
-              <CardContent className="pt-6 print:p-0">
-                <Table>
-                  <TableHeader>
-                    {paymentMixTable.getHeaderGroups().map((hg) => (
-                      <TableRow key={hg.id}>
-                        {hg.headers.map((h) => (
-                          <TableHead key={h.id}>
-                            {flexRender(h.column.columnDef.header, h.getContext())}
-                          </TableHead>
-                        ))}
-                      </TableRow>
-                    ))}
-                  </TableHeader>
-                  <TableBody>
-                    {paymentMixTable.getRowModel().rows.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={paymentMixColumns.length} className="text-center text-muted-foreground">
-                          {t('existingAudit.reports.emptyPayments')}
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      paymentMixTable.getRowModel().rows.map((r) => (
-                        <TableRow key={r.id}>
-                          {r.getVisibleCells().map((c) => (
-                            <TableCell key={c.id}>
-                              {flexRender(c.column.columnDef.cell, c.getContext())}
-                            </TableCell>
-                          ))}
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                  {paymentMixData && paymentMixData.rows.length > 0 && (
-                    <TableFooter>
-                      <TableRow>
-                        <TableCell className="font-bold">
-                          {t('existingAudit.reports.totalLabel')}
-                        </TableCell>
-                        <TableCell className="text-end font-mono-numbers font-bold">
-                          {paymentMixData.totals.transactionCount}
-                        </TableCell>
-                        <TableCell className="text-end font-mono-numbers font-extrabold">
-                          {money(paymentMixData.totals.totalAmount)}
-                        </TableCell>
-                        <TableCell className="text-end font-mono-numbers font-bold">
-                          {money(paymentMixData.totals.averageTicket)}
-                        </TableCell>
-                        <TableCell className="text-end font-mono-numbers font-bold">100.0%</TableCell>
-                      </TableRow>
-                    </TableFooter>
-                  )}
-                </Table>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-      </PosPrintableReportLayout>
-
-      <RegisterXZReportDialog
-        registerSessionId={xzSessionId}
-        open={Boolean(xzSessionId)}
-        onOpenChange={(open) => !open && setXzSessionId(null)}
-      />
+      {xzSessionId && (
+        <RegisterXZReportDialog
+          registerSessionId={xzSessionId}
+          open={Boolean(xzSessionId)}
+          onOpenChange={(open) => !open && setXzSessionId(null)}
+        />
+      )}
     </div>
   )
 }

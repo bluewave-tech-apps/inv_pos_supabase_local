@@ -28,10 +28,10 @@ export const PromotionCalculationRequestSchema = z.object({
   priceListId: z.string().optional().nullable(),
   couponCodes: z.array(z.string()).default([]),
   promotionCodes: z.array(z.string()).default([]),
+  targetPromotionIds: z.array(z.string().min(1)).default([]),
   evaluatedAt: z.string().optional(),
   isSimulation: z.boolean().default(false),
   lines: z.array(PromotionCartLineSchema).min(1),
 })
 
 export type PromotionCalculationRequest = z.infer<typeof PromotionCalculationRequestSchema>
-

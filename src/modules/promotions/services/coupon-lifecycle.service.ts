@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import type { Prisma } from '@/generated/prisma/client'
 import { prisma } from '@/lib/db/prisma'
 import { stageEventInOutbox } from '@/lib/events/outbox'
 import { promotionAuditService } from './promotion-audit.service'
@@ -8,6 +9,7 @@ import { conditionEvaluatorService } from './condition-evaluator.service'
 import {
   AssignCouponInputSchema,
   DisableCouponInputSchema,
+  ListCouponsInputSchema,
   RedeemCouponInputSchema,
   ReserveCouponInputSchema,
   ValidateCouponInputSchema,
@@ -49,6 +51,84 @@ export class CouponLifecycleService {
       orderBy: { createdAt: 'desc' },
       take: 100,
     })
+  }
+
+  async listCouponsPaginated(rawInput: z.input<typeof ListCouponsInputSchema>) {
+    const input = ListCouponsInputSchema.parse(rawInput)
+    const now = new Date()
+    const andConditions: Prisma.CouponWhereInput[] = [
+      { companyId: BigInt(input.companyId) },
+    ]
+
+    if (input.status) {
+      andConditions.push({ status: input.status as any })
+    }
+
+    if (input.campaignId) {
+      andConditions.push({ campaignId: BigInt(input.campaignId) })
+    }
+
+    if (input.search) {
+      const normalized = input.search.trim().toUpperCase()
+      if (normalized) {
+        andConditions.push({
+          codeNormalized: { contains: normalized, mode: 'insensitive' },
+        })
+      }
+    }
+
+    if (input.validity === 'ACTIVE') {
+      andConditions.push({ validFrom: { lte: now }, validTo: { gte: now } })
+    } else if (input.validity === 'EXPIRED') {
+      andConditions.push({ validTo: { lt: now } })
+    } else if (input.validity === 'UPCOMING') {
+      andConditions.push({ validFrom: { gt: now } })
+    }
+
+    if (input.usage === 'UNUSED') {
+      andConditions.push({ currentRedemptions: 0, reservedCount: 0 })
+    } else if (input.usage === 'RESERVED') {
+      andConditions.push({ reservedCount: { gt: 0 } })
+    } else if (input.usage === 'PARTIALLY_USED') {
+      andConditions.push({
+        currentRedemptions: { gt: 0, lt: prisma.coupon.fields.maxRedemptions },
+      })
+    } else if (input.usage === 'EXHAUSTED') {
+      andConditions.push({
+        currentRedemptions: { gte: prisma.coupon.fields.maxRedemptions },
+      })
+    }
+
+    const where: Prisma.CouponWhereInput = { AND: andConditions }
+    const total = await prisma.coupon.count({ where })
+    const totalPages = Math.max(1, Math.ceil(total / input.pageSize))
+    const safePage = Math.min(input.page, totalPages)
+    const skip = (safePage - 1) * input.pageSize
+
+    const items = await prisma.coupon.findMany({
+      where,
+      include: {
+        campaign: {
+          select: {
+            id: true,
+            name: true,
+            promotionId: true,
+            campaignType: true,
+          },
+        },
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      skip,
+      take: input.pageSize,
+    })
+
+    return {
+      items,
+      total,
+      page: safePage,
+      pageSize: input.pageSize,
+      totalPages,
+    }
   }
 
   async getCouponDetail(companyId: string, couponId: string) {

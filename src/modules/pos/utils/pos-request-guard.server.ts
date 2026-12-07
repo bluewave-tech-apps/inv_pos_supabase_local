@@ -52,6 +52,9 @@ export async function requireAuthorizedPosContext(
     isOfflineOperation: options.isOfflineOperation,
     requireActiveTerminal: options.requireActiveTerminal,
     requireAssignedToTerminal: options.requireAssignedToTerminal,
+    skipThresholdLookup:
+      options.requestedDiscountPercent === undefined &&
+      options.requestedRefundAmount === undefined,
   })
 
   return {

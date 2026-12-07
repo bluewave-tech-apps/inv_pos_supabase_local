@@ -2,21 +2,38 @@ import React, { useEffect, useState } from "react";
 import { Outlet } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslation } from "react-i18next";
-import { Radio, Database, Layers } from "lucide-react";
+import { Layers } from "lucide-react";
 import { AppSidebar } from "./AppSidebar";
 import { AppNavbar } from "./AppNavbar";
 import { CommandSearchDialog } from "./CommandSearchDialog";
 import { PwaStatusBar } from "@/components/pwa/PwaStatusBar";
 import { RateLimitBanner } from "@/components/common/RateLimitBanner";
 import { FirstLoginPasswordDialog } from "@/modules/employees/components/FirstLoginPasswordDialog";
-import { useLanguage } from "@/lib/i18n/useLanguage";
 import { useUIStore } from "@/stores/ui.store";
 import { useAuth } from "@/modules/auth/hooks/useAuth";
 import { cn } from "@/lib/utils";
 
+const UtcClock = React.memo(function UtcClock() {
+  const [utcTime, setUtcTime] = useState<string>("--:--:--");
+
+  useEffect(() => {
+    const updateClock = () => {
+      setUtcTime(new Date().toISOString().substring(11, 19));
+    };
+    updateClock();
+    const intervalId = window.setInterval(updateClock, 1000);
+    return () => window.clearInterval(intervalId);
+  }, []);
+
+  return (
+    <div className="font-mono text-[10px] text-muted-foreground">
+      UTC {utcTime}
+    </div>
+  );
+});
+
 export function AppLayout() {
   const { t } = useTranslation();
-  const { isRtl } = useLanguage();
   const { isAuthenticated } = useAuth();
 
   const {
@@ -30,17 +47,6 @@ export function AppLayout() {
     toggleMobileSidebar,
     setCommandSearchOpen,
   } = useUIStore();
-
-  const [utcTime, setUtcTime] = useState<string>("--:--:--");
-
-  useEffect(() => {
-    const updateClock = () => {
-      setUtcTime(new Date().toISOString().substring(11, 19));
-    };
-    updateClock();
-    const intervalId = window.setInterval(updateClock, 1000);
-    return () => window.clearInterval(intervalId);
-  }, []);
 
   return (
     <div className="flex min-h-screen w-full bg-background text-foreground font-sans antialiased transition-colors duration-200 print:block print:min-h-0 print:bg-white print:text-slate-950">
@@ -94,9 +100,7 @@ export function AppLayout() {
                 <span>{t("app.eventOutbox")}</span>
               </span>
             </div>
-            <div className="font-mono text-[10px] text-muted-foreground">
-              UTC {utcTime}
-            </div>
+            <UtcClock />
           </div>
         </div>
 
