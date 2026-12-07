@@ -1144,8 +1144,8 @@ export function AppSidebar({
 
         {/* Navigation Sections */}
         <nav className="space-y-4 pt-1">
-          {filteredNavSections.map((section, idx) => (
-            <React.Fragment key={idx}>
+          {filteredNavSections.map((section) => (
+            <React.Fragment key={section.titleKey}>
               <div className="space-y-1">
                 {(!isCollapsed || isMobile) && (
                   <div className="px-2.5 pb-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
