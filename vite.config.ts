@@ -60,6 +60,7 @@ function refreshDotenvOnRestartPlugin(): Plugin {
   let rootDir = process.cwd()
   let activeMode = 'development'
   let bankingKeyMissingWarned = false
+  let supabaseAdminKeyMissingWarned = false
 
   const checkBankingEncryptionKeyEnv = () => {
     const configured = Boolean(
@@ -80,6 +81,35 @@ function refreshDotenvOnRestartPlugin(): Plugin {
     }
   }
 
+  const checkSupabaseAdminKeyEnv = () => {
+    const configured = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim())
+    const hasLegacyViteSecret = Boolean(
+      process.env.VITE_SUPABASE_SECRET_KEY?.trim(),
+    )
+
+    if (!configured) {
+      const legacyHint = hasLegacyViteSecret
+        ? ' Detected legacy VITE_SUPABASE_SECRET_KEY — rename it to SUPABASE_SERVICE_ROLE_KEY in .env (never use VITE_ prefix for service secrets).'
+        : ''
+      console.warn(
+        `[env] Warning: SUPABASE_SERVICE_ROLE_KEY is not set. Admin auth/storage operations (including first-login password change) will fail until configured in .env.${legacyHint}`,
+      )
+      supabaseAdminKeyMissingWarned = true
+    } else {
+      if (supabaseAdminKeyMissingWarned) {
+        console.info(
+          '[env] SUPABASE_SERVICE_ROLE_KEY detected; Supabase Admin client is now active.',
+        )
+        supabaseAdminKeyMissingWarned = false
+      }
+      if (hasLegacyViteSecret) {
+        console.warn(
+          '[env] Warning: Legacy VITE_SUPABASE_SECRET_KEY is still present in environment. Remove it from .env so service secrets never carry a VITE_ prefix.',
+        )
+      }
+    }
+  }
+
   return {
     name: 'refresh-dotenv-on-restart',
     apply: 'serve',
@@ -88,12 +118,14 @@ function refreshDotenvOnRestartPlugin(): Plugin {
       activeMode = env.mode || 'development'
       refreshDotenvIntoProcessEnv(rootDir, activeMode)
       checkBankingEncryptionKeyEnv()
+      checkSupabaseAdminKeyEnv()
     },
     configureServer(server) {
       const handleEnvChange = (changedFile: string) => {
         if (path.basename(changedFile).startsWith('.env')) {
           refreshDotenvIntoProcessEnv(rootDir, activeMode)
           checkBankingEncryptionKeyEnv()
+          checkSupabaseAdminKeyEnv()
         }
       }
       server.watcher.on('change', handleEnvChange)
@@ -114,6 +146,7 @@ export default defineConfig({
           files: [
             '**/lib/db/prisma*',
             '**/lib/supabase/server*',
+            '**/lib/supabase/admin*',
             '**/modules/auth/services/request-guard.server*',
             '**/modules/suppliers/utils/banking-crypto*',
             '**/lib/security/integration-crypto*',

@@ -333,7 +333,7 @@ export interface SalesChannelPaymentMethodDto {
 }
 
 // Plain JSON object alias compatible with TanStack Start RPC Serializer
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: Plain JSON object alias required by TanStack Start RPC serializer
 export type SalesChannelJsonObject = Record<string, any>
 
 export interface MaskedIntegrationDto {

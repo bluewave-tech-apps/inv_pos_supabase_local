@@ -169,3 +169,30 @@
 - **Status**: Fixed
 
 ---
+
+## [2026-12-07 10:47] - First-Login Password Change Server Error (Missing `SUPABASE_SERVICE_ROLE_KEY` in `.env`)
+
+- **Type**: Configuration & Security
+- **Severity**: High
+- **File**: `.env`, `src/lib/supabase/config.ts`, `src/lib/supabase/admin.ts`, `vite.config.ts`, `src/modules/auth/api/auth.server.ts:564`
+- **Agent**: @software-engineer
+- **Root Cause**:
+  1. In commit `6ee67f5`, `FirstLoginPasswordDialog` moved password updates from the client Supabase session to `completeFirstLoginPasswordChangeServerFn` -> `getSupabaseAdmin().auth.admin.updateUserById(...)`.
+  2. Local `.env` stored the Supabase secret key under `VITE_SUPABASE_SECRET_KEY` instead of `SUPABASE_SERVICE_ROLE_KEY` (as documented in `.env.example` and `.env.production`).
+  3. `src/lib/supabase/config.ts` captured `SUPABASE_SERVICE_ROLE_KEY` once at module load time, preventing Vite's `refreshDotenvOnRestartPlugin` from hot-reloading changes, and `getSupabaseAdmin()` threw an untyped `Error` that `formatSanitizedDatabaseError(err)` reduced to `{ name: 'Error', code: 'UNKNOWN' }`, leaving only the generic `"Unable to complete password update due to a server error. Please try again."` response.
+- **Error Message**:
+  ```json
+  {
+    "success": false,
+    "message": "Unable to complete password update due to a server error. Please try again."
+  }
+  ```
+- **Fix Applied**:
+  1. Renamed `VITE_SUPABASE_SECRET_KEY` to `SUPABASE_SERVICE_ROLE_KEY` in local `.env` (removing the unsafe `VITE_` client exposure prefix).
+  2. Added dynamic getters (`getSupabaseUrl`, `getSupabaseAnonKey`, `getSupabaseServiceRoleKey`) in [config.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/lib/supabase/config.ts) and updated [admin.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/lib/supabase/admin.ts) to read them dynamically with URL/key-fingerprinted singleton caching and a typed `SupabaseAdminConfigError` (`code: 'SUPABASE_ADMIN_NOT_CONFIGURED'`).
+  3. Added `checkSupabaseAdminKeyEnv()` startup/watch warnings and `'**/lib/supabase/admin*'` client `importProtection` in [vite.config.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/vite.config.ts).
+  4. Added unit tests in [supabase-admin.test.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/test/auth-rbac/supabase-admin.test.ts) and [auth-session.server.test.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/test/auth-rbac/auth-session.server.test.ts).
+- **Prevention**: Never prefix Supabase service secrets with `VITE_`; validate `SUPABASE_SERVICE_ROLE_KEY` on dev startup; use typed configuration errors with explicit `code` properties when errors pass through `formatSanitizedDatabaseError`.
+- **Status**: Fixed
+
+---

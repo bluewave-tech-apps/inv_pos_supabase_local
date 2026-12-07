@@ -38,6 +38,7 @@ Thumbs.db
 *.sw?
 .vscode/*
 !.vscode/extensions.json
+!.vscode/settings.json
 .idea/
 design-md/
 .agents/
