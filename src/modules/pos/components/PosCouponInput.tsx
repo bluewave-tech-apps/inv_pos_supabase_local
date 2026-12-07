@@ -37,6 +37,30 @@ import type { PosPromoCouponSearchItem } from '../services/pos-promotion.service
 interface PosCouponInputProps {
   appliedCoupons: string[]
   appliedPromotionCodes?: string[]
+  appliedPromotions?: Array<{
+    promotionId: string
+    code: string
+    name: string
+    discountAmount: string
+    wasCapped?: boolean
+    capAmount?: string | null
+    couponCode?: string | null
+  }>
+  rejectedPromotions?: Array<{
+    promotionId: string
+    code: string
+    name: string
+    reason: string
+    couponCode?: string | null
+  }>
+  couponValidationResults?: Array<{
+    code: string
+    codeNormalized: string
+    isValid: boolean
+    reason?: string
+  }>
+  isEvaluating?: boolean
+  currencySymbol?: string
   customerId?: string | null
   onAddCoupon: (code: string) => void
   onRemoveCoupon: (code: string) => void
@@ -47,6 +71,11 @@ interface PosCouponInputProps {
 export function PosCouponInput({
   appliedCoupons,
   appliedPromotionCodes = [],
+  appliedPromotions = [],
+  rejectedPromotions = [],
+  couponValidationResults = [],
+  isEvaluating = false,
+  currencySymbol = '$',
   customerId,
   onAddCoupon,
   onRemoveCoupon,
@@ -119,9 +148,8 @@ export function PosCouponInput({
       }
       setFeedback({
         ok: true,
-        msg: t('cartOps.coupon.promoApplied', {
+        msg: t('cartOps.coupon.evaluating', {
           code: normalized,
-          summary: item.rewardSummary,
         }),
       })
       setOpen(false)
@@ -139,9 +167,8 @@ export function PosCouponInput({
         onAddCoupon(normalized)
         setFeedback({
           ok: true,
-          msg: t('cartOps.coupon.couponApplied', {
+          msg: t('cartOps.coupon.evaluating', {
             code: normalized,
-            summary: item.rewardSummary,
           }),
         })
         setOpen(false)
@@ -179,12 +206,9 @@ export function PosCouponInput({
         setCode('')
         setFeedback({
           ok: true,
-          msg: matchedDbItem?.rewardSummary
-            ? t('cartOps.coupon.couponApplied', {
-                code: trimmed,
-                summary: matchedDbItem.rewardSummary,
-              })
-            : t('cartOps.coupon.couponAppliedSimple', { code: trimmed }),
+          msg: t('cartOps.coupon.evaluating', {
+            code: trimmed,
+          }),
         })
       } else {
         setFeedback({ ok: false, msg: res.reason || t('cartOps.coupon.codeInvalid') })
@@ -296,26 +320,36 @@ export function PosCouponInput({
                             </Badge>
                           </div>
 
-                          <div className="flex items-center justify-between w-full text-[11px] text-muted-foreground">
+                          <div className="flex items-center justify-between w-full text-[11px] text-muted-foreground gap-2">
                             <span className="truncate">{item.name}</span>
-                            {isUpcoming ? (
-                              <span className="flex items-center gap-1 text-[10px] text-amber-600 dark:text-amber-400 shrink-0">
-                                <CalendarClock className="w-3 h-3" />
-                                {t('cartOps.coupon.startsDate', {
-                                  date: new Date(item.validFrom).toLocaleDateString(locale),
-                                })}
-                              </span>
-                            ) : isAlreadyApplied ? (
-                              <span className="text-[10px] text-emerald-600 font-medium shrink-0">
-                                {t('cartOps.coupon.applied')}
-                              </span>
-                            ) : (
-                              <span className="text-[10px] shrink-0">
-                                {t('cartOps.coupon.validTil', {
-                                  date: new Date(item.validTo).toLocaleDateString(locale),
-                                })}
-                              </span>
-                            )}
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {item.minCartSubtotal != null && Number(item.minCartSubtotal) > 0 && (
+                                <span className="text-[10px] px-1 rounded bg-muted text-foreground/80">
+                                  {t('cartOps.coupon.minSubtotalHint', {
+                                    currency: currencySymbol,
+                                    amount: Number(item.minCartSubtotal).toFixed(2),
+                                  })}
+                                </span>
+                              )}
+                              {isUpcoming ? (
+                                <span className="flex items-center gap-1 text-[10px] text-amber-600 dark:text-amber-400">
+                                  <CalendarClock className="w-3 h-3" />
+                                  {t('cartOps.coupon.startsDate', {
+                                    date: new Date(item.validFrom).toLocaleDateString(locale),
+                                  })}
+                                </span>
+                              ) : isAlreadyApplied ? (
+                                <span className="text-[10px] text-emerald-600 font-medium">
+                                  {t('cartOps.coupon.applied')}
+                                </span>
+                              ) : (
+                                <span className="text-[10px]">
+                                  {t('cartOps.coupon.validTil', {
+                                    date: new Date(item.validTo).toLocaleDateString(locale),
+                                  })}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </CommandItem>
                       )
@@ -363,20 +397,43 @@ export function PosCouponInput({
       {(appliedPromotionCodes.length > 0 || appliedCoupons.length > 0) && (
         <div className="flex flex-wrap gap-1">
           {appliedPromotionCodes.map((p) => {
-            const info = rewardLookup.get(p.toUpperCase())
+            const norm = p.toUpperCase()
+            const info = rewardLookup.get(norm)
+            const activeMatch = appliedPromotions.find(
+              (ap) => ap.code.toUpperCase() === norm && Number(ap.discountAmount) > 0
+            )
+            const rejMatch = rejectedPromotions.find((rj) => rj.code.toUpperCase() === norm)
+            const isActive = Boolean(activeMatch)
+            const isPending = !isEvaluating && !isActive && Boolean(rejMatch || appliedPromotions.length >= 0)
             return (
               <Badge
                 key={`promo-${p}`}
-                variant="default"
-                className="text-[10px] gap-1 pe-1 font-mono"
+                variant={isActive ? 'default' : 'outline'}
+                title={rejMatch?.reason}
+                className={`text-[10px] gap-1 pe-1 font-mono ${
+                  isActive
+                    ? 'bg-emerald-600 hover:bg-emerald-600 text-white'
+                    : isPending
+                      ? 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                      : ''
+                }`}
               >
                 <Sparkles className="w-2.5 h-2.5" />
                 {p}
-                {info?.rewardSummary ? ` (${info.rewardSummary})` : ''}
+                {isActive
+                  ? ` (-${currencySymbol}${Number(activeMatch!.discountAmount).toFixed(2)}${activeMatch!.wasCapped ? ` · ${t('cartOps.coupon.cappedShort')}` : ''})`
+                  : isPending
+                    ? ` (${t('cartOps.coupon.pendingBadge')})`
+                    : info?.rewardSummary
+                      ? ` (${info.rewardSummary})`
+                      : ''}
                 {onRemovePromotionCode && (
                   <button
                     type="button"
-                    onClick={() => onRemovePromotionCode(p)}
+                    onClick={() => {
+                      setFeedback(null)
+                      onRemovePromotionCode(p)
+                    }}
                     className="hover:text-destructive ms-0.5"
                     aria-label={t('cartOps.coupon.removePromoAria', { code: p })}
                   >
@@ -387,18 +444,51 @@ export function PosCouponInput({
             )
           })}
           {appliedCoupons.map((c) => {
-            const info = rewardLookup.get(c.toUpperCase())
+            const norm = c.toUpperCase()
+            const info = rewardLookup.get(norm)
+            const activeMatch = appliedPromotions.find(
+              (ap) => ap.couponCode?.toUpperCase() === norm && Number(ap.discountAmount) > 0
+            )
+            const rejMatch = rejectedPromotions.find(
+              (rj) => rj.couponCode?.toUpperCase() === norm
+            )
+            const valMatch = couponValidationResults.find(
+              (cv) => cv.codeNormalized.toUpperCase() === norm && !cv.isValid
+            )
+            const pendingReason = rejMatch?.reason || valMatch?.reason
+            const isActive = Boolean(activeMatch)
+            const isPending = !isEvaluating && !isActive
             return (
               <Badge
                 key={`coupon-${c}`}
-                variant="secondary"
-                className="text-[10px] gap-1 pe-1 font-mono"
+                variant={isActive ? 'default' : 'outline'}
+                title={pendingReason}
+                className={`text-[10px] gap-1 pe-1 font-mono ${
+                  isActive
+                    ? 'bg-emerald-600 hover:bg-emerald-600 text-white'
+                    : isPending
+                      ? 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                      : ''
+                }`}
               >
                 {c}
-                {info?.rewardSummary ? ` (${info.rewardSummary})` : ''}
+                {isEvaluating ? (
+                  <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                ) : isActive ? (
+                  ` (-${currencySymbol}${Number(activeMatch!.discountAmount).toFixed(2)}${activeMatch!.wasCapped ? ` · ${t('cartOps.coupon.cappedShort')}` : ''})`
+                ) : isPending ? (
+                  ` (${t('cartOps.coupon.pendingBadge')})`
+                ) : info?.rewardSummary ? (
+                  ` (${info.rewardSummary})`
+                ) : (
+                  ''
+                )}
                 <button
                   type="button"
-                  onClick={() => onRemoveCoupon(c)}
+                  onClick={() => {
+                    setFeedback(null)
+                    onRemoveCoupon(c)
+                  }}
                   className="hover:text-destructive ms-0.5"
                   aria-label={t('cartOps.coupon.removeCouponAria', { code: c })}
                 >

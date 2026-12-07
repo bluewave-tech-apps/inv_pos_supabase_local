@@ -2063,6 +2063,8 @@
       "discountAria": "Discount for {{name}}",
       "subtotal": "Subtotal",
       "discounts": "Discounts",
+      "manualDiscounts": "Manual Discounts",
+      "promoDiscounts": "Promo / Coupon Discounts",
       "promoSavings": "↳ Promo / Coupon Savings",
       "tax": "Tax",
       "grandTotal": "Grand Total",
@@ -2075,6 +2077,10 @@
       "promoApplied": "Promotion {{code}} ({{summary}}) applied",
       "couponApplied": "Coupon {{code}} ({{summary}}) applied",
       "couponAppliedSimple": "Coupon {{code}} applied",
+      "evaluating": "Code {{code}} added — checking cart eligibility...",
+      "pendingBadge": "Pending",
+      "cappedShort": "Max",
+      "minSubtotalHint": "Min {{currency}}{{amount}}",
       "couponInvalid": "Coupon is not valid",
       "validateCouponError": "Unable to validate coupon",
       "codeInvalid": "Promo or coupon code is not valid",
@@ -2315,7 +2321,9 @@
       "title": "Promotions & Coupons",
       "capLabel": "(Cap {{percent}}%)",
       "manualDiscBtn": "Manual Disc",
-      "recalculateTitle": "Recalculate Promotions"
+      "recalculateTitle": "Recalculate Promotions",
+      "previewError": "Unable to preview promotions/coupons right now.",
+      "retry": "Retry"
     },
     "reconcileSession": {
       "title": "Reconcile POS Session #{{sessionId}}",

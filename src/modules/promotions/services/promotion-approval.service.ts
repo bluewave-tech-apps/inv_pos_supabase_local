@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db/prisma'
 import { stageEventInOutbox } from '@/lib/events/outbox'
 import { promotionAuditService } from './promotion-audit.service'
 import { authorizePromotionOperation } from './promotion-auth.service'
+import { promotionCacheService } from './promotion-cache.service'
 import { promotionSettingsService } from './promotion-settings.service'
 import {
   PromotionVersionActionSchema,
@@ -379,6 +380,9 @@ export class PromotionApprovalService {
       )
 
       return updatedVersion
+    }).then((res) => {
+      promotionCacheService.invalidateCompany(input.companyId)
+      return res
     })
   }
 }

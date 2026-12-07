@@ -127,9 +127,34 @@ export class CouponLifecycleService {
       }
     }
 
+    const campaignStatus = (coupon as any).campaign?.status
+    if (campaignStatus && campaignStatus !== 'ACTIVE') {
+      return { isValid: false, codeNormalized, reason: 'Coupon campaign is not active' }
+    }
+
+    const linkedPromo = (coupon as any).campaign?.promotion
+    if (linkedPromo) {
+      if (linkedPromo.deletedAt != null) {
+        return { isValid: false, codeNormalized, reason: 'Linked promotion is no longer available' }
+      }
+      if (linkedPromo.status && linkedPromo.status !== 'ACTIVE') {
+        return {
+          isValid: false,
+          codeNormalized,
+          reason: `Linked promotion is ${String(linkedPromo.status).toLowerCase()}`,
+        }
+      }
+      if (linkedPromo.validFrom && now < new Date(linkedPromo.validFrom)) {
+        return { isValid: false, codeNormalized, reason: 'Linked promotion has not started yet' }
+      }
+      if (linkedPromo.validTo && now > new Date(linkedPromo.validTo)) {
+        return { isValid: false, codeNormalized, reason: 'Linked promotion has expired' }
+      }
+    }
+
     if (input.channel || input.salesChannelId || input.salesChannelCode) {
       const channelCheck = this.evaluateCouponChannelEligibility(
-        (coupon as any).campaign?.promotion,
+        linkedPromo,
         {
           companyId: input.companyId,
           channel: input.channel ?? 'POS',
@@ -151,6 +176,8 @@ export class CouponLifecycleService {
       couponId: String(coupon.id),
       campaignId: String(coupon.campaignId),
       promotionId: coupon.campaign ? String(coupon.campaign.promotionId) : undefined,
+      promotionCode: linkedPromo?.code ?? undefined,
+      promotionName: linkedPromo?.name ?? undefined,
       codeNormalized,
       remainingCapacity: available,
     }

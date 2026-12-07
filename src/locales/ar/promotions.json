@@ -507,6 +507,9 @@
   "breakdown": {
     "fallbackActive": "وضع الطوارئ للعروض نشط — تم تطبيق التسعير الأساسي بأمان.",
     "appliedTitle": "العروض الترويجية المطبقة",
+    "cappedNote": "مقيد بحد أقصى {{cap}} (قبل الحد {{raw}})",
+    "pendingCouponsTitle": "كوبونات مُدخلة بانتظار استيفاء الشرط",
+    "pendingDefaultReason": "السلة الحالية لا تستوفي شروط هذا الكوبون بعد.",
     "giftsTitle": "هدايا ترويجية مجانية",
     "giftLabel": "صنف #{{id}} × {{qty}}",
     "giftFallback": "هدية",

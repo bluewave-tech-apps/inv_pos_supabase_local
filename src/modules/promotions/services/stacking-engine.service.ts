@@ -13,6 +13,9 @@ export interface StackingCandidate {
   stackingGroup?: string | null
   excludedPromotionIds: string[]
   discountAmount: string
+  uncappedDiscountAmount?: string
+  wasCapped?: boolean
+  capAmount?: string | null
   allocationType: string
   eligibleLineIds: string[]
   perLineDirectDiscounts?: Record<string, string>
@@ -132,9 +135,15 @@ export class StackingEngineService {
         continue
       }
 
+      const cappedAmountStr = cappedDisc.toDecimalPlaces(4, Decimal.ROUND_HALF_UP).toFixed(4)
+      const cappedByStacking = cappedDisc.lt(rawDisc)
       const adjustedCandidate: StackingCandidate = {
         ...cand,
-        discountAmount: cappedDisc.toDecimalPlaces(4, Decimal.ROUND_HALF_UP).toFixed(4),
+        discountAmount: cappedAmountStr,
+        uncappedDiscountAmount:
+          cand.uncappedDiscountAmount ?? rawDisc.toDecimalPlaces(4).toFixed(4),
+        wasCapped: Boolean(cand.wasCapped) || cappedByStacking,
+        capAmount: cappedByStacking ? cappedAmountStr : (cand.capAmount ?? null),
       }
       accepted.push(adjustedCandidate)
       accumulatedDiscount = accumulatedDiscount.plus(cappedDisc)

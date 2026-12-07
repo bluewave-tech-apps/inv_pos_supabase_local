@@ -26,7 +26,11 @@ import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import { cn } from '@/lib/utils';
 import { PermissionGate } from '@/modules/rbac/components/PermissionGate';
 import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
-import { usePOSCartStore, type POSCartItem } from '../stores/pos-cart.store';
+import {
+  computeCartLineNetFinancials,
+  usePOSCartStore,
+  type POSCartItem,
+} from '../stores/pos-cart.store';
 import { CustomerChangeConfirmationModal } from './CustomerChangeConfirmationModal';
 import { CustomerSelectorDrawer } from './CustomerSelectorDrawer';
 import { PosPriceOverrideDialog } from './PosPriceOverrideDialog';
@@ -442,7 +446,8 @@ export function POSCart({
           items.map((item) => {
             const promoAlloc = linePromotionAllocations[item.inventoryItemId];
             const promoDiscNum = Number(promoAlloc?.discountAmount ?? 0);
-            const netAfterPromo = Math.max(0, Number(item.lineTotal) - promoDiscNum);
+            const lineFin = computeCartLineNetFinancials(item, promoAlloc?.discountAmount ?? '0');
+            const netAfterPromo = lineFin.netLineTotal.toNumber();
             const qtyNum = Number(item.quantity);
             const availNum = Number(item.availableStock);
             const isOverStock = qtyNum > availNum;
@@ -628,6 +633,8 @@ export function POSCart({
           maxCashierDiscountPercent={maxCashierDiscountPercent}
           requireReasonOnDiscount={requireReasonOnDiscount}
           currencySymbol={currencySymbol}
+          branchId={branchId}
+          storeId={storeId}
         />
 
         <div className="space-y-1 text-xs">
@@ -638,16 +645,18 @@ export function POSCart({
               {Number(totals.subtotal).toFixed(2)}
             </span>
           </div>
-          <div className="flex justify-between text-amber-600">
-            <span>{t('cartOps.cart.discounts')}</span>
-            <span>
-              -{currencySymbol}
-              {Number(totals.discountTotal).toFixed(2)}
-            </span>
-          </div>
+          {Number(totals.manualDiscountTotal) > 0 && (
+            <div className="flex justify-between text-amber-600">
+              <span>{t('cartOps.cart.manualDiscounts')}</span>
+              <span>
+                -{currencySymbol}
+                {Number(totals.manualDiscountTotal).toFixed(2)}
+              </span>
+            </div>
+          )}
           {Number(totals.promotionDiscountTotal) > 0 && (
-            <div className="flex justify-between text-emerald-600 text-[11px]">
-              <span>{t('cartOps.cart.promoSavings')}</span>
+            <div className="flex justify-between text-emerald-600">
+              <span>{t('cartOps.cart.promoDiscounts')}</span>
               <span>
                 -{currencySymbol}
                 {Number(totals.promotionDiscountTotal).toFixed(2)}

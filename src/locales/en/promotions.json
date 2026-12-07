@@ -507,6 +507,9 @@
   "breakdown": {
     "fallbackActive": "Promotion fallback active — base pricing applied safely.",
     "appliedTitle": "Applied Promotions",
+    "cappedNote": "Capped at {{cap}} (raw {{raw}})",
+    "pendingCouponsTitle": "Entered Coupons Pending Condition",
+    "pendingDefaultReason": "Current cart does not meet this coupon's conditions yet.",
     "giftsTitle": "Free Promotional Gifts",
     "giftLabel": "Item #{{id}} x {{qty}}",
     "giftFallback": "Gift",

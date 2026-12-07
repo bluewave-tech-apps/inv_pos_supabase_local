@@ -505,6 +505,7 @@ export interface PosSuspendedCartDto {
   cartReference: string
   status: PosSuspendedCartStatus
   couponCodes: string[]
+  promotionCodes?: string[]
   notes?: string | null
   expiresAt?: string | null
   resumedAt?: string | null

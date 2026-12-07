@@ -333,5 +333,165 @@ describe('POS Promotion, Coupon, Manual Discount & Fallback Integration', () => 
     expect(fallback.totalDiscount).toBe('0.0000')
     expect(fallback.finalNetTotal).toBe('100.0000')
   })
+
+  it('strictly gates COUPON_BASED and campaign-linked promotions, enforces minCartSubtotal, exposes cap metadata, and recalculates post-discount tax in cart store', async () => {
+    mockState.promotions = [
+      {
+        id: 30n,
+        companyId: 1n,
+        code: 'WINTER_25',
+        name: 'Winter 25% Coupon',
+        promotionType: 'COUPON_BASED',
+        status: 'ACTIVE',
+        priority: 10,
+        isStackable: true,
+        isExclusive: false,
+        validFrom: new Date('2026-01-01T00:00:00Z'),
+        validTo: new Date('2027-01-01T00:00:00Z'),
+        activeVersionId: 130n,
+        exclusions: [],
+        couponCampaigns: [{ id: 1n }],
+        versions: [
+          {
+            id: 130n,
+            allocationType: 'PROPORTIONAL_INVOICE',
+            discountCapAmount: '200.0000',
+            minCartSubtotal: '1000.0000',
+            conditionGroups: [],
+            rewards: [{ rewardType: 'PERCENTAGE', targetType: 'ENTIRE_CART', discountPercent: '25' }],
+            scopes: [{ scopeType: 'ALL_BRANCHES', isExcluded: false }],
+            channels: [{ channel: 'POS', isAllowed: true }],
+            schedules: [],
+          },
+        ],
+      },
+      {
+        id: 31n,
+        companyId: 1n,
+        code: 'CAMPAIGN_AUTO',
+        name: 'Campaign-Linked Promo',
+        promotionType: 'PERCENTAGE_DISCOUNT',
+        status: 'ACTIVE',
+        priority: 20,
+        isStackable: true,
+        isExclusive: false,
+        validFrom: new Date('2026-01-01T00:00:00Z'),
+        validTo: new Date('2027-01-01T00:00:00Z'),
+        activeVersionId: 131n,
+        exclusions: [],
+        couponCampaigns: [{ id: 2n }],
+        versions: [
+          {
+            id: 131n,
+            allocationType: 'PROPORTIONAL_INVOICE',
+            conditionGroups: [],
+            rewards: [{ rewardType: 'PERCENTAGE', targetType: 'ENTIRE_CART', discountPercent: '10' }],
+            scopes: [{ scopeType: 'ALL_BRANCHES', isExcluded: false }],
+            channels: [{ channel: 'POS', isAllowed: true }],
+            schedules: [],
+          },
+        ],
+      },
+    ]
+    mockState.coupons = [
+      {
+        id: 600n,
+        companyId: 1n,
+        codeNormalized: 'WIN25',
+        status: 'CREATED',
+        maxRedemptions: 5,
+        currentRedemptions: 0,
+        reservedCount: 0,
+        validFrom: new Date('2026-01-01T00:00:00Z'),
+        validTo: new Date('2027-01-01T00:00:00Z'),
+        campaign: { promotionId: 30n, status: 'ACTIVE' },
+      },
+    ]
+    promotionCacheService.invalidateCompany('1')
+
+    // 1. Neither COUPON_BASED nor active-campaign promo auto-applies without coupon
+    const noCouponRes = await posPromotionService.previewCartPromotions({
+      branchId: '1',
+      couponCodes: [],
+      lines: [{ lineId: 'l1', inventoryItemId: '101', quantity: '3', unitPrice: '600.0000' }],
+    })
+    expect(noCouponRes.totalDiscount).toBe('0.0000')
+    expect(noCouponRes.appliedPromotions.length).toBe(0)
+
+    // 2. Cart below minCartSubtotal (600 < 1000) attaches rejection with couponCode & clear message
+    const belowMinRes = await posPromotionService.previewCartPromotions({
+      branchId: '1',
+      couponCodes: ['WIN25'],
+      lines: [{ lineId: 'l1', inventoryItemId: '101', quantity: '1', unitPrice: '600.0000' }],
+    })
+    expect(belowMinRes.totalDiscount).toBe('0.0000')
+    const pendingRej = belowMinRes.rejectedPromotions.find((r) => r.couponCode === 'WIN25')
+    expect(pendingRej).toBeDefined()
+    expect(pendingRej?.reason).toContain('1000.00')
+
+    // 3. Qualifying cart (1800 >= 1000) applies 25% (450) capped at 200 and exposes cap metadata
+    const cappedRes = await posPromotionService.previewCartPromotions({
+      branchId: '1',
+      couponCodes: ['WIN25'],
+      lines: [{ lineId: 'l1', inventoryItemId: '101', quantity: '3', unitPrice: '600.0000' }],
+    })
+    expect(cappedRes.totalDiscount).toBe('200.0000')
+    expect(cappedRes.finalNetTotal).toBe('1600.0000')
+    expect(cappedRes.appliedPromotions[0]).toMatchObject({
+      code: 'WINTER_25',
+      couponCode: 'WIN25',
+      discountAmount: '200.0000',
+      uncappedDiscountAmount: '450.0000',
+      wasCapped: true,
+      capAmount: '200.0000',
+    })
+
+    // 4. Zustand store separates manual vs promo discounts and recalculates tax on post-discount net
+    const store = usePOSCartStore.getState()
+    store.clearCart()
+    store.addItem({
+      inventoryItemId: '101',
+      sku: 'SKU-101',
+      name: 'Taxed Item',
+      unitOfMeasureId: '1',
+      unitSymbol: 'pc',
+      unitPrice: '100.0000',
+      availableStock: '10',
+      taxRatePercent: '15.00',
+    })
+    store.updateItemDiscount('101', '10.0000')
+    store.setPromotionPreview({
+      appliedPromotions: [
+        {
+          promotionId: '30',
+          code: 'WINTER_25',
+          name: 'Winter 25% Coupon',
+          discountAmount: '20.0000',
+          couponCode: 'WIN25',
+        },
+      ],
+      giftLines: [],
+      rejectedPromotions: [],
+      totalDiscount: '20.0000',
+      fallbackUsed: false,
+      lineAllocations: [
+        {
+          lineId: 'pos_line_0',
+          inventoryItemId: '101',
+          discountAmount: '20.0000',
+          appliedPromotions: [{ promotionId: '30', code: 'WINTER_25', allocatedDiscount: '20.0000' }],
+        },
+      ],
+    })
+
+    const totals = usePOSCartStore.getState().getTotals()
+    // Gross 100 - Manual 10 - Promo 20 = 70 taxable; 15% tax = 10.50; Grand total = 80.50
+    expect(totals.subtotal).toBe('100.0000')
+    expect(totals.manualDiscountTotal).toBe('10.0000')
+    expect(totals.promotionDiscountTotal).toBe('20.0000')
+    expect(totals.discountTotal).toBe('30.0000')
+    expect(totals.taxTotal).toBe('10.5000')
+    expect(totals.grandTotal).toBe('80.5000')
+  })
 })
 

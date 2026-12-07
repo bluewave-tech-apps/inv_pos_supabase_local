@@ -38,6 +38,11 @@ export class PromotionCacheService {
       },
       include: {
         exclusions: true,
+        couponCampaigns: {
+          where: { status: 'ACTIVE' },
+          select: { id: true },
+          take: 1,
+        },
         versions: {
           where: { isLocked: true },
           orderBy: { versionNumber: 'desc' },

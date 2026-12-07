@@ -15,6 +15,7 @@ import i18nInstance from '@/lib/i18n';
 import { generateSeoMeta } from '@/lib/seo/meta';
 import { executePOSCheckoutServerFn } from '@/modules/pos/api/pos-checkout.api';
 import { PosSessionLockOverlay } from '@/modules/pos/components/PosSessionLockOverlay';
+import { PosPromotionPanel } from '@/modules/pos/components/PosPromotionPanel';
 import { usePosActiveTerminalSession } from '@/modules/pos/hooks/usePosActiveTerminalSession';
 import { usePOSCartStore } from '@/modules/pos/stores/pos-cart.store';
 import {
@@ -60,12 +61,15 @@ function PosTerminalCheckoutPage() {
         throw new Error(t('opsRoutes.terminalCheckout.sessionRequired'));
       }
       const warehouseFallback = activeWarehouseId || terminal?.defaultWarehouseId || '1';
+      const totals = cart.getTotals();
       return executePOSCheckoutServerFn({
         data: {
           posTerminalId: terminalId,
           posSessionId: activeSessionId,
           customerId: cart.customerId || null,
           warehouseId: warehouseFallback,
+          couponCodes: cart.appliedCoupons,
+          promotionCodes: cart.appliedPromotionCodes,
           idempotencyKey: `POS-${terminalId}-${Date.now()}`,
           items: cart.items.map((item) => ({
             inventoryItemId: item.inventoryItemId,
@@ -80,7 +84,7 @@ function PosTerminalCheckoutPage() {
           payments: [
             {
               paymentMethod: 'CASH',
-              amount: String(cart.items.reduce((s, i) => s + Number(i.unitPrice) * Number(i.quantity), 0)),
+              amount: totals.grandTotal,
             },
           ],
         } as any,
@@ -164,6 +168,42 @@ function PosTerminalCheckoutPage() {
                       </div>
                     </div>
                   ))}
+                  <PosPromotionPanel
+                    allowDiscounts={terminal?.allowDiscounts !== false}
+                    branchId={terminal?.branchId}
+                    storeId={terminal?.storeId}
+                  />
+                  {(() => {
+                    const totals = cart.getTotals();
+                    return (
+                      <div className="space-y-1 text-xs border-t pt-3">
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">{t('cartOps.cart.subtotal')}</span>
+                          <span>{Number(totals.subtotal).toFixed(2)}</span>
+                        </div>
+                        {Number(totals.manualDiscountTotal) > 0 && (
+                          <div className="flex justify-between text-amber-600">
+                            <span>{t('cartOps.cart.manualDiscounts')}</span>
+                            <span>-{Number(totals.manualDiscountTotal).toFixed(2)}</span>
+                          </div>
+                        )}
+                        {Number(totals.promotionDiscountTotal) > 0 && (
+                          <div className="flex justify-between text-emerald-600">
+                            <span>{t('cartOps.cart.promoDiscounts')}</span>
+                            <span>-{Number(totals.promotionDiscountTotal).toFixed(2)}</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">{t('cartOps.cart.tax')}</span>
+                          <span>{Number(totals.taxTotal).toFixed(2)}</span>
+                        </div>
+                        <div className="flex justify-between font-bold text-sm pt-1 border-t">
+                          <span>{t('cartOps.cart.grandTotal')}</span>
+                          <span className="text-primary">{Number(totals.grandTotal).toFixed(2)}</span>
+                        </div>
+                      </div>
+                    );
+                  })()}
                   <div className="flex justify-end pt-2">
                     <Button
                       onClick={() => {
