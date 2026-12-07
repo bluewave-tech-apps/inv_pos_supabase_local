@@ -100,7 +100,9 @@
     "resetFilters": "Reset Filters",
     "generalArea": "General Storage",
     "expPrefix": "Exp:",
-    "binPrefix": "Bin:"
+    "binPrefix": "Bin:",
+    "notSellable": "Not sellable",
+    "trackInTransit": "Track & Receive in Transit"
   },
   "pagination": {
     "showingRange": "Showing {{from}}–{{to}} of {{total}} records",

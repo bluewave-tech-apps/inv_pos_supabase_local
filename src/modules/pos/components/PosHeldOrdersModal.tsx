@@ -68,6 +68,7 @@ export function PosHeldOrdersModal({
     selectedWarehouseId,
     customerId,
     appliedCoupons,
+    appliedPromotionCodes,
     items,
     clearCart,
     setResumedFromSuspendedCartId,
@@ -77,6 +78,7 @@ export function PosHeldOrdersModal({
     updateItemWarehouse,
     updateItemDiscount,
     addCouponCode,
+    addPromotionCode,
     getTotals,
   } = usePOSCartStore();
 
@@ -121,6 +123,7 @@ export function PosHeldOrdersModal({
           customerId: customerId || null,
           cartReference: cartReference.trim() || undefined,
           couponCodes: appliedCoupons,
+          promotionCodes: appliedPromotionCodes,
           notes: notes.trim() || null,
           lines: items.map((it) => ({
             inventoryItemId: it.inventoryItemId,
@@ -171,6 +174,9 @@ export function PosHeldOrdersModal({
 
       for (const coupon of res.cart.couponCodes ?? []) {
         addCouponCode(coupon);
+      }
+      for (const promoCode of res.cart.promotionCodes ?? []) {
+        addPromotionCode(promoCode);
       }
 
       const warnMap = new Map(

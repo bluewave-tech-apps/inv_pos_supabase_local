@@ -466,6 +466,12 @@ export function AppSidebar({
           requiredPermission: "inventory.stock.view",
         },
         {
+          to: "/stock-balance/in-transit",
+          labelKey: "nav.stockInTransit",
+          icon: Truck,
+          requiredPermission: "inventory.stock.view",
+        },
+        {
           to: "/stock-balance/reservations",
           labelKey: "nav.stockReservations",
           icon: Bookmark,
@@ -544,7 +550,10 @@ export function AppSidebar({
             to: "/sales/orders/create",
             icon: Plus,
             tooltipKey: "nav.createSalesOrder",
-            anyRequiredPermissions: ["sales.orders.create", "sales.order.create"],
+            anyRequiredPermissions: [
+              "sales.orders.create",
+              "sales.order.create",
+            ],
           },
         },
         {
@@ -1013,8 +1022,7 @@ export function AppSidebar({
       );
     if (to === "/customers/groups")
       return currentPath.startsWith("/customers/groups");
-    if (to === "/customers/credit")
-      return currentPath === "/customers/credit";
+    if (to === "/customers/credit") return currentPath === "/customers/credit";
     if (to === "/transactions")
       return (
         currentPath === "/transactions" ||
@@ -1169,7 +1177,7 @@ export function AppSidebar({
                         to={item.to}
                         onClick={onCloseMobile}
                         className={cn(
-                          "group flex items-center rounded-[8px] px-2.5 py-2 text-xs font-medium transition-colors duration-150",
+                          "group flex items-center rounded-lg px-2.5 py-2 text-xs font-medium transition-colors duration-150",
                           active
                             ? "bg-accent text-accent-foreground font-semibold"
                             : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
@@ -1196,7 +1204,7 @@ export function AppSidebar({
                         </div>
 
                         {(!isCollapsed || isMobile) && item.badge && (
-                          <span className="rounded-full bg-[var(--status-emerald-bg)] border border-[var(--status-emerald-border)] px-1.5 py-0.2 font-mono text-[9px] font-semibold text-[var(--status-emerald-text)]">
+                          <span className="rounded-full bg-(--status-emerald-bg) border border-(--status-emerald-border) px-1.5 py-0.2 font-mono text-[9px] font-semibold text-[var(--status-emerald-text)]">
                             {item.badge}
                           </span>
                         )}
@@ -1224,7 +1232,7 @@ export function AppSidebar({
                           className="relative group/nav flex items-center"
                         >
                           <div className="flex-1 min-w-0">{linkElement}</div>
-                          <div className="absolute end-1.5 flex items-center opacity-0 group-hover/nav:opacity-100 transition-opacity">
+                          <div className="absolute inset-e-1.5 flex items-center opacity-0 group-hover/nav:opacity-100 transition-opacity">
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <Link
@@ -1273,7 +1281,7 @@ export function AppSidebar({
                           "/pos") as any
                       }
                       className={cn(
-                        "group flex items-center justify-center rounded-[8px] p-2 text-xs font-medium transition-colors duration-150",
+                        "group flex items-center justify-center rounded-lg p-2 text-xs font-medium transition-colors duration-150",
                         currentPath.startsWith("/pos")
                           ? "bg-accent text-accent-foreground"
                           : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
@@ -1295,7 +1303,7 @@ export function AppSidebar({
                     type="button"
                     onClick={() => setIsPosExpanded(!isPosExpanded)}
                     className={cn(
-                      "group flex w-full items-center justify-between rounded-[8px] px-2.5 py-2 text-xs font-medium transition-colors duration-150 cursor-pointer",
+                      "group flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors duration-150 cursor-pointer",
                       currentPath.startsWith("/pos")
                         ? "bg-accent text-accent-foreground font-semibold"
                         : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
@@ -1351,7 +1359,7 @@ export function AppSidebar({
                                   to={posItem.to as any}
                                   onClick={onCloseMobile}
                                   className={cn(
-                                    "group flex items-center gap-2 rounded-[8px] px-2 py-1.5 text-[11px] font-medium transition-colors duration-150",
+                                    "group flex items-center gap-2 rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors duration-150",
                                     active
                                       ? "bg-accent text-accent-foreground font-semibold"
                                       : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
@@ -1388,7 +1396,7 @@ export function AppSidebar({
                                   to={posItem.to as any}
                                   onClick={onCloseMobile}
                                   className={cn(
-                                    "group flex items-center gap-2 rounded-[8px] px-2 py-1.5 text-[11px] font-medium transition-colors duration-150",
+                                    "group flex items-center gap-2 rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors duration-150",
                                     active
                                       ? "bg-accent text-accent-foreground font-semibold"
                                       : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
@@ -1433,7 +1441,7 @@ export function AppSidebar({
                     <Link
                       to="/settings/security"
                       className={cn(
-                        "group flex items-center justify-center rounded-[8px] p-2 text-xs font-medium transition-colors duration-150",
+                        "group flex items-center justify-center rounded-lg p-2 text-xs font-medium transition-colors duration-150",
                         currentPath.startsWith("/settings") ||
                           currentPath.startsWith("/admin")
                           ? "bg-accent text-accent-foreground"
@@ -1457,7 +1465,7 @@ export function AppSidebar({
                     type="button"
                     onClick={() => setIsSettingsExpanded(!isSettingsExpanded)}
                     className={cn(
-                      "group flex w-full items-center justify-between rounded-[8px] px-2.5 py-2 text-xs font-medium transition-colors duration-150 cursor-pointer",
+                      "group flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors duration-150 cursor-pointer",
                       currentPath.startsWith("/settings") ||
                         currentPath.startsWith("/admin")
                         ? "bg-accent text-accent-foreground font-semibold"
@@ -1504,7 +1512,7 @@ export function AppSidebar({
                             setIsSecurityExpanded(!isSecurityExpanded)
                           }
                           className={cn(
-                            "group flex w-full items-center justify-between rounded-[8px] px-2 py-1.5 text-xs font-medium transition-colors duration-150 cursor-pointer",
+                            "group flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs font-medium transition-colors duration-150 cursor-pointer",
                             currentPath.startsWith("/settings/security")
                               ? "bg-accent text-accent-foreground font-semibold"
                               : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
@@ -1551,7 +1559,7 @@ export function AppSidebar({
                                     to={subItem.to}
                                     onClick={onCloseMobile}
                                     className={cn(
-                                      "group flex items-center justify-between rounded-[8px] px-2 py-1.5 text-[11px] font-medium transition-colors duration-150",
+                                      "group flex items-center justify-between rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors duration-150",
                                       isSubActive
                                         ? "bg-accent text-accent-foreground font-semibold"
                                         : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
@@ -1582,7 +1590,7 @@ export function AppSidebar({
                           to="/admin"
                           onClick={onCloseMobile}
                           className={cn(
-                            "group flex items-center justify-between rounded-[8px] px-2 py-1.5 text-[11px] font-medium transition-colors duration-150",
+                            "group flex items-center justify-between rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors duration-150",
                             currentPath === "/admin"
                               ? "bg-accent text-accent-foreground font-semibold"
                               : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
@@ -1606,39 +1614,13 @@ export function AppSidebar({
       {/* Bottom Telemetry & Status Badges */}
       <div className="space-y-3 pt-4 border-t border-border">
         {!isCollapsed || isMobile ? (
-          <div className="rounded-[14px] bg-card dark:bg-surface-subtle p-3 border border-border space-y-2 font-mono text-[10px]">
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span className="flex items-center gap-1.5">
-                <Radio className="h-3 w-3 text-[var(--status-emerald-dot)] animate-pulse" />
-                <span>RUNTIME</span>
-              </span>
-              <span className="text-[var(--status-emerald-text)] font-semibold">
-                ACTIVE
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span className="flex items-center gap-1.5">
-                <Database className="h-3 w-3 text-[var(--status-blue-dot)]" />
-                <span>DB: PG</span>
-              </span>
-              <span className="text-foreground font-medium">:6543</span>
-            </div>
-
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span className="flex items-center gap-1.5">
-                <Layers className="h-3 w-3 text-[var(--status-purple-dot)]" />
-                <span>SUPABASE</span>
-              </span>
-              <span className="text-primary-text font-semibold">:8001</span>
-            </div>
-          </div>
+          <></>
         ) : (
           <div className="flex flex-col items-center gap-2 py-1">
             <Tooltip>
               <TooltipTrigger asChild>
-                <div className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-card dark:bg-surface-subtle border border-border cursor-default">
-                  <Radio className="h-3.5 w-3.5 text-[var(--status-emerald-dot)] animate-pulse" />
+                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-card dark:bg-surface-subtle border border-border cursor-default">
+                  <Radio className="h-3.5 w-3.5 text-(--status-emerald-dot) animate-pulse" />
                 </div>
               </TooltipTrigger>
               <TooltipContent side={isRtl ? "left" : "right"}>
@@ -1685,9 +1667,7 @@ export function AppSidebar({
       <aside
         className={cn(
           "hidden md:flex flex-col shrink-0 bg-sidebar transition-all duration-300 ease-in-out z-30 sticky top-0 h-screen",
-          isRtl
-            ? "border-l border-border"
-            : "border-r border-border",
+          isRtl ? "border-l border-border" : "border-r border-border",
           isCollapsed ? "w-16" : "w-60",
         )}
       >

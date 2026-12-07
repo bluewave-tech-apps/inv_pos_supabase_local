@@ -49,18 +49,30 @@ export function Select({
     return map
   }, [children])
 
+  const handleOpenChange = React.useCallback(
+    (next: boolean) => {
+      if (!disabled) setOpen(next)
+    },
+    [disabled],
+  )
+
+  const effectiveOpen = disabled ? false : open
+
+  const contextValue = React.useMemo<SelectContextType>(
+    () => ({
+      value,
+      onValueChange,
+      open: effectiveOpen,
+      setOpen,
+      disabled,
+      labelsByValue,
+    }),
+    [value, onValueChange, effectiveOpen, disabled, labelsByValue],
+  )
+
   return (
-    <SelectContext.Provider
-      value={{
-        value,
-        onValueChange,
-        open: disabled ? false : open,
-        setOpen,
-        disabled,
-        labelsByValue,
-      }}
-    >
-      <Popover open={disabled ? false : open} onOpenChange={(next) => !disabled && setOpen(next)}>
+    <SelectContext.Provider value={contextValue}>
+      <Popover modal={false} open={effectiveOpen} onOpenChange={handleOpenChange}>
         <div className="relative inline-block w-full">{children}</div>
       </Popover>
     </SelectContext.Provider>
@@ -151,8 +163,10 @@ export function SelectItem({
       disabled={disabled}
       onClick={() => {
         if (disabled) return
-        ctx?.onValueChange?.(value)
         ctx?.setOpen(false)
+        if (value !== ctx?.value) {
+          ctx?.onValueChange?.(value)
+        }
       }}
       className={cn(
         'relative flex w-full cursor-pointer select-none items-center rounded-[8px] py-1.5 ps-2.5 pe-7 text-xs text-start text-popover-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50',

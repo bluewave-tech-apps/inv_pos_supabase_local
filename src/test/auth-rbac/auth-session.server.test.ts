@@ -10,6 +10,7 @@ const {
   mockCookieGetUser,
   mockCookieSignOut,
   mockAdminUpdateUserById,
+  mockGetSupabaseAdmin,
   mockLogSecurityEvent,
   mockResetPasswordForEmail,
 } = vi.hoisted(() => ({
@@ -22,6 +23,7 @@ const {
   mockCookieGetUser: vi.fn(),
   mockCookieSignOut: vi.fn(),
   mockAdminUpdateUserById: vi.fn(),
+  mockGetSupabaseAdmin: vi.fn(),
   mockLogSecurityEvent: vi.fn(),
   mockResetPasswordForEmail: vi.fn(),
 }))
@@ -83,13 +85,7 @@ vi.mock('@/lib/supabase/server', () => ({
 }))
 
 vi.mock('@/lib/supabase/admin', () => ({
-  getSupabaseAdmin: () => ({
-    auth: {
-      admin: {
-        updateUserById: mockAdminUpdateUserById,
-      },
-    },
-  }),
+  getSupabaseAdmin: mockGetSupabaseAdmin,
 }))
 
 vi.mock('@/modules/rbac/services/audit.server', () => ({
@@ -132,6 +128,13 @@ describe('Auth Session Service & Server Functions', () => {
     vi.clearAllMocks()
     mockLogSecurityEvent.mockResolvedValue({ id: '1', success: true })
     mockCookieSignOut.mockResolvedValue({ error: null })
+    mockGetSupabaseAdmin.mockImplementation(() => ({
+      auth: {
+        admin: {
+          updateUserById: mockAdminUpdateUserById,
+        },
+      },
+    }))
   })
 
   describe('findEmployeeForAuthUser', () => {
@@ -368,6 +371,99 @@ describe('Auth Session Service & Server Functions', () => {
       expect(res.success).toBe(false)
       expect(res.message).not.toContain('postgres')
       expect(mockAdminUpdateUserById).not.toHaveBeenCalled()
+    })
+
+    it('updates password via Admin API, activates INVITED employee, and logs audit event on success', async () => {
+      mockGetUser.mockResolvedValue({
+        data: { user: { id: VALID_UUID, email: 'sara@company.com' } },
+        error: null,
+      })
+      mockFindUnique.mockResolvedValue(
+        makeEmployeeRow({
+          status: 'INVITED',
+          isPasswordChanged: false,
+          joinedAt: null,
+        }),
+      )
+      mockAdminUpdateUserById.mockResolvedValue({ data: { user: { id: VALID_UUID } }, error: null })
+      mockEmployeeUpdate.mockResolvedValue(
+        makeEmployeeRow({ status: 'ACTIVE', isPasswordChanged: true }),
+      )
+
+      const res = await completeFirstLoginPasswordChangeServerFn({
+        data: { newPassword: 'Strong@Password123' },
+      })
+
+      expect(res).toEqual({
+        success: true,
+        message: 'Password updated successfully.',
+      })
+      expect(mockAdminUpdateUserById).toHaveBeenCalledWith(VALID_UUID, {
+        password: 'Strong@Password123',
+      })
+      expect(mockEmployeeUpdate).toHaveBeenCalledWith({
+        where: { id: 42n },
+        data: {
+          authUserId: VALID_UUID,
+          isPasswordChanged: true,
+          status: 'ACTIVE',
+          joinedAt: expect.any(Date),
+        },
+      })
+      expect(mockLogSecurityEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actorAuthId: VALID_UUID,
+          actorEmployeeId: 42n,
+          eventType: 'PASSWORD_INITIAL_CHANGE_COMPLETED',
+          targetEntityType: 'EMPLOYEE',
+          targetEntityId: '42',
+          targetEmployeeId: 42n,
+        }),
+      )
+    })
+
+    it('logs SUPABASE_ADMIN_NOT_CONFIGURED and returns sanitized message when getSupabaseAdmin throws config error', async () => {
+      mockGetUser.mockResolvedValue({
+        data: { user: { id: VALID_UUID, email: 'sara@company.com' } },
+        error: null,
+      })
+      mockFindUnique.mockResolvedValue(
+        makeEmployeeRow({ status: 'ACTIVE', isPasswordChanged: false }),
+      )
+      const configError = Object.assign(
+        new Error('SUPABASE_SERVICE_ROLE_KEY missing: internal-secret-hint'),
+        {
+          name: 'SupabaseAdminConfigError',
+          code: 'SUPABASE_ADMIN_NOT_CONFIGURED',
+        },
+      )
+      mockGetSupabaseAdmin.mockImplementation(() => {
+        throw configError
+      })
+      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      try {
+        const res = await completeFirstLoginPasswordChangeServerFn({
+          data: { newPassword: 'Strong@Password123' },
+        })
+
+        expect(res).toEqual({
+          success: false,
+          message:
+            'Unable to complete password update due to a server error. Please try again.',
+        })
+        expect(res.message).not.toContain('internal-secret-hint')
+        expect(consoleErrorSpy).toHaveBeenCalledWith(
+          '[completeFirstLoginPasswordChangeServerFn] Error:',
+          {
+            name: 'SupabaseAdminConfigError',
+            code: 'SUPABASE_ADMIN_NOT_CONFIGURED',
+          },
+        )
+        expect(mockEmployeeUpdate).not.toHaveBeenCalled()
+      } finally {
+        consoleErrorSpy.mockRestore()
+      }
     })
   })
 

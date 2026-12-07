@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { getTenantContext } from '@/modules/products/api/tenant-context.server'
 import {
   ClosePOSSessionRequestSchema,
+  GetPreviousClosedSessionInputSchema,
   OpenPOSSessionRequestSchema,
   POSCashMovementRequestSchema,
   ReconcilePOSSessionInputSchema,
@@ -24,6 +25,16 @@ import { requireAuthorizedPosContext } from '../utils/pos-request-guard.server'
 // ---------------------------------------------------------------------------
 // Legacy compatibility Server Functions (used by /pos/sessions & Feature 010)
 // ---------------------------------------------------------------------------
+
+export const getPreviousClosedPOSSessionServerFn = createServerFn({ method: 'GET' })
+  .validator((data: unknown) => GetPreviousClosedSessionInputSchema.parse(data))
+  .handler(async ({ data }) => {
+    const ctx = await getTenantContext()
+    return posSessionService.getLastClosedSessionForTerminal({
+      companyId: ctx.companyId.toString(),
+      terminalId: data.terminalId,
+    })
+  })
 
 export const openPOSSessionServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => OpenPOSSessionRequestSchema.parse(data))

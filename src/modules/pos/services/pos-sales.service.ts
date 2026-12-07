@@ -180,6 +180,8 @@ export interface POSCheckoutResult {
   };
 }
 
+const SUSPENDED_PROMO_PREFIX = 'PROMO::';
+
 function parseJsonObject(val: unknown): PosJsonObject {
   if (val && typeof val === 'object' && !Array.isArray(val)) {
     return val as PosJsonObject;
@@ -1321,12 +1323,13 @@ export class PosSalesService {
             promoDiscDec.plus(manualDiscDec)
           );
 
+          const hasTaxRate = toDecimal(itemInput.taxRatePercent ?? '0').gt(0);
           const lineCalc = calculateTransactionLine({
             quantity: itemInput.quantity,
             unitPrice: itemInput.unitPrice,
             discountAmount: combinedDiscDec.toFixed(4),
             taxRatePercent: itemInput.taxRatePercent,
-            taxAmount: itemInput.taxAmount,
+            taxAmount: hasTaxRate ? undefined : itemInput.taxAmount,
           });
 
           const grossDec = toDecimal(lineCalc.grossAmount);
@@ -2396,6 +2399,13 @@ export class PosSalesService {
       validated.cartReference?.trim() ||
       `HOLD-${terminal.terminalCode}-${Date.now().toString(36).toUpperCase()}`;
 
+    const persistedCodes = [
+      ...(validated.couponCodes ?? []),
+      ...(validated.promotionCodes ?? []).map(
+        (p) => `${SUSPENDED_PROMO_PREFIX}${p.trim().toUpperCase()}`
+      ),
+    ];
+
     const created = await prisma.$transaction(async (tx) => {
       const cart = await tx.posSuspendedCart.create({
         data: {
@@ -2408,7 +2418,7 @@ export class PosSalesService {
           createdByEmployeeId: BigInt(employeeId),
           cartReference: refCode,
           status: 'SUSPENDED',
-          couponCodes: validated.couponCodes,
+          couponCodes: persistedCodes,
           notes: validated.notes ?? null,
           expiresAt: validated.expiresAt ? new Date(validated.expiresAt) : null,
           lines: {
@@ -2691,9 +2701,14 @@ export class PosSalesService {
   }
 
   private mapSuspendedCart(c: any): PosSuspendedCartDto {
-    const couponCodes = Array.isArray(c.couponCodes)
+    const rawCodes = Array.isArray(c.couponCodes)
       ? (c.couponCodes as unknown[]).map((x) => String(x))
       : [];
+    const couponCodes = rawCodes.filter((code) => !code.startsWith(SUSPENDED_PROMO_PREFIX));
+    const promotionCodes = rawCodes
+      .filter((code) => code.startsWith(SUSPENDED_PROMO_PREFIX))
+      .map((code) => code.slice(SUSPENDED_PROMO_PREFIX.length))
+      .filter(Boolean);
     return {
       id: c.id,
       companyId: c.companyId.toString(),
@@ -2711,6 +2726,7 @@ export class PosSalesService {
       cartReference: c.cartReference,
       status: c.status,
       couponCodes,
+      promotionCodes,
       notes: c.notes ?? null,
       expiresAt: c.expiresAt ? c.expiresAt.toISOString() : null,
       resumedAt: c.resumedAt ? c.resumedAt.toISOString() : null,

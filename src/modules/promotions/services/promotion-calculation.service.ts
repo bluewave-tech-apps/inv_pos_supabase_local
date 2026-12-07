@@ -27,6 +27,9 @@ export interface AppliedPromotionBreakdown {
   code: string
   name: string
   discountAmount: string
+  uncappedDiscountAmount?: string
+  wasCapped?: boolean
+  capAmount?: string | null
   allocationType: string
   couponCode?: string | null
   couponId?: string | null
@@ -38,6 +41,9 @@ export interface CalculatedGiftLine {
   giftProductId?: string | null
   giftVariantId?: string | null
   giftInventoryItemId?: string | null
+  giftProductName?: string | null
+  giftVariantName?: string | null
+  giftSku?: string | null
   giftWarehouseId?: string | null
   giftQuantity: string
   stockAvailable: string
@@ -78,6 +84,7 @@ export interface PromotionCalculationResult {
     code: string
     name: string
     reason: string
+    couponCode?: string | null
   }>
   giftLines: CalculatedGiftLine[]
   lineAllocations: LineAllocationBreakdown[]
@@ -176,6 +183,10 @@ export class PromotionCalculationService {
       (sum, l) => sum.plus(toPromoDecimal(l.lineSubtotal)),
       new Decimal(0)
     )
+    const totalCartQuantityDec = normalizedLines.reduce(
+      (sum, l) => sum.plus(toPromoDecimal(l.quantity)),
+      new Decimal(0)
+    )
     const originalSubtotal = cartSubtotalDec.toDecimalPlaces(4).toFixed(4)
 
     const settings = await promotionSettingsService.getSettings(input.companyId)
@@ -256,6 +267,55 @@ export class PromotionCalculationService {
         }
       }
 
+      // Enrich missing product/variant/category/brand IDs from InventoryItem so POS preview matches checkout
+      const linesNeedingEnrichment = normalizedLines.filter(
+        (l) =>
+          (!l.productId || !l.variantId || !l.categoryId || !l.brandId) &&
+          /^\d+$/.test(l.inventoryItemId)
+      )
+      if (
+        linesNeedingEnrichment.length > 0 &&
+        typeof (prisma as any)?.inventoryItem?.findMany === 'function'
+      ) {
+        try {
+          const itemIds = Array.from(
+            new Set(linesNeedingEnrichment.map((l) => BigInt(l.inventoryItemId)))
+          )
+          const invItems = await (prisma as any).inventoryItem.findMany({
+            where: {
+              id: { in: itemIds },
+              companyId: BigInt(input.companyId),
+            },
+            include: {
+              productVariant: {
+                include: { product: true },
+              },
+            },
+          })
+          const invMap = new Map<string, any>(
+            (invItems ?? []).map((it: any) => [String(it.id), it])
+          )
+          for (const line of normalizedLines) {
+            const inv = invMap.get(line.inventoryItemId)
+            if (!inv) continue
+            if (!line.productId && inv.productVariant?.productId != null) {
+              line.productId = String(inv.productVariant.productId)
+            }
+            if (!line.variantId && inv.productVariantId != null) {
+              line.variantId = String(inv.productVariantId)
+            }
+            if (!line.categoryId && inv.productVariant?.product?.categoryId != null) {
+              line.categoryId = String(inv.productVariant.product.categoryId)
+            }
+            if (!line.brandId && inv.productVariant?.product?.brandId != null) {
+              line.brandId = String(inv.productVariant.product.brandId)
+            }
+          }
+        } catch {
+          // Ignore enrichment failures in minimal mock test environments
+        }
+      }
+
       const ctx: PromotionEvaluationContext = {
         companyId: input.companyId,
         branchId: input.branchId,
@@ -310,50 +370,125 @@ export class PromotionCalculationService {
         }
       }
 
-      // 2. Fetch active promotions via read-through cache (+ explicitly requested promotionCodes)
-      const cachedPromotions = await promotionCacheService.getActivePromotions(
-        input.companyId,
-        evaluatedAt
-      )
-      const activePromotions = [...cachedPromotions]
+      // 2. Fetch active promotions via read-through cache (+ explicitly requested promotionCodes / coupon-linked promos)
+      //    Or, when targetPromotionIds are supplied in simulation mode, isolate evaluation strictly to those promotions.
+      const promoInclude = {
+        exclusions: true,
+        couponCampaigns: {
+          where: { status: 'ACTIVE' },
+          select: { id: true },
+          take: 1,
+        },
+        versions: {
+          orderBy: [{ isLocked: 'desc' as const }, { versionNumber: 'desc' as const }],
+          take: 1,
+          include: {
+            conditionGroups: {
+              include: { conditions: { orderBy: { sortOrder: 'asc' as const } } },
+              orderBy: { sortOrder: 'asc' as const },
+            },
+            rewards: { orderBy: { sortOrder: 'asc' as const } },
+            scopes: true,
+            channels: true,
+            schedules: true,
+          },
+        },
+      }
 
-      if (input.promotionCodes && input.promotionCodes.length > 0) {
+      const isTargetedSimulation = Boolean(
+        input.isSimulation && input.targetPromotionIds && input.targetPromotionIds.length > 0
+      )
+      let activePromotions: any[] = []
+      const seenPromoIds = new Set<string>()
+
+      if (isTargetedSimulation) {
         const promoRepo = (prisma as any).promotion
-        if (promoRepo && typeof promoRepo.findMany === 'function') {
-          const requestedCodes = Array.from(
-            new Set(input.promotionCodes.map((c) => c.trim().toUpperCase()).filter(Boolean))
-          )
-          const existingCodes = new Set(activePromotions.map((p: any) => String(p.code).toUpperCase()))
-          const missingCodes = requestedCodes.filter((c) => !existingCodes.has(c))
-          if (missingCodes.length > 0) {
-            const extraPromos = await promoRepo.findMany({
+        const numericTargetIds = input.targetPromotionIds
+          .map((id) => id.trim())
+          .filter((id) => /^\d+$/.test(id))
+          .map((id) => BigInt(id))
+        if (promoRepo && typeof promoRepo.findMany === 'function' && numericTargetIds.length > 0) {
+          const targetedPromos = await promoRepo.findMany({
+            where: {
+              companyId: BigInt(input.companyId),
+              id: { in: numericTargetIds },
+              deletedAt: null,
+            },
+            include: promoInclude,
+          })
+          for (const p of targetedPromos ?? []) {
+            const pid = String(p.id)
+            if (!seenPromoIds.has(pid)) {
+              seenPromoIds.add(pid)
+              activePromotions.push(p)
+            }
+          }
+        }
+      } else {
+        const cachedPromotions = await promotionCacheService.getActivePromotions(
+          input.companyId,
+          evaluatedAt
+        )
+        activePromotions = [...cachedPromotions]
+        for (const p of activePromotions) {
+          seenPromoIds.add(String(p.id))
+        }
+
+        if (input.promotionCodes && input.promotionCodes.length > 0) {
+          const promoRepo = (prisma as any).promotion
+          if (promoRepo && typeof promoRepo.findMany === 'function') {
+            const requestedCodes = Array.from(
+              new Set(input.promotionCodes.map((c) => c.trim().toUpperCase()).filter(Boolean))
+            )
+            const existingCodes = new Set(activePromotions.map((p: any) => String(p.code).toUpperCase()))
+            const missingCodes = requestedCodes.filter((c) => !existingCodes.has(c))
+            if (missingCodes.length > 0) {
+              const extraPromos = await promoRepo.findMany({
+                where: {
+                  companyId: BigInt(input.companyId),
+                  code: { in: missingCodes, mode: 'insensitive' },
+                  status: { in: ['ACTIVE', 'APPROVED', 'SCHEDULED'] },
+                  deletedAt: null,
+                  validFrom: { lte: evaluatedAt },
+                  validTo: { gte: evaluatedAt },
+                },
+                include: promoInclude,
+              })
+              for (const p of extraPromos ?? []) {
+                const pid = String(p.id)
+                if (!seenPromoIds.has(pid)) {
+                  seenPromoIds.add(pid)
+                  activePromotions.push(p)
+                }
+              }
+            }
+          }
+        }
+
+        const missingCouponPromoIds = Array.from(validCouponsByPromotion.keys()).filter(
+          (id) => !seenPromoIds.has(id)
+        )
+        if (missingCouponPromoIds.length > 0) {
+          const promoRepo = (prisma as any).promotion
+          if (promoRepo && typeof promoRepo.findMany === 'function') {
+            const couponPromos = await promoRepo.findMany({
               where: {
                 companyId: BigInt(input.companyId),
-                code: { in: missingCodes, mode: 'insensitive' },
-                status: { in: ['ACTIVE', 'APPROVED', 'SCHEDULED'] },
+                id: { in: missingCouponPromoIds.map((id) => BigInt(id)) },
+                status: 'ACTIVE',
                 deletedAt: null,
                 validFrom: { lte: evaluatedAt },
                 validTo: { gte: evaluatedAt },
               },
-              include: {
-                exclusions: true,
-                versions: {
-                  orderBy: [{ isLocked: 'desc' }, { versionNumber: 'desc' }],
-                  take: 1,
-                  include: {
-                    conditionGroups: {
-                      include: { conditions: { orderBy: { sortOrder: 'asc' } } },
-                      orderBy: { sortOrder: 'asc' },
-                    },
-                    rewards: { orderBy: { sortOrder: 'asc' } },
-                    scopes: true,
-                    channels: true,
-                    schedules: true,
-                  },
-                },
-              },
+              include: promoInclude,
             })
-            activePromotions.push(...extraPromos)
+            for (const p of couponPromos ?? []) {
+              const pid = String(p.id)
+              if (!seenPromoIds.has(pid)) {
+                seenPromoIds.add(pid)
+                activePromotions.push(p)
+              }
+            }
           }
         }
       }
@@ -370,18 +505,43 @@ export class PromotionCalculationService {
           promo.versions?.find((v: any) => String(v.id) === String(promo.activeVersionId)) ??
           promo.versions?.[0]
 
+        const matchedCoupon = validCouponsByPromotion.get(promoIdStr)
+        const matchedCouponCode = matchedCoupon?.codeNormalized ?? null
+
+        if (isTargetedSimulation) {
+          const vf = promo.validFrom ? new Date(promo.validFrom) : null
+          const vt = promo.validTo ? new Date(promo.validTo) : null
+          if ((vf && vf > evaluatedAt) || (vt && vt < evaluatedAt)) {
+            rejectedPromotions.push({
+              promotionId: promoIdStr,
+              code: promo.code,
+              name: promo.name,
+              reason: `Outside validity window (${vf ? vf.toISOString().slice(0, 16) : '?'} – ${vt ? vt.toISOString().slice(0, 16) : '?'})`,
+              couponCode: matchedCouponCode,
+            })
+            continue
+          }
+        }
+
         if (!version) {
           rejectedPromotions.push({
             promotionId: promoIdStr,
             code: promo.code,
             name: promo.name,
             reason: 'No locked active version found',
+            couponCode: matchedCouponCode,
           })
           continue
         }
 
-        const matchedCoupon = validCouponsByPromotion.get(promoIdStr)
-        if (promo.isCouponRequired && !matchedCoupon) {
+        const hasActiveCouponCampaign =
+          Array.isArray(promo.couponCampaigns) && promo.couponCampaigns.length > 0
+        const requiresCoupon =
+          Boolean(promo.isCouponRequired) ||
+          promo.promotionType === 'COUPON_BASED' ||
+          hasActiveCouponCampaign
+
+        if (requiresCoupon && !matchedCoupon) {
           rejectedPromotions.push({
             promotionId: promoIdStr,
             code: promo.code,
@@ -398,6 +558,7 @@ export class PromotionCalculationService {
             code: promo.code,
             name: promo.name,
             reason: usageFailure,
+            couponCode: matchedCouponCode,
           })
           continue
         }
@@ -413,6 +574,7 @@ export class PromotionCalculationService {
             code: promo.code,
             name: promo.name,
             reason: scopeRes.reasons.join('; ') || 'Scope or channel mismatch',
+            couponCode: matchedCouponCode,
           })
           continue
         }
@@ -427,8 +589,37 @@ export class PromotionCalculationService {
             code: promo.code,
             name: promo.name,
             reason: scheduleRes.reasons.join('; ') || 'Outside schedule window',
+            couponCode: matchedCouponCode,
           })
           continue
+        }
+
+        if (version.minCartSubtotal != null) {
+          const minSub = toPromoDecimal(version.minCartSubtotal)
+          if (cartSubtotalDec.lt(minSub)) {
+            rejectedPromotions.push({
+              promotionId: promoIdStr,
+              code: promo.code,
+              name: promo.name,
+              reason: `Minimum cart subtotal of ${minSub.toFixed(2)} required (current: ${cartSubtotalDec.toFixed(2)})`,
+              couponCode: matchedCouponCode,
+            })
+            continue
+          }
+        }
+
+        if (version.minCartQuantity != null) {
+          const minQty = toPromoDecimal(version.minCartQuantity)
+          if (totalCartQuantityDec.lt(minQty)) {
+            rejectedPromotions.push({
+              promotionId: promoIdStr,
+              code: promo.code,
+              name: promo.name,
+              reason: `Minimum cart quantity of ${minQty.toNumber()} required (current: ${totalCartQuantityDec.toNumber()})`,
+              couponCode: matchedCouponCode,
+            })
+            continue
+          }
         }
 
         const topGroups = (version.conditionGroups ?? []).filter(
@@ -458,6 +649,7 @@ export class PromotionCalculationService {
             code: promo.code,
             name: promo.name,
             reason: condReasons.join('; ') || 'Cart conditions not met',
+            couponCode: matchedCouponCode,
           })
           continue
         }
@@ -476,6 +668,7 @@ export class PromotionCalculationService {
             code: promo.code,
             name: promo.name,
             reason: 'Promotion yielded zero discount and no gifts',
+            couponCode: matchedCouponCode,
           })
           continue
         }
@@ -495,11 +688,14 @@ export class PromotionCalculationService {
           stackingGroup: promo.stackingGroup ?? null,
           excludedPromotionIds: excludedIds,
           discountAmount: rewardOut.totalDiscount,
+          uncappedDiscountAmount: rewardOut.uncappedDiscount,
+          wasCapped: rewardOut.wasCapped,
+          capAmount: rewardOut.capAmount,
           allocationType: version.allocationType ?? 'PROPORTIONAL_INVOICE',
           eligibleLineIds: rewardOut.eligibleLineIds,
           perLineDirectDiscounts: rewardOut.perLineDirectDiscounts,
           gifts: rewardOut.gifts,
-          couponCode: matchedCoupon?.codeNormalized ?? null,
+          couponCode: matchedCouponCode,
           couponId: matchedCoupon?.couponId ?? null,
         })
       }
@@ -512,7 +708,13 @@ export class PromotionCalculationService {
         maxCombinedDiscountPercent: settings.maxCombinedDiscountPercent,
       })
 
-      rejectedPromotions.push(...stackingDecision.rejected)
+      for (const sr of stackingDecision.rejected) {
+        const origCand = candidates.find((c) => c.promotionId === sr.promotionId)
+        rejectedPromotions.push({
+          ...sr,
+          couponCode: origCand?.couponCode ?? null,
+        })
+      }
 
       // 5. Check gift inventory balances (read-only) & apply out-of-stock policy
       const giftLines: CalculatedGiftLine[] = []
@@ -553,6 +755,7 @@ export class PromotionCalculationService {
               code: acc.code,
               name: acc.name,
               reason: `Gift item ${gift.giftInventoryItemId ?? 'unknown'} out of stock (required ${reqQty.toFixed(4)}, available ${availableDec.toFixed(4)})`,
+              couponCode: origCand?.couponCode ?? null,
             })
             break
           }
@@ -628,16 +831,150 @@ export class PromotionCalculationService {
           }
         }
 
+        const finalDiscountStr = actualPromoDiscount.toDecimalPlaces(4).toFixed(4)
+        const uncappedDec = acc.uncappedDiscountAmount
+          ? toPromoDecimal(acc.uncappedDiscountAmount)
+          : actualPromoDiscount
+        const wasCapped = Boolean(acc.wasCapped) || actualPromoDiscount.lt(uncappedDec)
+
         appliedPromotions.push({
           promotionId: acc.promotionId,
           promotionVersionId: acc.promotionVersionId,
           code: acc.code,
           name: acc.name,
-          discountAmount: actualPromoDiscount.toDecimalPlaces(4).toFixed(4),
+          discountAmount: finalDiscountStr,
+          uncappedDiscountAmount: uncappedDec.toDecimalPlaces(4).toFixed(4),
+          wasCapped,
+          capAmount: wasCapped ? (acc.capAmount ?? finalDiscountStr) : null,
           allocationType: acc.allocationType,
           couponCode: acc.couponCode ?? null,
           couponId: acc.couponId ?? null,
         })
+      }
+
+      // Best-effort gift item display enrichment (non-fatal if tables are not mocked in unit tests)
+      if (giftLines.length > 0) {
+        try {
+          const pModels = prisma as unknown as {
+            inventoryItem?: {
+              findMany?: (args: unknown) => Promise<
+                Array<{
+                  id: bigint
+                  inventoryCode?: string | null
+                  productVariant?: {
+                    variantName?: string | null
+                    sku?: string | null
+                    product?: { name?: string | null } | null
+                  } | null
+                }>
+              >
+            }
+            productVariant?: {
+              findMany?: (args: unknown) => Promise<
+                Array<{
+                  id: bigint
+                  variantName?: string | null
+                  sku?: string | null
+                  product?: { name?: string | null } | null
+                }>
+              >
+            }
+            product?: {
+              findMany?: (args: unknown) => Promise<
+                Array<{ id: bigint; name?: string | null; primarySku?: string | null }>
+              >
+            }
+          }
+          const invIds = Array.from(
+            new Set(
+              giftLines
+                .map((g) => g.giftInventoryItemId)
+                .filter((id): id is string => Boolean(id && /^\d+$/.test(id)))
+                .map((id) => BigInt(id))
+            )
+          )
+          const invMetaMap = new Map<
+            string,
+            { productName: string; variantName: string | null; sku: string | null }
+          >()
+          if (invIds.length > 0 && typeof pModels?.inventoryItem?.findMany === 'function') {
+            const invRows = await pModels.inventoryItem.findMany({
+              where: { id: { in: invIds }, companyId: BigInt(input.companyId) },
+              include: {
+                productVariant: {
+                  include: { product: { select: { name: true } } },
+                },
+              },
+            })
+            for (const row of invRows ?? []) {
+              invMetaMap.set(String(row.id), {
+                productName: row.productVariant?.product?.name ?? row.inventoryCode ?? '',
+                variantName: row.productVariant?.variantName ?? null,
+                sku: row.productVariant?.sku ?? row.inventoryCode ?? null,
+              })
+            }
+          }
+
+          const varIds = Array.from(
+            new Set(
+              giftLines
+                .map((g) => g.giftVariantId)
+                .filter((id): id is string => Boolean(id && /^\d+$/.test(id)))
+                .map((id) => BigInt(id))
+            )
+          )
+          const varMetaMap = new Map<
+            string,
+            { productName: string; variantName: string | null; sku: string | null }
+          >()
+          if (varIds.length > 0 && typeof pModels?.productVariant?.findMany === 'function') {
+            const varRows = await pModels.productVariant.findMany({
+              where: { id: { in: varIds }, companyId: BigInt(input.companyId) },
+              include: { product: { select: { name: true } } },
+            })
+            for (const row of varRows ?? []) {
+              varMetaMap.set(String(row.id), {
+                productName: row.product?.name ?? row.variantName ?? '',
+                variantName: row.variantName ?? null,
+                sku: row.sku ?? null,
+              })
+            }
+          }
+
+          const prodIds = Array.from(
+            new Set(
+              giftLines
+                .map((g) => g.giftProductId)
+                .filter((id): id is string => Boolean(id && /^\d+$/.test(id)))
+                .map((id) => BigInt(id))
+            )
+          )
+          const prodMetaMap = new Map<string, { productName: string; sku: string | null }>()
+          if (prodIds.length > 0 && typeof pModels?.product?.findMany === 'function') {
+            const prodRows = await pModels.product.findMany({
+              where: { id: { in: prodIds }, companyId: BigInt(input.companyId) },
+              select: { id: true, name: true, primarySku: true },
+            })
+            for (const row of prodRows ?? []) {
+              prodMetaMap.set(String(row.id), {
+                productName: row.name ?? '',
+                sku: row.primarySku ?? null,
+              })
+            }
+          }
+
+          for (const g of giftLines) {
+            const invMeta = g.giftInventoryItemId ? invMetaMap.get(g.giftInventoryItemId) : undefined
+            const varMeta = g.giftVariantId ? varMetaMap.get(g.giftVariantId) : undefined
+            const prodMeta = g.giftProductId ? prodMetaMap.get(g.giftProductId) : undefined
+            g.giftProductName =
+              invMeta?.productName ?? varMeta?.productName ?? prodMeta?.productName ?? null
+            g.giftVariantName = invMeta?.variantName ?? varMeta?.variantName ?? null
+            g.giftSku = invMeta?.sku ?? varMeta?.sku ?? prodMeta?.sku ?? null
+          }
+        } catch {
+          // Ignore enrichment failures in partial test environments
+        }
       }
 
       const lineAllocations: LineAllocationBreakdown[] = normalizedLines.map((l) => {

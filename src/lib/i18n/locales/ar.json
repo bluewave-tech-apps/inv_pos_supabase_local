@@ -23,6 +23,7 @@
     "batches": "التشغيلات",
     "serials": "الأرقام التسلسلية",
     "stockTransactions": "الحركات والتحويلات",
+    "stockInTransit": "المخزون بالطريق",
     "stockReservations": "حجوزات المخزون",
     "stockLedger": "دفتر أستاذ المخزون الدائم",
     "stockReconciliation": "الجرد والمطابقة",
@@ -1261,10 +1262,64 @@
     "tabs": {
       "overview": "نظرة عامة على الأرصدة",
       "transactions": "الحركات والتحويلات",
+      "inTransit": "المخزون بالطريق",
       "reservations": "حجوزات المخزون",
       "ledger": "دفتر الأستاذ الدائم",
       "reconciliation": "الجرد والمطابقة",
       "storeAvailability": "مصفوفة توفر المتاجر"
+    },
+    "inTransit": {
+      "title": "تتبع المخزون والشحنات بالطريق",
+      "subtitle": "متابعة التحويلات النشطة بين المستودعات، ومراقبة تأخر الشحنات، وتأكيد الاستلام أو الإرجاع للمصدر.",
+      "overdueSla": "متأخر > {{hours}} ساعة",
+      "kpi": {
+        "activeShipments": "الشحنات النشطة",
+        "unitsInTransit": "الوحدات بالطريق",
+        "overdueSla": "متأخرة (> {{hours}} ساعة)",
+        "partialReceipts": "استلام جزئي",
+        "settled30d": "المستلمة (30 يوم)"
+      },
+      "filters": {
+        "searchPlaceholder": "بحث برقم الشحنة، الصنف، SKU، المستودع...",
+        "originWarehouse": "مستودع المصدر...",
+        "destinationWarehouse": "مستودع الوجهة..."
+      },
+      "views": {
+        "ACTIVE": "النشطة بالطريق",
+        "PENDING": "بانتظار الاستلام",
+        "PARTIAL": "مستلمة جزئياً",
+        "OVERDUE": "متأخرة عن الموعد",
+        "SETTLED": "المكتملة / السجل",
+        "ALL": "كل الشحنات"
+      },
+      "sources": {
+        "ALL": "الكل",
+        "STANDALONE": "سريع (TD)",
+        "FORMAL": "رسمي (TRF)"
+      },
+      "statuses": {
+        "PENDING": "بانتظار الاستلام",
+        "PARTIALLY_RECEIVED": "استلام جزئي",
+        "FULLY_RECEIVED": "تم الاستلام بالكامل",
+        "RETURNED_TO_SOURCE": "مرتجع للمصدر",
+        "UNDER_INVESTIGATION": "قيد التحقيق"
+      },
+      "table": {
+        "document": "رقم الشحنة",
+        "route": "المصدر ← الوجهة",
+        "dispatchedAge": "تاريخ الإرسال / المدة",
+        "progress": "تقدم الاستلام",
+        "actions": "الإجراءات",
+        "loading": "جارٍ تحميل الشحنات بالطريق...",
+        "emptyTitle": "لا توجد شحنات مطابقة لمعايير التصفية.",
+        "emptyHint": "ربما تم استلام كافة الشحنات، أو جرب التبديل إلى عرض المكتملة / السجل."
+      },
+      "actions": {
+        "receive": "استلام",
+        "history": "سجل الاستلام",
+        "recallTooltip": "إرجاع الكمية المتبقية بالطريق إلى مستودع المصدر",
+        "recallDeniedTooltip": "يتطلب صلاحية inventory.adjustments.approve لإرجاع الشحنة"
+      }
     }
   },
   "lookups": {

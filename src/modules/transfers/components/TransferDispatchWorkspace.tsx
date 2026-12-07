@@ -92,6 +92,8 @@ export const TransferDispatchWorkspace: React.FC<TransferDispatchWorkspaceProps>
         message: `Dispatch ${res.dispatch.dispatchNumber} posted atomically to Virtual Transit Warehouse (WH-TRANSIT-VIRTUAL).`,
       });
       queryClient.invalidateQueries({ queryKey: ['transfers'] });
+      queryClient.invalidateQueries({ queryKey: ['stock-balances'] });
+      queryClient.invalidateQueries({ queryKey: ['in-transit-shipments'] });
     },
     onError: (err: Error) => {
       setFeedback({ type: 'error', message: err.message });

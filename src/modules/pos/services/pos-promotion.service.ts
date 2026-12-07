@@ -24,17 +24,21 @@ export interface PosPromoCouponSearchItem {
   discountPercent?: string | null
   discountAmount?: string | null
   fixedUnitPrice?: string | null
+  discountCapAmount?: string | null
   minCartSubtotal?: string | null
   remainingCapacity?: number | null
 }
 
-function formatRewardSummary(reward: any): string {
+function formatRewardSummary(reward: any, version?: any): string {
   if (!reward) return 'Promo Rule'
+  const rawCap = reward.maxDiscountCap ?? version?.discountCapAmount ?? null
+  const capSuffix =
+    rawCap != null && Number(rawCap) > 0 ? ` (Max ${Number(rawCap).toFixed(2)})` : ''
   switch (reward.rewardType) {
     case 'PERCENTAGE':
       return reward.discountPercent != null
-        ? `${Number(reward.discountPercent)}% OFF`
-        : 'Percentage OFF'
+        ? `${Number(reward.discountPercent)}% OFF${capSuffix}`
+        : `Percentage OFF${capSuffix}`
     case 'FIXED_AMOUNT':
       return reward.discountAmount != null
         ? `${Number(reward.discountAmount).toFixed(2)} OFF`
@@ -49,16 +53,37 @@ function formatRewardSummary(reward: any): string {
         : 'Buy X Get Y Free'
     case 'BUY_X_GET_PERCENT_OFF':
       return reward.discountPercent != null
-        ? `Buy ${Number(reward.buyQuantity ?? 1)} Get ${Number(reward.discountPercent)}% OFF`
-        : 'Buy X Get % OFF'
+        ? `Buy ${Number(reward.buyQuantity ?? 1)} Get ${Number(reward.discountPercent)}% OFF${capSuffix}`
+        : `Buy X Get % OFF${capSuffix}`
     case 'FREE_GIFT_ITEM':
     case 'FREE_QUANTITY':
       return `Free Gift (${Number(reward.giftQuantity ?? 1)})`
     case 'VOLUME_TIER':
-      return 'Volume Tier Discount'
+      return `Volume Tier Discount${capSuffix}`
     default:
       return String(reward.rewardType || 'Promotion')
   }
+}
+
+function extractMinCartSubtotal(version: any): string | null {
+  if (version?.minCartSubtotal != null) {
+    return version.minCartSubtotal.toString()
+  }
+  for (const grp of version?.conditionGroups ?? []) {
+    for (const cond of grp?.conditions ?? []) {
+      if (
+        !cond.isNegated &&
+        cond.conditionType === 'CART_SUBTOTAL' &&
+        (cond.operator === 'GREATER_THAN_OR_EQUAL' ||
+          cond.operator === 'GREATER_THAN' ||
+          cond.operator === 'EQUALS')
+      ) {
+        const val = cond.numericValue ?? cond.minAmount
+        if (val != null) return val.toString()
+      }
+    }
+  }
+  return null
 }
 
 export interface PosPreviewRequest {
@@ -67,6 +92,7 @@ export interface PosPreviewRequest {
   storeId?: string | null
   warehouseId?: string | null
   posTerminalId?: string | null
+  salesChannelId?: string | null
   customerId?: string | null
   customerGroupId?: string | null
   priceListId?: string | null
@@ -115,6 +141,7 @@ export class PosPromotionService {
       warehouseId: input.warehouseId ?? null,
       posTerminalId: input.posTerminalId ?? null,
       channel: 'POS',
+      salesChannelId: input.salesChannelId ?? null,
       customerId: input.customerId ?? null,
       customerGroupId: input.customerGroupId ?? null,
       priceListId: input.priceListId ?? null,
@@ -164,6 +191,10 @@ export class PosPromotionService {
             take: 1,
             include: {
               rewards: { orderBy: { sortOrder: 'asc' }, take: 1 },
+              conditionGroups: {
+                include: { conditions: { orderBy: { sortOrder: 'asc' } } },
+                orderBy: { sortOrder: 'asc' },
+              },
             },
           },
         },
@@ -202,6 +233,10 @@ export class PosPromotionService {
                     take: 1,
                     include: {
                       rewards: { orderBy: { sortOrder: 'asc' }, take: 1 },
+                      conditionGroups: {
+                        include: { conditions: { orderBy: { sortOrder: 'asc' } } },
+                        orderBy: { sortOrder: 'asc' },
+                      },
                     },
                   },
                 },
@@ -221,6 +256,7 @@ export class PosPromotionService {
       const reward = version?.rewards?.[0]
       const startsInFuture = new Date(p.validFrom).getTime() > now.getTime()
       const availability: 'VALID' | 'UPCOMING' = startsInFuture ? 'UPCOMING' : 'VALID'
+      const capVal = reward?.maxDiscountCap ?? version?.discountCapAmount ?? null
 
       results.push({
         id: `promo:${p.id.toString()}`,
@@ -233,11 +269,12 @@ export class PosPromotionService {
         availability,
         validFrom: p.validFrom.toISOString(),
         validTo: p.validTo.toISOString(),
-        rewardSummary: formatRewardSummary(reward),
+        rewardSummary: formatRewardSummary(reward, version),
         discountPercent: reward?.discountPercent ? reward.discountPercent.toString() : null,
         discountAmount: reward?.discountAmount ? reward.discountAmount.toString() : null,
         fixedUnitPrice: reward?.fixedUnitPrice ? reward.fixedUnitPrice.toString() : null,
-        minCartSubtotal: version?.minCartSubtotal ? version.minCartSubtotal.toString() : null,
+        discountCapAmount: capVal ? capVal.toString() : null,
+        minCartSubtotal: extractMinCartSubtotal(version),
         remainingCapacity:
           p.maxTotalUses != null ? Math.max(0, p.maxTotalUses - p.currentTotalUses) : null,
       })
@@ -262,6 +299,7 @@ export class PosPromotionService {
         new Date(c.validFrom).getTime() > now.getTime() ||
         new Date(promo.validFrom).getTime() > now.getTime()
       const availability: 'VALID' | 'UPCOMING' = startsInFuture ? 'UPCOMING' : 'VALID'
+      const capVal = reward?.maxDiscountCap ?? version?.discountCapAmount ?? null
 
       results.push({
         id: `coupon:${c.id.toString()}`,
@@ -274,11 +312,12 @@ export class PosPromotionService {
         availability,
         validFrom: c.validFrom.toISOString(),
         validTo: c.validTo.toISOString(),
-        rewardSummary: formatRewardSummary(reward),
+        rewardSummary: formatRewardSummary(reward, version),
         discountPercent: reward?.discountPercent ? reward.discountPercent.toString() : null,
         discountAmount: reward?.discountAmount ? reward.discountAmount.toString() : null,
         fixedUnitPrice: reward?.fixedUnitPrice ? reward.fixedUnitPrice.toString() : null,
-        minCartSubtotal: version?.minCartSubtotal ? version.minCartSubtotal.toString() : null,
+        discountCapAmount: capVal ? capVal.toString() : null,
+        minCartSubtotal: extractMinCartSubtotal(version),
         remainingCapacity: remaining,
       })
     }

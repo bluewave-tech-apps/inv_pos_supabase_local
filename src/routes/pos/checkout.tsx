@@ -14,6 +14,7 @@ import { CartLineEditor } from '@/modules/pos/components/CartLineEditor'
 import { CustomerSelectorDrawer } from '@/modules/pos/components/CustomerSelectorDrawer'
 import { DiscountApprovalModal } from '@/modules/pos/components/DiscountApprovalModal'
 import { PosSessionLockOverlay } from '@/modules/pos/components/PosSessionLockOverlay'
+import { PosPromotionPanel } from '@/modules/pos/components/PosPromotionPanel'
 import {
   SplitPaymentWorkbench,
   type SplitPaymentRow,
@@ -55,6 +56,7 @@ function PosCheckoutWorkbenchPage() {
     availableStoreCredit,
     items,
     appliedCoupons,
+    appliedPromotionCodes,
     overrideReason,
     approvedByEmployeeId,
     overrideApprovalId,
@@ -116,6 +118,7 @@ function PosCheckoutWorkbenchPage() {
           approvedByEmployeeId: approvedByEmployeeId || null,
           approvalId: overrideApprovalId || null,
           couponCodes: appliedCoupons,
+          promotionCodes: appliedPromotionCodes,
           resumedFromSuspendedCartId: resumedFromSuspendedCartId || null,
           idempotencyKey: `POS-${terminalId}-${crypto.randomUUID()}`,
           items: items.map((it) => ({
@@ -277,7 +280,38 @@ function PosCheckoutWorkbenchPage() {
                     {t('opsRoutes.checkout.paymentAndSettlement')}
                   </CardTitle>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="space-y-4">
+                  <PosPromotionPanel
+                    allowDiscounts={terminalDetail?.allowDiscounts !== false}
+                    branchId={activeTerminal?.branchId}
+                    storeId={activeTerminal?.storeId}
+                  />
+                  <div className="space-y-1 text-xs border-t pt-3">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">{t('cartOps.cart.subtotal')}</span>
+                      <span>{Number(totals.subtotal).toFixed(2)}</span>
+                    </div>
+                    {Number(totals.manualDiscountTotal) > 0 && (
+                      <div className="flex justify-between text-amber-600">
+                        <span>{t('cartOps.cart.manualDiscounts')}</span>
+                        <span>-{Number(totals.manualDiscountTotal).toFixed(2)}</span>
+                      </div>
+                    )}
+                    {Number(totals.promotionDiscountTotal) > 0 && (
+                      <div className="flex justify-between text-emerald-600">
+                        <span>{t('cartOps.cart.promoDiscounts')}</span>
+                        <span>-{Number(totals.promotionDiscountTotal).toFixed(2)}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">{t('cartOps.cart.tax')}</span>
+                      <span>{Number(totals.taxTotal).toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between font-bold text-sm pt-1 border-t">
+                      <span>{t('cartOps.cart.grandTotal')}</span>
+                      <span className="text-primary">{Number(totals.grandTotal).toFixed(2)}</span>
+                    </div>
+                  </div>
                   <SplitPaymentWorkbench
                     grandTotal={totals.grandTotal}
                     customerId={customerId}

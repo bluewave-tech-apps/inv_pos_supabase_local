@@ -9,6 +9,7 @@ import { posTerminalService } from '@/modules/pos/services/pos-terminal.service'
 import { posSessionService } from '@/modules/pos/services/pos-session.service';
 import { posSalesService } from '@/modules/pos/services/pos-sales.service';
 import { ReconcilePOSSessionInputSchema } from '@/modules/pos/schemas/pos.schema';
+import { evaluateOpeningFloatOverride } from '@/modules/pos/utils/pos-opening-float';
 import { StockPostingEngine } from '@/modules/stock-balance/services/stock-posting-engine.service';
 
 describe('US3: POS Cash Drawer Sessions & Daily Reconciliation', () => {
@@ -308,6 +309,7 @@ describe('US3: POS Cash Drawer Sessions & Daily Reconciliation', () => {
         posTerminalId: terminalId,
         cashierEmployeeId: cashierId.toString(),
         openingFloat: '50.0000',
+        notes: 'Adjusted float for reconciliation error test',
       },
       cashierId.toString()
     );
@@ -395,6 +397,292 @@ describe('US3: POS Cash Drawer Sessions & Daily Reconciliation', () => {
         notes: 'Invalid ID',
       })
     ).toThrow();
+  });
+
+  it('8. Carries over previous closed amount, falls back to expectedCash on FORCE_CLOSED null actualCash, and enforces override reason & audit logging', async () => {
+    const carryoverTerminal = await posTerminalService.createTerminal({
+      companyId: companyId.toString(),
+      branchId: branchId.toString(),
+      storeId,
+      defaultWarehouseId: warehouseId.toString(),
+      code: `TRM-CRY-${suffix}`,
+      name: `Carryover Terminal ${suffix}`,
+      isActive: true,
+    });
+
+    // 1. No previous closed session -> null
+    const initialPrev = await posSessionService.getLastClosedSessionForTerminal({
+      companyId: companyId.toString(),
+      terminalId: carryoverTerminal.id,
+    });
+    expect(initialPrev).toBeNull();
+
+    // 2. Opening first session succeeds without notes; while OPEN, previous closed is still null
+    const firstSession = await posSessionService.openSession(
+      {
+        posTerminalId: carryoverTerminal.id,
+        cashierEmployeeId: cashierId.toString(),
+        openingFloat: '175.50',
+      },
+      cashierId.toString()
+    );
+    expect(firstSession.openingFloat).toBe('175.5000');
+
+    const whileOpenPrev = await posSessionService.getLastClosedSessionForTerminal({
+      companyId: companyId.toString(),
+      terminalId: carryoverTerminal.id,
+    });
+    expect(whileOpenPrev).toBeNull();
+
+    // 3. Close first session with actualCash = 175.5000
+    await posSessionService.closeSession(
+      {
+        posSessionId: firstSession.id,
+        actualCash: '175.5000',
+      },
+      cashierId.toString()
+    );
+
+    const afterFirstClose = await posSessionService.getLastClosedSessionForTerminal({
+      companyId: companyId.toString(),
+      terminalId: carryoverTerminal.id,
+    });
+    expect(afterFirstClose).not.toBeNull();
+    expect(afterFirstClose?.previousSessionId).toBe(firstSession.id);
+    expect(afterFirstClose?.carriedOverAmount).toBe('175.5000');
+    expect(afterFirstClose?.usedExpectedFallback).toBe(false);
+
+    // 4. Opening next session with matching float succeeds WITHOUT notes and logs non-overridden audit metadata
+    const secondSession = await posSessionService.openSession(
+      {
+        posTerminalId: carryoverTerminal.id,
+        cashierEmployeeId: cashierId.toString(),
+        openingFloat: '175.50',
+      },
+      cashierId.toString()
+    );
+    expect(secondSession.openingFloat).toBe('175.5000');
+
+    const secondAudit = await prisma.securityAuditLog.findFirstOrThrow({
+      where: {
+        eventType: 'POS_SESSION_OPENED',
+        targetEntityType: 'PosSession',
+        targetEntityId: secondSession.id,
+      },
+      orderBy: { id: 'desc' },
+    });
+    expect(secondAudit.newValues).toMatchObject({
+      previousSessionId: firstSession.id,
+      previousClosedAmount: '175.5000',
+      previousClosedSource: 'actualCash',
+      openingFloatOverridden: false,
+      openingFloatVariance: '0.0000',
+    });
+
+    // Close second session normally, then create a FORCE_CLOSED session with actualCash = null & expectedCash = 210.0000
+    await posSessionService.closeSession(
+      {
+        posSessionId: secondSession.id,
+        actualCash: '175.5000',
+      },
+      cashierId.toString()
+    );
+
+    const forceClosed = await prisma.posSession.create({
+      data: {
+        companyId,
+        terminalId: carryoverTerminal.id,
+        cashierEmployeeId: cashierId,
+        status: 'FORCE_CLOSED',
+        openingFloat: '200.0000',
+        expectedCash: '210.0000',
+        actualCash: null,
+        cashVariance: null,
+        closedAt: new Date(Date.now() + 5000),
+        forceClosedByEmployeeId: managerId,
+        forceCloseReason: 'Power outage test',
+      },
+    });
+
+    const afterForceClose = await posSessionService.getLastClosedSessionForTerminal({
+      companyId: companyId.toString(),
+      terminalId: carryoverTerminal.id,
+    });
+    expect(afterForceClose?.previousSessionId).toBe(forceClosed.id.toString());
+    expect(afterForceClose?.status).toBe('FORCE_CLOSED');
+    expect(afterForceClose?.carriedOverAmount).toBe('210.0000');
+    expect(afterForceClose?.usedExpectedFallback).toBe(true);
+
+    // 5. Overriding float without notes or with short notes must reject
+    await expect(
+      posSessionService.openSession(
+        {
+          posTerminalId: carryoverTerminal.id,
+          cashierEmployeeId: cashierId.toString(),
+          openingFloat: '190.0000',
+        },
+        cashierId.toString()
+      )
+    ).rejects.toThrow(/differs from previous closed amount.*reason/i);
+
+    await expect(
+      posSessionService.openSession(
+        {
+          posTerminalId: carryoverTerminal.id,
+          cashierEmployeeId: cashierId.toString(),
+          openingFloat: '190.0000',
+          notes: 'ab',
+        },
+        cashierId.toString()
+      )
+    ).rejects.toThrow(/differs from previous closed amount.*reason/i);
+
+    // 6. Explicitly passing confirmFloatOverride: false must reject even with notes
+    await expect(
+      posSessionService.openSession(
+        {
+          posTerminalId: carryoverTerminal.id,
+          cashierEmployeeId: cashierId.toString(),
+          openingFloat: '190.0000',
+          notes: 'Removed $20 for safe drop',
+          confirmFloatOverride: false,
+        },
+        cashierId.toString()
+      )
+    ).rejects.toThrow(/explicitly confirmed/i);
+
+    // 7. Overriding with valid reason and confirmFloatOverride: true succeeds & persists audit + movement
+    const thirdSession = await posSessionService.openSession(
+      {
+        posTerminalId: carryoverTerminal.id,
+        cashierEmployeeId: cashierId.toString(),
+        openingFloat: '190.0000',
+        notes: 'Removed $20 for petty cash safe drop',
+        confirmFloatOverride: true,
+      },
+      cashierId.toString()
+    );
+    expect(thirdSession.openingFloat).toBe('190.0000');
+
+    const openingMovement = await prisma.posSessionCashMovement.findFirstOrThrow({
+      where: {
+        posSessionId: BigInt(thirdSession.id),
+        movementType: 'OPENING_FLOAT',
+      },
+    });
+    expect(openingMovement.reason).toContain(
+      'override from previous closed 210.00'
+    );
+    expect(openingMovement.reason).toContain(
+      'Removed $20 for petty cash safe drop'
+    );
+
+    const thirdAudit = await prisma.securityAuditLog.findFirstOrThrow({
+      where: {
+        eventType: 'POS_SESSION_OPENED',
+        targetEntityType: 'PosSession',
+        targetEntityId: thirdSession.id,
+      },
+      orderBy: { id: 'desc' },
+    });
+    expect(thirdAudit.newValues).toMatchObject({
+      previousSessionId: forceClosed.id.toString(),
+      previousClosedAmount: '210.0000',
+      previousClosedSource: 'expectedCash',
+      openingFloatOverridden: true,
+      openingFloatVariance: '-20.0000',
+      overrideReason: 'Removed $20 for petty cash safe drop',
+    });
+  });
+});
+
+describe('evaluateOpeningFloatOverride', () => {
+  const samplePrevious = {
+    previousSessionId: '42',
+    status: 'CLOSED' as const,
+    closedAt: '2026-12-07T18:00:00.000Z',
+    actualCash: '125.0000',
+    expectedCash: '125.0000',
+    carriedOverAmount: '125.0000',
+    usedExpectedFallback: false,
+    cashierName: 'Sara Ali',
+  };
+
+  it('allows 0.00 without notes or confirmation when no previous closed session exists', () => {
+    const res = evaluateOpeningFloatOverride({
+      openingFloatInput: '0.00',
+      previousClosed: null,
+      notes: '',
+      overrideAcknowledged: false,
+    });
+    expect(res.hasPreviousSession).toBe(false);
+    expect(res.isValidFloat).toBe(true);
+    expect(res.isOverridden).toBe(false);
+    expect(res.carriedOverDisplay).toBe('0.00');
+    expect(res.canSubmit).toBe(true);
+  });
+
+  it('treats equivalent numeric formats as matching with no override', () => {
+    for (const val of ['125', '125.0', '125.00', '125.0000']) {
+      const res = evaluateOpeningFloatOverride({
+        openingFloatInput: val,
+        previousClosed: samplePrevious,
+        notes: '',
+        overrideAcknowledged: false,
+      });
+      expect(res.isOverridden).toBe(false);
+      expect(res.varianceDirection).toBe('none');
+      expect(res.canSubmit).toBe(true);
+    }
+  });
+
+  it('detects surplus and shortage overrides and requires both reason and confirmation', () => {
+    const missingBoth = evaluateOpeningFloatOverride({
+      openingFloatInput: '145.50',
+      previousClosed: samplePrevious,
+      notes: '  ',
+      overrideAcknowledged: false,
+    });
+    expect(missingBoth.isOverridden).toBe(true);
+    expect(missingBoth.varianceDirection).toBe('over');
+    expect(missingBoth.varianceFormatted).toBe('+20.50');
+    expect(missingBoth.absVarianceFormatted).toBe('20.50');
+    expect(missingBoth.isReasonValid).toBe(false);
+    expect(missingBoth.canSubmit).toBe(false);
+
+    const missingCheckbox = evaluateOpeningFloatOverride({
+      openingFloatInput: '100.00',
+      previousClosed: samplePrevious,
+      notes: 'Bank drop before opening',
+      overrideAcknowledged: false,
+    });
+    expect(missingCheckbox.isOverridden).toBe(true);
+    expect(missingCheckbox.varianceDirection).toBe('under');
+    expect(missingCheckbox.varianceFormatted).toBe('-25.00');
+    expect(missingCheckbox.absVarianceFormatted).toBe('25.00');
+    expect(missingCheckbox.isReasonValid).toBe(true);
+    expect(missingCheckbox.canSubmit).toBe(false);
+
+    const confirmed = evaluateOpeningFloatOverride({
+      openingFloatInput: '100.00',
+      previousClosed: samplePrevious,
+      notes: 'Bank drop before opening',
+      overrideAcknowledged: true,
+    });
+    expect(confirmed.canSubmit).toBe(true);
+  });
+
+  it('rejects empty or negative float inputs', () => {
+    for (const invalid of ['', '   ', '-10', 'abc']) {
+      const res = evaluateOpeningFloatOverride({
+        openingFloatInput: invalid,
+        previousClosed: samplePrevious,
+        notes: 'Valid reason',
+        overrideAcknowledged: true,
+      });
+      expect(res.isValidFloat).toBe(false);
+      expect(res.canSubmit).toBe(false);
+    }
   });
 });
 

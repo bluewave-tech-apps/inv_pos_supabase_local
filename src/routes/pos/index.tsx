@@ -426,6 +426,13 @@ function POSTerminalCashierPage() {
 
   const totals = getTotals();
 
+  const grandTotalNum = Number(totals.grandTotal);
+  const roundedGrandTotal =
+    roundingIncrement > 0
+      ? Math.round(grandTotalNum / roundingIncrement) * roundingIncrement
+      : grandTotalNum;
+  const roundedGrandTotalStr = roundedGrandTotal.toFixed(2);
+
   const totalItemUnits = useMemo(
     () => items.reduce((sum, i) => sum + Number(i.quantity || 0), 0),
     [items]
@@ -866,7 +873,7 @@ function POSTerminalCashierPage() {
                 {hasOpenSession ? (
                   <>
                     {currencySymbol}
-                    {Number(totals.grandTotal).toFixed(2)}
+                    {roundedGrandTotalStr}
                   </>
                 ) : (
                   <span className="text-xs font-normal text-muted-foreground">
@@ -940,7 +947,7 @@ function POSTerminalCashierPage() {
 
         <POSPaymentModal
           isOpen={isPaymentModalOpen && hasOpenSession}
-          grandTotal={totals.grandTotal}
+          grandTotal={roundedGrandTotalStr}
           availableStoreCredit={availableStoreCredit}
           hasCustomer={Boolean(customerId)}
           isSubmitting={checkoutMutation.isPending}

@@ -8,8 +8,8 @@ import i18nInstance from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { PosRouteErrorFallback } from '@/modules/pos/components/PosErrorBoundary'
-import { PosCouponInput } from '@/modules/pos/components/PosCouponInput'
 import { PosPromotionPanel } from '@/modules/pos/components/PosPromotionPanel'
+import { usePosActiveTerminalSession } from '@/modules/pos/hooks/usePosActiveTerminalSession'
 import { usePOSCartStore } from '@/modules/pos/stores/pos-cart.store'
 
 export const Route = createFileRoute('/pos/promotions')({
@@ -27,15 +27,15 @@ export const Route = createFileRoute('/pos/promotions')({
 
 function PosPromotionsPage() {
   const { t } = useTranslation('pos')
+  const { activeTerminal } = usePosActiveTerminalSession()
   const {
     items,
-    customerId,
     appliedPromotions,
     appliedCoupons,
     promotionDiscountTotal,
-    addCouponCode,
-    removeCouponCode,
+    getTotals,
   } = usePOSCartStore()
+  const totals = getTotals()
 
   return (
     <ScreenGuard screenKey="pos.ops.promotions">
@@ -72,11 +72,10 @@ function PosPromotionsPage() {
               <CardTitle className="text-sm">{t('opsRoutes.promotions.redeemCouponTitle')}</CardTitle>
             </CardHeader>
             <CardContent>
-              <PosCouponInput
-                appliedCoupons={appliedCoupons}
-                customerId={customerId}
-                onAddCoupon={addCouponCode}
-                onRemoveCoupon={removeCouponCode}
+              <PosPromotionPanel
+                allowDiscounts={activeTerminal?.allowDiscounts !== false}
+                branchId={activeTerminal?.branchId}
+                storeId={activeTerminal?.storeId}
               />
             </CardContent>
           </Card>
@@ -90,8 +89,31 @@ function PosPromotionsPage() {
                 })}
               </CardTitle>
             </CardHeader>
-            <CardContent>
-              <PosPromotionPanel />
+            <CardContent className="space-y-2 text-xs">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">{t('cartOps.cart.subtotal')}</span>
+                <span>{Number(totals.subtotal).toFixed(2)}</span>
+              </div>
+              {Number(totals.manualDiscountTotal) > 0 && (
+                <div className="flex justify-between text-amber-600">
+                  <span>{t('cartOps.cart.manualDiscounts')}</span>
+                  <span>-{Number(totals.manualDiscountTotal).toFixed(2)}</span>
+                </div>
+              )}
+              {Number(totals.promotionDiscountTotal) > 0 && (
+                <div className="flex justify-between text-emerald-600">
+                  <span>{t('cartOps.cart.promoDiscounts')}</span>
+                  <span>-{Number(totals.promotionDiscountTotal).toFixed(2)}</span>
+                </div>
+              )}
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">{t('cartOps.cart.tax')}</span>
+                <span>{Number(totals.taxTotal).toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between font-bold text-sm pt-2 border-t">
+                <span>{t('cartOps.cart.grandTotal')}</span>
+                <span className="text-primary">{Number(totals.grandTotal).toFixed(2)}</span>
+              </div>
             </CardContent>
           </Card>
         </div>

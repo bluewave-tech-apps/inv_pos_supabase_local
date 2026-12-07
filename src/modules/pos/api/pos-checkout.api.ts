@@ -403,10 +403,11 @@ export const previewPOSPromotionsServerFn = createServerFn({ method: 'POST' })
     z
       .object({
         companyId: z.string().optional(),
-        branchId: z.string().default('1'),
+        branchId: z.string().optional().nullable(),
         storeId: z.string().optional().nullable(),
         warehouseId: z.string().optional().nullable(),
         posTerminalId: z.string().optional().nullable(),
+        priceListId: z.string().optional().nullable(),
         customerId: z.string().optional().nullable(),
         couponCodes: z.array(z.string()).default([]),
         promotionCodes: z.array(z.string()).default([]),
@@ -432,10 +433,29 @@ export const previewPOSPromotionsServerFn = createServerFn({ method: 'POST' })
       terminalId: data.posTerminalId ?? undefined,
       requireAssignedToTerminal: false,
     });
+    let resolvedBranchId = data.branchId ?? null;
+    let resolvedStoreId = data.storeId ?? null;
+    let resolvedSalesChannelId: string | null = null;
+    if (data.posTerminalId && (!resolvedBranchId || !resolvedStoreId)) {
+      const { prisma } = await import('@/lib/db/prisma');
+      const term = await prisma.posTerminal.findUnique({
+        where: { id: data.posTerminalId },
+        select: { branchId: true, storeId: true, salesChannelId: true },
+      });
+      if (term) {
+        resolvedBranchId = resolvedBranchId ?? term.branchId.toString();
+        resolvedStoreId = resolvedStoreId ?? term.storeId;
+        resolvedSalesChannelId = term.salesChannelId ?? null;
+      }
+    }
     const { posPromotionService } = await import('../services/pos-promotion.service');
     return await posPromotionService.previewCartPromotions({
       ...data,
       companyId: ctx.companyId.toString(),
+      branchId: resolvedBranchId || '1',
+      storeId: resolvedStoreId,
+      salesChannelId: resolvedSalesChannelId,
+      priceListId: data.priceListId ?? null,
     });
   });
 

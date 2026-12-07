@@ -315,12 +315,34 @@ export class ConditionEvaluatorService {
     }
 
     const finalMatched = cond.isNegated ? !rawMatched : rawMatched
+    let failureReason: string | undefined
+    if (!finalMatched) {
+      if (!cond.isNegated && cond.conditionType === 'CART_SUBTOTAL') {
+        const expected = Number(cond.numericValue ?? cond.minAmount ?? 0)
+        if (cond.operator === 'GREATER_THAN_OR_EQUAL') {
+          failureReason = `Minimum cart subtotal of ${expected.toFixed(2)} required (current: ${subtotal.toFixed(2)})`
+        } else if (cond.operator === 'GREATER_THAN') {
+          failureReason = `Cart subtotal must exceed ${expected.toFixed(2)} (current: ${subtotal.toFixed(2)})`
+        } else if (cond.operator === 'EQUALS') {
+          failureReason = `Cart subtotal must equal ${expected.toFixed(2)} (current: ${subtotal.toFixed(2)})`
+        } else if (cond.operator === 'BETWEEN') {
+          failureReason = `Cart subtotal must be between ${expected.toFixed(2)} and ${Number(cond.numericMaxValue ?? 0).toFixed(2)} (current: ${subtotal.toFixed(2)})`
+        }
+      } else if (!cond.isNegated && cond.conditionType === 'MIN_QUANTITY') {
+        const expected = Number(cond.numericValue ?? cond.minQuantity ?? 0)
+        if (cond.operator === 'GREATER_THAN_OR_EQUAL') {
+          failureReason = `Minimum cart quantity of ${expected} required (current: ${totalQty.toNumber()})`
+        }
+      }
+      if (!failureReason) {
+        failureReason = `Condition ${cond.conditionType} (${cond.operator}) failed`
+      }
+    }
+
     return {
       matched: finalMatched,
       matchedLineIds: finalMatched ? (cond.isNegated ? allLineIds : matchedLineIds) : [],
-      reason: finalMatched
-        ? undefined
-        : `Condition ${cond.conditionType} (${cond.operator}) failed`,
+      reason: failureReason,
     }
   }
 

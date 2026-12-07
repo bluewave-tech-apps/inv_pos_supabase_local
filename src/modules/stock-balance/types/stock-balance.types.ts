@@ -824,3 +824,98 @@ export interface ReconciliationDTO {
   createdAt: string;
   lines: ReconciliationLineDTO[];
 }
+
+// --- Unified In-Transit Shipments Workbench DTOs ---
+
+export type InTransitSourceType = 'STANDALONE_DISPATCH' | 'FORMAL_TRANSFER';
+
+export type InTransitStatusView =
+  | 'ACTIVE'
+  | 'PENDING'
+  | 'PARTIAL'
+  | 'OVERDUE'
+  | 'SETTLED'
+  | 'ALL';
+
+export type InTransitShipmentStatus =
+  | 'PENDING'
+  | 'PARTIALLY_RECEIVED'
+  | 'FULLY_RECEIVED'
+  | 'RETURNED_TO_SOURCE'
+  | 'UNDER_INVESTIGATION';
+
+export interface InTransitShipmentLineDTO {
+  inventoryItemId: string;
+  inventoryCode: string;
+  itemName: string;
+  sku: string | null;
+  uomCode: string | null;
+  batchId: string | null;
+  batchNumber: string | null;
+  originLocationCode: string | null;
+  quantityDispatched: string;
+  quantityReceivedIntact: string;
+  quantityReceivedDamaged: string;
+  quantityShortage: string;
+  quantityReturnedToSource: string;
+  quantityRemainingInTransit: string;
+}
+
+export interface InTransitWarehouseRefDTO {
+  id: string;
+  name: string;
+  warehouseCode: string;
+  branchId: string | null;
+  branchName: string | null;
+}
+
+export interface InTransitShipmentDTO {
+  id: string;
+  sourceType: InTransitSourceType;
+  documentNumber: string;
+  formalTransferId: string | null;
+  formalTransferStatus: string | null;
+  referenceId: string | null;
+  dispatchedAt: string;
+  ageHours: number;
+  isOverdue: boolean;
+  slaHours: number;
+  originWarehouse: InTransitWarehouseRefDTO;
+  destinationWarehouse: InTransitWarehouseRefDTO;
+  status: InTransitShipmentStatus;
+  totalDispatchedQty: string;
+  totalClearedQty: string;
+  totalRemainingInTransitQty: string;
+  progressPercent: number;
+  receiptsCount: number;
+  canReceive: boolean;
+  canRecallToSource: boolean;
+  notes: string | null;
+  lines: InTransitShipmentLineDTO[];
+}
+
+export interface InTransitKPISummary {
+  activeShipmentsCount: number;
+  totalUnitsInTransit: string;
+  overdueShipmentsCount: number;
+  partialReceiptsCount: number;
+  settledLast30DaysCount: number;
+  slaHours: number;
+}
+
+export interface InTransitShipmentsFilter {
+  companyId?: string;
+  statusView?: InTransitStatusView;
+  sourceType?: InTransitSourceType;
+  branchId?: string;
+  originWarehouseId?: string;
+  destinationWarehouseId?: string;
+  search?: string;
+  limit?: number;
+}
+
+export interface InTransitShipmentsResponse {
+  data: InTransitShipmentDTO[];
+  kpi: InTransitKPISummary;
+}
+

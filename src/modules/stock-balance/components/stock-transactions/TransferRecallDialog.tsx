@@ -40,6 +40,7 @@ import {
   postTransferReturnToSourceServerFn,
 } from '../../api/stock-transactions.server';
 import type { TransferDispatchOrderDetailDTO } from '../../types/stock-balance.types';
+import { invalidateStockQueries } from '../../utils/invalidate-stock-queries';
 
 interface TransferRecallDialogProps {
   isOpen: boolean;
@@ -139,12 +140,7 @@ export function TransferRecallDialog({
       setSuccessMessage(msg);
       toast.success(msg);
 
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['inventory-transactions'] }),
-        queryClient.invalidateQueries({ queryKey: ['stock-availability'] }),
-        queryClient.invalidateQueries({ queryKey: ['pending-transfer-dispatches'] }),
-        queryClient.invalidateQueries({ queryKey: ['transfer-dispatch-detail'] }),
-      ]);
+      await invalidateStockQueries(queryClient);
 
       onSuccess?.();
       onClose();

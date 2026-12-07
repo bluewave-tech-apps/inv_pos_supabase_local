@@ -253,6 +253,16 @@ export class StockBalancesService {
       andConditions.push({ stockStatus: filter.stockStatus });
     }
 
+    // Hide settled zero-quantity IN_TRANSIT ghost rows (e.g., cleared after full receipt)
+    andConditions.push({
+      NOT: {
+        AND: [
+          { stockStatus: 'IN_TRANSIT' },
+          { quantityOnHand: { lte: 0 } },
+        ],
+      },
+    });
+
     const effectiveStockLevel: StockLevelFilter =
       filter.stockLevel && filter.stockLevel !== 'ALL'
         ? filter.stockLevel
@@ -779,6 +789,14 @@ export class StockBalancesService {
     const andConditions: Record<string, unknown>[] = [
       { companyId: companyIdBigInt },
       { warehouse: STRICTLY_ACTIVE_WAREHOUSE_WHERE },
+      {
+        NOT: {
+          AND: [
+            { stockStatus: 'IN_TRANSIT' },
+            { quantityOnHand: { lte: 0 } },
+          ],
+        },
+      },
     ];
 
     if (!scope.isAllFacilities) {
@@ -910,10 +928,23 @@ export class StockBalancesService {
 
     const onHand = new Decimal(b.quantityOnHand.toString());
     const reserved = new Decimal(b.quantityReserved.toString());
-    const available = Decimal.max(0, onHand.minus(reserved));
+    const isSellableStatus = b.stockStatus === 'AVAILABLE';
+    const available = isSellableStatus
+      ? Decimal.max(0, onHand.minus(reserved))
+      : new Decimal(0);
 
-    const policy = this.resolvePolicy(policyMap, b.inventoryItemId, b.warehouseId);
-    const health = this.evaluateStockHealth(onHand, available, policy);
+    const policy = isSellableStatus
+      ? this.resolvePolicy(policyMap, b.inventoryItemId, b.warehouseId)
+      : null;
+    const health = isSellableStatus
+      ? this.evaluateStockHealth(onHand, available, policy)
+      : {
+          isOutOfStock: false,
+          isLowStock: false,
+          reorderPoint: null,
+          minStock: null,
+          maxStock: null,
+        };
 
     return {
       id: b.id.toString(),
@@ -973,6 +1004,7 @@ export class StockBalancesService {
 
     let sumOnHand = new Decimal(0);
     let sumReserved = new Decimal(0);
+    let sumAvailable = new Decimal(0);
     let sumInTransit = new Decimal(0);
     let sumQuarantined = new Decimal(0);
     let sumDamaged = new Decimal(0);
@@ -985,35 +1017,37 @@ export class StockBalancesService {
       uniqueItemIds.add(b.inventoryItemId.toString());
       const onHand = new Decimal(b.quantityOnHand.toString());
       const reserved = new Decimal(b.quantityReserved.toString());
-      const rowAvailable = Decimal.max(0, onHand.minus(reserved));
 
-      sumOnHand = sumOnHand.plus(onHand);
-      sumReserved = sumReserved.plus(reserved);
+      if (b.stockStatus !== 'IN_TRANSIT') {
+        sumOnHand = sumOnHand.plus(onHand);
+      }
 
-      if (b.stockStatus === 'IN_TRANSIT') {
+      if (b.stockStatus === 'AVAILABLE') {
+        const rowAvailable = Decimal.max(0, onHand.minus(reserved));
+        sumReserved = sumReserved.plus(reserved);
+        sumAvailable = sumAvailable.plus(rowAvailable);
+
+        const policy = this.resolvePolicy(policyMap, b.inventoryItemId, b.warehouseId);
+        const health = this.evaluateStockHealth(onHand, rowAvailable, policy);
+        if (health.isOutOfStock) {
+          outOfStockCount++;
+        } else if (health.isLowStock) {
+          lowStockCount++;
+        }
+      } else if (b.stockStatus === 'IN_TRANSIT') {
         sumInTransit = sumInTransit.plus(onHand);
       } else if (b.stockStatus === 'QUARANTINED') {
         sumQuarantined = sumQuarantined.plus(onHand);
       } else if (b.stockStatus === 'DAMAGED') {
         sumDamaged = sumDamaged.plus(onHand);
       }
-
-      const policy = this.resolvePolicy(policyMap, b.inventoryItemId, b.warehouseId);
-      const health = this.evaluateStockHealth(onHand, rowAvailable, policy);
-      if (health.isOutOfStock) {
-        outOfStockCount++;
-      } else if (health.isLowStock) {
-        lowStockCount++;
-      }
     }
-
-    const available = Decimal.max(0, sumOnHand.minus(sumReserved));
 
     return {
       totalItemsTracked: uniqueItemIds.size,
       totalQuantityOnHand: sumOnHand.toFixed(4),
       totalQuantityReserved: sumReserved.toFixed(4),
-      totalQuantityAvailable: available.toFixed(4),
+      totalQuantityAvailable: sumAvailable.toFixed(4),
       lowStockCount,
       outOfStockCount,
       inTransitQuantity: sumInTransit.toFixed(4),
@@ -1025,6 +1059,7 @@ export class StockBalancesService {
   private computeKPIFromDTOs(rows: StockBalanceDTO[]): StockKPISummary {
     let sumOnHand = new Decimal(0);
     let sumReserved = new Decimal(0);
+    let sumAvailable = new Decimal(0);
     let sumInTransit = new Decimal(0);
     let sumQuarantined = new Decimal(0);
     let sumDamaged = new Decimal(0);
@@ -1036,21 +1071,26 @@ export class StockBalancesService {
       uniqueItemIds.add(r.inventoryItemId);
       const onHand = new Decimal(r.quantityOnHand);
       const reserved = new Decimal(r.quantityReserved);
-      sumOnHand = sumOnHand.plus(onHand);
-      sumReserved = sumReserved.plus(reserved);
 
-      if (r.stockStatus === 'IN_TRANSIT') {
+      if (r.stockStatus !== 'IN_TRANSIT') {
+        sumOnHand = sumOnHand.plus(onHand);
+      }
+
+      if (r.stockStatus === 'AVAILABLE') {
+        sumReserved = sumReserved.plus(reserved);
+        sumAvailable = sumAvailable.plus(new Decimal(r.quantityAvailable));
+
+        if (r.isOutOfStock) {
+          outOfStockCount++;
+        } else if (r.isLowStock) {
+          lowStockCount++;
+        }
+      } else if (r.stockStatus === 'IN_TRANSIT') {
         sumInTransit = sumInTransit.plus(onHand);
       } else if (r.stockStatus === 'QUARANTINED') {
         sumQuarantined = sumQuarantined.plus(onHand);
       } else if (r.stockStatus === 'DAMAGED') {
         sumDamaged = sumDamaged.plus(onHand);
-      }
-
-      if (r.isOutOfStock) {
-        outOfStockCount++;
-      } else if (r.isLowStock) {
-        lowStockCount++;
       }
     }
 
@@ -1058,7 +1098,7 @@ export class StockBalancesService {
       totalItemsTracked: uniqueItemIds.size,
       totalQuantityOnHand: sumOnHand.toFixed(4),
       totalQuantityReserved: sumReserved.toFixed(4),
-      totalQuantityAvailable: Decimal.max(0, sumOnHand.minus(sumReserved)).toFixed(4),
+      totalQuantityAvailable: sumAvailable.toFixed(4),
       lowStockCount,
       outOfStockCount,
       inTransitQuantity: sumInTransit.toFixed(4),

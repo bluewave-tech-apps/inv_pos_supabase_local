@@ -4,6 +4,7 @@
  */
 
 import React, { useMemo } from 'react';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import {
   useReactTable,
@@ -29,6 +30,7 @@ import {
   Eye,
   AlertTriangle,
   RotateCcw,
+  Truck,
 } from 'lucide-react';
 import type { StockBalanceDTO } from '../../types/stock-balance.types';
 import type {
@@ -305,7 +307,23 @@ export function StockBalanceTable({
           </div>
         ),
         cell: ({ row }) => {
+          const isSellable = row.original.stockStatus === 'AVAILABLE';
           const avail = parseFloat(row.original.quantityAvailable);
+          if (!isSellable) {
+            return (
+              <div className="flex flex-col items-end whitespace-nowrap">
+                <div className="font-mono font-medium text-sm text-muted-foreground">
+                  0
+                  <span className="ml-1 text-[10px] font-normal">
+                    {row.original.stockUomName}
+                  </span>
+                </div>
+                <span className="text-[10px] text-muted-foreground">
+                  {t('stockBalance.table.notSellable', 'Not sellable')}
+                </span>
+              </div>
+            );
+          }
           return (
             <div className="flex flex-col items-end whitespace-nowrap">
               <div
@@ -365,7 +383,27 @@ export function StockBalanceTable({
           </div>
         ),
         cell: ({ row }) => (
-          <div className="flex items-center justify-center">
+          <div className="flex items-center justify-center gap-1">
+            {row.original.stockStatus === 'IN_TRANSIT' && (
+              <Button
+                asChild
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950"
+                title={t('stockBalance.table.trackInTransit', 'Track & Receive in Transit')}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Link
+                  to="/stock-balance/in-transit"
+                  search={{
+                    destinationWarehouseId: row.original.warehouseId,
+                    search: row.original.inventoryCode,
+                  }}
+                >
+                  <Truck className="h-3.5 w-3.5" />
+                </Link>
+              </Button>
+            )}
             <Button
               type="button"
               variant="ghost"
