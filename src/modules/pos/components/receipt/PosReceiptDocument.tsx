@@ -13,6 +13,7 @@ import { useLanguage } from '@/lib/i18n/useLanguage'
 import { formatPosDateTime, formatPosMoney, formatPosQuantity, type PosCurrencyInfo } from '../../utils/pos-format'
 import { buildReceiptQrPayload, generateQrDataUrl } from '../../utils/tlv-qr'
 import type { PosPaperSize } from '../../utils/pos-print'
+import type { TaxDocumentSummaryItem, TaxLineBreakdownItem } from '@/modules/taxes/types/tax.types'
 
 export interface PosReceiptLinePayload {
   name: string
@@ -26,6 +27,8 @@ export interface PosReceiptLinePayload {
   manualDiscount?: string
   tax: string
   taxRatePercent?: string
+  taxInclusive?: boolean
+  taxes?: TaxLineBreakdownItem[]
   total: string
   warehouseId?: string
 }
@@ -75,6 +78,7 @@ export interface PosReceiptPayloadDto {
   lines: PosReceiptLinePayload[]
   subtotal: string
   tax: string
+  taxSummary?: TaxDocumentSummaryItem[]
   discount: string
   total: string
   payments: Array<{
@@ -447,10 +451,27 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
             </div>
           )}
           {showTax && (
-            <div className="flex justify-between text-[11px]">
-              <span className="text-slate-700">{lbl('Tax (VAT)', 'ضريبة القيمة المضافة')}</span>
-              <span className="font-mono-numbers font-medium">{money(taxNum)}</span>
-            </div>
+            receipt.taxSummary && receipt.taxSummary.length > 0 ? (
+              <div className="space-y-0.5">
+                {receipt.taxSummary.map((ts, idx) => (
+                  <div key={`${ts.taxCode}-${idx}`} className="flex justify-between text-[10.5px]">
+                    <span className="text-slate-600">
+                      {ts.taxName} ({Number(ts.appliedRate).toFixed(2)}%)
+                    </span>
+                    <span className="font-mono-numbers font-medium">{money(ts.taxAmount)}</span>
+                  </div>
+                ))}
+                <div className="flex justify-between text-[11px]">
+                  <span className="text-slate-700">{lbl('Total Tax', 'إجمالي الضريبة')}</span>
+                  <span className="font-mono-numbers font-medium">{money(taxNum)}</span>
+                </div>
+              </div>
+            ) : (
+              <div className="flex justify-between text-[11px]">
+                <span className="text-slate-700">{lbl('Tax (VAT)', 'ضريبة القيمة المضافة')}</span>
+                <span className="font-mono-numbers font-medium">{money(taxNum)}</span>
+              </div>
+            )
           )}
           <div className="flex justify-between items-baseline pt-1.5 mt-1 border-t-2 border-slate-950 font-extrabold text-sm">
             <span>{lbl('TOTAL', 'الإجمالي')}</span>
@@ -798,10 +819,27 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
             </div>
           )}
           {showTax && (
-            <div className="flex justify-between">
-              <span className="text-slate-600">{lbl('Tax (VAT)', 'ضريبة القيمة المضافة')}</span>
-              <span className="font-mono-numbers font-medium">{money(taxNum)}</span>
-            </div>
+            receipt.taxSummary && receipt.taxSummary.length > 0 ? (
+              <div className="space-y-1">
+                {receipt.taxSummary.map((ts, idx) => (
+                  <div key={`${ts.taxCode}-${idx}`} className="flex justify-between text-[11px]">
+                    <span className="text-slate-600">
+                      {ts.taxName} ({Number(ts.appliedRate).toFixed(2)}%)
+                    </span>
+                    <span className="font-mono-numbers font-medium">{money(ts.taxAmount)}</span>
+                  </div>
+                ))}
+                <div className="flex justify-between">
+                  <span className="text-slate-600">{lbl('Total Tax', 'إجمالي الضريبة')}</span>
+                  <span className="font-mono-numbers font-medium">{money(taxNum)}</span>
+                </div>
+              </div>
+            ) : (
+              <div className="flex justify-between">
+                <span className="text-slate-600">{lbl('Tax (VAT)', 'ضريبة القيمة المضافة')}</span>
+                <span className="font-mono-numbers font-medium">{money(taxNum)}</span>
+              </div>
+            )
           )}
           <div className="flex justify-between items-baseline border-t-2 border-slate-900 pt-2 text-sm font-extrabold">
             <span>{lbl('GRAND TOTAL', 'الإجمالي النهائي')}</span>

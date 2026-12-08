@@ -186,6 +186,7 @@ export interface ProductVariantDto {
   variantNameAr?: string | null
   sku: string
   taxId?: string | null
+  taxAssignmentMode?: 'INHERIT' | 'OVERRIDE'
   taxName?: string | null
   taxRate?: string | null
   baseUomId?: string | null

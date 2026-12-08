@@ -5,6 +5,7 @@
 
 import { create } from 'zustand';
 import Decimal from 'decimal.js';
+import type { TaxCalculationResult } from '@/modules/taxes/types/tax.types';
 
 export interface POSCartItem {
   inventoryItemId: string;
@@ -130,6 +131,7 @@ interface POSCartState {
   promotionFallbackUsed: boolean;
   isPreviewLoading: boolean;
   previewError: string | null;
+  taxPreview: TaxCalculationResult | null;
 
   setTerminalSession: (params: {
     terminalId: string | null;
@@ -220,6 +222,7 @@ interface POSCartState {
   }) => void;
   setPreviewLoading: (loading: boolean) => void;
   setPreviewError: (error: string | null) => void;
+  setTaxPreview: (taxPreview: TaxCalculationResult | null) => void;
   clearPromotions: () => void;
   clearCart: () => void;
   getTotals: () => {
@@ -322,6 +325,7 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
   promotionFallbackUsed: false,
   isPreviewLoading: false,
   previewError: null,
+  taxPreview: null,
 
   setTerminalSession: ({ terminalId, sessionId, warehouseId }) =>
     set({
@@ -587,6 +591,8 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
 
   setPreviewError: (previewError) => set({ previewError }),
 
+  setTaxPreview: (taxPreview) => set({ taxPreview }),
+
   clearPromotions: () =>
     set({
       appliedCoupons: [],
@@ -600,6 +606,7 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
       promotionFallbackUsed: false,
       isPreviewLoading: false,
       previewError: null,
+      taxPreview: null,
     }),
 
   clearCart: () =>
@@ -625,6 +632,7 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
       promotionFallbackUsed: false,
       isPreviewLoading: false,
       previewError: null,
+      taxPreview: null,
     }),
 
   getTotals: () => {

@@ -23,11 +23,11 @@ description: "Dependency-ordered, phase-gated task list for Centralized Tax Mana
 
 **Purpose**: Create shared domain types, strict Zod schemas, Decimal.js financial utilities, typed errors, and Vitest fixtures used across all stories.
 
-- [ ] T001 Create shared Tax Engine and Management TypeScript types in `src/modules/taxes/types/tax.types.ts` (implementing `specs/023-tax-management-module/contracts/tax-engine.contract.ts` and `tax-management.contract.ts`)
-- [ ] T002 [P] Create Zod validation schemas synchronized with database constraints and strict non-executable `TaxRuleConditionsSchema` in `src/modules/taxes/schemas/tax.schema.ts`
-- [ ] T003 [P] Create fixed-decimal arithmetic helpers (`decimal.js` precision 28), proportional order-level discount allocator, and SHA-256 tax override context hash utility in `src/modules/taxes/utils/tax-math.ts`
-- [ ] T004 [P] Create typed domain error classes (`TaxValidationError`, `NoEffectiveTaxRateError`, `TaxRuleConflictError`, `TaxInUseError`, `CrossCompanyTaxError`, `LockedTaxSnapshotError`) in `src/modules/taxes/types/tax.errors.ts`
-- [ ] T005 [P] Create shared Vitest factories, multi-company fixtures, and exact-decimal assertion helpers in `src/test/taxes/test-helpers.ts`
+- [X] T001 Create shared Tax Engine and Management TypeScript types in `src/modules/taxes/types/tax.types.ts` (implementing `specs/023-tax-management-module/contracts/tax-engine.contract.ts` and `tax-management.contract.ts`)
+- [X] T002 [P] Create Zod validation schemas synchronized with database constraints and strict non-executable `TaxRuleConditionsSchema` in `src/modules/taxes/schemas/tax.schema.ts`
+- [X] T003 [P] Create fixed-decimal arithmetic helpers (`decimal.js` precision 28), proportional order-level discount allocator, and SHA-256 tax override context hash utility in `src/modules/taxes/utils/tax-math.ts`
+- [X] T004 [P] Create typed domain error classes (`TaxValidationError`, `NoEffectiveTaxRateError`, `TaxRuleConflictError`, `TaxInUseError`, `CrossCompanyTaxError`, `LockedTaxSnapshotError`) in `src/modules/taxes/types/tax.errors.ts`
+- [X] T005 [P] Create shared Vitest factories, multi-company fixtures, and exact-decimal assertion helpers in `src/test/taxes/test-helpers.ts`
 
 ---
 
@@ -37,16 +37,16 @@ description: "Dependency-ordered, phase-gated task list for Centralized Tax Mana
 
 **⚠️ CRITICAL**: No user story implementation can begin until this phase passes its database/RLS/RBAC gate.
 
-- [ ] T006 Extend `prisma/schema.prisma` with 11 new enums, `PosApprovalOperationType.TAX_OVERRIDE`, additive columns on `Tax`, `TaxRate`, `ProductVariant` (`taxAssignmentMode`), `SalesOrderLine`, `SalesInvoiceLine`, `SalesReturnLine`, `RefundItem`, and 9 new UUID-PK models (`TaxGroup`, `TaxGroupItem`, `TaxSetting`, `TaxRule`, `TaxExemption`, `ProductTax`, `VariantTax`, `TransactionLineTax`, `TaxAuditLog`)
-- [ ] T007 Create additive schema, check constraints, active-filtered GiST overlap exclusion (`uq_tax_rate_period_exclude`), indexes, and legacy `products.default_tax_id`/`product_variants.tax_id` backfill migration in `prisma/migrations/20261208000001_tax_management_schema/migration.sql`
-- [ ] T008 Create PostgreSQL RLS policies (`current_company_id()`, `has_permission()`), `REVOKE UPDATE, DELETE` grants, immutability triggers (`prevent_tax_audit_mutation`, `prevent_locked_tax_snapshot_mutation`), historical deletion guard (`prevent_referenced_tax_deletion`), and cross-company consistency trigger (`enforce_tax_company_consistency`) in `prisma/migrations/20261208000002_tax_management_rls_and_triggers/migration.sql`
-- [ ] T009 [P] Enable navigation (`isNavVisible: true`, `routePrefix: '/taxes'`) for module `taxes` (`id: 17`) in `src/modules/rbac/registry/modules.registry.ts` and register the 9 standalone tax screens in `src/modules/rbac/registry/screens.registry.ts`
-- [ ] T010 [P] Register all 26 permission keys (`taxes.view` through `tax_audit.view`) in `src/modules/rbac/registry/permissions.catalog.ts` and map conservative baseline role grants in `src/modules/rbac/registry/default-roles.ts`
-- [ ] T011 Create idempotent RBAC module, screen, and 26-permission SQL seed migration (`ON CONFLICT (key) DO UPDATE` / `role_permissions ... ON CONFLICT DO NOTHING`) in `prisma/migrations/20261208000003_tax_management_rbac_seed/migration.sql`
-- [ ] T012 Create idempotent TypeScript seed script for company `tax_settings` defaults and RBAC verification in `prisma/seeds/tax-management.seed.ts`
-- [ ] T013 Apply migrations (`pnpm prisma:migrate`), regenerate Prisma 7 client (`pnpm prisma:generate`), and execute `prisma/seeds/tax-management.seed.ts`
-- [ ] T014 [P] Implement immutable `TaxAuditService` in `src/modules/taxes/services/tax-audit.service.ts` and `TaxValidationService` in `src/modules/taxes/services/tax-validation.service.ts`
-- [ ] T015 Write and pass DB constraint, overlapping rate rejection, cross-company trigger, historical deletion prevention, multi-company RLS isolation, and RBAC seed idempotency tests in `src/test/taxes/foundation-db-rls-rbac.test.ts`
+- [X] T006 Extend `prisma/schema.prisma` with 11 new enums, `PosApprovalOperationType.TAX_OVERRIDE`, additive columns on `Tax`, `TaxRate`, `ProductVariant` (`taxAssignmentMode`), `SalesOrderLine`, `SalesInvoiceLine`, `SalesReturnLine`, `RefundItem`, and 9 new UUID-PK models (`TaxGroup`, `TaxGroupItem`, `TaxSetting`, `TaxRule`, `TaxExemption`, `ProductTax`, `VariantTax`, `TransactionLineTax`, `TaxAuditLog`)
+- [X] T007 Create additive schema, check constraints, active-filtered GiST overlap exclusion (`uq_tax_rate_period_exclude`), indexes, and legacy `products.default_tax_id`/`product_variants.tax_id` backfill migration in `prisma/migrations/20261208000001_tax_management_schema/migration.sql`
+- [X] T008 Create PostgreSQL RLS policies (`current_company_id()`, `has_permission()`), `REVOKE UPDATE, DELETE` grants, immutability triggers (`prevent_tax_audit_mutation`, `prevent_locked_tax_snapshot_mutation`), historical deletion guard (`prevent_referenced_tax_deletion`), and cross-company consistency trigger (`enforce_tax_company_consistency`) in `prisma/migrations/20261208000002_tax_management_rls_and_triggers/migration.sql`
+- [X] T009 [P] Enable navigation (`isNavVisible: true`, `routePrefix: '/taxes'`) for module `taxes` (`id: 17`) in `src/modules/rbac/registry/modules.registry.ts` and register the 9 standalone tax screens in `src/modules/rbac/registry/screens.registry.ts`
+- [X] T010 [P] Register all 26 permission keys (`taxes.view` through `tax_audit.view`) in `src/modules/rbac/registry/permissions.catalog.ts` and map conservative baseline role grants in `src/modules/rbac/registry/default-roles.ts`
+- [X] T011 Create idempotent RBAC module, screen, and 26-permission SQL seed migration (`ON CONFLICT (key) DO UPDATE` / `role_permissions ... ON CONFLICT DO NOTHING`) in `prisma/migrations/20261208000003_tax_management_rbac_seed/migration.sql`
+- [X] T012 Create idempotent TypeScript seed script for company `tax_settings` defaults and RBAC verification in `prisma/seeds/tax-management.seed.ts`
+- [X] T013 Apply migrations (`pnpm prisma:migrate`), regenerate Prisma 7 client (`pnpm prisma:generate`), and execute `prisma/seeds/tax-management.seed.ts`
+- [X] T014 [P] Implement immutable `TaxAuditService` in `src/modules/taxes/services/tax-audit.service.ts` and `TaxValidationService` in `src/modules/taxes/services/tax-validation.service.ts`
+- [X] T015 Write and pass DB constraint, overlapping rate rejection, cross-company trigger, historical deletion prevention, multi-company RLS isolation, and RBAC seed idempotency tests in `src/test/taxes/foundation-db-rls-rbac.test.ts`
 
 **Checkpoint**: Database schema, triggers, RLS policies, and 26-permission RBAC seed are migrated and verified.
 
@@ -60,21 +60,21 @@ description: "Dependency-ordered, phase-gated task list for Centralized Tax Mana
 
 ### Tests for User Story 1 ⚠️
 
-- [ ] T016 [P] [US1] Write API and RBAC integration tests for company-isolated Tax CRUD, deactivation, historical deletion guard, and Tax Settings in `src/test/taxes/tax-management-crud.test.ts`
-- [ ] T017 [P] [US1] Write tests for effective-dated non-overlapping tax rate management, historical date rate lookup, and Tax Group CRUD in `src/test/taxes/tax-rates-and-groups.test.ts`
+- [X] T016 [P] [US1] Write API and RBAC integration tests for company-isolated Tax CRUD, deactivation, historical deletion guard, and Tax Settings in `src/test/taxes/tax-management-crud.test.ts`
+- [X] T017 [P] [US1] Write tests for effective-dated non-overlapping tax rate management, historical date rate lookup, and Tax Group CRUD in `src/test/taxes/tax-rates-and-groups.test.ts`
 
 ### Implementation for User Story 1
 
-- [ ] T018 [US1] Implement `TaxManagementService` (Tax CRUD, Tax Rate History, Tax Groups, Company Tax Settings) with audit logging in `src/modules/taxes/services/tax-management.service.ts`
-- [ ] T019 [P] [US1] Refactor `TaxService` in `src/modules/finance/services/tax.service.ts` to delegate cleanly to `TaxManagementService` while preserving backward-compatible signatures
-- [ ] T020 [US1] Create TanStack Start Server Functions for Tax CRUD, Rates, Groups, and Tax Settings in `src/modules/taxes/api/tax-management.server.ts`
-- [ ] T021 [P] [US1] Create REST API routes (`GET/POST /api/taxes`, `GET/PATCH /api/taxes/:taxId`, `POST /api/taxes/:taxId/deactivate`, `GET/POST/PATCH /api/taxes/:taxId/rates`, `GET/POST/PATCH /api/taxes/groups`, `GET/PUT /api/taxes/settings`) in `src/routes/api/taxes/index.ts`, `src/routes/api/taxes/$taxId.ts`, `src/routes/api/taxes/$taxId.rates.ts`, `src/routes/api/taxes/groups.ts`, and `src/routes/api/taxes/settings.ts`
-- [ ] T022 [P] [US1] Create shared atomic UI components (status badges, rate display, state wrappers for loading/empty/error/unauthorized) in `src/modules/taxes/components/ui/TaxStatusBadge.tsx` and `src/modules/taxes/components/ui/TaxViewState.tsx`
-- [ ] T023 [P] [US1] Create EN/AR translation resources for all Tax Management screens in `src/locales/en/taxes.json` and `src/locales/ar/taxes.json`
-- [ ] T024 [US1] Implement Screen 1 (Tax List) and Screen 2 (Tax Create/Edit) components and routes in `src/modules/taxes/components/pages/TaxListPage.tsx`, `src/modules/taxes/components/pages/TaxFormPage.tsx`, `src/routes/taxes/index.tsx`, `src/routes/taxes/new.tsx`, and `src/routes/taxes/$taxId.tsx`
-- [ ] T025 [P] [US1] Implement Screen 3 (Tax Rate History) in `src/modules/taxes/components/pages/TaxRateHistoryPage.tsx` and `src/routes/taxes/rates.tsx`
-- [ ] T026 [P] [US1] Implement Screen 4 (Tax Groups) in `src/modules/taxes/components/pages/TaxGroupsPage.tsx` and `src/routes/taxes/groups.tsx`
-- [ ] T027 [US1] Implement Screen 9 (Tax Settings) in `src/modules/taxes/components/pages/TaxSettingsPage.tsx`, `src/routes/taxes/settings.tsx`, and register Tax Management links in `src/components/layout/AppSidebar.tsx`
+- [X] T018 [US1] Implement `TaxManagementService` (Tax CRUD, Tax Rate History, Tax Groups, Company Tax Settings) with audit logging in `src/modules/taxes/services/tax-management.service.ts`
+- [X] T019 [P] [US1] Refactor `TaxService` in `src/modules/finance/services/tax.service.ts` to delegate cleanly to `TaxManagementService` while preserving backward-compatible signatures
+- [X] T020 [US1] Create TanStack Start Server Functions for Tax CRUD, Rates, Groups, and Tax Settings in `src/modules/taxes/api/tax-management.server.ts`
+- [X] T021 [P] [US1] Create REST API routes (`GET/POST /api/taxes`, `GET/PATCH /api/taxes/:taxId`, `POST /api/taxes/:taxId/deactivate`, `GET/POST/PATCH /api/taxes/:taxId/rates`, `GET/POST/PATCH /api/taxes/groups`, `GET/PUT /api/taxes/settings`) in `src/routes/api/taxes/index.ts`, `src/routes/api/taxes/$taxId.ts`, `src/routes/api/taxes/$taxId.rates.ts`, `src/routes/api/taxes/groups.ts`, and `src/routes/api/taxes/settings.ts`
+- [X] T022 [P] [US1] Create shared atomic UI components (status badges, rate display, state wrappers for loading/empty/error/unauthorized) in `src/modules/taxes/components/ui/TaxStatusBadge.tsx` and `src/modules/taxes/components/ui/TaxViewState.tsx`
+- [X] T023 [P] [US1] Create EN/AR translation resources for all Tax Management screens in `src/locales/en/taxes.json` and `src/locales/ar/taxes.json`
+- [X] T024 [US1] Implement Screen 1 (Tax List) and Screen 2 (Tax Create/Edit) components and routes in `src/modules/taxes/components/pages/TaxListPage.tsx`, `src/modules/taxes/components/pages/TaxFormPage.tsx`, `src/routes/taxes/index.tsx`, `src/routes/taxes/new.tsx`, and `src/routes/taxes/$taxId.tsx`
+- [X] T025 [P] [US1] Implement Screen 3 (Tax Rate History) in `src/modules/taxes/components/pages/TaxRateHistoryPage.tsx` and `src/routes/taxes/rates.tsx`
+- [X] T026 [P] [US1] Implement Screen 4 (Tax Groups) in `src/modules/taxes/components/pages/TaxGroupsPage.tsx` and `src/routes/taxes/groups.tsx`
+- [X] T027 [US1] Implement Screen 9 (Tax Settings) in `src/modules/taxes/components/pages/TaxSettingsPage.tsx`, `src/routes/taxes/settings.tsx`, and register Tax Management links in `src/components/layout/AppSidebar.tsx`
 
 **Checkpoint**: User Story 1 is independently functional and passes all configuration, rate overlap, and RBAC tests.
 
@@ -88,18 +88,18 @@ description: "Dependency-ordered, phase-gated task list for Centralized Tax Mana
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T028 [P] [US2] Write unit/integration tests for product multi-tax/group assignments, variant `INHERIT` vs `OVERRIDE` vs empty zero-tax override, and `TaxStorageService` backward compatibility in `src/test/taxes/product-variant-tax-resolution.test.ts`
-- [ ] T029 [P] [US2] Write API and RBAC integration tests (`tax_assignments.view`, `tax_assignments.manage`, cross-company rejection) in `src/test/taxes/product-variant-assignments-api.test.ts`
+- [X] T028 [P] [US2] Write unit/integration tests for product multi-tax/group assignments, variant `INHERIT` vs `OVERRIDE` vs empty zero-tax override, and `TaxStorageService` backward compatibility in `src/test/taxes/product-variant-tax-resolution.test.ts`
+- [X] T029 [P] [US2] Write API and RBAC integration tests (`tax_assignments.view`, `tax_assignments.manage`, cross-company rejection) in `src/test/taxes/product-variant-assignments-api.test.ts`
 
 ### Implementation for User Story 2
 
-- [ ] T030 [US2] Implement `TaxResolutionService` (variant `INHERIT`/`OVERRIDE` resolution, tax group expansion, transaction-date rate lookup, company ownership checks) in `src/modules/taxes/services/tax-resolution.service.ts`
-- [ ] T031 [US2] Refactor `TaxStorageService.resolveEffectiveTax` in `src/modules/products/services/tax-storage.service.ts` to delegate to `TaxResolutionService` for backward compatibility
-- [ ] T032 [US2] Add product & variant tax assignment endpoints (`getProductTaxes`, `saveProductTaxes`, `getVariantTaxes`, `saveVariantTaxes`) in `src/modules/taxes/api/tax-assignments.server.ts`, `src/routes/api/taxes/products.$productId.ts`, and `src/routes/api/taxes/variants.$variantId.ts`
-- [ ] T033 [US2] Update product & variant services to persist/validate `taxAssignmentMode`, `product_taxes`, and `variant_taxes` (with audit logging) in `src/modules/products/services/product.service.ts`
-- [ ] T034 [P] [US2] Implement Screen 7 (Product Tax Assignment panel showing multi-tax/group priority, active flags, effective rates & dates) in `src/modules/taxes/components/blocks/ProductTaxAssignmentPanel.tsx`
-- [ ] T035 [P] [US2] Implement Screen 8 (Variant Tax Override panel showing Inherited Taxes, Override mode toggle, empty zero-tax override support, and Effective Taxes) in `src/modules/taxes/components/blocks/VariantTaxOverridePanel.tsx`
-- [ ] T036 [US2] Embed Product & Variant tax assignment panels into existing Product and Variant forms in `src/modules/products/components/ProductMasterForm.tsx` and `src/modules/products/components/VariantDetailDrawer.tsx`
+- [X] T030 [US2] Implement `TaxResolutionService` (variant `INHERIT`/`OVERRIDE` resolution, tax group expansion, transaction-date rate lookup, company ownership checks) in `src/modules/taxes/services/tax-resolution.service.ts`
+- [X] T031 [US2] Refactor `TaxStorageService.resolveEffectiveTax` in `src/modules/products/services/tax-storage.service.ts` to delegate to `TaxResolutionService` for backward compatibility
+- [X] T032 [US2] Add product & variant tax assignment endpoints (`getProductTaxes`, `saveProductTaxes`, `getVariantTaxes`, `saveVariantTaxes`) in `src/modules/taxes/api/tax-assignments.server.ts`, `src/routes/api/taxes/products.$productId.ts`, and `src/routes/api/taxes/variants.$variantId.ts`
+- [X] T033 [US2] Update product & variant services to persist/validate `taxAssignmentMode`, `product_taxes`, and `variant_taxes` (with audit logging) in `src/modules/products/services/product.service.ts`
+- [X] T034 [P] [US2] Implement Screen 7 (Product Tax Assignment panel showing multi-tax/group priority, active flags, effective rates & dates) in `src/modules/taxes/components/blocks/ProductTaxAssignmentPanel.tsx`
+- [X] T035 [P] [US2] Implement Screen 8 (Variant Tax Override panel showing Inherited Taxes, Override mode toggle, empty zero-tax override support, and Effective Taxes) in `src/modules/taxes/components/blocks/VariantTaxOverridePanel.tsx`
+- [X] T036 [US2] Embed Product & Variant tax assignment panels into existing Product and Variant forms in `src/modules/products/components/ProductMasterForm.tsx` and `src/modules/products/components/VariantDetailDrawer.tsx`
 
 **Checkpoint**: User Story 2 is independently functional; Product & Variant tax inheritance and zero-tax overrides pass all tests.
 
@@ -113,17 +113,17 @@ description: "Dependency-ordered, phase-gated task list for Centralized Tax Mana
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T037 [P] [US3] Write exhaustive Decimal.js financial unit tests (exclusive, inclusive, multi-tax, compound, fixed, line/order proportional discounts, rounding methods `HALF_UP`/`HALF_EVEN`/`UP`/`DOWN`, `LINE` vs `DOCUMENT_TAX_SUMMARY`, zero-value fixed tax policy, missing-rate fail-closed) in `src/test/taxes/tax-calculation-engine.test.ts`
-- [ ] T038 [P] [US3] Write API contract tests for `POST /api/taxes/resolve` and `POST /api/taxes/calculate` (`taxes.calculate` RBAC, deterministic versioned output) in `src/test/taxes/tax-calculation-api.test.ts`
+- [X] T037 [P] [US3] Write exhaustive Decimal.js financial unit tests (exclusive, inclusive, multi-tax, compound, fixed, line/order proportional discounts, rounding methods `HALF_UP`/`HALF_EVEN`/`UP`/`DOWN`, `LINE` vs `DOCUMENT_TAX_SUMMARY`, zero-value fixed tax policy, missing-rate fail-closed) in `src/test/taxes/tax-calculation-engine.test.ts`
+- [X] T038 [P] [US3] Write API contract tests for `POST /api/taxes/resolve` and `POST /api/taxes/calculate` (`taxes.calculate` RBAC, deterministic versioned output) in `src/test/taxes/tax-calculation-api.test.ts`
 
 ### Implementation for User Story 3
 
-- [ ] T039 [P] [US3] Implement `TaxRoundingService` (configurable method, precision `0..4`, `LINE` vs `DOCUMENT_TAX_SUMMARY` residual reconciliation) in `src/modules/taxes/services/tax-rounding.service.ts`
-- [ ] T040 [P] [US3] Implement `TaxRuleEvaluationService` (evaluating approved effective-dated rules by priority & conflict policy against strict non-executable conditions) in `src/modules/taxes/services/tax-rule-evaluation.service.ts`
-- [ ] T041 [US3] Implement `TaxCalculationService` (order discount allocation, inclusive/exclusive decomposition, compound & fixed sequence, exemption integration, deterministic breakdown) in `src/modules/taxes/services/tax-calculation.service.ts`
-- [ ] T042 [US3] Implement `TaxSnapshotService` (persist, lock, query, and snapshot-based refund reversal calculations on `transaction_line_taxes`) in `src/modules/taxes/services/tax-snapshot.service.ts`
-- [ ] T043 [P] [US3] Create engine server functions and REST routes (`resolveTaxes`, `calculateTaxes`) in `src/modules/taxes/api/tax-engine.server.ts`, `src/routes/api/taxes/resolve.ts`, and `src/routes/api/taxes/calculate.ts`
-- [ ] T044 [US3] Wire centralized tax calculation preview into `PricingResolutionService` in `src/modules/pricing/services/pricing-resolution.service.ts`
+- [X] T039 [P] [US3] Implement `TaxRoundingService` (configurable method, precision `0..4`, `LINE` vs `DOCUMENT_TAX_SUMMARY` residual reconciliation) in `src/modules/taxes/services/tax-rounding.service.ts`
+- [X] T040 [P] [US3] Implement `TaxRuleEvaluationService` (evaluating approved effective-dated rules by priority & conflict policy against strict non-executable conditions) in `src/modules/taxes/services/tax-rule-evaluation.service.ts`
+- [X] T041 [US3] Implement `TaxCalculationService` (order discount allocation, inclusive/exclusive decomposition, compound & fixed sequence, exemption integration, deterministic breakdown) in `src/modules/taxes/services/tax-calculation.service.ts`
+- [X] T042 [US3] Implement `TaxSnapshotService` (persist, lock, query, and snapshot-based refund reversal calculations on `transaction_line_taxes`) in `src/modules/taxes/services/tax-snapshot.service.ts`
+- [X] T043 [P] [US3] Create engine server functions and REST routes (`resolveTaxes`, `calculateTaxes`) in `src/modules/taxes/api/tax-engine.server.ts`, `src/routes/api/taxes/resolve.ts`, and `src/routes/api/taxes/calculate.ts`
+- [X] T044 [US3] Wire centralized tax calculation preview into `PricingResolutionService` in `src/modules/pricing/services/pricing-resolution.service.ts`
 
 **Checkpoint**: Centralized Tax Calculation Engine is complete and passes all financial precision and contract tests.
 

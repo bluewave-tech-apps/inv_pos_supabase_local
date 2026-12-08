@@ -2,6 +2,8 @@ import { prisma } from '@/lib/db/prisma'
 import type { CreateProductInput, UpdateProductInput, ProductFilter } from '../schemas/product.schema'
 import type { ProductDetailDto, ProductSummaryDto } from '../types/products.types'
 import { mapProductImageDto } from './product-images.service'
+import { TaxValidationService } from '@/modules/taxes/services/tax-validation.service'
+import { TaxAuditService } from '@/modules/taxes/services/tax-audit.service'
 
 export class SkuCollisionError extends Error {
   constructor(sku: string, reason = 'already in use or previously retired') {
@@ -119,6 +121,14 @@ export class ProductsService {
       throw new Error(`Base Unit of Measure ID ${input.baseUomId} not found or inactive`)
     }
 
+    if (input.defaultTaxId) {
+      await TaxValidationService.assertTaxBelongsToCompany(
+        prisma,
+        companyId,
+        BigInt(input.defaultTaxId),
+      )
+    }
+
     // 4. Verify SKU uniqueness
     await this.assertSkuAvailable(companyId, input.primarySku)
 
@@ -185,6 +195,27 @@ export class ProductsService {
           changedByEmployeeId: employeeId,
         },
       })
+
+      if (product.defaultTaxId) {
+        await tx.productTax.create({
+          data: {
+            companyId,
+            productId: product.id,
+            taxId: product.defaultTaxId,
+            priority: 1,
+            isActive: true,
+            createdByEmployeeId: employeeId,
+          },
+        })
+        await TaxAuditService.record(tx, {
+          companyId,
+          actorEmployeeId: employeeId,
+          action: 'ASSIGNMENT_UPDATE',
+          entityType: 'PRODUCT_TAX',
+          entityId: product.id.toString(),
+          afterState: [{ taxId: product.defaultTaxId.toString(), priority: 1, isActive: true }],
+        })
+      }
 
       // Insert configured attributes if provided
       if (input.configuredAttributes && input.configuredAttributes.length > 0) {
@@ -325,6 +356,42 @@ export class ProductsService {
               })),
             })
           }
+        }
+      }
+
+      if (input.defaultTaxId !== undefined) {
+        if (input.defaultTaxId) {
+          await TaxValidationService.assertTaxBelongsToCompany(
+            tx,
+            companyId,
+            BigInt(input.defaultTaxId),
+          )
+        }
+        const existingCount = await tx.productTax.count({ where: { productId } })
+        if (existingCount <= 1) {
+          await tx.productTax.deleteMany({ where: { productId } })
+          if (input.defaultTaxId) {
+            await tx.productTax.create({
+              data: {
+                companyId,
+                productId,
+                taxId: BigInt(input.defaultTaxId),
+                priority: 1,
+                isActive: true,
+                createdByEmployeeId: employeeId,
+              },
+            })
+          }
+          await TaxAuditService.record(tx, {
+            companyId,
+            actorEmployeeId: employeeId,
+            action: 'ASSIGNMENT_UPDATE',
+            entityType: 'PRODUCT_TAX',
+            entityId: productId.toString(),
+            afterState: input.defaultTaxId
+              ? [{ taxId: input.defaultTaxId, priority: 1, isActive: true }]
+              : [],
+          })
         }
       }
 

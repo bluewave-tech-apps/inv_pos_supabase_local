@@ -67,6 +67,14 @@ import { countLockService, StockCountLockActiveError } from '@/modules/stock-cou
 import type { PosJsonObject, PosSuspendedCartDto, PosCurrencyInfo } from '../types/pos.types';
 import { encodeZatcaTlvBase64 } from '../utils/tlv-qr';
 import { POS_SETTING_DEFAULTS } from './pos-settings.service';
+import { TaxCalculationService } from '@/modules/taxes/services/tax-calculation.service';
+import { TaxSnapshotService } from '@/modules/taxes/services/tax-snapshot.service';
+import type {
+  TaxCalculationLineResult,
+  TaxCalculationResult,
+  TaxDocumentSummaryItem,
+  TaxLineBreakdownItem,
+} from '@/modules/taxes/types/tax.types';
 
 export interface POSCheckoutOptions {
   enforceRbac?: boolean;
@@ -109,6 +117,7 @@ export interface POSCheckoutResult {
     couponCode?: string | null;
   }>;
   promotionFallbackUsed?: boolean;
+  taxSummary?: TaxDocumentSummaryItem[];
   printPayload: {
     receiptNumber: string;
     companyName: string;
@@ -162,11 +171,14 @@ export interface POSCheckoutResult {
       manualDiscount?: string;
       tax: string;
       taxRatePercent?: string;
+      taxInclusive?: boolean;
+      taxes?: TaxLineBreakdownItem[];
       total: string;
       warehouseId?: string;
     }>;
     subtotal: string;
     tax: string;
+    taxSummary?: TaxDocumentSummaryItem[];
     discount: string;
     total: string;
     payments: Array<{
@@ -802,6 +814,7 @@ export class PosSalesService {
           resolvedQuantityTierId: bigint | null;
           resolvedPriceSource: string | null;
           resolvedSnapshot: unknown;
+          resolvedTaxInclusive: boolean | null;
         }> = [];
 
         for (let idx = 0; idx < validated.items.length; idx++) {
@@ -902,6 +915,7 @@ export class PosSalesService {
           let resolvedQuantityTierId: bigint | null = null;
           let resolvedPriceSource: string | null = itemInput.priceSource ?? null;
           let resolvedSnapshot: unknown = itemInput.pricingSnapshot ?? null;
+          let resolvedTaxInclusive: boolean | null = null;
 
           if (
             isRealDatabase &&
@@ -1012,6 +1026,7 @@ export class PosSalesService {
                 ? BigInt(authPrice.quantityTierId)
                 : null;
               resolvedSnapshot = authPrice.snapshot ?? resolvedSnapshot;
+              resolvedTaxInclusive = authPrice.taxInclusive ?? null;
             } else if (
               authPrice.status === 'MISSING_PRICE' &&
               requirePriceList &&
@@ -1039,6 +1054,7 @@ export class PosSalesService {
             resolvedQuantityTierId,
             resolvedPriceSource,
             resolvedSnapshot,
+            resolvedTaxInclusive,
           });
         }
 
@@ -1308,34 +1324,138 @@ export class PosSalesService {
           isGiftLine: boolean;
           sourcePromotionId?: bigint | null;
           sourcePromotionVersionId?: bigint | null;
+          taxableAmount: Decimal;
+          taxInclusive: boolean;
+          taxRateEffective: Decimal;
+          taxCalculationVersion: string;
+          taxLineResult: TaxCalculationLineResult | null;
         }> = [];
+
+        const useCentralizedTaxEngine =
+          isRealDatabase &&
+          typeof (tx as unknown as { taxSetting?: { findUnique?: unknown } }).taxSetting
+            ?.findUnique === 'function';
+
+        const lineDiscountsByLineId = new Map<
+          string,
+          { promoDiscDec: Decimal; manualDiscDec: Decimal; combinedDiscDec: Decimal }
+        >();
+        for (const entry of loadedItems) {
+          const promoAlloc = promoCalcResult?.lineAllocations.find(
+            (la) => la.lineId === entry.lineId
+          );
+          const promoDiscDec = toDecimal(promoAlloc?.discountAmount ?? '0');
+          const manualDiscDec = toDecimal(entry.itemInput.discountAmount ?? '0');
+          const grossLineDec = toDecimal(entry.itemInput.quantity).times(
+            toDecimal(entry.itemInput.unitPrice)
+          );
+          const combinedDiscDec = Decimal.min(grossLineDec, promoDiscDec.plus(manualDiscDec));
+          lineDiscountsByLineId.set(entry.lineId, {
+            promoDiscDec,
+            manualDiscDec,
+            combinedDiscDec,
+          });
+        }
+
+        let authoritativeTaxResult: TaxCalculationResult | null = null;
+        const authTaxLineByLineId = new Map<string, TaxCalculationLineResult>();
+        if (useCentralizedTaxEngine) {
+          const taxableEntries = loadedItems.filter((entry) =>
+            Boolean(entry.itemRecord.productVariant?.productId)
+          );
+          if (taxableEntries.length > 0) {
+            authoritativeTaxResult = await TaxCalculationService.calculateDocument(
+              {
+                companyId: companyId.toString(),
+                transactionDate: now.toISOString().slice(0, 10),
+                transactionType: 'POS',
+                currencyCode: resolvedCurrencyInfo.code,
+                customerId: validated.customerId ?? null,
+                customerGroupId: attachedCustomerRecord?.customerGroupId?.toString() ?? null,
+                salesChannelId: effectiveSalesChannelId ?? null,
+                branchId: branchId.toString(),
+                lines: taxableEntries.map((entry) => {
+                  const disc = lineDiscountsByLineId.get(entry.lineId)!;
+                  return {
+                    lineId: entry.lineId,
+                    productId: entry.itemRecord.productVariant.productId.toString(),
+                    productVariantId: entry.itemRecord.productVariantId?.toString() ?? null,
+                    productCategoryId:
+                      entry.itemRecord.productVariant?.product?.categoryId?.toString() ?? null,
+                    quantity: formatDecimal4(entry.itemInput.quantity),
+                    unitPrice: formatDecimal4(entry.itemInput.unitPrice),
+                    lineDiscountAmount: formatDecimal4(disc.combinedDiscDec),
+                    pricingModeOverride:
+                      entry.resolvedTaxInclusive === true ? 'INCLUSIVE' : undefined,
+                    isGiftLine: false,
+                    manualTaxOverride: entry.itemInput.manualTaxOverride ?? null,
+                  };
+                }),
+              },
+              tx as any
+            );
+            for (const tLine of authoritativeTaxResult.lines) {
+              authTaxLineByLineId.set(tLine.lineId, tLine);
+            }
+          }
+        }
 
         for (const entry of loadedItems) {
           const { lineId, idx, itemInput, itemRecord } = entry;
-          const promoAlloc = promoCalcResult?.lineAllocations.find(
-            (la) => la.lineId === lineId
-          );
-          const promoDiscDec = toDecimal(promoAlloc?.discountAmount ?? '0');
-          const manualDiscDec = toDecimal(itemInput.discountAmount ?? '0');
+          const discInfo = lineDiscountsByLineId.get(lineId)!;
+          const promoDiscDec = discInfo.promoDiscDec;
+          const manualDiscDec = discInfo.manualDiscDec;
+          const combinedDiscDec = discInfo.combinedDiscDec;
           const grossLineDec = toDecimal(itemInput.quantity).times(toDecimal(itemInput.unitPrice));
-          const combinedDiscDec = Decimal.min(
-            grossLineDec,
-            promoDiscDec.plus(manualDiscDec)
-          );
 
-          const hasTaxRate = toDecimal(itemInput.taxRatePercent ?? '0').gt(0);
-          const lineCalc = calculateTransactionLine({
-            quantity: itemInput.quantity,
-            unitPrice: itemInput.unitPrice,
-            discountAmount: combinedDiscDec.toFixed(4),
-            taxRatePercent: itemInput.taxRatePercent,
-            taxAmount: hasTaxRate ? undefined : itemInput.taxAmount,
-          });
+          const authTaxLine = authTaxLineByLineId.get(lineId) ?? null;
 
-          const grossDec = toDecimal(lineCalc.grossAmount);
-          const discountDec = toDecimal(lineCalc.discountAmount);
-          const taxDec = toDecimal(lineCalc.taxAmount);
-          const lineTotalDec = toDecimal(lineCalc.lineTotal);
+          let grossDec: Decimal;
+          let discountDec: Decimal;
+          let taxDec: Decimal;
+          let lineTotalDec: Decimal;
+          let taxableAmountDec: Decimal;
+          let taxInclusiveFlag: boolean;
+          let taxRateEffectiveDec: Decimal;
+          let taxCalcVersion: string;
+
+          if (authTaxLine) {
+            grossDec = grossLineDec;
+            discountDec = combinedDiscDec;
+            taxableAmountDec = toDecimal(authTaxLine.taxableAmount);
+            taxDec = toDecimal(authTaxLine.taxAmount);
+            lineTotalDec = toDecimal(authTaxLine.lineTotal);
+            taxInclusiveFlag = authTaxLine.pricingMode === 'INCLUSIVE';
+            taxRateEffectiveDec = toDecimal(authTaxLine.effectiveTaxRatePercent);
+            taxCalcVersion = authoritativeTaxResult?.calculationVersion ?? '1.0';
+          } else if (useCentralizedTaxEngine) {
+            const netDec = Decimal.max(new Decimal(0), grossLineDec.minus(combinedDiscDec));
+            grossDec = grossLineDec;
+            discountDec = combinedDiscDec;
+            taxableAmountDec = netDec;
+            taxDec = new Decimal(0);
+            lineTotalDec = netDec;
+            taxInclusiveFlag = false;
+            taxRateEffectiveDec = new Decimal(0);
+            taxCalcVersion = '1.0';
+          } else {
+            const hasTaxRate = toDecimal(itemInput.taxRatePercent ?? '0').gt(0);
+            const lineCalc = calculateTransactionLine({
+              quantity: itemInput.quantity,
+              unitPrice: itemInput.unitPrice,
+              discountAmount: combinedDiscDec.toFixed(4),
+              taxRatePercent: itemInput.taxRatePercent,
+              taxAmount: hasTaxRate ? undefined : itemInput.taxAmount,
+            });
+            grossDec = toDecimal(lineCalc.grossAmount);
+            discountDec = toDecimal(lineCalc.discountAmount);
+            taxDec = toDecimal(lineCalc.taxAmount);
+            lineTotalDec = toDecimal(lineCalc.lineTotal);
+            taxableAmountDec = Decimal.max(new Decimal(0), grossDec.minus(discountDec));
+            taxInclusiveFlag = false;
+            taxRateEffectiveDec = toDecimal(itemInput.taxRatePercent ?? '0');
+            taxCalcVersion = '1.0';
+          }
 
           // Minimum Selling Price protection (post-discount, pre-tax net unit price)
           let minPriceSnapshot: string | null = null;
@@ -1466,6 +1586,11 @@ export class PosSalesService {
             isGiftLine: false,
             sourcePromotionId: null,
             sourcePromotionVersionId: null,
+            taxableAmount: taxableAmountDec,
+            taxInclusive: taxInclusiveFlag,
+            taxRateEffective: taxRateEffectiveDec,
+            taxCalculationVersion: taxCalcVersion,
+            taxLineResult: authTaxLine,
           });
         }
 
@@ -1526,6 +1651,11 @@ export class PosSalesService {
               isGiftLine: true,
               sourcePromotionId: BigInt(gift.promotionId),
               sourcePromotionVersionId: BigInt(gift.promotionVersionId),
+              taxableAmount: new Decimal(0),
+              taxInclusive: false,
+              taxRateEffective: new Decimal(0),
+              taxCalculationVersion: authoritativeTaxResult?.calculationVersion ?? '1.0',
+              taxLineResult: null,
             });
           }
         }
@@ -1539,10 +1669,12 @@ export class PosSalesService {
           }))
         );
 
-        const subtotalDec = toDecimal(docTotals.subtotal);
         const discountTotalDec = toDecimal(docTotals.discountTotal);
         const taxTotalDec = toDecimal(docTotals.taxTotal);
         const grandTotalDec = toDecimal(docTotals.grandTotal);
+        const subtotalDec = authoritativeTaxResult
+          ? toDecimal(authoritativeTaxResult.taxableSubtotal).plus(discountTotalDec)
+          : toDecimal(docTotals.subtotal);
         const totalPromoDiscDec = computedLines.reduce(
           (acc, l) => acc.plus(l.promotionDiscountAmount),
           new Decimal(0)
@@ -1695,6 +1827,13 @@ export class PosSalesService {
                 sourcePromotionVersionId: l.sourcePromotionVersionId ?? null,
                 promotionDiscountAmount: new Prisma.Decimal(formatDecimal4(l.promotionDiscountAmount)),
                 manualDiscountAmount: new Prisma.Decimal(formatDecimal4(l.manualDiscountAmount)),
+                taxableAmount: new Prisma.Decimal(formatDecimal4(l.taxableAmount)),
+                taxInclusive: l.taxInclusive,
+                taxRateEffective: new Prisma.Decimal(l.taxRateEffective.toFixed(6)),
+                taxCalculationVersion: l.taxCalculationVersion,
+                taxSnapshot: l.taxLineResult
+                  ? (l.taxLineResult as unknown as Prisma.InputJsonValue)
+                  : undefined,
               })),
             },
           },
@@ -1702,6 +1841,35 @@ export class PosSalesService {
             lines: true,
           },
         });
+
+        if (authoritativeTaxResult && useCentralizedTaxEngine) {
+          const snapshotLines = computedLines
+            .map((l, idx) =>
+              l.taxLineResult && createdInvoice.lines[idx]
+                ? {
+                    salesInvoiceLineId: createdInvoice.lines[idx].id.toString(),
+                    lineResult: l.taxLineResult,
+                  }
+                : null
+            )
+            .filter(
+              (
+                item
+              ): item is { salesInvoiceLineId: string; lineResult: TaxCalculationLineResult } =>
+                item !== null
+            );
+
+          if (snapshotLines.length > 0) {
+            await TaxSnapshotService.persistSnapshots(tx as any, {
+              companyId: companyId.toString(),
+              documentType: 'POS_INVOICE',
+              currencyCode: resolvedCurrencyInfo.code,
+              calculationVersion: authoritativeTaxResult.calculationVersion,
+              lockSnapshots: true,
+              lines: snapshotLines,
+            });
+          }
+        }
 
         for (let i = 0; i < loadedItems.length; i++) {
           const entry = loadedItems[i];
@@ -2067,6 +2235,14 @@ export class PosSalesService {
               totalAmount: formatDecimal4(grandTotalDec),
               paidAmount: formatDecimal4(netPaidAmount),
               inventoryTransactionId: stockPostResult.transactionId || '',
+              ...(authoritativeTaxResult
+                ? {
+                    taxBreakdown: TaxSnapshotService.buildTaxEventBreakdownPayload(
+                      authoritativeTaxResult,
+                      false
+                    ),
+                  }
+                : {}),
             },
           },
           tx
@@ -2137,6 +2313,14 @@ export class PosSalesService {
                 grandTotal: Number(formatDecimal4(grandTotalDec)),
                 cashierEmployeeId: cashierEmpId.toString(),
                 customerId: validated.customerId ?? undefined,
+                ...(authoritativeTaxResult
+                  ? {
+                      taxBreakdown: TaxSnapshotService.buildTaxEventBreakdownPayload(
+                        authoritativeTaxResult,
+                        false
+                      ),
+                    }
+                  : {}),
               },
             },
           });
@@ -2196,6 +2380,7 @@ export class PosSalesService {
               couponCode: p.couponCode ?? null,
             })) ?? [],
           promotionFallbackUsed: promoCalcResult?.fallbackUsed ?? false,
+          taxSummary: authoritativeTaxResult?.taxSummary ?? [],
           printPayload: {
             receiptNumber: createdInvoice.invoiceNumber,
             companyName: terminal.company.commercialName || terminal.company.legalName,
@@ -2238,11 +2423,10 @@ export class PosSalesService {
               reprintRequiresManager: resolvedReceiptConfig.reprintRequiresManager,
             },
             lines: computedLines.map((l) => {
-              const lineGross = l.quantity.times(l.unitPrice);
-              const taxableBase = lineGross.minus(l.discountAmount);
-              const inferredTaxPct =
-                taxableBase.gt(0) && l.taxAmount.gt(0)
-                  ? l.taxAmount.div(taxableBase).times(100).toFixed(2)
+              const inferredTaxPct = l.taxLineResult
+                ? l.taxRateEffective.toFixed(2)
+                : l.taxableAmount.gt(0) && l.taxAmount.gt(0)
+                  ? l.taxAmount.div(l.taxableAmount).times(100).toFixed(2)
                   : '0';
               return {
                 name: l.itemName,
@@ -2255,12 +2439,15 @@ export class PosSalesService {
                 manualDiscount: formatDecimal4(l.manualDiscountAmount),
                 tax: formatDecimal4(l.taxAmount),
                 taxRatePercent: inferredTaxPct,
+                taxInclusive: l.taxInclusive,
+                taxes: l.taxLineResult?.taxes ?? [],
                 total: formatDecimal4(l.lineTotal),
                 warehouseId: l.fulfilledWarehouseId.toString(),
               };
             }),
             subtotal: formatDecimal4(subtotalDec),
             tax: formatDecimal4(taxTotalDec),
+            taxSummary: authoritativeTaxResult?.taxSummary ?? [],
             discount: formatDecimal4(discountTotalDec),
             total: formatDecimal4(grandTotalDec),
             payments: validated.payments.map((p) => ({

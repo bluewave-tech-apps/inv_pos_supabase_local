@@ -302,6 +302,18 @@ model Company {
   priceChangeAuditLogs           PriceChangeAuditLog[]
   productImages                  ProductImage[]
 
+  // Feature 023: Centralized Tax Management Module
+  taxes                          Tax[]
+  taxRates                       TaxRate[]
+  taxGroups                      TaxGroup[]
+  taxSetting                     TaxSetting?
+  taxRules                       TaxRule[]
+  taxExemptions                  TaxExemption[]
+  productTaxes                   ProductTax[]
+  variantTaxes                   VariantTax[]
+  transactionLineTaxes           TransactionLineTax[]
+  taxAuditLogs                   TaxAuditLog[]
+
   @@index([countryId])
   @@index([defaultCurrencyId])
   @@index([defaultSalesChannelId])
@@ -768,6 +780,7 @@ model Currency {
   refundPayments           RefundPayment[]
   customerPricingRules     CustomerPricingRule[]
   minimumSellingPrices     MinimumSellingPrice[]
+  taxRates                 TaxRate[]
 
   @@map("currencies")
 }
@@ -809,7 +822,8 @@ model TaxCategory {
   description String? @db.Text
   isActive    Boolean @default(true) @map("is_active")
 
-  taxes Tax[]
+  taxes         Tax[]
+  taxExemptions TaxExemption[]
 
   @@map("tax_categories")
 }
@@ -830,40 +844,70 @@ model TaxJurisdiction {
 }
 
 model Tax {
-  id             BigInt   @id @default(autoincrement())
-  jurisdictionId BigInt   @map("jurisdiction_id")
-  taxTypeId      Int      @map("tax_type_id") @db.SmallInt
-  taxCategoryId  Int      @map("tax_category_id") @db.SmallInt
-  code           String   @db.VarChar(40)
-  name           String   @db.VarChar(150)
-  isCompound     Boolean  @default(false) @map("is_compound")
-  isActive       Boolean  @default(true) @map("is_active")
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                  BigInt               @id @default(autoincrement())
+  publicId            String               @unique @default(dbgenerated("gen_random_uuid()")) @map("public_id") @db.Uuid
+  companyId           BigInt               @map("company_id")
+  jurisdictionId      BigInt?              @map("jurisdiction_id")
+  taxTypeId           Int                  @map("tax_type_id") @db.SmallInt
+  taxCategoryId       Int                  @map("tax_category_id") @db.SmallInt
+  code                String               @db.VarChar(40)
+  name                String               @db.VarChar(150)
+  description         String?              @db.Text
+  calculationMethod   TaxCalculationMethod @default(PERCENTAGE) @map("calculation_method")
+  isCompound          Boolean              @default(false) @map("is_compound")
+  calculationSequence Int                  @default(100) @map("calculation_sequence")
+  isActive            Boolean              @default(true) @map("is_active")
+  createdByEmployeeId BigInt?              @map("created_by_employee_id")
+  updatedByEmployeeId BigInt?              @map("updated_by_employee_id")
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt           DateTime?            @map("deleted_at") @db.Timestamptz(6)
 
-  jurisdiction    TaxJurisdiction  @relation(fields: [jurisdictionId], references: [id], onDelete: Restrict)
-  taxType         TaxType          @relation(fields: [taxTypeId], references: [id], onDelete: Restrict)
-  taxCategory     TaxCategory      @relation(fields: [taxCategoryId], references: [id], onDelete: Restrict)
-  taxRates        TaxRate[]
-  products        Product[]
-  productVariants ProductVariant[]
+  company              Company              @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  jurisdiction         TaxJurisdiction?     @relation(fields: [jurisdictionId], references: [id], onDelete: Restrict)
+  taxType              TaxType              @relation(fields: [taxTypeId], references: [id], onDelete: Restrict)
+  taxCategory          TaxCategory          @relation(fields: [taxCategoryId], references: [id], onDelete: Restrict)
+  createdByEmployee    Employee?            @relation("TaxCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  updatedByEmployee    Employee?            @relation("TaxUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+  taxRates             TaxRate[]
+  products             Product[]
+  productVariants      ProductVariant[]
+  taxGroupItems        TaxGroupItem[]
+  taxRules             TaxRule[]
+  taxExemptions        TaxExemption[]
+  productTaxes         ProductTax[]
+  variantTaxes         VariantTax[]
+  transactionLineTaxes TransactionLineTax[]
 
-  @@unique([jurisdictionId, code])
+  @@index([companyId, isActive, calculationSequence])
   @@index([taxTypeId])
   @@index([taxCategoryId])
   @@map("taxes")
 }
 
 model TaxRate {
-  id            BigInt    @id @default(autoincrement())
-  taxId         BigInt    @map("tax_id")
-  rate          Decimal   @db.Decimal(9, 6)
-  effectiveFrom DateTime  @map("effective_from") @db.Date
-  effectiveTo   DateTime? @map("effective_to") @db.Date
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  id                  BigInt    @id @default(autoincrement())
+  publicId            String    @unique @default(dbgenerated("gen_random_uuid()")) @map("public_id") @db.Uuid
+  companyId           BigInt    @map("company_id")
+  taxId               BigInt    @map("tax_id")
+  rate                Decimal   @db.Decimal(9, 6)
+  fixedAmount         Decimal?  @map("fixed_amount") @db.Decimal(18, 4)
+  currencyId          Int?      @map("currency_id") @db.SmallInt
+  effectiveFrom       DateTime  @map("effective_from") @db.Date
+  effectiveTo         DateTime? @map("effective_to") @db.Date
+  isActive            Boolean   @default(true) @map("is_active")
+  notes               String?   @db.Text
+  createdByEmployeeId BigInt?   @map("created_by_employee_id")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tax Tax @relation(fields: [taxId], references: [id], onDelete: Restrict)
+  company              Company              @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  tax                  Tax                  @relation(fields: [taxId], references: [id], onDelete: Restrict)
+  currency             Currency?            @relation(fields: [currencyId], references: [id], onDelete: Restrict)
+  createdByEmployee    Employee?            @relation("TaxRateCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  transactionLineTaxes TransactionLineTax[]
 
+  @@index([companyId, taxId, effectiveFrom(sort: Desc)])
   @@index([taxId, effectiveFrom(sort: Desc)])
   @@map("tax_rates")
 }
@@ -1178,6 +1222,22 @@ model Employee {
   priceChangeAuditLogsAsActor      PriceChangeAuditLog[]            @relation("PriceAuditActor")
   priceChangeAuditLogsAsApprover   PriceChangeAuditLog[]            @relation("PriceAuditApprover")
   productImagesUploaded            ProductImage[]                   @relation("ProductImageUploadedBy")
+
+  // Feature 023: Centralized Tax Management Module
+  taxesCreated                     Tax[]                            @relation("TaxCreatedBy")
+  taxesUpdated                     Tax[]                            @relation("TaxUpdatedBy")
+  taxRatesCreated                  TaxRate[]                        @relation("TaxRateCreatedBy")
+  taxGroupsCreated                 TaxGroup[]                       @relation("TaxGroupCreatedBy")
+  taxGroupsUpdated                 TaxGroup[]                       @relation("TaxGroupUpdatedBy")
+  taxSettingsUpdated               TaxSetting[]                     @relation("TaxSettingUpdatedBy")
+  taxRulesCreated                  TaxRule[]                        @relation("TaxRuleCreatedBy")
+  taxRulesApproved                 TaxRule[]                        @relation("TaxRuleApprovedBy")
+  taxExemptionsRequested           TaxExemption[]                   @relation("TaxExemptionRequestedBy")
+  taxExemptionsApproved            TaxExemption[]                   @relation("TaxExemptionApprovedBy")
+  taxExemptionsRevoked             TaxExemption[]                   @relation("TaxExemptionRevokedBy")
+  productTaxesCreated              ProductTax[]                     @relation("ProductTaxCreatedBy")
+  variantTaxesCreated              VariantTax[]                     @relation("VariantTaxCreatedBy")
+  taxAuditLogsActor                TaxAuditLog[]                    @relation("TaxAuditActor")
 
   @@index([status, primaryBranchId])
   @@index([defaultSalesChannelId])
@@ -1736,6 +1796,7 @@ model Product {
   minimumSellingPrices        MinimumSellingPrice[]
   priceChangeAuditLogs        PriceChangeAuditLog[]
   images                      ProductImage[]
+  productTaxes                ProductTax[]
 
   @@unique([companyId, productCode])
   @@unique([companyId, primarySku])
@@ -1781,6 +1842,7 @@ model ProductVariant {
   variantNameAr String?   @map("variant_name_ar") @db.VarChar(200)
   sku           String    @db.VarChar(50)
   taxId         BigInt?   @map("tax_id")
+  taxAssignmentMode TaxAssignmentMode @default(INHERIT) @map("tax_assignment_mode")
   baseUomId     BigInt?   @map("base_uom_id")
   imageUrl      String?   @map("image_url") @db.VarChar(500)
   isActive      Boolean   @default(true) @map("is_active")
@@ -1817,6 +1879,7 @@ model ProductVariant {
   customerPricingRules             CustomerPricingRule[]
   minimumSellingPrices             MinimumSellingPrice[]
   priceChangeAuditLogs             PriceChangeAuditLog[]
+  variantTaxes                     VariantTax[]
 
   @@unique([companyId, variantCode])
   @@unique([companyId, sku])
@@ -3718,6 +3781,7 @@ enum PosApprovalOperationType {
   FORCE_CLOSE_SESSION
   FORCE_CLOSE_REGISTER
   OFFLINE_CONFLICT
+  TAX_OVERRIDE
 }
 
 enum PosApprovalStatus {
@@ -3907,6 +3971,7 @@ model CustomerGroup {
   newGroupHistory      CustomerGroupHistory[] @relation("CustomerGroupHistoryNew")
   defaultForSettings   CustomerSetting[]      @relation("CustomerSettingDefaultGroup")
   customerPricingRules CustomerPricingRule[]
+  taxExemptions        TaxExemption[]
 
   @@unique([companyId, code])
   @@index([companyId, isActive])
@@ -3984,6 +4049,7 @@ model Customer {
   refundRequests        RefundRequest[]
   customerPricingRules  CustomerPricingRule[]
   priceChangeAuditLogs  PriceChangeAuditLog[]
+  taxExemptions         TaxExemption[]
 
   @@unique([companyId, customerCode])
   @@unique([id, customerType])
@@ -4265,6 +4331,11 @@ model SalesOrderLine {
   priceOverrideStatus        String             @default("NONE") @map("price_override_status") @db.VarChar(30)
   priceOverrideReason        String?            @map("price_override_reason") @db.Text
   pricingCalculationVersion  String             @default("2.0") @map("pricing_calculation_version") @db.VarChar(20)
+  taxableAmount              Decimal            @default(0.0000) @map("taxable_amount") @db.Decimal(18, 4)
+  taxAmount                  Decimal            @default(0.0000) @map("tax_amount") @db.Decimal(18, 4)
+  taxInclusive               Boolean            @default(false) @map("tax_inclusive")
+  taxCalculationVersion      String             @default("1.0") @map("tax_calculation_version") @db.VarChar(20)
+  taxSnapshot                Json?              @map("tax_snapshot")
 
   salesOrder    SalesOrder    @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
   inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
@@ -4288,6 +4359,7 @@ model SalesOrderLine {
   customerPricingRule       CustomerPricingRule?  @relation(fields: [customerPricingRuleId], references: [id], onDelete: SetNull)
   approvals                 SalesOrderApproval[]
   priceChangeAuditLogs      PriceChangeAuditLog[]
+  lineTaxes                 TransactionLineTax[]
 
   @@index([salesOrderId])
   @@index([inventoryItemId, warehouseId])
@@ -4403,6 +4475,11 @@ model SalesInvoiceLine {
   priceOverrideStatus         String             @default("NONE") @map("price_override_status") @db.VarChar(30)
   priceOverrideReason         String?            @map("price_override_reason") @db.Text
   pricingCalculationVersion   String             @default("2.0") @map("pricing_calculation_version") @db.VarChar(20)
+  taxableAmount               Decimal            @default(0.0000) @map("taxable_amount") @db.Decimal(18, 4)
+  taxInclusive                Boolean            @default(false) @map("tax_inclusive")
+  taxRateEffective            Decimal            @default(0.000000) @map("tax_rate_effective") @db.Decimal(9, 6)
+  taxCalculationVersion       String             @default("1.0") @map("tax_calculation_version") @db.VarChar(20)
+  taxSnapshot                 Json?              @map("tax_snapshot")
 
   salesInvoice    SalesInvoice       @relation(fields: [salesInvoiceId], references: [id], onDelete: Cascade)
   inventoryItem   InventoryItem      @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
@@ -4421,6 +4498,7 @@ model SalesInvoiceLine {
   allocations               SalesInvoiceAllocation[]
   refundItems               RefundItem[]
   customerPricingRule       CustomerPricingRule?     @relation(fields: [customerPricingRuleId], references: [id], onDelete: SetNull)
+  lineTaxes                 TransactionLineTax[]
 
   @@index([salesInvoiceId])
   @@index([inventoryItemId, warehouseId])
@@ -4490,6 +4568,7 @@ model SalesReturnLine {
   promotionClawbackAmount   Decimal             @default(0.0000) @map("promotion_clawback_amount") @db.Decimal(18, 4)
   giftDeductionAmount       Decimal             @default(0.0000) @map("gift_deduction_amount") @db.Decimal(18, 4)
   reasonNotes            String?                @map("reason_notes") @db.Text
+  taxSnapshot            Json?                  @map("tax_snapshot")
 
   salesReturn          SalesReturn             @relation(fields: [salesReturnId], references: [id], onDelete: Cascade)
   salesInvoiceLine     SalesInvoiceLine        @relation(fields: [salesInvoiceLineId], references: [id], onDelete: Restrict)
@@ -4497,6 +4576,7 @@ model SalesReturnLine {
   destinationWarehouse Warehouse               @relation(fields: [destinationWarehouseId], references: [id], onDelete: Restrict)
   destinationLocation  WarehouseLocation?      @relation(fields: [destinationLocationId], references: [id], onDelete: SetNull)
   inspections          SalesReturnInspection[]
+  lineTaxes            TransactionLineTax[]
 
   @@index([salesReturnId])
   @@index([salesInvoiceLineId])
@@ -7662,6 +7742,7 @@ model RefundItem {
   batchId                 BigInt?                @map("batch_id")
   serialNumbers           Json?                  @map("serial_numbers")
   notes                   String?                @db.Text
+  taxSnapshot             Json?                  @map("tax_snapshot")
   createdAt               DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
 
   refund         RefundRequest           @relation(fields: [refundId], references: [id], onDelete: Restrict)
@@ -7676,6 +7757,7 @@ model RefundItem {
   inspections    RefundInspection[]
   dispositions   RefundItemDisposition[]
   attachments    RefundAttachment[]
+  lineTaxes      TransactionLineTax[]
 
   @@index([refundId])
   @@index([salesItemId])
@@ -9530,5 +9612,358 @@ model PriceChangeAuditLog {
   @@index([companyId, productId, createdAt(sort: Desc)])
   @@index([correlationId])
   @@map("price_change_audit_logs")
+}
+
+// =============================================================================
+// FEATURE 023: CENTRALIZED TAX MANAGEMENT MODULE
+// =============================================================================
+
+enum TaxCalculationMethod {
+  PERCENTAGE
+  FIXED
+}
+
+enum TaxAssignmentMode {
+  INHERIT
+  OVERRIDE
+}
+
+enum TaxPricingMode {
+  EXCLUSIVE
+  INCLUSIVE
+}
+
+enum TaxRoundingMethod {
+  HALF_UP
+  HALF_EVEN
+  UP
+  DOWN
+}
+
+enum TaxRoundingLevel {
+  LINE
+  DOCUMENT_TAX_SUMMARY
+}
+
+enum TaxZeroValueFixedPolicy {
+  WAIVE
+  APPLY
+}
+
+enum TaxRuleActionType {
+  ADD_TAX
+  REPLACE_TAXES
+  EXEMPT_TAX
+  EXEMPT_ALL
+  OVERRIDE_RATE
+}
+
+enum TaxRuleConflictPolicy {
+  USE_HIGHEST_PRIORITY
+  COMBINE
+  STOP_ON_FIRST_MATCH
+  FAIL_ON_CONFLICT
+}
+
+enum TaxApprovalStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  REVOKED
+}
+
+enum TaxExemptionScope {
+  ALL_TAXES
+  SPECIFIC_TAX
+  TAX_CATEGORY
+}
+
+enum TaxAuditAction {
+  CREATE
+  UPDATE
+  DEACTIVATE
+  RATE_ADD
+  RATE_UPDATE
+  GROUP_UPDATE
+  ASSIGNMENT_UPDATE
+  RULE_CREATE
+  RULE_UPDATE
+  RULE_APPROVE
+  RULE_REJECT
+  EXEMPTION_CREATE
+  EXEMPTION_APPROVE
+  EXEMPTION_REJECT
+  EXEMPTION_REVOKE
+  SETTINGS_UPDATE
+  OVERRIDE_REQUEST
+  OVERRIDE_APPROVE
+  OVERRIDE_REJECT
+}
+
+model TaxGroup {
+  id                  String   @id @default(uuid()) @db.Uuid
+  companyId           BigInt   @map("company_id")
+  code                String   @db.VarChar(40)
+  name                String   @db.VarChar(150)
+  description         String?  @db.Text
+  isActive            Boolean  @default(true) @map("is_active")
+  createdByEmployeeId BigInt?  @map("created_by_employee_id")
+  updatedByEmployeeId BigInt?  @map("updated_by_employee_id")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company              Company              @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  createdByEmployee    Employee?            @relation("TaxGroupCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  updatedByEmployee    Employee?            @relation("TaxGroupUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+  items                TaxGroupItem[]
+  defaultForSettings   TaxSetting[]         @relation("TaxSettingDefaultGroup")
+  taxRules             TaxRule[]
+  productTaxes         ProductTax[]
+  variantTaxes         VariantTax[]
+  transactionLineTaxes TransactionLineTax[]
+
+  @@unique([companyId, code])
+  @@index([companyId, isActive])
+  @@map("tax_groups")
+}
+
+model TaxGroupItem {
+  id         String   @id @default(uuid()) @db.Uuid
+  companyId  BigInt   @map("company_id")
+  taxGroupId String   @map("tax_group_id") @db.Uuid
+  taxId      BigInt   @map("tax_id")
+  sequence   Int      @default(100)
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  taxGroup TaxGroup @relation(fields: [taxGroupId], references: [id], onDelete: Cascade)
+  tax      Tax      @relation(fields: [taxId], references: [id], onDelete: Restrict)
+
+  @@unique([taxGroupId, taxId])
+  @@index([companyId, taxGroupId, sequence])
+  @@map("tax_group_items")
+}
+
+model TaxSetting {
+  id                         String                  @id @default(uuid()) @db.Uuid
+  companyId                  BigInt                  @unique @map("company_id")
+  defaultPricingMode         TaxPricingMode          @default(EXCLUSIVE) @map("default_pricing_mode")
+  roundingMethod             TaxRoundingMethod       @default(HALF_UP) @map("rounding_method")
+  roundingPrecision          Int                     @default(2) @map("rounding_precision") @db.SmallInt
+  roundingLevel              TaxRoundingLevel        @default(LINE) @map("rounding_level")
+  zeroValueFixedTaxPolicy    TaxZeroValueFixedPolicy @default(WAIVE) @map("zero_value_fixed_tax_policy")
+  ruleConflictPolicy         TaxRuleConflictPolicy   @default(USE_HIGHEST_PRIORITY) @map("rule_conflict_policy")
+  allowManualTaxOverride     Boolean                 @default(false) @map("allow_manual_tax_override")
+  requireOverrideApproval    Boolean                 @default(true) @map("require_override_approval")
+  requireExemptionApproval   Boolean                 @default(true) @map("require_exemption_approval")
+  allowSelfApprovalExemption Boolean                 @default(false) @map("allow_self_approval_exemption")
+  allowSelfApprovalOverride  Boolean                 @default(false) @map("allow_self_approval_override")
+  defaultTaxGroupId          String?                 @map("default_tax_group_id") @db.Uuid
+  updatedByEmployeeId        BigInt?                 @map("updated_by_employee_id")
+  createdAt                  DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                  DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  defaultTaxGroup   TaxGroup? @relation("TaxSettingDefaultGroup", fields: [defaultTaxGroupId], references: [id], onDelete: SetNull)
+  updatedByEmployee Employee? @relation("TaxSettingUpdatedBy", fields: [updatedByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@map("tax_settings")
+}
+
+model TaxRule {
+  id                  String            @id @default(uuid()) @db.Uuid
+  companyId           BigInt            @map("company_id")
+  code                String            @db.VarChar(50)
+  name                String            @db.VarChar(150)
+  description         String?           @db.Text
+  priority            Int               @default(100)
+  actionType          TaxRuleActionType @map("action_type")
+  targetTaxId         BigInt?           @map("target_tax_id")
+  targetTaxGroupId    String?           @map("target_tax_group_id") @db.Uuid
+  overrideRate        Decimal?          @map("override_rate") @db.Decimal(9, 6)
+  overrideFixedAmount Decimal?          @map("override_fixed_amount") @db.Decimal(18, 4)
+  conditions          Json
+  effectiveFrom       DateTime          @map("effective_from") @db.Date
+  effectiveTo         DateTime?         @map("effective_to") @db.Date
+  approvalStatus      TaxApprovalStatus @default(APPROVED) @map("approval_status")
+  isActive            Boolean           @default(true) @map("is_active")
+  createdByEmployeeId BigInt?           @map("created_by_employee_id")
+  approvedByEmployeeId BigInt?          @map("approved_by_employee_id")
+  approvedAt          DateTime?         @map("approved_at") @db.Timestamptz(6)
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company              Company              @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  targetTax            Tax?                 @relation(fields: [targetTaxId], references: [id], onDelete: Restrict)
+  targetTaxGroup       TaxGroup?            @relation(fields: [targetTaxGroupId], references: [id], onDelete: Restrict)
+  createdByEmployee    Employee?            @relation("TaxRuleCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+  approvedByEmployee   Employee?            @relation("TaxRuleApprovedBy", fields: [approvedByEmployeeId], references: [id], onDelete: SetNull)
+  transactionLineTaxes TransactionLineTax[]
+
+  @@unique([companyId, code])
+  @@index([companyId, isActive, approvalStatus, priority(sort: Desc)])
+  @@map("tax_rules")
+}
+
+model TaxExemption {
+  id                    String             @id @default(uuid()) @db.Uuid
+  companyId             BigInt             @map("company_id")
+  customerId            BigInt?            @map("customer_id")
+  customerGroupId       BigInt?            @map("customer_group_id")
+  certificateNumber     String             @map("certificate_number") @db.VarChar(100)
+  exemptionScope        TaxExemptionScope  @default(ALL_TAXES) @map("exemption_scope")
+  taxId                 BigInt?            @map("tax_id")
+  taxCategoryId         Int?               @map("tax_category_id") @db.SmallInt
+  validFrom             DateTime           @map("valid_from") @db.Date
+  validTo               DateTime?          @map("valid_to") @db.Date
+  approvalStatus        TaxApprovalStatus  @default(PENDING_APPROVAL) @map("approval_status")
+  reason                String             @db.Text
+  requestedByEmployeeId BigInt             @map("requested_by_employee_id")
+  approvedByEmployeeId  BigInt?            @map("approved_by_employee_id")
+  approvedAt            DateTime?          @map("approved_at") @db.Timestamptz(6)
+  revokedByEmployeeId   BigInt?            @map("revoked_by_employee_id")
+  revokedAt             DateTime?          @map("revoked_at") @db.Timestamptz(6)
+  revocationReason      String?            @map("revocation_reason") @db.Text
+  isActive              Boolean            @default(true) @map("is_active")
+  createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company              Company              @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  customer             Customer?            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  customerGroup        CustomerGroup?       @relation(fields: [customerGroupId], references: [id], onDelete: Restrict)
+  tax                  Tax?                 @relation(fields: [taxId], references: [id], onDelete: Restrict)
+  taxCategory          TaxCategory?         @relation(fields: [taxCategoryId], references: [id], onDelete: Restrict)
+  requestedByEmployee  Employee             @relation("TaxExemptionRequestedBy", fields: [requestedByEmployeeId], references: [id], onDelete: Restrict)
+  approvedByEmployee   Employee?            @relation("TaxExemptionApprovedBy", fields: [approvedByEmployeeId], references: [id], onDelete: SetNull)
+  revokedByEmployee    Employee?            @relation("TaxExemptionRevokedBy", fields: [revokedByEmployeeId], references: [id], onDelete: SetNull)
+  transactionLineTaxes TransactionLineTax[]
+
+  @@unique([companyId, certificateNumber])
+  @@index([companyId, customerId, approvalStatus, isActive])
+  @@index([companyId, customerGroupId, approvalStatus, isActive])
+  @@map("tax_exemptions")
+}
+
+model ProductTax {
+  id                  String   @id @default(uuid()) @db.Uuid
+  companyId           BigInt   @map("company_id")
+  productId           BigInt   @map("product_id")
+  taxId               BigInt?  @map("tax_id")
+  taxGroupId          String?  @map("tax_group_id") @db.Uuid
+  priority            Int      @default(100)
+  isActive            Boolean  @default(true) @map("is_active")
+  createdByEmployeeId BigInt?  @map("created_by_employee_id")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  product           Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  tax               Tax?      @relation(fields: [taxId], references: [id], onDelete: Restrict)
+  taxGroup          TaxGroup? @relation(fields: [taxGroupId], references: [id], onDelete: Restrict)
+  createdByEmployee Employee? @relation("ProductTaxCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, productId, isActive, priority])
+  @@map("product_taxes")
+}
+
+model VariantTax {
+  id                  String   @id @default(uuid()) @db.Uuid
+  companyId           BigInt   @map("company_id")
+  productVariantId    BigInt   @map("product_variant_id")
+  taxId               BigInt?  @map("tax_id")
+  taxGroupId          String?  @map("tax_group_id") @db.Uuid
+  priority            Int      @default(100)
+  isActive            Boolean  @default(true) @map("is_active")
+  createdByEmployeeId BigInt?  @map("created_by_employee_id")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  productVariant    ProductVariant @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
+  tax               Tax?           @relation(fields: [taxId], references: [id], onDelete: Restrict)
+  taxGroup          TaxGroup?      @relation(fields: [taxGroupId], references: [id], onDelete: Restrict)
+  createdByEmployee Employee?      @relation("VariantTaxCreatedBy", fields: [createdByEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, productVariantId, isActive, priority])
+  @@map("variant_taxes")
+}
+
+model TransactionLineTax {
+  id                         String               @id @default(uuid()) @db.Uuid
+  companyId                  BigInt               @map("company_id")
+  documentType               String               @map("document_type") @db.VarChar(30)
+  salesOrderLineId           BigInt?              @map("sales_order_line_id")
+  salesInvoiceLineId         BigInt?              @map("sales_invoice_line_id")
+  salesReturnLineId          BigInt?              @map("sales_return_line_id")
+  refundItemId               BigInt?              @map("refund_item_id")
+  sourceTransactionLineTaxId String?              @map("source_transaction_line_tax_id") @db.Uuid
+  taxId                      BigInt?              @map("tax_id")
+  taxRateId                  BigInt?              @map("tax_rate_id")
+  taxGroupId                 String?              @map("tax_group_id") @db.Uuid
+  taxRuleId                  String?              @map("tax_rule_id") @db.Uuid
+  taxExemptionId             String?              @map("tax_exemption_id") @db.Uuid
+  taxCode                    String               @map("tax_code") @db.VarChar(40)
+  taxName                    String               @map("tax_name") @db.VarChar(150)
+  taxTypeCode                String               @map("tax_type_code") @db.VarChar(30)
+  appliedRate                Decimal              @default(0.000000) @map("applied_rate") @db.Decimal(9, 6)
+  fixedAmount                Decimal?             @map("fixed_amount") @db.Decimal(18, 4)
+  calculationMethod          TaxCalculationMethod @map("calculation_method")
+  isCompound                 Boolean              @default(false) @map("is_compound")
+  calculationSequence        Int                  @default(100) @map("calculation_sequence")
+  pricingMode                TaxPricingMode       @map("pricing_mode")
+  currencyCode               String               @map("currency_code") @db.VarChar(10)
+  taxableAmount              Decimal              @map("taxable_amount") @db.Decimal(18, 4)
+  taxAmount                  Decimal              @map("tax_amount") @db.Decimal(18, 4)
+  exemptedAmount             Decimal              @default(0.0000) @map("exempted_amount") @db.Decimal(18, 4)
+  isExempt                   Boolean              @default(false) @map("is_exempt")
+  isReversal                 Boolean              @default(false) @map("is_reversal")
+  calculationVersion         String               @default("1.0") @map("calculation_version") @db.VarChar(20)
+  isLocked                   Boolean              @default(false) @map("is_locked")
+  createdAt                  DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company                  Company              @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  salesOrderLine           SalesOrderLine?      @relation(fields: [salesOrderLineId], references: [id], onDelete: Cascade)
+  salesInvoiceLine         SalesInvoiceLine?    @relation(fields: [salesInvoiceLineId], references: [id], onDelete: Cascade)
+  salesReturnLine          SalesReturnLine?     @relation(fields: [salesReturnLineId], references: [id], onDelete: Cascade)
+  refundItem               RefundItem?          @relation(fields: [refundItemId], references: [id], onDelete: Cascade)
+  sourceTransactionLineTax TransactionLineTax?  @relation("TaxSnapshotReversal", fields: [sourceTransactionLineTaxId], references: [id], onDelete: Restrict)
+  reversals                TransactionLineTax[] @relation("TaxSnapshotReversal")
+  tax                      Tax?                 @relation(fields: [taxId], references: [id], onDelete: Restrict)
+  taxRate                  TaxRate?             @relation(fields: [taxRateId], references: [id], onDelete: Restrict)
+  taxGroup                 TaxGroup?            @relation(fields: [taxGroupId], references: [id], onDelete: Restrict)
+  taxRule                  TaxRule?             @relation(fields: [taxRuleId], references: [id], onDelete: Restrict)
+  taxExemption             TaxExemption?        @relation(fields: [taxExemptionId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, documentType, createdAt])
+  @@index([salesOrderLineId])
+  @@index([salesInvoiceLineId])
+  @@index([salesReturnLineId])
+  @@index([refundItemId])
+  @@index([taxId])
+  @@index([sourceTransactionLineTaxId])
+  @@map("transaction_line_taxes")
+}
+
+model TaxAuditLog {
+  id              String         @id @default(uuid()) @db.Uuid
+  companyId       BigInt         @map("company_id")
+  actorEmployeeId BigInt?        @map("actor_employee_id")
+  action          TaxAuditAction
+  entityType      String         @map("entity_type") @db.VarChar(60)
+  entityId        String         @map("entity_id") @db.VarChar(100)
+  beforeState     Json?          @map("before_state")
+  afterState      Json?          @map("after_state")
+  reason          String?        @db.Text
+  correlationId   String?        @map("correlation_id") @db.VarChar(100)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company       Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  actorEmployee Employee? @relation("TaxAuditActor", fields: [actorEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, entityType, entityId, createdAt(sort: Desc)])
+  @@index([companyId, action, createdAt(sort: Desc)])
+  @@index([actorEmployeeId, createdAt(sort: Desc)])
+  @@map("tax_audit_logs")
 }
 

@@ -45,6 +45,7 @@ describe('Tax Inheritance, Variant Overrides & Storage Compliance (User Story 6)
 
     const stdTax = await prisma.tax.create({
       data: {
+        companyId: testCompanyId,
         jurisdictionId: jurisdiction.id,
         taxTypeId: taxType.id,
         taxCategoryId: taxCat.id,
@@ -52,6 +53,7 @@ describe('Tax Inheritance, Variant Overrides & Storage Compliance (User Story 6)
         name: 'Standard 15% VAT',
         taxRates: {
           create: {
+            companyId: testCompanyId,
             rate: 15.0,
             effectiveFrom: new Date('2020-01-01'),
           },
@@ -62,6 +64,7 @@ describe('Tax Inheritance, Variant Overrides & Storage Compliance (User Story 6)
 
     const zeroTax = await prisma.tax.create({
       data: {
+        companyId: testCompanyId,
         jurisdictionId: jurisdiction.id,
         taxTypeId: taxType.id,
         taxCategoryId: taxCat.id,
@@ -69,6 +72,7 @@ describe('Tax Inheritance, Variant Overrides & Storage Compliance (User Story 6)
         name: 'Zero-Rated 0% VAT',
         taxRates: {
           create: {
+            companyId: testCompanyId,
             rate: 0.0,
             effectiveFrom: new Date('2020-01-01'),
           },
@@ -115,6 +119,7 @@ describe('Tax Inheritance, Variant Overrides & Storage Compliance (User Story 6)
         variantName: 'Zero Tax Variant Override',
         sku: `SKU-OVR-${Date.now()}`,
         taxId: zeroTaxId,
+        taxAssignmentMode: 'OVERRIDE',
       },
     })
     overrideVariantId = var2.id

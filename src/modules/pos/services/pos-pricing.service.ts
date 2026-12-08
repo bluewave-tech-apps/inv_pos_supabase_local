@@ -9,6 +9,8 @@
 import Decimal from 'decimal.js'
 import { prisma } from '@/lib/db/prisma'
 import { PricingResolutionService } from '@/modules/pricing/services/pricing-resolution.service'
+import { TaxCalculationService } from '@/modules/taxes/services/tax-calculation.service'
+import type { TaxCalculationLineInput, TaxCalculationResult } from '@/modules/taxes/types/tax.types'
 import type {
   PricingResolutionContext,
   PricingResolutionResult,
@@ -394,5 +396,65 @@ export class PosPricingService {
       totalVariance: variance.toFixed(4),
       linesDiff,
     }
+  }
+
+  /**
+   * Authoritative live POS cart tax calculation (supports suspended cart resume,
+   * variant overrides, customer exemptions, rules, and price-list tax-inclusive mode).
+   */
+  public static async calculateCartTaxes(params: {
+    companyId: string
+    posTerminalId?: string | null
+    salesChannelId?: string | null
+    branchId?: string | null
+    customerId?: string | null
+    currencyCode?: string
+    transactionDate?: string
+    orderLevelDiscountAmount?: string
+    lines: TaxCalculationLineInput[]
+  }): Promise<TaxCalculationResult> {
+    if (params.lines.length === 0) {
+      return {
+        calculationVersion: '1.0',
+        companyId: params.companyId,
+        currencyCode: params.currencyCode ?? 'EGP',
+        transactionDate: params.transactionDate ?? new Date().toISOString().slice(0, 10),
+        subtotal: '0.0000',
+        taxableSubtotal: '0.0000',
+        lineDiscountTotal: '0.0000',
+        orderDiscountTotal: '0.0000',
+        discountTotal: '0.0000',
+        taxTotal: '0.0000',
+        exemptedTaxTotal: '0.0000',
+        grandTotal: '0.0000',
+        roundingConfig: {
+          roundingMethod: 'HALF_UP',
+          roundingPrecision: 2,
+          roundingLevel: 'LINE',
+        },
+        lines: [],
+        taxSummary: [],
+      }
+    }
+
+    const terminalCtx = await this.resolveTerminalCommercialContext(
+      params.companyId,
+      params.posTerminalId,
+      params.salesChannelId,
+      undefined,
+      params.branchId,
+    )
+
+    return TaxCalculationService.calculateDocument({
+      companyId: params.companyId,
+      transactionDate: params.transactionDate ?? new Date().toISOString().slice(0, 10),
+      transactionType: 'POS_SALE',
+      currencyCode: params.currencyCode ?? 'EGP',
+      customerId: params.customerId ?? null,
+      salesChannelId: terminalCtx.salesChannelId ?? null,
+      branchId: terminalCtx.branchId ?? null,
+      orderLevelDiscountAmount: params.orderLevelDiscountAmount ?? '0.0000',
+      lines: params.lines,
+    })
   }
 }

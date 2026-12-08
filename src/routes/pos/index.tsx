@@ -123,6 +123,7 @@ function POSTerminalCashierPage() {
     overrideReason,
     approvedByEmployeeId,
     overrideApprovalId,
+    taxPreview,
     clearCart,
     getTotals,
   } = usePOSCartStore();
@@ -426,7 +427,7 @@ function POSTerminalCashierPage() {
 
   const totals = getTotals();
 
-  const grandTotalNum = Number(totals.grandTotal);
+  const grandTotalNum = Number(taxPreview?.grandTotal ?? totals.grandTotal);
   const roundedGrandTotal =
     roundingIncrement > 0
       ? Math.round(grandTotalNum / roundingIncrement) * roundingIncrement
@@ -961,6 +962,8 @@ function POSTerminalCashierPage() {
           allowOverTenderCashOnly={allowOverTenderCashOnly}
           requireReferenceForCard={requireReferenceForCard}
           enabledPaymentMethods={enabledPaymentMethods}
+          taxSummary={taxPreview?.taxSummary}
+          taxTotal={taxPreview?.taxTotal ?? totals.taxTotal}
         />
 
         <PosCheckoutReceiptModal

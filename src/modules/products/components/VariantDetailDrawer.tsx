@@ -23,6 +23,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { useToggleVariantStatus } from '../hooks/useProductVariants'
 import { MinimumSellingPriceCard } from '@/modules/pricing/components/MinimumSellingPriceCard'
+import { VariantTaxOverridePanel } from '@/modules/taxes/components/blocks/VariantTaxOverridePanel'
 import type { ProductVariantDto } from '../types/products.types'
 
 interface VariantDetailDrawerProps {
@@ -174,6 +175,8 @@ export function VariantDetailDrawer({
               {formatLocaleDate(variant.updatedAt, i18n.language)}
             </span>
           </div>
+
+          <VariantTaxOverridePanel variantId={variant.id} />
 
           <MinimumSellingPriceCard
             productId={variant.productId}

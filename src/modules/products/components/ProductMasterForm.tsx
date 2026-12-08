@@ -40,6 +40,7 @@ import { AttributeManagerDialog } from './AttributeManagerDialog'
 import { useUnitsOfMeasure } from '@/modules/units/hooks/useUnitsOfMeasure'
 import { useTaxes } from '@/modules/finance/hooks/useTaxes'
 import { MinimumSellingPriceCard } from '@/modules/pricing/components/MinimumSellingPriceCard'
+import { ProductTaxAssignmentPanel } from '@/modules/taxes/components/blocks/ProductTaxAssignmentPanel'
 import type { ProductDetailDto, AttributeDisplayType, ProductAttributeDto } from '../types/products.types'
 
 interface ProductMasterFormProps {
@@ -1186,10 +1187,13 @@ export function ProductMasterForm({ initialData, isEdit = false }: ProductMaster
           </Card>
 
           {isEdit && initialData?.id && (
-            <MinimumSellingPriceCard
-              productId={initialData.id}
-              defaultUomId={initialData.baseUomId ? String(initialData.baseUomId) : undefined}
-            />
+            <>
+              <ProductTaxAssignmentPanel productId={initialData.id} />
+              <MinimumSellingPriceCard
+                productId={initialData.id}
+                defaultUomId={initialData.baseUomId ? String(initialData.baseUomId) : undefined}
+              />
+            </>
           )}
         </div>
       </div>

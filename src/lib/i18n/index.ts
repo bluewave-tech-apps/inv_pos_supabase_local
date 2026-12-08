@@ -50,6 +50,8 @@ import enStockCount from '@/locales/en/stock-count.json'
 import arStockCount from '@/locales/ar/stock-count.json'
 import enStores from '@/locales/en/stores.json'
 import arStores from '@/locales/ar/stores.json'
+import enTaxes from '@/locales/en/taxes.json'
+import arTaxes from '@/locales/ar/taxes.json'
 import enSuppliers from '@/locales/en/suppliers.json'
 import arSuppliers from '@/locales/ar/suppliers.json'
 import enTransactions from '@/locales/en/transactions.json'
@@ -98,6 +100,7 @@ const resources = {
       stockCount: { ...(enTranslations.stockCount || {}), ...enStockCount },
       stores: enStores,
       suppliers: enSuppliers,
+      taxes: enTaxes,
       transactions: { ...(enTranslations.transactions || {}), ...enTransactions },
       transfers: enTransfers,
       units: enUnits,
@@ -131,6 +134,7 @@ const resources = {
     stockCount: enStockCount,
     stores: enStores,
     suppliers: enSuppliers,
+    taxes: enTaxes,
     transactions: enTransactions,
     transfers: enTransfers,
     units: enUnits,
@@ -171,6 +175,7 @@ const resources = {
       stockCount: { ...(arTranslations.stockCount || {}), ...arStockCount },
       stores: arStores,
       suppliers: arSuppliers,
+      taxes: arTaxes,
       transactions: { ...(arTranslations.transactions || {}), ...arTransactions },
       transfers: arTransfers,
       units: arUnits,
@@ -204,6 +209,7 @@ const resources = {
     stockCount: arStockCount,
     stores: arStores,
     suppliers: arSuppliers,
+    taxes: arTaxes,
     transactions: arTransactions,
     transfers: arTransfers,
     units: arUnits,
