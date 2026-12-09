@@ -6,6 +6,7 @@
  */
 
 import React, { useState, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
@@ -58,6 +59,7 @@ export const ProofOfDeliveryModal: React.FC<ProofOfDeliveryModalProps> = ({
   readOnly = false,
   onSubmit,
 }) => {
+  const { t } = useTranslation('fulfillment');
   const [recipientName, setRecipientName] = useState(
     existingPod?.recipientName || recipientDefaultName
   );
@@ -150,7 +152,7 @@ export const ProofOfDeliveryModal: React.FC<ProofOfDeliveryModalProps> = ({
       }
       onClose();
     } catch (err: any) {
-      setError(err.message || 'Failed to submit Proof of Delivery.');
+      setError(err.message || t('components.podModal.submitError'));
     } finally {
       setIsSubmitting(false);
     }
@@ -162,10 +164,12 @@ export const ProofOfDeliveryModal: React.FC<ProofOfDeliveryModalProps> = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileCheck2 className="w-5 h-5 text-primary" />
-            {readOnly ? 'Proof of Delivery Details' : 'Record Proof of Delivery'}
+            {readOnly
+              ? t('components.podModal.titleReadOnly')
+              : t('components.podModal.titleEdit')}
           </DialogTitle>
           <DialogDescription>
-            Shipment #{shipmentNumber} - Capture recipient signature, photo, and OTP confirmation
+            {t('components.podModal.description', { shipmentNumber })}
           </DialogDescription>
         </DialogHeader>
 
@@ -179,12 +183,14 @@ export const ProofOfDeliveryModal: React.FC<ProofOfDeliveryModalProps> = ({
 
           {/* Recipient Name */}
           <div className="space-y-1">
-            <Label className="text-xs font-semibold">Recipient Full Name</Label>
+            <Label className="text-xs font-semibold">
+              {t('components.podModal.recipientNameLabel')}
+            </Label>
             <Input
               value={recipientName}
               onChange={(e) => setRecipientName(e.target.value)}
               disabled={readOnly}
-              placeholder="Full name of person receiving parcel"
+              placeholder={t('components.podModal.recipientNamePlaceholder')}
               className="h-9 text-xs"
             />
           </div>
@@ -193,14 +199,15 @@ export const ProofOfDeliveryModal: React.FC<ProofOfDeliveryModalProps> = ({
           <div className="space-y-1">
             <Label className="text-xs font-semibold flex items-center gap-1.5">
               <KeyRound className="w-3.5 h-3.5 text-muted-foreground" />
-              Customer Delivery OTP Code (Optional / Configurable)
+              {t('components.podModal.otpLabel')}
             </Label>
             <Input
               value={otpCode}
               onChange={(e) => setOtpCode(e.target.value.toUpperCase())}
               disabled={readOnly}
-              placeholder="e.g. 8492"
+              placeholder={t('components.podModal.otpPlaceholder')}
               className="h-9 text-xs font-mono tracking-widest uppercase"
+              dir="ltr"
               maxLength={10}
             />
           </div>
@@ -210,7 +217,7 @@ export const ProofOfDeliveryModal: React.FC<ProofOfDeliveryModalProps> = ({
             <div className="flex items-center justify-between">
               <Label className="text-xs font-semibold flex items-center gap-1.5">
                 <PenTool className="w-3.5 h-3.5 text-muted-foreground" />
-                Customer Signature
+                {t('components.podModal.signatureLabel')}
               </Label>
               {!readOnly && (
                 <Button
@@ -220,7 +227,7 @@ export const ProofOfDeliveryModal: React.FC<ProofOfDeliveryModalProps> = ({
                   onClick={clearSignature}
                   className="h-6 text-[11px] text-muted-foreground"
                 >
-                  <RotateCcw className="w-3 h-3 mr-1" /> Clear
+                  <RotateCcw className="w-3 h-3 me-1" /> {t('components.podModal.clearBtn')}
                 </Button>
               )}
             </div>
@@ -228,7 +235,7 @@ export const ProofOfDeliveryModal: React.FC<ProofOfDeliveryModalProps> = ({
               <div className="p-2 border rounded-md bg-muted/20 flex items-center justify-center">
                 <img
                   src={existingPod.signatureAssetUrl}
-                  alt="Customer Signature"
+                  alt={t('components.podModal.signatureAlt')}
                   className="max-h-32 object-contain"
                 />
               </div>
@@ -252,13 +259,13 @@ export const ProofOfDeliveryModal: React.FC<ProofOfDeliveryModalProps> = ({
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold flex items-center gap-1.5">
               <Camera className="w-3.5 h-3.5 text-muted-foreground" />
-              Delivery Location / Parcel Photo
+              {t('components.podModal.photoLabel')}
             </Label>
             {photoUrl ? (
               <div className="relative border rounded-md p-2 bg-muted/20 text-center">
                 <img
                   src={photoUrl}
-                  alt="Delivery Proof"
+                  alt={t('components.podModal.photoAlt')}
                   className="max-h-40 mx-auto rounded object-contain"
                 />
                 {!readOnly && (
@@ -269,7 +276,7 @@ export const ProofOfDeliveryModal: React.FC<ProofOfDeliveryModalProps> = ({
                     onClick={() => setPhotoUrl(null)}
                     className="mt-2 text-xs h-7"
                   >
-                    Change Photo
+                    {t('components.podModal.changePhotoBtn')}
                   </Button>
                 )}
               </div>
@@ -283,11 +290,13 @@ export const ProofOfDeliveryModal: React.FC<ProofOfDeliveryModalProps> = ({
                   className="text-xs h-9 cursor-pointer"
                 />
                 <span className="text-[11px] text-muted-foreground block mt-1">
-                  Upload parcel at doorstep or recipient receiving parcel
+                  {t('components.podModal.photoUploadHint')}
                 </span>
               </div>
             ) : (
-              <div className="text-xs text-muted-foreground italic">No photo recorded</div>
+              <div className="text-xs text-muted-foreground italic">
+                {t('components.podModal.noPhotoRecorded')}
+              </div>
             )}
           </div>
 
@@ -302,19 +311,21 @@ export const ProofOfDeliveryModal: React.FC<ProofOfDeliveryModalProps> = ({
                 className="rounded border-gray-300 text-primary focus:ring-primary"
               />
               <Label htmlFor="manualConfirmed" className="text-xs text-muted-foreground">
-                Confirm parcel was handed directly to the authorized recipient
+                {t('components.podModal.manualConfirmLabel')}
               </Label>
             </div>
           )}
 
           {/* Notes */}
           <div className="space-y-1">
-            <Label className="text-xs font-medium">Delivery Remarks</Label>
+            <Label className="text-xs font-medium">
+              {t('components.podModal.remarksLabel')}
+            </Label>
             <Input
               value={deliveryNotes}
               onChange={(e) => setDeliveryNotes(e.target.value)}
               disabled={readOnly}
-              placeholder="Left with security, doorstep delivery, etc."
+              placeholder={t('components.podModal.remarksPlaceholder')}
               className="h-8 text-xs"
             />
           </div>
@@ -322,7 +333,7 @@ export const ProofOfDeliveryModal: React.FC<ProofOfDeliveryModalProps> = ({
 
         <DialogFooter className="gap-2 sm:gap-0">
           <Button variant="outline" size="sm" onClick={onClose} disabled={isSubmitting}>
-            {readOnly ? 'Close' : 'Cancel'}
+            {readOnly ? t('common.close') : t('common.cancel')}
           </Button>
           {!readOnly && (
             <Button
@@ -331,8 +342,10 @@ export const ProofOfDeliveryModal: React.FC<ProofOfDeliveryModalProps> = ({
               disabled={isSubmitting}
               className="bg-emerald-600 hover:bg-emerald-700 text-white"
             >
-              <ShieldCheck className="w-4 h-4 mr-1.5" />
-              {isSubmitting ? 'Submitting...' : 'Confirm Delivery'}
+              <ShieldCheck className="w-4 h-4 me-1.5" />
+              {isSubmitting
+                ? t('components.podModal.submitting')
+                : t('components.podModal.confirmDeliveryBtn')}
             </Button>
           )}
         </DialogFooter>

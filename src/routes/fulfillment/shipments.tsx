@@ -6,7 +6,10 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { formatLocaleDate } from '@/lib/i18n/format';
+import { translateFulfillmentEnum } from '@/modules/fulfillment/utils/fulfillment-i18n';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   listShipmentsFn,
@@ -30,6 +33,7 @@ export const Route = createFileRoute('/fulfillment/shipments')({
 });
 
 function ShipmentsPage() {
+  const { t, i18n } = useTranslation('fulfillment');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [selectedPickupShipment, setSelectedPickupShipment] = useState<ShipmentRow | null>(null);
@@ -57,22 +61,32 @@ function ShipmentsPage() {
     mutationFn: () => syncFleetbaseShipmentsFn({}),
     onSuccess: (res) => {
       if (res.updatedCount > 0) {
-        const parts = [`Synced ${res.updatedCount} shipment(s)`];
-        if (res.completedCount > 0) parts.push(`${res.completedCount} completed`);
+        const parts = [t('pages.shipments.toasts.syncedCount', { count: res.updatedCount })];
+        if (res.completedCount > 0) {
+          parts.push(
+            t('pages.shipments.toasts.completedSuffix', { count: res.completedCount })
+          );
+        }
         if (res.backfilledTrackingCount > 0) {
-          parts.push(`${res.backfilledTrackingCount} tracking code(s) linked`);
+          parts.push(
+            t('pages.shipments.toasts.trackingBackfilledSuffix', {
+              count: res.backfilledTrackingCount,
+            })
+          );
         }
         toast.success(parts.join(' • '));
         invalidateFleetbaseQueries();
       } else {
-        toast.info(`Checked ${res.checkedCount} Fleetbase shipment(s) — all up to date`);
+        toast.info(t('pages.shipments.toasts.allUpToDate', { count: res.checkedCount }));
       }
       if (res.errors.length > 0) {
-        toast.warning(`Some Fleetbase orders reported errors: ${res.errors[0]}`);
+        toast.warning(
+          t('pages.shipments.toasts.syncWarnings', { error: res.errors[0] })
+        );
       }
     },
     onError: (err: any) => {
-      toast.error(err?.message || 'Failed to sync Fleetbase shipments');
+      toast.error(err?.message || t('pages.shipments.toasts.syncAllError'));
     },
   });
 
@@ -83,16 +97,24 @@ function ShipmentsPage() {
     },
     onSuccess: (res: any) => {
       if (res?.reconcileResult?.updated) {
+        const statusLabel = `${translateFulfillmentEnum(t, 'statuses', res.status)}${res.trackingNumber ? ` • ${res.trackingNumber}` : ''}`;
         toast.success(
-          `Shipment ${res.shipmentNumber} synced (${res.status}${res.trackingNumber ? ` • ${res.trackingNumber}` : ''})`
+          t('pages.shipments.toasts.singleSynced', {
+            shipmentNumber: res.shipmentNumber,
+            status: statusLabel,
+          })
         );
         invalidateFleetbaseQueries();
       } else {
-        toast.info(`Shipment ${res?.shipmentNumber || ''} is already up to date with Fleetbase`);
+        toast.info(
+          t('pages.shipments.toasts.singleAlreadyUpToDate', {
+            shipmentNumber: res?.shipmentNumber || '',
+          })
+        );
       }
     },
     onError: (err: any) => {
-      toast.error(err?.message || 'Failed to sync shipment with Fleetbase');
+      toast.error(err?.message || t('pages.shipments.toasts.singleSyncError'));
     },
     onSettled: () => {
       setSyncingShipmentId(null);
@@ -111,11 +133,11 @@ function ShipmentsPage() {
         },
       }),
     onSuccess: () => {
-      toast.success('Goods Issue posted successfully via StockPostingEngine');
+      toast.success(t('pages.shipments.toasts.giPosted'));
       queryClient.invalidateQueries({ queryKey: ['shipments'] });
     },
     onError: (err: any) => {
-      toast.error(err.message || 'Failed to post Goods Issue');
+      toast.error(err.message || t('pages.shipments.toasts.giError'));
     },
   });
 
@@ -140,11 +162,11 @@ function ShipmentsPage() {
         },
       }),
     onSuccess: () => {
-      toast.success('Shipment dispatched and handed over to courier');
+      toast.success(t('pages.shipments.toasts.courierDispatched'));
       queryClient.invalidateQueries({ queryKey: ['shipments'] });
     },
     onError: (err: any) => {
-      toast.error(err.message || 'Courier handover failed');
+      toast.error(err.message || t('pages.shipments.toasts.courierHandoverError'));
     },
   });
 
@@ -167,11 +189,11 @@ function ShipmentsPage() {
         },
       }),
     onSuccess: () => {
-      toast.success('Customer pickup verified and handed over');
+      toast.success(t('pages.shipments.toasts.pickupVerified'));
       queryClient.invalidateQueries({ queryKey: ['shipments'] });
     },
     onError: (err: any) => {
-      toast.error(err.message || 'Pickup verification failed');
+      toast.error(err.message || t('pages.shipments.toasts.pickupVerifyError'));
     },
   });
 
@@ -179,20 +201,20 @@ function ShipmentsPage() {
     id: s.id.toString(),
     shipmentNumber: s.shipmentNumber,
     fulfillmentId: s.fulfillmentId.toString(),
-    fulfillmentNumber: s.fulfillment?.fulfillmentNumber || 'N/A',
+    fulfillmentNumber: s.fulfillment?.fulfillmentNumber || t('common.na'),
     shipmentType: s.shipmentType,
     status: s.status,
     carrierCode: s.carrierCode,
     trackingNumber: s.trackingNumber,
     fleetbaseOrderId: s.fleetbaseOrderId ?? null,
     deliveredAt: s.deliveredAt ? new Date(s.deliveredAt).toISOString() : null,
-    recipientName: s.addressSnapshot?.recipientName || 'Direct Pickup',
+    recipientName: s.addressSnapshot?.recipientName || t('common.directPickup'),
     city: s.addressSnapshot?.city || '',
     street: s.addressSnapshot?.street || '',
     deliveryFee: s.deliveryFee?.toString() || '0.00',
     goodsIssueTransactionId: s.goodsIssueTransactionId?.toString() || null,
     pickupVerificationCode: s.pickupVerificationCode,
-    createdAt: new Date(s.createdAt).toLocaleDateString(),
+    createdAt: formatLocaleDate(s.createdAt, i18n.language),
   }));
 
   const hasPendingFleetbaseSync = rows.some(
@@ -239,9 +261,9 @@ function ShipmentsPage() {
     <div className="p-6 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Shipment Management</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{t('pages.shipments.title')}</h1>
           <p className="text-sm text-muted-foreground">
-            Monitor shipments, handle customer pickup verification, and dispatch parcels to Fleetbase
+            {t('pages.shipments.subtitle')}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -253,12 +275,14 @@ function ShipmentsPage() {
             className="gap-1.5 text-xs"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${syncAllMutation.isPending ? 'animate-spin' : ''}`} />
-            {syncAllMutation.isPending ? 'Syncing Fleetbase...' : 'Sync Fleetbase'}
+            {syncAllMutation.isPending
+              ? t('pages.shipments.syncingFleetbase')
+              : t('pages.shipments.syncFleetbase')}
           </Button>
           <Link to="/fulfillment/fleetbase">
             <Button variant="outline" size="sm" className="gap-2 text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
               <Truck className="w-4 h-4 text-blue-600" />
-              Fleetbase Fleet Hub
+              {t('pages.shipments.fleetbaseHubBtn')}
             </Button>
           </Link>
         </div>
@@ -279,11 +303,11 @@ function ShipmentsPage() {
           });
         }}
         onCourierHandover={(shipment) => {
-          const carrier = prompt('Enter Carrier (e.g. DHL, ARAMEX):', 'DHL');
+          const carrier = prompt(t('pages.shipments.prompts.enterCarrier'), 'DHL');
           if (!carrier) return;
-          const tracking = prompt('Enter Tracking Number:');
+          const tracking = prompt(t('pages.shipments.prompts.enterTracking'));
           if (!tracking) return;
-          const agent = prompt('Enter Courier Agent Name:');
+          const agent = prompt(t('pages.shipments.prompts.enterAgent'));
           if (!agent) return;
           courierHandoverMutation.mutate({
             shipmentId: shipment.id,

@@ -6,6 +6,9 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
+import { translateFulfillmentEnum } from '../../utils/fulfillment-i18n';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -43,6 +46,7 @@ export const DispatchCenterView: React.FC<DispatchCenterViewProps> = ({
   onPostGoodsIssue,
   onFleetbaseDispatch,
 }) => {
+  const { t } = useTranslation('fulfillment');
   const [selectedShipment, setSelectedShipment] = useState<ShipmentRow | null>(null);
   const [carrierCode, setCarrierCode] = useState('DHL');
   const [trackingNumber, setTrackingNumber] = useState('');
@@ -63,7 +67,7 @@ export const DispatchCenterView: React.FC<DispatchCenterViewProps> = ({
   const handleDispatch = async () => {
     if (!selectedShipment) return;
     if (!trackingNumber.trim() || !handoverRecipientName.trim()) {
-      alert('Tracking number and recipient name are required for dispatch.');
+      toast.error(t('components.dispatchCenter.errors.trackingAndRecipientRequired'));
       return;
     }
 
@@ -89,7 +93,7 @@ export const DispatchCenterView: React.FC<DispatchCenterViewProps> = ({
       setHandoverRecipientName('');
       setNotes('');
     } catch (err: any) {
-      alert(err.message || 'Dispatch failed.');
+      toast.error(err.message || t('components.dispatchCenter.errors.dispatchFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -105,30 +109,32 @@ export const DispatchCenterView: React.FC<DispatchCenterViewProps> = ({
               <div>
                 <CardTitle className="text-lg flex items-center gap-2">
                   <Truck className="w-5 h-5 text-primary" />
-                  Dispatch Queue
+                  {t('components.dispatchCenter.queueTitle')}
                 </CardTitle>
                 <CardDescription>
-                  Parcels ready for 3PL carrier handover or internal fleet dispatch
+                  {t('components.dispatchCenter.queueDesc')}
                 </CardDescription>
               </div>
               <div className="relative w-56">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Filter queue..."
+                  placeholder={t('components.dispatchCenter.filterPlaceholder')}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="pl-8 h-9 text-xs"
+                  className="ps-8 h-9 text-xs"
                 />
               </div>
             </div>
           </CardHeader>
           <CardContent>
             {isLoading ? (
-              <div className="p-8 text-center text-muted-foreground">Loading queue...</div>
+              <div className="p-8 text-center text-muted-foreground">
+                {t('components.dispatchCenter.loadingQueue')}
+              </div>
             ) : readyShipments.length === 0 ? (
               <div className="p-8 text-center text-muted-foreground border rounded-lg border-dashed">
                 <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
-                All orders dispatched! No shipments currently waiting in the dispatch queue.
+                {t('components.dispatchCenter.emptyQueue')}
               </div>
             ) : (
               <div className="space-y-3">
@@ -146,30 +152,40 @@ export const DispatchCenterView: React.FC<DispatchCenterViewProps> = ({
                     >
                       <div className="flex items-center justify-between mb-2">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono font-semibold text-sm">
+                          <span className="font-mono font-semibold text-sm" dir="ltr">
                             {shipment.shipmentNumber}
                           </span>
                           <Badge variant="outline" className="text-xs">
-                            {shipment.shipmentType.replace(/_/g, ' ')}
+                            {translateFulfillmentEnum(t, 'shipmentTypes', shipment.shipmentType)}
                           </Badge>
                           {shipment.goodsIssueTransactionId ? (
-                            <Badge className="bg-emerald-600 text-white text-[10px]">GI Posted</Badge>
+                            <Badge className="bg-emerald-600 text-white text-[10px]">
+                              {t('components.dispatchCenter.giPosted')}
+                            </Badge>
                           ) : (
                             <Badge variant="outline" className="text-amber-600 text-[10px] border-amber-300">
-                              GI Pending
+                              {t('components.dispatchCenter.giPending')}
                             </Badge>
                           )}
                         </div>
-                        <span className="text-xs text-muted-foreground font-mono">
-                          Ref: {shipment.fulfillmentNumber}
+                        <span className="text-xs text-muted-foreground font-mono" dir="ltr">
+                          {t('components.dispatchCenter.refPrefix', {
+                            ref: shipment.fulfillmentNumber,
+                          })}
                         </span>
                       </div>
                       <div className="grid grid-cols-2 text-xs text-muted-foreground">
                         <div>
-                          <span className="font-medium text-foreground">Recipient:</span> {shipment.recipientName}
+                          <span className="font-medium text-foreground">
+                            {t('components.dispatchCenter.recipientLabel')}
+                          </span>{' '}
+                          {shipment.recipientName}
                         </div>
-                        <div className="text-right">
-                          <span className="font-medium text-foreground">Destination:</span> {shipment.city}, {shipment.street}
+                        <div className="text-end">
+                          <span className="font-medium text-foreground">
+                            {t('components.dispatchCenter.destinationLabel')}
+                          </span>{' '}
+                          {shipment.city}, {shipment.street}
                         </div>
                       </div>
                     </div>
@@ -187,26 +203,38 @@ export const DispatchCenterView: React.FC<DispatchCenterViewProps> = ({
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
               <Send className="w-5 h-5 text-primary" />
-              Handover Execution
+              {t('components.dispatchCenter.handoverTitle')}
             </CardTitle>
             <CardDescription>
               {selectedShipment
-                ? `Recording handover for #${selectedShipment.shipmentNumber}`
-                : 'Select a shipment from the queue to dispatch'}
+                ? t('components.dispatchCenter.handoverSelectedDesc', {
+                    shipmentNumber: selectedShipment.shipmentNumber,
+                  })
+                : t('components.dispatchCenter.handoverEmptyDesc')}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {selectedShipment ? (
               <div className="space-y-4">
                 <div className="p-3 bg-muted/50 rounded-md text-xs space-y-1">
-                  <div><strong>Destination:</strong> {selectedShipment.recipientName}</div>
-                  <div><strong>Address:</strong> {selectedShipment.city}, {selectedShipment.street}</div>
                   <div>
-                    <strong>Goods Issue:</strong>{' '}
+                    <strong>{t('components.dispatchCenter.destinationLabel')}</strong>{' '}
+                    {selectedShipment.recipientName}
+                  </div>
+                  <div>
+                    <strong>{t('components.dispatchCenter.addressLabel')}</strong>{' '}
+                    {selectedShipment.city}, {selectedShipment.street}
+                  </div>
+                  <div>
+                    <strong>{t('components.dispatchCenter.goodsIssueLabel')}</strong>{' '}
                     {selectedShipment.goodsIssueTransactionId ? (
-                      <span className="text-emerald-600 font-semibold">Ready (Posted)</span>
+                      <span className="text-emerald-600 font-semibold">
+                        {t('components.dispatchCenter.giReady')}
+                      </span>
                     ) : (
-                      <span className="text-amber-600 font-semibold">Will post automatically on dispatch</span>
+                      <span className="text-amber-600 font-semibold">
+                        {t('components.dispatchCenter.giAutoPost')}
+                      </span>
                     )}
                   </div>
                 </div>
@@ -219,47 +247,56 @@ export const DispatchCenterView: React.FC<DispatchCenterViewProps> = ({
                     className="w-full text-xs font-semibold text-blue-700 bg-blue-50/70 border-blue-200 hover:bg-blue-100/80 gap-2 h-9"
                   >
                     <Truck className="w-4 h-4 text-blue-600" />
-                    Dispatch to Fleetbase App
+                    {t('components.dispatchCenter.dispatchFleetbaseBtn')}
                   </Button>
                   <div className="relative my-3">
                     <div className="absolute inset-0 flex items-center">
                       <span className="w-full border-t" />
                     </div>
                     <div className="relative flex justify-center text-[10px] uppercase">
-                      <span className="bg-card px-2 text-muted-foreground">Or Manual Courier Handover</span>
+                      <span className="bg-card px-2 text-muted-foreground">
+                        {t('components.dispatchCenter.manualDivider')}
+                      </span>
                     </div>
                   </div>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-medium">Carrier / Logistics Provider</label>
+                  <label className="text-xs font-medium">
+                    {t('components.dispatchCenter.carrierLabel')}
+                  </label>
                   <select
                     className="w-full h-9 px-3 border rounded-md text-sm bg-background"
                     value={carrierCode}
                     onChange={(e) => setCarrierCode(e.target.value)}
                   >
-                    <option value="DHL">DHL Express</option>
-                    <option value="ARAMEX">Aramex</option>
-                    <option value="SMSA">SMSA Express</option>
-                    <option value="FLEETBASE">Fleetbase Local Fleet</option>
-                    <option value="INTERNAL">Internal Driver</option>
+                    <option value="DHL">{t('components.dispatchCenter.carriers.dhl')}</option>
+                    <option value="ARAMEX">{t('components.dispatchCenter.carriers.aramex')}</option>
+                    <option value="SMSA">{t('components.dispatchCenter.carriers.smsa')}</option>
+                    <option value="FLEETBASE">{t('components.dispatchCenter.carriers.fleetbase')}</option>
+                    <option value="INTERNAL">{t('components.dispatchCenter.carriers.internal')}</option>
                   </select>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-medium">Tracking / Consignment Number *</label>
+                  <label className="text-xs font-medium">
+                    {t('components.dispatchCenter.trackingLabel')}
+                  </label>
                   <Input
-                    placeholder="e.g. TRK-9812739182"
+                    placeholder={t('components.dispatchCenter.trackingPlaceholder')}
                     value={trackingNumber}
                     onChange={(e) => setTrackingNumber(e.target.value)}
                     className="h-9 font-mono text-sm"
+                    dir="ltr"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-medium">Driver / Agent Name *</label>
+                  <label className="text-xs font-medium">
+                    {t('components.dispatchCenter.driverNameLabel')}
+                  </label>
                   <Input
-                    placeholder="Driver or courier agent full name"
+                    placeholder={t('components.dispatchCenter.driverNamePlaceholder')}
                     value={handoverRecipientName}
                     onChange={(e) => setHandoverRecipientName(e.target.value)}
                     className="h-9 text-sm"
@@ -267,9 +304,11 @@ export const DispatchCenterView: React.FC<DispatchCenterViewProps> = ({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-medium">Handover Notes (Optional)</label>
+                  <label className="text-xs font-medium">
+                    {t('components.dispatchCenter.notesLabel')}
+                  </label>
                   <Input
-                    placeholder="Vehicle plate, manifest #, etc."
+                    placeholder={t('components.dispatchCenter.notesPlaceholder')}
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     className="h-9 text-sm"
@@ -281,13 +320,15 @@ export const DispatchCenterView: React.FC<DispatchCenterViewProps> = ({
                   disabled={isSubmitting || !trackingNumber.trim() || !handoverRecipientName.trim()}
                   className="w-full mt-2"
                 >
-                  <PackageCheck className="w-4 h-4 mr-2" />
-                  {isSubmitting ? 'Processing Handover...' : 'Confirm Dispatch & Handover'}
+                  <PackageCheck className="w-4 h-4 me-2" />
+                  {isSubmitting
+                    ? t('components.dispatchCenter.submitting')
+                    : t('components.dispatchCenter.confirmBtn')}
                 </Button>
               </div>
             ) : (
               <div className="p-8 text-center text-muted-foreground border rounded-lg border-dashed text-xs">
-                Click a parcel in the left list to begin the dispatch handover workflow.
+                {t('components.dispatchCenter.selectPrompt')}
               </div>
             )}
           </CardContent>

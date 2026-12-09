@@ -6,7 +6,9 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { createFileRoute } from '@tanstack/react-router';
+import { translateFulfillmentEnum } from '@/modules/fulfillment/utils/fulfillment-i18n';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { listShipmentsFn } from '@/modules/fulfillment/api/shipment-management.server';
@@ -35,6 +37,7 @@ export const Route = createFileRoute('/fulfillment/tracking')({
 type StatusFilterTab = 'ACTIVE' | 'COMPLETED' | 'ALL';
 
 function DeliveryTrackingPage() {
+  const { t } = useTranslation('fulfillment');
   const { shipmentId: searchShipmentId } = Route.useSearch();
   const queryClient = useQueryClient();
   const companyId = '1';
@@ -70,17 +73,20 @@ function DeliveryTrackingPage() {
     mutationFn: () => syncFleetbaseShipmentsFn({}),
     onSuccess: (res) => {
       if (res.updatedCount > 0) {
-        toast.success(
-          `Synced ${res.updatedCount} shipment(s) with Fleetbase${res.completedCount > 0 ? ` • ${res.completedCount} completed` : ''}`
-        );
+        const base = t('pages.tracking.toasts.synced', { count: res.updatedCount });
+        const suffix =
+          res.completedCount > 0
+            ? t('pages.tracking.toasts.completedSuffix', { count: res.completedCount })
+            : '';
+        toast.success(`${base}${suffix}`);
         invalidateTrackingQueries();
       } else {
-        toast.info(`Checked ${res.checkedCount} Fleetbase shipment(s) — all up to date`);
+        toast.info(t('pages.tracking.toasts.allUpToDate', { count: res.checkedCount }));
       }
       queryClient.invalidateQueries({ queryKey: ['shipment-live-tracking'] });
     },
     onError: (err: any) => {
-      toast.error(err?.message || 'Failed to sync with Fleetbase');
+      toast.error(err?.message || t('pages.tracking.toasts.syncError'));
     },
   });
 
@@ -238,9 +244,9 @@ function DeliveryTrackingPage() {
             <Navigation className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Active Delivery Fleet Tracking</h1>
+            <h1 className="text-2xl font-bold tracking-tight">{t('pages.tracking.title')}</h1>
             <p className="text-sm text-muted-foreground">
-              Live Fleetbase order status sync, tracking codes, and driver telemetry surveillance
+              {t('pages.tracking.subtitle')}
             </p>
           </div>
         </div>
@@ -252,7 +258,9 @@ function DeliveryTrackingPage() {
           className="gap-1.5 text-xs"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${syncAllMutation.isPending ? 'animate-spin' : ''}`} />
-          {syncAllMutation.isPending ? 'Syncing with Fleetbase...' : 'Sync with Fleetbase'}
+          {syncAllMutation.isPending
+            ? t('pages.tracking.syncing')
+            : t('pages.tracking.syncBtn')}
         </Button>
       </div>
 
@@ -262,21 +270,34 @@ function DeliveryTrackingPage() {
           <Card className="shadow-sm">
             <CardHeader className="pb-3 space-y-3">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-base">Fleet Deliveries</CardTitle>
+                <CardTitle className="text-base">{t('pages.tracking.listTitle')}</CardTitle>
                 <Badge variant="secondary" className="font-mono">
                   {filteredShipments.length}
                 </Badge>
               </div>
               <CardDescription className="text-xs">
-                Select a delivery to inspect live Fleetbase status, timeline, and telemetry
+                {t('pages.tracking.listDesc')}
               </CardDescription>
 
               <div className="flex items-center gap-1 bg-muted/50 p-1 rounded-md">
                 {(
                   [
-                    { key: 'ALL', label: `All (${deliveryShipments.length})` },
-                    { key: 'ACTIVE', label: `Active (${activeCount})` },
-                    { key: 'COMPLETED', label: `Completed (${completedCount})` },
+                    {
+                      key: 'ALL',
+                      label: t('pages.tracking.tabs.all', {
+                        count: deliveryShipments.length,
+                      }),
+                    },
+                    {
+                      key: 'ACTIVE',
+                      label: t('pages.tracking.tabs.active', { count: activeCount }),
+                    },
+                    {
+                      key: 'COMPLETED',
+                      label: t('pages.tracking.tabs.completed', {
+                        count: completedCount,
+                      }),
+                    },
                   ] as const
                 ).map((tab) => (
                   <button
@@ -295,23 +316,23 @@ function DeliveryTrackingPage() {
               </div>
 
               <div className="relative">
-                <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                <Search className="absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
-                  placeholder="Search shipment #, tracking code, city..."
+                  placeholder={t('pages.tracking.searchPlaceholder')}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="pl-8 h-8 text-xs"
+                  className="ps-8 h-8 text-xs"
                 />
               </div>
             </CardHeader>
             <CardContent className="space-y-2.5 max-h-[540px] overflow-y-auto">
               {isLoadingShipments ? (
                 <div className="p-6 text-center text-xs text-muted-foreground">
-                  Loading dispatches...
+                  {t('pages.tracking.loading')}
                 </div>
               ) : filteredShipments.length === 0 ? (
                 <div className="p-6 text-center text-xs text-muted-foreground border rounded-lg border-dashed">
-                  No fleet deliveries match your current filter.
+                  {t('pages.tracking.empty')}
                 </div>
               ) : (
                 filteredShipments.map((s: any) => {
@@ -332,21 +353,26 @@ function DeliveryTrackingPage() {
                       }`}
                     >
                       <div className="flex items-center justify-between mb-1 gap-2">
-                        <span className="font-mono font-semibold truncate">{s.shipmentNumber}</span>
+                        <span className="font-mono font-semibold truncate" dir="ltr">
+                          {s.shipmentNumber}
+                        </span>
                         <Badge className={getStatusBadgeClass(s.status)}>
-                          {s.status.replace(/_/g, ' ')}
+                          {translateFulfillmentEnum(t, 'statuses', s.status)}
                         </Badge>
                       </div>
                       <div className="text-muted-foreground space-y-0.5">
                         <div className="truncate">
-                          <strong>To:</strong> {s.addressSnapshot?.recipientName || 'Customer'}
+                          <strong>{t('pages.tracking.toLabel')}</strong>{' '}
+                          {s.addressSnapshot?.recipientName || t('pages.tracking.customerFallback')}
                         </div>
                         <div className="truncate">
                           {s.addressSnapshot?.city}, {s.addressSnapshot?.street}
                         </div>
                         {s.trackingNumber && (
                           <div className="flex items-center justify-between pt-1 font-mono text-[11px]">
-                            <span className="text-foreground/80">{s.trackingNumber}</span>
+                            <span className="text-foreground/80" dir="ltr">
+                              {s.trackingNumber}
+                            </span>
                             {trackingUrl && (
                               <a
                                 href={trackingUrl}
@@ -355,7 +381,7 @@ function DeliveryTrackingPage() {
                                 onClick={(e) => e.stopPropagation()}
                                 className="text-blue-600 hover:underline inline-flex items-center gap-0.5"
                               >
-                                Track <ExternalLink className="w-3 h-3" />
+                                {t('pages.tracking.trackLink')} <ExternalLink className="w-3 h-3" />
                               </a>
                             )}
                           </div>
@@ -374,7 +400,10 @@ function DeliveryTrackingPage() {
           {selectedShipment ? (
             <DeliveryTrackingMap
               shipmentNumber={selectedShipment.shipmentNumber}
-              recipientName={selectedShipment.addressSnapshot?.recipientName || 'Customer'}
+              recipientName={
+                selectedShipment.addressSnapshot?.recipientName ||
+                t('pages.tracking.customerFallback')
+              }
               destinationAddress={`${selectedShipment.addressSnapshot?.city || ''}, ${
                 selectedShipment.addressSnapshot?.street || ''
               }`}
@@ -387,7 +416,7 @@ function DeliveryTrackingPage() {
           ) : (
             <div className="p-12 text-center text-muted-foreground border rounded-lg border-dashed">
               <Truck className="w-8 h-8 mx-auto mb-2 text-muted-foreground/50" />
-              No shipment selected for tracking display.
+              {t('pages.tracking.noSelection')}
             </div>
           )}
         </div>

@@ -5,6 +5,7 @@
  */
 
 import React, { useState, useRef, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -24,11 +25,13 @@ export const BarcodeSerialScanner: React.FC<BarcodeSerialScannerProps> = ({
   scannedSerials = [],
   onRemoveSerial,
   targetQuantity,
-  placeholder = 'Scan barcode or serial number...',
+  placeholder,
   autoFocus = true,
 }) => {
+  const { t } = useTranslation('fulfillment');
   const [inputValue, setInputValue] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const resolvedPlaceholder = placeholder ?? t('components.barcodeScanner.defaultPlaceholder');
 
   useEffect(() => {
     if (autoFocus && inputRef.current) {
@@ -59,35 +62,50 @@ export const BarcodeSerialScanner: React.FC<BarcodeSerialScannerProps> = ({
     <div className="space-y-3">
       <div className="flex gap-2">
         <div className="relative flex-1">
-          <Scan className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground animate-pulse" />
+          <Scan className="absolute start-3 top-2.5 h-4 w-4 text-muted-foreground animate-pulse" />
           <Input
             ref={inputRef}
             type="text"
-            placeholder={placeholder}
+            placeholder={resolvedPlaceholder}
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={handleKeyDown}
-            className="pl-9 font-mono"
+            className="ps-9 font-mono"
+            dir="ltr"
           />
         </div>
         <Button type="button" onClick={handleManualSubmit} disabled={!inputValue.trim()}>
-          Add
+          {t('components.barcodeScanner.addBtn')}
         </Button>
       </div>
 
       {scannedSerials.length > 0 && (
         <div className="space-y-1.5">
           <div className="flex justify-between items-center text-xs text-muted-foreground">
-            <span>Captured Serials ({scannedSerials.length}{targetQuantity ? ` / ${targetQuantity}` : ''})</span>
+            <span>
+              {targetQuantity
+                ? t('components.barcodeScanner.capturedSerialsWithTarget', {
+                    count: scannedSerials.length,
+                    target: targetQuantity,
+                  })
+                : t('components.barcodeScanner.capturedSerials', {
+                    count: scannedSerials.length,
+                  })}
+            </span>
             {targetQuantity && scannedSerials.length >= targetQuantity && (
               <span className="text-emerald-600 font-semibold flex items-center gap-1">
-                <CheckCircle2 className="h-3 w-3" /> Target Reached
+                <CheckCircle2 className="h-3 w-3" /> {t('components.barcodeScanner.targetReached')}
               </span>
             )}
           </div>
           <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto p-2 bg-muted/30 rounded border">
             {scannedSerials.map((sn, idx) => (
-              <Badge key={idx} variant="secondary" className="font-mono text-xs gap-1 pl-2 pr-1 py-0.5">
+              <Badge
+                key={idx}
+                variant="secondary"
+                className="font-mono text-xs gap-1 ps-2 pe-1 py-0.5"
+                dir="ltr"
+              >
                 <Barcode className="h-3 w-3 text-muted-foreground" />
                 {sn}
                 {onRemoveSerial && (
