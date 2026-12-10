@@ -208,7 +208,7 @@ describe('US4: MinimumSellingPriceService (T044)', () => {
   it('scans active Price List items and reports entries below configured minimum selling price', async () => {
     const service = new MinimumSellingPriceService()
 
-    vi.spyOn(prisma.priceListItem, 'findMany').mockResolvedValue([
+    const findManySpy = vi.spyOn(prisma.priceListItem, 'findMany').mockResolvedValue([
       {
         id: 77n,
         productId: 500n,
@@ -218,7 +218,7 @@ describe('US4: MinimumSellingPriceService (T044)', () => {
         product: { name: 'Laptop Pro', productCode: 'LP-1' },
         productVariant: { sku: 'LP-1-16G' },
         unitOfMeasure: { code: 'EA' },
-        priceListVersion: {
+        version: {
           versionNumber: 2,
           currencyId: 1,
           priceList: {
@@ -255,6 +255,16 @@ describe('US4: MinimumSellingPriceService (T044)', () => {
     ] as any)
 
     const conflicts = await service.scanPriceListConflicts('1')
+    expect(findManySpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          version: expect.any(Object),
+        }),
+        include: expect.objectContaining({
+          version: expect.any(Object),
+        }),
+      })
+    )
     expect(conflicts).toHaveLength(1)
     expect(conflicts[0].configuredUnitPrice).toBe('850.0000')
     expect(conflicts[0].effectiveMinimumPrice).toBe('900.0000')

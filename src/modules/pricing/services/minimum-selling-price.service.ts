@@ -689,16 +689,16 @@ export class MinimumSellingPriceService {
     }
 
     const companyIdBig = BigInt(String(companyId))
-    const items = await p.priceListItem.findMany({
+    const items = await prisma.priceListItem.findMany({
       where: {
         isActive: true,
         ...(priceListVersionId ? { priceListVersionId: BigInt(priceListVersionId) } : {}),
-        priceListVersion: {
+        version: {
           priceList: { companyId: companyIdBig, status: 'ACTIVE', archivedAt: null },
         },
       },
       include: {
-        priceListVersion: {
+        version: {
           include: { priceList: { select: { id: true, code: true, name: true } } },
         },
       },
@@ -712,7 +712,7 @@ export class MinimumSellingPriceService {
         productId: item.productId.toString(),
         productVariantId: item.productVariantId?.toString() ?? null,
         targetUomId: item.unitOfMeasureId.toString(),
-        targetCurrencyId: Number(item.priceListVersion.currencyId),
+        targetCurrencyId: Number(item.version.currencyId),
       })
       if (!eff.found || !eff.effectiveMinimumPrice) continue
       const floor = evaluateMinimumPriceFloor(
@@ -722,10 +722,10 @@ export class MinimumSellingPriceService {
       if (floor.isViolation) {
         conflicts.push({
           priceListItemId: item.id.toString(),
-          priceListId: item.priceListVersion.priceList.id.toString(),
-          priceListCode: item.priceListVersion.priceList.code,
-          priceListName: item.priceListVersion.priceList.name,
-          versionNumber: Number(item.priceListVersion.versionNumber),
+          priceListId: item.version.priceList.id.toString(),
+          priceListCode: item.version.priceList.code,
+          priceListName: item.version.priceList.name,
+          versionNumber: Number(item.version.versionNumber),
           productId: item.productId.toString(),
           productVariantId: item.productVariantId?.toString() ?? null,
           configuredUnitPrice: formatDecimal4(item.unitPrice.toString()),
