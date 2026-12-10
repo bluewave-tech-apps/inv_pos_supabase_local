@@ -5,6 +5,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -40,6 +41,7 @@ export const PackingStation: React.FC<PackingStationProps> = ({
   onCreatePackage,
   onCompletePacking,
 }) => {
+  const { t } = useTranslation('fulfillment');
   const [packageType, setPackageType] = useState<PackageType>('BOX');
   const [grossWeight, setGrossWeight] = useState<string>('1.5');
   const [length, setLength] = useState<string>('30');
@@ -98,7 +100,7 @@ export const PackingStation: React.FC<PackingStationProps> = ({
       }));
 
     if (itemsToPack.length === 0) {
-      toast.error('Please specify at least one item quantity to pack.');
+      toast.error(t('components.packingStation.specifyQuantityError'));
       return;
     }
 
@@ -121,17 +123,24 @@ export const PackingStation: React.FC<PackingStationProps> = ({
             <div>
               <CardTitle className="text-xl font-bold flex items-center gap-2">
                 <PackageCheck className="h-5 w-5 text-primary" />
-                Packing Station: #{fulfillment.fulfillmentNumber}
+                {t('components.packingStation.title', {
+                  fulfillmentNumber: fulfillment.fulfillmentNumber,
+                })}
               </CardTitle>
               <CardDescription>
-                Pack picked / quality-accepted items into barcoded shipping containers and record physical weights & dimensions
+                {t('components.packingStation.description')}
               </CardDescription>
             </div>
             <div className="flex items-center gap-3">
-              <div className="text-right">
-                <div className="text-xs text-muted-foreground">Packing Progress</div>
+              <div className="text-end">
+                <div className="text-xs text-muted-foreground">
+                  {t('components.packingStation.progressLabel')}
+                </div>
                 <div className="text-sm font-bold">
-                  {totalPacked} / {totalPackable} units
+                  {t('components.packingStation.progressUnits', {
+                    packed: totalPacked,
+                    total: totalPackable,
+                  })}
                 </div>
               </div>
               <Button
@@ -140,7 +149,7 @@ export const PackingStation: React.FC<PackingStationProps> = ({
                 className="gap-1.5"
               >
                 <CheckCircle2 className="h-4 w-4" />
-                Complete Packing
+                {t('components.packingStation.completePackingBtn')}
               </Button>
             </div>
           </div>
@@ -154,29 +163,33 @@ export const PackingStation: React.FC<PackingStationProps> = ({
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center gap-2">
                 <Box className="h-4 w-4 text-primary" />
-                New Package Configuration
+                {t('components.packingStation.newPackageTitle')}
               </CardTitle>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleAddPackage} className="space-y-4">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
-                    <Label htmlFor="pkg-type" className="text-xs">Container Type</Label>
+                    <Label htmlFor="pkg-type" className="text-xs">
+                      {t('components.packingStation.containerType')}
+                    </Label>
                     <Select value={packageType} onValueChange={(v: any) => setPackageType(v)}>
                       <SelectTrigger id="pkg-type" className="h-8 text-xs">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="BOX">Box</SelectItem>
-                        <SelectItem value="PALLET">Pallet</SelectItem>
-                        <SelectItem value="ENVELOPE">Envelope</SelectItem>
-                        <SelectItem value="CRATE">Crate</SelectItem>
-                        <SelectItem value="CUSTOM">Custom</SelectItem>
+                        <SelectItem value="BOX">{t('packageTypes.BOX')}</SelectItem>
+                        <SelectItem value="PALLET">{t('packageTypes.PALLET')}</SelectItem>
+                        <SelectItem value="ENVELOPE">{t('packageTypes.ENVELOPE')}</SelectItem>
+                        <SelectItem value="CRATE">{t('packageTypes.CRATE')}</SelectItem>
+                        <SelectItem value="CUSTOM">{t('packageTypes.CUSTOM')}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                   <div>
-                    <Label htmlFor="pkg-weight" className="text-xs">Gross Wt (kg)</Label>
+                    <Label htmlFor="pkg-weight" className="text-xs">
+                      {t('components.packingStation.grossWt')}
+                    </Label>
                     <Input
                       id="pkg-weight"
                       type="number"
@@ -187,7 +200,9 @@ export const PackingStation: React.FC<PackingStationProps> = ({
                     />
                   </div>
                   <div>
-                    <Label htmlFor="pkg-length" className="text-xs">L (cm)</Label>
+                    <Label htmlFor="pkg-length" className="text-xs">
+                      {t('components.packingStation.lengthCm')}
+                    </Label>
                     <Input
                       id="pkg-length"
                       type="number"
@@ -197,19 +212,21 @@ export const PackingStation: React.FC<PackingStationProps> = ({
                     />
                   </div>
                   <div>
-                    <Label htmlFor="pkg-width" className="text-xs">W × H (cm)</Label>
+                    <Label htmlFor="pkg-width" className="text-xs">
+                      {t('components.packingStation.widthHeightCm')}
+                    </Label>
                     <div className="flex gap-1">
                       <Input
                         type="number"
                         className="h-8 text-xs font-mono"
-                        placeholder="W"
+                        placeholder={t('components.packingStation.widthPlaceholder')}
                         value={width}
                         onChange={(e) => setWidth(e.target.value)}
                       />
                       <Input
                         type="number"
                         className="h-8 text-xs font-mono"
-                        placeholder="H"
+                        placeholder={t('components.packingStation.heightPlaceholder')}
                         value={height}
                         onChange={(e) => setHeight(e.target.value)}
                       />
@@ -218,42 +235,59 @@ export const PackingStation: React.FC<PackingStationProps> = ({
                 </div>
 
                 <div>
-                  <Label className="text-xs font-semibold mb-1.5 block">Select Items for this Package</Label>
+                  <Label className="text-xs font-semibold mb-1.5 block">
+                    {t('components.packingStation.selectItemsLabel')}
+                  </Label>
                   <div className="rounded border overflow-hidden">
                     <Table>
                       <TableHeader>
                         <TableRow className="h-8">
-                          <TableHead className="text-xs">Product</TableHead>
-                          <TableHead className="text-xs text-right">Packable</TableHead>
-                          <TableHead className="text-xs text-right">Already Packed</TableHead>
-                          <TableHead className="text-xs text-right">Qty in this Pkg</TableHead>
+                          <TableHead className="text-xs">
+                            {t('components.packingStation.columns.product')}
+                          </TableHead>
+                          <TableHead className="text-xs text-end">
+                            {t('components.packingStation.columns.packable')}
+                          </TableHead>
+                          <TableHead className="text-xs text-end">
+                            {t('components.packingStation.columns.alreadyPacked')}
+                          </TableHead>
+                          <TableHead className="text-xs text-end">
+                            {t('components.packingStation.columns.qtyInPkg')}
+                          </TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {fulfillment.lines.map((l) => {
                           const packable = getPackableQuantity(l).toNumber();
                           const remaining = getRemainingPackableQuantity(l).toNumber();
-                          const sourceLabel = Number(l.acceptedQuantity) > 0 ? 'QC' : 'Picked';
+                          const sourceLabel =
+                            Number(l.acceptedQuantity) > 0
+                              ? t('components.packingStation.sourceQc')
+                              : t('components.packingStation.sourcePicked');
 
                           return (
                             <TableRow key={l.id} className="h-9">
                               <TableCell className="text-xs font-medium">
-                                {l.productName || l.sku || `Item #${l.inventoryItemId}`}
+                                {l.productName ||
+                                  l.sku ||
+                                  t('common.itemFallback', { id: l.inventoryItemId })}
                               </TableCell>
-                              <TableCell className="text-xs text-right">
+                              <TableCell className="text-xs text-end">
                                 <span className="font-mono">{packable}</span>
-                                <span className="ml-1 text-[10px] text-muted-foreground">({sourceLabel})</span>
+                                <span className="ms-1 text-[10px] text-muted-foreground">
+                                  ({sourceLabel})
+                                </span>
                               </TableCell>
-                              <TableCell className="text-xs text-right text-muted-foreground font-mono">
+                              <TableCell className="text-xs text-end text-muted-foreground font-mono">
                                 {l.packedQuantity}
                               </TableCell>
-                              <TableCell className="text-xs text-right">
+                              <TableCell className="text-xs text-end">
                                 <Input
                                   type="number"
                                   step="0.01"
                                   min="0"
                                   max={remaining}
-                                  className="w-20 text-right h-7 ml-auto text-xs font-mono"
+                                  className="w-20 text-end h-7 ms-auto text-xs font-mono"
                                   value={packQuantities[l.id] ?? 0}
                                   onChange={(e) => {
                                     const parsed = Number(e.target.value);
@@ -284,7 +318,7 @@ export const PackingStation: React.FC<PackingStationProps> = ({
                     className="gap-1.5"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    Create Package & Barcode
+                    {t('components.packingStation.createPackageBtn')}
                   </Button>
                 </div>
               </form>
@@ -296,12 +330,12 @@ export const PackingStation: React.FC<PackingStationProps> = ({
         <div className="space-y-4">
           <h3 className="font-semibold text-sm flex items-center gap-1.5">
             <Box className="h-4 w-4 text-primary" />
-            Created Packages ({packages.length})
+            {t('components.packingStation.createdPackagesTitle', { count: packages.length })}
           </h3>
 
           {packages.length === 0 ? (
             <div className="p-8 border rounded-lg text-center text-xs text-muted-foreground bg-muted/20">
-              No packages created yet. Use the form to pack items into containers.
+              {t('components.packingStation.noPackages')}
             </div>
           ) : (
             <div className="space-y-3">

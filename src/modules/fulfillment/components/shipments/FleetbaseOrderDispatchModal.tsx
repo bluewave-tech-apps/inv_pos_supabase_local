@@ -6,7 +6,9 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { translateFulfillmentEnum } from '../../utils/fulfillment-i18n';
 import {
   Dialog,
   DialogContent,
@@ -63,6 +65,7 @@ export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalPr
   actorEmployeeId,
   companyId = '1',
 }) => {
+  const { t } = useTranslation('fulfillment');
   const queryClient = useQueryClient();
   const [selectedOrderConfig, setSelectedOrderConfig] = useState<string>('order_config_aeyxgkfxma');
   const [selectedPickupPlace, setSelectedPickupPlace] = useState<string>('');
@@ -135,7 +138,7 @@ export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalPr
   // Mutation to approve & dispatch
   const dispatchMutation = useMutation({
     mutationFn: async () => {
-      if (!shipment) throw new Error('No shipment selected');
+      if (!shipment) throw new Error(t('components.fleetbaseDispatchModal.errors.noShipment'));
       return await approveAndDispatchToFleetbaseFn({
         data: {
           data: {
@@ -155,10 +158,20 @@ export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalPr
       });
     },
     onSuccess: (res: any) => {
-      const trackingSuffix = res?.trackingNumber ? ` • Tracking: ${res.trackingNumber}` : '';
-      toast.success(
-        `Order sent to Fleetbase successfully (Order #${res.fleetbaseOrderId}${trackingSuffix})`
-      );
+      if (res?.trackingNumber) {
+        toast.success(
+          t('components.fleetbaseDispatchModal.toasts.sentWithTracking', {
+            orderId: res.fleetbaseOrderId,
+            trackingNumber: res.trackingNumber,
+          })
+        );
+      } else {
+        toast.success(
+          t('components.fleetbaseDispatchModal.toasts.sent', {
+            orderId: res.fleetbaseOrderId,
+          })
+        );
+      }
       queryClient.invalidateQueries({ queryKey: ['shipments'] });
       queryClient.invalidateQueries({ queryKey: ['shipments-dispatch'] });
       queryClient.invalidateQueries({ queryKey: ['shipments-tracking'] });
@@ -166,7 +179,7 @@ export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalPr
       onClose();
     },
     onError: (err: any) => {
-      toast.error(err.message || 'Failed to dispatch order to Fleetbase');
+      toast.error(err.message || t('components.fleetbaseDispatchModal.errors.dispatchFailed'));
     },
   });
 
@@ -184,10 +197,13 @@ export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalPr
             </div>
             <div>
               <DialogTitle className="text-lg">
-                Dispatch to Fleetbase Fleet App
+                {t('components.fleetbaseDispatchModal.title')}
               </DialogTitle>
               <DialogDescription className="text-xs">
-                Shipment #{shipment.shipmentNumber} • {shipment.recipientName}
+                {t('components.fleetbaseDispatchModal.subtitle', {
+                  shipmentNumber: shipment.shipmentNumber,
+                  recipientName: shipment.recipientName,
+                })}
               </DialogDescription>
             </div>
           </div>
@@ -198,10 +214,11 @@ export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalPr
           <div className="p-3.5 bg-muted/40 rounded-lg border text-xs space-y-1">
             <div className="flex items-center justify-between font-medium">
               <span className="flex items-center gap-1.5 text-muted-foreground">
-                <MapPin className="w-3.5 h-3.5 text-rose-500" /> Destination
+                <MapPin className="w-3.5 h-3.5 text-rose-500" />{' '}
+                {t('components.fleetbaseDispatchModal.destinationLabel')}
               </span>
               <Badge variant="outline" className="text-[10px]">
-                {shipment.status}
+                {translateFulfillmentEnum(t, 'statuses', shipment.status)}
               </Badge>
             </div>
             <p className="font-semibold text-foreground">
@@ -214,7 +231,7 @@ export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalPr
           <div className="space-y-2">
             <Label className="text-xs font-semibold flex items-center gap-1.5">
               <Workflow className="w-3.5 h-3.5 text-blue-500" />
-              Fleetbase Order Type (Required)
+              {t('components.fleetbaseDispatchModal.orderTypeLabel')}
             </Label>
             <Select
               value={selectedOrderConfig}
@@ -222,13 +239,15 @@ export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalPr
               disabled={isLoadingConfigs || dispatchMutation.isPending}
             >
               <SelectTrigger className="w-full text-xs">
-                <SelectValue placeholder="Select Fleetbase Workflow Type" />
+                <SelectValue
+                  placeholder={t('components.fleetbaseDispatchModal.orderTypePlaceholder')}
+                />
               </SelectTrigger>
               <SelectContent>
                 {orderConfigs.map((cfg) => (
                   <SelectItem key={cfg.id} value={cfg.id} className="text-xs">
                     <span className="font-medium">{cfg.name}</span>
-                    <span className="text-muted-foreground ml-2 font-mono text-[10px]">
+                    <span className="text-muted-foreground ms-2 font-mono text-[10px]" dir="ltr">
                       ({cfg.namespace})
                     </span>
                   </SelectItem>
@@ -248,7 +267,7 @@ export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalPr
                         key={step.code}
                         className="px-1.5 py-0.5 rounded bg-white text-[10px] border border-blue-200 text-blue-800"
                       >
-                        {step.status}
+                        {translateFulfillmentEnum(t, 'fleetbaseStatuses', step.status)}
                       </span>
                     ))}
                   </div>
@@ -261,7 +280,7 @@ export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalPr
           <div className="space-y-2">
             <Label className="text-xs font-semibold flex items-center gap-1.5">
               <Building2 className="w-3.5 h-3.5 text-emerald-600" />
-              Origin Pickup Address (Fleetbase Place)
+              {t('components.fleetbaseDispatchModal.pickupOriginLabel')}
             </Label>
             <Select
               value={selectedPickupPlace}
@@ -269,7 +288,9 @@ export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalPr
               disabled={isLoadingPlaces || dispatchMutation.isPending}
             >
               <SelectTrigger className="w-full text-xs">
-                <SelectValue placeholder="Select Origin Warehouse / Hub" />
+                <SelectValue
+                  placeholder={t('components.fleetbaseDispatchModal.pickupOriginPlaceholder')}
+                />
               </SelectTrigger>
               <SelectContent>
                 {places.map((p) => {
@@ -277,8 +298,8 @@ export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalPr
                   return (
                     <SelectItem key={p.id} value={p.id} className="text-xs">
                       <span className="font-medium">{p.name || p.address}</span>
-                      <span className="text-muted-foreground ml-2 text-[10px]">
-                        • {p.city || p.province || 'Egypt'}
+                      <span className="text-muted-foreground ms-2 text-[10px]" dir="ltr">
+                        • {p.city || p.province || 'EG'}
                         {geo
                           ? ` (${geo.latitude.toFixed(4)}, ${geo.longitude.toFixed(4)})`
                           : ''}
@@ -294,7 +315,7 @@ export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalPr
           <div className="space-y-2">
             <Label className="text-xs font-semibold flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5 text-rose-500" />
-              Destination Dropoff Address (Real Fleetbase Place)
+              {t('components.fleetbaseDispatchModal.dropoffLabel')}
             </Label>
             <Select
               value={selectedDropoffPlace}
@@ -305,21 +326,23 @@ export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalPr
               disabled={isLoadingPlaces || dispatchMutation.isPending}
             >
               <SelectTrigger className="w-full text-xs">
-                <SelectValue placeholder="Choose pre-geocoded Fleetbase Place or use snapshot" />
+                <SelectValue
+                  placeholder={t('components.fleetbaseDispatchModal.dropoffPlaceholder')}
+                />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={SNAPSHOT_FALLBACK_VALUE} className="text-xs">
-                  Use shipment address snapshot (resolve/create in Fleetbase)
+                  {t('components.fleetbaseDispatchModal.snapshotOption')}
                 </SelectItem>
                 {places.map((p) => {
                   const geo = extractGeoPoint(p.location);
                   return (
                     <SelectItem key={p.id} value={p.id} className="text-xs">
                       <span className="font-medium">{p.name || p.address}</span>
-                      <span className="text-muted-foreground ml-2 text-[10px]">
+                      <span className="text-muted-foreground ms-2 text-[10px]" dir="ltr">
                         • {p.city || p.province || 'EG'}
                         {geo
-                          ? ` • Geo-verified (${geo.latitude.toFixed(4)}, ${geo.longitude.toFixed(4)})`
+                          ? ` • ${t('components.fleetbaseDispatchModal.geoVerified')} (${geo.latitude.toFixed(4)}, ${geo.longitude.toFixed(4)})`
                           : ''}
                       </span>
                     </SelectItem>
@@ -337,10 +360,10 @@ export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalPr
                   htmlFor="autoDispatch"
                   className="text-xs font-medium leading-none cursor-pointer"
                 >
-                  Auto-dispatch immediately
+                  {t('components.fleetbaseDispatchModal.autoDispatchTitle')}
                 </label>
                 <p className="text-[10px] text-muted-foreground">
-                  Notify available Fleetbase drivers to accept order
+                  {t('components.fleetbaseDispatchModal.autoDispatchDesc')}
                 </p>
               </div>
               <Switch
@@ -352,10 +375,10 @@ export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalPr
 
             <div className="space-y-1.5">
               <Label className="text-xs text-muted-foreground">
-                Driver Instructions / Dispatch Notes
+                {t('components.fleetbaseDispatchModal.notesLabel')}
               </Label>
               <Textarea
-                placeholder="Optional handling notes for Fleetbase driver..."
+                placeholder={t('components.fleetbaseDispatchModal.notesPlaceholder')}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 className="text-xs h-18 resize-none"
@@ -372,7 +395,7 @@ export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalPr
             disabled={dispatchMutation.isPending}
             className="text-xs"
           >
-            Cancel
+            {t('common.cancel')}
           </Button>
 
           <Button
@@ -391,8 +414,8 @@ export const FleetbaseOrderDispatchModal: React.FC<FleetbaseOrderDispatchModalPr
               }`}
             />
             {dispatchMutation.isPending
-              ? 'Creating in Fleetbase...'
-              : 'Approve & Send to Fleetbase'}
+              ? t('components.fleetbaseDispatchModal.submitting')
+              : t('components.fleetbaseDispatchModal.submitBtn')}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -6,6 +6,9 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
+import { translateFulfillmentEnum } from '../../utils/fulfillment-i18n';
 import {
   Table,
   TableBody,
@@ -54,6 +57,7 @@ export const FulfillmentExceptionsTable: React.FC<FulfillmentExceptionsTableProp
   isLoading = false,
   onResolveException,
 }) => {
+  const { t } = useTranslation('fulfillment');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('OPEN');
   const [resolvingId, setResolvingId] = useState<string | null>(null);
@@ -71,36 +75,38 @@ export const FulfillmentExceptionsTable: React.FC<FulfillmentExceptionsTableProp
   });
 
   const getSeverityBadge = (severity: ExceptionSeverity) => {
+    const label = translateFulfillmentEnum(t, 'exceptionSeverities', severity);
     switch (severity) {
       case 'CRITICAL':
-        return <Badge className="bg-red-700 text-white font-bold">Critical</Badge>;
+        return <Badge className="bg-red-700 text-white font-bold">{label}</Badge>;
       case 'HIGH':
-        return <Badge variant="destructive">High</Badge>;
+        return <Badge variant="destructive">{label}</Badge>;
       case 'MEDIUM':
-        return <Badge className="bg-amber-600 text-white">Medium</Badge>;
+        return <Badge className="bg-amber-600 text-white">{label}</Badge>;
       default:
-        return <Badge variant="outline">Low</Badge>;
+        return <Badge variant="outline">{label}</Badge>;
     }
   };
 
   const getStatusBadge = (status: FulfillmentExceptionStatus) => {
+    const label = translateFulfillmentEnum(t, 'exceptionStatuses', status);
     switch (status) {
       case 'OPEN':
-        return <Badge variant="destructive"><AlertTriangle className="w-3 h-3 mr-1" /> Open</Badge>;
+        return <Badge variant="destructive"><AlertTriangle className="w-3 h-3 me-1" /> {label}</Badge>;
       case 'INVESTIGATING':
-        return <Badge className="bg-amber-600 text-white"><Clock className="w-3 h-3 mr-1" /> Investigating</Badge>;
+        return <Badge className="bg-amber-600 text-white"><Clock className="w-3 h-3 me-1" /> {label}</Badge>;
       case 'RESOLVED':
-        return <Badge className="bg-emerald-600 text-white"><CheckCircle2 className="w-3 h-3 mr-1" /> Resolved</Badge>;
+        return <Badge className="bg-emerald-600 text-white"><CheckCircle2 className="w-3 h-3 me-1" /> {label}</Badge>;
       case 'IGNORED':
-        return <Badge variant="outline">Ignored</Badge>;
+        return <Badge variant="outline">{label}</Badge>;
       default:
-        return <Badge variant="outline">{status}</Badge>;
+        return <Badge variant="outline">{label}</Badge>;
     }
   };
 
   const handleResolveSubmit = async (exceptionId: string) => {
     if (!resolutionNotes.trim()) {
-      alert('Resolution notes are required.');
+      toast.error(t('components.exceptionsTable.errors.notesRequired'));
       return;
     }
     try {
@@ -111,7 +117,7 @@ export const FulfillmentExceptionsTable: React.FC<FulfillmentExceptionsTableProp
       setResolvingId(null);
       setResolutionNotes('');
     } catch (err: any) {
-      alert(err.message || 'Resolution failed.');
+      toast.error(err.message || t('components.exceptionsTable.errors.resolveFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -124,20 +130,20 @@ export const FulfillmentExceptionsTable: React.FC<FulfillmentExceptionsTableProp
           <div>
             <CardTitle className="text-xl flex items-center gap-2">
               <ShieldAlert className="w-5 h-5 text-destructive" />
-              Fulfillment Exceptions Queue
+              {t('components.exceptionsTable.title')}
             </CardTitle>
             <CardDescription>
-              Track and resolve operational discrepancies: damaged stock, picking shortages, and delivery failures
+              {t('components.exceptionsTable.description')}
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
             <div className="relative w-64">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search exceptions or orders..."
+                placeholder={t('components.exceptionsTable.searchPlaceholder')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-8"
+                className="ps-8"
               />
             </div>
             <select
@@ -145,46 +151,52 @@ export const FulfillmentExceptionsTable: React.FC<FulfillmentExceptionsTableProp
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
             >
-              <option value="ALL">All Statuses</option>
-              <option value="OPEN">Open Only</option>
-              <option value="INVESTIGATING">Investigating</option>
-              <option value="RESOLVED">Resolved</option>
-              <option value="IGNORED">Ignored</option>
+              <option value="ALL">{t('common.allStatuses')}</option>
+              <option value="OPEN">{t('components.exceptionsTable.openOnly')}</option>
+              <option value="INVESTIGATING">{t('exceptionStatuses.INVESTIGATING')}</option>
+              <option value="RESOLVED">{t('exceptionStatuses.RESOLVED')}</option>
+              <option value="IGNORED">{t('exceptionStatuses.IGNORED')}</option>
             </select>
           </div>
         </div>
       </CardHeader>
       <CardContent>
         {isLoading ? (
-          <div className="p-8 text-center text-muted-foreground">Loading exceptions...</div>
+          <div className="p-8 text-center text-muted-foreground">
+            {t('components.exceptionsTable.loading')}
+          </div>
         ) : filtered.length === 0 ? (
           <div className="p-8 text-center text-muted-foreground border rounded-lg border-dashed">
             <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
-            No exceptions found. All fulfillment operations running smoothly!
+            {t('components.exceptionsTable.empty')}
           </div>
         ) : (
           <div className="rounded-md border overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Fulfillment #</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Severity</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="w-1/3">Description</TableHead>
-                  <TableHead>Reported By</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
+                  <TableHead>{t('components.exceptionsTable.columns.fulfillmentNo')}</TableHead>
+                  <TableHead>{t('components.exceptionsTable.columns.type')}</TableHead>
+                  <TableHead>{t('components.exceptionsTable.columns.severity')}</TableHead>
+                  <TableHead>{t('components.exceptionsTable.columns.status')}</TableHead>
+                  <TableHead className="w-1/3">
+                    {t('components.exceptionsTable.columns.description')}
+                  </TableHead>
+                  <TableHead>{t('components.exceptionsTable.columns.reportedBy')}</TableHead>
+                  <TableHead className="text-end">
+                    {t('components.exceptionsTable.columns.action')}
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filtered.map((item) => (
                   <TableRow key={item.id} className="hover:bg-muted/50">
-                    <TableCell className="font-mono font-medium text-xs">
+                    <TableCell className="font-mono font-medium text-xs" dir="ltr">
                       {item.fulfillmentNumber}
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className="text-xs">
-                        {item.exceptionType.replace(/_/g, ' ')}
+                        {translateFulfillmentEnum(t, 'exceptionTypes', item.exceptionType)}
                       </Badge>
                     </TableCell>
                     <TableCell>{getSeverityBadge(item.severity)}</TableCell>
@@ -193,20 +205,21 @@ export const FulfillmentExceptionsTable: React.FC<FulfillmentExceptionsTableProp
                       <div className="line-clamp-2">{item.description}</div>
                       {item.resolutionNotes && (
                         <div className="text-emerald-700 bg-emerald-50 p-1 rounded mt-1 text-[11px]">
-                          <strong>Resolved:</strong> {item.resolutionNotes}
+                          <strong>{t('components.exceptionsTable.resolvedPrefix')}</strong>{' '}
+                          {item.resolutionNotes}
                         </div>
                       )}
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
-                      {item.reporterEmployeeName || 'System'}
+                      {item.reporterEmployeeName || t('common.system')}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       {item.status !== 'RESOLVED' && (
                         <div>
                           {resolvingId === item.id ? (
-                            <div className="space-y-1.5 text-left inline-block">
+                            <div className="space-y-1.5 text-start inline-block">
                               <Input
-                                placeholder="Resolution notes..."
+                                placeholder={t('components.exceptionsTable.resolutionNotesPlaceholder')}
                                 value={resolutionNotes}
                                 onChange={(e) => setResolutionNotes(e.target.value)}
                                 className="h-7 text-xs w-48"
@@ -218,7 +231,7 @@ export const FulfillmentExceptionsTable: React.FC<FulfillmentExceptionsTableProp
                                   onClick={() => setResolvingId(null)}
                                   className="h-6 text-[10px]"
                                 >
-                                  Cancel
+                                  {t('common.cancel')}
                                 </Button>
                                 <Button
                                   size="sm"
@@ -226,7 +239,7 @@ export const FulfillmentExceptionsTable: React.FC<FulfillmentExceptionsTableProp
                                   disabled={isSubmitting || !resolutionNotes.trim()}
                                   className="h-6 text-[10px] bg-emerald-600 hover:bg-emerald-700 text-white"
                                 >
-                                  Resolve
+                                  {t('components.exceptionsTable.resolveBtn')}
                                 </Button>
                               </div>
                             </div>
@@ -237,7 +250,7 @@ export const FulfillmentExceptionsTable: React.FC<FulfillmentExceptionsTableProp
                               onClick={() => setResolvingId(item.id)}
                               className="text-xs h-8"
                             >
-                              Resolve
+                              {t('components.exceptionsTable.resolveBtn')}
                             </Button>
                           )}
                         </div>

@@ -30,7 +30,9 @@ describe('US2: POS Seamless Checkout & Unified SalesOrder Integration', () => {
 
     const branchType = await prisma.branchType.findFirstOrThrow();
     const warehouseType = await prisma.warehouseType.findFirstOrThrow();
-    const warehouseStatus = await prisma.warehouseStatus.findFirstOrThrow();
+    const warehouseStatus = await prisma.warehouseStatus.findFirstOrThrow({
+      where: { code: 'ACTIVE' },
+    });
 
     const branch = await prisma.branch.create({
       data: {
@@ -185,6 +187,18 @@ describe('US2: POS Seamless Checkout & Unified SalesOrder Integration', () => {
       isActive: true,
     });
     terminalId = terminal.id;
+
+    await prisma.posSetting.create({
+      data: {
+        companyId,
+        scopeType: 'POS_TERMINAL',
+        posTerminalId: terminalId,
+        settingGroup: 'CHECKOUT',
+        settingKey: 'require_price_list',
+        settingValue: false,
+        updatedByEmployeeId: cashierEmployeeId,
+      },
+    });
 
     const session = await prisma.posSession.create({
       data: {

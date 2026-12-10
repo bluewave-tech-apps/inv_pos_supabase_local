@@ -5,7 +5,9 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { translateFulfillmentEnum } from '@/modules/fulfillment/utils/fulfillment-i18n';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import {
@@ -27,7 +29,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Box, PackageCheck, ArrowRight, ClipboardCheck, ShieldCheck, Truck } from 'lucide-react';
+import { Box, PackageCheck, ArrowLeft, ArrowRight, ClipboardCheck, ShieldCheck, Truck } from 'lucide-react';
 import { toast } from 'sonner';
 
 const PackingSearchSchema = z.object({
@@ -40,6 +42,7 @@ export const Route = createFileRoute('/fulfillment/packing')({
 });
 
 function PackingOperationsPage() {
+  const { t } = useTranslation('fulfillment');
   const { fulfillmentId: searchFulfillmentId } = Route.useSearch();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -134,7 +137,11 @@ function PackingOperationsPage() {
     },
     onSuccess: (pkg) => {
       toast.success(
-        pkg ? `Package ${pkg.packageNumber} created` : 'Package created'
+        pkg
+          ? t('pages.packing.toasts.packageCreatedWithNo', {
+              packageNumber: pkg.packageNumber,
+            })
+          : t('pages.packing.toasts.packageCreated')
       );
       queryClient.invalidateQueries({ queryKey: ['packages', selectedFulfillmentId] });
       queryClient.invalidateQueries({ queryKey: ['fulfillment-detail', companyId, selectedFulfillmentId] });
@@ -142,7 +149,9 @@ function PackingOperationsPage() {
       queryClient.invalidateQueries({ queryKey: ['all-fulfillments'] });
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error ? err.message : 'Failed to create package');
+      toast.error(
+        err instanceof Error ? err.message : t('pages.packing.toasts.packageCreateError')
+      );
     },
   });
 
@@ -160,14 +169,16 @@ function PackingOperationsPage() {
       });
     },
     onSuccess: () => {
-      toast.success('Packing completed — ready to create shipment');
+      toast.success(t('pages.packing.toasts.packingCompleted'));
       setSelectedFulfillmentId(null);
       queryClient.invalidateQueries({ queryKey: ['fulfillments-packing'] });
       queryClient.invalidateQueries({ queryKey: ['fulfillment-detail'] });
       queryClient.invalidateQueries({ queryKey: ['all-fulfillments'] });
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error ? err.message : 'Failed to complete packing');
+      toast.error(
+        err instanceof Error ? err.message : t('pages.packing.toasts.packingCompleteError')
+      );
     },
   });
 
@@ -182,7 +193,9 @@ function PackingOperationsPage() {
         defaultAddress: detail?.defaultShippingAddress ?? null,
       });
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Failed to load fulfillment address');
+      toast.error(
+        err instanceof Error ? err.message : t('pages.packing.toasts.loadAddressError')
+      );
     }
   };
 
@@ -198,13 +211,14 @@ function PackingOperationsPage() {
               navigate({ to: '/fulfillment/packing', search: {} });
             }
           }}
-          className="mb-2"
+          className="mb-2 gap-1.5"
         >
-          ← Back to Packing Queue
+          <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
+          {t('pages.packing.backToQueue')}
         </Button>
         {isLoadingActive ? (
           <div className="py-12 text-center text-muted-foreground">
-            Loading packing station...
+            {t('pages.packing.loadingStation')}
           </div>
         ) : activeFulfillment ? (
           <PackingStation
@@ -220,7 +234,7 @@ function PackingOperationsPage() {
           />
         ) : (
           <div className="py-12 text-center text-destructive">
-            Fulfillment not found.
+            {t('pages.packing.notFound')}
           </div>
         )}
       </div>
@@ -236,11 +250,13 @@ function PackingOperationsPage() {
               <div className="flex items-center gap-2">
                 <ClipboardCheck className="h-4 w-4 text-primary shrink-0" />
                 <span>
-                  <strong>{awaitingPickingCount}</strong> reserved fulfillment(s) must complete warehouse picking before packing.
+                  {t('pages.packing.awaitingPickingAlert', {
+                    count: awaitingPickingCount,
+                  })}
                 </span>
               </div>
               <Button size="sm" variant="outline" asChild>
-                <Link to="/fulfillment/picking">Go to Picking</Link>
+                <Link to="/fulfillment/picking">{t('pages.packing.goToPicking')}</Link>
               </Button>
             </div>
           )}
@@ -249,11 +265,13 @@ function PackingOperationsPage() {
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-primary shrink-0" />
                 <span>
-                  <strong>{awaitingQcCount}</strong> picked fulfillment(s) require Quality Inspection before packing.
+                  {t('pages.packing.awaitingQcAlert', {
+                    count: awaitingQcCount,
+                  })}
                 </span>
               </div>
               <Button size="sm" variant="outline" asChild>
-                <Link to="/fulfillment/quality">Go to Quality</Link>
+                <Link to="/fulfillment/quality">{t('pages.packing.goToQuality')}</Link>
               </Button>
             </div>
           )}
@@ -264,23 +282,27 @@ function PackingOperationsPage() {
         <CardHeader>
           <CardTitle className="text-xl font-bold flex items-center gap-2">
             <Box className="h-5 w-5 text-primary" />
-            Packing Station Queue
+            {t('pages.packing.queueTitle')}
           </CardTitle>
           <CardDescription>
             {requireQualityInspection
-              ? 'Orders with passed quality inspections ready for multi-package packing and barcode label generation'
-              : 'Picked or quality-passed orders ready for multi-package packing and barcode label generation'}
+              ? t('pages.packing.queueDescWithQc')
+              : t('pages.packing.queueDescNoQc')}
           </CardDescription>
         </CardHeader>
         <CardContent>
           {isLoadingFulfillments ? (
-            <div className="py-12 text-center text-muted-foreground">Loading packing queue...</div>
+            <div className="py-12 text-center text-muted-foreground">
+              {t('pages.packing.loadingQueue')}
+            </div>
           ) : readyToPack.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center text-muted-foreground">
               <PackageCheck className="h-10 w-10 mb-2 text-muted-foreground/50" />
-              <p className="font-medium">No orders ready for packing</p>
+              <p className="font-medium">{t('pages.packing.emptyTitle')}</p>
               <p className="text-sm">
-                Complete warehouse picking{requireQualityInspection ? ' and quality inspection' : ''} to advance orders into the packing station.
+                {requireQualityInspection
+                  ? t('pages.packing.emptyDescWithQc')
+                  : t('pages.packing.emptyDescNoQc')}
               </p>
             </div>
           ) : (
@@ -288,18 +310,18 @@ function PackingOperationsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Fulfillment #</TableHead>
-                    <TableHead>Sales Order</TableHead>
-                    <TableHead>Warehouse</TableHead>
-                    <TableHead>Priority</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead>{t('pages.packing.columns.fulfillmentNo')}</TableHead>
+                    <TableHead>{t('pages.packing.columns.salesOrder')}</TableHead>
+                    <TableHead>{t('pages.packing.columns.warehouse')}</TableHead>
+                    <TableHead>{t('pages.packing.columns.priority')}</TableHead>
+                    <TableHead>{t('pages.packing.columns.status')}</TableHead>
+                    <TableHead className="text-end">{t('pages.packing.columns.actions')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {readyToPack.map((f) => (
                     <TableRow key={f.id} className="hover:bg-muted/50">
-                      <TableCell className="font-semibold text-primary">
+                      <TableCell className="font-semibold text-primary" dir="ltr">
                         <Link
                           to="/fulfillment/orders/$fulfillmentId"
                           params={{ fulfillmentId: f.id }}
@@ -308,22 +330,26 @@ function PackingOperationsPage() {
                           {f.fulfillmentNumber}
                         </Link>
                       </TableCell>
-                      <TableCell>{f.salesOrderNumber}</TableCell>
+                      <TableCell dir="ltr">{f.salesOrderNumber}</TableCell>
                       <TableCell>{f.warehouseName}</TableCell>
                       <TableCell>
-                        <Badge variant="outline">{f.priority}</Badge>
+                        <Badge variant="outline">
+                          {translateFulfillmentEnum(t, 'priorities', f.priority)}
+                        </Badge>
                       </TableCell>
                       <TableCell>
-                        <Badge variant="secondary">{f.status}</Badge>
+                        <Badge variant="secondary">
+                          {translateFulfillmentEnum(t, 'statuses', f.status)}
+                        </Badge>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">
                         <Button
                           size="sm"
                           className="gap-1.5"
                           onClick={() => setSelectedFulfillmentId(f.id)}
                         >
-                          Open Packing Station
-                          <ArrowRight className="h-3.5 w-3.5" />
+                          {t('pages.packing.openStationBtn')}
+                          <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -340,10 +366,12 @@ function PackingOperationsPage() {
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <Truck className="h-4 w-4 text-primary" />
-              Packed — Ready for Shipment ({packedReadyForShipment.length})
+              {t('pages.packing.packedReadyTitle', {
+                count: packedReadyForShipment.length,
+              })}
             </CardTitle>
             <CardDescription>
-              Sealed fulfillments ready for shipment creation, Goods Issue, and dispatch handover
+              {t('pages.packing.packedReadyDesc')}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -351,17 +379,17 @@ function PackingOperationsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Fulfillment #</TableHead>
-                    <TableHead>Sales Order</TableHead>
-                    <TableHead>Warehouse</TableHead>
-                    <TableHead>Packages</TableHead>
-                    <TableHead className="text-right">Action</TableHead>
+                    <TableHead>{t('pages.packing.columns.fulfillmentNo')}</TableHead>
+                    <TableHead>{t('pages.packing.columns.salesOrder')}</TableHead>
+                    <TableHead>{t('pages.packing.columns.warehouse')}</TableHead>
+                    <TableHead>{t('pages.packing.columns.packages')}</TableHead>
+                    <TableHead className="text-end">{t('common.action')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {packedReadyForShipment.map((f) => (
                     <TableRow key={f.id}>
-                      <TableCell className="font-semibold text-primary">
+                      <TableCell className="font-semibold text-primary" dir="ltr">
                         <Link
                           to="/fulfillment/orders/$fulfillmentId"
                           params={{ fulfillmentId: f.id }}
@@ -370,17 +398,19 @@ function PackingOperationsPage() {
                           {f.fulfillmentNumber}
                         </Link>
                       </TableCell>
-                      <TableCell>{f.salesOrderNumber}</TableCell>
+                      <TableCell dir="ltr">{f.salesOrderNumber}</TableCell>
                       <TableCell>{f.warehouseName}</TableCell>
-                      <TableCell>{f.packagesCount} pkg</TableCell>
-                      <TableCell className="text-right">
+                      <TableCell>
+                        {t('pages.packing.packagesCount', { count: f.packagesCount })}
+                      </TableCell>
+                      <TableCell className="text-end">
                         <Button
                           size="sm"
                           className="gap-1.5"
                           onClick={() => handleOpenCreateShipment(f.id, f.fulfillmentNumber)}
                         >
                           <Truck className="h-3.5 w-3.5" />
-                          Create Shipment
+                          {t('pages.packing.createShipmentBtn')}
                         </Button>
                       </TableCell>
                     </TableRow>

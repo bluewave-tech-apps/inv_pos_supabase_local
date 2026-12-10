@@ -9,7 +9,13 @@ import {
   enforceRequestRateLimit,
 } from '@/lib/rate-limit/middleware.server'
 import type { RateLimitDecision } from '@/lib/rate-limit/types'
+import {
+  bindTenantContextToCurrentRequest,
+  runWithTenantRequestScope,
+} from '@/lib/db/tenant-request-store.server'
+import { resolveAuthenticatedUserFromRequest } from '@/modules/auth/services/auth-session.server'
 import { assertSameOriginRequest } from '@/modules/auth/services/request-guard.server'
+import { resolveTenantContext } from '@/modules/tenant-context/services/tenant-context-resolver.server'
 
 const handler = createStartHandler(defaultStreamHandler)
 
@@ -65,7 +71,35 @@ export default createServerEntry({
       rateLimitDecision = rateLimitResult.decision
     }
 
-    let response = await handler(request, opts)
+    const isStateChanging = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(
+      request.method.toUpperCase(),
+    )
+    const shouldPrebindTenantContext =
+      isApiOrServerFn &&
+      !pathname.startsWith('/api/ready') &&
+      !pathname.startsWith('/api/webhooks/') &&
+      !pathname.startsWith('/webhooks/')
+
+    let response = await runWithTenantRequestScope(async () => {
+      if (shouldPrebindTenantContext) {
+        try {
+          const authUser = await resolveAuthenticatedUserFromRequest(request)
+          if (authUser) {
+            const tenantContext = await resolveTenantContext({
+              authUserId: authUser.id,
+              email: authUser.email,
+              emailConfirmed: Boolean(authUser.email_confirmed_at),
+              request,
+              bypassCache: isStateChanging,
+            })
+            bindTenantContextToCurrentRequest(tenantContext)
+          }
+        } catch (err) {
+          console.warn('[server] Non-fatal request-boundary tenant binding error:', err)
+        }
+      }
+      return await handler(request, opts)
+    })
     if (rateLimitDecision) {
       response = attachRateLimitHeadersSafely(response, rateLimitDecision)
     }

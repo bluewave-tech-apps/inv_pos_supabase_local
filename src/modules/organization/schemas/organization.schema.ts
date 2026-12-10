@@ -1,17 +1,92 @@
 import { z } from 'zod'
 
+const optionalTrimmedString = (max: number) =>
+  z.preprocess(
+    (v) =>
+      typeof v === 'string' && v.trim() === ''
+        ? null
+        : typeof v === 'string'
+          ? v.trim()
+          : v,
+    z.string().max(max).nullable().optional(),
+  )
+
 export const upsertCompanySchema = z.object({
-  code: z.string().min(2).max(30).regex(/^[A-Z0-9_-]+$/, 'Company code must be alphanumeric'),
-  legalName: z.string().min(2).max(200),
-  commercialName: z.string().max(200).optional().nullable(),
-  taxNumber: z.string().max(100).optional().nullable(),
-  registrationNumber: z.string().max(100).optional().nullable(),
-  countryId: z.number().int().positive(),
-  defaultCurrencyId: z.number().int().positive(),
-  email: z.string().email().max(150).optional().nullable(),
-  phone: z.string().max(30).optional().nullable(),
-  website: z.string().url().max(200).optional().nullable(),
+  id: z.string().trim().min(1).optional(),
+  code: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .min(2, 'Company code must be at least 2 characters')
+    .max(30, 'Company code must not exceed 30 characters')
+    .regex(
+      /^[A-Z0-9_-]+$/,
+      'Company code must be alphanumeric uppercase (letters, numbers, hyphens, underscores)',
+    ),
+  legalName: z.string().trim().min(2, 'Legal name must be at least 2 characters').max(200),
+  commercialName: optionalTrimmedString(200),
+  taxNumber: optionalTrimmedString(100),
+  registrationNumber: optionalTrimmedString(100),
+  countryId: z.coerce.number().int().positive('Country is required'),
+  defaultCurrencyId: z.coerce.number().int().positive('Default currency is required'),
+  email: z.preprocess(
+    (v) =>
+      typeof v === 'string' && v.trim() === ''
+        ? null
+        : typeof v === 'string'
+          ? v.trim()
+          : v,
+    z.string().email('Invalid email address').max(150).nullable().optional(),
+  ),
+  phone: optionalTrimmedString(30),
+  website: z.preprocess(
+    (v) =>
+      typeof v === 'string' && v.trim() === ''
+        ? null
+        : typeof v === 'string'
+          ? v.trim()
+          : v,
+    z
+      .string()
+      .url('Invalid website URL (e.g. https://example.com)')
+      .max(200)
+      .nullable()
+      .optional(),
+  ),
   isActive: z.boolean().default(true),
+})
+
+export const companyProfileFormSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(2, 'Company code must be at least 2 characters')
+    .max(30, 'Company code must not exceed 30 characters')
+    .regex(
+      /^[A-Za-z0-9_-]+$/,
+      'Company code must be alphanumeric (letters, numbers, hyphens, underscores)',
+    ),
+  legalName: z.string().trim().min(2, 'Legal name must be at least 2 characters').max(200),
+  commercialName: z.string().max(200),
+  taxNumber: z.string().max(100),
+  registrationNumber: z.string().max(100),
+  countryId: z.number().int().positive('Country is required'),
+  defaultCurrencyId: z.number().int().positive('Default currency is required'),
+  email: z
+    .string()
+    .max(150)
+    .refine(
+      (v) => v.trim() === '' || z.string().email().safeParse(v.trim()).success,
+      'Invalid email address',
+    ),
+  phone: z.string().max(30),
+  website: z
+    .string()
+    .max(200)
+    .refine(
+      (v) => v.trim() === '' || z.string().url().safeParse(v.trim()).success,
+      'Invalid website URL (e.g. https://example.com)',
+    ),
 })
 
 export const createBranchSchema = z.object({
@@ -105,6 +180,7 @@ export const createCompanyWithActivitiesSchema = z
   })
 
 export type UpsertCompanyInput = z.infer<typeof upsertCompanySchema>
+export type CompanyProfileFormValues = z.infer<typeof companyProfileFormSchema>
 export type CreateBranchInput = z.infer<typeof createBranchSchema>
 export type UpdateBranchInput = z.infer<typeof updateBranchSchema>
 export type CreateDepartmentInput = z.infer<typeof createDepartmentSchema>

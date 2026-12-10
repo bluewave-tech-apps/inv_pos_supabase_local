@@ -6,6 +6,7 @@
  */
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -21,6 +22,7 @@ export const Route = createFileRoute('/fulfillment/settings')({
 });
 
 function FulfillmentSettingsPage() {
+  const { t } = useTranslation('fulfillment');
   const queryClient = useQueryClient();
   const companyId = '1';
 
@@ -35,11 +37,11 @@ function FulfillmentSettingsPage() {
         data: { data },
       }),
     onSuccess: () => {
-      toast.success('Fulfillment settings updated successfully');
+      toast.success(t('pages.settings.toasts.updated'));
       queryClient.invalidateQueries({ queryKey: ['fulfillment-settings'] });
     },
     onError: (err: any) => {
-      toast.error(err.message || 'Failed to update settings');
+      toast.error(err.message || t('pages.settings.toasts.updateError'));
     },
   });
 
@@ -50,9 +52,9 @@ function FulfillmentSettingsPage() {
           <Settings className="w-6 h-6" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Fulfillment Configuration</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{t('pages.settings.title')}</h1>
           <p className="text-sm text-muted-foreground">
-            Configure company-wide policies for allocation, QC inspection, POD proofs, and Fleetbase dispatch
+            {t('pages.settings.subtitle')}
           </p>
         </div>
       </div>

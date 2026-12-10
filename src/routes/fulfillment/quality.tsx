@@ -5,7 +5,9 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { translateFulfillmentEnum } from '@/modules/fulfillment/utils/fulfillment-i18n';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import {
@@ -37,6 +39,7 @@ export const Route = createFileRoute('/fulfillment/quality')({
 });
 
 function QualityInspectionPage() {
+  const { t } = useTranslation('fulfillment');
   const { fulfillmentId: searchFulfillmentId } = Route.useSearch();
   const queryClient = useQueryClient();
   const [activeFulfillment, setActiveFulfillment] = useState<FulfillmentDTO | null>(null);
@@ -67,10 +70,12 @@ function QualityInspectionPage() {
         setActiveFulfillment(full as any);
         setIsFormOpen(true);
       } else {
-        toast.error(`Fulfillment #${fulfillmentId} not found`);
+        toast.error(t('pages.quality.toasts.notFound', { id: fulfillmentId }));
       }
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Failed to load fulfillment for inspection');
+      toast.error(
+        err instanceof Error ? err.message : t('pages.quality.toasts.loadError')
+      );
     }
   };
 
@@ -96,8 +101,11 @@ function QualityInspectionPage() {
     onSuccess: (res) => {
       toast.success(
         res
-          ? `Quality inspection ${res.inspectionNumber} recorded (${res.overallOutcome})`
-          : 'Quality inspection recorded'
+          ? t('pages.quality.toasts.recordedWithDetails', {
+              inspectionNumber: res.inspectionNumber,
+              outcome: translateFulfillmentEnum(t, 'qualityOutcomes', res.overallOutcome),
+            })
+          : t('pages.quality.toasts.recorded')
       );
       setIsFormOpen(false);
       setActiveFulfillment(null);
@@ -108,7 +116,9 @@ function QualityInspectionPage() {
       queryClient.invalidateQueries({ queryKey: ['all-fulfillments'] });
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error ? err.message : 'Failed to record quality inspection');
+      toast.error(
+        err instanceof Error ? err.message : t('pages.quality.toasts.recordError')
+      );
     },
   });
 
@@ -126,7 +136,7 @@ function QualityInspectionPage() {
       });
     },
     onSuccess: () => {
-      toast.success('Quality override approved — fulfillment ready for packing');
+      toast.success(t('pages.quality.toasts.overrideApproved'));
       queryClient.invalidateQueries({ queryKey: ['quality-inspections'] });
       queryClient.invalidateQueries({ queryKey: ['fulfillments-quality'] });
       queryClient.invalidateQueries({ queryKey: ['fulfillments-packing'] });
@@ -134,7 +144,9 @@ function QualityInspectionPage() {
       queryClient.invalidateQueries({ queryKey: ['all-fulfillments'] });
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error ? err.message : 'Failed to approve quality override');
+      toast.error(
+        err instanceof Error ? err.message : t('pages.quality.toasts.overrideError')
+      );
     },
   });
 
@@ -145,10 +157,10 @@ function QualityInspectionPage() {
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-primary" />
-              Fulfillments Awaiting Quality Inspection ({awaitingInspection.length})
+              {t('pages.quality.awaitingTitle', { count: awaitingInspection.length })}
             </CardTitle>
             <CardDescription>
-              Picked fulfillments ready for quality audit or reinspection before packing
+              {t('pages.quality.awaitingDesc')}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -156,17 +168,17 @@ function QualityInspectionPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Fulfillment #</TableHead>
-                    <TableHead>Sales Order</TableHead>
-                    <TableHead>Warehouse</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Action</TableHead>
+                    <TableHead>{t('pages.quality.columns.fulfillmentNo')}</TableHead>
+                    <TableHead>{t('pages.quality.columns.salesOrder')}</TableHead>
+                    <TableHead>{t('pages.quality.columns.warehouse')}</TableHead>
+                    <TableHead>{t('pages.quality.columns.status')}</TableHead>
+                    <TableHead className="text-end">{t('pages.quality.columns.action')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {awaitingInspection.map((f) => (
                     <TableRow key={f.id}>
-                      <TableCell className="font-semibold text-primary">
+                      <TableCell className="font-semibold text-primary" dir="ltr">
                         <Link
                           to="/fulfillment/orders/$fulfillmentId"
                           params={{ fulfillmentId: f.id }}
@@ -175,21 +187,23 @@ function QualityInspectionPage() {
                           {f.fulfillmentNumber}
                         </Link>
                       </TableCell>
-                      <TableCell className="font-mono text-xs">{f.salesOrderNumber}</TableCell>
+                      <TableCell className="font-mono text-xs" dir="ltr">
+                        {f.salesOrderNumber}
+                      </TableCell>
                       <TableCell>{f.warehouseName}</TableCell>
                       <TableCell>
                         <Badge variant={f.status === 'QUALITY_FAILED' ? 'destructive' : 'secondary'}>
-                          {f.status}
+                          {translateFulfillmentEnum(t, 'statuses', f.status)}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">
                         <Button
                           size="sm"
                           className="gap-1.5"
                           onClick={() => handleOpenInspection(f.id)}
                         >
                           <ShieldCheck className="h-3.5 w-3.5" />
-                          Inspect
+                          {t('pages.quality.inspectBtn')}
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -206,11 +220,11 @@ function QualityInspectionPage() {
         isLoading={isLoading}
         onInspectFulfillment={handleOpenInspection}
         onOverrideInspection={(inspection) => {
-          const reason = prompt('Enter supervisor override justification (min 10 chars):');
+          const reason = prompt(t('pages.quality.overridePrompt'));
           if (reason && reason.trim().length >= 10) {
             overrideMutation.mutate({ inspectionId: inspection.id, reason: reason.trim() });
           } else if (reason) {
-            toast.error('Override justification must be at least 10 characters.');
+            toast.error(t('pages.quality.toasts.overrideMinLength'));
           }
         }}
       />

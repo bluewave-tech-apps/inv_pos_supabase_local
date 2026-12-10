@@ -6,6 +6,11 @@
 import { prisma } from '@/lib/db/prisma'
 import type { RefundActorContext } from '@/modules/refunds/services/refund-authorization.service'
 import { refundAuthorizationService } from '@/modules/refunds/services/refund-authorization.service'
+import type { TenantUserType } from '@/modules/tenant-context/types/tenant-context.types'
+
+export interface NotificationActorContext extends RefundActorContext {
+  userType?: TenantUserType
+}
 
 export interface CreateAppNotificationInput {
   companyId: bigint
@@ -42,7 +47,7 @@ export class NotificationService {
     })
   }
 
-  async listForActor(actor: RefundActorContext, limit = 25) {
+  async listForActor(actor: NotificationActorContext, limit = 25) {
     const scope = await refundAuthorizationService.resolveScope(actor)
 
     const candidates = await prisma.appNotification.findMany({
@@ -69,11 +74,23 @@ export class NotificationService {
       take: limit * 2,
     })
 
+    const isTenantPrivileged =
+      actor.userType === 'tenant_owner' || actor.userType === 'tenant_admin'
+
     const filtered = candidates
       .filter((n) => {
         if (n.recipientEmployeeId === actor.employeeId) return true
         if (!n.targetPermissionKey) return true
-        return scope.permissions.has(n.targetPermissionKey)
+        if (
+          n.targetPermissionKey === 'billing.notifications.view' &&
+          isTenantPrivileged
+        ) {
+          return true
+        }
+        return (
+          scope.permissions.has('*') ||
+          scope.permissions.has(n.targetPermissionKey)
+        )
       })
       .slice(0, limit)
 

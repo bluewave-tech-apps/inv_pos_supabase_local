@@ -5,7 +5,9 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { translateFulfillmentEnum } from '@/modules/fulfillment/utils/fulfillment-i18n';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   listPickingTasksFn,
@@ -33,6 +35,7 @@ export const Route = createFileRoute('/fulfillment/picking')({
 });
 
 function PickingOperationsPage() {
+  const { t } = useTranslation('fulfillment');
   const queryClient = useQueryClient();
   const [activeTask, setActiveTask] = useState<PickingTaskDTO | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -67,7 +70,9 @@ function PickingOperationsPage() {
         },
       }),
     onSuccess: (task) => {
-      toast.success(`Picking task ${task.taskNumber} created`);
+      toast.success(
+        t('pages.picking.toasts.taskCreated', { taskNumber: task.taskNumber })
+      );
       queryClient.invalidateQueries({ queryKey: ['picking-tasks'] });
       queryClient.invalidateQueries({ queryKey: ['fulfillments-picking-ready'] });
       queryClient.invalidateQueries({ queryKey: ['fulfillments-allocation'] });
@@ -75,7 +80,9 @@ function PickingOperationsPage() {
       queryClient.invalidateQueries({ queryKey: ['all-fulfillments'] });
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error ? err.message : 'Failed to create picking task');
+      toast.error(
+        err instanceof Error ? err.message : t('pages.picking.toasts.taskCreateError')
+      );
     },
   });
 
@@ -93,7 +100,7 @@ function PickingOperationsPage() {
       });
     },
     onSuccess: () => {
-      toast.success('Picking completed — fulfillment ready for next stage');
+      toast.success(t('pages.picking.toasts.pickingCompleted'));
       setIsModalOpen(false);
       setActiveTask(null);
       queryClient.invalidateQueries({ queryKey: ['picking-tasks'] });
@@ -104,7 +111,9 @@ function PickingOperationsPage() {
       queryClient.invalidateQueries({ queryKey: ['all-fulfillments'] });
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error ? err.message : 'Failed to confirm picking task');
+      toast.error(
+        err instanceof Error ? err.message : t('pages.picking.toasts.pickingConfirmError')
+      );
     },
   });
 
@@ -133,7 +142,9 @@ function PickingOperationsPage() {
         setIsModalOpen(true);
       }
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Failed to open picking task');
+      toast.error(
+        err instanceof Error ? err.message : t('pages.picking.toasts.taskOpenError')
+      );
     }
   };
 
@@ -144,10 +155,10 @@ function PickingOperationsPage() {
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <ClipboardPlus className="h-4 w-4 text-primary" />
-              Fulfillments Ready for Picking ({readyForPicking.length})
+              {t('pages.picking.readyTitle', { count: readyForPicking.length })}
             </CardTitle>
             <CardDescription>
-              Allocated / reserved fulfillments awaiting warehouse picking task generation
+              {t('pages.picking.readyDesc')}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -155,17 +166,17 @@ function PickingOperationsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Fulfillment #</TableHead>
-                    <TableHead>Sales Order</TableHead>
-                    <TableHead>Warehouse</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Action</TableHead>
+                    <TableHead>{t('pages.picking.columns.fulfillmentNo')}</TableHead>
+                    <TableHead>{t('pages.picking.columns.salesOrder')}</TableHead>
+                    <TableHead>{t('pages.picking.columns.warehouse')}</TableHead>
+                    <TableHead>{t('pages.picking.columns.status')}</TableHead>
+                    <TableHead className="text-end">{t('pages.picking.columns.action')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {readyForPicking.map((f) => (
                     <TableRow key={f.id}>
-                      <TableCell className="font-semibold text-primary">
+                      <TableCell className="font-semibold text-primary" dir="ltr">
                         <Link
                           to="/fulfillment/orders/$fulfillmentId"
                           params={{ fulfillmentId: f.id }}
@@ -174,12 +185,16 @@ function PickingOperationsPage() {
                           {f.fulfillmentNumber}
                         </Link>
                       </TableCell>
-                      <TableCell className="font-mono text-xs">{f.salesOrderNumber}</TableCell>
+                      <TableCell className="font-mono text-xs" dir="ltr">
+                        {f.salesOrderNumber}
+                      </TableCell>
                       <TableCell>{f.warehouseName}</TableCell>
                       <TableCell>
-                        <Badge variant="secondary">{f.status}</Badge>
+                        <Badge variant="secondary">
+                          {translateFulfillmentEnum(t, 'statuses', f.status)}
+                        </Badge>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">
                         <Button
                           size="sm"
                           className="gap-1.5"
@@ -187,7 +202,7 @@ function PickingOperationsPage() {
                           onClick={() => createTaskMutation.mutate(f.id)}
                         >
                           <ClipboardPlus className="h-3.5 w-3.5" />
-                          Create Picking Task
+                          {t('pages.picking.createPickingTask')}
                         </Button>
                       </TableCell>
                     </TableRow>

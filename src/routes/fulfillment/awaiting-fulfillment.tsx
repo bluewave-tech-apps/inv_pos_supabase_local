@@ -5,7 +5,9 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { translateFulfillmentEnum } from '@/modules/fulfillment/utils/fulfillment-i18n';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { toast } from 'sonner';
@@ -34,6 +36,7 @@ export const Route = createFileRoute('/fulfillment/awaiting-fulfillment')({
 });
 
 function AwaitingFulfillmentPage() {
+  const { t } = useTranslation('fulfillment');
   const { search } = Route.useSearch();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -64,7 +67,7 @@ function AwaitingFulfillmentPage() {
       priority: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
     }) => {
       const order = orders.find((o) => o.id === orderId);
-      if (!order) throw new Error('Order not found');
+      if (!order) throw new Error(t('pages.awaitingFulfillment.errors.orderNotFound'));
 
       const allRemaining = order.lines
         .map((l) => ({
@@ -87,7 +90,7 @@ function AwaitingFulfillmentPage() {
       }));
 
       if (linesToAllocate.length === 0) {
-        throw new Error('All lines on this order are already fulfilled or allocated.');
+        throw new Error(t('pages.awaitingFulfillment.errors.allLinesAllocated'));
       }
 
       // 1. Create fulfillment
@@ -118,13 +121,18 @@ function AwaitingFulfillmentPage() {
     onSuccess: (res) => {
       setIsModalOpen(false);
       setSelectedOrder(null);
-      toast.success(`Fulfillment ${res.fulfillmentNumber} allocated (${res.status})`);
+      toast.success(
+        t('pages.awaitingFulfillment.toasts.allocated', {
+          fulfillmentNumber: res.fulfillmentNumber,
+          status: translateFulfillmentEnum(t, 'statuses', res.status),
+        })
+      );
       queryClient.invalidateQueries({ queryKey: ['awaiting-fulfillment'] });
       queryClient.invalidateQueries({ queryKey: ['fulfillments-allocation'] });
       queryClient.invalidateQueries({ queryKey: ['sales-order-detail'] });
     },
     onError: (err: any) => {
-      toast.error(err?.message || 'Failed to allocate fulfillment');
+      toast.error(err?.message || t('pages.awaitingFulfillment.toasts.allocateError'));
     },
   });
 

@@ -5,6 +5,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
@@ -43,6 +44,7 @@ export const QualityInspectionForm: React.FC<QualityInspectionFormProps> = ({
   onClose,
   onSubmitInspection,
 }) => {
+  const { t } = useTranslation('fulfillment');
   const [itemAuditState, setItemAuditState] = useState<
     Record<
       string,
@@ -108,10 +110,12 @@ export const QualityInspectionForm: React.FC<QualityInspectionFormProps> = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-primary" />
-            Quality Inspection: #{fulfillment.fulfillmentNumber}
+            {t('components.qualityForm.title', {
+              fulfillmentNumber: fulfillment.fulfillmentNumber,
+            })}
           </DialogTitle>
           <DialogDescription>
-            Audit picked items for defects, packaging integrity, and compliance before packing.
+            {t('components.qualityForm.description')}
           </DialogDescription>
         </DialogHeader>
 
@@ -120,11 +124,11 @@ export const QualityInspectionForm: React.FC<QualityInspectionFormProps> = ({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Item / Product</TableHead>
-                  <TableHead className="text-right">Picked</TableHead>
-                  <TableHead className="text-right">Checked</TableHead>
-                  <TableHead className="text-right">Passed</TableHead>
-                  <TableHead className="text-right">Failed</TableHead>
+                  <TableHead>{t('components.qualityForm.columns.itemProduct')}</TableHead>
+                  <TableHead className="text-end">{t('components.qualityForm.columns.picked')}</TableHead>
+                  <TableHead className="text-end">{t('components.qualityForm.columns.checked')}</TableHead>
+                  <TableHead className="text-end">{t('components.qualityForm.columns.passed')}</TableHead>
+                  <TableHead className="text-end">{t('components.qualityForm.columns.failed')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -140,18 +144,20 @@ export const QualityInspectionForm: React.FC<QualityInspectionFormProps> = ({
                   return (
                     <TableRow key={line.id}>
                       <TableCell className="font-semibold text-primary">
-                        {line.productName || line.sku || `Item #${line.inventoryItemId}`}
+                        {line.productName ||
+                          line.sku ||
+                          t('common.itemFallback', { id: line.inventoryItemId })}
                       </TableCell>
-                      <TableCell className="text-right font-medium">
+                      <TableCell className="text-end font-medium">
                         {line.pickedQuantity}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">
                         <Input
                           type="number"
                           step="0.01"
                           min="0"
                           max={line.pickedQuantity}
-                          className="w-20 text-right h-8 ml-auto font-mono"
+                          className="w-20 text-end h-8 ms-auto font-mono"
                           value={state.checked}
                           onChange={(e) => {
                             const val = Number(e.target.value);
@@ -166,13 +172,13 @@ export const QualityInspectionForm: React.FC<QualityInspectionFormProps> = ({
                           }}
                         />
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">
                         <Input
                           type="number"
                           step="0.01"
                           min="0"
                           max={state.checked}
-                          className="w-20 text-right h-8 ml-auto font-mono text-emerald-600 font-semibold"
+                          className="w-20 text-end h-8 ms-auto font-mono text-emerald-600 font-semibold"
                           value={state.passed}
                           onChange={(e) => {
                             const val = Number(e.target.value);
@@ -187,13 +193,13 @@ export const QualityInspectionForm: React.FC<QualityInspectionFormProps> = ({
                           }}
                         />
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">
                         <Input
                           type="number"
                           step="0.01"
                           min="0"
                           max={state.checked}
-                          className="w-20 text-right h-8 ml-auto font-mono text-destructive font-semibold"
+                          className="w-20 text-end h-8 ms-auto font-mono text-destructive font-semibold"
                           value={state.failed}
                           onChange={(e) => {
                             const val = Number(e.target.value);
@@ -217,11 +223,13 @@ export const QualityInspectionForm: React.FC<QualityInspectionFormProps> = ({
 
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={isSubmitting} className="gap-1.5">
               <CheckCircle2 className="h-4 w-4" />
-              {isSubmitting ? 'Submitting Audit...' : 'Commit Inspection'}
+              {isSubmitting
+                ? t('components.qualityForm.submitting')
+                : t('components.qualityForm.submitBtn')}
             </Button>
           </DialogFooter>
         </form>
