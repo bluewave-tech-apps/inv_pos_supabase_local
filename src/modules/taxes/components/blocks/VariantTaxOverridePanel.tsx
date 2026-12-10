@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BadgePercent, Save, Trash2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -28,7 +29,14 @@ interface LocalVariantAssignment {
   isActive: boolean
 }
 
-export function VariantTaxOverridePanel({ variantId }: { variantId: string }) {
+export function VariantTaxOverridePanel({
+  variantId,
+  compact = false,
+}: {
+  variantId: string
+  compact?: boolean
+}) {
+  const { t } = useTranslation('taxes')
   const queryClient = useQueryClient()
   const [mode, setMode] = useState<TaxAssignmentMode>('INHERIT')
   const [rows, setRows] = useState<LocalVariantAssignment[]>([])
@@ -64,109 +72,144 @@ export function VariantTaxOverridePanel({ variantId }: { variantId: string }) {
         },
       }),
     onSuccess: () => {
-      toast.success('Variant tax settings saved')
+      toast.success(t('variantOverride.toastSaved'))
       queryClient.invalidateQueries({ queryKey: ['taxes', 'variant-assignments', variantId] })
     },
     onError: (err) => {
-      toast.error(err instanceof Error ? err.message : 'Failed to save variant tax settings')
+      toast.error(err instanceof Error ? err.message : t('variantOverride.errSaveFailed'))
     },
   })
 
-  if (query.isLoading) return <TaxLoadingState label="Loading variant tax override..." />
+  if (query.isLoading) return <TaxLoadingState label={t('variantOverride.loading')} />
   if (query.isError) {
     return (
       <TaxErrorState
-        message={query.error instanceof Error ? query.error.message : 'Failed to load variant taxes'}
+        message={
+          query.error instanceof Error ? query.error.message : t('variantOverride.errLoadFailed')
+        }
         onRetry={() => query.refetch()}
       />
     )
   }
 
-  const taxMap = new Map(query.data?.availableTaxes.map((t) => [t.id, t]) ?? [])
+  const taxMap = new Map(query.data?.availableTaxes.map((tax) => [tax.id, tax]) ?? [])
   const groupMap = new Map(query.data?.availableGroups.map((g) => [g.id, g]) ?? [])
 
   return (
-    <Card>
-      <CardHeader className="pb-2 flex flex-row items-center justify-between">
+    <Card className={compact ? 'border bg-muted/10' : undefined}>
+      <CardHeader
+        className={
+          compact
+            ? 'p-4 pb-2.5 flex flex-row flex-wrap items-center justify-between gap-2 space-y-0'
+            : 'pb-2 flex flex-row flex-wrap items-center justify-between gap-2 space-y-0'
+        }
+      >
         <CardTitle className="text-sm font-semibold flex items-center gap-2">
-          <BadgePercent className="h-4 w-4 text-primary" />
-          Variant Tax Override
+          <BadgePercent className="h-4 w-4 text-primary shrink-0" />
+          <span>{t('variantOverride.title')}</span>
         </CardTitle>
-        <Badge variant={mode === 'OVERRIDE' ? 'default' : 'outline'}>{mode}</Badge>
+        <Badge variant={mode === 'OVERRIDE' ? 'default' : 'outline'}>
+          {mode === 'OVERRIDE'
+            ? t('variantOverride.modeOverride')
+            : t('variantOverride.modeInherit')}
+        </Badge>
       </CardHeader>
-      <CardContent className="space-y-3 text-xs">
+      <CardContent className={compact ? 'p-4 pt-1 space-y-3 text-xs' : 'space-y-3 text-xs'}>
         <div className="space-y-1">
-          <div className="text-muted-foreground font-medium">Inherited Product Taxes</div>
+          <div className="text-muted-foreground font-medium">
+            {t('variantOverride.inheritedProductTaxes')}
+          </div>
           {(query.data?.inheritedTaxes.length ?? 0) === 0 ? (
-            <p className="text-muted-foreground">None</p>
+            <p className="text-muted-foreground">{t('variantOverride.none')}</p>
           ) : (
             <div className="flex flex-wrap gap-1">
-              {query.data?.inheritedTaxes.map((t) => (
-                <Badge key={t.taxId} variant="secondary" className="font-mono">
-                  {t.taxCode} ({Number(t.rate).toFixed(2)}%)
+              {query.data?.inheritedTaxes.map((tax) => (
+                <Badge key={tax.taxId} variant="secondary" className="font-mono" dir="ltr">
+                  {tax.taxCode} ({Number(tax.rate).toFixed(2)}%)
                 </Badge>
               ))}
             </div>
           )}
         </div>
 
-        <div className="flex items-center gap-3 pt-1">
-          <Select value={mode} onValueChange={(v) => setMode(v as TaxAssignmentMode)}>
-            <SelectTrigger className="w-56 h-8 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="INHERIT">Inherit from Product</SelectItem>
-              <SelectItem value="OVERRIDE">Explicit Variant Override</SelectItem>
-            </SelectContent>
-          </Select>
-
-          {mode === 'OVERRIDE' && (
-            <Select
-              onValueChange={(taxId) => {
-                if (!rows.some((r) => r.taxId === taxId)) {
-                  setRows((prev) => [
-                    ...prev,
-                    { taxId, taxGroupId: null, priority: (prev.length + 1) * 10, isActive: true },
-                  ])
-                }
-              }}
-            >
-              <SelectTrigger className="w-48 h-8 text-xs">
-                <SelectValue placeholder="Add override tax..." />
+        <div
+          className={
+            mode === 'OVERRIDE'
+              ? 'grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1'
+              : 'grid grid-cols-1 pt-1'
+          }
+        >
+          <div className="min-w-0">
+            <Select value={mode} onValueChange={(v) => setMode(v as TaxAssignmentMode)}>
+              <SelectTrigger className="w-full h-9 text-xs">
+                <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {query.data?.availableTaxes.map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
-                    {t.code} — {t.name}
-                  </SelectItem>
-                ))}
+                <SelectItem value="INHERIT">{t('variantOverride.modeInheritOption')}</SelectItem>
+                <SelectItem value="OVERRIDE">{t('variantOverride.modeOverrideOption')}</SelectItem>
               </SelectContent>
             </Select>
+          </div>
+
+          {mode === 'OVERRIDE' && (
+            <div className="min-w-0">
+              <Select
+                onValueChange={(taxId) => {
+                  if (!rows.some((r) => r.taxId === taxId)) {
+                    setRows((prev) => [
+                      ...prev,
+                      { taxId, taxGroupId: null, priority: (prev.length + 1) * 10, isActive: true },
+                    ])
+                  }
+                }}
+              >
+                <SelectTrigger className="w-full h-9 text-xs">
+                  <SelectValue placeholder={t('variantOverride.addOverrideTaxPlaceholder')} />
+                </SelectTrigger>
+                <SelectContent>
+                  {query.data?.availableTaxes.map((tax) => (
+                    <SelectItem key={tax.id} value={tax.id}>
+                      {tax.code} — {tax.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           )}
         </div>
 
         {mode === 'OVERRIDE' && (
-          <div className="space-y-1.5">
+          <div className={compact ? 'space-y-1.5 max-h-40 overflow-y-auto pe-1' : 'space-y-1.5'}>
             {rows.length === 0 ? (
               <p className="text-amber-600 dark:text-amber-400">
-                Explicit zero-tax override: 0 taxes will apply to this variant.
+                {t('variantOverride.zeroTaxOverrideNotice')}
               </p>
             ) : (
               rows.map((row, idx) => {
                 const tax = row.taxId ? taxMap.get(row.taxId) : null
                 const grp = row.taxGroupId ? groupMap.get(row.taxGroupId) : null
+                const label = tax
+                  ? `${tax.code} — ${tax.name}`
+                  : grp
+                    ? `${t('variantOverride.groupPrefix')} ${grp.code}`
+                    : t('variantOverride.fallbackTax')
+                const rowKey = `${row.taxId ?? ''}-${row.taxGroupId ?? ''}-${row.priority}`
+                const checkboxId = `tax-override-active-${variantId}-${rowKey}`
                 return (
                   <div
-                    key={`${row.taxId ?? ''}-${row.taxGroupId ?? ''}-${idx}`}
-                    className="flex items-center justify-between border rounded px-2 py-1"
+                    key={rowKey}
+                    className="flex items-center justify-between gap-2 border rounded-md px-2.5 py-1.5 bg-background/60"
                   >
-                    <span>
-                      {tax ? `${tax.code} — ${tax.name}` : grp ? `[Group] ${grp.code}` : 'Tax'}
+                    <span className="min-w-0 truncate" title={label}>
+                      {label}
                     </span>
-                    <div className="flex items-center gap-2">
-                      <label className="flex items-center gap-1">
+                    <div className="flex items-center gap-2 shrink-0">
+                      <label
+                        htmlFor={checkboxId}
+                        className="flex items-center gap-1 cursor-pointer"
+                      >
                         <Checkbox
+                          id={checkboxId}
                           checked={row.isActive}
                           onCheckedChange={(v) =>
                             setRows((prev) =>
@@ -174,7 +217,7 @@ export function VariantTaxOverridePanel({ variantId }: { variantId: string }) {
                             )
                           }
                         />
-                        Active
+                        <span>{t('variantOverride.active')}</span>
                       </label>
                       <Button
                         type="button"
@@ -194,17 +237,19 @@ export function VariantTaxOverridePanel({ variantId }: { variantId: string }) {
         )}
 
         <div className="border-t pt-2 space-y-1">
-          <div className="text-muted-foreground font-medium">Effective Taxes</div>
+          <div className="text-muted-foreground font-medium">
+            {t('variantOverride.effectiveTaxes')}
+          </div>
           {(query.data?.effectiveTaxes.length ?? 0) === 0 ? (
-            <Badge variant="outline">Zero Tax (0%)</Badge>
+            <Badge variant="outline">{t('variantOverride.zeroTaxBadge')}</Badge>
           ) : (
             <div className="flex flex-wrap gap-1">
-              {query.data?.effectiveTaxes.map((t) => (
-                <Badge key={t.taxId} variant="secondary" className="font-mono">
-                  {t.taxCode}:{' '}
-                  {t.calculationMethod === 'FIXED'
-                    ? `${Number(t.fixedAmount ?? '0').toFixed(2)}/unit`
-                    : `${Number(t.rate).toFixed(2)}%`}
+              {query.data?.effectiveTaxes.map((tax) => (
+                <Badge key={tax.taxId} variant="secondary" className="font-mono" dir="ltr">
+                  {tax.taxCode}:{' '}
+                  {tax.calculationMethod === 'FIXED'
+                    ? `${Number(tax.fixedAmount ?? '0').toFixed(2)}/${t('variantOverride.perUnit')}`
+                    : `${Number(tax.rate).toFixed(2)}%`}
                 </Badge>
               ))}
             </div>
@@ -212,15 +257,18 @@ export function VariantTaxOverridePanel({ variantId }: { variantId: string }) {
         </div>
 
         <PermissionGate permission="tax_assignments.manage">
-          <div className="flex justify-end">
+          <div className="flex justify-end pt-1">
             <Button
               type="button"
               size="sm"
+              className="w-full sm:w-auto"
               disabled={saveMutation.isPending}
               onClick={() => saveMutation.mutate()}
             >
-              <Save className="h-3.5 w-3.5 mr-1.5" />
-              {saveMutation.isPending ? 'Saving...' : 'Save Variant Tax'}
+              <Save className="h-3.5 w-3.5 me-1.5" />
+              {saveMutation.isPending
+                ? t('variantOverride.saving')
+                : t('variantOverride.saveVariantTax')}
             </Button>
           </div>
         </PermissionGate>

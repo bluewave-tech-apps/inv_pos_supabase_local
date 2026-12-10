@@ -79,5 +79,28 @@
     "exemptions": "No customer tax exemptions found.",
     "reports": "No tax transactions found for the selected filter period.",
     "audit": "No tax audit log entries found."
+  },
+  "variantOverride": {
+    "title": "Variant Tax Override",
+    "modeInherit": "Inherit",
+    "modeOverride": "Override",
+    "inheritedProductTaxes": "Inherited Product Taxes",
+    "none": "None",
+    "modeInheritOption": "Inherit from Product",
+    "modeOverrideOption": "Explicit Variant Override",
+    "addOverrideTaxPlaceholder": "Add override tax...",
+    "zeroTaxOverrideNotice": "Explicit zero-tax override: 0 taxes will apply to this variant.",
+    "groupPrefix": "[Group]",
+    "fallbackTax": "Tax",
+    "active": "Active",
+    "effectiveTaxes": "Effective Taxes",
+    "zeroTaxBadge": "Zero Tax (0%)",
+    "perUnit": "unit",
+    "saveVariantTax": "Save Variant Tax",
+    "saving": "Saving...",
+    "toastSaved": "Variant tax settings saved",
+    "errSaveFailed": "Failed to save variant tax settings",
+    "loading": "Loading variant tax override...",
+    "errLoadFailed": "Failed to load variant taxes"
   }
 }

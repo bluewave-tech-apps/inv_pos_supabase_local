@@ -79,5 +79,28 @@
     "exemptions": "لا توجد إعفاءات ضريبية.",
     "reports": "لا توجد حركات ضريبية خلال الفترة المحددة.",
     "audit": "لا توجد سجلات تدقيق ضريبي."
+  },
+  "variantOverride": {
+    "title": "تخصيص ضريبة المتغير",
+    "modeInherit": "موروث",
+    "modeOverride": "مخصص",
+    "inheritedProductTaxes": "ضرائب المنتج الموروثة",
+    "none": "لا يوجد",
+    "modeInheritOption": "موروث من المنتج",
+    "modeOverrideOption": "تخصيص صريح للمتغير",
+    "addOverrideTaxPlaceholder": "إضافة ضريبة مخصصة...",
+    "zeroTaxOverrideNotice": "تخصيص صريح بدون ضرائب: لن تُطبّق أي ضرائب على هذا المتغير.",
+    "groupPrefix": "[مجموعة]",
+    "fallbackTax": "ضريبة",
+    "active": "نشط",
+    "effectiveTaxes": "الضرائب الفعلية",
+    "zeroTaxBadge": "بدون ضريبة (0%)",
+    "perUnit": "وحدة",
+    "saveVariantTax": "حفظ ضريبة المتغير",
+    "saving": "جارٍ الحفظ...",
+    "toastSaved": "تم حفظ إعدادات ضريبة المتغير",
+    "errSaveFailed": "فشل حفظ إعدادات ضريبة المتغير",
+    "loading": "جارٍ تحميل تخصيص ضريبة المتغير...",
+    "errLoadFailed": "فشل تحميل ضرائب المتغير"
   }
 }

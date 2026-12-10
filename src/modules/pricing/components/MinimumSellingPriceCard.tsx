@@ -3,17 +3,17 @@
  * Feature: 022-sales-pricing-channels (US4: T049, T050)
  */
 
-import React, { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Loader2, Plus, ShieldAlert, Trash2 } from 'lucide-react'
+import { useId, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Select,
   SelectContent,
@@ -22,13 +22,13 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { PermissionGate } from '@/modules/rbac/components/PermissionGate'
+import { getCustomerPricingLookupsServerFn } from '../api/customer-pricing.api'
 import {
   deactivateMinimumSellingPriceServerFn,
   listMinimumSellingPricesServerFn,
   scanPriceListMinimumConflictsServerFn,
   upsertMinimumSellingPriceServerFn,
 } from '../api/minimum-price.api'
-import { getCustomerPricingLookupsServerFn } from '../api/customer-pricing.api'
 
 interface MinimumSellingPriceCardProps {
   productId: string
@@ -46,11 +46,13 @@ export function MinimumSellingPriceCard({
   compact = false,
 }: MinimumSellingPriceCardProps) {
   const { t } = useTranslation('pricing')
+  const allowOverrideId = useId()
+  const approvalBelowId = useId()
   const queryClient = useQueryClient()
   const [salesChannelId, setSalesChannelId] = useState<string>('ALL')
   const [unitOfMeasureId, setUnitOfMeasureId] = useState<string>(defaultUomId ?? '')
   const [currencyId, setCurrencyId] = useState<string>(
-    defaultCurrencyId ? String(defaultCurrencyId) : ''
+    defaultCurrencyId ? String(defaultCurrencyId) : '',
   )
   const [minSellingPrice, setMinSellingPrice] = useState('')
   const [allowVariantOverride, setAllowVariantOverride] = useState(true)
@@ -82,7 +84,7 @@ export function MinimumSellingPriceCard({
       rows.filter(
         (r) =>
           r.productId === productId &&
-          (!productVariantId || !r.productVariantId || r.productVariantId === productVariantId)
+          (!productVariantId || !r.productVariantId || r.productVariantId === productVariantId),
       ),
   })
 
@@ -91,7 +93,7 @@ export function MinimumSellingPriceCard({
     currencyId ||
       (defaultCurrencyId ? String(defaultCurrencyId) : undefined) ||
       lookups?.currencies?.[0]?.id ||
-      '1'
+      '1',
   )
 
   const upsertMutation = useMutation({
@@ -107,9 +109,7 @@ export function MinimumSellingPriceCard({
           allowVariantOverride: productVariantId ? true : allowVariantOverride,
           requiresApprovalBelow,
           effectiveFrom: new Date(`${effectiveFrom}T00:00:00.000Z`).toISOString(),
-          effectiveTo: effectiveTo
-            ? new Date(`${effectiveTo}T23:59:59.999Z`).toISOString()
-            : null,
+          effectiveTo: effectiveTo ? new Date(`${effectiveTo}T23:59:59.999Z`).toISOString() : null,
           isActive: true,
         },
       }),
@@ -121,8 +121,8 @@ export function MinimumSellingPriceCard({
       })
       void queryClient.invalidateQueries({ queryKey: ['minimum-selling-price-conflicts'] })
     },
-    onError: (err: any) => {
-      toast.error(err?.message || t('minimumPriceUi.errSaveFailed'))
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : t('minimumPriceUi.errSaveFailed'))
     },
   })
 
@@ -135,24 +135,24 @@ export function MinimumSellingPriceCard({
       })
       void queryClient.invalidateQueries({ queryKey: ['minimum-selling-price-conflicts'] })
     },
-    onError: (err: any) => {
-      toast.error(err?.message || t('minimumPriceUi.errDeactivateFailed'))
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : t('minimumPriceUi.errDeactivateFailed'))
     },
   })
 
   return (
     <Card className={compact ? 'border bg-muted/10' : 'p-6 space-y-4'}>
-      <CardHeader className={compact ? 'p-3 pb-2' : 'p-0 pb-2'}>
+      <CardHeader className={compact ? 'p-4 pb-2.5' : 'p-0 pb-2'}>
         <CardTitle className="text-sm font-semibold flex items-center gap-2">
-          <ShieldAlert className="h-4 w-4 text-primary" />
-          {productVariantId ? t('minimumPriceUi.variantTitle') : t('minimumPrice.title')}
+          <ShieldAlert className="h-4 w-4 text-primary shrink-0" />
+          <span>
+            {productVariantId ? t('minimumPriceUi.variantTitle') : t('minimumPrice.title')}
+          </span>
         </CardTitle>
-        <CardDescription className="text-xs">
-          {t('minimumPriceUi.description')}
-        </CardDescription>
+        <CardDescription className="text-xs">{t('minimumPriceUi.description')}</CardDescription>
       </CardHeader>
 
-      <CardContent className={compact ? 'p-3 pt-1 space-y-3' : 'p-0 space-y-4'}>
+      <CardContent className={compact ? 'p-4 pt-1 space-y-3' : 'p-0 space-y-4'}>
         {conflicts.length > 0 && (
           <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600" />
@@ -162,7 +162,7 @@ export function MinimumSellingPriceCard({
                   conflicts.length === 1
                     ? 'minimumPriceUi.conflictsTitleOne'
                     : 'minimumPriceUi.conflictsTitleOther',
-                  { count: conflicts.length }
+                  { count: conflicts.length },
                 )}
               </p>
               <ul className="mt-1 space-y-0.5 list-disc list-inside text-[11px]">
@@ -183,11 +183,17 @@ export function MinimumSellingPriceCard({
         )}
 
         <PermissionGate permission="sales.pricing.minimum_price.manage">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-end border rounded-md p-3 bg-background/60">
-            <div className="space-y-1">
+          <div
+            className={
+              compact
+                ? 'grid grid-cols-1 sm:grid-cols-2 gap-3 items-end border rounded-xl p-3 bg-background/60'
+                : 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 items-end border rounded-xl p-3 bg-background/60'
+            }
+          >
+            <div className="space-y-1 min-w-0">
               <Label className="text-[11px]">{t('minimumPriceUi.salesChannelLabel')}</Label>
               <Select value={salesChannelId} onValueChange={setSalesChannelId}>
-                <SelectTrigger className="h-8 text-xs">
+                <SelectTrigger className="w-full h-9 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -201,10 +207,10 @@ export function MinimumSellingPriceCard({
               </Select>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0">
               <Label className="text-[11px]">{t('minimumPriceUi.uomLabel')}</Label>
               <Select value={effectiveUomId} onValueChange={setUnitOfMeasureId}>
-                <SelectTrigger className="h-8 text-xs">
+                <SelectTrigger className="w-full h-9 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -217,10 +223,10 @@ export function MinimumSellingPriceCard({
               </Select>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0">
               <Label className="text-[11px]">{t('minimumPriceUi.currencyLabel')}</Label>
               <Select value={effectiveCurrencyId} onValueChange={setCurrencyId}>
-                <SelectTrigger className="h-8 text-xs">
+                <SelectTrigger className="w-full h-9 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -233,7 +239,7 @@ export function MinimumSellingPriceCard({
               </Select>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0">
               <Label className="text-[11px]">{t('minimumPriceUi.minSellingPriceLabel')}</Label>
               <Input
                 type="number"
@@ -242,55 +248,71 @@ export function MinimumSellingPriceCard({
                 placeholder={t('minimumPriceUi.minPricePlaceholder')}
                 value={minSellingPrice}
                 onChange={(e) => setMinSellingPrice(e.target.value)}
-                className="h-8 text-xs font-mono"
+                className="w-full h-9 text-xs font-mono"
               />
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0">
               <Label className="text-[11px]">{t('minimumPriceUi.effectiveFromLabel')}</Label>
               <Input
                 type="date"
                 value={effectiveFrom}
                 onChange={(e) => setEffectiveFrom(e.target.value)}
-                className="h-8 text-xs"
+                className="w-full h-9 text-xs"
               />
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0">
               <Label className="text-[11px]">{t('minimumPriceUi.effectiveToOptionalLabel')}</Label>
               <Input
                 type="date"
                 value={effectiveTo}
                 onChange={(e) => setEffectiveTo(e.target.value)}
-                className="h-8 text-xs"
+                className="w-full h-9 text-xs"
               />
             </div>
 
-            <div className="flex flex-col gap-1.5 text-xs">
-              {!productVariantId && (
-                <label className="flex items-center gap-1.5 cursor-pointer">
+            <div
+              className={
+                compact
+                  ? 'sm:col-span-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-2 border-t border-border/50'
+                  : 'sm:col-span-2 xl:col-span-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-2 border-t border-border/50'
+              }
+            >
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+                {!productVariantId && (
+                  <label
+                    htmlFor={allowOverrideId}
+                    className="flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Checkbox
+                      id={allowOverrideId}
+                      checked={allowVariantOverride}
+                      onCheckedChange={(v) => setAllowVariantOverride(Boolean(v))}
+                    />
+                    <span>{t('minimumPriceUi.allowVariantOverride')}</span>
+                  </label>
+                )}
+                <label
+                  htmlFor={approvalBelowId}
+                  className="flex items-center gap-1.5 cursor-pointer"
+                >
                   <Checkbox
-                    checked={allowVariantOverride}
-                    onCheckedChange={(v) => setAllowVariantOverride(Boolean(v))}
+                    id={approvalBelowId}
+                    checked={requiresApprovalBelow}
+                    onCheckedChange={(v) => setRequiresApprovalBelow(Boolean(v))}
                   />
-                  <span>{t('minimumPriceUi.allowVariantOverride')}</span>
+                  <span>{t('minimumPriceUi.approvalBelowFloor')}</span>
                 </label>
-              )}
-              <label className="flex items-center gap-1.5 cursor-pointer">
-                <Checkbox
-                  checked={requiresApprovalBelow}
-                  onCheckedChange={(v) => setRequiresApprovalBelow(Boolean(v))}
-                />
-                <span>{t('minimumPriceUi.approvalBelowFloor')}</span>
-              </label>
-            </div>
+              </div>
 
-            <div className="flex justify-end">
               <Button
                 type="button"
                 size="sm"
-                className="h-8 text-xs w-full sm:w-auto"
-                disabled={!minSellingPrice || Number(minSellingPrice) < 0 || upsertMutation.isPending}
+                className="h-9 text-xs w-full sm:w-auto shrink-0"
+                disabled={
+                  !minSellingPrice || Number(minSellingPrice) < 0 || upsertMutation.isPending
+                }
                 onClick={() => upsertMutation.mutate()}
               >
                 {upsertMutation.isPending ? (
@@ -311,25 +333,30 @@ export function MinimumSellingPriceCard({
         ) : rules.length === 0 ? (
           <p className="text-xs text-muted-foreground">{t('minimumPriceUi.empty')}</p>
         ) : (
-          <div className="space-y-1.5">
+          <div className={compact ? 'space-y-1.5 max-h-48 overflow-y-auto pe-1' : 'space-y-1.5'}>
             {rules.map((rule) => (
               <div
                 key={rule.id}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-xs bg-background"
               >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono font-bold">
-                    {rule.minSellingPrice} {rule.currencyCode || `#${rule.currencyId}`}
-                  </span>
-                  <span className="text-muted-foreground">
-                    / {rule.unitOfMeasureCode || `UOM #${rule.unitOfMeasureId}`}
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  <span dir="ltr" className="inline-flex items-center gap-1 font-mono">
+                    <span className="font-bold">
+                      {rule.minSellingPrice} {rule.currencyCode || `#${rule.currencyId}`}
+                    </span>
+                    <span className="text-muted-foreground">
+                      / {rule.unitOfMeasureCode || `UOM #${rule.unitOfMeasureId}`}
+                    </span>
                   </span>
                   <Badge variant="outline" className="text-[10px]">
                     {rule.salesChannelCode
                       ? t('minimumPriceUi.channelPrefix', { code: rule.salesChannelCode })
                       : t('minimumPriceUi.globalBadge')}
                   </Badge>
-                  <Badge variant={rule.requiresApprovalBelow ? 'secondary' : 'destructive'} className="text-[10px]">
+                  <Badge
+                    variant={rule.requiresApprovalBelow ? 'secondary' : 'destructive'}
+                    className="text-[10px]"
+                  >
                     {rule.requiresApprovalBelow
                       ? t('minimumPriceUi.approvalExceptionBadge')
                       : t('minimumPriceUi.hardBlockBadge')}
