@@ -4,6 +4,7 @@ import pg from 'pg'
 import {
   assertValidSchemaName,
   getActiveTenantRequestStore,
+  TenantSchemaError,
 } from './tenant-request-store.server'
 
 const MAX_SCHEMA_PRISMA_CLIENTS = 50
@@ -230,8 +231,18 @@ export function getDefaultPrismaClient(): PrismaClient {
 
 function resolveActivePrismaClient(): PrismaClient {
   const store = getActiveTenantRequestStore()
-  if (store?.schemaName && store.schemaName !== 'public') {
-    return getPrismaForSchema(store.schemaName)
+  if (!store) {
+    return defaultPrisma
+  }
+  if (store.schemaName) {
+    return store.schemaName === 'public'
+      ? defaultPrisma
+      : getPrismaForSchema(store.schemaName)
+  }
+  if (store.authUserId) {
+    throw new TenantSchemaError(
+      'Authenticated request attempted tenant database access without a validated active tenant schema.',
+    )
   }
   return defaultPrisma
 }

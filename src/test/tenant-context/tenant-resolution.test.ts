@@ -1,6 +1,13 @@
 import crypto from 'node:crypto'
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
 import { queryBluewaveCore } from '@/lib/db/tenant-db.server'
+import { prisma } from '@/lib/db/prisma'
+import {
+  bindTenantContextToCurrentRequest,
+  getActiveTenantRequestStore,
+  runWithTenantRequestScope,
+  TenantSchemaError,
+} from '@/lib/db/tenant-request-store.server'
 import { clearTenantContextCache } from '@/modules/tenant-context/services/tenant-context-cache.server'
 import { resolveTenantContext } from '@/modules/tenant-context/services/tenant-context-resolver.server'
 import { validateTenantSchema } from '@/modules/tenant-context/services/schema-validator.server'
@@ -248,5 +255,160 @@ describe('Tenant Context Resolution & Schema Validation (Integration)', () => {
     })
     expect(provisioning.schemaValidated).toBe(false)
     expect(provisioning.decisionCode).toBe('SCHEMA_PROVISIONING')
+  })
+
+  it('resolves dedicated tenant_schema_name from bluewave_core.tenants, supports unlinked email fallback without hijacking, and prioritizes active subscriptions', async () => {
+    const dedicatedSchema = 'tenant_vitest_res_01'
+    const unlinkedOwnerAuthId = crypto.randomUUID()
+    const otherUserAuthId = crypto.randomUUID()
+    const conflictEmail = `conflict.${Date.now()}@example.test`
+    const planRes = await queryBluewaveCore<{ plan_id: string; plan_version_id: string }>(
+      `SELECT p.id AS plan_id, pv.id AS plan_version_id
+       FROM bluewave_core.plans p
+       JOIN bluewave_core.plan_versions pv ON pv.plan_id = p.id AND pv.is_active = true
+       WHERE p.status = 'published'
+       LIMIT 1`,
+    )
+    const plan = planRes.rows[0]
+    expect(plan).toBeDefined()
+
+    let cancelledTenantId = ''
+    let activeTenantId = ''
+
+    try {
+      await queryBluewaveCore(`CREATE SCHEMA IF NOT EXISTS ${dedicatedSchema}`)
+      for (const tbl of ['companies', 'branches', 'employees', 'roles', 'app_notifications']) {
+        await queryBluewaveCore(`CREATE TABLE IF NOT EXISTS ${dedicatedSchema}.${tbl} (id bigserial PRIMARY KEY)`)
+      }
+
+      // Create an older cancelled tenant with same owner_email (unlinked)
+      const t1 = await queryBluewaveCore<{ id: string }>(
+        `INSERT INTO bluewave_core.tenants (
+           tenant_code, slug, company_name, legal_name, email, owner_email, status
+         )
+         VALUES ($1, $2, 'Old Cancelled Co', 'Old Cancelled Co', $3, $3, 'cancelled')
+         RETURNING id`,
+        [`BW-T-OLD-${Date.now().toString().slice(-5)}`, `old-co-${Date.now()}`, conflictEmail],
+      )
+      cancelledTenantId = t1.rows[0].id
+      await queryBluewaveCore(
+        `INSERT INTO bluewave_core.subscriptions (
+           tenant_id, plan_id, plan_version_id, billing_interval_code, currency_code,
+           is_primary, status, current_period_start, current_period_end
+         ) VALUES ($1::uuid, $2::uuid, $3::uuid, 'monthly', 'USD', true, 'expired', now() - interval '60 days', now() - interval '30 days')`,
+        [cancelledTenantId, plan.plan_id, plan.plan_version_id],
+      )
+
+      // Create active dedicated-schema tenant with NULL deployment schema_name (relying on tenants.tenant_schema_name)
+      const t2 = await queryBluewaveCore<{ id: string }>(
+        `INSERT INTO bluewave_core.tenants (
+           tenant_code, slug, company_name, legal_name, email, owner_email, tenant_schema_name, status
+         )
+         VALUES ($1, $2, 'Dedicated Co', 'Dedicated Co', $3, $3, $4, 'active')
+         RETURNING id`,
+        [
+          `BW-T-DED-${Date.now().toString().slice(-5)}`,
+          `ded-co-${Date.now()}`,
+          conflictEmail,
+          dedicatedSchema,
+        ],
+      )
+      activeTenantId = t2.rows[0].id
+      await queryBluewaveCore(
+        `INSERT INTO bluewave_core.tenant_settings (tenant_id) VALUES ($1::uuid)`,
+        [activeTenantId],
+      )
+      await queryBluewaveCore(
+        `INSERT INTO bluewave_core.tenant_deployments (
+           tenant_id, deployment_mode, schema_name, provision_status, provisioned_at
+         ) VALUES ($1::uuid, 'dedicated_schema', NULL, 'active', now())`,
+        [activeTenantId],
+      )
+      await queryBluewaveCore(
+        `INSERT INTO bluewave_core.subscriptions (
+           tenant_id, plan_id, plan_version_id, billing_interval_code, currency_code,
+           is_primary, status, current_period_start, current_period_end
+         ) VALUES ($1::uuid, $2::uuid, $3::uuid, 'monthly', 'USD', true, 'active', now(), now() + interval '30 days')`,
+        [activeTenantId, plan.plan_id, plan.plan_version_id],
+      )
+
+      // 1. Unlinked email fallback resolves active dedicated tenant + auto-links confirmed owner
+      const resolved = await resolveTenantContext({
+        authUserId: unlinkedOwnerAuthId,
+        email: conflictEmail,
+        emailConfirmed: true,
+        bypassCache: true,
+        skipNotifications: true,
+      })
+      expect(resolved.tenantId).toBe(activeTenantId)
+      expect(resolved.schemaName).toBe(dedicatedSchema)
+      expect(resolved.userType).toBe('tenant_owner')
+      expect(resolved.access.canAccessApplication).toBe(true)
+
+      // 2. Different authUserId with same email cannot hijack the now-owned active tenant
+      const hijackAttempt = await resolveTenantContext({
+        authUserId: otherUserAuthId,
+        email: conflictEmail,
+        emailConfirmed: true,
+        bypassCache: true,
+        skipNotifications: true,
+      })
+      expect(hijackAttempt.tenantId).not.toBe(activeTenantId)
+    } finally {
+      clearTenantContextCache()
+      for (const tid of [activeTenantId, cancelledTenantId].filter(Boolean)) {
+        await queryBluewaveCore(`DELETE FROM bluewave_core.notification_events WHERE entity_id = $1::uuid`, [tid]).catch(() => {})
+        await queryBluewaveCore(`DELETE FROM bluewave_core.subscriptions WHERE tenant_id = $1::uuid`, [tid]).catch(() => {})
+        await queryBluewaveCore(`DELETE FROM bluewave_core.tenant_status_history WHERE tenant_id = $1::uuid`, [tid]).catch(() => {})
+        await queryBluewaveCore(`DELETE FROM bluewave_core.tenant_users WHERE parent_tenant_id = $1::uuid`, [tid]).catch(() => {})
+        await queryBluewaveCore(`DELETE FROM bluewave_core.tenant_deployments WHERE tenant_id = $1::uuid`, [tid]).catch(() => {})
+        await queryBluewaveCore(`DELETE FROM bluewave_core.tenant_settings WHERE tenant_id = $1::uuid`, [tid]).catch(() => {})
+        await queryBluewaveCore(`DELETE FROM bluewave_core.tenants WHERE id = $1::uuid`, [tid]).catch(() => {})
+      }
+      await queryBluewaveCore(`DROP SCHEMA IF EXISTS ${dedicatedSchema} CASCADE`).catch(() => {})
+    }
+  })
+
+  it('binds AsyncLocalStorage schemaName on TTL cache hits and fails closed in Prisma when authenticated user has no active schema', async () => {
+    clearTenantContextCache()
+
+    // Warm TTL cache outside request scope
+    await resolveTenantContext({
+      authUserId: ownerAuthId,
+      skipNotifications: true,
+    })
+
+    // Cache hit inside a fresh request scope must bind store.schemaName
+    await runWithTenantRequestScope(async () => {
+      const hitCtx = await resolveTenantContext({
+        authUserId: ownerAuthId,
+        skipNotifications: true,
+      })
+      expect(hitCtx.access.canAccessApplication).toBe(true)
+      expect(getActiveTenantRequestStore()?.schemaName).toBe('public')
+    })
+
+    // Expired subscription inside request scope must fail closed in Prisma instead of falling back to public
+    await queryBluewaveCore(
+      `UPDATE bluewave_core.subscriptions
+       SET status = 'expired',
+           current_period_start = now() - interval '31 days',
+           current_period_end = now() - interval '1 day'
+       WHERE id = $1::uuid`,
+      [createdSubscriptionId],
+    )
+    clearTenantContextCache()
+
+    await runWithTenantRequestScope(async () => {
+      const expiredCtx = await resolveTenantContext({
+        authUserId: ownerAuthId,
+        bypassCache: true,
+        skipNotifications: true,
+      })
+      bindTenantContextToCurrentRequest(expiredCtx)
+      expect(expiredCtx.access.canAccessApplication).toBe(false)
+      expect(getActiveTenantRequestStore()?.schemaName).toBeNull()
+      await expect(async () => prisma.employee.findFirst()).rejects.toThrow(TenantSchemaError)
+    })
   })
 })

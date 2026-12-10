@@ -136,6 +136,7 @@ async function syncSessionWithServer(session: Session): Promise<void> {
           emailConfirmedAt: session.user.email_confirmed_at,
         },
         store.employeeProfile,
+        store.tenantContext,
       )
       return
     }

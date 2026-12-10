@@ -31,7 +31,7 @@ import {
 
 export function FirstLoginPasswordDialog() {
   const { t } = useTranslation()
-  const { isAuthenticated, employeeProfile, user, logout } = useAuth()
+  const { isAuthenticated, employeeProfile, tenantContext, user, logout } = useAuth()
   const setSession = useAuthStore((s) => s.setSession)
 
   const [newPassword, setNewPassword] = useState('')
@@ -115,19 +115,32 @@ export function FirstLoginPasswordDialog() {
 
       if (res.success) {
         await supabase.auth.refreshSession().catch(() => {})
-        // Update local session state to remove the modal
+        // Update local session state to remove the modal while preserving tenantContext
         if (employeeProfile) {
-          setSession(user, {
-            ...employeeProfile,
-            status:
-              employeeProfile.status === 'INVITED'
-                ? 'ACTIVE'
-                : employeeProfile.status,
-            isPasswordChanged: true,
-          })
+          setSession(
+            user,
+            {
+              ...employeeProfile,
+              status:
+                employeeProfile.status === 'INVITED'
+                  ? 'ACTIVE'
+                  : employeeProfile.status,
+              isPasswordChanged: true,
+            },
+            'tenantContext' in res && res.tenantContext
+              ? res.tenantContext
+              : tenantContext,
+          )
         }
       } else {
         setErrorMessage(res.message || 'Failed to update password')
+        if (
+          'redirectPath' in res &&
+          typeof res.redirectPath === 'string' &&
+          res.redirectPath
+        ) {
+          window.location.assign(res.redirectPath)
+        }
       }
     } catch (err: unknown) {
       setErrorMessage(

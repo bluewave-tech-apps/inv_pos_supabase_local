@@ -70,13 +70,15 @@ export function bindTenantContextToCurrentRequest(ctx: TenantContext): void {
   if (!store) return
 
   store.tenantContext = ctx
-  store.authUserId = ctx.userId
-  if (ctx.access.schemaValidated && ctx.schemaName) {
+  store.authUserId = ctx.userId || null
+  if (ctx.access.canAccessApplication && ctx.access.schemaValidated && ctx.schemaName) {
     store.schemaName = assertValidSchemaName(ctx.schemaName)
   } else {
     store.schemaName = null
   }
-  store.memoizedContexts.set(ctx.userId, ctx)
+  if (ctx.userId) {
+    store.memoizedContexts.set(ctx.userId, ctx)
+  }
 }
 
 export function getRequestMemoizedTenantContext(authUserId: string): TenantContext | undefined {

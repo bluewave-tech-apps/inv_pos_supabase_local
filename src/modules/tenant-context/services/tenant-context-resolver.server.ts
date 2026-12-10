@@ -349,6 +349,7 @@ async function resolveSupportTargetContext(params: {
 export interface ResolveTenantContextOptions {
   authUserId?: string
   email?: string | null
+  emailConfirmed?: boolean
   bypassCache?: boolean
   request?: Request
   now?: Date
@@ -375,6 +376,9 @@ export async function resolveTenantContext(
     }
     authUserId = authUser.id
     email = authUser.email ?? null
+    if (options.emailConfirmed === undefined) {
+      options = { ...options, emailConfirmed: Boolean(authUser.email_confirmed_at) }
+    }
   }
 
   const bypassCache = Boolean(options.bypassCache)
@@ -382,11 +386,13 @@ export async function resolveTenantContext(
   if (!bypassCache) {
     const requestMemoized = getRequestMemoizedTenantContext(authUserId)
     if (requestMemoized) {
+      bindTenantContextToCurrentRequest(requestMemoized)
       return requestMemoized
     }
 
     const ttlCached = getCachedTenantContext(authUserId)
     if (ttlCached) {
+      bindTenantContextToCurrentRequest(ttlCached)
       setRequestMemoizedTenantContext(authUserId, ttlCached)
       return ttlCached
     }
@@ -483,6 +489,7 @@ export async function resolveTenantContext(
       resolvedAt: new Date().toISOString(),
     }
 
+    bindTenantContextToCurrentRequest(sysAdminCtx)
     if (!bypassCache) {
       setCachedTenantContext(authUserId, sysAdminCtx)
     }
@@ -519,11 +526,28 @@ export async function resolveTenantContext(
       },
     }
 
+    bindTenantContextToCurrentRequest(missingTenantCtx)
     if (!bypassCache) {
       setCachedTenantContext(authUserId, missingTenantCtx)
     }
     setRequestMemoizedTenantContext(authUserId, missingTenantCtx)
     return missingTenantCtx
+  }
+
+  // Auto-link unlinked tenant owner when matched via confirmed email fallback
+  if (
+    !tenant.owner_auth_user_id &&
+    !raw.tenant_user &&
+    options.emailConfirmed === true &&
+    email
+  ) {
+    await queryBluewaveCore(
+      `UPDATE bluewave_core.tenants
+       SET owner_auth_user_id = $1::uuid, updated_at = now()
+       WHERE id = $2::uuid AND owner_auth_user_id IS NULL`,
+      [authUserId, tenant.id],
+    ).catch(() => {})
+    tenant.owner_auth_user_id = authUserId
   }
 
   // Determine exact userType without assuming ownership
@@ -645,9 +669,7 @@ export async function resolveTenantContext(
     resolvedAt: new Date().toISOString(),
   }
 
-  if (canAccessApplication) {
-    bindTenantContextToCurrentRequest(ctx)
-  }
+  bindTenantContextToCurrentRequest(ctx)
 
   if (!bypassCache) {
     setCachedTenantContext(authUserId, ctx)

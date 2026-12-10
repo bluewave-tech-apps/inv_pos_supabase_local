@@ -18,7 +18,10 @@ import { prisma } from '@/lib/db/prisma'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { getSupabaseAdmin } from '@/lib/supabase/admin'
 import { enforceAuthRateLimit } from '@/lib/rate-limit/middleware.server'
-import { bindTenantContextToCurrentRequest } from '@/lib/db/tenant-request-store.server'
+import {
+  bindTenantContextToCurrentRequest,
+  clearRequestMemoizedTenantContext,
+} from '@/lib/db/tenant-request-store.server'
 import { logSecurityEvent } from '@/modules/rbac/services/audit.server'
 import {
   resolveTenantContext,
@@ -40,6 +43,35 @@ import type {
   AuthSessionResponse,
   CurrentSessionResponse,
 } from '../types/auth.types'
+import type { TenantContext } from '@/modules/tenant-context/types/tenant-context.types'
+
+async function syncTenantUserEmployeeLink(params: {
+  tenantContext: TenantContext
+  authUserId: string
+  employeeId: bigint
+  email: string
+}): Promise<void> {
+  if (!params.tenantContext.tenantId) return
+  await queryBluewaveCore(
+    `INSERT INTO bluewave_core.tenant_users (
+       auth_user_id, parent_tenant_id, user_type, external_employee_id, email, status
+     )
+     VALUES ($1::uuid, $2::uuid, $3, $4, $5, 'active')
+     ON CONFLICT (auth_user_id) DO UPDATE
+       SET external_employee_id = EXCLUDED.external_employee_id,
+           status = 'active',
+           updated_at = now()`,
+    [
+      params.authUserId,
+      params.tenantContext.tenantId,
+      params.tenantContext.tenantOwnerId === params.authUserId
+        ? 'tenant_owner'
+        : 'tenant_user',
+      params.employeeId.toString(),
+      params.email.toLowerCase(),
+    ],
+  ).catch(() => {})
+}
 
 /**
  * Server function: Authenticate user with Supabase Auth & link Employee profile
@@ -100,8 +132,10 @@ export const loginServerFn = createServerFn({ method: 'POST' })
       const tenantContext = await resolveTenantContext({
         authUserId: authUser.id,
         email: authUser.email,
+        emailConfirmed: Boolean(authUser.email_confirmed_at),
         bypassCache: true,
       })
+      bindTenantContextToCurrentRequest(tenantContext)
 
       const sessionPayload = authData.session
         ? {
@@ -163,8 +197,6 @@ export const loginServerFn = createServerFn({ method: 'POST' })
           tenantContext: sanitizeTenantContextForClient(tenantContext),
         }
       }
-
-      bindTenantContextToCurrentRequest(tenantContext)
 
       // 3. Lookup linked Employee profile (UUID authUserId first, unlinked email fallback)
       let employee = await findEmployeeForAuthUser(authUser.id, authUser.email)
@@ -253,25 +285,19 @@ export const loginServerFn = createServerFn({ method: 'POST' })
           include: EMPLOYEE_PROFILE_INCLUDE,
         })
 
-        if (tenantContext.tenantId) {
-          await queryBluewaveCore(
-            `INSERT INTO bluewave_core.tenant_users (
-               auth_user_id, parent_tenant_id, user_type, external_employee_id, email, status
-             )
-             VALUES ($1::uuid, $2::uuid, $3, $4, $5, 'active')
-             ON CONFLICT (auth_user_id) DO UPDATE
-               SET external_employee_id = EXCLUDED.external_employee_id,
-                   status = 'active',
-                   updated_at = now()`,
-            [
-              authUser.id,
-              tenantContext.tenantId,
-              tenantContext.tenantOwnerId === authUser.id ? 'tenant_owner' : 'tenant_user',
-              employee.id.toString(),
-              employee.email.toLowerCase(),
-            ],
-          ).catch(() => {})
-        }
+        await syncTenantUserEmployeeLink({
+          tenantContext,
+          authUserId: authUser.id,
+          employeeId: employee.id,
+          email: employee.email,
+        })
+      } else if (employee && employee.authUserId === authUser.id && tenantContext.tenantId) {
+        await syncTenantUserEmployeeLink({
+          tenantContext,
+          authUserId: authUser.id,
+          employeeId: employee.id,
+          email: employee.email,
+        })
       }
 
       // 5. Construct employee profile response from the updated record
@@ -327,14 +353,23 @@ export const logoutServerFn = createServerFn({ method: 'POST' }).handler(
 
       if (user) {
         try {
-          const employee = await findEmployeeForAuthUser(user.id, user.email)
-          employeeId = employee?.id ?? null
+          const tenantContext = await resolveTenantContext({
+            authUserId: user.id,
+            email: user.email,
+            emailConfirmed: Boolean(user.email_confirmed_at),
+          })
+          bindTenantContextToCurrentRequest(tenantContext)
+          if (tenantContext.access.canAccessApplication && tenantContext.schemaName) {
+            const employee = await findEmployeeForAuthUser(user.id, user.email)
+            employeeId = employee?.id ?? null
+          }
         } catch {
           // Best-effort actor lookup during logout
         }
       }
 
       await signOutCurrentRequestSession()
+      clearRequestMemoizedTenantContext()
 
       await logSecurityEvent({
         actorAuthId: user?.id ?? null,
@@ -455,6 +490,28 @@ export const resetPasswordServerFn = createServerFn({ method: 'POST' })
         }
       }
 
+      const tenantContext = await resolveTenantContext({
+        authUserId: user.id,
+        email: user.email,
+        emailConfirmed: Boolean(user.email_confirmed_at),
+        bypassCache: true,
+      })
+      bindTenantContextToCurrentRequest(tenantContext)
+
+      if (
+        tenantContext.userType !== 'system_admin' &&
+        (!tenantContext.access.canAccessApplication || !tenantContext.schemaName)
+      ) {
+        return {
+          success: false,
+          message:
+            tenantContext.access.userMessage ||
+            'An active tenant workspace and subscription are required to reset your password.',
+          decisionCode: tenantContext.access.decisionCode,
+          redirectPath: tenantContext.access.redirectPath,
+        }
+      }
+
       const supabase = createServerSupabaseClient()
       const { error } = await supabase.auth.updateUser({
         password: data.newPassword,
@@ -472,17 +529,27 @@ export const resetPasswordServerFn = createServerFn({ method: 'POST' })
         }
       }
 
-      const employee = await findEmployeeForAuthUser(user.id, user.email)
-      if (employee && !isLoginDisallowedEmployeeStatus(employee.status)) {
-        await prisma.employee.update({
-          where: { id: employee.id },
-          data: {
-            authUserId: employee.authUserId ?? user.id,
-            isPasswordChanged: true,
-            status: employee.status === 'INVITED' ? 'ACTIVE' : employee.status,
-            joinedAt: employee.joinedAt ?? new Date(),
-          },
-        })
+      let employee = null
+      if (tenantContext.access.canAccessApplication && tenantContext.schemaName) {
+        employee = await findEmployeeForAuthUser(user.id, user.email)
+        if (employee && !isLoginDisallowedEmployeeStatus(employee.status)) {
+          await prisma.employee.update({
+            where: { id: employee.id },
+            data: {
+              authUserId: employee.authUserId ?? user.id,
+              parentTenantId: tenantContext.tenantId ?? undefined,
+              isPasswordChanged: true,
+              status: employee.status === 'INVITED' ? 'ACTIVE' : employee.status,
+              joinedAt: employee.joinedAt ?? new Date(),
+            },
+          })
+          await syncTenantUserEmployeeLink({
+            tenantContext,
+            authUserId: user.id,
+            employeeId: employee.id,
+            email: employee.email,
+          })
+        }
       }
 
       await logSecurityEvent({
@@ -536,6 +603,7 @@ export const getCurrentSessionServerFn = createServerFn({ method: 'GET' }).handl
       const tenantContext = await resolveTenantContext({
         authUserId: user.id,
         email: user.email,
+        emailConfirmed: Boolean(user.email_confirmed_at),
       })
 
       if (tenantContext.userType === 'system_admin' && !tenantContext.supportSession) {
@@ -656,7 +724,32 @@ export const completeFirstLoginPasswordChangeServerFn = createServerFn({
     }
 
     try {
-      // 1. Lookup and authorize employee BEFORE mutating credentials via Admin API
+      // 1. Resolve & validate authoritative TenantContext from bluewave_core (fail closed without active subscription/schema)
+      const tenantContext = await resolveTenantContext({
+        authUserId: user.id,
+        email: user.email,
+        emailConfirmed: Boolean(user.email_confirmed_at),
+        bypassCache: true,
+      })
+
+      if (
+        !tenantContext.access.canAccessApplication ||
+        !tenantContext.tenantId ||
+        !tenantContext.schemaName
+      ) {
+        return {
+          success: false,
+          message:
+            tenantContext.access.userMessage ||
+            'An active tenant workspace and subscription are required to update your password.',
+          decisionCode: tenantContext.access.decisionCode,
+          redirectPath: tenantContext.access.redirectPath,
+        }
+      }
+
+      bindTenantContextToCurrentRequest(tenantContext)
+
+      // 2. Lookup and authorize employee inside the validated tenant schema BEFORE mutating credentials
       const employee = await findEmployeeForAuthUser(user.id, user.email)
 
       if (!employee) {
@@ -682,7 +775,18 @@ export const completeFirstLoginPasswordChangeServerFn = createServerFn({
         }
       }
 
-      // 2. Single authoritative password update via Supabase Admin API
+      if (
+        tenantContext.companyId &&
+        employee.primaryBranch?.companyId &&
+        employee.primaryBranch.companyId.toString() !== tenantContext.companyId
+      ) {
+        return {
+          success: false,
+          message: 'Employee company does not match resolved parent tenant.',
+        }
+      }
+
+      // 3. Single authoritative password update via Supabase Admin API
       const admin = getSupabaseAdmin()
       const { error: updateError } = await admin.auth.admin.updateUserById(
         user.id,
@@ -703,15 +807,23 @@ export const completeFirstLoginPasswordChangeServerFn = createServerFn({
         }
       }
 
-      // 3. Persist employee password-changed flag and activation status
+      // 4. Persist employee password-changed flag, parentTenantId, and activation status in tenant schema
       await prisma.employee.update({
         where: { id: employee.id },
         data: {
           authUserId: employee.authUserId ?? user.id,
+          parentTenantId: tenantContext.tenantId,
           isPasswordChanged: true,
           status: employee.status === 'INVITED' ? 'ACTIVE' : employee.status,
           joinedAt: employee.joinedAt ?? new Date(),
         },
+      })
+
+      await syncTenantUserEmployeeLink({
+        tenantContext,
+        authUserId: user.id,
+        employeeId: employee.id,
+        email: employee.email,
       })
 
       await logSecurityEvent({
@@ -729,6 +841,7 @@ export const completeFirstLoginPasswordChangeServerFn = createServerFn({
       return {
         success: true,
         message: 'Password updated successfully.',
+        tenantContext: sanitizeTenantContextForClient(tenantContext),
       }
     } catch (err: unknown) {
       console.error(
