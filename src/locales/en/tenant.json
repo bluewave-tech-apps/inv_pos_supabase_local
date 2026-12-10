@@ -1,0 +1,145 @@
+{
+  "statusPages": {
+    "common": {
+      "retry": "Retry Check",
+      "signOut": "Sign Out",
+      "contactSupport": "Contact Support",
+      "manageSubscription": "Manage Subscription",
+      "backToDashboard": "Back to Workspace",
+      "backToLogin": "Back to Sign In",
+      "planLabel": "Plan",
+      "startDateLabel": "Start Date",
+      "expiryDateLabel": "Expiry Date",
+      "remainingDaysLabel": "Remaining Days",
+      "daysUnit": "day(s)",
+      "statusReasonLabel": "Reason",
+      "workspaceLabel": "Workspace",
+      "supportEmail": "support@bluewavetech.io"
+    },
+    "pendingApproval": {
+      "badge": "Pending Approval",
+      "title": "Workspace Awaiting Approval",
+      "description": "Your organization registration request has been received and is currently under review by our platform administration team. You will receive a notification once your workspace is approved and provisioned."
+    },
+    "suspended": {
+      "badge": "Account Suspended",
+      "title": "Workspace Access Suspended",
+      "description": "Access to this organization workspace has been temporarily suspended. Please review the reason below or contact support to restore access."
+    },
+    "inactive": {
+      "badge": "Account Inactive",
+      "title": "Workspace Account Inactive",
+      "description": "This organization workspace is currently inactive or archived and cannot be accessed."
+    },
+    "provisioning": {
+      "badge": "Provisioning",
+      "title": "Workspace Environment Provisioning",
+      "description": "Your dedicated database schema and operational modules are currently being initialized. This usually completes within moments."
+    },
+    "schemaUnavailable": {
+      "badge": "Environment Unavailable",
+      "title": "Workspace Database Unavailable",
+      "description": "The workspace schema is missing, incomplete, or encountered a provisioning error. Our platform team has been alerted—please contact support."
+    },
+    "subscriptionRequired": {
+      "badge": "Subscription Required",
+      "title": "Active Subscription Required",
+      "description": "No active subscription was found for this workspace. Please activate a subscription plan to enter the application."
+    },
+    "subscriptionExpired": {
+      "badge": "Subscription Expired",
+      "title": "Subscription Has Expired",
+      "description": "Your workspace subscription period has ended. Renew your plan to regain access to operational modules."
+    },
+    "paymentPending": {
+      "badge": "Payment Pending",
+      "title": "Subscription Payment Required",
+      "description": "A subscription invoice or renewal payment is pending or overdue. Complete payment to restore workspace access."
+    },
+    "systemError": {
+      "badge": "Service Error",
+      "title": "Temporary Verification Issue",
+      "description": "We could not verify your workspace and subscription context right now. Please retry in a few moments."
+    },
+    "unauthorized": {
+      "badge": "Access Denied",
+      "title": "Unauthorized Access",
+      "noTenantTitle": "No Workspace Assigned",
+      "noTenantDescription": "Your account is authenticated, but it is not linked to an active organization workspace. Please ask your company administrator to invite or assign your profile.",
+      "rbacDescription": "You do not have the required permissions or assigned operational scope to access this section."
+    }
+  },
+  "banner": {
+    "expiringSoonTitle": "Subscription Expiring Soon",
+    "expiresTodayTitle": "Subscription Expires Today",
+    "gracePeriodTitle": "Grace Period Active — Payment Required",
+    "cancelledActiveTitle": "Subscription Cancelled (Active Until Period End)",
+    "plan": "Plan",
+    "startDate": "Start Date",
+    "expiryDate": "Expiry Date",
+    "remainingDays": "Remaining Days",
+    "daysValue": "{{count}} day(s)",
+    "manageLink": "Manage Subscription",
+    "staffNotice": "Your organization's subscription requires attention. Please notify your workspace administrator.",
+    "supportSessionPrefix": "Audited Support Session",
+    "supportReadOnly": "Read-Only",
+    "supportWrite": "Support Write",
+    "exitSupport": "Exit Support Session"
+  },
+  "subscriptionPage": {
+    "title": "Subscription & Billing Overview",
+    "subtitle": "Current workspace plan, billing cycle dates, remaining days, and invoice status.",
+    "notAuthorized": "Subscription details are restricted to workspace owners and authorized administrators.",
+    "openPortal": "Open Billing Portal",
+    "noSubscription": "No subscription record is currently linked to this workspace.",
+    "plan": "Plan",
+    "status": "Status",
+    "interval": "Billing Interval",
+    "startDate": "Period Start",
+    "expiryDate": "Period End",
+    "duration": "Total Duration",
+    "remainingDays": "Remaining Days",
+    "graceUntil": "Grace Until",
+    "cancellation": "Auto-Renewal",
+    "willCancel": "Cancels at period end",
+    "autoRenews": "Active auto-renewal",
+    "invoicesTitle": "Recent Invoices",
+    "invoiceNumber": "Invoice #",
+    "invoiceStatus": "Status",
+    "totalAmount": "Total",
+    "amountDue": "Amount Due",
+    "dueDate": "Due Date",
+    "noInvoices": "No invoices recorded yet."
+  },
+  "platformAdmin": {
+    "title": "Platform Tenant Governance",
+    "subtitle": "Inspect tenant workspaces, schema provisioning health, subscription status, and audited support access.",
+    "unauthorized": "Platform administrator permissions are required to view this console.",
+    "tenantsTab": "Tenants",
+    "registrationsTab": "Pending Registrations",
+    "tenantCode": "Code",
+    "company": "Company",
+    "accountStatus": "Account",
+    "deployment": "Deployment",
+    "schemaName": "Schema",
+    "provisioning": "Provisioning",
+    "plan": "Plan",
+    "subscription": "Subscription",
+    "remainingDays": "Remaining",
+    "actions": "Actions",
+    "inspectTenant": "Support Access",
+    "supportModalTitle": "Start Audited Support Access",
+    "supportModalDescription": "All support access sessions are time-limited and recorded in platform audit logs.",
+    "supportReasonLabel": "Audit Reason",
+    "supportReasonPlaceholder": "e.g., Investigating tenant inventory sync issue (Ticket #412)",
+    "supportAccessLevel": "Access Level",
+    "readOnly": "Read-Only Inspection",
+    "supportWrite": "Support Write",
+    "startSession": "Start Session",
+    "cancel": "Cancel",
+    "requestCode": "Request #",
+    "contact": "Contact",
+    "email": "Email",
+    "requestedAt": "Requested"
+  }
+}

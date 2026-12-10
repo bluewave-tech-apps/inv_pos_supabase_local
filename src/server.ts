@@ -9,6 +9,7 @@ import {
   enforceRequestRateLimit,
 } from '@/lib/rate-limit/middleware.server'
 import type { RateLimitDecision } from '@/lib/rate-limit/types'
+import { runWithTenantRequestScope } from '@/lib/db/tenant-request-store.server'
 import { assertSameOriginRequest } from '@/modules/auth/services/request-guard.server'
 
 const handler = createStartHandler(defaultStreamHandler)
@@ -65,7 +66,7 @@ export default createServerEntry({
       rateLimitDecision = rateLimitResult.decision
     }
 
-    let response = await handler(request, opts)
+    let response = await runWithTenantRequestScope(async () => await handler(request, opts))
     if (rateLimitDecision) {
       response = attachRateLimitHeadersSafely(response, rateLimitDecision)
     }

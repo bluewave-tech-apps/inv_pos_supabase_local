@@ -18,7 +18,13 @@ import { prisma } from '@/lib/db/prisma'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { getSupabaseAdmin } from '@/lib/supabase/admin'
 import { enforceAuthRateLimit } from '@/lib/rate-limit/middleware.server'
+import { bindTenantContextToCurrentRequest } from '@/lib/db/tenant-request-store.server'
 import { logSecurityEvent } from '@/modules/rbac/services/audit.server'
+import {
+  resolveTenantContext,
+  sanitizeTenantContextForClient,
+} from '@/modules/tenant-context/services/tenant-context-resolver.server'
+import { queryBluewaveCore } from '@/lib/db/tenant-db.server'
 import {
   EMPLOYEE_PROFILE_INCLUDE,
   extractRequestAuditContext,
@@ -90,7 +96,77 @@ export const loginServerFn = createServerFn({ method: 'POST' })
 
       const authUser = authData.user
 
-      // 2. Lookup linked Employee profile (UUID authUserId first, unlinked email fallback)
+      // 2. Resolve centralized TenantContext before loading tenant-scoped employee data
+      const tenantContext = await resolveTenantContext({
+        authUserId: authUser.id,
+        email: authUser.email,
+        bypassCache: true,
+      })
+
+      const sessionPayload = authData.session
+        ? {
+            accessToken: authData.session.access_token,
+            refreshToken: authData.session.refresh_token,
+            expiresAt:
+              authData.session.expires_at || Math.floor(Date.now() / 1000) + 3600,
+            user: {
+              id: authUser.id,
+              email: authUser.email || '',
+              emailConfirmedAt: authUser.email_confirmed_at || null,
+            },
+          }
+        : null
+
+      // 2A. System administrators do not require a tenant employee record
+      if (tenantContext.userType === 'system_admin' && !tenantContext.supportSession) {
+        await logSecurityEvent({
+          actorAuthId: authUser.id,
+          actorEmployeeId: null,
+          eventType: 'AUTH_LOGIN_SUCCESS',
+          targetEntityType: 'AUTH',
+          targetEntityId: authUser.id,
+          targetEmployeeId: null,
+          ipAddress,
+          userAgent,
+          reason: 'Platform administrator signed in successfully',
+        })
+
+        return {
+          success: true,
+          message: 'Sign in successful',
+          session: sessionPayload,
+          employeeProfile: null,
+          tenantContext: sanitizeTenantContextForClient(tenantContext),
+        }
+      }
+
+      // 2B. If tenant account, schema, or subscription blocks app entry, preserve session so
+      // router can redirect directly to the informative /tenant/* status page while blocking app data
+      if (!tenantContext.access.canAccessApplication) {
+        await logSecurityEvent({
+          actorAuthId: authUser.id,
+          actorEmployeeId: null,
+          eventType: 'AUTH_LOGIN_SUCCESS',
+          targetEntityType: 'AUTH',
+          targetEntityId: authUser.id,
+          targetEmployeeId: null,
+          ipAddress,
+          userAgent,
+          reason: `Authenticated with workspace status ${tenantContext.access.decisionCode}`,
+        })
+
+        return {
+          success: true,
+          message: tenantContext.access.userMessage,
+          session: sessionPayload,
+          employeeProfile: null,
+          tenantContext: sanitizeTenantContextForClient(tenantContext),
+        }
+      }
+
+      bindTenantContextToCurrentRequest(tenantContext)
+
+      // 3. Lookup linked Employee profile (UUID authUserId first, unlinked email fallback)
       let employee = await findEmployeeForAuthUser(authUser.id, authUser.email)
 
       // 3. Enforce account status BEFORE performing any account linking or updates
@@ -170,11 +246,32 @@ export const loginServerFn = createServerFn({ method: 'POST' })
           where: { id: employee.id },
           data: {
             authUserId: authUser.id,
+            parentTenantId: tenantContext.tenantId ?? undefined,
             status: employee.status === 'INVITED' ? 'ACTIVE' : employee.status,
             joinedAt: employee.joinedAt ?? new Date(),
           },
           include: EMPLOYEE_PROFILE_INCLUDE,
         })
+
+        if (tenantContext.tenantId) {
+          await queryBluewaveCore(
+            `INSERT INTO bluewave_core.tenant_users (
+               auth_user_id, parent_tenant_id, user_type, external_employee_id, email, status
+             )
+             VALUES ($1::uuid, $2::uuid, $3, $4, $5, 'active')
+             ON CONFLICT (auth_user_id) DO UPDATE
+               SET external_employee_id = EXCLUDED.external_employee_id,
+                   status = 'active',
+                   updated_at = now()`,
+            [
+              authUser.id,
+              tenantContext.tenantId,
+              tenantContext.tenantOwnerId === authUser.id ? 'tenant_owner' : 'tenant_user',
+              employee.id.toString(),
+              employee.email.toLowerCase(),
+            ],
+          ).catch(() => {})
+        }
       }
 
       // 5. Construct employee profile response from the updated record
@@ -196,20 +293,9 @@ export const loginServerFn = createServerFn({ method: 'POST' })
       return {
         success: true,
         message: 'Sign in successful',
-        session: authData.session
-          ? {
-              accessToken: authData.session.access_token,
-              refreshToken: authData.session.refresh_token,
-              expiresAt:
-                authData.session.expires_at || Math.floor(Date.now() / 1000) + 3600,
-              user: {
-                id: authUser.id,
-                email: authUser.email || '',
-                emailConfirmedAt: authUser.email_confirmed_at || null,
-              },
-            }
-          : null,
+        session: sessionPayload,
         employeeProfile,
+        tenantContext: sanitizeTenantContextForClient(tenantContext),
       }
     } catch (err: unknown) {
       await signOutCurrentRequestSession()
@@ -440,12 +526,46 @@ export const getCurrentSessionServerFn = createServerFn({ method: 'GET' }).handl
       return {
         user: null,
         employee: null,
+        tenantContext: null,
         isAuthenticated: false,
         errorCode: 'UNAUTHENTICATED',
       }
     }
 
     try {
+      const tenantContext = await resolveTenantContext({
+        authUserId: user.id,
+        email: user.email,
+      })
+
+      if (tenantContext.userType === 'system_admin' && !tenantContext.supportSession) {
+        return {
+          user: {
+            id: user.id,
+            email: user.email || '',
+            emailConfirmedAt: user.email_confirmed_at || null,
+          },
+          employee: null,
+          tenantContext: sanitizeTenantContextForClient(tenantContext),
+          isAuthenticated: true,
+        }
+      }
+
+      if (!tenantContext.access.canAccessApplication) {
+        return {
+          user: {
+            id: user.id,
+            email: user.email || '',
+            emailConfirmedAt: user.email_confirmed_at || null,
+          },
+          employee: null,
+          tenantContext: sanitizeTenantContextForClient(tenantContext),
+          isAuthenticated: true,
+        }
+      }
+
+      bindTenantContextToCurrentRequest(tenantContext)
+
       const employee = await findEmployeeForAuthUser(user.id, user.email)
 
       if (employee && isLoginDisallowedEmployeeStatus(employee.status)) {
@@ -466,6 +586,7 @@ export const getCurrentSessionServerFn = createServerFn({ method: 'GET' }).handl
         return {
           user: null,
           employee: null,
+          tenantContext: null,
           isAuthenticated: false,
           errorCode: 'ACCOUNT_DISABLED',
           message: `Your account is ${employee.status.toLowerCase()}. Please contact your administrator.`,
@@ -479,6 +600,7 @@ export const getCurrentSessionServerFn = createServerFn({ method: 'GET' }).handl
           emailConfirmedAt: user.email_confirmed_at || null,
         },
         employee: employee ? mapEmployeeToAuthProfile(employee) : null,
+        tenantContext: sanitizeTenantContextForClient(tenantContext),
         isAuthenticated: true,
       }
     } catch (err: unknown) {

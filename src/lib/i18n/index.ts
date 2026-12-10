@@ -62,6 +62,8 @@ import enWarehouse from '@/locales/en/warehouse.json'
 import arWarehouse from '@/locales/ar/warehouse.json'
 import enPwa from '@/locales/en/pwa.json'
 import arPwa from '@/locales/ar/pwa.json'
+import enTenant from '@/locales/en/tenant.json'
+import arTenant from '@/locales/ar/tenant.json'
 
 const resources = {
   en: {
@@ -136,6 +138,7 @@ const resources = {
     units: enUnits,
     warehouse: enWarehouse,
     pwa: enPwa,
+    tenant: enTenant,
   },
   ar: {
     translation: {
@@ -209,6 +212,7 @@ const resources = {
     units: arUnits,
     warehouse: arWarehouse,
     pwa: arPwa,
+    tenant: arTenant,
   },
 }
 

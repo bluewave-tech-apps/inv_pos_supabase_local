@@ -1,16 +1,23 @@
 /**
  * Centralized Fail-Closed Authentication, Tenant Isolation & CSRF Origin Guard
  *
- * Resolves the authenticated Supabase user + linked ACTIVE employee profile,
- * derives authoritative `companyId` from the database (never from client input
- * or unauthenticated tenant fallbacks), optionally checks RBAC permissions, and
- * validates same-origin headers on state-changing cookie-authenticated requests.
+ * Resolves the authenticated Supabase user + authoritative `TenantContext` from
+ * `bluewave_core` (validating account, schema provisioning, and subscription),
+ * binds dynamic schema routing (`AsyncLocalStorage`), verifies linked ACTIVE
+ * employee profile + company match, and checks RBAC permissions.
  *
  * @module modules/auth/services/request-guard.server
  */
 
 import { prisma } from '@/lib/db/prisma'
+import { bindTenantContextToCurrentRequest } from '@/lib/db/tenant-request-store.server'
 import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server'
+import { resolveTenantContext } from '@/modules/tenant-context/services/tenant-context-resolver.server'
+import type {
+  TenantAccessCode,
+  TenantContext,
+  TenantUserType,
+} from '@/modules/tenant-context/types/tenant-context.types'
 import {
   findEmployeeForAuthUser,
   isLoginDisallowedEmployeeStatus,
@@ -20,16 +27,22 @@ import {
 export class AuthGuardError extends Error {
   readonly status: 401 | 403
   readonly code: 'UNAUTHORIZED' | 'FORBIDDEN'
+  readonly decisionCode?: TenantAccessCode
+  readonly redirectPath?: string | null
 
   constructor(
     message: string,
     status: 401 | 403 = 401,
     code?: 'UNAUTHORIZED' | 'FORBIDDEN',
+    decisionCode?: TenantAccessCode,
+    redirectPath?: string | null,
   ) {
     super(message)
     this.name = 'AuthGuardError'
     this.status = status
     this.code = code ?? (status === 401 ? 'UNAUTHORIZED' : 'FORBIDDEN')
+    this.decisionCode = decisionCode
+    this.redirectPath = redirectPath
   }
 }
 
@@ -39,6 +52,11 @@ export interface AuthenticatedTenantContext {
   companyId: bigint
   primaryBranchId: bigint
   email: string
+  tenantId: string
+  parentTenantId: string | null
+  schemaName: string
+  userType: TenantUserType
+  tenantContext: TenantContext
 }
 
 export interface RequireAuthOptions {
@@ -47,6 +65,7 @@ export interface RequireAuthOptions {
   warehouseId?: string | null
   requireSuperAdmin?: boolean
   request?: Request
+  bypassCache?: boolean
 }
 
 function extractBearerToken(request?: Request): string | undefined {
@@ -56,6 +75,11 @@ function extractBearerToken(request?: Request): string | undefined {
   if (!authHeader) return undefined
   const match = authHeader.match(/^Bearer\s+(.+)$/i)
   return match?.[1]?.trim() || undefined
+}
+
+function isStateChangingRequest(request?: Request): boolean {
+  if (!request) return false
+  return STATE_CHANGING_METHODS.has(request.method.toUpperCase())
 }
 
 async function isEmployeeSuperAdmin(employeeId: bigint): Promise<boolean> {
@@ -80,6 +104,83 @@ export async function requireAuthenticatedContext(
     throw new AuthGuardError('UNAUTHORIZED: Authentication required', 401, 'UNAUTHORIZED')
   }
 
+  // 1. Resolve & validate centralized TenantContext BEFORE loading tenant data
+  const bypassCache =
+    options.bypassCache ??
+    (isStateChangingRequest(options.request) ||
+      Boolean(options.requireSuperAdmin) ||
+      Boolean(options.requiredPermission))
+
+  const tenantContext = await resolveTenantContext({
+    authUserId: user.id,
+    email: user.email,
+    bypassCache,
+    request: options.request,
+  })
+
+  if (!tenantContext.access.canAccessApplication || !tenantContext.tenantId || !tenantContext.schemaName) {
+    throw new AuthGuardError(
+      tenantContext.access.userMessage || 'FORBIDDEN: Workspace access is currently restricted.',
+      403,
+      'FORBIDDEN',
+      tenantContext.access.decisionCode,
+      tenantContext.access.redirectPath,
+    )
+  }
+
+  // Enforce read-only support session guard on state-changing requests
+  if (
+    tenantContext.userType === 'system_admin' &&
+    tenantContext.supportSession?.accessLevel === 'read_only' &&
+    isStateChangingRequest(options.request)
+  ) {
+    throw new AuthGuardError(
+      'FORBIDDEN: Active support session is read-only.',
+      403,
+      'FORBIDDEN',
+      'ALLOWED',
+      '/platform/tenants',
+    )
+  }
+
+  // 2. Bind validated schema into AsyncLocalStorage for all subsequent Prisma queries
+  bindTenantContextToCurrentRequest(tenantContext)
+
+  // 3. Support-session platform admin inspect path (when no local employee record exists)
+  if (tenantContext.userType === 'system_admin' && tenantContext.supportSession) {
+    const targetCompany = tenantContext.companyId
+      ? await prisma.company.findUnique({
+          where: { id: BigInt(tenantContext.companyId) },
+          select: { id: true, branches: { select: { id: true }, take: 1, orderBy: { id: 'asc' } } },
+        })
+      : await prisma.company.findFirst({
+          select: { id: true, branches: { select: { id: true }, take: 1, orderBy: { id: 'asc' } } },
+          orderBy: { id: 'asc' },
+        })
+
+    if (!targetCompany || targetCompany.branches.length === 0) {
+      throw new AuthGuardError(
+        'FORBIDDEN: Target tenant has no initialized company or branch.',
+        403,
+        'FORBIDDEN',
+      )
+    }
+
+    return {
+      authUserId: user.id,
+      employeeId: 0n,
+      companyId: targetCompany.id,
+      primaryBranchId: targetCompany.branches[0].id,
+      email: user.email ?? tenantContext.supportSession.platformUserEmail,
+      tenantId: tenantContext.tenantId,
+      parentTenantId: tenantContext.parentTenantId,
+      schemaName: tenantContext.schemaName,
+      userType: tenantContext.userType,
+      tenantContext,
+    }
+  }
+
+  // 4. Resolve linked Employee profile inside the validated tenant schema
   const employee = await findEmployeeForAuthUser(user.id, user.email)
   if (!employee) {
     throw new AuthGuardError(
@@ -103,6 +204,17 @@ export async function requireAuthenticatedContext(
       'FORBIDDEN: Employee is not assigned to a valid company branch',
       403,
       'FORBIDDEN',
+    )
+  }
+
+  // Cross-check authoritative companyId from bluewave_core.tenant_deployments
+  if (tenantContext.companyId && companyId.toString() !== tenantContext.companyId) {
+    throw new AuthGuardError(
+      'FORBIDDEN: Employee company does not match resolved parent tenant.',
+      403,
+      'FORBIDDEN',
+      'TENANT_NOT_FOUND',
+      '/unauthorized',
     )
   }
 
@@ -162,6 +274,11 @@ export async function requireAuthenticatedContext(
     companyId,
     primaryBranchId: employee.primaryBranchId,
     email: employee.email,
+    tenantId: tenantContext.tenantId,
+    parentTenantId: tenantContext.parentTenantId,
+    schemaName: tenantContext.schemaName,
+    userType: tenantContext.userType,
+    tenantContext,
   }
 }
 

@@ -142,6 +142,7 @@ model Company {
   countryId             Int      @map("country_id") @db.SmallInt
   defaultCurrencyId     Int      @map("default_currency_id") @db.SmallInt
   defaultSalesChannelId String?  @map("default_sales_channel_id") @db.Uuid
+  parentTenantId        String?  @map("parent_tenant_id") @db.Uuid
   email                 String?  @db.VarChar(150)
   phone              String?  @db.VarChar(30)
   website            String?  @db.VarChar(200)
@@ -305,6 +306,7 @@ model Company {
   @@index([countryId])
   @@index([defaultCurrencyId])
   @@index([defaultSalesChannelId])
+  @@index([parentTenantId])
   @@map("companies")
 }
 
@@ -934,6 +936,7 @@ model Employee {
   departmentId          BigInt?   @map("department_id")
   primaryBranchId       BigInt    @map("primary_branch_id")
   defaultSalesChannelId String?   @map("default_sales_channel_id") @db.Uuid
+  parentTenantId        String?   @map("parent_tenant_id") @db.Uuid
   status                String    @default("DRAFT") @db.VarChar(30)
   isPasswordChanged Boolean   @default(false) @map("is_password_changed")
   invitedAt         DateTime? @map("invited_at") @db.Timestamptz(6)
@@ -1181,6 +1184,7 @@ model Employee {
 
   @@index([status, primaryBranchId])
   @@index([defaultSalesChannelId])
+  @@index([parentTenantId])
   @@map("employees")
 }
 
@@ -7877,6 +7881,7 @@ model AppNotification {
   bodyEn              String    @map("body_en") @db.Text
   bodyAr              String    @map("body_ar") @db.Text
   actionUrl           String?   @map("action_url") @db.VarChar(255)
+  dedupKey            String?   @map("dedup_key") @db.VarChar(160)
   severity            String    @default("INFO") @db.VarChar(20)
   isRead              Boolean   @default(false) @map("is_read")
   readAt              DateTime? @map("read_at") @db.Timestamptz(6)

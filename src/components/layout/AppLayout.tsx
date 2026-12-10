@@ -9,6 +9,7 @@ import { CommandSearchDialog } from "./CommandSearchDialog";
 import { PwaStatusBar } from "@/components/pwa/PwaStatusBar";
 import { RateLimitBanner } from "@/components/common/RateLimitBanner";
 import { FirstLoginPasswordDialog } from "@/modules/employees/components/FirstLoginPasswordDialog";
+import { TenantSubscriptionBanner } from "@/modules/tenant-context/components/TenantSubscriptionBanner";
 import { useUIStore } from "@/stores/ui.store";
 import { useAuth } from "@/modules/auth/hooks/useAuth";
 import { cn } from "@/lib/utils";
@@ -106,6 +107,9 @@ export function AppLayout() {
 
         {/* Global Rate-Limit Countdown Banner */}
         <RateLimitBanner />
+
+        {/* Tenant Subscription Warning & Platform Support Session Banner */}
+        {isAuthenticated && <TenantSubscriptionBanner />}
 
         {/* Main Routed Page Content with Framer Motion transitions */}
         <main className="flex-1 overflow-x-hidden print:overflow-visible">
