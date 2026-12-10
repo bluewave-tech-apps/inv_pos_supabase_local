@@ -30,11 +30,12 @@ export const Route = createFileRoute('/api/taxes/variants/$variantId')({
             request,
           })
           const body = await parseTaxJsonBody(request)
+          const actorEmployeeId = ctx.employeeId > 0n ? ctx.employeeId : null
           const res = await TaxResolutionService.saveVariantTaxAssignments(
             ctx.companyId,
             params.variantId,
             body as never,
-            ctx.employeeId,
+            actorEmployeeId,
           )
           return taxJsonOk(res)
         } catch (err) {

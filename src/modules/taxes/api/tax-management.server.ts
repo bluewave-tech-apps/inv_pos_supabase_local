@@ -45,7 +45,8 @@ export const createTaxServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CreateTaxSchema.parse(data))
   .handler(async ({ data }) => {
     const ctx = await requireAuthenticatedContext({ requiredPermission: 'taxes.create' })
-    return TaxManagementService.createTax(ctx.companyId, data, ctx.employeeId)
+    const actorEmployeeId = ctx.employeeId > 0n ? ctx.employeeId : null
+    return TaxManagementService.createTax(ctx.companyId, data, actorEmployeeId)
   })
 
 export const updateTaxServerFn = createServerFn({ method: 'POST' })
@@ -54,7 +55,8 @@ export const updateTaxServerFn = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }) => {
     const ctx = await requireAuthenticatedContext({ requiredPermission: 'taxes.update' })
-    return TaxManagementService.updateTax(ctx.companyId, data.taxId, data.data, ctx.employeeId)
+    const actorEmployeeId = ctx.employeeId > 0n ? ctx.employeeId : null
+    return TaxManagementService.updateTax(ctx.companyId, data.taxId, data.data, actorEmployeeId)
   })
 
 export const deactivateTaxServerFn = createServerFn({ method: 'POST' })
@@ -63,11 +65,12 @@ export const deactivateTaxServerFn = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }) => {
     const ctx = await requireAuthenticatedContext({ requiredPermission: 'taxes.deactivate' })
+    const actorEmployeeId = ctx.employeeId > 0n ? ctx.employeeId : null
     return TaxManagementService.deactivateTax(
       ctx.companyId,
       data.taxId,
       data.reason,
-      ctx.employeeId,
+      actorEmployeeId,
     )
   })
 
@@ -80,11 +83,12 @@ export const listTaxRatesServerFn = createServerFn({ method: 'GET' })
 
 export const createTaxRateServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) =>
-    CreateTaxRateBodySchema.extend({ taxId: z.string().min(1) }).parse(data),
+    CreateTaxRateBodySchema.and(z.object({ taxId: z.string().min(1) })).parse(data),
   )
   .handler(async ({ data }) => {
     const ctx = await requireAuthenticatedContext({ requiredPermission: 'tax_rates.create' })
-    return TaxManagementService.createTaxRate(ctx.companyId, data, ctx.employeeId)
+    const actorEmployeeId = ctx.employeeId > 0n ? ctx.employeeId : null
+    return TaxManagementService.createTaxRate(ctx.companyId, data, actorEmployeeId)
   })
 
 export const updateTaxRateServerFn = createServerFn({ method: 'POST' })
@@ -93,7 +97,8 @@ export const updateTaxRateServerFn = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }) => {
     const ctx = await requireAuthenticatedContext({ requiredPermission: 'tax_rates.update' })
-    return TaxManagementService.updateTaxRate(ctx.companyId, data.rateId, data.data, ctx.employeeId)
+    const actorEmployeeId = ctx.employeeId > 0n ? ctx.employeeId : null
+    return TaxManagementService.updateTaxRate(ctx.companyId, data.rateId, data.data, actorEmployeeId)
   })
 
 export const listTaxGroupsServerFn = createServerFn({ method: 'GET' }).handler(async () => {
@@ -105,7 +110,8 @@ export const createTaxGroupServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => UpsertTaxGroupSchema.parse(data))
   .handler(async ({ data }) => {
     const ctx = await requireAuthenticatedContext({ requiredPermission: 'tax_groups.manage' })
-    return TaxManagementService.createTaxGroup(ctx.companyId, data, ctx.employeeId)
+    const actorEmployeeId = ctx.employeeId > 0n ? ctx.employeeId : null
+    return TaxManagementService.createTaxGroup(ctx.companyId, data, actorEmployeeId)
   })
 
 export const updateTaxGroupServerFn = createServerFn({ method: 'POST' })
@@ -114,11 +120,12 @@ export const updateTaxGroupServerFn = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }) => {
     const ctx = await requireAuthenticatedContext({ requiredPermission: 'tax_groups.manage' })
+    const actorEmployeeId = ctx.employeeId > 0n ? ctx.employeeId : null
     return TaxManagementService.updateTaxGroup(
       ctx.companyId,
       data.groupId,
       data.data,
-      ctx.employeeId,
+      actorEmployeeId,
     )
   })
 
@@ -131,5 +138,6 @@ export const updateTaxSettingsServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => UpdateTaxSettingsSchema.parse(data))
   .handler(async ({ data }) => {
     const ctx = await requireAuthenticatedContext({ requiredPermission: 'tax_settings.update' })
-    return TaxManagementService.updateTaxSettings(ctx.companyId, data, ctx.employeeId)
+    const actorEmployeeId = ctx.employeeId > 0n ? ctx.employeeId : null
+    return TaxManagementService.updateTaxSettings(ctx.companyId, data, actorEmployeeId)
   })

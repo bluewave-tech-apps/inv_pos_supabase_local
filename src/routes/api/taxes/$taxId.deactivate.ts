@@ -13,11 +13,12 @@ export const Route = createFileRoute('/api/taxes/$taxId/deactivate')({
             request,
           })
           const body = await parseTaxJsonBody(request)
+          const actorEmployeeId = ctx.employeeId > 0n ? ctx.employeeId : null
           const updated = await TaxManagementService.deactivateTax(
             ctx.companyId,
             params.taxId,
             typeof body.reason === 'string' ? body.reason : null,
-            ctx.employeeId,
+            actorEmployeeId,
           )
           return taxJsonOk(updated)
         } catch (err) {

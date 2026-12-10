@@ -13,11 +13,12 @@ export const Route = createFileRoute('/api/taxes/groups/$groupId')({
             request,
           })
           const body = await parseTaxJsonBody(request)
+          const actorEmployeeId = ctx.employeeId > 0n ? ctx.employeeId : null
           const updated = await TaxManagementService.updateTaxGroup(
             ctx.companyId,
             params.groupId,
             body as never,
-            ctx.employeeId,
+            actorEmployeeId,
           )
           return taxJsonOk(updated)
         } catch (err) {

@@ -30,11 +30,12 @@ export const Route = createFileRoute('/api/taxes/products/$productId')({
             request,
           })
           const body = await parseTaxJsonBody(request)
+          const actorEmployeeId = ctx.employeeId > 0n ? ctx.employeeId : null
           const res = await TaxResolutionService.saveProductTaxAssignments(
             ctx.companyId,
             params.productId,
             body as never,
-            ctx.employeeId,
+            actorEmployeeId,
           )
           return taxJsonOk(res)
         } catch (err) {

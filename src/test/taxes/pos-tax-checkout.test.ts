@@ -30,12 +30,23 @@ describe('US4: POS Authoritative Tax Checkout & Immutable Snapshots', () => {
   let sessionId: string
 
   beforeAll(async () => {
-    const company = await prisma.company.findFirstOrThrow({ where: { isActive: true } })
+    const company = await prisma.company.findFirstOrThrow({
+      where: {
+        isActive: true,
+        productCategories: { some: {} },
+        branches: { some: { isActive: true, employees: { some: { status: 'ACTIVE' } } } },
+      },
+      orderBy: { id: 'asc' },
+    })
     companyId = company.id
 
     const branchType = await prisma.branchType.findFirstOrThrow()
-    const warehouseType = await prisma.warehouseType.findFirstOrThrow()
-    const warehouseStatus = await prisma.warehouseStatus.findFirstOrThrow()
+    const warehouseType = await prisma.warehouseType.findFirstOrThrow({
+      where: { code: { notIn: ['TRANSIT', 'RETURNS', 'QUARANTINE'] } },
+    })
+    const warehouseStatus = await prisma.warehouseStatus.findFirstOrThrow({
+      where: { code: 'ACTIVE' },
+    })
     const tt = await prisma.taxType.findFirstOrThrow()
     const tc = await prisma.taxCategory.findFirstOrThrow()
     const uom = await prisma.unitOfMeasure.findFirstOrThrow({ where: { isBaseUnit: true } })

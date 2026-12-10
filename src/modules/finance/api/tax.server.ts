@@ -36,15 +36,19 @@ export const createTaxServerFn = createServerFn({ method: 'POST' })
     const ctx = await requireAuthenticatedContext({
       requiredPermission: ['taxes.create', 'system.settings.view'],
     })
+    const actorEmployeeId = ctx.employeeId > 0n ? ctx.employeeId : null
     const res = await TaxService.createTax({
       ...data,
       companyId: ctx.companyId,
-      actorEmployeeId: ctx.employeeId,
+      actorEmployeeId,
     })
     return {
       ...res,
       id: res.id.toString(),
+      companyId: res.companyId.toString(),
       jurisdictionId: res.jurisdictionId ? res.jurisdictionId.toString() : '',
+      createdByEmployeeId: res.createdByEmployeeId ? res.createdByEmployeeId.toString() : null,
+      updatedByEmployeeId: res.updatedByEmployeeId ? res.updatedByEmployeeId.toString() : null,
     }
   })
 
@@ -54,16 +58,20 @@ export const recordTaxRateServerFn = createServerFn({ method: 'POST' })
     const ctx = await requireAuthenticatedContext({
       requiredPermission: ['tax_rates.create', 'system.settings.view'],
     })
+    const actorEmployeeId = ctx.employeeId > 0n ? ctx.employeeId : null
     const res = await TaxService.createTaxRate({
       ...data,
       companyId: ctx.companyId,
-      actorEmployeeId: ctx.employeeId,
+      actorEmployeeId,
     })
     return {
       ...res,
       id: res.id.toString(),
+      companyId: res.companyId.toString(),
       taxId: res.taxId.toString(),
       rate: res.rate.toString(),
+      fixedAmount: res.fixedAmount ? res.fixedAmount.toString() : null,
+      createdByEmployeeId: res.createdByEmployeeId ? res.createdByEmployeeId.toString() : null,
     }
   })
 

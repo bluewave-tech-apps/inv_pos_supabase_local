@@ -37,11 +37,12 @@ export const saveProductTaxesServerFn = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }) => {
     const ctx = await requireAuthenticatedContext({ requiredPermission: 'tax_assignments.manage' })
+    const actorEmployeeId = ctx.employeeId > 0n ? ctx.employeeId : null
     return TaxResolutionService.saveProductTaxAssignments(
       ctx.companyId,
       data.productId,
       data.data,
-      ctx.employeeId,
+      actorEmployeeId,
     )
   })
 
@@ -74,10 +75,11 @@ export const saveVariantTaxesServerFn = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }) => {
     const ctx = await requireAuthenticatedContext({ requiredPermission: 'tax_assignments.manage' })
+    const actorEmployeeId = ctx.employeeId > 0n ? ctx.employeeId : null
     return TaxResolutionService.saveVariantTaxAssignments(
       ctx.companyId,
       data.variantId,
       data.data,
-      ctx.employeeId,
+      actorEmployeeId,
     )
   })

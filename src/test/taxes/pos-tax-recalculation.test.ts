@@ -27,7 +27,14 @@ describe('US4: POS Live Cart Tax Recalculation', () => {
   let exemptionId: string
 
   beforeAll(async () => {
-    const company = await prisma.company.findFirstOrThrow({ where: { isActive: true } })
+    const company = await prisma.company.findFirstOrThrow({
+      where: {
+        isActive: true,
+        productCategories: { some: {} },
+        branches: { some: { isActive: true, employees: { some: { status: 'ACTIVE' } } } },
+      },
+      orderBy: { id: 'asc' },
+    })
     companyId = company.id
     const branch = await prisma.branch.findFirstOrThrow({ where: { companyId, isActive: true } })
     branchId = branch.id
@@ -105,6 +112,12 @@ describe('US4: POS Live Cart Tax Recalculation', () => {
         companyId,
         customerCode: `CEX_${suffix}`.slice(0, 50),
         name: 'Exempt POS Customer',
+        individualDetails: {
+          create: {
+            firstName: 'Exempt',
+            lastName: 'Customer',
+          },
+        },
       },
     })
     exemptCustomerId = cust.id
@@ -129,13 +142,21 @@ describe('US4: POS Live Cart Tax Recalculation', () => {
   })
 
   afterAll(async () => {
-    await prisma.taxExemption.delete({ where: { id: exemptionId } }).catch(() => undefined)
-    await prisma.customer.delete({ where: { id: exemptCustomerId } }).catch(() => undefined)
-    await prisma.productVariant.deleteMany({ where: { productId } })
-    await prisma.productTax.deleteMany({ where: { productId } })
-    await prisma.product.delete({ where: { id: productId } })
-    await prisma.taxRate.deleteMany({ where: { taxId: BigInt(vatTaxId) } })
-    await prisma.tax.delete({ where: { id: BigInt(vatTaxId) } })
+    if (exemptionId) {
+      await prisma.taxExemption.delete({ where: { id: exemptionId } }).catch(() => undefined)
+    }
+    if (exemptCustomerId) {
+      await prisma.customer.delete({ where: { id: exemptCustomerId } }).catch(() => undefined)
+    }
+    if (productId) {
+      await prisma.productVariant.deleteMany({ where: { productId } })
+      await prisma.productTax.deleteMany({ where: { productId } })
+      await prisma.product.delete({ where: { id: productId } })
+    }
+    if (vatTaxId) {
+      await prisma.taxRate.deleteMany({ where: { taxId: BigInt(vatTaxId) } })
+      await prisma.tax.delete({ where: { id: BigInt(vatTaxId) } })
+    }
     await prisma.$disconnect()
   })
 

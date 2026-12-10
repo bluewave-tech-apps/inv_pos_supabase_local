@@ -255,7 +255,7 @@ export class TaxCalculationService {
           !soApproval ||
           soApproval.companyId !== companyId ||
           soApproval.approvalType !== 'TAX_OVERRIDE' ||
-          soApproval.decision !== 'APPROVED'
+          soApproval.status !== 'APPROVED'
         ) {
           throw new TaxValidationError(
             `Sales order tax override approval ${ov.approvalId} is not valid`,

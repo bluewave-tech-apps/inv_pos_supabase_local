@@ -293,7 +293,7 @@ export class TaxManagementService {
       prisma.taxCategory.findMany({ where: { isActive: true }, orderBy: { name: 'asc' } }),
       prisma.taxJurisdiction.findMany({
         where: { isActive: true },
-        include: { country: { select: { id: true, code: true, name: true } } },
+        include: { country: { select: { id: true, iso2: true, name: true } } },
         orderBy: { name: 'asc' },
       }),
       prisma.currency.findMany({ where: { isActive: true }, orderBy: { code: 'asc' } }),
@@ -306,7 +306,12 @@ export class TaxManagementService {
         countryId: j.countryId,
         code: j.code,
         name: j.name,
-        country: j.country,
+        country: {
+          id: j.country.id,
+          code: j.country.iso2,
+          iso2: j.country.iso2,
+          name: j.country.name,
+        },
       })),
       currencies,
     }

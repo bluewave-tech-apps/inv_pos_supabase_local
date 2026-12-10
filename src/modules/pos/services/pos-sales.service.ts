@@ -1368,7 +1368,7 @@ export class PosSalesService {
               {
                 companyId: companyId.toString(),
                 transactionDate: now.toISOString().slice(0, 10),
-                transactionType: 'POS',
+                transactionType: 'POS_SALE',
                 currencyCode: resolvedCurrencyInfo.code,
                 customerId: validated.customerId ?? null,
                 customerGroupId: attachedCustomerRecord?.customerGroupId?.toString() ?? null,

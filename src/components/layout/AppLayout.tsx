@@ -1,41 +1,37 @@
-import React, { useEffect, useState } from "react";
-import { Outlet } from "@tanstack/react-router";
-import { motion, AnimatePresence } from "framer-motion";
-import { useTranslation } from "react-i18next";
-import { Layers } from "lucide-react";
-import { AppSidebar } from "./AppSidebar";
-import { AppNavbar } from "./AppNavbar";
-import { CommandSearchDialog } from "./CommandSearchDialog";
-import { PwaStatusBar } from "@/components/pwa/PwaStatusBar";
-import { RateLimitBanner } from "@/components/common/RateLimitBanner";
-import { FirstLoginPasswordDialog } from "@/modules/employees/components/FirstLoginPasswordDialog";
-import { TenantSubscriptionBanner } from "@/modules/tenant-context/components/TenantSubscriptionBanner";
-import { useUIStore } from "@/stores/ui.store";
-import { useAuth } from "@/modules/auth/hooks/useAuth";
-import { cn } from "@/lib/utils";
+import { Outlet } from '@tanstack/react-router'
+import { AnimatePresence, motion } from 'framer-motion'
+import { Layers } from 'lucide-react'
+import React, { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { RateLimitBanner } from '@/components/common/RateLimitBanner'
+import { PwaStatusBar } from '@/components/pwa/PwaStatusBar'
+import { cn } from '@/lib/utils'
+import { useAuth } from '@/modules/auth/hooks/useAuth'
+import { FirstLoginPasswordDialog } from '@/modules/employees/components/FirstLoginPasswordDialog'
+import { TenantSubscriptionBanner } from '@/modules/tenant-context/components/TenantSubscriptionBanner'
+import { useUIStore } from '@/stores/ui.store'
+import { AppNavbar } from './AppNavbar'
+import { AppSidebar } from './AppSidebar'
+import { CommandSearchDialog } from './CommandSearchDialog'
 
 const UtcClock = React.memo(function UtcClock() {
-  const [utcTime, setUtcTime] = useState<string>("--:--:--");
+  const [utcTime, setUtcTime] = useState<string>('--:--:--')
 
   useEffect(() => {
     const updateClock = () => {
-      setUtcTime(new Date().toISOString().substring(11, 19));
-    };
-    updateClock();
-    const intervalId = window.setInterval(updateClock, 1000);
-    return () => window.clearInterval(intervalId);
-  }, []);
+      setUtcTime(new Date().toISOString().substring(11, 19))
+    }
+    updateClock()
+    const intervalId = window.setInterval(updateClock, 1000)
+    return () => window.clearInterval(intervalId)
+  }, [])
 
-  return (
-    <div className="font-mono text-[10px] text-muted-foreground">
-      UTC {utcTime}
-    </div>
-  );
-});
+  return <div className="font-mono text-[10px] text-muted-foreground">UTC {utcTime}</div>
+})
 
 export function AppLayout() {
-  const { t } = useTranslation();
-  const { isAuthenticated } = useAuth();
+  const { t } = useTranslation()
+  const { isAuthenticated } = useAuth()
 
   const {
     isSidebarCollapsed,
@@ -47,7 +43,7 @@ export function AppLayout() {
     setMobileSidebarOpen,
     toggleMobileSidebar,
     setCommandSearchOpen,
-  } = useUIStore();
+  } = useUIStore()
 
   return (
     <div className="flex min-h-screen w-full bg-background text-foreground font-sans antialiased transition-colors duration-200 print:block print:min-h-0 print:bg-white print:text-slate-950">
@@ -78,10 +74,7 @@ export function AppLayout() {
 
         {/* Global Command Palette Search Dialog */}
         <div className="print:hidden">
-          <CommandSearchDialog
-            open={isCommandSearchOpen}
-            onOpenChange={setCommandSearchOpen}
-          />
+          <CommandSearchDialog open={isCommandSearchOpen} onOpenChange={setCommandSearchOpen} />
         </div>
 
         {/* Mandatory First-Login Password Change Guard */}
@@ -92,7 +85,7 @@ export function AppLayout() {
         )}
 
         {/* Telemetry Status Strip */}
-        <div className="border-b border-border apple-glass px-4 py-1 text-[11px] text-muted-foreground transition-colors print:hidden">
+        {/* <div className="border-b border-border apple-glass px-4 py-1 text-[11px] text-muted-foreground transition-colors print:hidden">
           <div className="mx-auto flex w-full items-center justify-between">
             <div className="flex items-center gap-3 sm:gap-4 font-mono text-[10px] sm:text-[11px]">
               <PwaStatusBar />
@@ -103,7 +96,7 @@ export function AppLayout() {
             </div>
             <UtcClock />
           </div>
-        </div>
+        </div> */}
 
         {/* Global Rate-Limit Countdown Banner */}
         <RateLimitBanner />
@@ -118,13 +111,13 @@ export function AppLayout() {
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.15, ease: "easeOut" }}
+              transition={{ duration: 0.15, ease: 'easeOut' }}
               className={cn(
-                "w-full transition-all duration-200 print:max-w-none print:p-0 print:m-0 print:transform-none",
-                contentWidth === "full"
-                  ? "max-w-none w-full px-3 sm:px-6"
-                  : "mx-auto max-w-7xl px-4 sm:px-6",
-                layoutDensity === "compact" ? "py-3 sm:py-4" : "py-6",
+                'w-full transition-all duration-200 print:max-w-none print:p-0 print:m-0 print:transform-none',
+                contentWidth === 'full'
+                  ? 'max-w-none w-full px-3 sm:px-6'
+                  : 'mx-auto max-w-7xl px-4 sm:px-6',
+                layoutDensity === 'compact' ? 'py-3 sm:py-4' : 'py-6',
               )}
             >
               <Outlet />
@@ -136,12 +129,10 @@ export function AppLayout() {
         <footer className="border-t border-border bg-sidebar py-3 text-center text-xs text-muted-foreground transition-colors print:hidden">
           <div className="mx-auto flex max-w-7xl flex-col sm:flex-row items-center justify-between gap-2 px-4 sm:px-6">
             <div>Bluewave Tech Apps &bull;</div>
-            <div className="font-mono text-[11px] text-muted-foreground">
-              All rights reserved
-            </div>
+            <div className="font-mono text-[11px] text-muted-foreground">All rights reserved</div>
           </div>
         </footer>
       </div>
     </div>
-  );
+  )
 }
