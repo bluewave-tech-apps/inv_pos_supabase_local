@@ -158,7 +158,7 @@ async function lockProductAndAssertEditable(
 ): Promise<{ id: bigint; status: string }> {
   const rows = await tx.$queryRaw<Array<{ id: bigint; status: string }>>`
     SELECT id, status::text AS status
-    FROM public.products
+    FROM products
     WHERE id = ${productId}
       AND company_id = ${companyId}
       AND deleted_at IS NULL

@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { getPrismaForSchema } from '@/lib/db/prisma'
+import { getDefaultPrismaClient, getPrismaForSchema } from '@/lib/db/prisma'
 import { queryBluewaveCore } from '@/lib/db/tenant-db.server'
 import {
   assertValidSchemaName,
@@ -47,6 +47,19 @@ describe('Tenant Security, Multi-Schema Isolation & Privilege Boundaries', () =>
       await queryBluewaveCore(
         `INSERT INTO "${schema}".companies (code, legal_name) VALUES ($1, $2)`,
         [code, name],
+      )
+      await queryBluewaveCore(
+        `CREATE TYPE "${schema}"."StockStatus" AS ENUM ('AVAILABLE', 'QUARANTINED', 'DAMAGED', 'EXPIRED', 'BLOCKED', 'IN_TRANSIT')`,
+      )
+      await queryBluewaveCore(
+        `CREATE TABLE IF NOT EXISTS "${schema}".stock_balances (
+           id bigserial PRIMARY KEY,
+           company_id bigint NOT NULL REFERENCES "${schema}".companies(id) ON DELETE RESTRICT,
+           inventory_item_id bigint NOT NULL,
+           warehouse_id bigint NOT NULL,
+           stock_status "${schema}"."StockStatus" NOT NULL DEFAULT 'AVAILABLE',
+           quantity_on_hand decimal(18, 4) NOT NULL DEFAULT 0.0000
+         )`,
       )
     }
 
@@ -165,5 +178,116 @@ describe('Tenant Security, Multi-Schema Isolation & Privilege Boundaries', () =>
       expect(src, `${file} must not import supabase/admin`).not.toContain('@/lib/supabase/admin')
       expect(src, `${file} must not reference SUPABASE_SERVICE_ROLE_KEY`).not.toContain('SUPABASE_SERVICE_ROLE_KEY')
     }
+  })
+
+  it('scopes transactional raw SQL and schema-local enum casts to the active tenant schema', async () => {
+    const prismaA = getPrismaForSchema(schemaA)
+    const prismaB = getPrismaForSchema(schemaB)
+
+    const inserted = await prismaA.$transaction(async (tx) => {
+      const company = await tx.company.findFirst()
+      expect(company).not.toBeNull()
+      if (!company) throw new Error('Expected company in schemaA')
+
+      await tx.$executeRaw`
+        INSERT INTO stock_balances (company_id, inventory_item_id, warehouse_id, stock_status, quantity_on_hand)
+        VALUES (${company.id}, 101, 201, ${'AVAILABLE'}::"StockStatus", 25.0000)
+      `
+
+      return tx.$queryRaw<
+        Array<{ company_id: bigint; inventory_item_id: bigint; stock_status: string; quantity_on_hand: string }>
+      >`
+        SELECT company_id, inventory_item_id, stock_status::text AS stock_status, quantity_on_hand::text AS quantity_on_hand
+        FROM stock_balances
+      `
+    })
+
+    expect(inserted).toHaveLength(1)
+    expect(inserted[0].company_id).toBe(1n)
+    expect(inserted[0].inventory_item_id).toBe(101n)
+    expect(inserted[0].stock_status).toBe('AVAILABLE')
+    expect(inserted[0].quantity_on_hand).toBe('25.0000')
+
+    const bCount = await prismaB.$queryRaw<Array<{ cnt: number }>>`
+      SELECT count(*)::int AS cnt FROM stock_balances
+    `
+    expect(bCount[0].cnt).toBe(0)
+  })
+
+  it('scopes standalone non-transactional $executeRaw and $queryRaw to each tenant schema', async () => {
+    const prismaA = getPrismaForSchema(schemaA)
+    const prismaB = getPrismaForSchema(schemaB)
+
+    await prismaB.$executeRaw`
+      INSERT INTO stock_balances (company_id, inventory_item_id, warehouse_id, stock_status, quantity_on_hand)
+      VALUES (1, 202, 302, ${'IN_TRANSIT'}::"StockStatus", 7.5000)
+    `
+
+    const rowsA = await prismaA.$queryRaw<
+      Array<{ inventory_item_id: bigint; stock_status: string }>
+    >`SELECT inventory_item_id, stock_status::text AS stock_status FROM stock_balances`
+
+    const rowsB = await prismaB.$queryRaw<
+      Array<{ inventory_item_id: bigint; stock_status: string }>
+    >`SELECT inventory_item_id, stock_status::text AS stock_status FROM stock_balances`
+
+    expect(rowsA).toHaveLength(1)
+    expect(rowsA[0].inventory_item_id).toBe(101n)
+    expect(rowsA[0].stock_status).toBe('AVAILABLE')
+
+    expect(rowsB).toHaveLength(1)
+    expect(rowsB[0].inventory_item_id).toBe(202n)
+    expect(rowsB[0].stock_status).toBe('IN_TRANSIT')
+  })
+
+  it('preserves shared pgPool search_path hygiene after committed and rolled-back tenant queries', async () => {
+    const prismaA = getPrismaForSchema(schemaA)
+    const defaultPrisma = getDefaultPrismaClient()
+
+    await expect(
+      prismaA.$executeRaw`
+        INSERT INTO stock_balances (company_id, inventory_item_id, warehouse_id, stock_status, quantity_on_hand)
+        VALUES (999999, 1, 1, 'AVAILABLE'::"StockStatus", 1.0000)
+      `,
+    ).rejects.toThrow()
+
+    for (let i = 0; i < 5; i++) {
+      const res = await defaultPrisma.$queryRaw<Array<{ schema: string }>>`
+        SELECT current_schema() AS schema
+      `
+      expect(res[0].schema).toBe('public')
+    }
+  })
+
+  it('contains no hardcoded public.<table_name> prefixes in src/modules raw SQL', () => {
+    const moduleFiles: string[] = []
+    function collect(dir: string) {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name)
+        if (entry.isDirectory()) {
+          if (entry.name !== 'test' && entry.name !== 'tests') {
+            collect(full)
+          }
+        } else if (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) {
+          moduleFiles.push(full)
+        }
+      }
+    }
+    collect(path.resolve('src/modules'))
+
+    const sqlPublicTableRegex = /\b(?:FROM|JOIN|INTO|UPDATE|TABLE)\s+public\.[a-z_][a-z0-9_]*\b/i
+    const violations: string[] = []
+
+    for (const file of moduleFiles) {
+      const raw = fs.readFileSync(file, 'utf8')
+      const stripped = raw
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/\/\/.*$/gm, '')
+      if (sqlPublicTableRegex.test(stripped)) {
+        violations.push(path.relative(process.cwd(), file))
+      }
+    }
+
+    expect(violations).toEqual([])
   })
 })

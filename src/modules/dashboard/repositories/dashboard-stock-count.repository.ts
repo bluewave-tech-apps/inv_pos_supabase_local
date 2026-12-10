@@ -42,8 +42,8 @@ export class DashboardStockCountRepository {
           COUNT(*) FILTER (WHERE ics.status = 'PENDING_APPROVAL')::bigint AS awaiting_approval,
           COUNT(*) FILTER (WHERE ics.status IN ('APPROVED', 'POSTED', 'CLOSED'))::bigint AS approved_or_posted,
           COUNT(*) FILTER (WHERE ics.status = 'RECOUNT_REQUIRED')::bigint AS recount_required_sessions
-        FROM public.inventory_count_sessions ics
-        JOIN public.warehouses w ON w.id = ics.warehouse_id
+        FROM inventory_count_sessions ics
+        JOIN warehouses w ON w.id = ics.warehouse_id
         WHERE ics.company_id = ${companyId}
           AND ${excludeVirtualTransitSql('w')}
           AND ${whScope}
@@ -60,9 +60,9 @@ export class DashboardStockCountRepository {
           COUNT(*) FILTER (WHERE v.variance_quantity <> 0 AND ics.status NOT IN ('CANCELLED', 'REJECTED'))::bigint AS open_variance_items,
           COALESCE(SUM(v.variance_value) FILTER (WHERE v.is_approved = TRUE AND ics.status IN ('APPROVED', 'POSTED', 'CLOSED')), 0)::text AS approved_variance_value,
           COALESCE(SUM(v.variance_value) FILTER (WHERE v.is_approved = FALSE AND ics.status NOT IN ('CANCELLED', 'REJECTED')), 0)::text AS unapproved_variance_value
-        FROM public.inventory_count_variances v
-        JOIN public.inventory_count_sessions ics ON ics.id = v.count_session_id
-        JOIN public.warehouses w ON w.id = ics.warehouse_id
+        FROM inventory_count_variances v
+        JOIN inventory_count_sessions ics ON ics.id = v.count_session_id
+        JOIN warehouses w ON w.id = ics.warehouse_id
         WHERE ics.company_id = ${companyId}
           AND ${excludeVirtualTransitSql('w')}
           AND ${whScope}
@@ -79,8 +79,8 @@ export class DashboardStockCountRepository {
           COUNT(*)::bigint AS active_locks,
           COUNT(DISTINCT l.warehouse_id) FILTER (WHERE l.lock_mode = 'HARD_FREEZE')::bigint AS hard_freeze_warehouses,
           COUNT(DISTINCT l.warehouse_id) FILTER (WHERE l.lock_mode = 'SOFT_LOCK')::bigint AS soft_lock_warehouses
-        FROM public.inventory_count_operational_locks l
-        JOIN public.warehouses w ON w.id = l.warehouse_id
+        FROM inventory_count_operational_locks l
+        JOIN warehouses w ON w.id = l.warehouse_id
         WHERE l.company_id = ${companyId}
           AND l.status = 'ACTIVE'
           AND ${whScopeLock}
@@ -149,23 +149,23 @@ export class DashboardStockCountRepository {
     >(Prisma.sql`
       WITH snap_counts AS (
         SELECT count_session_id, COUNT(*)::bigint AS total_eligible
-        FROM public.inventory_count_snapshot_items
+        FROM inventory_count_snapshot_items
         GROUP BY count_session_id
       ),
       distinct_entries AS (
         SELECT count_session_id, COUNT(DISTINCT snapshot_item_id)::bigint AS completed_eligible
-        FROM public.inventory_count_entries
+        FROM inventory_count_entries
         WHERE snapshot_item_id IS NOT NULL
         GROUP BY count_session_id
       ),
       var_counts AS (
         SELECT count_session_id, COUNT(*) FILTER (WHERE variance_quantity <> 0)::bigint AS variance_cnt
-        FROM public.inventory_count_variances
+        FROM inventory_count_variances
         GROUP BY count_session_id
       ),
       lock_counts AS (
         SELECT count_session_id, COUNT(*)::bigint AS active_locks
-        FROM public.inventory_count_operational_locks
+        FROM inventory_count_operational_locks
         WHERE status = 'ACTIVE'
         GROUP BY count_session_id
       )
@@ -187,9 +187,9 @@ export class DashboardStockCountRepository {
         COALESCE(vc.variance_cnt, 0)::bigint AS variance_count,
         COALESCE(lc.active_locks, 0)::bigint AS active_lock_count,
         COUNT(*) OVER()::bigint AS total_count
-      FROM public.inventory_count_sessions ics
-      JOIN public.warehouses w ON w.id = ics.warehouse_id
-      JOIN public.branches b ON b.id = w.branch_id
+      FROM inventory_count_sessions ics
+      JOIN warehouses w ON w.id = ics.warehouse_id
+      JOIN branches b ON b.id = w.branch_id
       LEFT JOIN snap_counts sc ON sc.count_session_id = ics.id
       LEFT JOIN distinct_entries de ON de.count_session_id = ics.id
       LEFT JOIN var_counts vc ON vc.count_session_id = ics.id
@@ -280,12 +280,12 @@ export class DashboardStockCountRepository {
         v.investigation_status::text AS investigation_status,
         v.is_approved,
         COUNT(*) OVER()::bigint AS total_count
-      FROM public.inventory_count_variances v
-      JOIN public.inventory_count_sessions ics ON ics.id = v.count_session_id
-      JOIN public.warehouses w ON w.id = ics.warehouse_id
-      JOIN public.inventory_items ii ON ii.id = v.inventory_item_id
-      JOIN public.product_variants pv ON pv.id = ii.product_variant_id
-      JOIN public.products p ON p.id = pv.product_id
+      FROM inventory_count_variances v
+      JOIN inventory_count_sessions ics ON ics.id = v.count_session_id
+      JOIN warehouses w ON w.id = ics.warehouse_id
+      JOIN inventory_items ii ON ii.id = v.inventory_item_id
+      JOIN product_variants pv ON pv.id = ii.product_variant_id
+      JOIN products p ON p.id = pv.product_id
       WHERE ics.company_id = ${companyId}
         AND v.variance_quantity <> 0
         AND ics.status NOT IN ('CANCELLED', 'REJECTED')
@@ -359,14 +359,14 @@ export class DashboardStockCountRepository {
         p.name AS product_name,
         r.created_at,
         COUNT(*) OVER()::bigint AS total_count
-      FROM public.inventory_count_recounts r
-      JOIN public.inventory_count_sessions ics ON ics.id = r.count_session_id
-      JOIN public.warehouses w ON w.id = ics.warehouse_id
-      JOIN public.inventory_count_variances v ON v.id = r.variance_id
-      JOIN public.inventory_items ii ON ii.id = v.inventory_item_id
-      JOIN public.product_variants pv ON pv.id = ii.product_variant_id
-      JOIN public.products p ON p.id = pv.product_id
-      JOIN public.employees e ON e.id = r.assignee_employee_id
+      FROM inventory_count_recounts r
+      JOIN inventory_count_sessions ics ON ics.id = r.count_session_id
+      JOIN warehouses w ON w.id = ics.warehouse_id
+      JOIN inventory_count_variances v ON v.id = r.variance_id
+      JOIN inventory_items ii ON ii.id = v.inventory_item_id
+      JOIN product_variants pv ON pv.id = ii.product_variant_id
+      JOIN products p ON p.id = pv.product_id
+      JOIN employees e ON e.id = r.assignee_employee_id
       WHERE ics.company_id = ${companyId}
         AND ${excludeVirtualTransitSql('w')}
         AND ${whScope}
@@ -431,9 +431,9 @@ export class DashboardStockCountRepository {
         b.name AS branch_name,
         ics.started_at,
         ics.completed_at
-      FROM public.inventory_count_sessions ics
-      JOIN public.warehouses w ON w.id = ics.warehouse_id
-      JOIN public.branches b ON b.id = w.branch_id
+      FROM inventory_count_sessions ics
+      JOIN warehouses w ON w.id = ics.warehouse_id
+      JOIN branches b ON b.id = w.branch_id
       WHERE ics.id = ${countId}::uuid
         AND ics.company_id = ${companyId}
         AND ${whScope}
@@ -449,7 +449,7 @@ export class DashboardStockCountRepository {
       await Promise.all([
         prisma.$queryRaw<Array<{ total_eligible: bigint }>>(Prisma.sql`
           SELECT COUNT(*)::bigint AS total_eligible
-          FROM public.inventory_count_snapshot_items
+          FROM inventory_count_snapshot_items
           WHERE count_session_id = ${countId}::uuid
         `),
         prisma.$queryRaw<Array<{ completed_eligible: bigint }>>(Prisma.sql`
@@ -458,7 +458,7 @@ export class DashboardStockCountRepository {
               e.snapshot_item_id,
               e.round_number,
               e.physical_quantity
-            FROM public.inventory_count_entries e
+            FROM inventory_count_entries e
             WHERE e.count_session_id = ${countId}::uuid
               AND e.snapshot_item_id IS NOT NULL
             ORDER BY e.snapshot_item_id, e.round_number DESC, e.created_at DESC
@@ -470,8 +470,8 @@ export class DashboardStockCountRepository {
           SELECT DISTINCT
             a.assignee_employee_id AS employee_id,
             e.first_name || ' ' || e.last_name AS name
-          FROM public.inventory_count_assignments a
-          JOIN public.employees e ON e.id = a.assignee_employee_id
+          FROM inventory_count_assignments a
+          JOIN employees e ON e.id = a.assignee_employee_id
           WHERE a.count_session_id = ${countId}::uuid
         `),
         prisma.$queryRaw<
@@ -487,7 +487,7 @@ export class DashboardStockCountRepository {
             COALESCE(SUM(ABS(variance_quantity)) FILTER (WHERE variance_quantity < 0), 0)::text AS shortage_qty,
             COALESCE(SUM(variance_quantity) FILTER (WHERE variance_quantity > 0), 0)::text AS surplus_qty,
             COUNT(*) FILTER (WHERE requires_recount = TRUE AND recount_status::text IN ('NONE', 'REQUESTED', 'IN_PROGRESS'))::bigint AS pending_recount
-          FROM public.inventory_count_variances
+          FROM inventory_count_variances
           WHERE count_session_id = ${countId}::uuid
         `),
         prisma.$queryRaw<
@@ -505,13 +505,13 @@ export class DashboardStockCountRepository {
             l.warehouse_id,
             l.location_id,
             l.inventory_item_id
-          FROM public.inventory_count_operational_locks l
+          FROM inventory_count_operational_locks l
           WHERE l.count_session_id = ${countId}::uuid
             AND l.status = 'ACTIVE'
         `),
         prisma.$queryRaw<Array<{ cnt: bigint }>>(Prisma.sql`
           SELECT COUNT(*)::bigint AS cnt
-          FROM public.pos_terminals t
+          FROM pos_terminals t
           WHERE t.assigned_warehouse_id = ${s.warehouse_id}
             AND t.deleted_at IS NULL
             AND t.is_active = TRUE

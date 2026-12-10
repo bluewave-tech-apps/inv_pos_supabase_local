@@ -60,8 +60,8 @@ export class DashboardAnalyticsRepository {
           sb.inventory_item_id,
           sb.warehouse_id,
           SUM(sb.quantity_on_hand) AS current_qty
-        FROM public.stock_balances sb
-        JOIN public.warehouses w ON w.id = sb.warehouse_id
+        FROM stock_balances sb
+        JOIN warehouses w ON w.id = sb.warehouse_id
         WHERE sb.company_id = ${companyId}
           AND ${nonVirtual}
           AND ${whScope}
@@ -76,7 +76,7 @@ export class DashboardAnalyticsRepository {
             0,
             cb.current_qty - COALESCE((
               SELECT SUM(ile.quantity_in - ile.quantity_out)
-              FROM public.inventory_ledger_entries ile
+              FROM inventory_ledger_entries ile
               WHERE ile.company_id = ${companyId}
                 AND ile.inventory_item_id = cb.inventory_item_id
                 AND ile.warehouse_id = cb.warehouse_id
@@ -85,7 +85,7 @@ export class DashboardAnalyticsRepository {
           ) AS eod_qty,
           COALESCE((
             SELECT ile2.unit_cost
-            FROM public.inventory_ledger_entries ile2
+            FROM inventory_ledger_entries ile2
             WHERE ile2.company_id = ${companyId}
               AND ile2.inventory_item_id = cb.inventory_item_id
               AND ile2.unit_cost IS NOT NULL
@@ -132,10 +132,10 @@ export class DashboardAnalyticsRepository {
         c.code AS currency_code,
         AVG(si.exchange_rate)::text AS exchange_rate,
         COALESCE(SUM(sil.quantity), 0)::text AS sold_quantity
-      FROM public.sales_invoice_lines sil
-      JOIN public.sales_invoices si ON si.id = sil.sales_invoice_id
-      JOIN public.warehouses w ON w.id = sil.warehouse_id
-      JOIN public.currencies c ON c.id = si.currency_id
+      FROM sales_invoice_lines sil
+      JOIN sales_invoices si ON si.id = sil.sales_invoice_id
+      JOIN warehouses w ON w.id = sil.warehouse_id
+      JOIN currencies c ON c.id = si.currency_id
       WHERE si.company_id = ${companyId}
         AND si.status = 'POSTED'
         AND si.invoice_date BETWEEN ${dateFrom}::date AND ${dateTo}::date
@@ -155,8 +155,8 @@ export class DashboardAnalyticsRepository {
           sb.inventory_item_id,
           sb.warehouse_id,
           SUM(sb.quantity_on_hand) AS current_qty
-        FROM public.stock_balances sb
-        JOIN public.warehouses w ON w.id = sb.warehouse_id
+        FROM stock_balances sb
+        JOIN warehouses w ON w.id = sb.warehouse_id
         WHERE sb.company_id = ${companyId}
           AND ${nonVirtual}
           AND ${whScopeStock}
@@ -168,7 +168,7 @@ export class DashboardAnalyticsRepository {
           cb.warehouse_id,
           GREATEST(0, cb.current_qty - COALESCE((
             SELECT SUM(ile.quantity_in - ile.quantity_out)
-            FROM public.inventory_ledger_entries ile
+            FROM inventory_ledger_entries ile
             WHERE ile.company_id = ${companyId}
               AND ile.inventory_item_id = cb.inventory_item_id
               AND ile.warehouse_id = cb.warehouse_id
@@ -176,7 +176,7 @@ export class DashboardAnalyticsRepository {
           ), 0)) AS start_qty,
           COALESCE((
             SELECT ile2.unit_cost
-            FROM public.inventory_ledger_entries ile2
+            FROM inventory_ledger_entries ile2
             WHERE ile2.company_id = ${companyId}
               AND ile2.inventory_item_id = cb.inventory_item_id
               AND ile2.unit_cost IS NOT NULL
@@ -186,7 +186,7 @@ export class DashboardAnalyticsRepository {
           ), 0) AS start_cost,
           GREATEST(0, cb.current_qty - COALESCE((
             SELECT SUM(ile.quantity_in - ile.quantity_out)
-            FROM public.inventory_ledger_entries ile
+            FROM inventory_ledger_entries ile
             WHERE ile.company_id = ${companyId}
               AND ile.inventory_item_id = cb.inventory_item_id
               AND ile.warehouse_id = cb.warehouse_id
@@ -194,7 +194,7 @@ export class DashboardAnalyticsRepository {
           ), 0)) AS end_qty,
           COALESCE((
             SELECT ile3.unit_cost
-            FROM public.inventory_ledger_entries ile3
+            FROM inventory_ledger_entries ile3
             WHERE ile3.company_id = ${companyId}
               AND ile3.inventory_item_id = cb.inventory_item_id
               AND ile3.unit_cost IS NOT NULL
@@ -234,8 +234,8 @@ export class DashboardAnalyticsRepository {
       SELECT
         COALESCE((
           SELECT SUM(sb.quantity_on_hand)
-          FROM public.stock_balances sb
-          JOIN public.warehouses w ON w.id = sb.warehouse_id
+          FROM stock_balances sb
+          JOIN warehouses w ON w.id = sb.warehouse_id
           WHERE sb.company_id = ${companyId}
             AND sb.stock_status = 'AVAILABLE'
             AND ${nonVirtual}
@@ -243,9 +243,9 @@ export class DashboardAnalyticsRepository {
         ), 0)::text AS available_stock,
         COALESCE((
           SELECT SUM(sil.quantity)
-          FROM public.sales_invoice_lines sil
-          JOIN public.sales_invoices si ON si.id = sil.sales_invoice_id
-          JOIN public.warehouses w ON w.id = sil.warehouse_id
+          FROM sales_invoice_lines sil
+          JOIN sales_invoices si ON si.id = sil.sales_invoice_id
+          JOIN warehouses w ON w.id = sil.warehouse_id
           WHERE si.company_id = ${companyId}
             AND si.status = 'POSTED'
             AND si.invoice_date BETWEEN ${dateFrom}::date AND ${dateTo}::date
@@ -254,8 +254,8 @@ export class DashboardAnalyticsRepository {
         ), 0)::text AS sales_outbound_qty,
         COALESCE((
           SELECT SUM(ile.quantity_out)
-          FROM public.inventory_ledger_entries ile
-          JOIN public.warehouses w ON w.id = ile.warehouse_id
+          FROM inventory_ledger_entries ile
+          JOIN warehouses w ON w.id = ile.warehouse_id
           WHERE ile.company_id = ${companyId}
             AND ile.direction = 'OUT'
             AND ile.transaction_date::date BETWEEN ${dateFrom}::date AND ${dateTo}::date
@@ -302,14 +302,14 @@ export class DashboardAnalyticsRepository {
         COALESCE(lc.unit_cost, 0)::text AS unit_cost,
         (SUM(sb.quantity_on_hand) * COALESCE(lc.unit_cost, 0))::text AS dead_stock_value,
         lo.last_outbound_at
-      FROM public.stock_balances sb
-      JOIN public.inventory_items ii ON ii.id = sb.inventory_item_id
-      JOIN public.product_variants pv ON pv.id = ii.product_variant_id
-      JOIN public.products p ON p.id = pv.product_id
-      JOIN public.warehouses w ON w.id = sb.warehouse_id
+      FROM stock_balances sb
+      JOIN inventory_items ii ON ii.id = sb.inventory_item_id
+      JOIN product_variants pv ON pv.id = ii.product_variant_id
+      JOIN products p ON p.id = pv.product_id
+      JOIN warehouses w ON w.id = sb.warehouse_id
       LEFT JOIN LATERAL (
         SELECT MAX(ile.transaction_date) AS last_outbound_at
-        FROM public.inventory_ledger_entries ile
+        FROM inventory_ledger_entries ile
         WHERE ile.company_id = ${companyId}
           AND ile.inventory_item_id = sb.inventory_item_id
           AND ile.warehouse_id = sb.warehouse_id
@@ -318,7 +318,7 @@ export class DashboardAnalyticsRepository {
       ) lo ON TRUE
       LEFT JOIN LATERAL (
         SELECT ile2.unit_cost
-        FROM public.inventory_ledger_entries ile2
+        FROM inventory_ledger_entries ile2
         WHERE ile2.company_id = ${companyId}
           AND ile2.inventory_item_id = sb.inventory_item_id
           AND ile2.unit_cost IS NOT NULL
@@ -337,8 +337,8 @@ export class DashboardAnalyticsRepository {
         )
         AND NOT EXISTS (
           SELECT 1
-          FROM public.sales_invoice_lines sil
-          JOIN public.sales_invoices si ON si.id = sil.sales_invoice_id
+          FROM sales_invoice_lines sil
+          JOIN sales_invoices si ON si.id = sil.sales_invoice_id
           WHERE si.company_id = ${companyId}
             AND si.status = 'POSTED'
             AND sil.inventory_item_id = ii.id
@@ -373,9 +373,9 @@ export class DashboardAnalyticsRepository {
         COUNT(icv.id) FILTER (WHERE icv.variance_quantity = 0) AS exact_match_lines,
         COALESCE(SUM(icv.variance_value), 0)::text AS total_variance_value,
         COALESCE(SUM(ABS(icv.variance_value)), 0)::text AS abs_variance_value
-      FROM public.inventory_count_sessions ics
-      JOIN public.warehouses w ON w.id = ics.warehouse_id
-      JOIN public.inventory_count_variances icv ON icv.count_session_id = ics.id
+      FROM inventory_count_sessions ics
+      JOIN warehouses w ON w.id = ics.warehouse_id
+      JOIN inventory_count_variances icv ON icv.count_session_id = ics.id
       WHERE ics.company_id = ${companyId}
         AND ics.status IN ('APPROVED', 'POSTED', 'CLOSED')
         AND COALESCE(ics.approved_at::date, ics.updated_at::date) BETWEEN ${dateFrom}::date AND ${dateTo}::date
@@ -419,8 +419,8 @@ export class DashboardAnalyticsRepository {
           po.supplier_id,
           COALESCE(SUM(pol.ordered_base_quantity), 0) AS ordered_base,
           COALESCE(SUM(pol.received_base_quantity), 0) AS received_base
-        FROM public.purchase_orders po
-        JOIN public.purchase_order_lines pol ON pol.purchase_order_id = po.id
+        FROM purchase_orders po
+        JOIN purchase_order_lines pol ON pol.purchase_order_id = po.id
         WHERE po.company_id = ${companyId}
           AND po.status IN ('APPROVED', 'PARTIALLY_RECEIVED', 'FULLY_RECEIVED', 'CLOSED')
           AND po.order_date BETWEEN ${dateFrom}::date AND ${dateTo}::date
@@ -438,9 +438,9 @@ export class DashboardAnalyticsRepository {
           COUNT(DISTINCT pr.id) FILTER (WHERE po.expected_delivery_date IS NOT NULL) AS tracked_expected_receipts,
           COALESCE(SUM(prl.received_base_quantity), 0) AS received_base_qty,
           COALESCE(SUM(prl.accepted_base_quantity), 0) AS accepted_base_qty
-        FROM public.purchase_receipts pr
-        JOIN public.purchase_orders po ON po.id = pr.purchase_order_id
-        JOIN public.purchase_receipt_lines prl ON prl.purchase_receipt_id = pr.id
+        FROM purchase_receipts pr
+        JOIN purchase_orders po ON po.id = pr.purchase_order_id
+        JOIN purchase_receipt_lines prl ON prl.purchase_receipt_id = pr.id
         WHERE pr.company_id = ${companyId}
           AND pr.status IN ('POSTED', 'APPROVED')
           AND pr.received_date BETWEEN ${dateFrom}::date AND ${dateTo}::date
@@ -466,7 +466,7 @@ export class DashboardAnalyticsRepository {
         COALESCE(pa.full_fill_pos, 0) AS full_fill_pos,
         COALESCE(rs.received_base_qty, 0)::text AS received_base_qty,
         COALESCE(rs.accepted_base_qty, 0)::text AS accepted_base_qty
-      FROM public.suppliers s
+      FROM suppliers s
       LEFT JOIN receipt_stats rs ON rs.supplier_id = s.id
       LEFT JOIN po_agg pa ON pa.supplier_id = s.id
       WHERE s.company_id = ${companyId}
@@ -500,8 +500,8 @@ export class DashboardAnalyticsRepository {
         PERCENTILE_CONT(0.9) WITHIN GROUP (
           ORDER BY (pr.received_date - COALESCE(po.approved_at::date, po.order_date))::numeric
         )::text AS p90_days
-      FROM public.purchase_receipts pr
-      JOIN public.purchase_orders po ON po.id = pr.purchase_order_id
+      FROM purchase_receipts pr
+      JOIN purchase_orders po ON po.id = pr.purchase_order_id
       WHERE pr.company_id = ${companyId}
         AND pr.status IN ('POSTED', 'APPROVED')
         AND pr.received_date BETWEEN ${dateFrom}::date AND ${dateTo}::date
@@ -521,9 +521,9 @@ export class DashboardAnalyticsRepository {
         s.name AS supplier_name,
         COUNT(*) AS receipt_count,
         AVG((pr.received_date - COALESCE(po.approved_at::date, po.order_date))::numeric)::text AS avg_days
-      FROM public.purchase_receipts pr
-      JOIN public.purchase_orders po ON po.id = pr.purchase_order_id
-      JOIN public.suppliers s ON s.id = pr.supplier_id
+      FROM purchase_receipts pr
+      JOIN purchase_orders po ON po.id = pr.purchase_order_id
+      JOIN suppliers s ON s.id = pr.supplier_id
       WHERE pr.company_id = ${companyId}
         AND pr.status IN ('POSTED', 'APPROVED')
         AND pr.received_date BETWEEN ${dateFrom}::date AND ${dateTo}::date
@@ -566,9 +566,9 @@ export class DashboardAnalyticsRepository {
         COUNT(*) AS entry_count,
         COALESCE(SUM(ppv.variance_total_amount), 0)::text AS total_variance_amount,
         COALESCE(AVG(ppv.variance_percent), 0)::text AS avg_variance_percent
-      FROM public.purchase_price_variances ppv
-      JOIN public.purchase_order_lines pol ON pol.id = ppv.purchase_order_line_id
-      JOIN public.purchase_orders po ON po.id = pol.purchase_order_id
+      FROM purchase_price_variances ppv
+      JOIN purchase_order_lines pol ON pol.id = ppv.purchase_order_line_id
+      JOIN purchase_orders po ON po.id = pol.purchase_order_id
       WHERE ppv.company_id = ${companyId}
         AND ppv.recorded_at::date BETWEEN ${dateFrom}::date AND ${dateTo}::date
         AND ${poScope}
@@ -591,10 +591,10 @@ export class DashboardAnalyticsRepository {
         COUNT(*) AS entry_count,
         COALESCE(SUM(ppv.variance_total_amount), 0)::text AS total_variance_amount,
         COALESCE(AVG(ppv.variance_percent), 0)::text AS avg_variance_percent
-      FROM public.purchase_price_variances ppv
-      JOIN public.suppliers s ON s.id = ppv.supplier_id
-      JOIN public.purchase_order_lines pol ON pol.id = ppv.purchase_order_line_id
-      JOIN public.purchase_orders po ON po.id = pol.purchase_order_id
+      FROM purchase_price_variances ppv
+      JOIN suppliers s ON s.id = ppv.supplier_id
+      JOIN purchase_order_lines pol ON pol.id = ppv.purchase_order_line_id
+      JOIN purchase_orders po ON po.id = pol.purchase_order_id
       WHERE ppv.company_id = ${companyId}
         AND ppv.recorded_at::date BETWEEN ${dateFrom}::date AND ${dateTo}::date
         AND ${poScope}
@@ -635,9 +635,9 @@ export class DashboardAnalyticsRepository {
         AVG(si.exchange_rate)::text AS exchange_rate,
         COUNT(*) AS invoice_count,
         COALESCE(SUM(si.grand_total), 0)::text AS gross_sales_total
-      FROM public.sales_invoices si
-      JOIN public.branches b ON b.id = si.branch_id
-      JOIN public.currencies c ON c.id = si.currency_id
+      FROM sales_invoices si
+      JOIN branches b ON b.id = si.branch_id
+      JOIN currencies c ON c.id = si.currency_id
       WHERE si.company_id = ${companyId}
         AND si.status = 'POSTED'
         AND si.invoice_date BETWEEN ${dateFrom}::date AND ${dateTo}::date
@@ -678,9 +678,9 @@ export class DashboardAnalyticsRepository {
         AVG(si.exchange_rate)::text AS exchange_rate,
         COUNT(*) AS invoice_count,
         COALESCE(SUM(si.grand_total), 0)::text AS gross_sales_total
-      FROM public.sales_invoices si
-      JOIN public.pos_terminals pt ON pt.id = si.pos_terminal_id
-      JOIN public.currencies c ON c.id = si.currency_id
+      FROM sales_invoices si
+      JOIN pos_terminals pt ON pt.id = si.pos_terminal_id
+      JOIN currencies c ON c.id = si.currency_id
       WHERE si.company_id = ${companyId}
         AND si.status = 'POSTED'
         AND si.pos_terminal_id IS NOT NULL
@@ -720,9 +720,9 @@ export class DashboardAnalyticsRepository {
         AVG(si.exchange_rate)::text AS exchange_rate,
         COUNT(*) AS invoice_count,
         COALESCE(SUM(si.grand_total), 0)::text AS gross_sales_total
-      FROM public.sales_invoices si
-      JOIN public.employees e ON e.id = si.cashier_employee_id
-      JOIN public.currencies c ON c.id = si.currency_id
+      FROM sales_invoices si
+      JOIN employees e ON e.id = si.cashier_employee_id
+      JOIN currencies c ON c.id = si.currency_id
       WHERE si.company_id = ${companyId}
         AND si.status = 'POSTED'
         AND si.invoice_date BETWEEN ${dateFrom}::date AND ${dateTo}::date
@@ -756,8 +756,8 @@ export class DashboardAnalyticsRepository {
         AVG(si.exchange_rate)::text AS exchange_rate,
         COUNT(*) AS invoice_count,
         COALESCE(SUM(si.grand_total), 0)::text AS sales_amount
-      FROM public.sales_invoices si
-      JOIN public.currencies c ON c.id = si.currency_id
+      FROM sales_invoices si
+      JOIN currencies c ON c.id = si.currency_id
       WHERE si.company_id = ${companyId}
         AND si.status = 'POSTED'
         AND si.invoice_date BETWEEN ${dateFrom}::date AND ${dateTo}::date
@@ -780,8 +780,8 @@ export class DashboardAnalyticsRepository {
         AVG(rr.exchange_rate)::text AS exchange_rate,
         COUNT(*) AS refund_count,
         COALESCE(SUM(CASE WHEN rr.refunded_amount > 0 THEN rr.refunded_amount ELSE rr.total_amount END), 0)::text AS refund_amount
-      FROM public.refund_requests rr
-      JOIN public.currencies c ON c.id = rr.currency_id
+      FROM refund_requests rr
+      JOIN currencies c ON c.id = rr.currency_id
       WHERE rr.company_id = ${companyId}
         AND rr.status IN ('COMPLETED', 'CLOSED')
         AND COALESCE(rr.completed_at::date, rr.created_at::date) BETWEEN ${dateFrom}::date AND ${dateTo}::date
@@ -817,8 +817,8 @@ export class DashboardAnalyticsRepository {
         AVG(pt.exchange_rate)::text AS exchange_rate,
         COUNT(*) AS tx_count,
         COALESCE(SUM(pt.amount), 0)::text AS amount_total
-      FROM public.payment_transactions pt
-      JOIN public.currencies c ON c.id = pt.currency_id
+      FROM payment_transactions pt
+      JOIN currencies c ON c.id = pt.currency_id
       WHERE pt.company_id = ${companyId}
         AND pt.status = 'COMPLETED'
         AND pt.payment_type = 'CUSTOMER_PAYMENT'
@@ -858,9 +858,9 @@ export class DashboardAnalyticsRepository {
         COUNT(*) FILTER (WHERE COALESCE(prs.cash_variance, 0) <> 0) AS discrepant_sessions,
         COALESCE(SUM(prs.cash_variance), 0)::text AS net_variance,
         COALESCE(SUM(ABS(COALESCE(prs.cash_variance, 0))), 0)::text AS abs_variance
-      FROM public.pos_register_sessions prs
-      JOIN public.stores s ON s.id = prs.store_id
-      JOIN public.currencies c ON c.id = s.currency_id
+      FROM pos_register_sessions prs
+      JOIN stores s ON s.id = prs.store_id
+      JOIN currencies c ON c.id = s.currency_id
       WHERE prs.company_id = ${companyId}
         AND prs.opened_at::date BETWEEN ${dateFrom}::date AND ${dateTo}::date
         AND prs.cash_variance IS NOT NULL
@@ -903,9 +903,9 @@ export class DashboardAnalyticsRepository {
         COALESCE(SUM(CASE WHEN icv.variance_value < 0 THEN ABS(icv.variance_value) ELSE 0 END), 0)::text AS shortage_value,
         COALESCE(SUM(CASE WHEN icv.variance_value > 0 THEN icv.variance_value ELSE 0 END), 0)::text AS surplus_value,
         COALESCE(SUM(icv.variance_value), 0)::text AS net_variance_value
-      FROM public.inventory_count_sessions ics
-      JOIN public.warehouses w ON w.id = ics.warehouse_id
-      LEFT JOIN public.inventory_count_variances icv ON icv.count_session_id = ics.id
+      FROM inventory_count_sessions ics
+      JOIN warehouses w ON w.id = ics.warehouse_id
+      LEFT JOIN inventory_count_variances icv ON icv.count_session_id = ics.id
       WHERE ics.company_id = ${companyId}
         AND ics.status IN ('APPROVED', 'POSTED', 'CLOSED')
         AND COALESCE(ics.approved_at::date, ics.updated_at::date) BETWEEN ${dateFrom}::date AND ${dateTo}::date
@@ -957,18 +957,18 @@ export class DashboardAnalyticsRepository {
           ELSE NULL
         END::text AS total_cycle_hours,
         COALESCE(its.default_aging_sla_hours, 48) AS sla_hours
-      FROM public.inventory_transfers it
-      JOIN public.warehouses sw ON sw.id = it.source_warehouse_id
-      JOIN public.warehouses dw ON dw.id = it.destination_warehouse_id
-      LEFT JOIN public.inventory_transfer_settings its ON its.company_id = it.company_id
+      FROM inventory_transfers it
+      JOIN warehouses sw ON sw.id = it.source_warehouse_id
+      JOIN warehouses dw ON dw.id = it.destination_warehouse_id
+      LEFT JOIN inventory_transfer_settings its ON its.company_id = it.company_id
       LEFT JOIN LATERAL (
         SELECT MIN(d.dispatched_at) AS first_dispatched_at
-        FROM public.inventory_transfer_dispatches d
+        FROM inventory_transfer_dispatches d
         WHERE d.transfer_id = it.id
       ) fd ON TRUE
       LEFT JOIN LATERAL (
         SELECT MAX(r.received_at) AS last_received_at
-        FROM public.inventory_transfer_receipts r
+        FROM inventory_transfer_receipts r
         WHERE r.transfer_id = it.id
       ) lr ON TRUE
       WHERE it.company_id = ${companyId}

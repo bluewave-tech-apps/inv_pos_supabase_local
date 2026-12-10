@@ -89,7 +89,7 @@ export class RefundInventoryService {
 
       // Lock refund_items to serialize split allocations
       await tx.$queryRaw`
-        SELECT id FROM public.refund_items
+        SELECT id FROM refund_items
         WHERE refund_id = ${id}
         FOR UPDATE
       `
@@ -240,7 +240,7 @@ export class RefundInventoryService {
 
         // Atomic duplicate movement guard: link movement only if inventory_movement_id IS NULL
         const updatedIds = await tx.$queryRaw<Array<{ id: bigint }>>`
-          UPDATE public.refund_item_dispositions
+          UPDATE refund_item_dispositions
           SET inventory_movement_id = ${BigInt(invTx.transactionId)}
           WHERE id = ${dispRow.id}
             AND inventory_movement_id IS NULL
@@ -340,7 +340,7 @@ export class RefundInventoryService {
    */
   async assertDispositionNotPosted(dispositionId: string | bigint): Promise<void> {
     const updated = await prisma.$queryRaw<Array<{ id: bigint }>>`
-      SELECT id FROM public.refund_item_dispositions
+      SELECT id FROM refund_item_dispositions
       WHERE id = ${BigInt(dispositionId)}
         AND inventory_movement_id IS NULL
     `

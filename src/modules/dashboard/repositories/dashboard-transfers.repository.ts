@@ -46,9 +46,9 @@ export class DashboardTransfersRepository {
           COUNT(*) FILTER (WHERE it.status = 'PARTIALLY_RECEIVED')::bigint AS partial_receiving,
           COUNT(*) FILTER (WHERE it.status IN ('RECEIVED', 'COMPLETED'))::bigint AS completed,
           COUNT(*) FILTER (WHERE it.status IN ('CANCELLED', 'REJECTED'))::bigint AS cancelled_or_rejected
-        FROM public.inventory_transfers it
-        JOIN public.warehouses sw ON sw.id = it.source_warehouse_id
-        JOIN public.warehouses dw ON dw.id = it.destination_warehouse_id
+        FROM inventory_transfers it
+        JOIN warehouses sw ON sw.id = it.source_warehouse_id
+        JOIN warehouses dw ON dw.id = it.destination_warehouse_id
         WHERE it.company_id = ${companyId}
           AND ${scopeSql}
       `),
@@ -62,10 +62,10 @@ export class DashboardTransfersRepository {
         SELECT
           COALESCE(SUM(GREATEST(0, iti.quantity_dispatched - iti.quantity_received_good - iti.quantity_received_damaged - iti.quantity_reconciled_loss)), 0)::text AS total_in_transit_qty,
           COALESCE(SUM(GREATEST(0, iti.quantity_dispatched - iti.quantity_received_good - iti.quantity_received_damaged - iti.quantity_reconciled_loss) * COALESCE(iti.unit_cost, 0)), 0)::text AS total_in_transit_val
-        FROM public.inventory_transfer_items iti
-        JOIN public.inventory_transfers it ON it.id = iti.transfer_id
-        JOIN public.warehouses sw ON sw.id = it.source_warehouse_id
-        JOIN public.warehouses dw ON dw.id = it.destination_warehouse_id
+        FROM inventory_transfer_items iti
+        JOIN inventory_transfers it ON it.id = iti.transfer_id
+        JOIN warehouses sw ON sw.id = it.source_warehouse_id
+        JOIN warehouses dw ON dw.id = it.destination_warehouse_id
         WHERE it.company_id = ${companyId}
           AND it.status IN ('PARTIALLY_DISPATCHED', 'IN_TRANSIT', 'PARTIALLY_RECEIVED', 'UNDER_INVESTIGATION')
           AND ${scopeSql}
@@ -73,10 +73,10 @@ export class DashboardTransfersRepository {
 
       prisma.$queryRaw<Array<{ open_exceptions: bigint }>>(Prisma.sql`
         SELECT COUNT(*)::bigint AS open_exceptions
-        FROM public.inventory_transfer_exceptions ite
-        JOIN public.inventory_transfers it ON it.id = ite.transfer_id
-        JOIN public.warehouses sw ON sw.id = it.source_warehouse_id
-        JOIN public.warehouses dw ON dw.id = it.destination_warehouse_id
+        FROM inventory_transfer_exceptions ite
+        JOIN inventory_transfers it ON it.id = ite.transfer_id
+        JOIN warehouses sw ON sw.id = it.source_warehouse_id
+        JOIN warehouses dw ON dw.id = it.destination_warehouse_id
         WHERE it.company_id = ${companyId}
           AND ite.status IN ('OPEN', 'UNDER_INVESTIGATION', 'RESOLUTION_PROPOSED')
           AND ${scopeSql}
@@ -171,7 +171,7 @@ export class DashboardTransfersRepository {
           COALESCE(SUM(iti.quantity_reconciled_loss), 0) AS loss_qty,
           COALESCE(SUM(iti.quantity_cancelled), 0) AS canc_qty,
           COALESCE(SUM(iti.quantity_dispatched * COALESCE(iti.unit_cost, 0)), 0) AS val_amt
-        FROM public.inventory_transfer_items iti
+        FROM inventory_transfer_items iti
         GROUP BY iti.transfer_id
       )
       SELECT
@@ -195,9 +195,9 @@ export class DashboardTransfersRepository {
         it.approved_at,
         it.updated_at AS last_activity_at,
         COUNT(*) OVER()::bigint AS total_count
-      FROM public.inventory_transfers it
-      JOIN public.warehouses sw ON sw.id = it.source_warehouse_id
-      JOIN public.warehouses dw ON dw.id = it.destination_warehouse_id
+      FROM inventory_transfers it
+      JOIN warehouses sw ON sw.id = it.source_warehouse_id
+      JOIN warehouses dw ON dw.id = it.destination_warehouse_id
       LEFT JOIN item_agg ia ON ia.transfer_id = it.id
       WHERE it.company_id = ${companyId}
         AND ${scopeSql}
@@ -250,11 +250,11 @@ export class DashboardTransfersRepository {
         iti.unit_cost::text AS unit_cost,
         ite.created_at,
         COUNT(*) OVER()::bigint AS total_count
-      FROM public.inventory_transfer_exceptions ite
-      JOIN public.inventory_transfers it ON it.id = ite.transfer_id
-      JOIN public.inventory_transfer_items iti ON iti.id = ite.transfer_item_id
-      JOIN public.warehouses sw ON sw.id = it.source_warehouse_id
-      JOIN public.warehouses dw ON dw.id = it.destination_warehouse_id
+      FROM inventory_transfer_exceptions ite
+      JOIN inventory_transfers it ON it.id = ite.transfer_id
+      JOIN inventory_transfer_items iti ON iti.id = ite.transfer_item_id
+      JOIN warehouses sw ON sw.id = it.source_warehouse_id
+      JOIN warehouses dw ON dw.id = it.destination_warehouse_id
       WHERE it.company_id = ${companyId}
         AND ${scopeSql}
       ORDER BY ite.created_at DESC, ite.id DESC

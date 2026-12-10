@@ -113,7 +113,7 @@ export class SalesReturnService {
           line_total: Prisma.Decimal;
         }> = await tx.$queryRaw`
           SELECT id, inventory_item_id, quantity, returned_quantity, unit_price, discount_amount, tax_amount, line_total
-          FROM public.sales_invoice_lines
+          FROM sales_invoice_lines
           WHERE id = ${invLineId}
             AND sales_invoice_id = ${invoice.id}
           FOR UPDATE

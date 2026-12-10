@@ -39,7 +39,7 @@ export class DashboardPosRepository {
           COUNT(*) FILTER (WHERE t.status = 'ACTIVE' AND t.is_active = TRUE)::bigint AS active_terminals,
           COUNT(*) FILTER (WHERE t.status = 'MAINTENANCE')::bigint AS maintenance_terminals,
           COUNT(*) FILTER (WHERE t.status IN ('INACTIVE', 'SUSPENDED', 'DECOMMISSIONED'))::bigint AS inactive_terminals
-        FROM public.pos_terminals t
+        FROM pos_terminals t
         WHERE t.company_id = ${companyId}
           AND t.deleted_at IS NULL
           AND ${whScopeTerm}
@@ -60,7 +60,7 @@ export class DashboardPosRepository {
           COUNT(*) FILTER (WHERE rs.status IN ('CLOSED', 'RECONCILED', 'FORCE_CLOSED'))::bigint AS closed_register_sessions,
           COUNT(*) FILTER (WHERE rs.cash_variance IS NOT NULL AND rs.cash_variance <> 0)::bigint AS discrepant_sessions,
           COALESCE(SUM(rs.cash_variance), 0)::text AS net_cash_variance
-        FROM public.pos_register_sessions rs
+        FROM pos_register_sessions rs
         WHERE rs.company_id = ${companyId}
           AND ${brScopeReg}
       `),
@@ -82,8 +82,8 @@ export class DashboardPosRepository {
           si.grand_total::text AS grand_total,
           si.exchange_rate::text AS exchange_rate,
           si.invoice_date
-        FROM public.sales_invoices si
-        JOIN public.currencies c ON c.id = si.currency_id
+        FROM sales_invoices si
+        JOIN currencies c ON c.id = si.currency_id
         WHERE si.company_id = ${companyId}
           AND si.pos_terminal_id IS NOT NULL
           AND si.status = 'POSTED'
@@ -100,7 +100,7 @@ export class DashboardPosRepository {
         SELECT
           COUNT(*)::bigint AS refund_count,
           COALESCE(SUM(rr.total_amount * COALESCE(rr.exchange_rate, 1)), 0)::text AS total_refund_amount
-        FROM public.refund_requests rr
+        FROM refund_requests rr
         WHERE rr.company_id = ${companyId}
           AND rr.pos_terminal_id IS NOT NULL
           AND rr.status NOT IN ('CANCELLED', 'REJECTED')
@@ -162,7 +162,7 @@ export class DashboardPosRepository {
         SELECT DISTINCT ON (d.pos_terminal_id)
           d.pos_terminal_id,
           d.last_seen_at
-        FROM public.pos_devices d
+        FROM pos_devices d
         WHERE d.company_id = ${companyId}
           AND d.pos_terminal_id IS NOT NULL
         ORDER BY d.pos_terminal_id, d.last_seen_at DESC NULLS LAST
@@ -173,7 +173,7 @@ export class DashboardPosRepository {
           ps.id AS pos_session_id,
           ps.register_session_id,
           ps.last_activity_at
-        FROM public.pos_sessions ps
+        FROM pos_sessions ps
         WHERE ps.company_id = ${companyId}
           AND ps.status = 'OPEN'
         ORDER BY ps.terminal_id, ps.opened_at DESC
@@ -182,7 +182,7 @@ export class DashboardPosRepository {
         SELECT DISTINCT ON (rs.pos_terminal_id)
           rs.pos_terminal_id,
           rs.id AS register_session_id
-        FROM public.pos_register_sessions rs
+        FROM pos_register_sessions rs
         WHERE rs.company_id = ${companyId}
           AND rs.status = 'OPEN'
           AND rs.pos_terminal_id IS NOT NULL
@@ -194,8 +194,8 @@ export class DashboardPosRepository {
           sh.id AS shift_id,
           sh.employee_id,
           e.first_name || ' ' || e.last_name AS emp_name
-        FROM public.pos_employee_shifts sh
-        JOIN public.employees e ON e.id = sh.employee_id
+        FROM pos_employee_shifts sh
+        JOIN employees e ON e.id = sh.employee_id
         WHERE sh.company_id = ${companyId}
           AND sh.status = 'ACTIVE'
         ORDER BY sh.pos_terminal_id, sh.started_at DESC
@@ -218,9 +218,9 @@ export class DashboardPosRepository {
         ld.last_seen_at AS device_last_seen_at,
         ops.last_activity_at,
         COUNT(*) OVER()::bigint AS total_count
-      FROM public.pos_terminals t
-      JOIN public.branches b ON b.id = t.branch_id
-      JOIN public.warehouses w ON w.id = t.assigned_warehouse_id
+      FROM pos_terminals t
+      JOIN branches b ON b.id = t.branch_id
+      JOIN warehouses w ON w.id = t.assigned_warehouse_id
       LEFT JOIN latest_device ld ON ld.pos_terminal_id = t.id
       LEFT JOIN open_pos_sess ops ON ops.terminal_id = t.id
       LEFT JOIN open_reg oreg ON oreg.pos_terminal_id = t.id
@@ -332,9 +332,9 @@ export class DashboardPosRepository {
         rs.actual_cash::text AS actual_cash,
         c.code AS currency_code,
         COUNT(*) OVER()::bigint AS total_count
-      FROM public.pos_register_sessions rs
-      JOIN public.pos_cash_registers cr ON cr.id = rs.cash_register_id
-      JOIN public.currencies c ON c.id = cr.currency_id
+      FROM pos_register_sessions rs
+      JOIN pos_cash_registers cr ON cr.id = rs.cash_register_id
+      JOIN currencies c ON c.id = cr.currency_id
       WHERE rs.company_id = ${companyId}
         AND ${brScopeReg}
         AND ${dateFilter}
@@ -378,8 +378,8 @@ export class DashboardPosRepository {
           COALESCE(SUM(si.discount_amount * COALESCE(si.exchange_rate, 1)), 0)::text AS discount_total,
           COALESCE(SUM(si.tax_amount * COALESCE(si.exchange_rate, 1)), 0)::text AS tax_total,
           COALESCE(SUM(si.grand_total * COALESCE(si.exchange_rate, 1)), 0)::text AS net_sales
-        FROM public.sales_invoices si
-        JOIN public.branches b ON b.id = si.branch_id
+        FROM sales_invoices si
+        JOIN branches b ON b.id = si.branch_id
         WHERE si.company_id = ${companyId}
           AND si.pos_terminal_id IS NOT NULL
           AND si.status = 'POSTED'
@@ -403,8 +403,8 @@ export class DashboardPosRepository {
           si.grand_total::text AS grand_total,
           si.exchange_rate::text AS exchange_rate,
           si.invoice_date
-        FROM public.sales_invoices si
-        JOIN public.currencies c ON c.id = si.currency_id
+        FROM sales_invoices si
+        JOIN currencies c ON c.id = si.currency_id
         WHERE si.company_id = ${companyId}
           AND si.pos_terminal_id IS NOT NULL
           AND si.status = 'POSTED'
@@ -447,7 +447,7 @@ export class DashboardPosRepository {
         pt.payment_method::text AS payment_method,
         COUNT(*)::bigint AS transaction_count,
         COALESCE(SUM(pt.amount * COALESCE(pt.exchange_rate, 1)), 0)::text AS total_amount_base
-      FROM public.payment_transactions pt
+      FROM payment_transactions pt
       WHERE pt.company_id = ${companyId}
         AND pt.status = 'COMPLETED'
         AND pt.payment_type = 'RECEIPT'
@@ -504,9 +504,9 @@ export class DashboardPosRepository {
         c.code AS currency_code,
         rr.created_at,
         COUNT(*) OVER()::bigint AS total_count
-      FROM public.refund_requests rr
-      JOIN public.branches b ON b.id = rr.branch_id
-      JOIN public.currencies c ON c.id = rr.currency_id
+      FROM refund_requests rr
+      JOIN branches b ON b.id = rr.branch_id
+      JOIN currencies c ON c.id = rr.currency_id
       WHERE rr.company_id = ${companyId}
         AND rr.pos_terminal_id IS NOT NULL
         AND ${brScopeRr}

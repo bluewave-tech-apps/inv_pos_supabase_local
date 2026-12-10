@@ -100,7 +100,7 @@ export class RefundPaymentService {
 
       // Lock refund_payments for this refund to guard against concurrent split over-payment
       await tx.$queryRaw`
-        SELECT id FROM public.refund_payments
+        SELECT id FROM refund_payments
         WHERE refund_id = ${id}
         FOR UPDATE
       `
@@ -299,7 +299,7 @@ export class RefundPaymentService {
     // 1. Short TX to claim payment record (PENDING/FAILED -> PROCESSING)
     const claimed = await prisma.$transaction(async (tx) => {
       const updated = await tx.$queryRaw<Array<{ id: bigint }>>`
-        UPDATE public.refund_payments
+        UPDATE refund_payments
         SET status = 'PROCESSING'::"RefundPaymentStatus", updated_at = NOW()
         WHERE id = ${payId}
           AND status IN ('PENDING'::"RefundPaymentStatus", 'FAILED'::"RefundPaymentStatus")

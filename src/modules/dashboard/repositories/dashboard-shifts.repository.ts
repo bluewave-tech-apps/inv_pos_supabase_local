@@ -39,16 +39,16 @@ export class DashboardShiftsRepository {
           COUNT(*) FILTER (WHERE sh.status = 'FORCE_ENDED')::bigint AS force_ended_shifts,
           COALESCE(SUM(sh.sales_count), 0)::bigint AS total_sales_count,
           COALESCE(SUM(sh.sales_total), 0)::text AS total_sales_amount
-        FROM public.pos_employee_shifts sh
+        FROM pos_employee_shifts sh
         WHERE sh.company_id = ${companyId}
           AND ${brScopeSh}
       `),
 
       prisma.$queryRaw<Array<{ upcoming_scheduled: bigint }>>(Prisma.sql`
         SELECT COUNT(*)::bigint AS upcoming_scheduled
-        FROM public.calendar_events ce
-        JOIN public.stores st ON st.id = ce.store_id
-        JOIN public.branches b ON b.id = st.branch_id
+        FROM calendar_events ce
+        JOIN stores st ON st.id = ce.store_id
+        JOIN branches b ON b.id = st.branch_id
         WHERE b.company_id = ${companyId}
           AND ce.event_type = 'STAFF_SHIFT'
           AND ce.start >= NOW()
@@ -129,9 +129,9 @@ export class DashboardShiftsRepository {
         sh.sales_total::text AS sales_total,
         sh.returns_total::text AS returns_total,
         COUNT(*) OVER()::bigint AS total_count
-      FROM public.pos_employee_shifts sh
-      JOIN public.employees e ON e.id = sh.employee_id
-      LEFT JOIN public.pos_register_sessions rs ON rs.id = sh.register_session_id
+      FROM pos_employee_shifts sh
+      JOIN employees e ON e.id = sh.employee_id
+      LEFT JOIN pos_register_sessions rs ON rs.id = sh.register_session_id
       WHERE sh.company_id = ${companyId}
         AND ${brScopeSh}
         AND ${dateFilter}
@@ -196,9 +196,9 @@ export class DashboardShiftsRepository {
         ce."end",
         ce.status,
         COUNT(*) OVER()::bigint AS total_count
-      FROM public.calendar_events ce
-      JOIN public.stores st ON st.id = ce.store_id
-      JOIN public.branches b ON b.id = st.branch_id
+      FROM calendar_events ce
+      JOIN stores st ON st.id = ce.store_id
+      JOIN branches b ON b.id = st.branch_id
       WHERE b.company_id = ${companyId}
         AND ce.event_type = 'STAFF_SHIFT'
         AND ce.start >= NOW()
@@ -257,8 +257,8 @@ export class DashboardShiftsRepository {
         COUNT(*) FILTER (WHERE sh.status = 'ENDED')::bigint AS ended_shifts,
         COUNT(*) FILTER (WHERE sh.status = 'FORCE_ENDED')::bigint AS force_ended_shifts,
         ROUND(COALESCE(SUM(EXTRACT(EPOCH FROM (COALESCE(sh.ended_at, NOW()) - sh.started_at)) / 60.0), 0)::numeric, 1)::text AS total_duration_minutes
-      FROM public.pos_employee_shifts sh
-      JOIN public.employees e ON e.id = sh.employee_id
+      FROM pos_employee_shifts sh
+      JOIN employees e ON e.id = sh.employee_id
       WHERE sh.company_id = ${companyId}
         AND ${brScopeSh}
         AND ${dateFilter}
@@ -318,9 +318,9 @@ export class DashboardShiftsRepository {
         sh.started_at,
         sh.ended_at,
         COUNT(*) OVER()::bigint AS total_count
-      FROM public.pos_employee_shifts sh
-      JOIN public.employees e ON e.id = sh.employee_id
-      LEFT JOIN public.pos_register_sessions rs ON rs.id = sh.register_session_id
+      FROM pos_employee_shifts sh
+      JOIN employees e ON e.id = sh.employee_id
+      LEFT JOIN pos_register_sessions rs ON rs.id = sh.register_session_id
       WHERE sh.company_id = ${companyId}
         AND ${brScopeSh}
       ORDER BY sh.started_at DESC, sh.id DESC

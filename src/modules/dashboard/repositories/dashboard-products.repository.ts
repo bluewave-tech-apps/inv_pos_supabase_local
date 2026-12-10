@@ -36,7 +36,7 @@ export class DashboardProductsRepository {
         COUNT(*) FILTER (WHERE status = 'REJECTED')::bigint AS rejected,
         COUNT(*) FILTER (WHERE status = 'ARCHIVED')::bigint AS archived,
         COUNT(*) FILTER (WHERE has_variants = TRUE)::bigint AS with_variants
-      FROM public.products
+      FROM products
       WHERE company_id = ${companyId}
         AND deleted_at IS NULL
     `)
@@ -67,7 +67,7 @@ export class DashboardProductsRepository {
     const [distribution, listRows] = await Promise.all([
       prisma.$queryRaw<Array<{ status: string; count: bigint }>>(Prisma.sql`
         SELECT status::text AS status, COUNT(*)::bigint AS count
-        FROM public.products
+        FROM products
         WHERE company_id = ${companyId}
           AND deleted_at IS NULL
         GROUP BY status
@@ -97,12 +97,12 @@ export class DashboardProductsRepository {
           p.status::text AS status,
           pc.name AS category_name,
           br.name AS brand_name,
-          (SELECT COUNT(*)::bigint FROM public.product_variants pv WHERE pv.product_id = p.id AND pv.deleted_at IS NULL) AS variant_count,
+          (SELECT COUNT(*)::bigint FROM product_variants pv WHERE pv.product_id = p.id AND pv.deleted_at IS NULL) AS variant_count,
           p.updated_at,
           COUNT(*) OVER()::bigint AS total_count
-        FROM public.products p
-        JOIN public.product_categories pc ON pc.id = p.category_id
-        LEFT JOIN public.brands br ON br.id = p.brand_id
+        FROM products p
+        JOIN product_categories pc ON pc.id = p.category_id
+        LEFT JOIN brands br ON br.id = p.brand_id
         WHERE p.company_id = ${companyId}
           AND p.deleted_at IS NULL
           ${statusFilter}
@@ -154,8 +154,8 @@ export class DashboardProductsRepository {
           pah.created_at AS action_at,
           pah.comments,
           e.first_name || ' ' || e.last_name AS actor_name
-        FROM public.product_approval_history pah
-        LEFT JOIN public.employees e ON e.id = pah.performed_by_employee_id
+        FROM product_approval_history pah
+        LEFT JOIN employees e ON e.id = pah.performed_by_employee_id
         WHERE pah.company_id = ${companyId}
         ORDER BY pah.product_id, pah.created_at DESC
       )
@@ -169,8 +169,8 @@ export class DashboardProductsRepository {
         lh.actor_name AS submitted_by,
         lh.comments,
         COUNT(*) OVER()::bigint AS total_count
-      FROM public.products p
-      JOIN public.product_categories pc ON pc.id = p.category_id
+      FROM products p
+      JOIN product_categories pc ON pc.id = p.category_id
       LEFT JOIN latest_hist lh ON lh.product_id = p.id
       WHERE p.company_id = ${companyId}
         AND p.deleted_at IS NULL
@@ -230,14 +230,14 @@ export class DashboardProductsRepository {
               AND (
                 p.has_variants = FALSE
                 OR EXISTS (
-                  SELECT 1 FROM public.product_variants pv
+                  SELECT 1 FROM product_variants pv
                   WHERE pv.product_id = p.id
                     AND pv.is_active = TRUE
                     AND pv.deleted_at IS NULL
                 )
               )
             ) AS is_complete
-          FROM public.products p
+          FROM products p
           WHERE p.company_id = ${companyId}
             AND p.deleted_at IS NULL
             AND p.status <> 'ARCHIVED'
@@ -276,13 +276,13 @@ export class DashboardProductsRepository {
             (
               p.has_variants = TRUE
               AND NOT EXISTS (
-                SELECT 1 FROM public.product_variants pv
+                SELECT 1 FROM product_variants pv
                 WHERE pv.product_id = p.id
                   AND pv.is_active = TRUE
                   AND pv.deleted_at IS NULL
               )
             ) AS missing_active_variant
-          FROM public.products p
+          FROM products p
           WHERE p.company_id = ${companyId}
             AND p.deleted_at IS NULL
             AND p.status <> 'ARCHIVED'
@@ -373,10 +373,10 @@ export class DashboardProductsRepository {
         SELECT
           pv.product_id,
           COALESCE(SUM(sb.quantity_on_hand), 0) AS on_hand_qty
-        FROM public.stock_balances sb
-        JOIN public.warehouses w ON w.id = sb.warehouse_id
-        JOIN public.inventory_items ii ON ii.id = sb.inventory_item_id
-        JOIN public.product_variants pv ON pv.id = ii.product_variant_id
+        FROM stock_balances sb
+        JOIN warehouses w ON w.id = sb.warehouse_id
+        JOIN inventory_items ii ON ii.id = sb.inventory_item_id
+        JOIN product_variants pv ON pv.id = ii.product_variant_id
         WHERE sb.company_id = ${companyId}
           AND ${excludeVirtualTransitSql('w')}
           AND ${whScopeSb}
@@ -386,11 +386,11 @@ export class DashboardProductsRepository {
         SELECT
           pv.product_id,
           COALESCE(SUM(ile.quantity_out), 0) AS outbound_qty
-        FROM public.inventory_ledger_entries ile
-        JOIN public.inventory_transactions tx ON tx.id = ile.transaction_id
-        JOIN public.warehouses w ON w.id = ile.warehouse_id
-        JOIN public.inventory_items ii ON ii.id = ile.inventory_item_id
-        JOIN public.product_variants pv ON pv.id = ii.product_variant_id
+        FROM inventory_ledger_entries ile
+        JOIN inventory_transactions tx ON tx.id = ile.transaction_id
+        JOIN warehouses w ON w.id = ile.warehouse_id
+        JOIN inventory_items ii ON ii.id = ile.inventory_item_id
+        JOIN product_variants pv ON pv.id = ii.product_variant_id
         WHERE ile.company_id = ${companyId}
           AND tx.transaction_type = 'SALES_ISSUE'
           AND ile.transaction_date >= NOW() - (${lookbackDays}::int * INTERVAL '1 day')
@@ -402,11 +402,11 @@ export class DashboardProductsRepository {
         SELECT
           pv.product_id,
           COALESCE(SUM(sil.line_total * COALESCE(si.exchange_rate, 1)), 0) AS revenue
-        FROM public.sales_invoice_lines sil
-        JOIN public.sales_invoices si ON si.id = sil.sales_invoice_id
-        JOIN public.warehouses w ON w.id = sil.warehouse_id
-        JOIN public.inventory_items ii ON ii.id = sil.inventory_item_id
-        JOIN public.product_variants pv ON pv.id = ii.product_variant_id
+        FROM sales_invoice_lines sil
+        JOIN sales_invoices si ON si.id = sil.sales_invoice_id
+        JOIN warehouses w ON w.id = sil.warehouse_id
+        JOIN inventory_items ii ON ii.id = sil.inventory_item_id
+        JOIN product_variants pv ON pv.id = ii.product_variant_id
         WHERE si.company_id = ${companyId}
           AND si.status = 'POSTED'
           AND si.invoice_date >= (CURRENT_DATE - ${lookbackDays}::int)
@@ -423,7 +423,7 @@ export class DashboardProductsRepository {
           COALESCE(sp.on_hand_qty, 0) AS on_hand_qty,
           COALESCE(op.outbound_qty, 0) AS outbound_qty,
           COALESCE(sr.revenue, 0) AS sales_revenue
-        FROM public.products p
+        FROM products p
         LEFT JOIN stock_per_product sp ON sp.product_id = p.id
         LEFT JOIN outbound_per_product op ON op.product_id = p.id
         LEFT JOIN sales_rev sr ON sr.product_id = p.id
@@ -514,7 +514,7 @@ export class DashboardProductsRepository {
         SELECT DISTINCT ON (ile.inventory_item_id)
           ile.inventory_item_id,
           ile.unit_cost
-        FROM public.inventory_ledger_entries ile
+        FROM inventory_ledger_entries ile
         WHERE ile.company_id = ${companyId}
           AND ile.unit_cost IS NOT NULL
         ORDER BY ile.inventory_item_id, ile.transaction_date DESC, ile.id DESC
@@ -526,10 +526,10 @@ export class DashboardProductsRepository {
         SUM(CASE WHEN sb.stock_status = 'AVAILABLE' THEN GREATEST(0, sb.quantity_on_hand - sb.quantity_reserved) ELSE 0 END)::text AS available,
         SUM(CASE WHEN sb.stock_status = 'AVAILABLE' THEN sb.quantity_reserved ELSE 0 END)::text AS reserved,
         MAX(lc.unit_cost)::text AS unit_cost
-      FROM public.stock_balances sb
-      JOIN public.warehouses w ON w.id = sb.warehouse_id
-      JOIN public.inventory_items ii ON ii.id = sb.inventory_item_id
-      JOIN public.product_variants pv ON pv.id = ii.product_variant_id
+      FROM stock_balances sb
+      JOIN warehouses w ON w.id = sb.warehouse_id
+      JOIN inventory_items ii ON ii.id = sb.inventory_item_id
+      JOIN product_variants pv ON pv.id = ii.product_variant_id
       LEFT JOIN latest_cost lc ON lc.inventory_item_id = sb.inventory_item_id
       WHERE sb.company_id = ${companyId}
         AND pv.product_id = ${productId}

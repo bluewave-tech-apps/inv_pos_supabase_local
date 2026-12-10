@@ -1077,7 +1077,7 @@ export class PosSalesService {
               quantity_reserved: Prisma.Decimal;
             }> = await tx.$queryRaw`
               SELECT quantity_on_hand, quantity_reserved
-              FROM public.stock_balances
+              FROM stock_balances
               WHERE company_id = ${companyId}
                 AND inventory_item_id = ${invItemId}
                 AND warehouse_id = ${whId}
@@ -2162,7 +2162,7 @@ export class PosSalesService {
         if (activeRegisterSessionId && regSessionRepo && typeof regSessionRepo.update === 'function') {
           if (isRealDatabase) {
             await tx.$queryRaw`
-              SELECT id FROM public.pos_register_sessions WHERE id = ${activeRegisterSessionId} FOR UPDATE
+              SELECT id FROM pos_register_sessions WHERE id = ${activeRegisterSessionId} FOR UPDATE
             `;
           }
           const curReg = await regSessionRepo.findUnique({ where: { id: activeRegisterSessionId } });

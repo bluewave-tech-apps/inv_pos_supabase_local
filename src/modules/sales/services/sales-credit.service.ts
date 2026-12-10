@@ -61,7 +61,7 @@ export class SalesCreditService {
 
     if (tx) {
       await tx.$queryRaw`
-        SELECT id FROM public.customer_credit_profiles
+        SELECT id FROM customer_credit_profiles
         WHERE company_id = ${compId} AND customer_id = ${custId}
         FOR UPDATE
       `;

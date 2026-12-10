@@ -390,7 +390,7 @@ export class PosSessionService {
 
     return await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`
-        SELECT id FROM public.pos_sessions
+        SELECT id FROM pos_sessions
         WHERE id = ${sessionId}
         FOR UPDATE
       `;
@@ -594,7 +594,7 @@ export class PosSessionService {
         }>
       >`
         SELECT id, branch_id, store_id, terminal_code, status::text, is_active
-        FROM public.pos_terminals
+        FROM pos_terminals
         WHERE id = ${validated.terminalId}
           AND company_id = ${companyId}
           AND deleted_at IS NULL
@@ -757,7 +757,7 @@ export class PosSessionService {
 
     const saved = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`
-        SELECT id FROM public.pos_sessions
+        SELECT id FROM pos_sessions
         WHERE id = ${sessionId} AND company_id = ${companyId}
         FOR UPDATE
       `;
@@ -1016,7 +1016,7 @@ export class PosSessionService {
 
     const handoverResult = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`
-        SELECT id FROM public.pos_employee_shifts
+        SELECT id FROM pos_employee_shifts
         WHERE id = ${currentShift.id} AND company_id = ${companyId}
         FOR UPDATE
       `;

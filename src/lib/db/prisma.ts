@@ -89,6 +89,8 @@ function computePrismaSchemaFingerprint(): string {
     }
   }
 
+  parts.push('adapter:tenant-scoped-search-path-v1')
+
   return parts.length > 0 ? parts.join('|') : 'default'
 }
 
@@ -182,6 +184,81 @@ if (process.env.NODE_ENV !== 'production') {
   globalForPrisma.schemaPrismaClients = schemaClientCache
 }
 
+class TenantScopedPrismaPg extends PrismaPg {
+  private readonly tenantSchema: string
+
+  constructor(pool: pg.Pool, schema: string) {
+    super(pool, {
+      schema,
+      disposeExternalPool: false,
+    })
+    this.tenantSchema = assertValidSchemaName(schema)
+  }
+
+  override async connect(): Promise<Awaited<ReturnType<PrismaPg['connect']>>> {
+    const baseAdapter = await super.connect()
+    const searchPathSql = `SET LOCAL search_path TO "${this.tenantSchema}", public, extensions`
+
+    const startScopedTransaction: typeof baseAdapter.startTransaction = async (
+      isolationLevel,
+    ) => {
+      const tx = await baseAdapter.startTransaction(isolationLevel)
+      try {
+        await tx.executeRaw({ sql: searchPathSql, args: [], argTypes: [] })
+        return tx
+      } catch (error) {
+        try {
+          await tx.executeRaw({ sql: 'ROLLBACK', args: [], argTypes: [] })
+        } catch {
+          // Ignore secondary rollback errors
+        }
+        await tx.rollback()
+        throw error
+      }
+    }
+
+    const runInScopedTx = async <T>(
+      operation: (
+        tx: Awaited<ReturnType<typeof baseAdapter.startTransaction>>,
+      ) => Promise<T>,
+    ): Promise<T> => {
+      const tx = await startScopedTransaction()
+      try {
+        const result = await operation(tx)
+        await tx.executeRaw({ sql: 'COMMIT', args: [], argTypes: [] })
+        await tx.commit()
+        return result
+      } catch (error) {
+        try {
+          await tx.executeRaw({ sql: 'ROLLBACK', args: [], argTypes: [] })
+        } catch {
+          // Ignore secondary rollback errors
+        }
+        await tx.rollback()
+        throw error
+      }
+    }
+
+    return new Proxy(baseAdapter, {
+      get(target, prop) {
+        if (prop === 'startTransaction') {
+          return startScopedTransaction
+        }
+        if (prop === 'queryRaw') {
+          return (query: Parameters<typeof baseAdapter.queryRaw>[0]) =>
+            runInScopedTx((tx) => tx.queryRaw(query))
+        }
+        if (prop === 'executeRaw') {
+          return (query: Parameters<typeof baseAdapter.executeRaw>[0]) =>
+            runInScopedTx((tx) => tx.executeRaw(query))
+        }
+        const value = Reflect.get(target, prop, target)
+        return typeof value === 'function' ? value.bind(target) : value
+      },
+    })
+  }
+}
+
 /**
  * Returns a schema-scoped PrismaClient backed by the shared pg.Pool.
  * Validates schemaName strictly before constructing or returning the client.
@@ -211,10 +288,7 @@ export function getPrismaForSchema(schemaName: string): PrismaClient {
     }
   }
 
-  const adapter = new PrismaPg(pgPool, {
-    schema: validSchema,
-    disposeExternalPool: false,
-  })
+  const adapter = new TenantScopedPrismaPg(pgPool, validSchema)
 
   const scopedClient = new PrismaClient({
     adapter,

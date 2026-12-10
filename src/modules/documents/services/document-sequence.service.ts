@@ -104,7 +104,7 @@ export class DocumentSequenceService {
         last_reset_year: number | null;
       }> = await client.$queryRaw`
         SELECT id, prefix, suffix, current_val, padding_length, yearly_reset, last_reset_year
-        FROM public.document_sequences
+        FROM document_sequences
         WHERE company_id = ${companyIdBigInt}
           AND branch_id IS NOT DISTINCT FROM ${branchIdBigInt}
           AND terminal_id IS NOT DISTINCT FROM ${terminalId}
@@ -124,7 +124,7 @@ export class DocumentSequenceService {
 
       if (!existingRows || existingRows.length === 0) {
         const insertedRows: typeof existingRows = await client.$queryRaw`
-          INSERT INTO public.document_sequences (
+          INSERT INTO document_sequences (
             company_id, branch_id, terminal_id, document_type,
             prefix, suffix, current_val, padding_length, yearly_reset, last_reset_year,
             created_at, updated_at
@@ -146,7 +146,7 @@ export class DocumentSequenceService {
         const nextVal = shouldReset ? 1n : BigInt(current.current_val) + 1n;
 
         const updatedRows: typeof existingRows = await client.$queryRaw`
-          UPDATE public.document_sequences
+          UPDATE document_sequences
           SET current_val = ${nextVal},
               last_reset_year = ${currentYear},
               updated_at = now()

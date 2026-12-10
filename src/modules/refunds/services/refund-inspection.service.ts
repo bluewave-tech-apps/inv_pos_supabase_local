@@ -67,7 +67,7 @@ export class RefundInspectionService {
       }
 
       await tx.$queryRaw`
-        SELECT id FROM public.refund_items
+        SELECT id FROM refund_items
         WHERE refund_id = ${id}
         FOR UPDATE
       `
@@ -240,7 +240,7 @@ export class RefundInspectionService {
       }
 
       await tx.$queryRaw`
-        SELECT id FROM public.refund_items
+        SELECT id FROM refund_items
         WHERE refund_id = ${id}
         FOR UPDATE
       `
