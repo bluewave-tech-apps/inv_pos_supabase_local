@@ -10,7 +10,7 @@ import {
   listCurrenciesServerFn,
   createCurrencyServerFn,
 } from '@/modules/finance/api/currency.server'
-import { getCompanyProfileServerFn } from '@/modules/organization/api/organization.server'
+import { getActiveCompanyServerFn } from '@/modules/organization/api/organization.server'
 
 export const Route = createFileRoute('/lookups/financial/currencies')({
   component: CurrenciesPage,
@@ -28,7 +28,7 @@ interface CurrencyRecord {
 function CurrenciesPage() {
   const { t } = useTranslation()
   const [data, setData] = useState<CurrencyRecord[]>([])
-  const [baseCurrencyId, setBaseCurrencyId] = useState<number>(1)
+  const [baseCurrencyId, setBaseCurrencyId] = useState<number | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -47,7 +47,7 @@ function CurrenciesPage() {
     try {
       const [currencies, company] = await Promise.all([
         listCurrenciesServerFn({ data: true }),
-        getCompanyProfileServerFn({ data: 'CORP-HQ-01' }).catch(() => null),
+        getActiveCompanyServerFn().catch(() => null),
       ])
 
       setData(currencies)

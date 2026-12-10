@@ -51,6 +51,8 @@ export type SecurityEventType =
   | 'WAREHOUSE_UPDATED'
   | 'WAREHOUSE_STATUS_UPDATED'
   | 'WAREHOUSE_SOFT_DELETED'
+  | 'COMPANY_PROFILE_CREATED'
+  | 'COMPANY_PROFILE_UPDATED'
   | 'RATE_LIMIT_EXCEEDED'
 
 export interface RecordSecurityEventInput {
@@ -67,6 +69,7 @@ export interface RecordSecurityEventInput {
     | 'AUTH'
     | 'BRANCH'
     | 'WAREHOUSE'
+    | 'COMPANY'
     | 'NOTIFICATION'
     | 'DASHBOARD_EXPORT'
     | 'DASHBOARD'
