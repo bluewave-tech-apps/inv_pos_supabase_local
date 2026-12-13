@@ -189,6 +189,39 @@ export class ShipmentOrchestrationService {
         });
       }
 
+      // Persist optional pre-dispatch Fleetbase customer / order config / service rate preferences
+      const hasFleetbasePrefs = Boolean(
+        validated.fleetbaseCustomerId ||
+          validated.fleetbaseOrderConfigId ||
+          validated.fleetbaseServiceRateId
+      );
+      if (hasFleetbasePrefs && typeof tx.externalDeliveryMapping?.create === 'function') {
+        await tx.externalDeliveryMapping.create({
+          data: {
+            companyId: companyIdBig,
+            internalEntityType: 'SHIPMENT_FLEETBASE_PREFS',
+            internalEntityId: created.id,
+            externalSystem: 'FLEETBASE',
+            externalEntityId:
+              validated.fleetbaseCustomerId ||
+              validated.fleetbaseServiceRateId ||
+              validated.fleetbaseOrderConfigId ||
+              'PREFS',
+            externalMetadata: {
+              fleetbaseCustomerId: validated.fleetbaseCustomerId ?? null,
+              fleetbaseCustomerName: validated.fleetbaseCustomerName ?? null,
+              orderConfigId: validated.fleetbaseOrderConfigId ?? null,
+              serviceType: validated.fleetbaseServiceType ?? null,
+              serviceRateId: validated.fleetbaseServiceRateId ?? null,
+              serviceRateName: validated.fleetbaseServiceRateName ?? null,
+              serviceRateFeeMajor: validated.fleetbaseServiceRateFeeMajor ?? null,
+              serviceRateCurrency: validated.fleetbaseServiceRateCurrency ?? null,
+              dropoffPlaceId: validated.fleetbaseDropoffPlaceId ?? null,
+            },
+          },
+        });
+      }
+
       await fulfillmentAuditService.logShipmentStatusChange(
         {
           companyId: companyIdBig,
@@ -829,7 +862,102 @@ export class ShipmentOrchestrationService {
       }),
     ]);
 
-    return { total, items };
+    if (items.length === 0 || typeof prisma.externalDeliveryMapping?.findMany !== 'function') {
+      return { total, items };
+    }
+
+    const shipmentIds = items.map((s) => s.id);
+    const snapshotIds = items
+      .map((s) => s.addressSnapshot?.id)
+      .filter((id): id is bigint => Boolean(id));
+
+    const mappings = await prisma.externalDeliveryMapping.findMany({
+      where: {
+        companyId: BigInt(params.companyId),
+        externalSystem: 'FLEETBASE',
+        OR: [
+          {
+            internalEntityType: { in: ['SHIPMENT', 'SHIPMENT_FLEETBASE_PREFS'] },
+            internalEntityId: { in: shipmentIds },
+          },
+          ...(snapshotIds.length > 0
+            ? [
+                {
+                  internalEntityType: 'SHIPMENT_ADDRESS_SNAPSHOT',
+                  internalEntityId: { in: snapshotIds },
+                },
+              ]
+            : []),
+        ],
+      },
+    });
+
+    const dispatchedByShipment = new Map<string, Record<string, any>>();
+    const prefsByShipment = new Map<string, Record<string, any>>();
+    const dropoffBySnapshot = new Map<string, string>();
+
+    for (const m of mappings) {
+      const meta =
+        m.externalMetadata && typeof m.externalMetadata === 'object'
+          ? (m.externalMetadata as Record<string, any>)
+          : {};
+      const key = m.internalEntityId.toString();
+
+      if (m.internalEntityType === 'SHIPMENT') {
+        dispatchedByShipment.set(key, meta);
+      } else if (m.internalEntityType === 'SHIPMENT_FLEETBASE_PREFS') {
+        prefsByShipment.set(key, meta);
+      } else if (m.internalEntityType === 'SHIPMENT_ADDRESS_SNAPSHOT') {
+        dropoffBySnapshot.set(key, m.externalEntityId);
+      }
+    }
+
+    const enrichedItems = items.map((s) => {
+      const sid = s.id.toString();
+      const dispatchedMeta = dispatchedByShipment.get(sid) || {};
+      const preDispatchMeta = prefsByShipment.get(sid) || {};
+      const snapshotPlaceId = s.addressSnapshot?.id
+        ? dropoffBySnapshot.get(s.addressSnapshot.id.toString()) ?? null
+        : null;
+
+      return {
+        ...s,
+        fleetbasePreferences: {
+          customerId:
+            dispatchedMeta.fleetbaseCustomerId ??
+            preDispatchMeta.fleetbaseCustomerId ??
+            null,
+          customerName:
+            dispatchedMeta.fleetbaseCustomerName ??
+            preDispatchMeta.fleetbaseCustomerName ??
+            null,
+          orderConfigId:
+            dispatchedMeta.orderConfig ??
+            preDispatchMeta.orderConfigId ??
+            null,
+          serviceType:
+            dispatchedMeta.serviceType ??
+            preDispatchMeta.serviceType ??
+            null,
+          serviceRateId:
+            dispatchedMeta.serviceRateId ??
+            preDispatchMeta.serviceRateId ??
+            null,
+          serviceRateName:
+            dispatchedMeta.serviceRateName ??
+            preDispatchMeta.serviceRateName ??
+            null,
+          serviceQuoteId: dispatchedMeta.serviceQuoteId ?? null,
+          dropoffPlaceId:
+            dispatchedMeta.destinationPlaceId ??
+            preDispatchMeta.dropoffPlaceId ??
+            snapshotPlaceId ??
+            null,
+        },
+      };
+    });
+
+    return { total, items: enrichedItems };
   }
 }
 

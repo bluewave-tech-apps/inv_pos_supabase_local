@@ -109,6 +109,14 @@ describe('Fleetbase Integration Server Functions', () => {
             companyId: '999', // spoofed client companyId must be ignored
             shipmentId: '505',
             orderConfigId: 'order_config_transport',
+            fleetbaseCustomerId: 'contact_cust_1',
+            fleetbaseCustomerName: 'Masar Shipping',
+            serviceType: 'transport',
+            serviceRateId: 'service_revatpy5i8',
+            serviceRateName: 'suez-parcel-rates',
+            serviceQuoteId: 'quote_bp4w1xhcx5',
+            quotedAmountMajor: 50,
+            quotedCurrency: 'EGP',
             pickupPlaceId: 'plc_origin',
             dropoffPlaceId: 'plc_dest',
             notes: 'Handle with care',
@@ -135,11 +143,18 @@ describe('Fleetbase Integration Server Functions', () => {
         companyId: '1',
         shipmentId: '505',
         orderConfigId: 'order_config_transport',
+        fleetbaseCustomerId: 'contact_cust_1',
+        fleetbaseCustomerName: 'Masar Shipping',
         pickupPlaceId: 'plc_origin',
         dropoffPlaceId: 'plc_dest',
         notes: 'Handle with care',
         autoDispatch: true,
         serviceType: 'transport',
+        serviceRateId: 'service_revatpy5i8',
+        serviceRateName: 'suez-parcel-rates',
+        serviceQuoteId: 'quote_bp4w1xhcx5',
+        quotedAmountMajor: 50,
+        quotedCurrency: 'EGP',
       });
       expect(result).toEqual({
         success: true,
@@ -166,6 +181,7 @@ describe('Fleetbase Integration Server Functions', () => {
             companyId: '1',
             shipmentId: '506',
             orderConfigId: 'order_config_transport',
+            fleetbaseCustomerId: 'contact_cust_2',
             autoDispatch: false,
           },
         },
@@ -177,12 +193,37 @@ describe('Fleetbase Integration Server Functions', () => {
         companyId: '1',
         shipmentId: '506',
         orderConfigId: 'order_config_transport',
+        fleetbaseCustomerId: 'contact_cust_2',
+        fleetbaseCustomerName: undefined,
         pickupPlaceId: undefined,
         dropoffPlaceId: undefined,
         notes: undefined,
         autoDispatch: false,
         serviceType: 'transport',
+        serviceRateId: undefined,
+        serviceRateName: undefined,
+        serviceQuoteId: undefined,
+        quotedAmountMajor: undefined,
+        quotedCurrency: undefined,
       });
+    });
+
+    it('rejects dispatch when fleetbaseCustomerId is missing', async () => {
+      await expect(
+        approveAndDispatchToFleetbaseFn({
+          data: {
+            data: {
+              companyId: '1',
+              shipmentId: '506',
+              orderConfigId: 'order_config_transport',
+              fleetbaseCustomerId: '',
+              autoDispatch: true,
+            },
+          },
+        })
+      ).rejects.toThrow(/Active Fleetbase customer is required/i);
+
+      expect(mocks.syncShipmentToFleetbase).not.toHaveBeenCalled();
     });
 
     it('throws when shipment is not found for the authenticated company', async () => {
@@ -195,6 +236,7 @@ describe('Fleetbase Integration Server Functions', () => {
               companyId: '1',
               shipmentId: '999',
               orderConfigId: 'order_config_transport',
+              fleetbaseCustomerId: 'contact_cust_1',
               autoDispatch: true,
             },
           },

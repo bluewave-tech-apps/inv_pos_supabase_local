@@ -35,6 +35,8 @@ import {
   Navigation,
   XCircle,
   RotateCcw,
+  UserCheck,
+  Tag,
 } from 'lucide-react';
 import type { ShipmentType, ShipmentStatus } from '../../types/fulfillment.types';
 import {
@@ -59,6 +61,13 @@ export interface ShipmentRow {
   deliveryFee: number | string;
   goodsIssueTransactionId?: string | null;
   pickupVerificationCode?: string | null;
+  fleetbaseCustomerId?: string | null;
+  fleetbaseCustomerName?: string | null;
+  fleetbaseOrderConfigId?: string | null;
+  fleetbaseServiceType?: string | null;
+  fleetbaseServiceRateId?: string | null;
+  fleetbaseServiceRateName?: string | null;
+  fleetbaseDropoffPlaceId?: string | null;
   createdAt: string;
 }
 
@@ -98,7 +107,9 @@ export const ShipmentsTable: React.FC<ShipmentsTableProps> = ({
       s.fulfillmentNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
       s.recipientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (s.trackingNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false) ||
-      (s.fleetbaseOrderId?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false);
+      (s.fleetbaseOrderId?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false) ||
+      (s.fleetbaseCustomerName?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false) ||
+      (s.fleetbaseServiceRateName?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false);
 
     const matchesStatus = statusFilter === 'ALL' || s.status === statusFilter;
     return matchesSearch && matchesStatus;
@@ -243,9 +254,11 @@ export const ShipmentsTable: React.FC<ShipmentsTableProps> = ({
                     </TableCell>
                     <TableCell>{getStatusBadge(shipment.status)}</TableCell>
                     <TableCell className="text-xs">
-                      {shipment.carrierCode ? (
-                        <div className="space-y-0.5">
-                          <span className="font-semibold" dir="ltr">{shipment.carrierCode}</span>
+                      {shipment.carrierCode || shipment.fleetbaseCustomerName || shipment.fleetbaseServiceRateName ? (
+                        <div className="space-y-1">
+                          {shipment.carrierCode && (
+                            <span className="font-semibold block" dir="ltr">{shipment.carrierCode}</span>
+                          )}
                           {shipment.trackingNumber && (() => {
                             const isFleetbase =
                               shipment.carrierCode === 'FLEETBASE' || Boolean(shipment.fleetbaseOrderId);
@@ -277,6 +290,30 @@ export const ShipmentsTable: React.FC<ShipmentsTableProps> = ({
                             <span className="block font-mono text-[10px] text-muted-foreground" dir="ltr">
                               {shipment.fleetbaseOrderId}
                             </span>
+                          )}
+                          {(shipment.fleetbaseCustomerName || shipment.fleetbaseServiceRateName) && (
+                            <div className="flex flex-wrap gap-1 pt-0.5">
+                              {shipment.fleetbaseCustomerName && (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] px-1.5 py-0 h-5 bg-emerald-50 text-emerald-700 border-emerald-200 gap-1"
+                                  title={t('components.shipmentsTable.fleetbaseCustomerTooltip')}
+                                >
+                                  <UserCheck className="w-2.5 h-2.5 shrink-0" />
+                                  {shipment.fleetbaseCustomerName}
+                                </Badge>
+                              )}
+                              {shipment.fleetbaseServiceRateName && (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] px-1.5 py-0 h-5 bg-indigo-50 text-indigo-700 border-indigo-200 gap-1"
+                                  title={t('components.shipmentsTable.fleetbaseRateTooltip')}
+                                >
+                                  <Tag className="w-2.5 h-2.5 shrink-0" />
+                                  {shipment.fleetbaseServiceRateName}
+                                </Badge>
+                              )}
+                            </div>
                           )}
                         </div>
                       ) : (

@@ -38,6 +38,10 @@ vi.mock('@/lib/db/prisma', () => ({
     shipmentStatusHistory: {
       create: vi.fn(),
     },
+    externalDeliveryMapping: {
+      create: vi.fn(),
+      findMany: vi.fn(),
+    },
     $transaction: vi.fn((callback) => callback(prisma)),
   },
 }));
@@ -502,6 +506,162 @@ describe('Shipment Management & Goods Issue Orchestration Tests', () => {
           pickupVerificationCode: 'WRONGCODE',
         })
       ).rejects.toThrow('Invalid customer pickup verification code.');
+    });
+  });
+
+  describe('Fleetbase Pre-Dispatch Preferences Persistence & Hydration', () => {
+    it('persists SHIPMENT_FLEETBASE_PREFS when creating a shipment with Fleetbase selections', async () => {
+      vi.mocked(prisma.fulfillment.findFirst).mockResolvedValue({
+        id: 105n,
+        companyId: 1n,
+        branchId: 10n,
+        status: 'PACKED',
+        lines: [],
+        packages: [],
+      } as any);
+
+      vi.mocked(prisma.shipment.create).mockResolvedValue({
+        id: 705n,
+        shipmentNumber: 'SHP-2026-0005',
+        status: 'DRAFT',
+        addressSnapshot: {
+          id: 805n,
+          recipientName: 'Omar Ali',
+          city: 'Suez',
+          street: 'Tahrir St',
+        },
+      } as any);
+
+      await shipmentService.createShipmentForFulfillment({
+        companyId: '1',
+        fulfillmentId: '105',
+        shipmentType: 'COMPANY_DELIVERY',
+        deliveryFee: 50,
+        fleetbaseDropoffPlaceId: 'plc_dest_5',
+        fleetbaseCustomerId: 'contact_ybnayjwqae',
+        fleetbaseCustomerName: 'nourshipping',
+        fleetbaseOrderConfigId: 'order_config_aeyxgkfxma',
+        fleetbaseServiceType: 'transport',
+        fleetbaseServiceRateId: 'service_revatpy5i8',
+        fleetbaseServiceRateName: 'suez-parcel-rates',
+        fleetbaseServiceRateFeeMajor: 50,
+        fleetbaseServiceRateCurrency: 'EGP',
+        addressSnapshot: {
+          recipientName: 'Omar Ali',
+          recipientPhone: '+201012345678',
+          country: 'EG',
+          city: 'Suez',
+          street: 'Tahrir St',
+        },
+      });
+
+      expect(prisma.externalDeliveryMapping.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            companyId: 1n,
+            internalEntityType: 'SHIPMENT_FLEETBASE_PREFS',
+            internalEntityId: 705n,
+            externalSystem: 'FLEETBASE',
+            externalEntityId: 'contact_ybnayjwqae',
+            externalMetadata: expect.objectContaining({
+              fleetbaseCustomerId: 'contact_ybnayjwqae',
+              fleetbaseCustomerName: 'nourshipping',
+              orderConfigId: 'order_config_aeyxgkfxma',
+              serviceType: 'transport',
+              serviceRateId: 'service_revatpy5i8',
+              serviceRateName: 'suez-parcel-rates',
+              dropoffPlaceId: 'plc_dest_5',
+            }),
+          }),
+        })
+      );
+    });
+
+    it('hydrates fleetbasePreferences in listShipments with dispatched SHIPMENT mapping overriding pre-dispatch prefs', async () => {
+      vi.mocked(prisma.shipment.count).mockResolvedValue(2);
+      vi.mocked(prisma.shipment.findMany).mockResolvedValue([
+        {
+          id: 705n,
+          shipmentNumber: 'SHP-2026-0005',
+          addressSnapshot: { id: 805n },
+        },
+        {
+          id: 706n,
+          shipmentNumber: 'SHP-2026-0006',
+          addressSnapshot: { id: 806n },
+        },
+      ] as any);
+
+      vi.mocked(prisma.externalDeliveryMapping.findMany).mockResolvedValue([
+        {
+          internalEntityType: 'SHIPMENT_FLEETBASE_PREFS',
+          internalEntityId: 705n,
+          externalEntityId: 'contact_pref',
+          externalMetadata: {
+            fleetbaseCustomerId: 'contact_pref',
+            fleetbaseCustomerName: 'Preselected Customer',
+            orderConfigId: 'order_config_aeyxgkfxma',
+            serviceType: 'transport',
+            serviceRateId: 'service_revatpy5i8',
+            serviceRateName: 'suez-parcel-rates',
+          },
+        },
+        {
+          internalEntityType: 'SHIPMENT_ADDRESS_SNAPSHOT',
+          internalEntityId: 805n,
+          externalEntityId: 'plc_snap_805',
+          externalMetadata: {},
+        },
+        {
+          internalEntityType: 'SHIPMENT_FLEETBASE_PREFS',
+          internalEntityId: 706n,
+          externalEntityId: 'contact_old',
+          externalMetadata: {
+            fleetbaseCustomerId: 'contact_old',
+            fleetbaseCustomerName: 'Old Customer',
+            serviceRateId: 'rate_old',
+            serviceRateName: 'Old Rate',
+          },
+        },
+        {
+          internalEntityType: 'SHIPMENT',
+          internalEntityId: 706n,
+          externalEntityId: 'order_706',
+          externalMetadata: {
+            fleetbaseCustomerId: 'contact_final',
+            fleetbaseCustomerName: 'Final Customer',
+            orderConfig: 'order_config_hj75ziphoe',
+            serviceType: 'storefront',
+            serviceRateId: 'rate_final',
+            serviceRateName: 'Final Rate',
+            serviceQuoteId: 'quote_final',
+            destinationPlaceId: 'plc_final',
+          },
+        },
+      ] as any);
+
+      const res = await shipmentService.listShipments({ companyId: '1' });
+      expect(res.total).toBe(2);
+      expect((res.items[0] as any).fleetbasePreferences).toEqual({
+        customerId: 'contact_pref',
+        customerName: 'Preselected Customer',
+        orderConfigId: 'order_config_aeyxgkfxma',
+        serviceType: 'transport',
+        serviceRateId: 'service_revatpy5i8',
+        serviceRateName: 'suez-parcel-rates',
+        serviceQuoteId: null,
+        dropoffPlaceId: 'plc_snap_805',
+      });
+      expect((res.items[1] as any).fleetbasePreferences).toEqual({
+        customerId: 'contact_final',
+        customerName: 'Final Customer',
+        orderConfigId: 'order_config_hj75ziphoe',
+        serviceType: 'storefront',
+        serviceRateId: 'rate_final',
+        serviceRateName: 'Final Rate',
+        serviceQuoteId: 'quote_final',
+        dropoffPlaceId: 'plc_final',
+      });
     });
   });
 });
