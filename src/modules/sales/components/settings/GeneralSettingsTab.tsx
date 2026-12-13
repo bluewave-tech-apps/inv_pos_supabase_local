@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { Loader2, Save, Sliders } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -14,10 +15,12 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { PermissionGate } from '@/modules/rbac/components/PermissionGate'
+import { translateSalesEnum } from '@/modules/sales/utils/sales-i18n'
 import { updateSalesSettingsSectionServerFn } from '../../api/sales-settings.api'
 import type { SalesSettingsHubPayload } from '../../services/sales-settings.service'
 
 export function GeneralSettingsTab({ hub }: { hub: SalesSettingsHubPayload }) {
+  const { t } = useTranslation('sales')
   const qc = useQueryClient()
   const ps = hub.pricingSettings
   const [defaultRecalculationPolicy, setDefaultRecalculationPolicy] = useState(
@@ -49,10 +52,10 @@ export function GeneralSettingsTab({ hub }: { hub: SalesSettingsHubPayload }) {
         },
       }),
     onSuccess: () => {
-      toast.success('General pricing & sales behavior saved.')
+      toast.success(t('settings.generalTab.toastSaved'))
       void qc.invalidateQueries({ queryKey: ['sales-settings-hub'] })
     },
-    onError: (err: any) => toast.error(err?.message || 'Failed to save settings'),
+    onError: (err: any) => toast.error(err?.message || t('settings.generalTab.toastError')),
   })
 
   return (
@@ -60,16 +63,16 @@ export function GeneralSettingsTab({ hub }: { hub: SalesSettingsHubPayload }) {
       <CardHeader>
         <CardTitle className="text-base flex items-center gap-2">
           <Sliders className="h-4 w-4 text-primary" />
-          General Sales &amp; Pricing Behavior
+          {t('settings.generalTab.title')}
         </CardTitle>
         <CardDescription>
-          Company defaults for fallback pricing, customer switch repricing, and zero-price handling.
+          {t('settings.generalTab.description')}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="space-y-1.5">
-            <Label>Customer / Channel Change Recalculation</Label>
+            <Label>{t('settings.generalTab.recalcLabel')}</Label>
             <Select
               value={defaultRecalculationPolicy}
               onValueChange={(v) => setDefaultRecalculationPolicy(v as any)}
@@ -78,35 +81,47 @@ export function GeneralSettingsTab({ hub }: { hub: SalesSettingsHubPayload }) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="AUTO_RECALCULATE">Auto Recalculate All Lines</SelectItem>
-                <SelectItem value="PROMPT_ON_OVERRIDE">Prompt Before Repricing Overrides</SelectItem>
-                <SelectItem value="MANUAL_ONLY">Manual Recalculation Only</SelectItem>
+                <SelectItem value="AUTO_RECALCULATE">
+                  {translateSalesEnum(t, 'recalculationPolicy', 'AUTO_RECALCULATE')}
+                </SelectItem>
+                <SelectItem value="PROMPT_ON_OVERRIDE">
+                  {translateSalesEnum(t, 'recalculationPolicy', 'PROMPT_ON_OVERRIDE')}
+                </SelectItem>
+                <SelectItem value="MANUAL_ONLY">
+                  {translateSalesEnum(t, 'recalculationPolicy', 'MANUAL_ONLY')}
+                </SelectItem>
               </SelectContent>
             </Select>
           </div>
 
           <div className="space-y-1.5">
-            <Label>Missing Price Behavior</Label>
+            <Label>{t('settings.generalTab.missingPriceLabel')}</Label>
             <Select value={missingPriceBehavior} onValueChange={setMissingPriceBehavior}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="BLOCK_SALE">Block Sale Until Priced</SelectItem>
-                <SelectItem value="FALLBACK_TO_DEFAULT">Fallback to Default Price List</SelectItem>
-                <SelectItem value="ALLOW_MANUAL_PRICE">Allow Authorized Manual Entry</SelectItem>
+                <SelectItem value="BLOCK_SALE">
+                  {translateSalesEnum(t, 'missingPriceBehavior', 'BLOCK_SALE')}
+                </SelectItem>
+                <SelectItem value="FALLBACK_TO_DEFAULT">
+                  {translateSalesEnum(t, 'missingPriceBehavior', 'FALLBACK_TO_DEFAULT')}
+                </SelectItem>
+                <SelectItem value="ALLOW_MANUAL_PRICE">
+                  {translateSalesEnum(t, 'missingPriceBehavior', 'ALLOW_MANUAL_PRICE')}
+                </SelectItem>
               </SelectContent>
             </Select>
           </div>
 
           <div className="space-y-1.5">
-            <Label>Company Default Price List</Label>
+            <Label>{t('settings.generalTab.defaultPriceListLabel')}</Label>
             <Select value={defaultPriceListId} onValueChange={setDefaultPriceListId}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="NONE">None</SelectItem>
+                <SelectItem value="NONE">{t('settings.generalTab.noneOption')}</SelectItem>
                 {hub.priceLists.map((pl) => (
                   <SelectItem key={pl.id} value={pl.id}>
                     {pl.code} — {pl.name}
@@ -123,21 +138,21 @@ export function GeneralSettingsTab({ hub }: { hub: SalesSettingsHubPayload }) {
               checked={variantFallbackToProduct}
               onCheckedChange={(v) => setVariantFallbackToProduct(Boolean(v))}
             />
-            <span>Variant fallback to product price</span>
+            <span>{t('settings.generalTab.variantFallback')}</span>
           </label>
           <label className="flex items-center gap-2 cursor-pointer">
             <Checkbox
               checked={requireCustomerChangeConfirmation}
               onCheckedChange={(v) => setRequireCustomerChangeConfirmation(Boolean(v))}
             />
-            <span>Confirm before customer repricing</span>
+            <span>{t('settings.generalTab.confirmBeforeReprice')}</span>
           </label>
           <label className="flex items-center gap-2 cursor-pointer">
             <Checkbox
               checked={allowZeroPrice}
               onCheckedChange={(v) => setAllowZeroPrice(Boolean(v))}
             />
-            <span>Allow zero unit price lines</span>
+            <span>{t('settings.generalTab.allowZeroPrice')}</span>
           </label>
         </div>
 
@@ -145,11 +160,11 @@ export function GeneralSettingsTab({ hub }: { hub: SalesSettingsHubPayload }) {
           <div className="flex justify-end pt-2 border-t">
             <Button size="sm" disabled={mutation.isPending} onClick={() => mutation.mutate()}>
               {mutation.isPending ? (
-                <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                <Loader2 className="h-4 w-4 me-1.5 animate-spin" />
               ) : (
-                <Save className="h-4 w-4 mr-1.5" />
+                <Save className="h-4 w-4 me-1.5" />
               )}
-              Save General Settings
+              {t('settings.generalTab.saveButton')}
             </Button>
           </div>
         </PermissionGate>

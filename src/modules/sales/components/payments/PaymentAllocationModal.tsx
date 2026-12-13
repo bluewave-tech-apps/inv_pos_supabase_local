@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
@@ -13,6 +14,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import { Banknote, Loader2 } from 'lucide-react';
+import { formatLocaleCurrency } from '@/lib/i18n/format';
+import { translateSalesEnum } from '@/modules/sales/utils/sales-i18n';
 import { collectAndAllocateInvoicePaymentServerFn } from '../../api/sales-payments.api';
 
 interface PaymentAllocationModalProps {
@@ -40,6 +43,7 @@ export const PaymentAllocationModal: React.FC<PaymentAllocationModalProps> = ({
   invoices,
   onCompleted,
 }) => {
+  const { t, i18n } = useTranslation('sales');
   const queryClient = useQueryClient();
   const [paymentMethod, setPaymentMethod] = useState<
     'CASH' | 'CARD' | 'BANK_TRANSFER' | 'MOBILE_WALLET' | 'STORE_CREDIT' | 'OTHER'
@@ -64,7 +68,7 @@ export const PaymentAllocationModal: React.FC<PaymentAllocationModalProps> = ({
         .filter((a) => Number(a.allocatedAmount) > 0);
 
       if (allocations.length === 0) {
-        throw new Error('Specify at least one positive invoice allocation amount.');
+        throw new Error(t('validation.minOnePositiveAllocation'));
       }
 
       const sumAmt = allocations.reduce((s, a) => s + Number(a.allocatedAmount), 0);
@@ -87,7 +91,10 @@ export const PaymentAllocationModal: React.FC<PaymentAllocationModalProps> = ({
     },
     onSuccess: (res) => {
       toast.success(
-        `Payment ${res.payment.paymentNumber} allocated across ${res.allocation.allocations.length} invoice(s).`
+        t('payments.modal.toastSuccess', {
+          paymentNumber: res.payment.paymentNumber,
+          count: res.allocation.allocations.length,
+        })
       );
       queryClient.invalidateQueries({ queryKey: ['sales-invoices'] });
       if (salesOrderId) {
@@ -101,7 +108,7 @@ export const PaymentAllocationModal: React.FC<PaymentAllocationModalProps> = ({
       onCompleted?.();
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error ? err.message : 'Failed to allocate payment');
+      toast.error(err instanceof Error ? err.message : t('payments.modal.toastError'));
     },
   });
 
@@ -111,34 +118,40 @@ export const PaymentAllocationModal: React.FC<PaymentAllocationModalProps> = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Banknote className="w-5 h-5 text-emerald-600" />
-            Collect & Allocate Payment — {customerName}
+            {t('payments.modal.title', { customerName })}
           </DialogTitle>
           <DialogDescription>
-            Apply full or partial customer payments across one or multiple open invoices.
+            {t('payments.modal.description')}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>Payment Method</Label>
+              <Label>{t('payments.modal.methodLabel')}</Label>
               <select
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value as any)}
                 className="w-full h-9 rounded-md border bg-background px-3 text-sm"
               >
-                <option value="BANK_TRANSFER">Bank Transfer</option>
-                <option value="CASH">Cash</option>
-                <option value="CARD">Card</option>
-                <option value="MOBILE_WALLET">Mobile Wallet</option>
-                <option value="STORE_CREDIT">Store Credit</option>
-                <option value="OTHER">Other</option>
+                <option value="BANK_TRANSFER">
+                  {translateSalesEnum(t, 'paymentMethod', 'BANK_TRANSFER')}
+                </option>
+                <option value="CASH">{translateSalesEnum(t, 'paymentMethod', 'CASH')}</option>
+                <option value="CARD">{translateSalesEnum(t, 'paymentMethod', 'CARD')}</option>
+                <option value="MOBILE_WALLET">
+                  {translateSalesEnum(t, 'paymentMethod', 'MOBILE_WALLET')}
+                </option>
+                <option value="STORE_CREDIT">
+                  {translateSalesEnum(t, 'paymentMethod', 'STORE_CREDIT')}
+                </option>
+                <option value="OTHER">{translateSalesEnum(t, 'paymentMethod', 'OTHER')}</option>
               </select>
             </div>
             <div className="space-y-1.5">
-              <Label>Reference / Wire ID</Label>
+              <Label>{t('payments.modal.referenceLabel')}</Label>
               <Input
-                placeholder="TXN / Wire Ref..."
+                placeholder={t('payments.modal.referencePlaceholder')}
                 value={reference}
                 onChange={(e) => setReference(e.target.value)}
               />
@@ -147,7 +160,7 @@ export const PaymentAllocationModal: React.FC<PaymentAllocationModalProps> = ({
 
           <div className="space-y-2 border rounded-md p-3 bg-muted/20">
             <div className="text-xs font-semibold uppercase text-muted-foreground">
-              Invoice Allocations
+              {t('payments.modal.allocationsLabel')}
             </div>
             <div className="divide-y">
               {invoices.map((inv) => {
@@ -161,7 +174,9 @@ export const PaymentAllocationModal: React.FC<PaymentAllocationModalProps> = ({
                     <div>
                       <div className="font-mono text-sm font-medium">{inv.invoiceNumber}</div>
                       <div className="text-xs text-muted-foreground">
-                        Open Balance: ${maxVal.toFixed(2)}
+                        {t('payments.modal.openBalance', {
+                          amount: formatLocaleCurrency(maxVal, 'EGP', i18n.language),
+                        })}
                       </div>
                     </div>
                     <div className="w-36">
@@ -174,7 +189,7 @@ export const PaymentAllocationModal: React.FC<PaymentAllocationModalProps> = ({
                         onChange={(e) =>
                           setAllocMap((prev) => ({ ...prev, [inv.id]: e.target.value }))
                         }
-                        className="h-8 text-right font-mono"
+                        className="h-8 text-end font-mono"
                       />
                     </div>
                   </div>
@@ -184,23 +199,23 @@ export const PaymentAllocationModal: React.FC<PaymentAllocationModalProps> = ({
           </div>
 
           <div className="flex justify-between items-center text-sm font-semibold px-1">
-            <span>Total Payment to Record & Allocate</span>
+            <span>{t('payments.modal.totalLabel')}</span>
             <span className="font-mono text-base text-emerald-700">
-              ${totalAllocated.toFixed(2)}
+              {formatLocaleCurrency(totalAllocated, 'EGP', i18n.language)}
             </span>
           </div>
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button
             onClick={() => mutation.mutate()}
             disabled={totalAllocated <= 0 || mutation.isPending}
           >
-            {mutation.isPending && <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />}
-            Record & Allocate Payment
+            {mutation.isPending && <Loader2 className="w-4 h-4 me-1.5 animate-spin" />}
+            {t('payments.modal.submit')}
           </Button>
         </DialogFooter>
       </DialogContent>

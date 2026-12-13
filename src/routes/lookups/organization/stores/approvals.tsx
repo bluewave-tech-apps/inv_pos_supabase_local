@@ -3,10 +3,10 @@
  * Feature: 005-store-warehouse-assignment
  */
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Clock, ShieldCheck } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LookupPageHeader } from "@/components/lookups/LookupPageHeader";
 import { AssignmentApprovalList } from "@/modules/organization/components/AssignmentApprovalList";
@@ -29,7 +29,7 @@ function StoreApprovalsPage() {
   const [pending, setPending] = useState<StoreWarehouseAssignmentDTO[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
       const data = await getPendingApprovalsServerFn();
@@ -39,11 +39,11 @@ function StoreApprovalsPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
   const handleReview = async (input: ReviewAssignmentInput) => {
     await reviewAssignmentServerFn({ data: input });

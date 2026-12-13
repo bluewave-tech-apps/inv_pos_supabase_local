@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import { Loader2, Save, Lock, Unlock } from 'lucide-react';
+import { formatLocaleCurrency } from '@/lib/i18n/format';
 import type { CreditExposureSummary } from '../../services/sales-credit.service';
 import {
   upsertCustomerCreditProfileServerFn,
@@ -21,6 +23,7 @@ interface CustomerCreditProfileCardProps {
 export const CustomerCreditProfileCard: React.FC<CustomerCreditProfileCardProps> = ({
   profile,
 }) => {
+  const { t, i18n } = useTranslation('sales');
   const queryClient = useQueryClient();
   const [creditLimit, setCreditLimit] = useState(Number(profile.creditLimit).toFixed(2));
   const [termsDays, setTermsDays] = useState(String(profile.paymentTermsDays));
@@ -41,11 +44,13 @@ export const CustomerCreditProfileCard: React.FC<CustomerCreditProfileCardProps>
         },
       }),
     onSuccess: () => {
-      toast.success(`Credit profile updated for ${profile.customerName}.`);
+      toast.success(
+        t('credit.profileCard.toastUpdated', { customerName: profile.customerName })
+      );
       queryClient.invalidateQueries({ queryKey: ['sales-credit-dashboard'] });
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error ? err.message : 'Failed to update credit profile');
+      toast.error(err instanceof Error ? err.message : t('credit.profileCard.toastUpdateError'));
     },
   });
 
@@ -58,7 +63,7 @@ export const CustomerCreditProfileCard: React.FC<CustomerCreditProfileCardProps>
             releaseJustification:
               holdReason.trim().length >= 5
                 ? holdReason
-                : 'Manual credit clearance approved',
+                : t('credit.profileCard.defaultReleaseJustification'),
           },
         });
       }
@@ -68,21 +73,21 @@ export const CustomerCreditProfileCard: React.FC<CustomerCreditProfileCardProps>
           holdReason:
             holdReason.trim().length >= 5
               ? holdReason
-              : 'Manual finance account freeze',
+              : t('credit.profileCard.defaultPlaceReason'),
         },
       });
     },
     onSuccess: () => {
       toast.success(
         profile.isCreditHold
-          ? `Credit hold released for ${profile.customerName}.`
-          : `Credit hold placed on ${profile.customerName}.`
+          ? t('credit.profileCard.toastHoldReleased', { customerName: profile.customerName })
+          : t('credit.profileCard.toastHoldPlaced', { customerName: profile.customerName })
       );
       setHoldReason('');
       queryClient.invalidateQueries({ queryKey: ['sales-credit-dashboard'] });
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error ? err.message : 'Failed to update hold state');
+      toast.error(err instanceof Error ? err.message : t('credit.profileCard.toastHoldError'));
     },
   });
 
@@ -104,34 +109,34 @@ export const CustomerCreditProfileCard: React.FC<CustomerCreditProfileCardProps>
       <CardContent className="p-4 space-y-4">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
           <div className="rounded bg-muted/40 p-2.5">
-            <div className="text-muted-foreground">Open Invoices</div>
+            <div className="text-muted-foreground">{t('credit.openInvoices')}</div>
             <div className="font-mono font-semibold text-sm mt-0.5">
-              ${Number(profile.openInvoicesTotal).toFixed(2)}
+              {formatLocaleCurrency(profile.openInvoicesTotal, 'EGP', i18n.language)}
             </div>
           </div>
           <div className="rounded bg-muted/40 p-2.5">
-            <div className="text-muted-foreground">Committed Unbilled</div>
+            <div className="text-muted-foreground">{t('credit.profileCard.committedUnbilled')}</div>
             <div className="font-mono font-semibold text-sm mt-0.5">
-              ${Number(profile.committedOrdersTotal).toFixed(2)}
+              {formatLocaleCurrency(profile.committedOrdersTotal, 'EGP', i18n.language)}
             </div>
           </div>
           <div className="rounded bg-muted/40 p-2.5">
-            <div className="text-muted-foreground">Total Exposure</div>
+            <div className="text-muted-foreground">{t('credit.exposure')}</div>
             <div className="font-mono font-semibold text-sm text-amber-700 mt-0.5">
-              ${Number(profile.totalExposure).toFixed(2)}
+              {formatLocaleCurrency(profile.totalExposure, 'EGP', i18n.language)}
             </div>
           </div>
           <div className="rounded bg-muted/40 p-2.5">
-            <div className="text-muted-foreground">Available Credit</div>
+            <div className="text-muted-foreground">{t('credit.available')}</div>
             <div className="font-mono font-semibold text-sm text-emerald-700 mt-0.5">
-              ${Number(profile.availableCredit).toFixed(2)}
+              {formatLocaleCurrency(profile.availableCredit, 'EGP', i18n.language)}
             </div>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
           <div className="space-y-1">
-            <Label className="text-xs">Credit Limit</Label>
+            <Label className="text-xs">{t('credit.limit')}</Label>
             <Input
               type="number"
               min="0"
@@ -142,7 +147,7 @@ export const CustomerCreditProfileCard: React.FC<CustomerCreditProfileCardProps>
             />
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Terms (Days)</Label>
+            <Label className="text-xs">{t('credit.profileCard.termsLabel')}</Label>
             <Input
               type="number"
               min="0"
@@ -152,7 +157,7 @@ export const CustomerCreditProfileCard: React.FC<CustomerCreditProfileCardProps>
             />
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Max Overdue Days</Label>
+            <Label className="text-xs">{t('credit.profileCard.maxOverdueLabel')}</Label>
             <Input
               type="number"
               min="0"
@@ -168,11 +173,11 @@ export const CustomerCreditProfileCard: React.FC<CustomerCreditProfileCardProps>
             disabled={saveMutation.isPending}
           >
             {saveMutation.isPending ? (
-              <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" />
+              <Loader2 className="w-3.5 h-3.5 me-1 animate-spin" />
             ) : (
-              <Save className="w-3.5 h-3.5 mr-1" />
+              <Save className="w-3.5 h-3.5 me-1" />
             )}
-            Save Limit
+            {t('credit.profileCard.saveLimit')}
           </Button>
         </div>
 
@@ -180,8 +185,8 @@ export const CustomerCreditProfileCard: React.FC<CustomerCreditProfileCardProps>
           <Input
             placeholder={
               profile.isCreditHold
-                ? 'Release justification...'
-                : 'Reason to freeze account...'
+                ? t('credit.profileCard.releasePlaceholder')
+                : t('credit.profileCard.freezePlaceholder')
             }
             value={holdReason}
             onChange={(e) => setHoldReason(e.target.value)}
@@ -195,13 +200,13 @@ export const CustomerCreditProfileCard: React.FC<CustomerCreditProfileCardProps>
           >
             {profile.isCreditHold ? (
               <>
-                <Unlock className="w-3.5 h-3.5 mr-1" />
-                Release Hold
+                <Unlock className="w-3.5 h-3.5 me-1" />
+                {t('credit.profileCard.releaseHold')}
               </>
             ) : (
               <>
-                <Lock className="w-3.5 h-3.5 mr-1" />
-                Place Hold
+                <Lock className="w-3.5 h-3.5 me-1" />
+                {t('credit.profileCard.placeHold')}
               </>
             )}
           </Button>

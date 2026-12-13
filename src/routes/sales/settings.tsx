@@ -6,8 +6,10 @@
 import React from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { Loader2, Settings2 } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { getSalesSettingsHubServerFn } from '@/modules/sales/api/sales-settings.api'
@@ -24,20 +26,20 @@ import { ApprovalRulesTab } from '@/modules/sales/components/settings/ApprovalRu
 export const Route = createFileRoute('/sales/settings')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Sales, Pricing & Channels Settings',
-      description:
-        'Configure sales channels, default assignments, price override limits, minimum selling price floors, customer pricing, promotions, approvals, and immutable price audit logs.',
+      title: i18n.t('sales:seo.settingsTitle'),
+      description: i18n.t('sales:seo.settingsDesc'),
     }),
   }),
   errorComponent: ({ error }) => (
     <div className="p-6 text-sm text-destructive">
-      Failed to load Sales Settings Hub: {(error as Error).message}
+      {i18n.t('sales:settings.errorPrefix', { message: (error as Error).message })}
     </div>
   ),
   component: SalesSettingsHubPage,
 })
 
 function SalesSettingsHubPage() {
+  const { t } = useTranslation('sales')
   const { data: hub, isLoading, error } = useQuery({
     queryKey: ['sales-settings-hub'],
     queryFn: () => getSalesSettingsHubServerFn(),
@@ -49,34 +51,33 @@ function SalesSettingsHubPage() {
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
             <Settings2 className="h-6 w-6 text-primary" />
-            Sales, Pricing &amp; Channels Settings Hub
+            {t('settings.title')}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Unified governance across channels, negotiated customer agreements, price override caps,
-            minimum floor protection, promotions, approvals, and immutable audit logs.
+            {t('settings.pageSubtitle')}
           </p>
         </div>
 
         {isLoading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground py-12">
-            <Loader2 className="h-5 w-5 animate-spin" /> Loading Sales Settings Hub...
+            <Loader2 className="h-5 w-5 animate-spin" /> {t('settings.loadingHub')}
           </div>
         ) : error || !hub ? (
           <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
-            {(error as Error)?.message || 'Unable to load settings hub.'}
+            {(error as Error)?.message || t('settings.loadError')}
           </div>
         ) : (
           <Tabs defaultValue="general" className="space-y-4">
             <TabsList className="flex flex-wrap h-auto gap-1 justify-start">
-              <TabsTrigger value="general">1. General</TabsTrigger>
-              <TabsTrigger value="channels">2. Channels</TabsTrigger>
-              <TabsTrigger value="default-channel">3. Default Assignment</TabsTrigger>
-              <TabsTrigger value="override-policies">4. Override Limits</TabsTrigger>
-              <TabsTrigger value="minimum-prices">5. Minimum Prices</TabsTrigger>
-              <TabsTrigger value="customer-pricing">6. Customer Pricing</TabsTrigger>
-              <TabsTrigger value="promotions">7. Promotions</TabsTrigger>
-              <TabsTrigger value="price-audit">8. Price Audit</TabsTrigger>
-              <TabsTrigger value="approval-rules">9. Approval Rules</TabsTrigger>
+              <TabsTrigger value="general">{t('settings.tabTriggers.general')}</TabsTrigger>
+              <TabsTrigger value="channels">{t('settings.tabTriggers.channels')}</TabsTrigger>
+              <TabsTrigger value="default-channel">{t('settings.tabTriggers.defaultChannel')}</TabsTrigger>
+              <TabsTrigger value="override-policies">{t('settings.tabTriggers.overridePolicies')}</TabsTrigger>
+              <TabsTrigger value="minimum-prices">{t('settings.tabTriggers.minimumPrices')}</TabsTrigger>
+              <TabsTrigger value="customer-pricing">{t('settings.tabTriggers.customerPricing')}</TabsTrigger>
+              <TabsTrigger value="promotions">{t('settings.tabTriggers.promotions')}</TabsTrigger>
+              <TabsTrigger value="price-audit">{t('settings.tabTriggers.priceAudit')}</TabsTrigger>
+              <TabsTrigger value="approval-rules">{t('settings.tabTriggers.approvalRules')}</TabsTrigger>
             </TabsList>
 
             <TabsContent value="general">

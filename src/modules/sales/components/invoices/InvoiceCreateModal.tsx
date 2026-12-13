@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
@@ -11,8 +12,9 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { formatLocaleCurrency, formatLocaleNumber } from '@/lib/i18n/format';
+import { translateSalesEnum } from '@/modules/sales/utils/sales-i18n';
 import {
   getBillableOrdersServerFn,
   createAllocatedInvoiceServerFn,
@@ -32,6 +34,7 @@ export const InvoiceCreateModal: React.FC<InvoiceCreateModalProps> = ({
   defaultSalesOrderId,
   onCreated,
 }) => {
+  const { t, i18n } = useTranslation('sales');
   const queryClient = useQueryClient();
   const [selectedOrderId, setSelectedOrderId] = useState<string>(defaultSalesOrderId ?? '');
   const [quantities, setQuantities] = useState<Record<string, string>>({});
@@ -63,7 +66,7 @@ export const InvoiceCreateModal: React.FC<InvoiceCreateModalProps> = ({
   const createMutation = useMutation({
     mutationFn: async () => {
       if (!activeOrder) {
-        throw new Error('Select a sales order to invoice.');
+        throw new Error(t('validation.selectSalesOrder'));
       }
 
       const selectedLines = activeOrder.lines
@@ -77,7 +80,7 @@ export const InvoiceCreateModal: React.FC<InvoiceCreateModalProps> = ({
         .filter((l) => Number(l.quantityToInvoice) > 0);
 
       if (selectedLines.length === 0) {
-        throw new Error('Specify at least one line with quantity > 0.');
+        throw new Error(t('validation.minOnePositiveLine'));
       }
 
       const idempotencyKey =
@@ -96,7 +99,9 @@ export const InvoiceCreateModal: React.FC<InvoiceCreateModalProps> = ({
       });
     },
     onSuccess: (created) => {
-      toast.success(`Draft invoice ${created.invoiceNumber} created.`);
+      toast.success(
+        t('invoices.createModal.toastCreated', { invoiceNumber: created.invoiceNumber })
+      );
       queryClient.invalidateQueries({ queryKey: ['sales-invoices'] });
       queryClient.invalidateQueries({ queryKey: ['billable-orders'] });
       if (effectiveOrderId) {
@@ -107,7 +112,7 @@ export const InvoiceCreateModal: React.FC<InvoiceCreateModalProps> = ({
       onCreated?.(created.id);
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error ? err.message : 'Failed to create allocated invoice');
+      toast.error(err instanceof Error ? err.message : t('invoices.createModal.toastError'));
     },
   });
 
@@ -117,24 +122,24 @@ export const InvoiceCreateModal: React.FC<InvoiceCreateModalProps> = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FilePlus2 className="w-5 h-5 text-primary" />
-            Create Partial / Allocated Invoice
+            {t('invoices.createModal.title')}
           </DialogTitle>
           <DialogDescription>
-            Allocate billable quantities from a confirmed or fulfilled Sales Order into a Draft invoice. Stock is not deducted on invoice issuance.
+            {t('invoices.createModal.description')}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
-            <Label htmlFor="billable-order">Sales Order</Label>
+            <Label htmlFor="billable-order">{t('invoices.createModal.salesOrderLabel')}</Label>
             {isLoading ? (
               <div className="text-sm text-muted-foreground flex items-center gap-2 py-2">
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Loading billable sales orders...
+                {t('invoices.createModal.loadingOrders')}
               </div>
             ) : billableOrders.length === 0 ? (
               <div className="text-sm text-amber-600 bg-amber-50/50 border border-amber-200 rounded-md p-3">
-                No confirmed or partially invoiced Sales Orders with remaining unbilled quantities found.
+                {t('invoices.createModal.noBillableOrders')}
               </div>
             ) : (
               <select
@@ -146,10 +151,15 @@ export const InvoiceCreateModal: React.FC<InvoiceCreateModalProps> = ({
                 }}
                 className="w-full h-9 rounded-md border bg-background px-3 text-sm"
               >
-                <option value="">-- Select Sales Order --</option>
+                <option value="">{t('invoices.createModal.selectOrderPlaceholder')}</option>
                 {billableOrders.map((o) => (
                   <option key={o.id} value={o.id}>
-                    {o.orderNumber} — {o.customerName} ({o.status}, Total ${Number(o.grandTotal).toFixed(2)})
+                    {t('invoices.createModal.orderOption', {
+                      orderNumber: o.orderNumber,
+                      customerName: o.customerName,
+                      status: translateSalesEnum(t, 'orderStatus', o.status),
+                      total: formatLocaleCurrency(o.grandTotal, 'EGP', i18n.language),
+                    })}
                   </option>
                 ))}
               </select>
@@ -159,7 +169,7 @@ export const InvoiceCreateModal: React.FC<InvoiceCreateModalProps> = ({
           {activeOrder && (
             <div className="space-y-2 border rounded-md p-3 bg-muted/20">
               <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Order Lines Remaining to Invoice
+                {t('invoices.createModal.remainingLinesLabel')}
               </div>
               <div className="divide-y">
                 {activeOrder.lines.map((line) => {
@@ -173,11 +183,27 @@ export const InvoiceCreateModal: React.FC<InvoiceCreateModalProps> = ({
                       <div className="min-w-0 flex-1">
                         <div className="text-sm font-medium truncate">{line.itemName}</div>
                         <div className="text-xs text-muted-foreground font-mono">
-                          {line.itemSku} • Ordered: {Number(line.orderedQuantity).toFixed(2)} • Billed: {Number(line.invoicedQuantity).toFixed(2)} • Remaining: {Number(line.remainingToInvoice).toFixed(2)}
+                          {t('invoices.createModal.lineMeta', {
+                            sku: line.itemSku,
+                            ordered: formatLocaleNumber(line.orderedQuantity, i18n.language, {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            }),
+                            billed: formatLocaleNumber(line.invoicedQuantity, i18n.language, {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            }),
+                            remaining: formatLocaleNumber(line.remainingToInvoice, i18n.language, {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            }),
+                          })}
                         </div>
                       </div>
                       <div className="w-32">
-                        <Label className="text-[11px] text-muted-foreground">Qty to Invoice</Label>
+                        <Label className="text-[11px] text-muted-foreground">
+                          {t('invoices.createModal.qtyToInvoiceLabel')}
+                        </Label>
                         <Input
                           type="number"
                           min="0"
@@ -190,7 +216,7 @@ export const InvoiceCreateModal: React.FC<InvoiceCreateModalProps> = ({
                               [line.salesOrderLineId]: e.target.value,
                             }))
                           }
-                          className="h-8 text-right font-mono"
+                          className="h-8 text-end font-mono"
                         />
                       </div>
                     </div>
@@ -202,7 +228,7 @@ export const InvoiceCreateModal: React.FC<InvoiceCreateModalProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="inv-due-date">Due Date (optional)</Label>
+              <Label htmlFor="inv-due-date">{t('invoices.createModal.dueDateLabel')}</Label>
               <Input
                 id="inv-due-date"
                 type="date"
@@ -211,10 +237,10 @@ export const InvoiceCreateModal: React.FC<InvoiceCreateModalProps> = ({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="inv-notes">Notes (optional)</Label>
+              <Label htmlFor="inv-notes">{t('invoices.createModal.notesLabel')}</Label>
               <Input
                 id="inv-notes"
-                placeholder="Billing batch or PO reference..."
+                placeholder={t('invoices.createModal.notesPlaceholder')}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
@@ -224,14 +250,14 @@ export const InvoiceCreateModal: React.FC<InvoiceCreateModalProps> = ({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button
             onClick={() => createMutation.mutate()}
             disabled={!activeOrder || createMutation.isPending}
           >
-            {createMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-            Create Draft Invoice
+            {createMutation.isPending && <Loader2 className="w-4 h-4 me-2 animate-spin" />}
+            {t('invoices.createModal.createDraft')}
           </Button>
         </DialogFooter>
       </DialogContent>

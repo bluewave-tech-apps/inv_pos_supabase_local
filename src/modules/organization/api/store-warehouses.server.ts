@@ -12,8 +12,27 @@ import {
   ReviewAssignmentSchema,
 } from '../schemas/store-warehouse.schema'
 import { StoreWarehousesService } from '../services/store-warehouses.service'
-import { getTenantContext } from '@/modules/products/api/tenant-context.server'
-import type { StoreWarehouseAssignmentDTO } from '../types/store-warehouse.types'
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
+import type {
+  AssignableWarehouseOptionDTO,
+  StoreWarehouseAssignmentDTO,
+} from '../types/store-warehouse.types'
+
+/**
+ * List active non-deleted warehouses eligible for store assignment
+ */
+export const listAssignableWarehousesServerFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<AssignableWarehouseOptionDTO[]> => {
+    await requireAuthenticatedContext({
+      requiredPermission: [
+        'organization.store.assign_warehouse',
+        'organization.store.view_warehouses',
+        'warehouses.warehouse.view',
+      ],
+    })
+    return StoreWarehousesService.listAssignableWarehouses()
+  }
+)
 
 /**
  * Get all warehouse assignments for a specific store
@@ -21,6 +40,13 @@ import type { StoreWarehouseAssignmentDTO } from '../types/store-warehouse.types
 export const getStoreWarehousesServerFn = createServerFn({ method: 'GET' })
   .validator((storeId: unknown) => z.string().uuid().parse(storeId))
   .handler(async ({ data }): Promise<StoreWarehouseAssignmentDTO[]> => {
+    await requireAuthenticatedContext({
+      requiredPermission: [
+        'organization.store.view_warehouses',
+        'organization.store.view_details',
+        'organization.store.view',
+      ],
+    })
     return StoreWarehousesService.getStoreWarehouses(data)
   })
 
@@ -30,8 +56,10 @@ export const getStoreWarehousesServerFn = createServerFn({ method: 'GET' })
 export const assignWarehouseServerFn = createServerFn({ method: 'POST' })
   .validator((input: unknown) => AssignWarehouseSchema.parse(input))
   .handler(async ({ data }): Promise<StoreWarehouseAssignmentDTO> => {
-    const { employeeId } = await getTenantContext()
-    return StoreWarehousesService.assignWarehouse(data, employeeId ?? undefined)
+    const auth = await requireAuthenticatedContext({
+      requiredPermission: 'organization.store.assign_warehouse',
+    })
+    return StoreWarehousesService.assignWarehouse(data, auth.employeeId)
   })
 
 /**
@@ -47,11 +75,16 @@ export const updateAssignmentCapabilitiesServerFn = createServerFn({ method: 'PO
       .parse(payload)
   )
   .handler(async ({ data }): Promise<StoreWarehouseAssignmentDTO> => {
-    const { employeeId } = await getTenantContext()
+    const auth = await requireAuthenticatedContext({
+      requiredPermission: [
+        'organization.store.update_assignment',
+        'organization.store.manage_priorities',
+      ],
+    })
     return StoreWarehousesService.updateAssignmentCapabilities(
       data.id,
       data.data,
-      employeeId ?? undefined
+      auth.employeeId
     )
   })
 
@@ -61,8 +94,10 @@ export const updateAssignmentCapabilitiesServerFn = createServerFn({ method: 'PO
 export const deactivateAssignmentServerFn = createServerFn({ method: 'POST' })
   .validator((id: unknown) => z.string().uuid().parse(id))
   .handler(async ({ data }): Promise<StoreWarehouseAssignmentDTO> => {
-    const { employeeId } = await getTenantContext()
-    return StoreWarehousesService.deactivateAssignment(data, employeeId ?? undefined)
+    const auth = await requireAuthenticatedContext({
+      requiredPermission: 'organization.store.deactivate_assignment',
+    })
+    return StoreWarehousesService.deactivateAssignment(data, auth.employeeId)
   })
 
 /**
@@ -71,8 +106,10 @@ export const deactivateAssignmentServerFn = createServerFn({ method: 'POST' })
 export const setDefaultSourcesServerFn = createServerFn({ method: 'POST' })
   .validator((input: unknown) => SetDefaultSourcesSchema.parse(input))
   .handler(async ({ data }): Promise<void> => {
-    const { employeeId } = await getTenantContext()
-    return StoreWarehousesService.setDefaultSources(data, employeeId ?? undefined)
+    const auth = await requireAuthenticatedContext({
+      requiredPermission: 'organization.store.manage_sources',
+    })
+    return StoreWarehousesService.setDefaultSources(data, auth.employeeId)
   })
 
 /**
@@ -81,18 +118,27 @@ export const setDefaultSourcesServerFn = createServerFn({ method: 'POST' })
 export const reviewAssignmentServerFn = createServerFn({ method: 'POST' })
   .validator((input: unknown) => ReviewAssignmentSchema.parse(input))
   .handler(async ({ data }): Promise<StoreWarehouseAssignmentDTO> => {
-    const { employeeId } = await getTenantContext()
-    if (!employeeId) {
-      throw new Error('Authenticated employee ID is required to review warehouse assignments')
-    }
-    return StoreWarehousesService.reviewAssignment(data, employeeId)
+    const auth = await requireAuthenticatedContext({
+      requiredPermission:
+        data.action === 'APPROVE'
+          ? 'organization.store.approve_assignment'
+          : 'organization.store.reject_assignment',
+    })
+    return StoreWarehousesService.reviewAssignment(data, auth.employeeId)
   })
 
 /**
  * Get pending assignments awaiting approval
  */
-export const getPendingApprovalsServerFn = createServerFn({ method: 'GET' })
-  .handler(async (): Promise<StoreWarehouseAssignmentDTO[]> => {
+export const getPendingApprovalsServerFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<StoreWarehouseAssignmentDTO[]> => {
+    await requireAuthenticatedContext({
+      requiredPermission: [
+        'organization.store.approve_assignment',
+        'organization.store.reject_assignment',
+      ],
+    })
     return StoreWarehousesService.getPendingApprovals()
-  })
+  }
+)
 

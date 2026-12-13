@@ -5,6 +5,7 @@
 
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import {
   Warehouse,
   Plus,
@@ -13,11 +14,8 @@ import {
   XCircle,
   Power,
   Edit2,
-  ShieldCheck,
-  Building2,
   Layers,
-  ArrowUpDown,
-  Calendar,
+  AlertTriangle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -37,8 +35,10 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog'
+import { AssignWarehouseDialog } from './AssignWarehouseDialog'
 import type {
   StoreWarehouseAssignmentDTO,
+  AssignableWarehouseOptionDTO,
   AssignWarehouseInput,
   UpdateAssignmentCapabilitiesInput,
 } from '../types/store-warehouse.types'
@@ -46,26 +46,34 @@ import type {
 export interface WarehouseAssignmentMatrixProps {
   storeId: string
   storeName: string
+  storeCode?: string
+  storeBranchId?: string
+  storeBranchName?: string
   assignments: StoreWarehouseAssignmentDTO[]
-  availableWarehouses?: Array<{
-    id: string
-    warehouseCode: string
-    name: string
-    isCentral: boolean
-    branchName: string
-  }>
+  availableWarehouses?: AssignableWarehouseOptionDTO[]
   isLoading?: boolean
-  onAssign: (data: AssignWarehouseInput) => Promise<void>
+  isLoadingWarehouses?: boolean
+  canAssign?: boolean
+  canUpdate?: boolean
+  canDeactivate?: boolean
+  onAssign: (data: AssignWarehouseInput) => Promise<StoreWarehouseAssignmentDTO | void>
   onUpdateCapabilities: (id: string, data: UpdateAssignmentCapabilitiesInput) => Promise<void>
-  onDeactivate: (id: string) => Promise<void>
+  onDeactivate: (id: string) => Promise<boolean | void>
 }
 
 export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps> = ({
   storeId,
   storeName,
+  storeCode,
+  storeBranchId,
+  storeBranchName,
   assignments,
   availableWarehouses = [],
   isLoading = false,
+  isLoadingWarehouses = false,
+  canAssign = true,
+  canUpdate = true,
+  canDeactivate = true,
   onAssign,
   onUpdateCapabilities,
   onDeactivate,
@@ -73,7 +81,6 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
   const { t } = useTranslation('stores')
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false)
   const [editingAssignment, setEditingAssignment] = useState<StoreWarehouseAssignmentDTO | null>(null)
-  const [selectedWarehouseId, setSelectedWarehouseId] = useState('')
   const [priority, setPriority] = useState(1)
   const [canSell, setCanSell] = useState(true)
   const [canFulfill, setCanFulfill] = useState(true)
@@ -82,25 +89,16 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
   const [effectiveFrom, setEffectiveFrom] = useState(new Date().toISOString().slice(0, 10))
   const [effectiveTo, setEffectiveTo] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-
-  // Filter out already assigned warehouses
-  const unassignedWarehouses = availableWarehouses.filter(
-    (w) => !assignments.some((a) => a.warehouseId === w.id && a.isActive)
-  )
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [editError, setEditError] = useState<string | null>(null)
 
   const handleOpenAssign = () => {
-    setSelectedWarehouseId(unassignedWarehouses[0]?.id || '')
-    setPriority(assignments.length + 1)
-    setCanSell(true)
-    setCanFulfill(true)
-    setCanReplenish(true)
-    setCanReceiveReturns(true)
-    setEffectiveFrom(new Date().toISOString().slice(0, 10))
-    setEffectiveTo('')
+    setActionError(null)
     setIsAssignDialogOpen(true)
   }
 
   const handleOpenEdit = (assignment: StoreWarehouseAssignmentDTO) => {
+    setEditError(null)
     setEditingAssignment(assignment)
     setPriority(assignment.priority)
     setCanSell(assignment.canSell)
@@ -111,34 +109,12 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
     setEffectiveTo(assignment.effectiveTo ? assignment.effectiveTo.slice(0, 10) : '')
   }
 
-  const handleSaveAssign = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!selectedWarehouseId) return
-
-    setIsSubmitting(true)
-    try {
-      await onAssign({
-        storeId,
-        warehouseId: selectedWarehouseId,
-        canSell,
-        canFulfill,
-        canReplenish,
-        canReceiveReturns,
-        priority: Number(priority),
-        effectiveFrom: new Date(effectiveFrom).toISOString(),
-        effectiveTo: effectiveTo ? new Date(effectiveTo).toISOString() : null,
-      })
-      setIsAssignDialogOpen(false)
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
-
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!editingAssignment) return
 
     setIsSubmitting(true)
+    setEditError(null)
     try {
       await onUpdateCapabilities(editingAssignment.id, {
         canSell,
@@ -149,9 +125,36 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
         effectiveFrom: new Date(effectiveFrom).toISOString(),
         effectiveTo: effectiveTo ? new Date(effectiveTo).toISOString() : null,
       })
+      toast.success(
+        t('matrix.updateSuccess', 'Updated capabilities for {{warehouse}}', {
+          warehouse: editingAssignment.warehouseName,
+        })
+      )
       setEditingAssignment(null)
+    } catch (err: any) {
+      setEditError(
+        err?.message || t('matrix.updateFailed', 'Failed to update assignment capabilities')
+      )
     } finally {
       setIsSubmitting(false)
+    }
+  }
+
+  const handleDeactivateClick = async (assignment: StoreWarehouseAssignmentDTO) => {
+    setActionError(null)
+    try {
+      const didDeactivate = await onDeactivate(assignment.id)
+      if (didDeactivate === false) return
+      toast.success(
+        t('matrix.deactivateSuccess', 'Deactivated link to {{warehouse}}', {
+          warehouse: assignment.warehouseName,
+        })
+      )
+    } catch (err: any) {
+      const msg =
+        err?.message || t('matrix.deactivateFailed', 'Failed to deactivate warehouse link')
+      setActionError(msg)
+      toast.error(msg)
     }
   }
 
@@ -197,11 +200,37 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
           </p>
         </div>
 
-        <Button onClick={handleOpenAssign} size="sm" className="gap-1.5">
+        <Button
+          onClick={handleOpenAssign}
+          size="sm"
+          disabled={!canAssign}
+          title={
+            canAssign
+              ? t('matrix.linkWarehouse')
+              : t('matrix.requiresAssignPerm', 'Requires warehouse assignment permission')
+          }
+          className="gap-1.5"
+        >
           <Plus className="h-4 w-4" />
           {t('matrix.linkWarehouse')}
         </Button>
       </div>
+
+      {actionError && (
+        <div className="flex items-center justify-between gap-2 p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>{actionError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            className="font-semibold hover:opacity-80 cursor-pointer"
+          >
+            {t('common.dismiss', 'Dismiss')}
+          </button>
+        </div>
+      )}
 
       {/* Assignment Table */}
       <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-sm">
@@ -354,8 +383,13 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 w-7 p-0 text-zinc-500 hover:text-primary-text"
-                        title={t('matrix.editCapabilitiesTooltip')}
+                        disabled={!canUpdate}
+                        className="h-7 w-7 p-0 text-zinc-500 hover:text-primary-text disabled:opacity-40"
+                        title={
+                          canUpdate
+                            ? t('matrix.editCapabilitiesTooltip')
+                            : t('matrix.requiresUpdatePerm', 'Requires update assignment permission')
+                        }
                         onClick={() => handleOpenEdit(a)}
                       >
                         <Edit2 className="h-3.5 w-3.5" />
@@ -364,9 +398,17 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-7 w-7 p-0 text-zinc-500 hover:text-red-600"
-                          title={t('matrix.deactivateLinkTooltip')}
-                          onClick={() => onDeactivate(a.id)}
+                          disabled={!canDeactivate}
+                          className="h-7 w-7 p-0 text-zinc-500 hover:text-red-600 disabled:opacity-40"
+                          title={
+                            canDeactivate
+                              ? t('matrix.deactivateLinkTooltip')
+                              : t(
+                                  'matrix.requiresDeactivatePerm',
+                                  'Requires deactivate assignment permission'
+                                )
+                          }
+                          onClick={() => handleDeactivateClick(a)}
                         >
                           <Power className="h-3.5 w-3.5" />
                         </Button>
@@ -381,119 +423,19 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
       </div>
 
       {/* Assign Warehouse Modal */}
-      <Dialog open={isAssignDialogOpen} onOpenChange={setIsAssignDialogOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t('matrix.linkModalTitle', { storeName })}</DialogTitle>
-          </DialogHeader>
-
-          <form onSubmit={handleSaveAssign} className="space-y-4 py-2">
-            <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                {t('matrix.selectFacilityLabel')} *
-              </label>
-              <select
-                value={selectedWarehouseId}
-                onChange={(e) => setSelectedWarehouseId(e.target.value)}
-                className="w-full h-9 px-3 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-sm"
-                required
-              >
-                <option value="">{t('matrix.selectWarehouseOption')}</option>
-                {unassignedWarehouses.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.warehouseCode} - {w.name} ({w.branchName}) {w.isCentral ? t('matrix.centralTag') : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  {t('matrix.routingPriority')} *
-                </label>
-                <Input
-                  type="number"
-                  min={1}
-                  value={priority}
-                  onChange={(e) => setPriority(Number(e.target.value))}
-                  className="h-9 text-sm"
-                  required
-                />
-                <span className="text-[10px] text-zinc-400">{t('matrix.priorityHint')}</span>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  {t('matrix.effectiveFrom')}
-                </label>
-                <DatePicker
-                  value={effectiveFrom}
-                  onChange={setEffectiveFrom}
-                  className="h-9 text-sm"
-                />
-              </div>
-            </div>
-
-            {/* Capability Checklist */}
-            <div className="p-3 bg-zinc-50 dark:bg-zinc-800/50 rounded-lg border border-zinc-200 dark:border-zinc-700 space-y-2 text-xs">
-              <h4 className="font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                {t('routing.capabilities')}
-              </h4>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={canSell}
-                  onChange={(e) => setCanSell(e.target.checked)}
-                  className="rounded text-blue-600"
-                />
-                <span>{t('matrix.canSellFull')}</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={canFulfill}
-                  onChange={(e) => setCanFulfill(e.target.checked)}
-                  className="rounded text-purple-600"
-                />
-                <span>{t('matrix.canFulfillFull')}</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={canReplenish}
-                  onChange={(e) => setCanReplenish(e.target.checked)}
-                  className="rounded text-amber-600"
-                />
-                <span>{t('matrix.canReplenishFull')}</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={canReceiveReturns}
-                  onChange={(e) => setCanReceiveReturns(e.target.checked)}
-                  className="rounded text-emerald-600"
-                />
-                <span>{t('matrix.canReceiveReturnsFull')}</span>
-              </label>
-            </div>
-
-            <DialogFooter className="pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setIsAssignDialogOpen(false)}
-                disabled={isSubmitting}
-              >
-                {t('matrix.cancel')}
-              </Button>
-              <Button type="submit" disabled={isSubmitting || !selectedWarehouseId}>
-                {isSubmitting ? t('matrix.linking') : t('matrix.linkWarehouse')}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <AssignWarehouseDialog
+        open={isAssignDialogOpen}
+        onOpenChange={setIsAssignDialogOpen}
+        storeId={storeId}
+        storeName={storeName}
+        storeCode={storeCode}
+        storeBranchId={storeBranchId}
+        storeBranchName={storeBranchName}
+        assignments={assignments}
+        availableWarehouses={availableWarehouses}
+        isLoadingWarehouses={isLoadingWarehouses}
+        onAssign={onAssign}
+      />
 
       {/* Edit Capabilities Modal */}
       {editingAssignment && (
@@ -506,12 +448,22 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
             </DialogHeader>
 
             <form onSubmit={handleSaveEdit} className="space-y-4 py-2">
+              {editError && (
+                <div className="flex items-start gap-2 p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
+                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>{editError}</span>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                  <label
+                    htmlFor="edit-routing-priority"
+                    className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1"
+                  >
                     {t('matrix.routingPriority')} *
                   </label>
                   <Input
+                    id="edit-routing-priority"
                     type="number"
                     min={1}
                     value={priority}
@@ -522,15 +474,20 @@ export const WarehouseAssignmentMatrix: React.FC<WarehouseAssignmentMatrixProps>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                  <label
+                    htmlFor="edit-effective-to"
+                    className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1"
+                  >
                     {t('matrix.effectiveToOptional')}
                   </label>
-                  <DatePicker
-                    value={effectiveTo}
-                    onChange={setEffectiveTo}
-                    allowClear
-                    className="h-9 text-sm"
-                  />
+                  <div id="edit-effective-to">
+                    <DatePicker
+                      value={effectiveTo}
+                      onChange={setEffectiveTo}
+                      allowClear
+                      className="h-9 text-sm"
+                    />
+                  </div>
                 </div>
               </div>
 

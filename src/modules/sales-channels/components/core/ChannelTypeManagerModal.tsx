@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { PermissionGate } from '@/modules/rbac/components/PermissionGate'
 import type { PromotionChannelMap, SalesChannelTypeDto } from '../../types/sales-channels.types'
+import { getLocalizedChannelName } from '../../utils/sales-channels-i18n'
 
 interface ChannelTypeManagerModalProps {
   open: boolean
@@ -39,7 +40,7 @@ export function ChannelTypeManagerModal({
   onClose,
   onCreateType,
 }: ChannelTypeManagerModalProps) {
-  const { t } = useTranslation('sales-channels')
+  const { t, i18n } = useTranslation('sales-channels')
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
   const [nameAr, setNameAr] = useState('')
@@ -70,7 +71,7 @@ export function ChannelTypeManagerModal({
                 <div>
                   <div className="font-medium flex items-center gap-2">
                     <span className="font-mono font-semibold">{ct.code}</span>
-                    <span>— {ct.name}</span>
+                    <span>— {getLocalizedChannelName(ct, i18n.language)}</span>
                   </div>
                   {ct.description && (
                     <div className="text-muted-foreground mt-0.5">{ct.description}</div>
@@ -116,7 +117,7 @@ export function ChannelTypeManagerModal({
                     id="ct-code"
                     value={code}
                     onChange={(e) => setCode(e.target.value.toUpperCase())}
-                    placeholder="KIOSK_SHOWROOM"
+                    placeholder={t('core.typesModal.placeholders.code')}
                     className="h-8 text-xs font-mono"
                   />
                 </div>
@@ -128,7 +129,7 @@ export function ChannelTypeManagerModal({
                     id="ct-name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Showroom Kiosk"
+                    placeholder={t('core.typesModal.placeholders.nameEn')}
                     className="h-8 text-xs"
                   />
                 </div>
@@ -141,7 +142,7 @@ export function ChannelTypeManagerModal({
                     dir="rtl"
                     value={nameAr}
                     onChange={(e) => setNameAr(e.target.value)}
-                    placeholder="كشك العرض"
+                    placeholder={t('core.typesModal.placeholders.nameAr')}
                     className="h-8 text-xs"
                   />
                 </div>

@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { Loader2, Save, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -8,11 +9,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
+import { formatLocaleNumber } from '@/lib/i18n/format'
 import { PermissionGate } from '@/modules/rbac/components/PermissionGate'
 import { updateSalesSettingsSectionServerFn } from '../../api/sales-settings.api'
 import type { SalesSettingsHubPayload } from '../../services/sales-settings.service'
 
 export function ApprovalRulesTab({ hub }: { hub: SalesSettingsHubPayload }) {
+  const { t, i18n } = useTranslation('sales')
   const qc = useQueryClient()
   const ps = hub.pricingSettings
   const [requirePriceOverrideReason, setRequirePriceOverrideReason] = useState(
@@ -42,10 +45,11 @@ export function ApprovalRulesTab({ hub }: { hub: SalesSettingsHubPayload }) {
         },
       }),
     onSuccess: () => {
-      toast.success('Approval & dual-control governance saved.')
+      toast.success(t('settings.approvalRulesTab.toastSaved'))
       void qc.invalidateQueries({ queryKey: ['sales-settings-hub'] })
     },
-    onError: (err: any) => toast.error(err?.message || 'Failed to save approval rules'),
+    onError: (err: any) =>
+      toast.error(err?.message || t('settings.approvalRulesTab.toastError')),
   })
 
   return (
@@ -53,19 +57,29 @@ export function ApprovalRulesTab({ hub }: { hub: SalesSettingsHubPayload }) {
       <CardHeader>
         <CardTitle className="text-base flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-primary" />
-          Commercial Approval &amp; Dual-Control Governance
+          {t('settings.approvalRulesTab.title')}
         </CardTitle>
         <CardDescription>
-          Separation of Duties enforcement, mandatory override justification, and pending queues.
+          {t('settings.approvalRulesTab.description')}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap gap-3 text-xs">
           <Badge variant="outline">
-            Pending Sales Order Approvals: {hub.pendingApprovalsCount.salesOrder}
+            {t('settings.approvalRulesTab.pendingOrdersBadge', {
+              count: formatLocaleNumber(
+                hub.pendingApprovalsCount.salesOrder,
+                i18n.language
+              ) as unknown as number,
+            })}
           </Badge>
           <Badge variant="outline">
-            Pending POS Action Approvals: {hub.pendingApprovalsCount.posAction}
+            {t('settings.approvalRulesTab.pendingPosBadge', {
+              count: formatLocaleNumber(
+                hub.pendingApprovalsCount.posAction,
+                i18n.language
+              ) as unknown as number,
+            })}
           </Badge>
         </div>
 
@@ -75,26 +89,26 @@ export function ApprovalRulesTab({ hub }: { hub: SalesSettingsHubPayload }) {
               checked={requirePriceOverrideReason}
               onCheckedChange={(v) => setRequirePriceOverrideReason(Boolean(v))}
             />
-            <span>Require override justification reason on all manual price changes</span>
+            <span>{t('settings.approvalRulesTab.requireJustification')}</span>
           </label>
           <label className="flex items-center gap-2 cursor-pointer">
             <Checkbox
               checked={allowSelfApprovalOverride}
               onCheckedChange={(v) => setAllowSelfApprovalOverride(Boolean(v))}
             />
-            <span>Allow Self-Approval for Price Override Exceptions (Dual-Control OFF if checked)</span>
+            <span>{t('settings.approvalRulesTab.allowSelfApprovalOverride')}</span>
           </label>
           <label className="flex items-center gap-2 cursor-pointer">
             <Checkbox
               checked={allowSelfApprovalMinPrice}
               onCheckedChange={(v) => setAllowSelfApprovalMinPrice(Boolean(v))}
             />
-            <span>Allow Self-Approval for Minimum Selling Price Exceptions</span>
+            <span>{t('settings.approvalRulesTab.allowSelfApprovalMinPrice')}</span>
           </label>
         </div>
 
         <div className="max-w-xs space-y-1.5">
-          <Label className="text-xs">Price Audit Retention Days</Label>
+          <Label className="text-xs">{t('settings.approvalRulesTab.retentionDaysLabel')}</Label>
           <Input
             type="number"
             min="30"
@@ -109,11 +123,11 @@ export function ApprovalRulesTab({ hub }: { hub: SalesSettingsHubPayload }) {
           <div className="flex justify-end pt-2 border-t">
             <Button size="sm" disabled={mutation.isPending} onClick={() => mutation.mutate()}>
               {mutation.isPending ? (
-                <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                <Loader2 className="h-4 w-4 me-1.5 animate-spin" />
               ) : (
-                <Save className="h-4 w-4 mr-1.5" />
+                <Save className="h-4 w-4 me-1.5" />
               )}
-              Save Approval Rules
+              {t('settings.approvalRulesTab.saveButton')}
             </Button>
           </div>
         </PermissionGate>

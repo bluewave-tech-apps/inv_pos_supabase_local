@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { ExternalLink, Loader2, Save, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -13,6 +14,7 @@ import { updatePromotionSettingsServerFn } from '@/modules/promotions/api/settin
 import type { SalesSettingsHubPayload } from '../../services/sales-settings.service'
 
 export function PromotionSettingsTab({ hub }: { hub: SalesSettingsHubPayload }) {
+  const { t } = useTranslation('sales')
   const qc = useQueryClient()
   const raw = hub.promotionSettings as any
   const [allowManualWithPromo, setAllowManualWithPromo] = useState(
@@ -38,10 +40,11 @@ export function PromotionSettingsTab({ hub }: { hub: SalesSettingsHubPayload }) 
         },
       }),
     onSuccess: () => {
-      toast.success('Promotion engine settings updated.')
+      toast.success(t('settings.promotionsTab.toastUpdated'))
       void qc.invalidateQueries({ queryKey: ['sales-settings-hub'] })
     },
-    onError: (err: any) => toast.error(err?.message || 'Failed to update promotion settings'),
+    onError: (err: any) =>
+      toast.error(err?.message || t('settings.promotionsTab.toastError')),
   })
 
   return (
@@ -50,16 +53,16 @@ export function PromotionSettingsTab({ hub }: { hub: SalesSettingsHubPayload }) 
         <div>
           <CardTitle className="text-base flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-primary" />
-            Channel Promotions &amp; Coupon Governance
+            {t('settings.promotionsTab.title')}
           </CardTitle>
           <CardDescription>
-            Control automatic promotion evaluation, stacking limits, and coupon brute-force rate limits.
+            {t('settings.promotionsTab.description')}
           </CardDescription>
         </div>
         <Button size="sm" variant="outline" asChild>
           <Link to="/promotions">
-            <ExternalLink className="h-3.5 w-3.5 mr-1.5" />
-            Open Promotions Studio
+            <ExternalLink className="h-3.5 w-3.5 me-1.5" />
+            {t('settings.promotionsTab.openStudioButton')}
           </Link>
         </Button>
       </CardHeader>
@@ -70,11 +73,11 @@ export function PromotionSettingsTab({ hub }: { hub: SalesSettingsHubPayload }) 
               checked={allowManualWithPromo}
               onCheckedChange={(v) => setAllowManualWithPromo(Boolean(v))}
             />
-            <span>Allow Manual Discounts Alongside Promotions</span>
+            <span>{t('settings.promotionsTab.allowManualWithPromos')}</span>
           </label>
 
           <div className="space-y-1.5">
-            <Label>Max Stackable Promotions</Label>
+            <Label>{t('settings.promotionsTab.maxStackableLabel')}</Label>
             <Input
               type="number"
               min="1"
@@ -85,7 +88,7 @@ export function PromotionSettingsTab({ hub }: { hub: SalesSettingsHubPayload }) 
           </div>
 
           <div className="space-y-1.5">
-            <Label>Coupon Validation Rate Limit / Min</Label>
+            <Label>{t('settings.promotionsTab.couponRateLimitLabel')}</Label>
             <Input
               type="number"
               min="5"
@@ -100,11 +103,11 @@ export function PromotionSettingsTab({ hub }: { hub: SalesSettingsHubPayload }) 
           <div className="flex justify-end pt-2 border-t">
             <Button size="sm" disabled={mutation.isPending} onClick={() => mutation.mutate()}>
               {mutation.isPending ? (
-                <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                <Loader2 className="h-4 w-4 me-1.5 animate-spin" />
               ) : (
-                <Save className="h-4 w-4 mr-1.5" />
+                <Save className="h-4 w-4 me-1.5" />
               )}
-              Save Promotion Settings
+              {t('settings.promotionsTab.saveButton')}
             </Button>
           </div>
         </PermissionGate>

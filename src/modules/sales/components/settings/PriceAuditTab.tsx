@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { Download, History, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -21,7 +22,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { formatLocaleDateTime, formatLocaleNumber } from '@/lib/i18n/format'
 import { PermissionGate } from '@/modules/rbac/components/PermissionGate'
+import { translateSalesEnum } from '@/modules/sales/utils/sales-i18n'
 import {
   exportPriceAuditCsvServerFn,
   listPriceAuditLogsServerFn,
@@ -30,6 +33,7 @@ import type { PriceChangeAuditEntryDTO } from '@/modules/pricing/types/advanced-
 import type { SalesSettingsHubPayload } from '../../services/sales-settings.service'
 
 export function PriceAuditTab({ hub }: { hub: SalesSettingsHubPayload }) {
+  const { t, i18n } = useTranslation('sales')
   const [eventType, setEventType] = useState<string>('ALL')
   const [salesChannelId, setSalesChannelId] = useState<string>('ALL')
   const [salesOrderId, setSalesOrderId] = useState<string>('')
@@ -59,9 +63,10 @@ export function PriceAuditTab({ hub }: { hub: SalesSettingsHubPayload }) {
       link.click()
       link.remove()
       URL.revokeObjectURL(url)
-      toast.success(`Exported ${res.count} audit records.`)
+      toast.success(t('settings.priceAuditTab.toastExported', { count: res.count }))
     },
-    onError: (err: any) => toast.error(err?.message || 'Failed to export audit logs'),
+    onError: (err: any) =>
+      toast.error(err?.message || t('settings.priceAuditTab.toastExportError')),
   })
 
   const items = data?.items ?? []
@@ -72,10 +77,12 @@ export function PriceAuditTab({ hub }: { hub: SalesSettingsHubPayload }) {
         <div>
           <CardTitle className="text-base flex items-center gap-2">
             <History className="h-4 w-4 text-primary" />
-            Immutable Price Change Audit Logs ({data?.total ?? hub.recentAuditCount})
+            {t('settings.priceAuditTab.title', {
+              count: formatLocaleNumber(data?.total ?? hub.recentAuditCount, i18n.language) as unknown as number,
+            })}
           </CardTitle>
           <CardDescription>
-            Append-only log protected against UPDATE and DELETE at the PostgreSQL trigger level.
+            {t('settings.priceAuditTab.description')}
           </CardDescription>
         </div>
 
@@ -87,11 +94,11 @@ export function PriceAuditTab({ hub }: { hub: SalesSettingsHubPayload }) {
             onClick={() => exportMutation.mutate()}
           >
             {exportMutation.isPending ? (
-              <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+              <Loader2 className="h-4 w-4 me-1.5 animate-spin" />
             ) : (
-              <Download className="h-4 w-4 mr-1.5" />
+              <Download className="h-4 w-4 me-1.5" />
             )}
-            Export CSV
+            {t('settings.priceAuditTab.exportCsvButton')}
           </Button>
         </PermissionGate>
       </CardHeader>
@@ -100,27 +107,55 @@ export function PriceAuditTab({ hub }: { hub: SalesSettingsHubPayload }) {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <Select value={eventType} onValueChange={setEventType}>
             <SelectTrigger className="h-8 text-xs">
-              <SelectValue placeholder="All Events" />
+              <SelectValue placeholder={t('settings.priceAuditTab.allEventsPlaceholder')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="ALL">All Event Types</SelectItem>
-              <SelectItem value="MANUAL_PRICE_DECREASE">Manual Price Decrease</SelectItem>
-              <SelectItem value="MANUAL_PRICE_INCREASE">Manual Price Increase</SelectItem>
-              <SelectItem value="MINIMUM_PRICE_VIOLATION">Minimum Price Violation</SelectItem>
-              <SelectItem value="APPROVAL_REQUESTED">Approval Requested</SelectItem>
-              <SelectItem value="APPROVAL_GRANTED">Approval Granted</SelectItem>
-              <SelectItem value="APPROVAL_REJECTED">Approval Rejected</SelectItem>
-              <SelectItem value="PRICE_RECALCULATION">Price Recalculation</SelectItem>
-              <SelectItem value="PRICING_RULE_CHANGED">Pricing Rule Changed</SelectItem>
+              <SelectItem value="ALL">{t('settings.priceAuditTab.allEventTypesOption')}</SelectItem>
+              <SelectItem value="MANUAL_PRICE_DECREASE">
+                {translateSalesEnum(t, 'priceAuditEventType', 'MANUAL_PRICE_DECREASE')}
+              </SelectItem>
+              <SelectItem value="MANUAL_PRICE_INCREASE">
+                {translateSalesEnum(t, 'priceAuditEventType', 'MANUAL_PRICE_INCREASE')}
+              </SelectItem>
+              <SelectItem value="DISCOUNT_OVERRIDE">
+                {translateSalesEnum(t, 'priceAuditEventType', 'DISCOUNT_OVERRIDE')}
+              </SelectItem>
+              <SelectItem value="MINIMUM_PRICE_VIOLATION">
+                {translateSalesEnum(t, 'priceAuditEventType', 'MINIMUM_PRICE_VIOLATION')}
+              </SelectItem>
+              <SelectItem value="APPROVAL_REQUESTED">
+                {translateSalesEnum(t, 'priceAuditEventType', 'APPROVAL_REQUESTED')}
+              </SelectItem>
+              <SelectItem value="APPROVAL_GRANTED">
+                {translateSalesEnum(t, 'priceAuditEventType', 'APPROVAL_GRANTED')}
+              </SelectItem>
+              <SelectItem value="APPROVAL_REJECTED">
+                {translateSalesEnum(t, 'priceAuditEventType', 'APPROVAL_REJECTED')}
+              </SelectItem>
+              <SelectItem value="PRICE_RECALCULATION">
+                {translateSalesEnum(t, 'priceAuditEventType', 'PRICE_RECALCULATION')}
+              </SelectItem>
+              <SelectItem value="CUSTOMER_PRICING_APPLIED">
+                {translateSalesEnum(t, 'priceAuditEventType', 'CUSTOMER_PRICING_APPLIED')}
+              </SelectItem>
+              <SelectItem value="PROMOTION_APPLIED">
+                {translateSalesEnum(t, 'priceAuditEventType', 'PROMOTION_APPLIED')}
+              </SelectItem>
+              <SelectItem value="PROMOTION_REMOVED">
+                {translateSalesEnum(t, 'priceAuditEventType', 'PROMOTION_REMOVED')}
+              </SelectItem>
+              <SelectItem value="PRICING_RULE_CHANGED">
+                {translateSalesEnum(t, 'priceAuditEventType', 'PRICING_RULE_CHANGED')}
+              </SelectItem>
             </SelectContent>
           </Select>
 
           <Select value={salesChannelId} onValueChange={setSalesChannelId}>
             <SelectTrigger className="h-8 text-xs">
-              <SelectValue placeholder="All Channels" />
+              <SelectValue placeholder={t('settings.priceAuditTab.allChannelsPlaceholder')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="ALL">All Sales Channels</SelectItem>
+              <SelectItem value="ALL">{t('settings.priceAuditTab.allChannelsOption')}</SelectItem>
               {hub.salesChannels.map((ch) => (
                 <SelectItem key={ch.id} value={ch.id}>
                   {ch.code} — {ch.name}
@@ -130,7 +165,7 @@ export function PriceAuditTab({ hub }: { hub: SalesSettingsHubPayload }) {
           </Select>
 
           <Input
-            placeholder="Filter by Sales Order ID..."
+            placeholder={t('settings.priceAuditTab.filterOrderPlaceholder')}
             value={salesOrderId}
             onChange={(e) => setSalesOrderId(e.target.value)}
             className="h-8 text-xs font-mono"
@@ -141,50 +176,67 @@ export function PriceAuditTab({ hub }: { hub: SalesSettingsHubPayload }) {
           permission="sales.pricing.audit.view"
           fallback={
             <p className="text-xs text-destructive py-4">
-              You lack `sales.pricing.audit.view` permission to view price audit records.
+              {t('settings.priceAuditTab.noPermission')}
             </p>
           }
         >
           {isLoading ? (
-            <div className="text-xs text-muted-foreground py-4">Loading audit records...</div>
+            <div className="text-xs text-muted-foreground py-4">
+              {t('settings.priceAuditTab.loading')}
+            </div>
           ) : (
             <div className="border rounded-md overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="text-xs">Timestamp</TableHead>
-                    <TableHead className="text-xs">Event</TableHead>
-                    <TableHead className="text-xs">Channel</TableHead>
-                    <TableHead className="text-xs">Document</TableHead>
-                    <TableHead className="text-xs text-right">Ref / Final</TableHead>
-                    <TableHead className="text-xs">Actor / Approver</TableHead>
-                    <TableHead className="text-xs">Reason</TableHead>
+                    <TableHead className="text-xs">{t('settings.priceAuditTab.colTimestamp')}</TableHead>
+                    <TableHead className="text-xs">{t('settings.priceAuditTab.colEvent')}</TableHead>
+                    <TableHead className="text-xs">{t('settings.priceAuditTab.colChannel')}</TableHead>
+                    <TableHead className="text-xs">{t('settings.priceAuditTab.colDocument')}</TableHead>
+                    <TableHead className="text-xs text-end">{t('settings.priceAuditTab.colRefFinal')}</TableHead>
+                    <TableHead className="text-xs">{t('settings.priceAuditTab.colActorApprover')}</TableHead>
+                    <TableHead className="text-xs">{t('settings.priceAuditTab.colReason')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {items.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={7} className="text-center text-xs text-muted-foreground h-20">
-                        No audit entries match current filters.
+                        {t('settings.priceAuditTab.empty')}
                       </TableCell>
                     </TableRow>
                   ) : (
                     items.map((row) => (
                       <TableRow key={row.id}>
                         <TableCell className="text-[11px] font-mono whitespace-nowrap">
-                          {new Date(row.createdAt).toLocaleString()}
+                          {formatLocaleDateTime(row.createdAt, i18n.language)}
                         </TableCell>
                         <TableCell>
                           <Badge variant="outline" className="text-[10px]">
-                            {row.eventType}
+                            {translateSalesEnum(t, 'priceAuditEventType', row.eventType)}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-xs">{row.salesChannelCode ?? '—'}</TableCell>
                         <TableCell className="text-xs font-mono">
-                          {row.salesOrderNumber || row.salesInvoiceNumber || 'Config'}
+                          {row.salesOrderNumber ||
+                            row.salesInvoiceNumber ||
+                            t('settings.priceAuditTab.configFallback')}
                         </TableCell>
-                        <TableCell className="text-xs font-mono text-right">
-                          {row.originalReferencePrice ?? '—'} → {row.finalPrice ?? row.requestedPrice ?? '—'}
+                        <TableCell className="text-xs font-mono text-end">
+                          {row.originalReferencePrice !== null && row.originalReferencePrice !== undefined
+                            ? formatLocaleNumber(row.originalReferencePrice, i18n.language, {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })
+                            : '—'}{' '}
+                          →{' '}
+                          {row.finalPrice ?? row.requestedPrice
+                            ? formatLocaleNumber(
+                                row.finalPrice ?? row.requestedPrice,
+                                i18n.language,
+                                { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+                              )
+                            : '—'}
                         </TableCell>
                         <TableCell className="text-xs">
                           <div>{row.actorName}</div>

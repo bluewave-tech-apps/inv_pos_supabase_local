@@ -1,7 +1,9 @@
 import React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { formatLocaleCurrency, formatLocaleDate } from '@/lib/i18n/format'
 import { listChannelOrdersServerFn } from '../../api/sales-channels-orders.api'
+import { translateChannelEnum } from '../../utils/sales-channels-i18n'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ShoppingBag, Clock, PackageCheck, AlertCircle } from 'lucide-react'
@@ -12,7 +14,6 @@ interface ChannelOrdersTabProps {
 
 export function ChannelOrdersTab({ channelId }: ChannelOrdersTabProps) {
   const { t, i18n } = useTranslation('sales-channels')
-  const dateLocale = i18n.language?.startsWith('ar') ? 'ar-EG' : 'en-US'
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['sales-channels', channelId, 'orders'],
@@ -85,7 +86,7 @@ export function ChannelOrdersTab({ channelId }: ChannelOrdersTabProps) {
                       )}
                     </td>
                     <td className="py-3 px-4 text-muted-foreground">
-                      {new Date(o.orderDate).toLocaleDateString(dateLocale)}
+                      {formatLocaleDate(o.orderDate, i18n.language)}
                     </td>
                     <td className="py-3 px-4">
                       <Badge
@@ -97,7 +98,7 @@ export function ChannelOrdersTab({ channelId }: ChannelOrdersTabProps) {
                             : 'outline'
                         }
                       >
-                        {o.status}
+                        {translateChannelEnum(t, 'orderStatuses', o.status)}
                       </Badge>
                     </td>
                     <td className="py-3 px-4">
@@ -115,7 +116,7 @@ export function ChannelOrdersTab({ channelId }: ChannelOrdersTabProps) {
                       </div>
                     </td>
                     <td className="py-3 px-4 text-end font-mono font-medium">
-                      {o.grandTotal}
+                      {formatLocaleCurrency(o.grandTotal, 'EGP', i18n.language)}
                     </td>
                   </tr>
                 ))}

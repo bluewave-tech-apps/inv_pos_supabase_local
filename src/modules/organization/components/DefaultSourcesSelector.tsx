@@ -3,8 +3,9 @@
  * Feature: 005-store-warehouse-assignment
  */
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import {
   Sparkles,
   ShoppingCart,
@@ -12,7 +13,7 @@ import {
   RotateCcw,
   Check,
   AlertCircle,
-  Warehouse,
+  AlertTriangle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type {
@@ -25,6 +26,7 @@ export interface DefaultSourcesSelectorProps {
   assignments: StoreWarehouseAssignmentDTO[]
   onSaveDefaults: (data: SetDefaultSourcesInput) => Promise<void>
   isLoading?: boolean
+  canManageSources?: boolean
 }
 
 export const DefaultSourcesSelector: React.FC<DefaultSourcesSelectorProps> = ({
@@ -32,6 +34,7 @@ export const DefaultSourcesSelector: React.FC<DefaultSourcesSelectorProps> = ({
   assignments,
   onSaveDefaults,
   isLoading = false,
+  canManageSources = true,
 }) => {
   const { t } = useTranslation('stores')
   const currentSalesDefault = assignments.find((a) => a.isDefaultSalesSource)?.warehouseId || ''
@@ -43,6 +46,13 @@ export const DefaultSourcesSelector: React.FC<DefaultSourcesSelectorProps> = ({
   const [replenishmentWhId, setReplenishmentWhId] = useState(currentReplenishmentDefault)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [successMessage, setSuccessMessage] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  useEffect(() => {
+    setSalesWhId(currentSalesDefault)
+    setFulfillmentWhId(currentFulfillmentDefault)
+    setReplenishmentWhId(currentReplenishmentDefault)
+  }, [currentSalesDefault, currentFulfillmentDefault, currentReplenishmentDefault])
 
   // Eligible warehouses per function
   const sellableWarehouses = assignments.filter((a) => a.canSell && a.approvalStatus === 'APPROVED' && a.isActive)
@@ -51,8 +61,10 @@ export const DefaultSourcesSelector: React.FC<DefaultSourcesSelectorProps> = ({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!canManageSources) return
     setIsSubmitting(true)
     setSuccessMessage(false)
+    setErrorMessage(null)
     try {
       await onSaveDefaults({
         storeId,
@@ -61,7 +73,12 @@ export const DefaultSourcesSelector: React.FC<DefaultSourcesSelectorProps> = ({
         defaultReplenishmentWarehouseId: replenishmentWhId || undefined,
       })
       setSuccessMessage(true)
+      toast.success(t('defaults.updatedToast'))
       setTimeout(() => setSuccessMessage(false), 3000)
+    } catch (err: any) {
+      const msg = err?.message || t('defaults.saveFailed', 'Failed to update default operational sources')
+      setErrorMessage(msg)
+      toast.error(msg)
     } finally {
       setIsSubmitting(false)
     }
@@ -88,6 +105,13 @@ export const DefaultSourcesSelector: React.FC<DefaultSourcesSelectorProps> = ({
         )}
       </div>
 
+      {errorMessage && (
+        <div className="flex items-start gap-2 p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
+          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+          <span>{errorMessage}</span>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Default Sales Warehouse */}
         <div className="p-3.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-800/30 space-y-2">
@@ -99,9 +123,10 @@ export const DefaultSourcesSelector: React.FC<DefaultSourcesSelectorProps> = ({
             {t('defaults.salesDesc')}
           </p>
           <select
+            disabled={!canManageSources}
             value={salesWhId}
             onChange={(e) => setSalesWhId(e.target.value)}
-            className="w-full h-9 px-2.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-medium"
+            className="w-full h-9 px-2.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-medium disabled:opacity-50"
           >
             <option value="">{t('defaults.noDefault')}</option>
             {sellableWarehouses.map((a) => (
@@ -128,9 +153,10 @@ export const DefaultSourcesSelector: React.FC<DefaultSourcesSelectorProps> = ({
             {t('defaults.fulfillmentDesc')}
           </p>
           <select
+            disabled={!canManageSources}
             value={fulfillmentWhId}
             onChange={(e) => setFulfillmentWhId(e.target.value)}
-            className="w-full h-9 px-2.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-medium"
+            className="w-full h-9 px-2.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-medium disabled:opacity-50"
           >
             <option value="">{t('defaults.noDefault')}</option>
             {fulfillableWarehouses.map((a) => (
@@ -151,9 +177,10 @@ export const DefaultSourcesSelector: React.FC<DefaultSourcesSelectorProps> = ({
             {t('defaults.restockDesc')}
           </p>
           <select
+            disabled={!canManageSources}
             value={replenishmentWhId}
             onChange={(e) => setReplenishmentWhId(e.target.value)}
-            className="w-full h-9 px-2.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-medium"
+            className="w-full h-9 px-2.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-medium disabled:opacity-50"
           >
             <option value="">{t('defaults.noDefault')}</option>
             {replenishableWarehouses.map((a) => (
@@ -166,7 +193,12 @@ export const DefaultSourcesSelector: React.FC<DefaultSourcesSelectorProps> = ({
       </div>
 
       <div className="flex justify-end pt-2">
-        <Button type="submit" size="sm" disabled={isSubmitting || isLoading} className="gap-1.5">
+        <Button
+          type="submit"
+          size="sm"
+          disabled={!canManageSources || isSubmitting || isLoading}
+          className="gap-1.5"
+        >
           <Check className="h-4 w-4" />
           {isSubmitting ? t('defaults.saving') : t('defaults.apply')}
         </Button>
