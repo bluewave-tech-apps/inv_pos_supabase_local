@@ -36,6 +36,8 @@ import {
   testIntegrationConnectionServerFn,
   triggerIntegrationSyncServerFn,
 } from '../../api/sales-channels-integrations.api'
+import { formatLocaleDateTime } from '@/lib/i18n/format'
+import { translateChannelEnum } from '../../utils/sales-channels-i18n'
 import { IntegrationCredentialsModal } from './IntegrationCredentialsModal'
 import type { MaskedIntegrationDto } from '../../services/sales-channel-integration.service'
 
@@ -45,7 +47,6 @@ interface IntegrationsListPanelProps {
 
 export function IntegrationsListPanel({ channelId }: IntegrationsListPanelProps) {
   const { t, i18n } = useTranslation('sales-channels')
-  const locale = i18n.language?.startsWith('ar') ? 'ar-EG' : 'en-US'
   const queryClient = useQueryClient()
   const [selectedIntegration, setSelectedIntegration] = useState<MaskedIntegrationDto | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -176,7 +177,9 @@ export function IntegrationsListPanel({ channelId }: IntegrationsListPanelProps)
               ) : (
                 integrations.map((item) => (
                   <TableRow key={item.id}>
-                    <TableCell className="font-semibold">{item.provider}</TableCell>
+                    <TableCell className="font-semibold">
+                      {translateChannelEnum(t, 'providers', item.provider)}
+                    </TableCell>
                     <TableCell>
                       <div>{item.externalAccountId}</div>
                       {item.externalStoreId && (
@@ -206,7 +209,11 @@ export function IntegrationsListPanel({ channelId }: IntegrationsListPanelProps)
                       {item.hasCredentials ? (
                         <div className="flex items-center gap-1.5 text-xs font-mono">
                           <Badge variant="outline">{item.keyHint ?? '••••'}</Badge>
-                          <span className="text-muted-foreground">v{item.encryptionKeyVersion}</span>
+                          <span className="text-muted-foreground">
+                            {t('integrations.list.keyVersionBadge', {
+                              version: item.encryptionKeyVersion,
+                            })}
+                          </span>
                         </div>
                       ) : (
                         <span className="text-xs text-muted-foreground">
@@ -217,7 +224,7 @@ export function IntegrationsListPanel({ channelId }: IntegrationsListPanelProps)
                     <TableCell>
                       {item.lastSyncAt ? (
                         <div className="text-xs">
-                          <div>{new Date(item.lastSyncAt).toLocaleString(locale)}</div>
+                          <div>{formatLocaleDateTime(item.lastSyncAt, i18n.language)}</div>
                           <Badge variant="outline" className="mt-0.5 text-[10px]">
                             {t(`syncStatuses.${item.lastSyncStatus}`, {
                               defaultValue: item.lastSyncStatus,

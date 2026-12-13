@@ -18,6 +18,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
+import { formatLocaleDate } from '@/lib/i18n/format'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -64,7 +65,6 @@ interface ChannelPriceListsPanelProps {
 
 export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProps) {
   const { t, i18n } = useTranslation('sales-channels')
-  const locale = i18n.language?.startsWith('ar') ? 'ar-EG' : 'en-US'
   const queryClient = useQueryClient()
   const { toast } = useToast()
   const { hasPermission } = useAuthorization()
@@ -567,11 +567,11 @@ export function ChannelPriceListsPanel({ channelId }: ChannelPriceListsPanelProp
                         </TableCell>
                         <TableCell className="text-[11px] text-muted-foreground">
                           {a.effectiveFrom
-                            ? new Date(a.effectiveFrom).toLocaleDateString(locale)
+                            ? formatLocaleDate(a.effectiveFrom, i18n.language)
                             : t('pricing.table.now')}{' '}
                           <span className="inline-block rtl:rotate-180">→</span>{' '}
                           {a.effectiveTo
-                            ? new Date(a.effectiveTo).toLocaleDateString(locale)
+                            ? formatLocaleDate(a.effectiveTo, i18n.language)
                             : t('pricing.table.open')}
                         </TableCell>
                         <TableCell className="text-xs">

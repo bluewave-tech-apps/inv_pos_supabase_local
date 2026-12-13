@@ -144,6 +144,11 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
     expect(i18n.t('units:unitsList.conversionFactor')).toBe('Conversion Multiplier to Base')
     expect(i18n.t('pos:opsRoutes.index.headerTitle')).toBe('POS Terminal Cashier')
     expect(i18n.t('sales-channels:seo.indexTitle')).toBe('Sales Channels Directory')
+    expect(i18n.t('sales-channels:orderStatuses.PARTIALLY_FULFILLED')).toBe('Partially Fulfilled')
+    expect(i18n.t('sales-channels:paymentMethods.MOBILE_WALLET')).toBe('Mobile Wallet')
+    expect(i18n.t('sales-channels:priceListTypes.WHOLESALE')).toBe('Wholesale')
+    expect(i18n.t('sales:statuses.PENDING_APPROVAL')).toBe('Pending Approval')
+    expect(i18n.t('sales:actions.createOrder')).toBe('Create Sales Order')
     expect(i18n.t('refunds:seo.dashboardTitle')).toBe('Refunds Dashboard')
     expect(i18n.t('lookups.hub.title')).toBe('Foundational Master Data & Lookups')
 
@@ -179,6 +184,11 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
     expect(i18n.t('units:unitsList.conversionFactor')).toBe('معامل التحويل للوحدة الأساسية')
     expect(i18n.t('pos:opsRoutes.index.headerTitle')).toBe('كاشير جهاز نقطة البيع')
     expect(i18n.t('sales-channels:seo.indexTitle')).toBe('دليل قنوات البيع')
+    expect(i18n.t('sales-channels:orderStatuses.PARTIALLY_FULFILLED')).toBe('منفذ جزئياً')
+    expect(i18n.t('sales-channels:paymentMethods.MOBILE_WALLET')).toBe('محفظة إلكترونية')
+    expect(i18n.t('sales-channels:priceListTypes.WHOLESALE')).toBe('جملة')
+    expect(i18n.t('sales:statuses.PENDING_APPROVAL')).toBe('بانتظار الاعتماد')
+    expect(i18n.t('sales:actions.createOrder')).toBe('إنشاء أمر مبيعات')
     expect(i18n.t('refunds:seo.dashboardTitle')).toBe('لوحة المرتجعات والاسترداد')
     expect(i18n.t('lookups.hub.title')).toBe('البيانات المرجعية الرئيسية والسجلات')
   })
@@ -220,6 +230,11 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
         name: 'warehouse',
         en: (i18n.getResourceBundle('en', 'warehouse') || {}) as Record<string, unknown>,
         ar: (i18n.getResourceBundle('ar', 'warehouse') || {}) as Record<string, unknown>,
+      },
+      {
+        name: 'sales',
+        en: (i18n.getResourceBundle('en', 'sales') || {}) as Record<string, unknown>,
+        ar: (i18n.getResourceBundle('ar', 'sales') || {}) as Record<string, unknown>,
       },
       {
         name: 'sales-channels',
@@ -323,6 +338,8 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
       'src/components/lookups',
       'src/modules/organization/components',
       'src/modules/warehouse/components',
+      'src/routes/sales',
+      'src/modules/sales/components',
       'src/routes/sales-channels',
       'src/modules/sales-channels/components',
       'src/routes/pos',
@@ -345,7 +362,9 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
           /\buseTranslation\s*\(/.test(src) ||
           /\bi18n(?:Instance)?\.t\s*\(/.test(src) ||
           /\buseLanguage\s*\(/.test(src)
-        if (!hasI18n) filesWithoutI18n.push(rel)
+        const isBarrelFile =
+          !/<[A-Za-z>]/.test(src) && !/\buse[A-Z]\w*\s*\(/.test(src) && /\bexport\b/.test(src)
+        if (!isBarrelFile && !hasI18n) filesWithoutI18n.push(rel)
 
         if (dir === 'src/modules/refunds/components') {
           const matches = src.match(/\bisAr\s*\?\s*['"`][^'"`]+['"`]\s*:\s*['"`][^'"`]+['"`]/g) || []
@@ -372,13 +391,23 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
 
           const enBundle = (i18n.getResourceBundle('en', ns) || {}) as Record<string, unknown>
           const arBundle = (i18n.getResourceBundle('ar', ns) || {}) as Record<string, unknown>
-          const enVal = resolveDotKey(enBundle, key)
-          const arVal = resolveDotKey(arBundle, key)
+          const hasValidString = (bundle: Record<string, unknown>, targetKey: string): boolean => {
+            const direct = resolveDotKey(bundle, targetKey)
+            if (typeof direct === 'string' && direct.trim().length > 0) return true
+            const one = resolveDotKey(bundle, `${targetKey}_one`)
+            const other = resolveDotKey(bundle, `${targetKey}_other`)
+            return (
+              typeof one === 'string' &&
+              one.trim().length > 0 &&
+              typeof other === 'string' &&
+              other.trim().length > 0
+            )
+          }
 
-          if (typeof enVal !== 'string' || !enVal.trim()) {
+          if (!hasValidString(enBundle, key)) {
             unresolved.push(`${rel} [EN ${ns}:${key}]`)
           }
-          if (typeof arVal !== 'string' || !arVal.trim()) {
+          if (!hasValidString(arBundle, key)) {
             unresolved.push(`${rel} [AR ${ns}:${key}]`)
           }
         }

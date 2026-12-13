@@ -267,7 +267,7 @@ export function PublishProductsModal({
               await onSubmitBatch({
                 targetStatus: 'PUBLISHED',
                 items: selectedList,
-                reason: 'Published from centralized channel picker',
+                reason: t('listings.workspace.auditReasons.publishedFromPicker'),
               })
               setSelected({})
             }}

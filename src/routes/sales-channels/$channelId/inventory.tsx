@@ -9,6 +9,7 @@ import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { getSalesChannelDetailServerFn } from '@/modules/sales-channels/api/sales-channels-core.api'
 import { ChannelInventoryWorkspace } from '@/modules/sales-channels/components/inventory/ChannelInventoryWorkspace'
 import { SalesChannelErrorFallback } from '@/modules/sales-channels/components/SalesChannelErrorBoundary'
+import { getLocalizedChannelName } from '@/modules/sales-channels/utils/sales-channels-i18n'
 
 export const Route = createFileRoute('/sales-channels/$channelId/inventory')({
   head: () => ({
@@ -24,12 +25,15 @@ export const Route = createFileRoute('/sales-channels/$channelId/inventory')({
 })
 
 function SalesChannelInventoryRoute() {
-  const { t } = useTranslation('sales-channels')
+  const { t, i18n: activeI18n } = useTranslation('sales-channels')
   const { channelId } = Route.useParams()
   const detailQuery = useQuery({
     queryKey: ['sales-channels', 'detail', channelId],
     queryFn: () => getSalesChannelDetailServerFn({ data: { channelId } }),
   })
+  const channelName = detailQuery.data
+    ? getLocalizedChannelName(detailQuery.data, activeI18n.language)
+    : undefined
 
   return (
     <ScreenGuard screenKey="sales_channels.inventory">
@@ -41,11 +45,11 @@ function SalesChannelInventoryRoute() {
             className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
-            {t('routes.subpage.backTo', { name: detailQuery.data?.name ?? t('screens.detail') })}
+            {t('routes.subpage.backTo', { name: channelName ?? t('screens.detail') })}
           </Link>
           <h1 className="text-2xl font-bold tracking-tight">
-            {detailQuery.data
-              ? t('routes.inventory.titleWithChannel', { name: detailQuery.data.name })
+            {channelName
+              ? t('routes.inventory.titleWithChannel', { name: channelName })
               : t('routes.inventory.titleFallback')}
           </h1>
         </div>

@@ -78,12 +78,13 @@ export function ScreenGuard({
   fallback,
   children,
 }: ScreenGuardProps) {
+  const { t } = useTranslation()
   const { canAccessScreen, isLoading } = useAuthorization()
 
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[50vh] text-muted-foreground text-xs">
-        Checking access authorization...
+        {t('security.unauthorized.checkingAccess')}
       </div>
     )
   }
@@ -129,7 +130,7 @@ export function AccessDeniedNotice({
           </p>
           {screenKey && (
             <code className="inline-block text-[11px] font-mono bg-card border border-border text-muted-foreground px-2 py-0.5 rounded mt-1">
-              Screen: {screenKey}
+              {t('security.unauthorized.screenLabel', { screenKey })}
             </code>
           )}
         </div>
@@ -141,7 +142,7 @@ export function AccessDeniedNotice({
               size="sm"
               className="border-border bg-card text-foreground/85 hover:text-white text-xs gap-1.5"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
+              <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
               {t('error.returnHome')}
             </Button>
           </Link>

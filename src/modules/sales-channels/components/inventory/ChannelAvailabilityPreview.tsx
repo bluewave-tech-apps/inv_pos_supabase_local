@@ -105,7 +105,10 @@ export function ChannelAvailabilityPreview({
                 {preview.warehouseBreakdown.map((wb) => (
                   <div key={wb.warehouseId} className="flex justify-between font-mono text-[11px]">
                     <span>
-                      P{wb.priority} • {wb.warehouseCode}
+                      {t('inventory.availability.priorityPrefix', {
+                        priority: wb.priority,
+                      })}{' '}
+                      • {wb.warehouseCode}
                     </span>
                     <span>
                       {t('inventory.availability.onHandShort')} {wb.onHand} /{' '}

@@ -174,7 +174,9 @@ export function ChannelListingsWorkspace({ channelId }: ChannelListingsWorkspace
     await bulkMutation.mutateAsync({
       targetStatus,
       items: selectedItems,
-      reason: `Bulk ${targetStatus.toLowerCase()} from listings grid`,
+      reason: t('listings.workspace.auditReasons.bulkStatusChange', {
+        status: t(`listingStatuses.${targetStatus}`, { defaultValue: targetStatus }),
+      }),
     })
   }
 

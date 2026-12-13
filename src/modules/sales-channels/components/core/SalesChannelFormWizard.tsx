@@ -34,6 +34,11 @@ import {
   UpdateSalesChannelContractSchema,
 } from '../../schemas/sales-channels-core.schema'
 import { useSalesChannelsStore } from '../../stores/sales-channels.store'
+import {
+  getLocalizedChannelName,
+  translateChannelEnum,
+  translateChannelValidationError,
+} from '../../utils/sales-channels-i18n'
 import type {
   CompanyActivePriceListDto,
   SalesChannelDetailDto,
@@ -74,7 +79,7 @@ export function SalesChannelFormWizard({
   onSubmit,
   onCancel,
 }: SalesChannelFormWizardProps) {
-  const { t } = useTranslation('sales-channels')
+  const { t, i18n } = useTranslation('sales-channels')
   const { hasPermission } = useAuthorization()
   const { wizardStep, setWizardStep } = useSalesChannelsStore()
 
@@ -270,7 +275,7 @@ export function SalesChannelFormWizard({
                   <Label htmlFor="channel-code">{t('core.wizard.codeLabel')}</Label>
                   <Input
                     id="channel-code"
-                    placeholder="ECOM_EG_MAIN"
+                    placeholder={t('core.wizard.placeholders.code')}
                     className="font-mono"
                     {...form.register('code', {
                       setValueAs: (v: string) => (v ? v.toUpperCase().trim() : v),
@@ -278,7 +283,10 @@ export function SalesChannelFormWizard({
                   />
                   {form.formState.errors.code && (
                     <p className="text-xs text-destructive">
-                      {String(form.formState.errors.code.message)}
+                      {translateChannelValidationError(
+                        t,
+                        String(form.formState.errors.code.message),
+                      )}
                     </p>
                   )}
                 </div>
@@ -289,12 +297,15 @@ export function SalesChannelFormWizard({
                   <Label htmlFor="channel-name">{t('core.wizard.nameEnLabel')}</Label>
                   <Input
                     id="channel-name"
-                    placeholder="Official Online Store"
+                    placeholder={t('core.wizard.placeholders.nameEn')}
                     {...form.register('name')}
                   />
                   {form.formState.errors.name && (
                     <p className="text-xs text-destructive">
-                      {String(form.formState.errors.name.message)}
+                      {translateChannelValidationError(
+                        t,
+                        String(form.formState.errors.name.message),
+                      )}
                     </p>
                   )}
                 </div>
@@ -304,7 +315,7 @@ export function SalesChannelFormWizard({
                   <Input
                     id="channel-name-ar"
                     dir="rtl"
-                    placeholder="المتجر الإلكتروني الرسمي"
+                    placeholder={t('core.wizard.placeholders.nameAr')}
                     {...form.register('nameAr')}
                   />
                 </div>
@@ -341,7 +352,7 @@ export function SalesChannelFormWizard({
                     <SelectContent>
                       {channelTypes.map((ct) => (
                         <SelectItem key={ct.id} value={ct.code}>
-                          {ct.name} ({ct.code})
+                          {getLocalizedChannelName(ct, i18n.language)} ({ct.code})
                           {ct.isSystem ? '' : ` • ${t('core.typesModal.customBadge')}`}
                         </SelectItem>
                       ))}
@@ -541,7 +552,7 @@ export function SalesChannelFormWizard({
                         </div>
                         <div className="flex items-center gap-1.5">
                           <Badge variant="secondary" className="text-[10px]">
-                            {selectedPriceList.type}
+                            {translateChannelEnum(t, 'priceListTypes', selectedPriceList.type)}
                           </Badge>
                           <Badge className="bg-emerald-600 text-white text-[10px]">
                             {t('statuses.ACTIVE')}
@@ -603,9 +614,16 @@ export function SalesChannelFormWizard({
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{t('core.wizard.review.channelType')}</span>
                 <span>
-                  {mode === 'create'
-                    ? String(values.channelTypeCode ?? '')
-                    : initialChannel?.channelTypeCode}
+                  {(() => {
+                    const typeCode =
+                      mode === 'create'
+                        ? String(values.channelTypeCode ?? '')
+                        : (initialChannel?.channelTypeCode ?? '')
+                    const matchedType = channelTypes.find((ct) => ct.code === typeCode)
+                    return matchedType
+                      ? `${getLocalizedChannelName(matchedType, i18n.language)} (${matchedType.code})`
+                      : typeCode
+                  })()}
                 </span>
               </div>
               <div className="flex justify-between">

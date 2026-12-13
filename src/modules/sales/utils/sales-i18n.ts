@@ -50,12 +50,10 @@ const VALIDATION_ERROR_MAP: Record<string, string> = {
   'Notes cannot exceed 2000 characters': 'validation.notesMaxLength',
   'At least one order line is required': 'validation.minOneLine',
   'Order must contain at least one line': 'validation.minOneLine',
-  'Expected delivery date cannot be earlier than order date':
-    'validation.deliveryBeforeOrderDate',
+  'Expected delivery date cannot be earlier than order date': 'validation.deliveryBeforeOrderDate',
   'Select a sales order to invoice.': 'validation.selectSalesOrder',
   'Specify at least one line with quantity > 0.': 'validation.minOnePositiveLine',
-  'Specify at least one positive invoice allocation amount.':
-    'validation.minOnePositiveAllocation',
+  'Specify at least one positive invoice allocation amount.': 'validation.minOnePositiveAllocation',
 }
 
 export function translateSalesValidationError(
