@@ -37,6 +37,7 @@ import { PosPriceOverrideDialog } from './PosPriceOverrideDialog';
 import { PosPromotionPanel } from './PosPromotionPanel';
 import { PosHeldOrdersModal } from './PosHeldOrdersModal';
 import { recalculatePOSCartForCustomerServerFn } from '../api/pos-checkout.api';
+import type { TaxCalculationResult } from '@/modules/taxes/types/tax.types';
 
 interface POSCartProps {
   customers: Array<{
@@ -92,6 +93,8 @@ export function POSCart({
     selectedTerminalId,
     resumedFromSuspendedCartId,
     linePromotionAllocations,
+    taxPreview,
+    setTaxPreview,
     setCustomer,
     setPendingCustomerChange,
     updateItemQuantity,
@@ -119,6 +122,77 @@ export function POSCart({
   }, [disabled]);
 
   const totals = getTotals();
+
+  const taxPreviewSignature = useMemo(
+    () =>
+      JSON.stringify({
+        terminalId: selectedTerminalId,
+        branchId,
+        customerId,
+        resumedFromSuspendedCartId,
+        lines: items.map((i) => ({
+          id: i.inventoryItemId,
+          productId: i.productId || i.inventoryItemId,
+          variantId: i.productVariantId ?? null,
+          qty: i.quantity,
+          price: i.unitPrice,
+          disc: i.discountAmount,
+          promoDisc: linePromotionAllocations[i.inventoryItemId]?.discountAmount ?? '0',
+          taxInc: Boolean(i.pricingSnapshot?.taxInclusive),
+        })),
+      }),
+    [items, customerId, selectedTerminalId, branchId, resumedFromSuspendedCartId, linePromotionAllocations]
+  );
+
+  useEffect(() => {
+    const calculableItems = items.filter((i) => Boolean(i.productId));
+    if (items.length === 0 || calculableItems.length === 0) {
+      setTaxPreview(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch('/api/pos/calculate-taxes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            posTerminalId: selectedTerminalId ?? null,
+            branchId: branchId ?? null,
+            customerId: customerId ?? null,
+            lines: calculableItems.map((i) => {
+              const manual = Number(i.discountAmount || 0);
+              const promo = Number(linePromotionAllocations[i.inventoryItemId]?.discountAmount || 0);
+              return {
+                lineId: i.inventoryItemId,
+                productId: i.productId!,
+                productVariantId: i.productVariantId ?? null,
+                quantity: i.quantity,
+                unitPrice: i.unitPrice,
+                lineDiscountAmount: (manual + promo).toFixed(4),
+                pricingModeOverride: i.pricingSnapshot?.taxInclusive ? 'INCLUSIVE' : undefined,
+              };
+            }),
+          }),
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        const data = (json?.data ?? json) as TaxCalculationResult;
+        if (data && Array.isArray(data.lines)) {
+          setTaxPreview(data);
+        }
+      } catch {
+        // Fallback cleanly to client estimate when offline or unauthenticated
+      }
+    }, 150);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [taxPreviewSignature, items, selectedTerminalId, branchId, customerId, linePromotionAllocations, setTaxPreview]);
 
   const customerOptions = useMemo<ComboboxOption[]>(() => {
     const walkInOption: ComboboxOption = {
@@ -264,7 +338,14 @@ export function POSCart({
     allowDiscounts && (hasPermission('pos.discount.apply') || hasPermission('pos.discount.override'));
   const isMissingRequiredCustomer = requireCustomerOnSale && !customerId;
 
-  const grandTotalNum = Number(totals.grandTotal);
+  const effectiveGrandTotal = taxPreview?.grandTotal ?? totals.grandTotal;
+  const effectiveTaxTotal = taxPreview?.taxTotal ?? totals.taxTotal;
+  const effectiveTaxableSubtotal = taxPreview?.taxableSubtotal ?? null;
+  const effectiveSubtotal = taxPreview
+    ? (Number(taxPreview.taxableSubtotal) + Number(totals.discountTotal)).toFixed(4)
+    : totals.subtotal;
+
+  const grandTotalNum = Number(effectiveGrandTotal);
   const roundedGrandTotal =
     roundingIncrement > 0
       ? Math.round(grandTotalNum / roundingIncrement) * roundingIncrement
@@ -642,7 +723,7 @@ export function POSCart({
             <span className="text-muted-foreground">{t('cartOps.cart.subtotal')}</span>
             <span>
               {currencySymbol}
-              {Number(totals.subtotal).toFixed(2)}
+              {Number(effectiveSubtotal).toFixed(2)}
             </span>
           </div>
           {Number(totals.manualDiscountTotal) > 0 && (
@@ -663,13 +744,45 @@ export function POSCart({
               </span>
             </div>
           )}
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">{t('cartOps.cart.tax')}</span>
-            <span>
-              {currencySymbol}
-              {Number(totals.taxTotal).toFixed(2)}
-            </span>
-          </div>
+          {effectiveTaxableSubtotal !== null && (
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Taxable Amount</span>
+              <span>
+                {currencySymbol}
+                {Number(effectiveTaxableSubtotal).toFixed(2)}
+              </span>
+            </div>
+          )}
+          {taxPreview?.taxSummary && taxPreview.taxSummary.length > 0 ? (
+            <>
+              {taxPreview.taxSummary.map((ts, idx) => (
+                <div key={`${ts.taxCode}-${idx}`} className="flex justify-between text-[11px] text-muted-foreground">
+                  <span>
+                    {ts.taxName} ({Number(ts.appliedRate).toFixed(2)}%)
+                  </span>
+                  <span>
+                    {currencySymbol}
+                    {Number(ts.taxAmount).toFixed(2)}
+                  </span>
+                </div>
+              ))}
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">{t('cartOps.cart.tax')}</span>
+                <span>
+                  {currencySymbol}
+                  {Number(effectiveTaxTotal).toFixed(2)}
+                </span>
+              </div>
+            </>
+          ) : (
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">{t('cartOps.cart.tax')}</span>
+              <span>
+                {currencySymbol}
+                {Number(effectiveTaxTotal).toFixed(2)}
+              </span>
+            </div>
+          )}
           <div className="flex justify-between text-base font-bold pt-1 border-t">
             <span>{t('cartOps.cart.grandTotal')}</span>
             <span className="text-primary">

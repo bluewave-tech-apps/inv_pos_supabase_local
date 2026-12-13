@@ -6,9 +6,12 @@
 import React, { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery, useMutation } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { FileText, ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import i18n from '@/lib/i18n';
+import { generateSeoMeta } from '@/lib/seo/meta';
 import {
   getSalesOrderByIdServerFn,
   confirmSalesOrderServerFn,
@@ -19,10 +22,17 @@ import { OrderCancelModal } from '@/modules/sales/components/orders/OrderCancelM
 import { InvoiceCreateModal } from '@/modules/sales/components/invoices/InvoiceCreateModal';
 
 export const Route = createFileRoute('/sales/orders/$orderId')({
+  head: () => ({
+    meta: generateSeoMeta({
+      title: i18n.t('sales:seo.orderDetailTitle'),
+      description: i18n.t('sales:seo.orderDetailDesc'),
+    }),
+  }),
   component: SalesOrderDetailPage,
 });
 
 function SalesOrderDetailPage() {
+  const { t } = useTranslation('sales');
   const { orderId } = Route.useParams();
   const [cancelOpen, setCancelOpen] = useState(false);
   const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);
@@ -38,11 +48,11 @@ function SalesOrderDetailPage() {
         data: { salesOrderId: orderId, reservationExpiryHours: 72 },
       }),
     onSuccess: () => {
-      toast.success('Sales order confirmed and stock reserved.');
+      toast.success(t('orders.detail.toastConfirmed'));
       refetch();
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error ? err.message : 'Failed to confirm sales order');
+      toast.error(err instanceof Error ? err.message : t('orders.detail.toastConfirmError'));
       refetch();
     },
   });
@@ -51,18 +61,22 @@ function SalesOrderDetailPage() {
     mutationFn: (payload: { approvalId: string; decision: 'APPROVED' | 'REJECTED' }) =>
       decideSalesApprovalServerFn({ data: payload }),
     onSuccess: (_res, vars) => {
-      toast.success(`Approval ${vars.decision.toLowerCase()}.`);
+      toast.success(
+        vars.decision === 'APPROVED'
+          ? t('orders.detail.toastApproved')
+          : t('orders.detail.toastRejected')
+      );
       refetch();
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error ? err.message : 'Failed to process approval decision');
+      toast.error(err instanceof Error ? err.message : t('orders.detail.toastApprovalError'));
     },
   });
 
   if (isLoading || !order) {
     return (
       <div className="p-6 max-w-6xl mx-auto text-center text-muted-foreground">
-        Loading sales order details...
+        {t('orders.detail.loading')}
       </div>
     );
   }
@@ -73,8 +87,8 @@ function SalesOrderDetailPage() {
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" asChild>
             <Link to="/sales/orders">
-              <ArrowLeft className="w-4 h-4 mr-1" />
-              Orders
+              <ArrowLeft className="w-4 h-4 me-1 rtl:rotate-180" />
+              {t('orders.detail.backToOrders')}
             </Link>
           </Button>
           <div>
@@ -83,7 +97,10 @@ function SalesOrderDetailPage() {
               {order.orderNumber}
             </h1>
             <p className="text-sm text-muted-foreground">
-              Customer: {order.customerName} · Branch: {order.branchName}
+              {t('orders.detail.subtitle', {
+                customerName: order.customerName,
+                branchName: order.branchName,
+              })}
             </p>
           </div>
         </div>

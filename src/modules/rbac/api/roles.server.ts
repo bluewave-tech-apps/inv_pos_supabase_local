@@ -7,6 +7,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { prisma } from '@/lib/db/prisma'
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
 import { logSecurityEvent } from '../services/audit.server'
 import { authorizeOperation } from '../services/operation-authorizer.server'
 import type { RoleEntity } from '../types/rbac.types'
@@ -16,6 +17,8 @@ import type { RoleEntity } from '../types/rbac.types'
  */
 export const getRolesServerFn = createServerFn({ method: 'GET' })
   .handler(async (): Promise<RoleEntity[]> => {
+    await requireAuthenticatedContext()
+
     const rows = await prisma.role.findMany({
       orderBy: [{ roleType: 'asc' }, { name: 'asc' }],
       include: {

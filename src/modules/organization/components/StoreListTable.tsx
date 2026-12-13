@@ -42,6 +42,7 @@ export interface StoreListTableProps {
   branches?: Array<{ id: string; branchCode: string; name: string }>
   onViewDetails: (store: StoreSummaryDTO) => void
   onEditStore: (store: StoreSummaryDTO) => void
+  onAssignWarehouse: (store: StoreSummaryDTO) => void
   onToggleStatus: (store: StoreSummaryDTO) => void
 }
 
@@ -52,6 +53,7 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
   branches = [],
   onViewDetails,
   onEditStore,
+  onAssignWarehouse,
   onToggleStatus,
 }) => {
   const { t } = useTranslation('stores')
@@ -78,6 +80,7 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
     hasPermission('organization.store.view_details') ||
     hasPermission('organization.store.view')
   const canEdit = hasPermission('organization.store.update')
+  const canAssignWarehouse = hasPermission('organization.store.assign_warehouse')
   const canActivate = hasPermission('organization.store.activate')
   const canDeactivate = hasPermission('organization.store.deactivate')
 
@@ -264,10 +267,22 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
                     </span>
                   </TableCell>
                   <TableCell>
-                    <span className="inline-flex items-center gap-1 text-xs text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded-full font-medium">
-                      <Warehouse className="h-3 w-3 text-zinc-500" />
-                      {t('table.assignedCount', { count: store.assignedWarehousesCount })}
-                    </span>
+                    {canView ? (
+                      <button
+                        type="button"
+                        onClick={() => onViewDetails(store)}
+                        title={t('table.viewWarehousesTooltip', 'Open Store Warehouse Routing Matrix')}
+                        className="inline-flex items-center gap-1 text-xs text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-purple-100 dark:hover:bg-purple-950/60 hover:text-purple-700 dark:hover:text-purple-300 px-2 py-0.5 rounded-full font-medium transition-colors cursor-pointer"
+                      >
+                        <Warehouse className="h-3 w-3 text-zinc-500" />
+                        {t('table.assignedCount', { count: store.assignedWarehousesCount })}
+                      </button>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-xs text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded-full font-medium">
+                        <Warehouse className="h-3 w-3 text-zinc-500" />
+                        {t('table.assignedCount', { count: store.assignedWarehousesCount })}
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell className="text-xs text-zinc-600 dark:text-zinc-400">
                     {store.defaultSalesWarehouseName ? (
@@ -326,6 +341,20 @@ export const StoreListTable: React.FC<StoreListTableProps> = ({
                   </TableCell>
                   <TableCell className="text-end pe-4">
                     <div className="flex items-center justify-end gap-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 w-7 p-0 text-zinc-500 hover:text-purple-600 dark:hover:text-purple-400 disabled:opacity-40"
+                        title={
+                          canAssignWarehouse
+                            ? t('table.assignWarehouseTooltip', 'Assign Warehouse to Store')
+                            : t('table.requiresAssignWarehousePerm', 'Requires warehouse assignment permission')
+                        }
+                        disabled={!canAssignWarehouse}
+                        onClick={() => onAssignWarehouse(store)}
+                      >
+                        <Warehouse className="h-3.5 w-3.5" />
+                      </Button>
                       <Button
                         variant="ghost"
                         size="sm"

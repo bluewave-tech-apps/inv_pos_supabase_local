@@ -12,6 +12,7 @@ import {
 import {
   BranchDTO,
   BranchTreeNode,
+  CompanyProfileDTO,
   DepartmentTreeNode,
   BranchManagerSummary,
   EligibleBranchManagerOption,
@@ -126,8 +127,293 @@ export class OrganizationService {
     }
   }
 
+  private static serializeCompany(
+    company: {
+      id: bigint
+      code: string
+      legalName: string
+      commercialName: string | null
+      taxNumber: string | null
+      registrationNumber: string | null
+      countryId: number
+      defaultCurrencyId: number
+      email: string | null
+      phone: string | null
+      website: string | null
+      isActive: boolean
+      createdAt: Date
+      updatedAt: Date
+      country?: {
+        id: number
+        iso2: string
+        iso3: string
+        name: string
+        phoneCode: string | null
+      } | null
+      defaultCurrency?: {
+        id: number
+        code: string
+        name: string
+        symbol: string | null
+        decimalPlaces: number
+      } | null
+    },
+    isBaseCurrencyLocked = false,
+  ): CompanyProfileDTO {
+    return {
+      id: company.id.toString(),
+      code: company.code,
+      legalName: company.legalName,
+      commercialName: company.commercialName,
+      taxNumber: company.taxNumber,
+      registrationNumber: company.registrationNumber,
+      countryId: company.countryId,
+      defaultCurrencyId: company.defaultCurrencyId,
+      email: company.email,
+      phone: company.phone,
+      website: company.website,
+      isActive: company.isActive,
+      country: company.country
+        ? {
+            id: company.country.id,
+            iso2: company.country.iso2,
+            iso3: company.country.iso3,
+            name: company.country.name,
+            phoneCode: company.country.phoneCode,
+          }
+        : null,
+      defaultCurrency: company.defaultCurrency
+        ? {
+            id: company.defaultCurrency.id,
+            code: company.defaultCurrency.code,
+            name: company.defaultCurrency.name,
+            symbol: company.defaultCurrency.symbol,
+            decimalPlaces: company.defaultCurrency.decimalPlaces,
+          }
+        : null,
+      isBaseCurrencyLocked,
+      createdAt: company.createdAt.toISOString(),
+      updatedAt: company.updatedAt.toISOString(),
+    }
+  }
+
   /**
-   * Upsert single enterprise company profile
+   * Determine whether any financial or inventory transaction records exist for a company
+   */
+  static async hasCompanyTransactionalRecords(companyId: bigint): Promise<boolean> {
+    const checks = await Promise.all([
+      prisma.salesOrder.findFirst({ where: { companyId }, select: { id: true } }),
+      prisma.salesInvoice.findFirst({ where: { companyId }, select: { id: true } }),
+      prisma.purchaseOrder.findFirst({ where: { companyId }, select: { id: true } }),
+      prisma.purchaseReceipt.findFirst({ where: { companyId }, select: { id: true } }),
+      prisma.paymentTransaction.findFirst({ where: { companyId }, select: { id: true } }),
+      prisma.refundTransaction.findFirst({ where: { companyId }, select: { id: true } }),
+      prisma.inventoryLedgerEntry.findFirst({ where: { companyId }, select: { id: true } }),
+    ])
+
+    return checks.some(Boolean)
+  }
+
+  /**
+   * Resolve and serialize the authoritative company profile for the active context
+   */
+  static async getCompanyProfileForContext(
+    preferredCompanyId?: bigint | string | null,
+  ): Promise<CompanyProfileDTO | null> {
+    let company = preferredCompanyId
+      ? await prisma.company.findUnique({
+          where: { id: BigInt(preferredCompanyId) },
+          include: { country: true, defaultCurrency: true },
+        })
+      : null
+
+    if (!company) {
+      company =
+        (await prisma.company.findFirst({
+          where: { isActive: true },
+          orderBy: { id: 'asc' },
+          include: { country: true, defaultCurrency: true },
+        })) ??
+        (await prisma.company.findFirst({
+          orderBy: { id: 'asc' },
+          include: { country: true, defaultCurrency: true },
+        }))
+    }
+
+    if (!company) {
+      return null
+    }
+
+    const isBaseCurrencyLocked = await OrganizationService.hasCompanyTransactionalRecords(company.id)
+    return OrganizationService.serializeCompany(company, isBaseCurrencyLocked)
+  }
+
+  /**
+   * Create or update enterprise company profile by ID (never duplicating on code change)
+   */
+  static async saveCompanyProfile(
+    input: UpsertCompanyInput,
+    options?: { actorEmployeeId?: bigint | null; expectedCompanyId?: bigint | null },
+  ): Promise<CompanyProfileDTO> {
+    const existingCurrency = await prisma.currency.findUnique({
+      where: { id: input.defaultCurrencyId },
+    })
+    if (!existingCurrency || !existingCurrency.isActive) {
+      throw new Error(`Default currency with ID ${input.defaultCurrencyId} is invalid or inactive`)
+    }
+
+    const existingCountry = await prisma.country.findUnique({
+      where: { id: input.countryId },
+    })
+    if (!existingCountry || !existingCountry.isActive) {
+      throw new Error(`Country with ID ${input.countryId} is invalid or inactive`)
+    }
+
+    const normalizedCode = input.code.trim().toUpperCase()
+
+    if (input.id) {
+      const targetId = BigInt(input.id)
+
+      if (options?.expectedCompanyId != null && options.expectedCompanyId !== targetId) {
+        throw new Error('FORBIDDEN: Cannot modify a different company profile')
+      }
+
+      const existing = await prisma.company.findUnique({
+        where: { id: targetId },
+      })
+      if (!existing) {
+        throw new Error(`Company with ID ${input.id} not found`)
+      }
+
+      const duplicateCode = await prisma.company.findFirst({
+        where: {
+          code: normalizedCode,
+          id: { not: targetId },
+        },
+        select: { id: true },
+      })
+      if (duplicateCode) {
+        throw new Error(`Company code "${normalizedCode}" is already in use`)
+      }
+
+      const isBaseCurrencyLocked =
+        await OrganizationService.hasCompanyTransactionalRecords(targetId)
+
+      if (input.defaultCurrencyId !== existing.defaultCurrencyId && isBaseCurrencyLocked) {
+        throw new Error(
+          'Base currency cannot be changed because financial or inventory transactions already exist for this company.',
+        )
+      }
+
+      const updated = await prisma.company.update({
+        where: { id: targetId },
+        data: {
+          code: normalizedCode,
+          legalName: input.legalName,
+          commercialName: input.commercialName ?? null,
+          taxNumber: input.taxNumber ?? null,
+          registrationNumber: input.registrationNumber ?? null,
+          countryId: input.countryId,
+          defaultCurrencyId: input.defaultCurrencyId,
+          email: input.email ?? null,
+          phone: input.phone ?? null,
+          website: input.website ?? null,
+        },
+        include: { country: true, defaultCurrency: true },
+      })
+
+      if (options?.actorEmployeeId) {
+        await logSecurityEvent({
+          actorEmployeeId: options.actorEmployeeId,
+          eventType: 'COMPANY_PROFILE_UPDATED',
+          targetEntityType: 'COMPANY',
+          targetEntityId: targetId.toString(),
+          oldValues: {
+            code: existing.code,
+            legalName: existing.legalName,
+            commercialName: existing.commercialName,
+            taxNumber: existing.taxNumber,
+            registrationNumber: existing.registrationNumber,
+            countryId: existing.countryId,
+            defaultCurrencyId: existing.defaultCurrencyId,
+            email: existing.email,
+            phone: existing.phone,
+            website: existing.website,
+          },
+          newValues: {
+            code: updated.code,
+            legalName: updated.legalName,
+            commercialName: updated.commercialName,
+            taxNumber: updated.taxNumber,
+            registrationNumber: updated.registrationNumber,
+            countryId: updated.countryId,
+            defaultCurrencyId: updated.defaultCurrencyId,
+            email: updated.email,
+            phone: updated.phone,
+            website: updated.website,
+          },
+          reason: 'Company profile updated',
+        })
+      }
+
+      return OrganizationService.serializeCompany(updated, isBaseCurrencyLocked)
+    }
+
+    const existingAny = await prisma.company.findFirst({
+      select: { id: true, code: true },
+    })
+    if (existingAny) {
+      throw new Error(
+        `A company profile ("${existingAny.code}") already exists for this workspace. Reload the page to edit it.`,
+      )
+    }
+
+    const duplicateCode = await prisma.company.findUnique({
+      where: { code: normalizedCode },
+      select: { id: true },
+    })
+    if (duplicateCode) {
+      throw new Error(`Company code "${normalizedCode}" is already in use`)
+    }
+
+    const created = await prisma.company.create({
+      data: {
+        code: normalizedCode,
+        legalName: input.legalName,
+        commercialName: input.commercialName ?? null,
+        taxNumber: input.taxNumber ?? null,
+        registrationNumber: input.registrationNumber ?? null,
+        countryId: input.countryId,
+        defaultCurrencyId: input.defaultCurrencyId,
+        email: input.email ?? null,
+        phone: input.phone ?? null,
+        website: input.website ?? null,
+        isActive: input.isActive ?? true,
+      },
+      include: { country: true, defaultCurrency: true },
+    })
+
+    if (options?.actorEmployeeId) {
+      await logSecurityEvent({
+        actorEmployeeId: options.actorEmployeeId,
+        eventType: 'COMPANY_PROFILE_CREATED',
+        targetEntityType: 'COMPANY',
+        targetEntityId: created.id.toString(),
+        newValues: {
+          code: created.code,
+          legalName: created.legalName,
+          countryId: created.countryId,
+          defaultCurrencyId: created.defaultCurrencyId,
+        },
+        reason: 'Company profile initialized',
+      })
+    }
+
+    return OrganizationService.serializeCompany(created, false)
+  }
+
+  /**
+   * Upsert single enterprise company profile (raw Prisma model for internal/test callers)
    */
   static async upsertCompany(input: UpsertCompanyInput) {
     const existingCurrency = await prisma.currency.findUnique({
@@ -144,31 +430,33 @@ export class OrganizationService {
       throw new Error(`Country with ID ${input.countryId} is invalid or inactive`)
     }
 
+    const normalizedCode = input.code.trim().toUpperCase()
+
     return prisma.company.upsert({
-      where: { code: input.code },
+      where: { code: normalizedCode },
       update: {
         legalName: input.legalName,
-        commercialName: input.commercialName,
-        taxNumber: input.taxNumber,
-        registrationNumber: input.registrationNumber,
+        commercialName: input.commercialName ?? null,
+        taxNumber: input.taxNumber ?? null,
+        registrationNumber: input.registrationNumber ?? null,
         countryId: input.countryId,
         defaultCurrencyId: input.defaultCurrencyId,
-        email: input.email,
-        phone: input.phone,
-        website: input.website,
+        email: input.email ?? null,
+        phone: input.phone ?? null,
+        website: input.website ?? null,
         isActive: input.isActive,
       },
       create: {
-        code: input.code,
+        code: normalizedCode,
         legalName: input.legalName,
-        commercialName: input.commercialName,
-        taxNumber: input.taxNumber,
-        registrationNumber: input.registrationNumber,
+        commercialName: input.commercialName ?? null,
+        taxNumber: input.taxNumber ?? null,
+        registrationNumber: input.registrationNumber ?? null,
         countryId: input.countryId,
         defaultCurrencyId: input.defaultCurrencyId,
-        email: input.email,
-        phone: input.phone,
-        website: input.website,
+        email: input.email ?? null,
+        phone: input.phone ?? null,
+        website: input.website ?? null,
         isActive: input.isActive,
       },
     })
@@ -177,16 +465,34 @@ export class OrganizationService {
   /**
    * Retrieve primary active company
    */
-  static async getActiveCompany() {
-    return prisma.company.findFirst({
-      where: { isActive: true },
-      orderBy: { id: 'asc' },
-      include: { country: true, defaultCurrency: true },
-    })
+  static async getActiveCompany(
+    preferredCompanyId?: bigint | string | null,
+  ): Promise<CompanyProfileDTO | null> {
+    let company = preferredCompanyId
+      ? await prisma.company.findUnique({
+          where: { id: BigInt(preferredCompanyId) },
+          include: { country: true, defaultCurrency: true },
+        })
+      : null
+
+    if (!company) {
+      company =
+        (await prisma.company.findFirst({
+          where: { isActive: true },
+          orderBy: { id: 'asc' },
+          include: { country: true, defaultCurrency: true },
+        })) ??
+        (await prisma.company.findFirst({
+          orderBy: { id: 'asc' },
+          include: { country: true, defaultCurrency: true },
+        }))
+    }
+
+    return company ? OrganizationService.serializeCompany(company, false) : null
   }
 
   /**
-   * Retrieve primary company
+   * Retrieve primary company (raw Prisma model for internal/test callers)
    */
   static async getCompany(idOrCode: string | bigint) {
     if (typeof idOrCode === 'string' && isNaN(Number(idOrCode))) {
@@ -199,6 +505,14 @@ export class OrganizationService {
       where: { id: BigInt(idOrCode) },
       include: { country: true, defaultCurrency: true },
     })
+  }
+
+  /**
+   * Retrieve primary company serialized as DTO for RPC callers
+   */
+  static async getCompanyDTO(idOrCode: string | bigint): Promise<CompanyProfileDTO | null> {
+    const company = await OrganizationService.getCompany(idOrCode)
+    return company ? OrganizationService.serializeCompany(company, false) : null
   }
 
   /**

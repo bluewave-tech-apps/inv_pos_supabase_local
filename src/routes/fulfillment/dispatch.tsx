@@ -6,7 +6,9 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { formatLocaleDate } from '@/lib/i18n/format';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   listShipmentsFn,
@@ -25,6 +27,7 @@ export const Route = createFileRoute('/fulfillment/dispatch')({
 });
 
 function DispatchCenterPage() {
+  const { t, i18n } = useTranslation('fulfillment');
   const queryClient = useQueryClient();
   const companyId = '1';
   const [selectedFleetbaseShipment, setSelectedFleetbaseShipment] = useState<ShipmentRow | null>(null);
@@ -49,7 +52,7 @@ function DispatchCenterPage() {
       queryClient.invalidateQueries({ queryKey: ['shipments-dispatch'] });
     },
     onError: (err: any) => {
-      toast.error(err.message || 'Goods Issue posting failed');
+      toast.error(err.message || t('pages.dispatch.toasts.giError'));
     },
   });
 
@@ -74,11 +77,11 @@ function DispatchCenterPage() {
         },
       }),
     onSuccess: () => {
-      toast.success('Dispatched parcel successfully');
+      toast.success(t('pages.dispatch.toasts.dispatched'));
       queryClient.invalidateQueries({ queryKey: ['shipments-dispatch'] });
     },
     onError: (err: any) => {
-      toast.error(err.message || 'Dispatch failed');
+      toast.error(err.message || t('pages.dispatch.toasts.dispatchError'));
     },
   });
 
@@ -86,33 +89,33 @@ function DispatchCenterPage() {
     id: s.id.toString(),
     shipmentNumber: s.shipmentNumber,
     fulfillmentId: s.fulfillmentId.toString(),
-    fulfillmentNumber: s.fulfillment?.fulfillmentNumber || 'N/A',
+    fulfillmentNumber: s.fulfillment?.fulfillmentNumber || t('common.na'),
     shipmentType: s.shipmentType,
     status: s.status,
     carrierCode: s.carrierCode,
     trackingNumber: s.trackingNumber,
-    recipientName: s.addressSnapshot?.recipientName || 'Direct Pickup',
+    recipientName: s.addressSnapshot?.recipientName || t('common.directPickup'),
     city: s.addressSnapshot?.city || '',
     street: s.addressSnapshot?.street || '',
     deliveryFee: s.deliveryFee?.toString() || '0.00',
     goodsIssueTransactionId: s.goodsIssueTransactionId?.toString() || null,
     pickupVerificationCode: s.pickupVerificationCode,
-    createdAt: new Date(s.createdAt).toLocaleDateString(),
+    createdAt: formatLocaleDate(s.createdAt, i18n.language),
   }));
 
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Dispatch Center</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{t('pages.dispatch.title')}</h1>
           <p className="text-sm text-muted-foreground">
-            Manage handover and autonomous dispatch to Fleetbase driver fleet
+            {t('pages.dispatch.subtitle')}
           </p>
         </div>
         <Link to="/fulfillment/fleetbase">
           <Button variant="outline" className="gap-2 text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
             <Truck className="w-4 h-4 text-blue-600" />
-            Fleetbase Fleet Hub
+            {t('pages.dispatch.fleetbaseHubBtn')}
           </Button>
         </Link>
       </div>

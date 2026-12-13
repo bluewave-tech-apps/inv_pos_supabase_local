@@ -53,7 +53,7 @@ export class SalesOutboxWorkerService {
             }>
           >`
             SELECT id, event_type, aggregate_type, aggregate_id, payload, retry_count, created_at
-            FROM public.event_outbox
+            FROM event_outbox
             WHERE (
                 status = 'PENDING'::"OutboxStatus"
                 OR (
@@ -82,7 +82,7 @@ export class SalesOutboxWorkerService {
             }>
           >`
             SELECT id, event_type, aggregate_type, aggregate_id, payload, retry_count, created_at
-            FROM public.event_outbox
+            FROM event_outbox
             WHERE (
                 status = 'PENDING'::"OutboxStatus"
                 OR (

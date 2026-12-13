@@ -51,9 +51,9 @@ export class DashboardReceivingRepository {
           COALESCE(SUM(prl.rejected_base_quantity), 0)::text AS total_rejected_qty,
           COALESCE(SUM(prl.damaged_stock_base_quantity + prl.damaged_rejected_base_quantity), 0)::text AS total_damaged_qty,
           COALESCE(SUM(prl.quarantine_base_quantity), 0)::text AS total_quarantine_qty
-        FROM public.purchase_receipts pr
-        LEFT JOIN public.purchase_receipt_lines prl ON prl.purchase_receipt_id = pr.id
-        JOIN public.warehouses w ON w.id = pr.warehouse_id
+        FROM purchase_receipts pr
+        LEFT JOIN purchase_receipt_lines prl ON prl.purchase_receipt_id = pr.id
+        JOIN warehouses w ON w.id = pr.warehouse_id
         WHERE pr.company_id = ${companyId}
           AND ${excludeVirtualTransitSql('w')}
           AND ${whScopePr}
@@ -64,9 +64,9 @@ export class DashboardReceivingRepository {
         SELECT
           COUNT(*)::bigint AS awaiting_po_lines,
           COALESCE(SUM(GREATEST(0, pol.remaining_base_quantity)), 0)::text AS remaining_units
-        FROM public.purchase_order_lines pol
-        JOIN public.purchase_orders po ON po.id = pol.purchase_order_id
-        JOIN public.warehouses w ON w.id = po.warehouse_id
+        FROM purchase_order_lines pol
+        JOIN purchase_orders po ON po.id = pol.purchase_order_id
+        JOIN warehouses w ON w.id = po.warehouse_id
         WHERE po.company_id = ${companyId}
           AND po.status IN ('APPROVED', 'PARTIALLY_RECEIVED')
           AND pol.remaining_base_quantity > 0
@@ -76,9 +76,9 @@ export class DashboardReceivingRepository {
 
       prisma.$queryRaw<Array<{ net_ppv: string }>>(Prisma.sql`
         SELECT COALESCE(SUM(ppv.variance_total_amount), 0)::text AS net_ppv
-        FROM public.purchase_price_variances ppv
-        JOIN public.purchase_receipt_lines prl ON prl.id = ppv.purchase_receipt_line_id
-        JOIN public.purchase_receipts pr ON pr.id = prl.purchase_receipt_id
+        FROM purchase_price_variances ppv
+        JOIN purchase_receipt_lines prl ON prl.id = ppv.purchase_receipt_line_id
+        JOIN purchase_receipts pr ON pr.id = prl.purchase_receipt_id
         WHERE ppv.company_id = ${companyId}
           AND ${whScopePr}
           AND ${dateFilter}
@@ -137,11 +137,11 @@ export class DashboardReceivingRepository {
         pol.received_base_quantity::text AS received_quantity,
         pol.remaining_base_quantity::text AS remaining_quantity,
         COUNT(*) OVER()::bigint AS total_count
-      FROM public.purchase_order_lines pol
-      JOIN public.purchase_orders po ON po.id = pol.purchase_order_id
-      JOIN public.suppliers s ON s.id = po.supplier_id
-      JOIN public.warehouses w ON w.id = po.warehouse_id
-      JOIN public.products p ON p.id = pol.product_id
+      FROM purchase_order_lines pol
+      JOIN purchase_orders po ON po.id = pol.purchase_order_id
+      JOIN suppliers s ON s.id = po.supplier_id
+      JOIN warehouses w ON w.id = po.warehouse_id
+      JOIN products p ON p.id = pol.product_id
       WHERE po.company_id = ${companyId}
         AND po.status IN ('APPROVED', 'PARTIALLY_RECEIVED')
         AND pol.remaining_base_quantity > 0
@@ -241,13 +241,13 @@ export class DashboardReceivingRepository {
         prl.price_variance_amount::text AS price_variance_amount,
         COALESCE(c.code, 'EGP') AS currency_code,
         COUNT(*) OVER()::bigint AS total_count
-      FROM public.purchase_receipt_lines prl
-      JOIN public.purchase_receipts pr ON pr.id = prl.purchase_receipt_id
-      JOIN public.purchase_order_lines pol ON pol.id = prl.purchase_order_line_id
-      JOIN public.purchase_orders po ON po.id = pr.purchase_order_id
-      JOIN public.suppliers s ON s.id = pr.supplier_id
-      JOIN public.warehouses w ON w.id = pr.warehouse_id
-      LEFT JOIN public.currencies c ON c.id = po.currency_id
+      FROM purchase_receipt_lines prl
+      JOIN purchase_receipts pr ON pr.id = prl.purchase_receipt_id
+      JOIN purchase_order_lines pol ON pol.id = prl.purchase_order_line_id
+      JOIN purchase_orders po ON po.id = pr.purchase_order_id
+      JOIN suppliers s ON s.id = pr.supplier_id
+      JOIN warehouses w ON w.id = pr.warehouse_id
+      LEFT JOIN currencies c ON c.id = po.currency_id
       WHERE pr.company_id = ${companyId}
         AND ${excludeVirtualTransitSql('w')}
         AND ${whScopePr}
@@ -322,12 +322,12 @@ export class DashboardReceivingRepository {
         pri.quarantine_quantity::text AS quarantine_quantity,
         pri.reason_code,
         COUNT(*) OVER()::bigint AS total_count
-      FROM public.purchase_receipt_inspections pri
-      JOIN public.purchase_receipt_lines prl ON prl.id = pri.purchase_receipt_line_id
-      JOIN public.purchase_receipts pr ON pr.id = prl.purchase_receipt_id
-      JOIN public.warehouses w ON w.id = pr.warehouse_id
-      JOIN public.products p ON p.id = prl.product_id
-      JOIN public.employees e ON e.id = pri.inspector_employee_id
+      FROM purchase_receipt_inspections pri
+      JOIN purchase_receipt_lines prl ON prl.id = pri.purchase_receipt_line_id
+      JOIN purchase_receipts pr ON pr.id = prl.purchase_receipt_id
+      JOIN warehouses w ON w.id = pr.warehouse_id
+      JOIN products p ON p.id = prl.product_id
+      JOIN employees e ON e.id = pri.inspector_employee_id
       WHERE pr.company_id = ${companyId}
         AND ${whScopePr}
       ORDER BY pri.inspection_date DESC, pri.id DESC
@@ -382,9 +382,9 @@ export class DashboardReceivingRepository {
         COALESCE(SUM(prl.damaged_stock_base_quantity + prl.damaged_rejected_base_quantity), 0)::text AS damaged_quantity,
         COALESCE(SUM(prl.quarantine_base_quantity), 0)::text AS quarantine_quantity,
         COALESCE(SUM(prl.price_variance_amount), 0)::text AS net_ppv_amount
-      FROM public.purchase_receipts pr
-      JOIN public.purchase_receipt_lines prl ON prl.purchase_receipt_id = pr.id
-      JOIN public.suppliers s ON s.id = pr.supplier_id
+      FROM purchase_receipts pr
+      JOIN purchase_receipt_lines prl ON prl.purchase_receipt_id = pr.id
+      JOIN suppliers s ON s.id = pr.supplier_id
       WHERE pr.company_id = ${companyId}
         AND pr.status = 'POSTED'
         AND ${whScopePr}

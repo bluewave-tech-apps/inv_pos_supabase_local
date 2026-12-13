@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { PackageCheck, ScanBarcode, Truck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { formatLocaleNumber } from '@/lib/i18n/format';
+import { translateSalesEnum } from '@/modules/sales/utils/sales-i18n';
 
 interface PickingPackingViewProps {
   fulfillment: any;
@@ -33,6 +36,7 @@ export function PickingPackingView({
   onVerifyPacking,
   onOpenDispatch,
 }: PickingPackingViewProps) {
+  const { t, i18n } = useTranslation('sales');
   const [quantities, setQuantities] = useState<Record<string, string>>(() => {
     const init: Record<string, string> = {};
     for (const l of fulfillment.lines || []) {
@@ -55,24 +59,26 @@ export function PickingPackingView({
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
           <CardTitle className="text-base">
-            Warehouse Fulfillment Lines ({fulfillment.warehouseName})
+            {t('fulfillment.picking.title', { warehouseName: fulfillment.warehouseName })}
           </CardTitle>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Invariant enforced: Dispatched &le; Packed &le; Picked &le; Requested
+            {t('fulfillment.picking.invariantHint')}
           </p>
         </div>
-        <Badge variant="outline">{fulfillment.status}</Badge>
+        <Badge variant="outline">
+          {translateSalesEnum(t, 'fulfillmentStatus', fulfillment.status)}
+        </Badge>
       </CardHeader>
       <CardContent className="space-y-4">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Item / SKU</TableHead>
-              <TableHead className="text-right">Requested</TableHead>
-              <TableHead className="text-right">Picked</TableHead>
-              <TableHead className="text-right">Packed</TableHead>
-              <TableHead className="text-right">Dispatched</TableHead>
-              <TableHead className="text-right w-40">Verify Qty</TableHead>
+              <TableHead>{t('fulfillment.picking.colItemSku')}</TableHead>
+              <TableHead className="text-end">{t('fulfillment.picking.colRequested')}</TableHead>
+              <TableHead className="text-end">{t('fulfillment.picking.colPicked')}</TableHead>
+              <TableHead className="text-end">{t('fulfillment.picking.colPacked')}</TableHead>
+              <TableHead className="text-end">{t('fulfillment.picking.colDispatched')}</TableHead>
+              <TableHead className="text-end w-40">{t('fulfillment.picking.colVerifyQty')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -82,11 +88,19 @@ export function PickingPackingView({
                   <div className="font-medium">{line.itemName}</div>
                   <div className="text-xs text-muted-foreground font-mono">{line.itemSku}</div>
                 </TableCell>
-                <TableCell className="text-right font-mono">{line.requestedQuantity}</TableCell>
-                <TableCell className="text-right font-mono">{line.pickedQuantity}</TableCell>
-                <TableCell className="text-right font-mono">{line.packedQuantity}</TableCell>
-                <TableCell className="text-right font-mono">{line.dispatchedQuantity}</TableCell>
-                <TableCell className="text-right">
+                <TableCell className="text-end font-mono">
+                  {formatLocaleNumber(line.requestedQuantity, i18n.language)}
+                </TableCell>
+                <TableCell className="text-end font-mono">
+                  {formatLocaleNumber(line.pickedQuantity, i18n.language)}
+                </TableCell>
+                <TableCell className="text-end font-mono">
+                  {formatLocaleNumber(line.packedQuantity, i18n.language)}
+                </TableCell>
+                <TableCell className="text-end font-mono">
+                  {formatLocaleNumber(line.dispatchedQuantity, i18n.language)}
+                </TableCell>
+                <TableCell className="text-end">
                   <Input
                     type="number"
                     step="0.0001"
@@ -96,7 +110,7 @@ export function PickingPackingView({
                     onChange={(e) =>
                       setQuantities((prev) => ({ ...prev, [line.id]: e.target.value }))
                     }
-                    className="h-8 text-right font-mono"
+                    className="h-8 text-end font-mono"
                   />
                 </TableCell>
               </TableRow>
@@ -118,8 +132,8 @@ export function PickingPackingView({
                 )
               }
             >
-              <ScanBarcode className="w-4 h-4 mr-2" />
-              Confirm Picking
+              <ScanBarcode className="w-4 h-4 me-2" />
+              {t('fulfillment.picking.confirmPicking')}
             </Button>
           )}
           {canPack && (
@@ -135,14 +149,14 @@ export function PickingPackingView({
                 )
               }
             >
-              <PackageCheck className="w-4 h-4 mr-2" />
-              Verify Packing
+              <PackageCheck className="w-4 h-4 me-2" />
+              {t('fulfillment.picking.verifyPacking')}
             </Button>
           )}
           {canDispatch && (
             <Button disabled={isBusy} onClick={onOpenDispatch}>
-              <Truck className="w-4 h-4 mr-2" />
-              Dispatch Goods Issue
+              <Truck className="w-4 h-4 me-2" />
+              {t('fulfillment.picking.dispatchGoodsIssue')}
             </Button>
           )}
         </div>

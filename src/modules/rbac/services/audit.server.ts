@@ -7,7 +7,8 @@
  * @module modules/rbac/services/audit.server
  */
 
-import { prisma } from '@/lib/db/prisma'
+import { getDefaultPrismaClient, prisma } from '@/lib/db/prisma'
+import { getActiveTenantRequestStore } from '@/lib/db/tenant-request-store.server'
 import type { SecurityAuditLogEntity } from '../types/rbac.types'
 
 // ---------------------------------------------------------------------------
@@ -50,6 +51,9 @@ export type SecurityEventType =
   | 'WAREHOUSE_UPDATED'
   | 'WAREHOUSE_STATUS_UPDATED'
   | 'WAREHOUSE_SOFT_DELETED'
+  | 'COMPANY_PROFILE_CREATED'
+  | 'COMPANY_PROFILE_UPDATED'
+  | 'UNIT_OF_MEASURE_UPDATED'
   | 'RATE_LIMIT_EXCEEDED'
 
 export interface RecordSecurityEventInput {
@@ -66,6 +70,8 @@ export interface RecordSecurityEventInput {
     | 'AUTH'
     | 'BRANCH'
     | 'WAREHOUSE'
+    | 'COMPANY'
+    | 'UNIT_OF_MEASURE'
     | 'NOTIFICATION'
     | 'DASHBOARD_EXPORT'
     | 'DASHBOARD'
@@ -112,7 +118,13 @@ export async function logSecurityEvent(
         ? BigInt(String(input.targetEmployeeId))
         : null
 
-    const record = await prisma.securityAuditLog.create({
+    const store = getActiveTenantRequestStore()
+    const auditClient =
+      store?.authUserId && !store.schemaName && input.targetEntityType === 'AUTH'
+        ? getDefaultPrismaClient()
+        : prisma
+
+    const record = await auditClient.securityAuditLog.create({
       data: {
         actorAuthId: input.actorAuthId || null,
         actorEmployeeId,

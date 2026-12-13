@@ -137,7 +137,7 @@ export class FulfillmentAllocationService {
     return await prisma.$transaction(async (tx) => {
       if (typeof tx.$queryRaw === "function") {
         await tx.$queryRaw`
-          SELECT id FROM public.sales_order_lines
+          SELECT id FROM sales_order_lines
           WHERE sales_order_id = ${salesOrderIdBigInt}
           FOR UPDATE
         `;

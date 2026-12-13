@@ -5,6 +5,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
+  listAssignableWarehousesServerFn,
   getStoreWarehousesServerFn,
   assignWarehouseServerFn,
   updateAssignmentCapabilitiesServerFn,
@@ -23,8 +24,21 @@ import type {
 
 export const WAREHOUSE_ASSIGNMENT_QUERY_KEYS = {
   all: ['store-warehouses'] as const,
+  assignableWarehouses: () =>
+    [...WAREHOUSE_ASSIGNMENT_QUERY_KEYS.all, 'assignable-warehouses'] as const,
   byStore: (storeId: string) => [...WAREHOUSE_ASSIGNMENT_QUERY_KEYS.all, 'store', storeId] as const,
   pendingApprovals: () => [...WAREHOUSE_ASSIGNMENT_QUERY_KEYS.all, 'pending-approvals'] as const,
+}
+
+/**
+ * Fetch active non-deleted warehouses available for store assignment
+ */
+export function useAssignableWarehouses(enabled = true) {
+  return useQuery({
+    queryKey: WAREHOUSE_ASSIGNMENT_QUERY_KEYS.assignableWarehouses(),
+    queryFn: () => listAssignableWarehousesServerFn(),
+    enabled,
+  })
 }
 
 /**
@@ -95,6 +109,7 @@ export function useDeactivateAssignment() {
         queryKey: WAREHOUSE_ASSIGNMENT_QUERY_KEYS.byStore(storeId),
       })
       queryClient.invalidateQueries({ queryKey: STORE_QUERY_KEYS.detail(storeId) })
+      queryClient.invalidateQueries({ queryKey: STORE_QUERY_KEYS.lists() })
     },
   })
 }

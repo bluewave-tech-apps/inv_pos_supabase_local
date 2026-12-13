@@ -22,6 +22,10 @@ import {
   createPaymentMethodCatalogServerFn,
   getChannelPaymentMethodsWorkspaceServerFn,
 } from '../../api/sales-channels-payments.api'
+import {
+  getLocalizedChannelName,
+  translateChannelEnum,
+} from '../../utils/sales-channels-i18n'
 
 interface ChannelPaymentMethodsPanelProps {
   channelId: string
@@ -30,7 +34,7 @@ interface ChannelPaymentMethodsPanelProps {
 export function ChannelPaymentMethodsPanel({
   channelId,
 }: ChannelPaymentMethodsPanelProps) {
-  const { t } = useTranslation('sales-channels')
+  const { t, i18n } = useTranslation('sales-channels')
   const queryClient = useQueryClient()
   const { hasPermission } = useAuthorization()
   const canManage = hasPermission('sales_channels.payments.manage')
@@ -168,10 +172,12 @@ export function ChannelPaymentMethodsPanel({
                       <TableCell className="text-xs font-mono font-semibold">
                         {cat.code}
                       </TableCell>
-                      <TableCell className="text-xs">{cat.name}</TableCell>
+                      <TableCell className="text-xs">
+                        {getLocalizedChannelName(cat, i18n.language)}
+                      </TableCell>
                       <TableCell className="text-xs">
                         <Badge variant="outline" className="text-[10px]">
-                          {cat.legacyEnumValue}
+                          {translateChannelEnum(t, 'paymentMethods', cat.legacyEnumValue)}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-xs w-28">

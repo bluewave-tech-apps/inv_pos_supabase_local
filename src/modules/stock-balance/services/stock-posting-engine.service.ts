@@ -154,7 +154,7 @@ export class StockPostingEngine implements IStockPostingEngine {
 
         // Ensure stock_balances record exists
         await tx.$executeRaw`
-          INSERT INTO public.stock_balances (
+          INSERT INTO stock_balances (
             company_id, inventory_item_id, warehouse_id, location_id, batch_id, 
             stock_status, quantity_on_hand, quantity_reserved, is_negative_override, 
             version, created_at, updated_at
@@ -171,7 +171,7 @@ export class StockPostingEngine implements IStockPostingEngine {
         // Pessimistic Row-Level Lock (SELECT ... FOR UPDATE)
         const lockedRows: any[] = await tx.$queryRaw`
           SELECT id, quantity_on_hand, quantity_reserved, is_negative_override, version 
-          FROM public.stock_balances 
+          FROM stock_balances 
           WHERE company_id = ${companyIdBigInt}
             AND inventory_item_id = ${itemId}
             AND warehouse_id = ${itemWhId}
@@ -204,7 +204,7 @@ export class StockPostingEngine implements IStockPostingEngine {
 
         // 4c. Update stock_balances
         await tx.$executeRaw`
-          UPDATE public.stock_balances
+          UPDATE stock_balances
           SET quantity_on_hand = ${newOnHand.toFixed(4)}::numeric,
               is_negative_override = ${validated.allowNegativeOverride || balanceRow.is_negative_override},
               version = version + 1,
@@ -462,7 +462,7 @@ export class StockPostingEngine implements IStockPostingEngine {
 
       // Lock dispatch header row to serialize concurrent receipt attempts against the same dispatch
       await tx.$queryRaw`
-        SELECT id FROM public.inventory_transactions
+        SELECT id FROM inventory_transactions
         WHERE id = ${dispatchTx.id}
         FOR UPDATE
       `;
@@ -751,7 +751,7 @@ export class StockPostingEngine implements IStockPostingEngine {
 
       // Lock dispatch header row to serialize concurrent receipts / recalls
       await tx.$queryRaw`
-        SELECT id FROM public.inventory_transactions
+        SELECT id FROM inventory_transactions
         WHERE id = ${dispatchTx.id}
         FOR UPDATE
       `;

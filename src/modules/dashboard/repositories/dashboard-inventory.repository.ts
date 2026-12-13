@@ -53,8 +53,8 @@ export class DashboardInventoryRepository {
             SUM(CASE WHEN sb.stock_status = 'QUARANTINED' THEN sb.quantity_on_hand ELSE 0 END) AS quarantined_qty,
             SUM(CASE WHEN sb.stock_status = 'EXPIRED' THEN sb.quantity_on_hand ELSE 0 END) AS expired_qty,
             SUM(CASE WHEN sb.stock_status = 'BLOCKED' THEN sb.quantity_on_hand ELSE 0 END) AS blocked_qty
-          FROM public.stock_balances sb
-          JOIN public.warehouses w ON w.id = sb.warehouse_id
+          FROM stock_balances sb
+          JOIN warehouses w ON w.id = sb.warehouse_id
           WHERE sb.company_id = ${companyId}
             AND ${excludeVirtualTransitSql('w')}
             AND ${whScopeSb}
@@ -64,7 +64,7 @@ export class DashboardInventoryRepository {
           SELECT DISTINCT ON (ile.inventory_item_id)
             ile.inventory_item_id,
             ile.unit_cost
-          FROM public.inventory_ledger_entries ile
+          FROM inventory_ledger_entries ile
           WHERE ile.company_id = ${companyId}
             AND ile.unit_cost IS NOT NULL
           ORDER BY ile.inventory_item_id, ile.transaction_date DESC, ile.id DESC
@@ -75,12 +75,12 @@ export class DashboardInventoryRepository {
             COALESCE(wh_pol.reorder_point, co_pol.reorder_point, 0) AS threshold,
             lc.unit_cost
           FROM item_wh iw
-          LEFT JOIN public.inventory_reorder_policies wh_pol
+          LEFT JOIN inventory_reorder_policies wh_pol
             ON wh_pol.company_id = ${companyId}
             AND wh_pol.inventory_item_id = iw.inventory_item_id
             AND wh_pol.warehouse_id = iw.warehouse_id
             AND wh_pol.is_active = TRUE
-          LEFT JOIN public.inventory_reorder_policies co_pol
+          LEFT JOIN inventory_reorder_policies co_pol
             ON co_pol.company_id = ${companyId}
             AND co_pol.inventory_item_id = iw.inventory_item_id
             AND co_pol.warehouse_id IS NULL
@@ -107,9 +107,9 @@ export class DashboardInventoryRepository {
         SELECT
           COALESCE(SUM(GREATEST(0, pol.remaining_base_quantity)), 0)::text AS incoming_qty,
           COUNT(DISTINCT po.id)::bigint AS po_count
-        FROM public.purchase_order_lines pol
-        JOIN public.purchase_orders po ON po.id = pol.purchase_order_id
-        JOIN public.warehouses w ON w.id = po.warehouse_id
+        FROM purchase_order_lines pol
+        JOIN purchase_orders po ON po.id = pol.purchase_order_id
+        JOIN warehouses w ON w.id = po.warehouse_id
         WHERE po.company_id = ${companyId}
           AND po.status IN ('APPROVED', 'PARTIALLY_RECEIVED')
           AND pol.remaining_base_quantity > 0
@@ -119,9 +119,9 @@ export class DashboardInventoryRepository {
 
       prisma.$queryRaw<Array<{ active_reservations: bigint }>>(Prisma.sql`
         SELECT COUNT(DISTINCT sr.id)::bigint AS active_reservations
-        FROM public.stock_reservations sr
-        JOIN public.stock_reservation_lines srl ON srl.reservation_id = sr.id
-        JOIN public.warehouses w ON w.id = srl.warehouse_id
+        FROM stock_reservations sr
+        JOIN stock_reservation_lines srl ON srl.reservation_id = sr.id
+        JOIN warehouses w ON w.id = srl.warehouse_id
         WHERE sr.company_id = ${companyId}
           AND sr.status IN ('ACTIVE', 'PARTIALLY_FULFILLED')
           AND ${excludeVirtualTransitSql('w')}
@@ -130,8 +130,8 @@ export class DashboardInventoryRepository {
 
       prisma.$queryRaw<Array<{ negative_balance_rows: bigint }>>(Prisma.sql`
         SELECT COUNT(*)::bigint AS negative_balance_rows
-        FROM public.stock_balances sb
-        JOIN public.warehouses w ON w.id = sb.warehouse_id
+        FROM stock_balances sb
+        JOIN warehouses w ON w.id = sb.warehouse_id
         WHERE sb.company_id = ${companyId}
           AND (sb.quantity_on_hand < 0 OR sb.is_negative_override = TRUE)
           AND ${excludeVirtualTransitSql('w')}
@@ -242,11 +242,11 @@ export class DashboardInventoryRepository {
           SUM(CASE WHEN sb.stock_status = 'QUARANTINED' THEN sb.quantity_on_hand ELSE 0 END) AS quarantined_qty,
           SUM(CASE WHEN sb.stock_status = 'EXPIRED' THEN sb.quantity_on_hand ELSE 0 END) AS expired_qty,
           SUM(CASE WHEN sb.stock_status = 'BLOCKED' THEN sb.quantity_on_hand ELSE 0 END) AS blocked_qty
-        FROM public.stock_balances sb
-        JOIN public.warehouses w ON w.id = sb.warehouse_id
-        JOIN public.inventory_items ii ON ii.id = sb.inventory_item_id
-        JOIN public.product_variants pv ON pv.id = ii.product_variant_id
-        JOIN public.products p ON p.id = pv.product_id
+        FROM stock_balances sb
+        JOIN warehouses w ON w.id = sb.warehouse_id
+        JOIN inventory_items ii ON ii.id = sb.inventory_item_id
+        JOIN product_variants pv ON pv.id = ii.product_variant_id
+        JOIN products p ON p.id = pv.product_id
         WHERE sb.company_id = ${companyId}
           AND ${excludeVirtualTransitSql('w')}
           AND ${whScopeSb}
@@ -257,7 +257,7 @@ export class DashboardInventoryRepository {
         SELECT DISTINCT ON (ile.inventory_item_id)
           ile.inventory_item_id,
           ile.unit_cost
-        FROM public.inventory_ledger_entries ile
+        FROM inventory_ledger_entries ile
         WHERE ile.company_id = ${companyId}
           AND ile.unit_cost IS NOT NULL
         ORDER BY ile.inventory_item_id, ile.transaction_date DESC, ile.id DESC
@@ -287,12 +287,12 @@ export class DashboardInventoryRepository {
           END AS reorder_policy_source,
           lc.unit_cost
         FROM item_wh iw
-        LEFT JOIN public.inventory_reorder_policies wh_pol
+        LEFT JOIN inventory_reorder_policies wh_pol
           ON wh_pol.company_id = ${companyId}
           AND wh_pol.inventory_item_id = iw.inventory_item_id
           AND wh_pol.warehouse_id = iw.warehouse_id
           AND wh_pol.is_active = TRUE
-        LEFT JOIN public.inventory_reorder_policies co_pol
+        LEFT JOIN inventory_reorder_policies co_pol
           ON co_pol.company_id = ${companyId}
           AND co_pol.inventory_item_id = iw.inventory_item_id
           AND co_pol.warehouse_id IS NULL
@@ -418,12 +418,12 @@ export class DashboardInventoryRepository {
         pol.unit_price::text AS unit_price,
         COALESCE(c.code, 'EGP') AS currency_code,
         COUNT(*) OVER()::bigint AS total_count
-      FROM public.purchase_order_lines pol
-      JOIN public.purchase_orders po ON po.id = pol.purchase_order_id
-      JOIN public.suppliers s ON s.id = po.supplier_id
-      JOIN public.warehouses w ON w.id = po.warehouse_id
-      JOIN public.products p ON p.id = pol.product_id
-      LEFT JOIN public.currencies c ON c.id = po.currency_id
+      FROM purchase_order_lines pol
+      JOIN purchase_orders po ON po.id = pol.purchase_order_id
+      JOIN suppliers s ON s.id = po.supplier_id
+      JOIN warehouses w ON w.id = po.warehouse_id
+      JOIN products p ON p.id = pol.product_id
+      LEFT JOIN currencies c ON c.id = po.currency_id
       WHERE po.company_id = ${companyId}
         AND po.status IN ('APPROVED', 'PARTIALLY_RECEIVED')
         AND pol.remaining_base_quantity > 0
@@ -503,12 +503,12 @@ export class DashboardInventoryRepository {
         srl.quantity_released::text AS quantity_released,
         GREATEST(0, srl.quantity_reserved - srl.quantity_fulfilled - srl.quantity_released)::text AS net_reserved_quantity,
         COUNT(*) OVER()::bigint AS total_count
-      FROM public.stock_reservation_lines srl
-      JOIN public.stock_reservations sr ON sr.id = srl.reservation_id
-      JOIN public.warehouses w ON w.id = srl.warehouse_id
-      JOIN public.inventory_items ii ON ii.id = srl.inventory_item_id
-      JOIN public.product_variants pv ON pv.id = ii.product_variant_id
-      JOIN public.products p ON p.id = pv.product_id
+      FROM stock_reservation_lines srl
+      JOIN stock_reservations sr ON sr.id = srl.reservation_id
+      JOIN warehouses w ON w.id = srl.warehouse_id
+      JOIN inventory_items ii ON ii.id = srl.inventory_item_id
+      JOIN product_variants pv ON pv.id = ii.product_variant_id
+      JOIN products p ON p.id = pv.product_id
       WHERE sr.company_id = ${companyId}
         AND sr.status IN ('ACTIVE', 'PARTIALLY_FULFILLED')
         AND ${excludeVirtualTransitSql('w')}
@@ -561,7 +561,7 @@ export class DashboardInventoryRepository {
         SELECT DISTINCT ON (ile.inventory_item_id)
           ile.inventory_item_id,
           ile.unit_cost
-        FROM public.inventory_ledger_entries ile
+        FROM inventory_ledger_entries ile
         WHERE ile.company_id = ${companyId}
           AND ile.unit_cost IS NOT NULL
         ORDER BY ile.inventory_item_id, ile.transaction_date DESC, ile.id DESC
@@ -581,13 +581,13 @@ export class DashboardInventoryRepository {
         CASE WHEN lc.unit_cost IS NOT NULL THEN (sb.quantity_on_hand * lc.unit_cost)::text ELSE NULL END AS valuation_amount,
         sb.updated_at,
         COUNT(*) OVER()::bigint AS total_count
-      FROM public.stock_balances sb
-      JOIN public.warehouses w ON w.id = sb.warehouse_id
-      JOIN public.inventory_items ii ON ii.id = sb.inventory_item_id
-      JOIN public.product_variants pv ON pv.id = ii.product_variant_id
-      JOIN public.products p ON p.id = pv.product_id
-      LEFT JOIN public.warehouse_locations wl ON wl.id = sb.location_id
-      LEFT JOIN public.inventory_batches ib ON ib.id = sb.batch_id
+      FROM stock_balances sb
+      JOIN warehouses w ON w.id = sb.warehouse_id
+      JOIN inventory_items ii ON ii.id = sb.inventory_item_id
+      JOIN product_variants pv ON pv.id = ii.product_variant_id
+      JOIN products p ON p.id = pv.product_id
+      LEFT JOIN warehouse_locations wl ON wl.id = sb.location_id
+      LEFT JOIN inventory_batches ib ON ib.id = sb.batch_id
       LEFT JOIN latest_cost lc ON lc.inventory_item_id = sb.inventory_item_id
       WHERE sb.company_id = ${companyId}
         AND sb.quantity_on_hand > 0
@@ -666,12 +666,12 @@ export class DashboardInventoryRepository {
         ile.unit_cost::text AS unit_cost,
         CASE WHEN ile.unit_cost IS NOT NULL THEN ((ile.quantity_in + ile.quantity_out) * ile.unit_cost)::text ELSE NULL END AS valuation_amount,
         COUNT(*) OVER()::bigint AS total_count
-      FROM public.inventory_ledger_entries ile
-      JOIN public.inventory_transactions tx ON tx.id = ile.transaction_id
-      JOIN public.warehouses w ON w.id = ile.warehouse_id
-      JOIN public.inventory_items ii ON ii.id = ile.inventory_item_id
-      JOIN public.product_variants pv ON pv.id = ii.product_variant_id
-      JOIN public.products p ON p.id = pv.product_id
+      FROM inventory_ledger_entries ile
+      JOIN inventory_transactions tx ON tx.id = ile.transaction_id
+      JOIN warehouses w ON w.id = ile.warehouse_id
+      JOIN inventory_items ii ON ii.id = ile.inventory_item_id
+      JOIN product_variants pv ON pv.id = ii.product_variant_id
+      JOIN products p ON p.id = pv.product_id
       WHERE ile.company_id = ${companyId}
         AND ${excludeVirtualTransitSql('w')}
         AND ${whScopeIle}
@@ -725,7 +725,7 @@ export class DashboardInventoryRepository {
         SELECT DISTINCT ON (ile.inventory_item_id)
           ile.inventory_item_id,
           ile.unit_cost
-        FROM public.inventory_ledger_entries ile
+        FROM inventory_ledger_entries ile
         WHERE ile.company_id = ${companyId}
           AND ile.unit_cost IS NOT NULL
         ORDER BY ile.inventory_item_id, ile.transaction_date DESC, ile.id DESC
@@ -742,9 +742,9 @@ export class DashboardInventoryRepository {
         COALESCE(SUM(CASE WHEN sb.stock_status = 'AVAILABLE' THEN sb.quantity_reserved ELSE 0 END), 0)::text AS reserved_quantity,
         COALESCE(SUM(CASE WHEN sb.stock_status IN ('DAMAGED','QUARANTINED','EXPIRED','BLOCKED') THEN sb.quantity_on_hand ELSE 0 END), 0)::text AS restricted_quantity,
         COALESCE(SUM(CASE WHEN lc.unit_cost IS NOT NULL THEN GREATEST(0, COALESCE(sb.quantity_on_hand, 0)) * lc.unit_cost ELSE 0 END), 0)::text AS valuation_amount
-      FROM public.warehouses w
-      JOIN public.branches b ON b.id = w.branch_id
-      LEFT JOIN public.stock_balances sb ON sb.warehouse_id = w.id AND sb.company_id = ${companyId}
+      FROM warehouses w
+      JOIN branches b ON b.id = w.branch_id
+      LEFT JOIN stock_balances sb ON sb.warehouse_id = w.id AND sb.company_id = ${companyId}
       LEFT JOIN latest_cost lc ON lc.inventory_item_id = sb.inventory_item_id
       WHERE b.company_id = ${companyId}
         AND ${excludeVirtualTransitSql('w')}
@@ -800,10 +800,10 @@ export class DashboardInventoryRepository {
         COALESCE(SUM(CASE WHEN sb.stock_status = 'AVAILABLE' THEN GREATEST(0, sb.quantity_on_hand - sb.quantity_reserved) ELSE 0 END), 0)::text AS available_quantity,
         COALESCE(SUM(CASE WHEN sb.stock_status = 'AVAILABLE' THEN sb.quantity_reserved ELSE 0 END), 0)::text AS reserved_quantity,
         COUNT(*) OVER()::bigint AS total_count
-      FROM public.stock_balances sb
-      JOIN public.warehouses w ON w.id = sb.warehouse_id
-      LEFT JOIN public.warehouse_locations wl ON wl.id = sb.location_id
-      LEFT JOIN public.warehouse_zones wz ON wz.id = wl.zone_id
+      FROM stock_balances sb
+      JOIN warehouses w ON w.id = sb.warehouse_id
+      LEFT JOIN warehouse_locations wl ON wl.id = sb.location_id
+      LEFT JOIN warehouse_zones wz ON wz.id = wl.zone_id
       WHERE sb.company_id = ${companyId}
         AND ${excludeVirtualTransitSql('w')}
         AND ${whScopeSb}
@@ -857,11 +857,11 @@ export class DashboardInventoryRepository {
           p.name AS product_name,
           SUM(sb.quantity_on_hand) AS on_hand,
           SUM(CASE WHEN sb.stock_status = 'AVAILABLE' THEN GREATEST(0, sb.quantity_on_hand - sb.quantity_reserved) ELSE 0 END) AS avail_qty
-        FROM public.stock_balances sb
-        JOIN public.warehouses w ON w.id = sb.warehouse_id
-        JOIN public.inventory_items ii ON ii.id = sb.inventory_item_id
-        JOIN public.product_variants pv ON pv.id = ii.product_variant_id
-        JOIN public.products p ON p.id = pv.product_id
+        FROM stock_balances sb
+        JOIN warehouses w ON w.id = sb.warehouse_id
+        JOIN inventory_items ii ON ii.id = sb.inventory_item_id
+        JOIN product_variants pv ON pv.id = ii.product_variant_id
+        JOIN products p ON p.id = pv.product_id
         WHERE sb.company_id = ${companyId}
           AND ${excludeVirtualTransitSql('w')}
           AND ${whScopeSb}
@@ -873,8 +873,8 @@ export class DashboardInventoryRepository {
           ile.inventory_item_id,
           ile.warehouse_id,
           COALESCE(SUM(ile.quantity_out), 0) AS qty_out
-        FROM public.inventory_ledger_entries ile
-        JOIN public.inventory_transactions tx ON tx.id = ile.transaction_id
+        FROM inventory_ledger_entries ile
+        JOIN inventory_transactions tx ON tx.id = ile.transaction_id
         WHERE ile.company_id = ${companyId}
           AND tx.transaction_type IN ('SALES_ISSUE', 'TRANSFER_DISPATCH')
           AND ile.transaction_date >= NOW() - (${lookbackDays}::int * INTERVAL '1 day')
@@ -884,7 +884,7 @@ export class DashboardInventoryRepository {
         SELECT DISTINCT ON (ile.inventory_item_id)
           ile.inventory_item_id,
           ile.unit_cost
-        FROM public.inventory_ledger_entries ile
+        FROM inventory_ledger_entries ile
         WHERE ile.company_id = ${companyId}
           AND ile.unit_cost IS NOT NULL
         ORDER BY ile.inventory_item_id, ile.transaction_date DESC, ile.id DESC
@@ -953,9 +953,9 @@ export class DashboardInventoryRepository {
           sb.quantity_on_hand::text AS quantity_on_hand,
           sb.is_negative_override,
           sb.updated_at
-        FROM public.stock_balances sb
-        JOIN public.warehouses w ON w.id = sb.warehouse_id
-        JOIN public.inventory_items ii ON ii.id = sb.inventory_item_id
+        FROM stock_balances sb
+        JOIN warehouses w ON w.id = sb.warehouse_id
+        JOIN inventory_items ii ON ii.id = sb.inventory_item_id
         WHERE sb.company_id = ${companyId}
           AND (sb.quantity_on_hand < 0 OR sb.is_negative_override = TRUE)
           AND ${excludeVirtualTransitSql('w')}
@@ -980,8 +980,8 @@ export class DashboardInventoryRepository {
           w.name AS warehouse_name,
           sr.discrepant_items_count,
           sr.reconciliation_date
-        FROM public.stock_reconciliations sr
-        JOIN public.warehouses w ON w.id = sr.warehouse_id
+        FROM stock_reconciliations sr
+        JOIN warehouses w ON w.id = sr.warehouse_id
         WHERE sr.company_id = ${companyId}
           AND sr.status = 'DISCREPANCY_DETECTED'
           AND ${excludeVirtualTransitSql('w')}

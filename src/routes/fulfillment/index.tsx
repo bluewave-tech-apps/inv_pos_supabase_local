@@ -6,6 +6,7 @@
  */
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { getFulfillmentDashboardKPIsFn } from '@/modules/fulfillment/api/fulfillment-dashboard.server';
@@ -30,6 +31,7 @@ export const Route = createFileRoute('/fulfillment/')({
 });
 
 function FulfillmentDashboardPage() {
+  const { t } = useTranslation('fulfillment');
   const companyId = '1';
 
   const { data: kpis, isLoading } = useQuery({
@@ -52,15 +54,69 @@ function FulfillmentDashboardPage() {
   const activeKpis = kpis ?? defaultKpis;
 
   const quickActions = [
-    { title: 'Allocation Queue', desc: 'Assign warehouse & reserves', to: '/fulfillment/allocation', icon: Layers, color: 'text-blue-600' },
-    { title: 'Picking Waves', desc: 'Scan barcodes & pick items', to: '/fulfillment/picking', icon: Package, color: 'text-indigo-600' },
-    { title: 'Packing Stations', desc: 'Multi-package carton packing', to: '/fulfillment/packing', icon: Package, color: 'text-sky-600' },
-    { title: 'Dispatch Center', desc: 'Carrier handover & 3PL sync', to: '/fulfillment/dispatch', icon: Truck, color: 'text-amber-600' },
-    { title: 'Customer Pickups', desc: 'Verify OTP & hand over parcels', to: '/fulfillment/pickup', icon: Store, color: 'text-emerald-600' },
-    { title: 'Fleetbase Fleet Hub', desc: 'Addresses, order types & live fleet', to: '/fulfillment/fleetbase', icon: Truck, color: 'text-blue-600' },
-    { title: 'Delivery Reviews', desc: 'Audit photo & signature proofs', to: '/fulfillment/review', icon: ShieldCheck, color: 'text-purple-600' },
-    { title: 'Live Fleet Tracking', desc: 'Active driver GPS telemetry', to: '/fulfillment/tracking', icon: Navigation, color: 'text-blue-500' },
-    { title: 'Exceptions Queue', desc: 'Damaged & shortage tickets', to: '/fulfillment/exceptions', icon: ShieldAlert, color: 'text-destructive' },
+    {
+      title: t('pages.dashboard.tiles.allocationTitle'),
+      desc: t('pages.dashboard.tiles.allocationDesc'),
+      to: '/fulfillment/allocation',
+      icon: Layers,
+      color: 'text-blue-600',
+    },
+    {
+      title: t('pages.dashboard.tiles.pickingTitle'),
+      desc: t('pages.dashboard.tiles.pickingDesc'),
+      to: '/fulfillment/picking',
+      icon: Package,
+      color: 'text-indigo-600',
+    },
+    {
+      title: t('pages.dashboard.tiles.packingTitle'),
+      desc: t('pages.dashboard.tiles.packingDesc'),
+      to: '/fulfillment/packing',
+      icon: Package,
+      color: 'text-sky-600',
+    },
+    {
+      title: t('pages.dashboard.tiles.dispatchTitle'),
+      desc: t('pages.dashboard.tiles.dispatchDesc'),
+      to: '/fulfillment/dispatch',
+      icon: Truck,
+      color: 'text-amber-600',
+    },
+    {
+      title: t('pages.dashboard.tiles.pickupTitle'),
+      desc: t('pages.dashboard.tiles.pickupDesc'),
+      to: '/fulfillment/pickup',
+      icon: Store,
+      color: 'text-emerald-600',
+    },
+    {
+      title: t('pages.dashboard.tiles.fleetbaseTitle'),
+      desc: t('pages.dashboard.tiles.fleetbaseDesc'),
+      to: '/fulfillment/fleetbase',
+      icon: Truck,
+      color: 'text-blue-600',
+    },
+    {
+      title: t('pages.dashboard.tiles.reviewTitle'),
+      desc: t('pages.dashboard.tiles.reviewDesc'),
+      to: '/fulfillment/review',
+      icon: ShieldCheck,
+      color: 'text-purple-600',
+    },
+    {
+      title: t('pages.dashboard.tiles.trackingTitle'),
+      desc: t('pages.dashboard.tiles.trackingDesc'),
+      to: '/fulfillment/tracking',
+      icon: Navigation,
+      color: 'text-blue-500',
+    },
+    {
+      title: t('pages.dashboard.tiles.exceptionsTitle'),
+      desc: t('pages.dashboard.tiles.exceptionsDesc'),
+      to: '/fulfillment/exceptions',
+      icon: ShieldAlert,
+      color: 'text-destructive',
+    },
   ];
 
   return (
@@ -68,25 +124,28 @@ function FulfillmentDashboardPage() {
       {/* Page Title Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Fulfillment & Logistics Command Center</h1>
+          <h1 className="text-2xl font-bold tracking-tight">
+            {t('pages.dashboard.title')}
+          </h1>
           <p className="text-sm text-muted-foreground">
-            End-to-end operational visibility: allocation, picking, packing, dispatch, and proof of delivery
+            {t('pages.dashboard.subtitle')}
           </p>
         </div>
         <div className="flex gap-2">
           <Link to="/fulfillment/fleetbase">
             <Button variant="outline" size="sm" className="gap-1.5 border-blue-200 text-blue-700 hover:bg-blue-50">
-              <Truck className="w-4 h-4 text-blue-600" /> Fleetbase Hub
+              <Truck className="w-4 h-4 text-blue-600" /> {t('pages.dashboard.fleetbaseHubBtn')}
             </Button>
           </Link>
           <Link to="/fulfillment/settings">
             <Button variant="outline" size="sm" className="gap-1.5">
-              <Settings className="w-4 h-4" /> Settings
+              <Settings className="w-4 h-4" /> {t('pages.dashboard.settingsBtn')}
             </Button>
           </Link>
           <Link to="/fulfillment/orders">
             <Button size="sm" className="gap-1.5">
-              View All Orders <ArrowRight className="w-4 h-4" />
+              {t('pages.dashboard.viewAllOrdersBtn')}{' '}
+              <ArrowRight className="w-4 h-4 rtl:rotate-180" />
             </Button>
           </Link>
         </div>
@@ -104,8 +163,10 @@ function FulfillmentDashboardPage() {
       {/* Quick Access Tiles */}
       <Card className="shadow-sm">
         <CardHeader>
-          <CardTitle className="text-base font-semibold">Operational Workflows</CardTitle>
-          <CardDescription>Direct navigation to warehouse stations and last-mile dispatch counters</CardDescription>
+          <CardTitle className="text-base font-semibold">
+            {t('pages.dashboard.workflowsTitle')}
+          </CardTitle>
+          <CardDescription>{t('pages.dashboard.workflowsDesc')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

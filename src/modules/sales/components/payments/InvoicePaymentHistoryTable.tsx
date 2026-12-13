@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -9,6 +10,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { formatLocaleCurrency, formatLocaleDateTime } from '@/lib/i18n/format';
+import { translateSalesEnum } from '@/modules/sales/utils/sales-i18n';
 
 interface AllocationRecord {
   id: string;
@@ -27,29 +30,33 @@ interface InvoicePaymentHistoryTableProps {
 
 export const InvoicePaymentHistoryTable: React.FC<InvoicePaymentHistoryTableProps> = ({
   allocations,
-  title = 'Payment Allocation History',
+  title,
 }) => {
+  const { t, i18n } = useTranslation('sales');
+
   return (
     <Card>
       <CardHeader className="border-b">
-        <CardTitle className="text-base">{title}</CardTitle>
+        <CardTitle className="text-base">
+          {title ?? t('payments.history.defaultTitle')}
+        </CardTitle>
       </CardHeader>
       <CardContent className="p-0">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Payment #</TableHead>
-              <TableHead>Method</TableHead>
-              <TableHead>Reference</TableHead>
-              <TableHead>Allocated At</TableHead>
-              <TableHead className="text-right">Allocated Amount</TableHead>
+              <TableHead>{t('payments.history.colPaymentNumber')}</TableHead>
+              <TableHead>{t('payments.history.colMethod')}</TableHead>
+              <TableHead>{t('payments.history.colReference')}</TableHead>
+              <TableHead>{t('payments.history.colAllocatedAt')}</TableHead>
+              <TableHead className="text-end">{t('payments.history.colAllocatedAmount')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {allocations.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={5} className="text-center py-6 text-muted-foreground">
-                  No payments allocated yet.
+                  {t('payments.history.empty')}
                 </TableCell>
               </TableRow>
             ) : (
@@ -59,16 +66,18 @@ export const InvoicePaymentHistoryTable: React.FC<InvoicePaymentHistoryTableProp
                     {row.paymentNumber}
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline">{row.paymentMethod}</Badge>
+                    <Badge variant="outline">
+                      {translateSalesEnum(t, 'paymentMethod', row.paymentMethod)}
+                    </Badge>
                   </TableCell>
                   <TableCell className="font-mono text-xs text-muted-foreground">
                     {row.paymentReference || '—'}
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">
-                    {new Date(row.allocatedAt).toLocaleString()}
+                    {formatLocaleDateTime(row.allocatedAt, i18n.language)}
                   </TableCell>
-                  <TableCell className="text-right font-mono font-semibold text-emerald-700">
-                    ${Number(row.allocatedAmount).toFixed(2)}
+                  <TableCell className="text-end font-mono font-semibold text-emerald-700">
+                    {formatLocaleCurrency(row.allocatedAmount, 'EGP', i18n.language)}
                   </TableCell>
                 </TableRow>
               ))

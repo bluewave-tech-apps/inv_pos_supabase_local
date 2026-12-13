@@ -62,7 +62,7 @@ export function buildWarehouseScopeSql(
   if (ctx.requestedFilters.branchId !== null) {
     parts.push(
       Prisma.sql`(${Prisma.raw(branchColumnSql)} = ${ctx.requestedFilters.branchId} OR EXISTS (
-        SELECT 1 FROM public.warehouse_service_branches wsb
+        SELECT 1 FROM warehouse_service_branches wsb
         WHERE wsb.warehouse_id = ${Prisma.raw(warehouseColumnSql)}
           AND wsb.branch_id = ${ctx.requestedFilters.branchId}
           AND wsb.approval_status = 'APPROVED'

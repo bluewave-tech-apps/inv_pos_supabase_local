@@ -90,7 +90,7 @@ export class StockReservationsService implements IStockReservationsService {
         if (locId !== null) {
           lockedRows = await tx.$queryRaw`
             SELECT id, location_id, batch_id, quantity_on_hand, quantity_reserved, is_negative_override, version 
-            FROM public.stock_balances 
+            FROM stock_balances 
             WHERE company_id = ${companyIdBigInt}
               AND inventory_item_id = ${itemId}
               AND warehouse_id = ${whId}
@@ -104,7 +104,7 @@ export class StockReservationsService implements IStockReservationsService {
           // Auto-allocate across available locations/batches in the warehouse, largest available first
           lockedRows = await tx.$queryRaw`
             SELECT id, location_id, batch_id, quantity_on_hand, quantity_reserved, is_negative_override, version 
-            FROM public.stock_balances 
+            FROM stock_balances 
             WHERE company_id = ${companyIdBigInt}
               AND inventory_item_id = ${itemId}
               AND warehouse_id = ${whId}
@@ -119,7 +119,7 @@ export class StockReservationsService implements IStockReservationsService {
           // Perform diagnostic inspection to explain why
           const diagnosticRows: any[] = await tx.$queryRaw`
             SELECT id, location_id, stock_status, quantity_on_hand, quantity_reserved
-            FROM public.stock_balances
+            FROM stock_balances
             WHERE company_id = ${companyIdBigInt}
               AND inventory_item_id = ${itemId}
               AND warehouse_id = ${whId}
@@ -207,7 +207,7 @@ export class StockReservationsService implements IStockReservationsService {
           // Increment reserved quantity in stock_balances
           const newReserved = reserved.plus(allocFromRow);
           await tx.$executeRaw`
-            UPDATE public.stock_balances
+            UPDATE stock_balances
             SET quantity_reserved = ${newReserved.toFixed(4)}::numeric,
                 version = version + 1,
                 updated_at = now()
@@ -341,7 +341,7 @@ export class StockReservationsService implements IStockReservationsService {
         // Decrement reserved quantity from stock_balances
         const lockedRows: any[] = await tx.$queryRaw`
           SELECT id, quantity_on_hand, quantity_reserved
-          FROM public.stock_balances
+          FROM stock_balances
           WHERE company_id = ${reservation.companyId}
             AND inventory_item_id = ${line.inventoryItemId}
             AND warehouse_id = ${line.warehouseId}
@@ -355,7 +355,7 @@ export class StockReservationsService implements IStockReservationsService {
           const currentReserved = new Decimal(lockedRows[0].quantity_reserved.toString());
           const newReserved = Decimal.max(0, currentReserved.minus(qty));
           await tx.$executeRaw`
-            UPDATE public.stock_balances
+            UPDATE stock_balances
             SET quantity_reserved = ${newReserved.toFixed(4)}::numeric,
                 version = version + 1,
                 updated_at = now()
@@ -447,7 +447,7 @@ export class StockReservationsService implements IStockReservationsService {
         // Decrement reserved in stock_balances
         const lockedRows: any[] = await tx.$queryRaw`
           SELECT id, quantity_reserved
-          FROM public.stock_balances
+          FROM stock_balances
           WHERE company_id = ${reservation.companyId}
             AND inventory_item_id = ${line.inventoryItemId}
             AND warehouse_id = ${line.warehouseId}
@@ -461,7 +461,7 @@ export class StockReservationsService implements IStockReservationsService {
           const currentReserved = new Decimal(lockedRows[0].quantity_reserved.toString());
           const newReserved = Decimal.max(0, currentReserved.minus(releaseQty));
           await tx.$executeRaw`
-            UPDATE public.stock_balances
+            UPDATE stock_balances
             SET quantity_reserved = ${newReserved.toFixed(4)}::numeric,
                 version = version + 1,
                 updated_at = now()
@@ -541,7 +541,7 @@ export class StockReservationsService implements IStockReservationsService {
           if (remainingToRelease.isPositive()) {
             const lockedRows: any[] = await tx.$queryRaw`
               SELECT id, quantity_reserved
-              FROM public.stock_balances
+              FROM stock_balances
               WHERE company_id = ${res.companyId}
                 AND inventory_item_id = ${line.inventoryItemId}
                 AND warehouse_id = ${line.warehouseId}
@@ -555,7 +555,7 @@ export class StockReservationsService implements IStockReservationsService {
               const currentReserved = new Decimal(lockedRows[0].quantity_reserved.toString());
               const newReserved = Decimal.max(0, currentReserved.minus(remainingToRelease));
               await tx.$executeRaw`
-                UPDATE public.stock_balances
+                UPDATE stock_balances
                 SET quantity_reserved = ${newReserved.toFixed(4)}::numeric,
                     version = version + 1,
                     updated_at = now()

@@ -6,7 +6,10 @@
  */
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { formatLocaleDateTime } from '@/lib/i18n/format';
+import { translateFulfillmentEnum } from '../../utils/fulfillment-i18n';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -52,6 +55,7 @@ export const DeliveryTrackingMap: React.FC<DeliveryTrackingMapProps> = ({
   isLoading = false,
   onRefresh,
 }) => {
+  const { t, i18n } = useTranslation('fulfillment');
   const effectiveStatus = liveTracking?.shipmentStatus || status;
   const isActive =
     effectiveStatus === 'DISPATCHED' ||
@@ -83,18 +87,26 @@ export const DeliveryTrackingMap: React.FC<DeliveryTrackingMapProps> = ({
           <div>
             <CardTitle className="text-lg flex flex-wrap items-center gap-2">
               <Navigation className="w-5 h-5 text-primary" />
-              <span>Live Delivery Telemetry - #{shipmentNumber}</span>
+              <span>{t('components.trackingMap.title', { shipmentNumber })}</span>
               {liveTracking?.fleetbaseStatus && (
                 <Badge variant="outline" className="text-[11px] font-mono uppercase">
-                  Fleetbase: {liveTracking.fleetbaseStatus}
+                  {t('components.trackingMap.fleetbasePrefix', {
+                    status: translateFulfillmentEnum(
+                      t,
+                      'fleetbaseStatuses',
+                      liveTracking.fleetbaseStatus
+                    ),
+                  })}
                 </Badge>
               )}
             </CardTitle>
             <CardDescription className="flex flex-wrap items-center gap-2 mt-1">
-              <span>Real-time Fleetbase status, tracking code, and route surveillance</span>
+              <span>{t('components.trackingMap.description')}</span>
               {liveTracking?.fleetbaseOrderId && (
-                <span className="font-mono text-[11px] text-muted-foreground">
-                  • Order: {liveTracking.fleetbaseOrderId}
+                <span className="font-mono text-[11px] text-muted-foreground" dir="ltr">
+                  {t('components.trackingMap.orderSuffix', {
+                    orderId: liveTracking.fleetbaseOrderId,
+                  })}
                 </span>
               )}
             </CardDescription>
@@ -107,7 +119,7 @@ export const DeliveryTrackingMap: React.FC<DeliveryTrackingMapProps> = ({
                 size="sm"
                 className="h-8 text-xs font-mono text-blue-600 border-blue-200 hover:bg-blue-50 gap-1.5"
               >
-                <a href={trackingUrl} target="_blank" rel="noopener noreferrer">
+                <a href={trackingUrl} target="_blank" rel="noopener noreferrer" dir="ltr">
                   <span>{liveTracking.trackingNumber}</span>
                   <ExternalLink className="w-3 h-3" />
                 </a>
@@ -115,17 +127,22 @@ export const DeliveryTrackingMap: React.FC<DeliveryTrackingMapProps> = ({
             )}
             {isActive ? (
               <Badge className="bg-emerald-600 text-white animate-pulse">
-                <Truck className="w-3 h-3 mr-1" />{' '}
-                {effectiveStatus === 'IN_TRANSIT' ? 'In Transit' : 'Active Delivery'}
+                <Truck className="w-3 h-3 me-1" />{' '}
+                {effectiveStatus === 'IN_TRANSIT'
+                  ? t('statuses.IN_TRANSIT')
+                  : t('components.trackingMap.activeDelivery')}
               </Badge>
             ) : isCompleted ? (
               <Badge className="bg-emerald-700 text-white flex items-center gap-1">
                 <CheckCircle2 className="w-3 h-3" />{' '}
-                {effectiveStatus === 'AWAITING_REVIEW' ? 'Awaiting Review' : 'Delivered'}
+                {effectiveStatus === 'AWAITING_REVIEW'
+                  ? t('statuses.AWAITING_REVIEW')
+                  : t('statuses.DELIVERED')}
               </Badge>
             ) : (
               <Badge variant="outline" className="text-muted-foreground flex items-center gap-1">
-                <Shield className="w-3 h-3 text-amber-500" /> {effectiveStatus.replace(/_/g, ' ')}
+                <Shield className="w-3 h-3 text-amber-500" />{' '}
+                {translateFulfillmentEnum(t, 'statuses', effectiveStatus)}
               </Badge>
             )}
             {onRefresh && (
@@ -136,8 +153,8 @@ export const DeliveryTrackingMap: React.FC<DeliveryTrackingMapProps> = ({
                 disabled={isLoading}
                 className="h-8 text-xs"
               >
-                <RefreshCw className={`w-3.5 h-3.5 mr-1 ${isLoading ? 'animate-spin' : ''}`} />
-                Refresh
+                <RefreshCw className={`w-3.5 h-3.5 me-1 ${isLoading ? 'animate-spin' : ''}`} />
+                {t('common.refresh')}
               </Button>
             )}
           </div>
@@ -167,17 +184,22 @@ export const DeliveryTrackingMap: React.FC<DeliveryTrackingMapProps> = ({
               <div className="bg-secondary/90 text-foreground px-3.5 py-2 rounded-lg border border-border text-xs backdrop-blur space-y-1 text-center shadow-md">
                 <div className="font-semibold flex items-center justify-center gap-1.5">
                   <User className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>{driverName || `Driver #${effectiveTelemetry.driverId}`}</span>
+                  <span>
+                    {driverName ||
+                      t('components.trackingMap.driverFallback', {
+                        id: effectiveTelemetry.driverId,
+                      })}
+                  </span>
                 </div>
                 {driverPhone && (
-                  <div className="text-[11px] text-muted-foreground font-mono flex items-center justify-center gap-1">
+                  <div className="text-[11px] text-muted-foreground font-mono flex items-center justify-center gap-1" dir="ltr">
                     <Phone className="w-3 h-3" /> {driverPhone}
                   </div>
                 )}
                 {vehicleLabel && (
                   <div className="text-[11px] text-muted-foreground">{vehicleLabel}</div>
                 )}
-                <div className="text-[11px] text-foreground/85 font-mono">
+                <div className="text-[11px] text-foreground/85 font-mono" dir="ltr">
                   {effectiveTelemetry.latitude.toFixed(5)}° N,{' '}
                   {effectiveTelemetry.longitude.toFixed(5)}° E
                 </div>
@@ -187,12 +209,14 @@ export const DeliveryTrackingMap: React.FC<DeliveryTrackingMapProps> = ({
             <div className="relative z-10 text-center p-6 max-w-sm text-muted-foreground">
               <Truck className="w-10 h-10 text-blue-500 mx-auto mb-2" />
               <div className="text-sm font-medium text-foreground mb-1">
-                Awaiting Live GPS from Fleetbase Driver
+                {t('components.trackingMap.awaitingGpsTitle')}
               </div>
               <p className="text-xs text-muted-foreground">
                 {driverName
-                  ? `Assigned to ${driverName}${driverPhone ? ` (${driverPhone})` : ''}. Live coordinates will appear once the driver app reports GPS telemetry.`
-                  : 'Order is synced with Fleetbase and waiting for driver GPS telemetry.'}
+                  ? t('components.trackingMap.awaitingGpsAssigned', {
+                      driverName: `${driverName}${driverPhone ? ` (${driverPhone})` : ''}`,
+                    })
+                  : t('components.trackingMap.awaitingGpsUnassigned')}
               </p>
             </div>
           ) : (
@@ -203,23 +227,24 @@ export const DeliveryTrackingMap: React.FC<DeliveryTrackingMapProps> = ({
                 <Shield className="w-10 h-10 text-amber-400 mx-auto mb-2" />
               )}
               <div className="text-sm font-medium text-foreground mb-1">
-                {isCompleted ? 'Delivery Completed — Telemetry Masked' : 'Telemetry Coordinates Masked'}
+                {isCompleted
+                  ? t('components.trackingMap.completedMaskedTitle')
+                  : t('components.trackingMap.pendingMaskedTitle')}
               </div>
               <p className="text-xs text-muted-foreground">
-                Driver location telemetry is accessible only while a delivery is actively in-transit.
-                Coordinates are masked before dispatch and following delivery for driver privacy.
+                {t('components.trackingMap.maskedDesc')}
               </p>
             </div>
           )}
 
           {/* Origin Pickup Pin overlay */}
           {liveTracking?.pickup && (
-            <div className="hidden sm:block absolute top-4 left-4 bg-secondary/85 backdrop-blur border border-border text-foreground p-2.5 rounded-md text-xs shadow-md max-w-xs">
+            <div className="hidden sm:block absolute top-4 start-4 bg-secondary/85 backdrop-blur border border-border text-foreground p-2.5 rounded-md text-xs shadow-md max-w-xs">
               <div className="flex items-center gap-1.5 font-semibold text-blue-400 mb-0.5">
-                <Building2 className="w-3.5 h-3.5" /> Pickup Hub
+                <Building2 className="w-3.5 h-3.5" /> {t('components.trackingMap.pickupHubLabel')}
               </div>
               <div className="font-medium truncate">
-                {liveTracking.pickup.name || 'Origin Hub'}
+                {liveTracking.pickup.name || t('components.trackingMap.originHubFallback')}
               </div>
               {liveTracking.pickup.address && (
                 <div className="text-[11px] text-foreground/85 truncate">
@@ -227,7 +252,7 @@ export const DeliveryTrackingMap: React.FC<DeliveryTrackingMapProps> = ({
                 </div>
               )}
               {liveTracking.pickup.latitude != null && liveTracking.pickup.longitude != null && (
-                <div className="text-[10px] font-mono text-muted-foreground mt-0.5">
+                <div className="text-[10px] font-mono text-muted-foreground mt-0.5" dir="ltr">
                   {liveTracking.pickup.latitude.toFixed(4)},{' '}
                   {liveTracking.pickup.longitude.toFixed(4)}
                 </div>
@@ -236,9 +261,9 @@ export const DeliveryTrackingMap: React.FC<DeliveryTrackingMapProps> = ({
           )}
 
           {/* Destination Pin overlay */}
-          <div className="hidden sm:block absolute top-4 right-4 bg-secondary/85 backdrop-blur border border-border text-foreground p-2.5 rounded-md text-xs shadow-md max-w-xs">
+          <div className="hidden sm:block absolute top-4 end-4 bg-secondary/85 backdrop-blur border border-border text-foreground p-2.5 rounded-md text-xs shadow-md max-w-xs">
             <div className="flex items-center gap-1.5 font-semibold text-emerald-400 mb-0.5">
-              <MapPin className="w-3.5 h-3.5" /> Destination
+              <MapPin className="w-3.5 h-3.5" /> {t('components.trackingMap.destinationLabel')}
             </div>
             <div className="font-medium truncate">
               {liveTracking?.dropoff?.name || recipientName}
@@ -248,7 +273,7 @@ export const DeliveryTrackingMap: React.FC<DeliveryTrackingMapProps> = ({
             </div>
             {liveTracking?.dropoff?.latitude != null &&
               liveTracking?.dropoff?.longitude != null && (
-                <div className="text-[10px] font-mono text-muted-foreground mt-0.5">
+                <div className="text-[10px] font-mono text-muted-foreground mt-0.5" dir="ltr">
                   {liveTracking.dropoff.latitude.toFixed(4)},{' '}
                   {liveTracking.dropoff.longitude.toFixed(4)}
                 </div>
@@ -258,27 +283,43 @@ export const DeliveryTrackingMap: React.FC<DeliveryTrackingMapProps> = ({
 
         {/* Telemetry Stats Bar */}
         {isActive && effectiveTelemetry && (
-          <div className="grid grid-cols-3 divide-x border-t p-3 text-xs bg-muted/20">
+          <div className="grid grid-cols-3 divide-x rtl:divide-x-reverse border-t p-3 text-xs bg-muted/20">
             <div className="px-3 flex items-center gap-2">
               <Gauge className="w-4 h-4 text-primary" />
               <div>
-                <span className="text-muted-foreground block text-[10px]">Speed</span>
-                <span className="font-semibold">{effectiveTelemetry.speed || 0} km/h</span>
+                <span className="text-muted-foreground block text-[10px]">
+                  {t('components.trackingMap.speedLabel')}
+                </span>
+                <span className="font-semibold">
+                  {t('components.trackingMap.speedUnit', {
+                    speed: effectiveTelemetry.speed || 0,
+                  })}
+                </span>
               </div>
             </div>
             <div className="px-3 flex items-center gap-2">
               <Compass className="w-4 h-4 text-primary" />
               <div>
-                <span className="text-muted-foreground block text-[10px]">Heading</span>
-                <span className="font-semibold">{effectiveTelemetry.heading || 0}°</span>
+                <span className="text-muted-foreground block text-[10px]">
+                  {t('components.trackingMap.headingLabel')}
+                </span>
+                <span className="font-semibold" dir="ltr">
+                  {effectiveTelemetry.heading || 0}°
+                </span>
               </div>
             </div>
             <div className="px-3 flex items-center gap-2">
               <Clock className="w-4 h-4 text-primary" />
               <div>
-                <span className="text-muted-foreground block text-[10px]">Last Update</span>
+                <span className="text-muted-foreground block text-[10px]">
+                  {t('components.trackingMap.lastUpdateLabel')}
+                </span>
                 <span className="font-semibold">
-                  {new Date(effectiveTelemetry.updatedAt).toLocaleTimeString()}
+                  {formatLocaleDateTime(effectiveTelemetry.updatedAt, i18n.language, {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                  })}
                 </span>
               </div>
             </div>
@@ -291,10 +332,18 @@ export const DeliveryTrackingMap: React.FC<DeliveryTrackingMapProps> = ({
             <div className="flex items-center justify-between">
               <div className="text-xs font-semibold flex items-center gap-1.5">
                 <RouteIcon className="w-3.5 h-3.5 text-primary" />
-                Fleetbase Tracking Timeline ({liveTracking.trackingStatuses.length})
+                {t('components.trackingMap.timelineTitle', {
+                  count: liveTracking.trackingStatuses.length,
+                })}
               </div>
               <span className="text-[10px] text-muted-foreground font-mono">
-                Synced {new Date(liveTracking.syncedAt).toLocaleTimeString()}
+                {t('components.trackingMap.syncedAt', {
+                  time: formatLocaleDateTime(liveTracking.syncedAt, i18n.language, {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                  }),
+                })}
               </span>
             </div>
             <div className="space-y-2">
@@ -313,9 +362,11 @@ export const DeliveryTrackingMap: React.FC<DeliveryTrackingMapProps> = ({
                       />
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-semibold text-foreground">{step.status}</span>
+                          <span className="font-semibold text-foreground">
+                            {translateFulfillmentEnum(t, 'fleetbaseStatuses', step.status)}
+                          </span>
                           {step.code && (
-                            <Badge variant="outline" className="text-[10px] font-mono">
+                            <Badge variant="outline" className="text-[10px] font-mono" dir="ltr">
                               {step.code}
                             </Badge>
                           )}
@@ -329,7 +380,7 @@ export const DeliveryTrackingMap: React.FC<DeliveryTrackingMapProps> = ({
                     </div>
                     {step.createdAt && (
                       <span className="text-[10px] font-mono text-muted-foreground shrink-0">
-                        {new Date(step.createdAt).toLocaleString()}
+                        {formatLocaleDateTime(step.createdAt, i18n.language)}
                       </span>
                     )}
                   </div>

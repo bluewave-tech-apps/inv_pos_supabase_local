@@ -95,7 +95,7 @@ export class RefundOutboxWorkerService {
     const claimed = await prisma.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<OutboxRow[]>`
         SELECT id, event_type, aggregate_type, aggregate_id, payload, retry_count
-        FROM public.event_outbox
+        FROM event_outbox
         WHERE status = 'PENDING'::"OutboxStatus"
           AND event_type LIKE 'refund.%'
           AND retry_count < ${MAX_RETRIES}

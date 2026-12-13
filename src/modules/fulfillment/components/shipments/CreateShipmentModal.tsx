@@ -5,6 +5,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Dialog,
@@ -74,6 +75,7 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
   onClose,
   onCreated,
 }) => {
+  const { t } = useTranslation('fulfillment');
   const queryClient = useQueryClient();
 
   const [shipmentType, setShipmentType] = useState<ShipmentType>('COMPANY_DELIVERY');
@@ -193,10 +195,20 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
       });
     },
     onSuccess: (created) => {
-      const codeSuffix = created.pickupVerificationCode
-        ? ` (Pickup Code: ${created.pickupVerificationCode})`
-        : '';
-      toast.success(`Shipment ${created.shipmentNumber} created${codeSuffix}`);
+      if (created.pickupVerificationCode) {
+        toast.success(
+          t('components.createShipmentModal.toasts.createdWithCode', {
+            shipmentNumber: created.shipmentNumber,
+            code: created.pickupVerificationCode,
+          })
+        );
+      } else {
+        toast.success(
+          t('components.createShipmentModal.toasts.created', {
+            shipmentNumber: created.shipmentNumber,
+          })
+        );
+      }
       queryClient.invalidateQueries({ queryKey: ['shipments'] });
       queryClient.invalidateQueries({ queryKey: ['shipments-dispatch'] });
       queryClient.invalidateQueries({ queryKey: ['fulfillment-detail'] });
@@ -206,30 +218,34 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
       onClose();
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error ? err.message : 'Failed to create shipment');
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : t('components.createShipmentModal.toasts.createError')
+      );
     },
   });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!recipientName.trim()) {
-      toast.error('Recipient name is required');
+      toast.error(t('components.createShipmentModal.validation.recipientRequired'));
       return;
     }
     if (recipientPhone.trim().length < 6) {
-      toast.error('Recipient phone must be at least 6 characters');
+      toast.error(t('components.createShipmentModal.validation.phoneMinLength'));
       return;
     }
     if (country.trim().length < 2) {
-      toast.error('Country is required (at least 2 characters)');
+      toast.error(t('components.createShipmentModal.validation.countryMinLength'));
       return;
     }
     if (!city.trim()) {
-      toast.error('City is required');
+      toast.error(t('components.createShipmentModal.validation.cityRequired'));
       return;
     }
     if (!street.trim()) {
-      toast.error('Street is required');
+      toast.error(t('components.createShipmentModal.validation.streetRequired'));
       return;
     }
     createShipmentMutation.mutate();
@@ -241,17 +257,19 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Truck className="h-5 w-5 text-primary" />
-            Create Shipment for {fulfillmentNumber}
+            {t('components.createShipmentModal.title', { fulfillmentNumber })}
           </DialogTitle>
           <DialogDescription>
-            Capture delivery method and immutable recipient address snapshot before Goods Issue and dispatch.
+            {t('components.createShipmentModal.description')}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <Label htmlFor="shipment-type" className="text-xs">Shipment Type</Label>
+              <Label htmlFor="shipment-type" className="text-xs">
+                {t('components.createShipmentModal.shipmentType')}
+              </Label>
               <Select
                 value={shipmentType}
                 onValueChange={(v) => setShipmentType(v as ShipmentType)}
@@ -260,27 +278,32 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="COMPANY_DELIVERY">Company Delivery</SelectItem>
-                  <SelectItem value="COURIER_DELIVERY">Courier Delivery</SelectItem>
-                  <SelectItem value="CUSTOMER_PICKUP">Customer Pickup</SelectItem>
-                  <SelectItem value="INTERNAL_TRANSFER_DELIVERY">Internal Transfer</SelectItem>
+                  <SelectItem value="COMPANY_DELIVERY">{t('shipmentTypes.COMPANY_DELIVERY')}</SelectItem>
+                  <SelectItem value="COURIER_DELIVERY">{t('shipmentTypes.COURIER_DELIVERY')}</SelectItem>
+                  <SelectItem value="CUSTOMER_PICKUP">{t('shipmentTypes.CUSTOMER_PICKUP')}</SelectItem>
+                  <SelectItem value="INTERNAL_TRANSFER_DELIVERY">{t('shipmentTypes.INTERNAL_TRANSFER_DELIVERY')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             <div>
-              <Label htmlFor="carrier-code" className="text-xs">Carrier Code (Optional)</Label>
+              <Label htmlFor="carrier-code" className="text-xs">
+                {t('components.createShipmentModal.carrierCode')}
+              </Label>
               <Input
                 id="carrier-code"
                 className="h-9 text-xs"
-                placeholder="e.g. DHL, ARAMEX"
+                placeholder={t('components.createShipmentModal.carrierPlaceholder')}
                 value={carrierCode}
                 onChange={(e) => setCarrierCode(e.target.value)}
+                dir="ltr"
               />
             </div>
 
             <div>
-              <Label htmlFor="delivery-fee" className="text-xs">Delivery Fee</Label>
+              <Label htmlFor="delivery-fee" className="text-xs">
+                {t('components.createShipmentModal.deliveryFee')}
+              </Label>
               <Input
                 id="delivery-fee"
                 type="number"
@@ -298,15 +321,18 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <Label className="text-xs font-semibold flex items-center gap-1.5">
                   <MapPin className="h-3.5 w-3.5 text-blue-600" />
-                  Select Real Fleetbase Address (Pre-Geocoded)
+                  {t('components.createShipmentModal.fleetbasePlaceTitle')}
                 </Label>
                 {fleetbaseDropoffPlaceId && (
                   <div className="flex items-center gap-1.5">
                     <Badge
                       variant="outline"
                       className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200 font-mono"
+                      dir="ltr"
                     >
-                      Linked: {fleetbaseDropoffPlaceId}
+                      {t('components.createShipmentModal.linkedBadge', {
+                        id: fleetbaseDropoffPlaceId,
+                      })}
                       {latitude != null && longitude != null
                         ? ` • ${latitude.toFixed(4)}, ${longitude.toFixed(4)}`
                         : ''}
@@ -317,7 +343,7 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
                       size="sm"
                       className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground"
                       onClick={handleClearFleetbasePlace}
-                      title="Clear linked Fleetbase place"
+                      title={t('components.createShipmentModal.clearPlaceTooltip')}
                     >
                       <X className="h-3.5 w-3.5" />
                     </Button>
@@ -327,12 +353,12 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div className="relative">
-                  <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                  <Search className="absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                   <Input
-                    placeholder="Filter Fleetbase places by name, city, street..."
+                    placeholder={t('components.createShipmentModal.placeSearchPlaceholder')}
                     value={placeSearch}
                     onChange={(e) => setPlaceSearch(e.target.value)}
-                    className="h-9 pl-8 text-xs"
+                    className="h-9 ps-8 text-xs"
                   />
                 </div>
                 <Select
@@ -344,8 +370,10 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
                     <SelectValue
                       placeholder={
                         isLoadingPlaces
-                          ? 'Loading Fleetbase places...'
-                          : `Choose from ${filteredPlaces.length} Fleetbase place(s)`
+                          ? t('components.createShipmentModal.loadingPlaces')
+                          : t('components.createShipmentModal.choosePlaces', {
+                              count: filteredPlaces.length,
+                            })
                       }
                     />
                   </SelectTrigger>
@@ -357,7 +385,7 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
                           <span className="font-medium">
                             {place.name || place.address || place.id}
                           </span>
-                          <span className="text-muted-foreground ml-1.5 text-[10px]">
+                          <span className="text-muted-foreground ms-1.5 text-[10px]" dir="ltr">
                             • {place.city || place.province || 'EG'}
                             {geo
                               ? ` (${geo.latitude.toFixed(4)}, ${geo.longitude.toFixed(4)})`
@@ -374,7 +402,9 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div>
-              <Label htmlFor="recipient-name" className="text-xs">Recipient Name *</Label>
+              <Label htmlFor="recipient-name" className="text-xs">
+                {t('components.createShipmentModal.recipientName')}
+              </Label>
               <Input
                 id="recipient-name"
                 className="h-9 text-xs"
@@ -384,28 +414,35 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
               />
             </div>
             <div>
-              <Label htmlFor="recipient-phone" className="text-xs">Recipient Phone *</Label>
+              <Label htmlFor="recipient-phone" className="text-xs">
+                {t('components.createShipmentModal.recipientPhone')}
+              </Label>
               <Input
                 id="recipient-phone"
                 className="h-9 text-xs font-mono"
+                dir="ltr"
                 value={recipientPhone}
                 onChange={(e) => setRecipientPhone(e.target.value)}
                 required
               />
             </div>
             <div>
-              <Label htmlFor="ship-country" className="text-xs">Country *</Label>
+              <Label htmlFor="ship-country" className="text-xs">
+                {t('components.createShipmentModal.country')}
+              </Label>
               <Input
                 id="ship-country"
                 className="h-9 text-xs"
-                placeholder="EG"
+                placeholder={t('components.createShipmentModal.countryPlaceholder')}
                 value={country}
                 onChange={(e) => setCountry(e.target.value)}
                 required
               />
             </div>
             <div>
-              <Label htmlFor="ship-city" className="text-xs">City *</Label>
+              <Label htmlFor="ship-city" className="text-xs">
+                {t('components.createShipmentModal.city')}
+              </Label>
               <Input
                 id="ship-city"
                 className="h-9 text-xs"
@@ -415,7 +452,9 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
               />
             </div>
             <div>
-              <Label htmlFor="ship-district" className="text-xs">District</Label>
+              <Label htmlFor="ship-district" className="text-xs">
+                {t('components.createShipmentModal.district')}
+              </Label>
               <Input
                 id="ship-district"
                 className="h-9 text-xs"
@@ -424,7 +463,9 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
               />
             </div>
             <div>
-              <Label htmlFor="ship-street" className="text-xs">Street *</Label>
+              <Label htmlFor="ship-street" className="text-xs">
+                {t('components.createShipmentModal.street')}
+              </Label>
               <Input
                 id="ship-street"
                 className="h-9 text-xs"
@@ -434,7 +475,9 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
               />
             </div>
             <div>
-              <Label htmlFor="ship-building" className="text-xs">Building</Label>
+              <Label htmlFor="ship-building" className="text-xs">
+                {t('components.createShipmentModal.building')}
+              </Label>
               <Input
                 id="ship-building"
                 className="h-9 text-xs"
@@ -443,10 +486,13 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
               />
             </div>
             <div>
-              <Label htmlFor="ship-postal" className="text-xs">Postal Code</Label>
+              <Label htmlFor="ship-postal" className="text-xs">
+                {t('components.createShipmentModal.postalCode')}
+              </Label>
               <Input
                 id="ship-postal"
                 className="h-9 text-xs font-mono"
+                dir="ltr"
                 value={postalCode}
                 onChange={(e) => setPostalCode(e.target.value)}
               />
@@ -454,18 +500,22 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
           </div>
 
           <div>
-            <Label htmlFor="ship-instructions" className="text-xs">Delivery Instructions</Label>
+            <Label htmlFor="ship-instructions" className="text-xs">
+              {t('components.createShipmentModal.deliveryInstructions')}
+            </Label>
             <Input
               id="ship-instructions"
               className="h-9 text-xs"
-              placeholder="Optional drop-off notes"
+              placeholder={t('components.createShipmentModal.instructionsPlaceholder')}
               value={deliveryInstructions}
               onChange={(e) => setDeliveryInstructions(e.target.value)}
             />
           </div>
 
           <div>
-            <Label htmlFor="ship-notes" className="text-xs">Internal Shipment Notes</Label>
+            <Label htmlFor="ship-notes" className="text-xs">
+              {t('components.createShipmentModal.internalNotes')}
+            </Label>
             <Textarea
               id="ship-notes"
               rows={2}
@@ -482,10 +532,12 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
               onClick={onClose}
               disabled={createShipmentMutation.isPending}
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={createShipmentMutation.isPending}>
-              {createShipmentMutation.isPending ? 'Creating Shipment...' : 'Create Shipment'}
+              {createShipmentMutation.isPending
+                ? t('components.createShipmentModal.submitting')
+                : t('components.createShipmentModal.submitBtn')}
             </Button>
           </DialogFooter>
         </form>

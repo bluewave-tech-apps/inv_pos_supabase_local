@@ -20,6 +20,37 @@ export interface UnitOfMeasureDTO {
   updatedAt: string
 }
 
+export type UnitUsageCategoryKey =
+  | 'catalog_products'
+  | 'inventory_transfers'
+  | 'purchasing'
+  | 'sales_pricing'
+  | 'fulfillment_returns'
+
+export interface UnitUsageItem {
+  key: string
+  count: number
+}
+
+export interface UnitUsageCategory {
+  key: UnitUsageCategoryKey
+  total: number
+  items: UnitUsageItem[]
+}
+
+export interface UnitUsageBreakdown {
+  unitId: string
+  isUsed: boolean
+  totalReferences: number
+  categories: UnitUsageCategory[]
+}
+
+export interface UnitOfMeasureDetailDTO extends UnitOfMeasureDTO {
+  categoryCode: string
+  categoryName: string
+  usage: UnitUsageBreakdown
+}
+
 export interface UnitConversionResult {
   sourceUnit: {
     id: string

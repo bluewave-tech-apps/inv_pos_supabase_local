@@ -6,7 +6,10 @@
  */
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { createFileRoute } from '@tanstack/react-router';
+import { formatLocaleNumber } from '@/lib/i18n/format';
+import { translateFulfillmentEnum } from '@/modules/fulfillment/utils/fulfillment-i18n';
 import { useQuery } from '@tanstack/react-query';
 import { getFulfillmentDashboardKPIsFn } from '@/modules/fulfillment/api/fulfillment-dashboard.server';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -18,6 +21,7 @@ export const Route = createFileRoute('/fulfillment/reports')({
 });
 
 function FulfillmentReportsPage() {
+  const { t, i18n } = useTranslation('fulfillment');
   const companyId = '1';
 
   const { data: kpis, isLoading } = useQuery({
@@ -33,13 +37,13 @@ function FulfillmentReportsPage() {
     <div className="p-6 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Fulfillment Performance Reports</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{t('pages.reports.title')}</h1>
           <p className="text-sm text-muted-foreground">
-            Warehouse throughput, SLA compliance, turnaround times, and last-mile metrics
+            {t('pages.reports.subtitle')}
           </p>
         </div>
         <Button variant="outline" size="sm" className="gap-1.5 text-xs">
-          <Download className="w-4 h-4" /> Export Report (CSV)
+          <Download className="w-4 h-4" /> {t('pages.reports.exportCsv')}
         </Button>
       </div>
 
@@ -47,40 +51,48 @@ function FulfillmentReportsPage() {
         <Card className="shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-semibold text-muted-foreground">
-              Delivery Success Rate
+              {t('pages.reports.kpis.deliveryRateTitle')}
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-emerald-600">{deliveryRate}%</div>
-            <p className="text-xs text-muted-foreground mt-1">Orders delivered successfully</p>
+            <div className="text-2xl font-bold text-emerald-600" dir="ltr">{deliveryRate}%</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {t('pages.reports.kpis.deliveryRateDesc')}
+            </p>
           </CardContent>
         </Card>
 
         <Card className="shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-semibold text-muted-foreground">
-              Open Discrepancies & Exceptions
+              {t('pages.reports.kpis.openExceptionsTitle')}
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-destructive">
-              {kpis?.openExceptions || 0}
+              {formatLocaleNumber(kpis?.openExceptions || 0, i18n.language)}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">Damage, shortage, or failed delivery tickets</p>
+            <p className="text-xs text-muted-foreground mt-1">
+              {t('pages.reports.kpis.openExceptionsDesc')}
+            </p>
           </CardContent>
         </Card>
 
         <Card className="shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-semibold text-muted-foreground">
-              Today's Throughput
+              {t('pages.reports.kpis.todayThroughputTitle')}
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-primary">
-              {kpis?.completedToday || 0} Orders
+              {t('pages.reports.kpis.todayOrders', {
+                count: formatLocaleNumber(kpis?.completedToday || 0, i18n.language) as unknown as number,
+              })}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">Closed and verified today</p>
+            <p className="text-xs text-muted-foreground mt-1">
+              {t('pages.reports.kpis.todayThroughputDesc')}
+            </p>
           </CardContent>
         </Card>
       </div>
@@ -88,15 +100,19 @@ function FulfillmentReportsPage() {
       {/* Summary Table */}
       <Card className="shadow-sm">
         <CardHeader>
-          <CardTitle className="text-base">Operational Pipeline Breakdown</CardTitle>
-          <CardDescription>Order counts by fulfillment workflow stage</CardDescription>
+          <CardTitle className="text-base">{t('pages.reports.breakdownTitle')}</CardTitle>
+          <CardDescription>{t('pages.reports.breakdownDesc')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-3">
             {Object.entries(kpis?.statusBreakdown || {}).map(([status, count]) => (
               <div key={status} className="flex items-center justify-between p-2.5 border rounded-lg text-xs">
-                <span className="font-medium text-foreground">{status.replace(/_/g, ' ')}</span>
-                <span className="font-mono font-bold">{count}</span>
+                <span className="font-medium text-foreground">
+                  {translateFulfillmentEnum(t, 'statuses', status)}
+                </span>
+                <span className="font-mono font-bold">
+                  {formatLocaleNumber(count, i18n.language)}
+                </span>
               </div>
             ))}
           </div>

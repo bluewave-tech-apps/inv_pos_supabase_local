@@ -3,21 +3,14 @@
  * Feature: 005-store-warehouse-assignment
  */
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import {
-  Store,
-  Warehouse,
   ArrowLeft,
   Building2,
-  Calendar,
-  Phone,
-  Mail,
-  ShieldCheck,
   CheckCircle2,
   XCircle,
-  Clock,
   Layers,
   History,
   Settings,
@@ -27,6 +20,7 @@ import { LookupPageHeader } from "@/components/lookups/LookupPageHeader";
 import { useStore } from "@/modules/organization/hooks/useStores";
 import {
   useStoreWarehouses,
+  useAssignableWarehouses,
   useAssignWarehouse,
   useUpdateAssignmentCapabilities,
   useDeactivateAssignment,
@@ -35,7 +29,7 @@ import {
 import { WarehouseAssignmentMatrix } from "@/modules/organization/components/WarehouseAssignmentMatrix";
 import { DefaultSourcesSelector } from "@/modules/organization/components/DefaultSourcesSelector";
 import { StoreAuditHistoryTab } from "@/modules/organization/components/StoreAuditHistoryTab";
-import { listWarehousesServerFn } from "@/modules/warehouse/api/warehouse.server";
+import { useAuthorization } from "@/modules/rbac/hooks/useAuthorization";
 import type {
   AssignWarehouseInput,
   UpdateAssignmentCapabilitiesInput,
@@ -50,6 +44,20 @@ function StoreDetailPage() {
   const { t } = useTranslation();
   const { storeId } = Route.useParams();
   const navigate = useNavigate();
+  const { hasPermission } = useAuthorization();
+
+  const canAssign = hasPermission("organization.store.assign_warehouse");
+  const canUpdateAssignment =
+    hasPermission("organization.store.update_assignment") ||
+    hasPermission("organization.store.manage_priorities");
+  const canDeactivateAssignment = hasPermission(
+    "organization.store.deactivate_assignment",
+  );
+  const canManageSources = hasPermission("organization.store.manage_sources");
+  const canViewWarehouses =
+    hasPermission("organization.store.view_warehouses") ||
+    hasPermission("organization.store.view_details") ||
+    hasPermission("organization.store.view");
 
   const {
     data: store,
@@ -58,16 +66,10 @@ function StoreDetailPage() {
   } = useStore(storeId);
   const { data: assignments = [], isLoading: isWhLoading } =
     useStoreWarehouses(storeId);
-
-  const [availableWarehouses, setAvailableWarehouses] = useState<
-    Array<{
-      id: string;
-      warehouseCode: string;
-      name: string;
-      isCentral: boolean;
-      branchName: string;
-    }>
-  >([]);
+  const {
+    data: availableWarehouses = [],
+    isLoading: isAvailableWhLoading,
+  } = useAssignableWarehouses(canAssign || canViewWarehouses);
 
   const [activeTab, setActiveTab] = useState<
     "warehouses" | "defaults" | "info" | "audit"
@@ -78,27 +80,8 @@ function StoreDetailPage() {
   const deactivateMutation = useDeactivateAssignment();
   const setDefaultSourcesMutation = useSetDefaultSources();
 
-  useEffect(() => {
-    // Load warehouses for assignment modal
-    listWarehousesServerFn()
-      .then((res) => {
-        if (Array.isArray(res)) {
-          setAvailableWarehouses(
-            res.map((w: any) => ({
-              id: w.id.toString(),
-              warehouseCode: w.warehouseCode,
-              name: w.name,
-              isCentral: Boolean(w.isCentral),
-              branchName: w.branch?.name || t("lookups.pages.stores.localBranchFallback"),
-            })),
-          );
-        }
-      })
-      .catch(() => {});
-  }, []);
-
   const handleAssign = async (data: AssignWarehouseInput) => {
-    await assignMutation.mutateAsync(data);
+    return assignMutation.mutateAsync(data);
   };
 
   const handleUpdateCapabilities = async (
@@ -108,10 +91,12 @@ function StoreDetailPage() {
     await updateCapabilitiesMutation.mutateAsync({ id, storeId, data });
   };
 
-  const handleDeactivate = async (id: string) => {
-    if (window.confirm(t("lookups.pages.stores.confirmDeactivate"))) {
-      await deactivateMutation.mutateAsync({ id, storeId });
+  const handleDeactivate = async (id: string): Promise<boolean> => {
+    if (!window.confirm(t("lookups.pages.stores.confirmDeactivate"))) {
+      return false;
     }
+    await deactivateMutation.mutateAsync({ id, storeId });
+    return true;
   };
 
   const handleSetDefaults = async (data: SetDefaultSourcesInput) => {
@@ -251,6 +236,7 @@ function StoreDetailPage() {
       {/* Tabs Header */}
       <div className="border-b border-zinc-200 dark:border-zinc-800 flex items-center gap-6 text-sm">
         <button
+          type="button"
           onClick={() => setActiveTab("warehouses")}
           className={`pb-2.5 font-semibold transition-colors flex items-center gap-1.5 ${
             activeTab === "warehouses"
@@ -262,6 +248,7 @@ function StoreDetailPage() {
           {t("lookups.pages.stores.tabRoutingMatrix")}
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab("defaults")}
           className={`pb-2.5 font-semibold transition-colors flex items-center gap-1.5 ${
             activeTab === "defaults"
@@ -273,6 +260,7 @@ function StoreDetailPage() {
           {t("lookups.pages.stores.tabDefaults")}
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab("info")}
           className={`pb-2.5 font-semibold transition-colors flex items-center gap-1.5 ${
             activeTab === "info"
@@ -284,6 +272,7 @@ function StoreDetailPage() {
           {t("lookups.pages.stores.tabProfile")}
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab("audit")}
           className={`pb-2.5 font-semibold transition-colors flex items-center gap-1.5 ${
             activeTab === "audit"
@@ -301,9 +290,16 @@ function StoreDetailPage() {
         <WarehouseAssignmentMatrix
           storeId={store.id}
           storeName={store.name}
+          storeCode={store.storeCode}
+          storeBranchId={store.branchId}
+          storeBranchName={`${store.branchCode} - ${store.branchName}`}
           assignments={assignments}
           availableWarehouses={availableWarehouses}
           isLoading={isWhLoading}
+          isLoadingWarehouses={isAvailableWhLoading}
+          canAssign={canAssign}
+          canUpdate={canUpdateAssignment}
+          canDeactivate={canDeactivateAssignment}
           onAssign={handleAssign}
           onUpdateCapabilities={handleUpdateCapabilities}
           onDeactivate={handleDeactivate}
@@ -317,10 +313,11 @@ function StoreDetailPage() {
           assignments={assignments}
           onSaveDefaults={handleSetDefaults}
           isLoading={setDefaultSourcesMutation.isPending}
+          canManageSources={canManageSources}
         />
       )}
 
-      {/* Tab 2: Store Info & Policies */}
+      {/* Tab 3: Store Info & Policies */}
       {activeTab === "info" && (
         <div className="bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-800 p-6 space-y-6">
           <div>

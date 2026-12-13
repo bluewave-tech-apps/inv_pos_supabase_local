@@ -6,6 +6,7 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -33,6 +34,7 @@ export const FulfillmentSettingsForm: React.FC<FulfillmentSettingsFormProps> = (
   isLoading = false,
   onSave,
 }) => {
+  const { t } = useTranslation('fulfillment');
   const [allowPartialFulfillment, setAllowPartialFulfillment] = useState(
     initialSettings?.allowPartialFulfillment ?? true
   );
@@ -108,18 +110,20 @@ export const FulfillmentSettingsForm: React.FC<FulfillmentSettingsFormProps> = (
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
             <Package className="w-5 h-5 text-primary" />
-            Allocation & Warehouse Rules
+            {t('components.settingsForm.allocationSectionTitle')}
           </CardTitle>
           <CardDescription>
-            Configure inventory reservation precedence and multi-package packing requirements
+            {t('components.settingsForm.allocationSectionDesc')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/20">
             <div>
-              <div className="font-semibold text-sm">Allow Partial Fulfillment</div>
+              <div className="font-semibold text-sm">
+                {t('components.settingsForm.allowPartialTitle')}
+              </div>
               <div className="text-xs text-muted-foreground">
-                Permit warehouses to allocate and dispatch available lines when some items are out of stock
+                {t('components.settingsForm.allowPartialDesc')}
               </div>
             </div>
             <input
@@ -132,9 +136,11 @@ export const FulfillmentSettingsForm: React.FC<FulfillmentSettingsFormProps> = (
 
           <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/20">
             <div>
-              <div className="font-semibold text-sm">Auto-Allocate Orders on Confirmation</div>
+              <div className="font-semibold text-sm">
+                {t('components.settingsForm.autoAllocateTitle')}
+              </div>
               <div className="text-xs text-muted-foreground">
-                Automatically reserve warehouse stock as soon as sales orders are confirmed
+                {t('components.settingsForm.autoAllocateDesc')}
               </div>
             </div>
             <input
@@ -147,9 +153,11 @@ export const FulfillmentSettingsForm: React.FC<FulfillmentSettingsFormProps> = (
 
           <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/20">
             <div>
-              <div className="font-semibold text-sm">Require Quality Inspection (QC Gate)</div>
+              <div className="font-semibold text-sm">
+                {t('components.settingsForm.requireQcTitle')}
+              </div>
               <div className="text-xs text-muted-foreground">
-                Require picked merchandise to pass quality control inspection before packing and shipping
+                {t('components.settingsForm.requireQcDesc')}
               </div>
             </div>
             <input
@@ -162,9 +170,11 @@ export const FulfillmentSettingsForm: React.FC<FulfillmentSettingsFormProps> = (
 
           <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/20">
             <div>
-              <div className="font-semibold text-sm">Enforce Multi-Package Packing Dimensions</div>
+              <div className="font-semibold text-sm">
+                {t('components.settingsForm.enforcePackingTitle')}
+              </div>
               <div className="text-xs text-muted-foreground">
-                Require box weights, length, width, and height before printing shipping labels
+                {t('components.settingsForm.enforcePackingDesc')}
               </div>
             </div>
             <input
@@ -182,18 +192,20 @@ export const FulfillmentSettingsForm: React.FC<FulfillmentSettingsFormProps> = (
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
             <FileCheck2 className="w-5 h-5 text-purple-600" />
-            Proof of Delivery (POD) & Review Rules
+            {t('components.settingsForm.podSectionTitle')}
           </CardTitle>
           <CardDescription>
-            Select enabled verification methods collected by drivers and dispatch staff
+            {t('components.settingsForm.podSectionDesc')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/20">
             <div>
-              <div className="font-semibold text-sm">Enable Delivery Review Workflow</div>
+              <div className="font-semibold text-sm">
+                {t('components.settingsForm.enableReviewTitle')}
+              </div>
               <div className="text-xs text-muted-foreground">
-                Delivered shipments enter Awaiting Review queue before final order completion
+                {t('components.settingsForm.enableReviewDesc')}
               </div>
             </div>
             <input
@@ -206,7 +218,9 @@ export const FulfillmentSettingsForm: React.FC<FulfillmentSettingsFormProps> = (
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
             <div className="flex items-center justify-between p-3 border rounded-lg bg-card">
-              <span className="text-xs font-medium">Require Recipient Full Name</span>
+              <span className="text-xs font-medium">
+                {t('components.settingsForm.requireRecipientName')}
+              </span>
               <input
                 type="checkbox"
                 checked={podRequireRecipientName}
@@ -216,7 +230,9 @@ export const FulfillmentSettingsForm: React.FC<FulfillmentSettingsFormProps> = (
             </div>
 
             <div className="flex items-center justify-between p-3 border rounded-lg bg-card">
-              <span className="text-xs font-medium">Require Customer Signature</span>
+              <span className="text-xs font-medium">
+                {t('components.settingsForm.requireSignature')}
+              </span>
               <input
                 type="checkbox"
                 checked={podRequireSignature}
@@ -226,7 +242,9 @@ export const FulfillmentSettingsForm: React.FC<FulfillmentSettingsFormProps> = (
             </div>
 
             <div className="flex items-center justify-between p-3 border rounded-lg bg-card">
-              <span className="text-xs font-medium">Require Delivery Photo</span>
+              <span className="text-xs font-medium">
+                {t('components.settingsForm.requirePhoto')}
+              </span>
               <input
                 type="checkbox"
                 checked={podRequirePhoto}
@@ -236,7 +254,9 @@ export const FulfillmentSettingsForm: React.FC<FulfillmentSettingsFormProps> = (
             </div>
 
             <div className="flex items-center justify-between p-3 border rounded-lg bg-card">
-              <span className="text-xs font-medium">Require OTP Verification Code</span>
+              <span className="text-xs font-medium">
+                {t('components.settingsForm.requireOtp')}
+              </span>
               <input
                 type="checkbox"
                 checked={podRequireOtp}
@@ -253,18 +273,20 @@ export const FulfillmentSettingsForm: React.FC<FulfillmentSettingsFormProps> = (
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
             <Truck className="w-5 h-5 text-blue-600" />
-            Fleetbase Fleet Platform Integration
+            {t('components.settingsForm.fleetbaseSectionTitle')}
           </CardTitle>
           <CardDescription>
-            Synchronize ready parcels with external delivery dispatch and driver telemetry
+            {t('components.settingsForm.fleetbaseSectionDesc')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/20">
             <div>
-              <div className="font-semibold text-sm">Enable Fleetbase Platform Synchronization</div>
+              <div className="font-semibold text-sm">
+                {t('components.settingsForm.enableFleetbaseTitle')}
+              </div>
               <div className="text-xs text-muted-foreground">
-                Sync outbound shipments when status reaches Ready for Dispatch
+                {t('components.settingsForm.enableFleetbaseDesc')}
               </div>
             </div>
             <input
@@ -279,9 +301,11 @@ export const FulfillmentSettingsForm: React.FC<FulfillmentSettingsFormProps> = (
             <div className="space-y-3 pt-2">
               <div className="flex items-center justify-between p-3 border rounded-lg bg-card">
                 <div>
-                  <div className="font-semibold text-sm">Auto-Dispatch on Synchronization</div>
+                  <div className="font-semibold text-sm">
+                    {t('components.settingsForm.autoDispatchTitle')}
+                  </div>
                   <div className="text-xs text-muted-foreground">
-                    Automatically trigger fleet driver search without manual dispatch button click
+                    {t('components.settingsForm.autoDispatchDesc')}
                   </div>
                 </div>
                 <input
@@ -293,12 +317,15 @@ export const FulfillmentSettingsForm: React.FC<FulfillmentSettingsFormProps> = (
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs font-semibold">Fleetbase API Host</Label>
+                <Label className="text-xs font-semibold">
+                  {t('components.settingsForm.fleetbaseHostLabel')}
+                </Label>
                 <Input
                   value={fleetbaseHost}
                   onChange={(e) => setFleetbaseHost(e.target.value)}
-                  placeholder="https://api.fleetbase.io or self-hosted endpoint"
+                  placeholder={t('components.settingsForm.fleetbaseHostPlaceholder')}
                   className="h-9 text-xs"
+                  dir="ltr"
                 />
               </div>
             </div>
@@ -309,7 +336,9 @@ export const FulfillmentSettingsForm: React.FC<FulfillmentSettingsFormProps> = (
       <div className="flex justify-end pt-2">
         <Button type="submit" disabled={isSubmitting || isLoading} className="gap-2">
           <Save className="w-4 h-4" />
-          {isSubmitting ? 'Saving Configuration...' : 'Save Fulfillment Settings'}
+          {isSubmitting
+            ? t('components.settingsForm.submitting')
+            : t('components.settingsForm.saveBtn')}
         </Button>
       </div>
     </form>

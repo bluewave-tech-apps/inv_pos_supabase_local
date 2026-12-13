@@ -16,6 +16,7 @@ export const getNotificationsFn = createServerFn({ method: 'GET' })
         employeeId: ctx.employeeId,
         authUserId: ctx.userId ?? null,
         branchId: ctx.branchId ?? null,
+        userType: ctx.userType,
       },
       data.limit ?? 20,
     )

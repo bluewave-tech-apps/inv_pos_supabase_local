@@ -85,8 +85,8 @@ export class DashboardNotificationsRepository {
           n.severity,
           COALESCE(r.is_read, CASE WHEN n.recipient_employee_id = ${empId} THEN n.is_read ELSE FALSE END) AS eff_read,
           r.acknowledged_at
-        FROM public.app_notifications n
-        LEFT JOIN public.app_notification_receipts r
+        FROM app_notifications n
+        LEFT JOIN app_notification_receipts r
           ON r.notification_id = n.id
           AND r.employee_id = ${empId}
         WHERE ${accessSql}
@@ -147,8 +147,8 @@ export class DashboardNotificationsRepository {
           COALESCE(r.read_at, CASE WHEN n.recipient_employee_id = ${empId} THEN n.read_at ELSE NULL END) AS eff_read_at,
           r.acknowledged_at,
           n.created_at
-        FROM public.app_notifications n
-        LEFT JOIN public.app_notification_receipts r
+        FROM app_notifications n
+        LEFT JOIN app_notification_receipts r
           ON r.notification_id = n.id
           AND r.employee_id = ${empId}
         WHERE ${accessSql}
@@ -210,8 +210,8 @@ export class DashboardNotificationsRepository {
         COALESCE(r.read_at, CASE WHEN n.recipient_employee_id = ${employeeId} THEN n.read_at ELSE NULL END) AS eff_read_at,
         r.acknowledged_at,
         n.created_at
-      FROM public.app_notifications n
-      LEFT JOIN public.app_notification_receipts r
+      FROM app_notifications n
+      LEFT JOIN app_notification_receipts r
         ON r.notification_id = n.id
         AND r.employee_id = ${employeeId}
       WHERE n.id = ${notificationId}::uuid
@@ -224,7 +224,7 @@ export class DashboardNotificationsRepository {
     const now = new Date()
     await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`
-        INSERT INTO public.app_notification_receipts (notification_id, employee_id, is_read, read_at, created_at, updated_at)
+        INSERT INTO app_notification_receipts (notification_id, employee_id, is_read, read_at, created_at, updated_at)
         VALUES (${notificationId}::uuid, ${employeeId}, TRUE, ${now}, ${now}, ${now})
         ON CONFLICT (notification_id, employee_id)
         DO UPDATE SET
@@ -234,7 +234,7 @@ export class DashboardNotificationsRepository {
       `
       if (isDirectRecipient) {
         await tx.$executeRaw`
-          UPDATE public.app_notifications
+          UPDATE app_notifications
           SET is_read = TRUE, read_at = COALESCE(read_at, ${now})
           WHERE id = ${notificationId}::uuid AND recipient_employee_id = ${employeeId}
         `
@@ -247,7 +247,7 @@ export class DashboardNotificationsRepository {
     const now = new Date()
     await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`
-        INSERT INTO public.app_notification_receipts (notification_id, employee_id, is_read, read_at, acknowledged_at, created_at, updated_at)
+        INSERT INTO app_notification_receipts (notification_id, employee_id, is_read, read_at, acknowledged_at, created_at, updated_at)
         VALUES (${notificationId}::uuid, ${employeeId}, TRUE, ${now}, ${now}, ${now}, ${now})
         ON CONFLICT (notification_id, employee_id)
         DO UPDATE SET
@@ -258,7 +258,7 @@ export class DashboardNotificationsRepository {
       `
       if (isDirectRecipient) {
         await tx.$executeRaw`
-          UPDATE public.app_notifications
+          UPDATE app_notifications
           SET is_read = TRUE, read_at = COALESCE(read_at, ${now})
           WHERE id = ${notificationId}::uuid AND recipient_employee_id = ${employeeId}
         `
@@ -274,10 +274,10 @@ export class DashboardNotificationsRepository {
 
     const count = await prisma.$transaction(async (tx) => {
       const inserted = await tx.$executeRaw(Prisma.sql`
-        INSERT INTO public.app_notification_receipts (notification_id, employee_id, is_read, read_at, created_at, updated_at)
+        INSERT INTO app_notification_receipts (notification_id, employee_id, is_read, read_at, created_at, updated_at)
         SELECT n.id, ${empId}, TRUE, ${now}, ${now}, ${now}
-        FROM public.app_notifications n
-        LEFT JOIN public.app_notification_receipts r
+        FROM app_notifications n
+        LEFT JOIN app_notification_receipts r
           ON r.notification_id = n.id AND r.employee_id = ${empId}
         WHERE ${accessSql}
           AND COALESCE(r.is_read, CASE WHEN n.recipient_employee_id = ${empId} THEN n.is_read ELSE FALSE END) = FALSE
@@ -289,7 +289,7 @@ export class DashboardNotificationsRepository {
       `)
 
       await tx.$executeRaw(Prisma.sql`
-        UPDATE public.app_notifications
+        UPDATE app_notifications
         SET is_read = TRUE, read_at = COALESCE(read_at, ${now})
         WHERE company_id = ${BigInt(ctx.auth.companyId)}
           AND recipient_employee_id = ${empId}

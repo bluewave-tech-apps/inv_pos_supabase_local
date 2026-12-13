@@ -6,6 +6,8 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { translateFulfillmentEnum } from '../../utils/fulfillment-i18n';
 import {
   Table,
   TableBody,
@@ -83,6 +85,7 @@ export const ShipmentsTable: React.FC<ShipmentsTableProps> = ({
   onSyncFleetbaseShipment,
   onViewDetails,
 }) => {
+  const { t } = useTranslation('fulfillment');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const fleetbaseConsoleUrl = getFleetbaseConsoleUrl(
@@ -102,29 +105,30 @@ export const ShipmentsTable: React.FC<ShipmentsTableProps> = ({
   });
 
   const getStatusBadge = (status: ShipmentStatus) => {
+    const label = translateFulfillmentEnum(t, 'statuses', status);
     switch (status) {
       case 'DRAFT':
-        return <Badge variant="outline" className="text-muted-foreground"><Clock className="w-3 h-3 mr-1" /> Draft</Badge>;
+        return <Badge variant="outline" className="text-muted-foreground"><Clock className="w-3 h-3 me-1" /> {label}</Badge>;
       case 'READY_FOR_DISPATCH':
-        return <Badge className="bg-blue-600 text-white"><Package className="w-3 h-3 mr-1" /> Ready for Dispatch</Badge>;
+        return <Badge className="bg-blue-600 text-white"><Package className="w-3 h-3 me-1" /> {label}</Badge>;
       case 'PENDING_PROVIDER':
-        return <Badge className="bg-slate-600 text-white"><Clock className="w-3 h-3 mr-1" /> Pending Provider</Badge>;
+        return <Badge className="bg-slate-600 text-white"><Clock className="w-3 h-3 me-1" /> {label}</Badge>;
       case 'DISPATCHED':
-        return <Badge className="bg-blue-600 text-white"><Truck className="w-3 h-3 mr-1" /> Dispatched</Badge>;
+        return <Badge className="bg-blue-600 text-white"><Truck className="w-3 h-3 me-1" /> {label}</Badge>;
       case 'IN_TRANSIT':
-        return <Badge className="bg-amber-600 text-white"><Navigation className="w-3 h-3 mr-1" /> In Transit</Badge>;
+        return <Badge className="bg-amber-600 text-white"><Navigation className="w-3 h-3 me-1" /> {label}</Badge>;
       case 'DELIVERED':
-        return <Badge className="bg-emerald-600 text-white"><CheckCircle className="w-3 h-3 mr-1" /> Delivered</Badge>;
+        return <Badge className="bg-emerald-600 text-white"><CheckCircle className="w-3 h-3 me-1" /> {label}</Badge>;
       case 'DELIVERY_FAILED':
-        return <Badge variant="destructive"><AlertCircle className="w-3 h-3 mr-1" /> Failed</Badge>;
+        return <Badge variant="destructive"><AlertCircle className="w-3 h-3 me-1" /> {label}</Badge>;
       case 'AWAITING_REVIEW':
-        return <Badge className="bg-purple-600 text-white"><ShieldCheck className="w-3 h-3 mr-1" /> Awaiting Review</Badge>;
+        return <Badge className="bg-purple-600 text-white"><ShieldCheck className="w-3 h-3 me-1" /> {label}</Badge>;
       case 'RETURNED':
-        return <Badge variant="outline" className="border-amber-500 text-amber-700"><RotateCcw className="w-3 h-3 mr-1" /> Returned</Badge>;
+        return <Badge variant="outline" className="border-amber-500 text-amber-700"><RotateCcw className="w-3 h-3 me-1" /> {label}</Badge>;
       case 'CANCELLED':
-        return <Badge variant="secondary" className="text-muted-foreground"><XCircle className="w-3 h-3 mr-1" /> Cancelled</Badge>;
+        return <Badge variant="secondary" className="text-muted-foreground"><XCircle className="w-3 h-3 me-1" /> {label}</Badge>;
       default:
-        return <Badge variant="secondary">{status}</Badge>;
+        return <Badge variant="secondary">{label}</Badge>;
     }
   };
 
@@ -148,20 +152,20 @@ export const ShipmentsTable: React.FC<ShipmentsTableProps> = ({
           <div>
             <CardTitle className="text-xl flex items-center gap-2">
               <Truck className="w-5 h-5 text-primary" />
-              Shipment Management
+              {t('components.shipmentsTable.title')}
             </CardTitle>
             <CardDescription>
-              Track shipments, immutable destination snapshots, Goods Issue, and last-mile dispatch
+              {t('components.shipmentsTable.description')}
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
             <div className="relative w-64">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search shipments, orders, tracking..."
+                placeholder={t('components.shipmentsTable.searchPlaceholder')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-8"
+                className="ps-8"
               />
             </div>
             <select
@@ -169,55 +173,57 @@ export const ShipmentsTable: React.FC<ShipmentsTableProps> = ({
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
             >
-              <option value="ALL">All Statuses</option>
-              <option value="DRAFT">Draft</option>
-              <option value="READY_FOR_DISPATCH">Ready for Dispatch</option>
-              <option value="PENDING_PROVIDER">Pending Provider</option>
-              <option value="DISPATCHED">Dispatched</option>
-              <option value="IN_TRANSIT">In Transit</option>
-              <option value="DELIVERED">Delivered</option>
-              <option value="AWAITING_REVIEW">Awaiting Review</option>
-              <option value="DELIVERY_FAILED">Delivery Failed</option>
-              <option value="CANCELLED">Cancelled</option>
+              <option value="ALL">{t('common.allStatuses')}</option>
+              <option value="DRAFT">{t('statuses.DRAFT')}</option>
+              <option value="READY_FOR_DISPATCH">{t('statuses.READY_FOR_DISPATCH')}</option>
+              <option value="PENDING_PROVIDER">{t('statuses.PENDING_PROVIDER')}</option>
+              <option value="DISPATCHED">{t('statuses.DISPATCHED')}</option>
+              <option value="IN_TRANSIT">{t('statuses.IN_TRANSIT')}</option>
+              <option value="DELIVERED">{t('statuses.DELIVERED')}</option>
+              <option value="AWAITING_REVIEW">{t('statuses.AWAITING_REVIEW')}</option>
+              <option value="DELIVERY_FAILED">{t('statuses.DELIVERY_FAILED')}</option>
+              <option value="CANCELLED">{t('statuses.CANCELLED')}</option>
             </select>
           </div>
         </div>
       </CardHeader>
       <CardContent>
         {isLoading ? (
-          <div className="p-8 text-center text-muted-foreground">Loading shipments...</div>
+          <div className="p-8 text-center text-muted-foreground">
+            {t('components.shipmentsTable.loading')}
+          </div>
         ) : filtered.length === 0 ? (
           <div className="p-8 text-center text-muted-foreground border rounded-lg border-dashed">
-            No shipments found matching criteria.
+            {t('components.shipmentsTable.empty')}
           </div>
         ) : (
           <div className="rounded-md border overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Shipment #</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Fulfillment Ref</TableHead>
-                  <TableHead>Destination</TableHead>
-                  <TableHead>Goods Issue</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Carrier / Tracking</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead>{t('components.shipmentsTable.columns.shipmentNo')}</TableHead>
+                  <TableHead>{t('components.shipmentsTable.columns.type')}</TableHead>
+                  <TableHead>{t('components.shipmentsTable.columns.fulfillmentRef')}</TableHead>
+                  <TableHead>{t('components.shipmentsTable.columns.destination')}</TableHead>
+                  <TableHead>{t('components.shipmentsTable.columns.goodsIssue')}</TableHead>
+                  <TableHead>{t('components.shipmentsTable.columns.status')}</TableHead>
+                  <TableHead>{t('components.shipmentsTable.columns.carrierTracking')}</TableHead>
+                  <TableHead className="text-end">{t('components.shipmentsTable.columns.actions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filtered.map((shipment) => (
                   <TableRow key={shipment.id} className="hover:bg-muted/50">
-                    <TableCell className="font-mono font-medium">
+                    <TableCell className="font-mono font-medium" dir="ltr">
                       {shipment.shipmentNumber}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1.5 text-xs">
                         {getTypeIcon(shipment.shipmentType)}
-                        <span>{shipment.shipmentType.replace(/_/g, ' ')}</span>
+                        <span>{translateFulfillmentEnum(t, 'shipmentTypes', shipment.shipmentType)}</span>
                       </div>
                     </TableCell>
-                    <TableCell className="font-mono text-xs">
+                    <TableCell className="font-mono text-xs" dir="ltr">
                       {shipment.fulfillmentNumber}
                     </TableCell>
                     <TableCell>
@@ -227,11 +233,11 @@ export const ShipmentsTable: React.FC<ShipmentsTableProps> = ({
                     <TableCell>
                       {shipment.goodsIssueTransactionId ? (
                         <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200">
-                          <CheckCircle className="w-3 h-3 mr-1" /> Posted
+                          <CheckCircle className="w-3 h-3 me-1" /> {t('components.shipmentsTable.giPosted')}
                         </Badge>
                       ) : (
                         <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
-                          Pending
+                          {t('components.shipmentsTable.giPending')}
                         </Badge>
                       )}
                     </TableCell>
@@ -239,7 +245,7 @@ export const ShipmentsTable: React.FC<ShipmentsTableProps> = ({
                     <TableCell className="text-xs">
                       {shipment.carrierCode ? (
                         <div className="space-y-0.5">
-                          <span className="font-semibold">{shipment.carrierCode}</span>
+                          <span className="font-semibold" dir="ltr">{shipment.carrierCode}</span>
                           {shipment.trackingNumber && (() => {
                             const isFleetbase =
                               shipment.carrierCode === 'FLEETBASE' || Boolean(shipment.fleetbaseOrderId);
@@ -252,29 +258,32 @@ export const ShipmentsTable: React.FC<ShipmentsTableProps> = ({
                                 href={trackingUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                title={`Open Fleetbase tracking page for ${shipment.trackingNumber}`}
+                                title={t('components.shipmentsTable.openTrackingTitle', {
+                                  code: shipment.trackingNumber,
+                                })}
                                 className="flex items-center gap-1 font-mono text-blue-600 hover:text-blue-700 hover:underline w-fit"
+                                dir="ltr"
                               >
                                 <span>{shipment.trackingNumber}</span>
                                 <ExternalLink className="w-3 h-3 shrink-0" />
                               </a>
                             ) : (
-                              <span className="block font-mono text-muted-foreground">
+                              <span className="block font-mono text-muted-foreground" dir="ltr">
                                 {shipment.trackingNumber}
                               </span>
                             );
                           })()}
                           {shipment.fleetbaseOrderId && (
-                            <span className="block font-mono text-[10px] text-muted-foreground">
+                            <span className="block font-mono text-[10px] text-muted-foreground" dir="ltr">
                               {shipment.fleetbaseOrderId}
                             </span>
                           )}
                         </div>
                       ) : (
-                        <span className="text-muted-foreground italic">Unassigned</span>
+                        <span className="text-muted-foreground italic">{t('common.unassigned')}</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       <div className="flex items-center justify-end gap-1">
                         {!shipment.goodsIssueTransactionId && (
                           <Button
@@ -283,7 +292,7 @@ export const ShipmentsTable: React.FC<ShipmentsTableProps> = ({
                             onClick={() => onPostGoodsIssue?.(shipment.id)}
                             className="text-xs h-8"
                           >
-                            Post GI
+                            {t('components.shipmentsTable.postGiBtn')}
                           </Button>
                         )}
                         {shipment.shipmentType === 'CUSTOMER_PICKUP' && shipment.status !== 'DELIVERED' && (
@@ -293,7 +302,8 @@ export const ShipmentsTable: React.FC<ShipmentsTableProps> = ({
                             onClick={() => onCustomerPickupVerify?.(shipment)}
                             className="text-xs h-8 bg-emerald-600 hover:bg-emerald-700"
                           >
-                            <Store className="w-3.5 h-3.5 mr-1" /> Verify Pickup
+                            <Store className="w-3.5 h-3.5 me-1" />{' '}
+                            {t('components.shipmentsTable.verifyPickupBtn')}
                           </Button>
                         )}
                         {shipment.shipmentType !== 'CUSTOMER_PICKUP' &&
@@ -305,7 +315,8 @@ export const ShipmentsTable: React.FC<ShipmentsTableProps> = ({
                               onClick={() => onFleetbaseDispatch?.(shipment)}
                               className="text-xs h-8 text-blue-600 border-blue-200 hover:bg-blue-50"
                             >
-                              <Truck className="w-3.5 h-3.5 mr-1" /> Fleetbase
+                              <Truck className="w-3.5 h-3.5 me-1" />{' '}
+                              {t('components.shipmentsTable.fleetbaseBtn')}
                             </Button>
                           )}
                         {shipment.shipmentType !== 'CUSTOMER_PICKUP' &&
@@ -316,7 +327,8 @@ export const ShipmentsTable: React.FC<ShipmentsTableProps> = ({
                               onClick={() => onCourierHandover?.(shipment)}
                               className="text-xs h-8"
                             >
-                              <Send className="w-3.5 h-3.5 mr-1" /> Dispatch
+                              <Send className="w-3.5 h-3.5 me-1" />{' '}
+                              {t('components.shipmentsTable.dispatchBtn')}
                             </Button>
                           )}
                         {(shipment.carrierCode === 'FLEETBASE' || Boolean(shipment.fleetbaseOrderId)) &&
@@ -327,22 +339,22 @@ export const ShipmentsTable: React.FC<ShipmentsTableProps> = ({
                               variant="outline"
                               onClick={() => onSyncFleetbaseShipment(shipment)}
                               disabled={syncingShipmentId === shipment.id}
-                              title="Sync status & tracking code from Fleetbase"
+                              title={t('components.shipmentsTable.syncTooltip')}
                               className="text-xs h-8 px-2"
                             >
                               <RefreshCw
-                                className={`w-3.5 h-3.5 mr-1 ${
+                                className={`w-3.5 h-3.5 me-1 ${
                                   syncingShipmentId === shipment.id ? 'animate-spin' : ''
                                 }`}
                               />
-                              Sync
+                              {t('components.shipmentsTable.syncBtn')}
                             </Button>
                           )}
                         <Button
                           size="sm"
                           variant="ghost"
                           onClick={() => onViewDetails?.(shipment.id)}
-                          title="Open in Live Fleet Tracking"
+                          title={t('components.shipmentsTable.openLiveTrackingTooltip')}
                           className="h-8 w-8 p-0"
                         >
                           <ExternalLink className="w-4 h-4" />

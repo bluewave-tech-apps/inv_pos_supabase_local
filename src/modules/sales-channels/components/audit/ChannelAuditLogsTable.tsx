@@ -26,8 +26,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { formatLocaleDateTime } from '@/lib/i18n/format'
 import type { SalesChannelAuditLogDto } from '../../types/sales-channels.types'
 import { exportSalesChannelReportServerFn } from '../../api/sales-channels-reports.api'
+import { translateChannelEnum } from '../../utils/sales-channels-i18n'
 
 interface ChannelAuditLogsTableProps {
   logs: SalesChannelAuditLogDto[]
@@ -51,7 +53,6 @@ export function ChannelAuditLogsTable({
   isLoading,
 }: ChannelAuditLogsTableProps) {
   const { t, i18n } = useTranslation('sales-channels')
-  const locale = i18n.language?.startsWith('ar') ? 'ar-EG' : 'en-US'
   const [selectedLog, setSelectedLog] = useState<SalesChannelAuditLogDto | null>(null)
   const [actionFilter, setActionFilter] = useState<string>('ALL')
   const [entityFilter, setEntityFilter] = useState<string>('ALL')
@@ -194,7 +195,7 @@ export function ChannelAuditLogsTable({
                   return (
                     <tr key={log.id} className="hover:bg-muted/40 transition-colors">
                       <td className="py-2.5 px-3 whitespace-nowrap text-muted-foreground">
-                        {new Date(log.createdAt).toLocaleString(locale)}
+                        {formatLocaleDateTime(log.createdAt, i18n.language)}
                       </td>
                       <td className="py-2.5 px-3 font-medium text-foreground">
                         {log.actorName ?? t('audit.systemAnonymous')}
@@ -208,10 +209,12 @@ export function ChannelAuditLogsTable({
                           }`}
                         >
                           {isDenied && <ShieldAlert className="w-3 h-3 me-1" />}
-                          {log.action}
+                          {translateChannelEnum(t, 'audit.actions', log.action)}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 text-muted-foreground">{log.entityType}</td>
+                      <td className="py-2.5 px-3 text-muted-foreground">
+                        {translateChannelEnum(t, 'audit.entities', log.entityType)}
+                      </td>
                       <td className="py-2.5 px-3 font-mono text-[11px] text-muted-foreground max-w-[120px] truncate" title={log.entityId}>
                         {log.entityId}
                       </td>
@@ -280,8 +283,8 @@ export function ChannelAuditLogsTable({
               </DialogTitle>
               <DialogDescription>
                 {t('audit.modal.description', {
-                  action: selectedLog.action,
-                  entityType: selectedLog.entityType,
+                  action: translateChannelEnum(t, 'audit.actions', selectedLog.action),
+                  entityType: translateChannelEnum(t, 'audit.entities', selectedLog.entityType),
                   entityId: selectedLog.entityId,
                 })}
               </DialogDescription>
@@ -291,7 +294,9 @@ export function ChannelAuditLogsTable({
               <div className="grid grid-cols-2 gap-3 p-3 bg-muted/40 rounded-lg">
                 <div>
                   <span className="text-muted-foreground">{t('audit.modal.timestamp')}</span>
-                  <p className="font-medium">{new Date(selectedLog.createdAt).toLocaleString(locale)}</p>
+                  <p className="font-medium">
+                    {formatLocaleDateTime(selectedLog.createdAt, i18n.language)}
+                  </p>
                 </div>
                 <div>
                   <span className="text-muted-foreground">{t('audit.modal.actor')}</span>

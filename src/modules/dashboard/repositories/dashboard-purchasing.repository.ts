@@ -54,8 +54,8 @@ export class DashboardPurchasingRepository {
               AND po.expected_delivery_date IS NOT NULL
               AND po.expected_delivery_date < CURRENT_DATE
           )::bigint AS overdue
-        FROM public.purchase_orders po
-        JOIN public.warehouses w ON w.id = po.warehouse_id
+        FROM purchase_orders po
+        JOIN warehouses w ON w.id = po.warehouse_id
         WHERE po.company_id = ${companyId}
           AND ${excludeVirtualTransitSql('w')}
           AND ${whScopePo}
@@ -76,11 +76,11 @@ export class DashboardPurchasingRepository {
           po.grand_total::text AS grand_total,
           po.exchange_rate::text AS exchange_rate,
           po.order_date
-        FROM public.purchase_orders po
-        JOIN public.companies comp ON comp.id = po.company_id
-        JOIN public.currencies c_def ON c_def.id = comp.default_currency_id
-        LEFT JOIN public.currencies c ON c.id = po.currency_id
-        JOIN public.warehouses w ON w.id = po.warehouse_id
+        FROM purchase_orders po
+        JOIN companies comp ON comp.id = po.company_id
+        JOIN currencies c_def ON c_def.id = comp.default_currency_id
+        LEFT JOIN currencies c ON c.id = po.currency_id
+        JOIN warehouses w ON w.id = po.warehouse_id
         WHERE po.company_id = ${companyId}
           AND po.status IN ('APPROVED', 'PARTIALLY_RECEIVED')
           AND ${excludeVirtualTransitSql('w')}
@@ -164,12 +164,12 @@ export class DashboardPurchasingRepository {
           COALESCE(SUM(pol.ordered_base_quantity), 0) AS ordered_qty,
           COALESCE(SUM(pol.received_base_quantity), 0) AS received_qty,
           COALESCE(SUM(GREATEST(0, pol.remaining_base_quantity)), 0) AS remaining_qty
-        FROM public.purchase_order_lines pol
+        FROM purchase_order_lines pol
         GROUP BY pol.purchase_order_id
       ),
       last_appr AS (
         SELECT purchase_order_id, MAX(decided_at) AS max_decided_at
-        FROM public.purchase_order_approvals
+        FROM purchase_order_approvals
         GROUP BY purchase_order_id
       )
       SELECT
@@ -190,10 +190,10 @@ export class DashboardPurchasingRepository {
         COALESCE(c.code, 'EGP') AS currency_code,
         GREATEST(po.updated_at, COALESCE(la.max_decided_at, po.updated_at)) AS last_activity_at,
         COUNT(*) OVER()::bigint AS total_count
-      FROM public.purchase_orders po
-      JOIN public.suppliers s ON s.id = po.supplier_id
-      JOIN public.warehouses w ON w.id = po.warehouse_id
-      LEFT JOIN public.currencies c ON c.id = po.currency_id
+      FROM purchase_orders po
+      JOIN suppliers s ON s.id = po.supplier_id
+      JOIN warehouses w ON w.id = po.warehouse_id
+      LEFT JOIN currencies c ON c.id = po.currency_id
       LEFT JOIN line_totals lt ON lt.purchase_order_id = po.id
       LEFT JOIN last_appr la ON la.purchase_order_id = po.id
       WHERE po.company_id = ${companyId}
@@ -260,7 +260,7 @@ export class DashboardPurchasingRepository {
         SELECT
           po.supplier_id,
           COUNT(*)::bigint AS total_orders
-        FROM public.purchase_orders po
+        FROM purchase_orders po
         WHERE po.company_id = ${companyId}
           AND po.status <> 'CANCELLED'
           AND ${whScopePo}
@@ -275,9 +275,9 @@ export class DashboardPurchasingRepository {
           )::bigint AS on_time_receipts,
           COALESCE(SUM(prl.received_base_quantity), 0) AS total_received_qty,
           COALESCE(SUM(prl.rejected_base_quantity + prl.damaged_stock_base_quantity + prl.damaged_rejected_base_quantity), 0) AS bad_qty
-        FROM public.purchase_receipts pr
-        JOIN public.purchase_orders po ON po.id = pr.purchase_order_id
-        LEFT JOIN public.purchase_receipt_lines prl ON prl.purchase_receipt_id = pr.id
+        FROM purchase_receipts pr
+        JOIN purchase_orders po ON po.id = pr.purchase_order_id
+        LEFT JOIN purchase_receipt_lines prl ON prl.purchase_receipt_id = pr.id
         WHERE pr.company_id = ${companyId}
           AND pr.status = 'POSTED'
           AND ${whScopePo}
@@ -287,7 +287,7 @@ export class DashboardPurchasingRepository {
         SELECT
           ppv.supplier_id,
           COALESCE(SUM(ppv.variance_total_amount), 0) AS net_ppv
-        FROM public.purchase_price_variances ppv
+        FROM purchase_price_variances ppv
         WHERE ppv.company_id = ${companyId}
         GROUP BY ppv.supplier_id
       ),
@@ -295,7 +295,7 @@ export class DashboardPurchasingRepository {
         SELECT DISTINCT ON (se.supplier_id)
           se.supplier_id,
           se.overall_score
-        FROM public.supplier_evaluations se
+        FROM supplier_evaluations se
         ORDER BY se.supplier_id, se.period_end DESC, se.id DESC
       )
       SELECT
@@ -310,7 +310,7 @@ export class DashboardPurchasingRepository {
         ppv.net_ppv::text AS net_price_variance,
         COALESCE(el.overall_score, s.evaluation_score)::text AS latest_evaluation_score,
         COUNT(*) OVER()::bigint AS total_count
-      FROM public.suppliers s
+      FROM suppliers s
       LEFT JOIN po_agg pa ON pa.supplier_id = s.id
       LEFT JOIN recv_agg ra ON ra.supplier_id = s.id
       LEFT JOIN ppv_agg ppv ON ppv.supplier_id = s.id
@@ -387,12 +387,12 @@ export class DashboardPurchasingRepository {
         ppv.variance_percent::text AS variance_percent,
         ppv.recorded_at,
         COUNT(*) OVER()::bigint AS total_count
-      FROM public.purchase_price_variances ppv
-      JOIN public.purchase_receipt_lines prl ON prl.id = ppv.purchase_receipt_line_id
-      JOIN public.purchase_receipts pr ON pr.id = prl.purchase_receipt_id
-      JOIN public.purchase_orders po ON po.id = pr.purchase_order_id
-      JOIN public.suppliers s ON s.id = ppv.supplier_id
-      JOIN public.products p ON p.id = ppv.product_id
+      FROM purchase_price_variances ppv
+      JOIN purchase_receipt_lines prl ON prl.id = ppv.purchase_receipt_line_id
+      JOIN purchase_receipts pr ON pr.id = prl.purchase_receipt_id
+      JOIN purchase_orders po ON po.id = pr.purchase_order_id
+      JOIN suppliers s ON s.id = ppv.supplier_id
+      JOIN products p ON p.id = ppv.product_id
       WHERE ppv.company_id = ${companyId}
         AND ${whScopePr}
         AND ${dateFilter}
@@ -445,10 +445,10 @@ export class DashboardPurchasingRepository {
         ROUND(AVG(GREATEST(0, EXTRACT(EPOCH FROM (pr.received_date::timestamptz - COALESCE(po.approved_at, po.order_date::timestamptz))) / 86400.0))::numeric, 2)::text AS avg_lead_time_days,
         ROUND(MIN(GREATEST(0, EXTRACT(EPOCH FROM (pr.received_date::timestamptz - COALESCE(po.approved_at, po.order_date::timestamptz))) / 86400.0))::numeric, 2)::text AS min_lead_time_days,
         ROUND(MAX(GREATEST(0, EXTRACT(EPOCH FROM (pr.received_date::timestamptz - COALESCE(po.approved_at, po.order_date::timestamptz))) / 86400.0))::numeric, 2)::text AS max_lead_time_days
-      FROM public.purchase_receipts pr
-      JOIN public.purchase_orders po ON po.id = pr.purchase_order_id
-      JOIN public.suppliers s ON s.id = pr.supplier_id
-      JOIN public.warehouses w ON w.id = pr.warehouse_id
+      FROM purchase_receipts pr
+      JOIN purchase_orders po ON po.id = pr.purchase_order_id
+      JOIN suppliers s ON s.id = pr.supplier_id
+      JOIN warehouses w ON w.id = pr.warehouse_id
       WHERE pr.company_id = ${companyId}
         AND pr.status = 'POSTED'
         AND ${whScopePr}

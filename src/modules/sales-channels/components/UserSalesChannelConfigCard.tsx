@@ -25,6 +25,7 @@ import {
   updateEmployeeSalesChannelsServerFn,
 } from '../api/sales-channel-assignments.api'
 import { PermissionGate } from '@/modules/rbac/components/PermissionGate'
+import { translateChannelEnum } from '../utils/sales-channels-i18n'
 
 interface UserSalesChannelConfigCardProps {
   employeeId: string
@@ -99,8 +100,8 @@ export function UserSalesChannelConfigCard({ employeeId }: UserSalesChannelConfi
             >
               {t('rbacConfig.user.effectiveBadge', {
                 value: data.effective.resolvedChannelName
-                  ? `${data.effective.resolvedChannelName} (${data.effective.resolutionSource})`
-                  : data.effective.status,
+                  ? `${data.effective.resolvedChannelName} (${translateChannelEnum(t, 'resolutionSources', data.effective.resolutionSource)})`
+                  : translateChannelEnum(t, 'resolutionStatuses', data.effective.status),
               })}
             </Badge>
           )}

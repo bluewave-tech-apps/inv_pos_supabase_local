@@ -6,7 +6,9 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { createFileRoute } from '@tanstack/react-router';
+import { formatLocaleDate } from '@/lib/i18n/format';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   listShipmentsFn,
@@ -23,6 +25,7 @@ export const Route = createFileRoute('/fulfillment/pickup')({
 });
 
 function CustomerPickupPage() {
+  const { t, i18n } = useTranslation('fulfillment');
   const queryClient = useQueryClient();
   const [selectedPickupShipment, setSelectedPickupShipment] = useState<ShipmentRow | null>(null);
 
@@ -58,11 +61,11 @@ function CustomerPickupPage() {
         },
       }),
     onSuccess: () => {
-      toast.success('Pickup verified and order marked delivered!');
+      toast.success(t('pages.pickup.toasts.verified'));
       queryClient.invalidateQueries({ queryKey: ['shipments-pickup'] });
     },
     onError: (err: any) => {
-      toast.error(err.message || 'Pickup verification failed');
+      toast.error(err.message || t('pages.pickup.toasts.verifyError'));
     },
   });
 
@@ -70,18 +73,18 @@ function CustomerPickupPage() {
     id: s.id.toString(),
     shipmentNumber: s.shipmentNumber,
     fulfillmentId: s.fulfillmentId.toString(),
-    fulfillmentNumber: s.fulfillment?.fulfillmentNumber || 'N/A',
+    fulfillmentNumber: s.fulfillment?.fulfillmentNumber || t('common.na'),
     shipmentType: s.shipmentType,
     status: s.status,
     carrierCode: s.carrierCode,
     trackingNumber: s.trackingNumber,
-    recipientName: s.addressSnapshot?.recipientName || 'Direct Pickup',
+    recipientName: s.addressSnapshot?.recipientName || t('common.directPickup'),
     city: s.addressSnapshot?.city || '',
     street: s.addressSnapshot?.street || '',
     deliveryFee: s.deliveryFee?.toString() || '0.00',
     goodsIssueTransactionId: s.goodsIssueTransactionId?.toString() || null,
     pickupVerificationCode: s.pickupVerificationCode,
-    createdAt: new Date(s.createdAt).toLocaleDateString(),
+    createdAt: formatLocaleDate(s.createdAt, i18n.language),
   }));
 
   return (
@@ -91,9 +94,9 @@ function CustomerPickupPage() {
           <Store className="w-6 h-6" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Customer Pickup Counter</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{t('pages.pickup.title')}</h1>
           <p className="text-sm text-muted-foreground">
-            Verify customer identity and verification codes before releasing ready store pickups
+            {t('pages.pickup.subtitle')}
           </p>
         </div>
       </div>

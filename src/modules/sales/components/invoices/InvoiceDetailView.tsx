@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -32,6 +33,8 @@ import {
   Link2,
   Banknote,
 } from 'lucide-react';
+import { formatLocaleCurrency, formatLocaleNumber } from '@/lib/i18n/format';
+import { translateSalesEnum } from '@/modules/sales/utils/sales-i18n';
 import {
   issueInvoiceServerFn,
   voidInvoiceServerFn,
@@ -47,6 +50,7 @@ interface InvoiceDetailViewProps {
 }
 
 export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({ invoice }) => {
+  const { t, i18n } = useTranslation('sales');
   const queryClient = useQueryClient();
   const [showPrint, setShowPrint] = useState(false);
   const [voidOpen, setVoidOpen] = useState(false);
@@ -58,14 +62,14 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({ invoice })
     onSuccess: (res) => {
       toast.success(
         res.isIdempotentReplay
-          ? `Invoice ${res.invoiceNumber} was already posted.`
-          : `Invoice ${res.invoiceNumber} issued and posted.`
+          ? t('invoices.detail.toastAlreadyPosted', { invoiceNumber: res.invoiceNumber })
+          : t('invoices.detail.toastIssued', { invoiceNumber: res.invoiceNumber })
       );
       queryClient.invalidateQueries({ queryKey: ['sales-invoice', invoice.id] });
       queryClient.invalidateQueries({ queryKey: ['sales-invoices'] });
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error ? err.message : 'Failed to issue invoice');
+      toast.error(err instanceof Error ? err.message : t('invoices.detail.toastIssueError'));
     },
   });
 
@@ -77,8 +81,10 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({ invoice })
     onSuccess: (res: any) => {
       toast.success(
         res.creditNoteNumber
-          ? `Invoice voided via Credit Note ${res.creditNoteNumber}.`
-          : `Draft invoice ${res.invoiceNumber} cancelled.`
+          ? t('invoices.detail.toastVoidedCreditNote', {
+              creditNoteNumber: res.creditNoteNumber,
+            })
+          : t('invoices.detail.toastDraftCancelled', { invoiceNumber: res.invoiceNumber })
       );
       setVoidOpen(false);
       setVoidReason('');
@@ -86,7 +92,7 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({ invoice })
       queryClient.invalidateQueries({ queryKey: ['sales-invoices'] });
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error ? err.message : 'Failed to void invoice');
+      toast.error(err instanceof Error ? err.message : t('invoices.detail.toastVoidError'));
     },
   });
 
@@ -113,8 +119,8 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({ invoice })
         <div className="flex items-center gap-3">
           <Link to="/sales/invoices">
             <Button variant="ghost" size="sm">
-              <ArrowLeft className="w-4 h-4 mr-1" />
-              Back
+              <ArrowLeft className="w-4 h-4 me-1 rtl:rotate-180" />
+              {t('common.back')}
             </Button>
           </Link>
           <div>
@@ -128,9 +134,11 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({ invoice })
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline">{invoice.status}</Badge>
+          <Badge variant="outline">
+            {translateSalesEnum(t, 'invoiceStatus', invoice.status)}
+          </Badge>
           <Badge variant={invoice.paymentStatus === 'PAID' ? 'default' : 'secondary'}>
-            {invoice.paymentStatus}
+            {translateSalesEnum(t, 'paymentStatus', invoice.paymentStatus)}
           </Badge>
 
           {canIssue && (
@@ -141,11 +149,11 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({ invoice })
                 disabled={issueMutation.isPending}
               >
                 {issueMutation.isPending ? (
-                  <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
+                  <Loader2 className="w-4 h-4 me-1.5 animate-spin" />
                 ) : (
-                  <CheckCircle2 className="w-4 h-4 mr-1.5" />
+                  <CheckCircle2 className="w-4 h-4 me-1.5" />
                 )}
-                Issue & Post Invoice
+                {t('invoices.detail.issueAndPost')}
               </Button>
             </PermissionGate>
           )}
@@ -153,8 +161,8 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({ invoice })
           {canPay && (
             <PermissionGate anyOf={['sales.payments.allocate', 'sales.payments.collect', 'payment.customer.create']}>
               <Button size="sm" variant="default" onClick={() => setPayOpen(true)}>
-                <Banknote className="w-4 h-4 mr-1.5" />
-                Record Payment
+                <Banknote className="w-4 h-4 me-1.5" />
+                {t('invoices.detail.recordPayment')}
               </Button>
             </PermissionGate>
           )}
@@ -166,24 +174,26 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({ invoice })
                 size="sm"
                 onClick={() => setVoidOpen(true)}
               >
-                <Ban className="w-4 h-4 mr-1.5" />
-                {invoice.status === 'POSTED' ? 'Void / Credit Note' : 'Cancel Draft'}
+                <Ban className="w-4 h-4 me-1.5" />
+                {invoice.status === 'POSTED'
+                  ? t('invoices.detail.voidCreditNote')
+                  : t('invoices.detail.cancelDraft')}
               </Button>
             </PermissionGate>
           )}
 
           <PermissionGate permission="sales.invoices.print">
             <Button variant="outline" size="sm" onClick={() => setShowPrint(true)}>
-              <Printer className="w-4 h-4 mr-1.5" />
-              Print View
+              <Printer className="w-4 h-4 me-1.5" />
+              {t('invoices.detail.printView')}
             </Button>
           </PermissionGate>
 
           <PermissionGate anyOf={['return.sales.create', 'refunds.request.create']}>
             <Link to="/returns/new">
               <Button variant="outline" size="sm">
-                <RotateCcw className="w-4 h-4 mr-1.5" />
-                Create Return
+                <RotateCcw className="w-4 h-4 me-1.5" />
+                {t('invoices.detail.createReturn')}
               </Button>
             </Link>
           </PermissionGate>
@@ -193,31 +203,31 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({ invoice })
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card>
           <CardContent className="p-4">
-            <div className="text-xs text-muted-foreground">Grand Total</div>
+            <div className="text-xs text-muted-foreground">{t('invoices.detail.kpiGrandTotal')}</div>
             <div className="text-xl font-bold font-mono mt-1">
-              ${Number(invoice.grandTotal).toFixed(2)}
+              {formatLocaleCurrency(invoice.grandTotal, 'EGP', i18n.language)}
             </div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
-            <div className="text-xs text-muted-foreground">Paid Amount</div>
+            <div className="text-xs text-muted-foreground">{t('invoices.detail.kpiPaidAmount')}</div>
             <div className="text-xl font-bold font-mono text-emerald-600 mt-1">
-              ${Number(invoice.paidAmount).toFixed(2)}
+              {formatLocaleCurrency(invoice.paidAmount, 'EGP', i18n.language)}
             </div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
-            <div className="text-xs text-muted-foreground">Outstanding</div>
+            <div className="text-xs text-muted-foreground">{t('invoices.detail.kpiOutstanding')}</div>
             <div className="text-xl font-bold font-mono text-amber-600 mt-1">
-              ${Number(invoice.outstandingAmount).toFixed(2)}
+              {formatLocaleCurrency(invoice.outstandingAmount, 'EGP', i18n.language)}
             </div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
-            <div className="text-xs text-muted-foreground">Linked Order</div>
+            <div className="text-xs text-muted-foreground">{t('invoices.detail.kpiLinkedOrder')}</div>
             <div className="text-sm font-medium mt-1">
               {invoice.salesOrderId ? (
                 <Link
@@ -226,10 +236,11 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({ invoice })
                   className="text-primary hover:underline font-mono flex items-center gap-1"
                 >
                   <Link2 className="w-3.5 h-3.5" />
-                  {invoice.salesOrderNumber || `SO #${invoice.salesOrderId}`}
+                  {invoice.salesOrderNumber ||
+                    t('common.orderNumberPrefix', { id: invoice.salesOrderId })}
                 </Link>
               ) : (
-                <span className="text-muted-foreground">Direct Invoice</span>
+                <span className="text-muted-foreground">{t('invoices.detail.directInvoice')}</span>
               )}
             </div>
           </CardContent>
@@ -238,19 +249,19 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({ invoice })
 
       <Card>
         <CardHeader className="border-b">
-          <CardTitle className="text-base">Invoice Line Items & Return Eligibility</CardTitle>
+          <CardTitle className="text-base">{t('invoices.detail.linesTitle')}</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>SKU / Item</TableHead>
-                <TableHead>Warehouse</TableHead>
-                <TableHead className="text-right">Sold Qty</TableHead>
-                <TableHead className="text-right">Returned Qty</TableHead>
-                <TableHead className="text-right">Returnable Qty</TableHead>
-                <TableHead className="text-right">Unit Price</TableHead>
-                <TableHead className="text-right">Line Total</TableHead>
+                <TableHead>{t('invoices.detail.colSkuItem')}</TableHead>
+                <TableHead>{t('invoices.detail.colWarehouse')}</TableHead>
+                <TableHead className="text-end">{t('invoices.detail.colSoldQty')}</TableHead>
+                <TableHead className="text-end">{t('invoices.detail.colReturnedQty')}</TableHead>
+                <TableHead className="text-end">{t('invoices.detail.colReturnableQty')}</TableHead>
+                <TableHead className="text-end">{t('invoices.detail.colUnitPrice')}</TableHead>
+                <TableHead className="text-end">{t('invoices.detail.colLineTotal')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -263,20 +274,29 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({ invoice })
                     </div>
                   </TableCell>
                   <TableCell>{line.warehouseName}</TableCell>
-                  <TableCell className="text-right font-mono">
-                    {Number(line.quantity).toFixed(2)}
+                  <TableCell className="text-end font-mono">
+                    {formatLocaleNumber(line.quantity, i18n.language, {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
                   </TableCell>
-                  <TableCell className="text-right font-mono">
-                    {Number(line.returnedQuantity).toFixed(2)}
+                  <TableCell className="text-end font-mono">
+                    {formatLocaleNumber(line.returnedQuantity, i18n.language, {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
                   </TableCell>
-                  <TableCell className="text-right font-mono font-medium text-emerald-600">
-                    {Number(line.returnableQuantity).toFixed(2)}
+                  <TableCell className="text-end font-mono font-medium text-emerald-600">
+                    {formatLocaleNumber(line.returnableQuantity, i18n.language, {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
                   </TableCell>
-                  <TableCell className="text-right font-mono">
-                    ${Number(line.unitPrice).toFixed(2)}
+                  <TableCell className="text-end font-mono">
+                    {formatLocaleCurrency(line.unitPrice, 'EGP', i18n.language)}
                   </TableCell>
-                  <TableCell className="text-right font-mono font-semibold">
-                    ${Number(line.lineTotal).toFixed(2)}
+                  <TableCell className="text-end font-mono font-semibold">
+                    {formatLocaleCurrency(line.lineTotal, 'EGP', i18n.language)}
                   </TableCell>
                 </TableRow>
               ))}
@@ -288,36 +308,43 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({ invoice })
       {invoice.allocations && invoice.allocations.length > 0 && (
         <Card>
           <CardHeader className="border-b">
-            <CardTitle className="text-base">Sales Order Allocation Trace</CardTitle>
+            <CardTitle className="text-base">{t('invoices.detail.allocationTitle')}</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Allocation ID</TableHead>
-                  <TableHead>Order Line ID</TableHead>
-                  <TableHead>Fulfillment ID</TableHead>
-                  <TableHead className="text-right">Allocated Qty</TableHead>
-                  <TableHead className="text-right">Price Snapshot</TableHead>
-                  <TableHead className="text-right">Line Total Snapshot</TableHead>
+                  <TableHead>{t('invoices.detail.colAllocationId')}</TableHead>
+                  <TableHead>{t('invoices.detail.colOrderLineId')}</TableHead>
+                  <TableHead>{t('invoices.detail.colFulfillmentId')}</TableHead>
+                  <TableHead className="text-end">{t('invoices.detail.colAllocatedQty')}</TableHead>
+                  <TableHead className="text-end">{t('invoices.detail.colPriceSnapshot')}</TableHead>
+                  <TableHead className="text-end">{t('invoices.detail.colLineTotalSnapshot')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {invoice.allocations.map((alloc: any) => (
                   <TableRow key={alloc.id}>
                     <TableCell className="font-mono text-xs">#{alloc.id}</TableCell>
-                    <TableCell className="font-mono text-xs">Line #{alloc.salesOrderLineId}</TableCell>
                     <TableCell className="font-mono text-xs">
-                      {alloc.salesFulfillmentId ? `FUL #${alloc.salesFulfillmentId}` : '—'}
+                      {t('common.lineNumberPrefix', { id: alloc.salesOrderLineId })}
                     </TableCell>
-                    <TableCell className="text-right font-mono">
-                      {Number(alloc.allocatedQuantity).toFixed(2)}
+                    <TableCell className="font-mono text-xs">
+                      {alloc.salesFulfillmentId
+                        ? t('common.fulfillmentNumberPrefix', { id: alloc.salesFulfillmentId })
+                        : '—'}
                     </TableCell>
-                    <TableCell className="text-right font-mono">
-                      ${Number(alloc.unitPriceSnapshot).toFixed(2)}
+                    <TableCell className="text-end font-mono">
+                      {formatLocaleNumber(alloc.allocatedQuantity, i18n.language, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
                     </TableCell>
-                    <TableCell className="text-right font-mono font-medium">
-                      ${Number(alloc.lineTotalSnapshot).toFixed(2)}
+                    <TableCell className="text-end font-mono">
+                      {formatLocaleCurrency(alloc.unitPriceSnapshot, 'EGP', i18n.language)}
+                    </TableCell>
+                    <TableCell className="text-end font-mono font-medium">
+                      {formatLocaleCurrency(alloc.lineTotalSnapshot, 'EGP', i18n.language)}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -354,33 +381,33 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({ invoice })
           <DialogHeader>
             <DialogTitle>
               {invoice.status === 'POSTED'
-                ? `Issue Credit Note & Void ${invoice.invoiceNumber}`
-                : `Cancel Draft Invoice ${invoice.invoiceNumber}`}
+                ? t('invoices.detail.voidDialogTitle', { invoiceNumber: invoice.invoiceNumber })
+                : t('invoices.detail.cancelDialogTitle', { invoiceNumber: invoice.invoiceNumber })}
             </DialogTitle>
             <DialogDescription>
               {invoice.status === 'POSTED'
-                ? 'Posted invoices are legally immutable. This action creates a Credit Note reversal and frees the un-paid order allocation.'
-                : 'Cancels the draft invoice and restores remaining billable quantities on the Sales Order.'}
+                ? t('invoices.detail.voidDialogDesc')
+                : t('invoices.detail.cancelDialogDesc')}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">
             <Input
-              placeholder="Reason for voiding / reversal (min 3 characters)..."
+              placeholder={t('invoices.detail.voidReasonPlaceholder')}
               value={voidReason}
               onChange={(e) => setVoidReason(e.target.value)}
             />
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setVoidOpen(false)}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               variant="destructive"
               onClick={() => voidMutation.mutate()}
               disabled={voidReason.trim().length < 3 || voidMutation.isPending}
             >
-              {voidMutation.isPending && <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />}
-              Confirm Void
+              {voidMutation.isPending && <Loader2 className="w-4 h-4 me-1.5 animate-spin" />}
+              {t('invoices.detail.confirmVoid')}
             </Button>
           </DialogFooter>
         </DialogContent>

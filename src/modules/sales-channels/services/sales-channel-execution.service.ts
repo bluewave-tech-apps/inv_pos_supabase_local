@@ -456,7 +456,7 @@ export class SalesChannelExecutionService {
         quantity_reserved: Prisma.Decimal
       }> = await tx.$queryRaw`
         SELECT id, quantity_on_hand, quantity_reserved
-        FROM public.stock_balances
+        FROM stock_balances
         WHERE company_id = ${companyIdBig}
           AND inventory_item_id = ${item.inventoryItemId}
           AND warehouse_id = ${item.warehouseId}
@@ -570,7 +570,7 @@ export class SalesChannelExecutionService {
           const lockedRows: Array<{ id: bigint; quantity_reserved: Prisma.Decimal }> =
             await tx.$queryRaw`
               SELECT id, quantity_reserved
-              FROM public.stock_balances
+              FROM stock_balances
               WHERE company_id = ${companyId}
                 AND inventory_item_id = ${rLine.inventoryItemId}
                 AND warehouse_id = ${rLine.warehouseId}
@@ -590,7 +590,7 @@ export class SalesChannelExecutionService {
             const nextRes = Decimal.max(0, curRes.minus(step))
 
             await tx.$executeRaw`
-              UPDATE public.stock_balances
+              UPDATE stock_balances
               SET quantity_reserved = ${nextRes.toFixed(4)}::numeric,
                   version = version + 1,
                   updated_at = now()

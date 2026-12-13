@@ -25,6 +25,7 @@ import {
 } from '../utils/pricing-governance-math'
 import { minimumSellingPriceService } from './minimum-selling-price.service'
 import { formatDecimal4, toDecimal } from '../utils/pricing-math'
+import { TaxCalculationService } from '@/modules/taxes/services/tax-calculation.service'
 import type {
   PricingResolutionContext,
   PricingResolutionResult,
@@ -1199,6 +1200,33 @@ export class PricingResolutionService {
       })
     }
 
+    // Preview centralized tax breakdown when all lines exist in catalog (non-blocking for synthetic unit tests)
+    let centralizedTaxResult: Awaited<ReturnType<typeof TaxCalculationService.calculateDocument>> | null = null
+    try {
+      if (lineResults.length > 0) {
+        centralizedTaxResult = await TaxCalculationService.calculateDocument({
+          companyId: context.companyId,
+          transactionDate: (context.transactionTimestamp || new Date().toISOString()).slice(0, 10),
+          transactionType: 'SALES_ORDER',
+          currencyCode: targetCurrencyCode,
+          customerId: context.customerId ?? null,
+          salesChannelId: context.salesChannelId ?? null,
+          branchId: context.branchId ?? null,
+          lines: lineResults.map((l) => ({
+            lineId: l.lineId,
+            productId: l.productId,
+            productVariantId: l.variantId ?? null,
+            quantity: l.quantity,
+            unitPrice: l.finalUnitPrice,
+            lineDiscountAmount: l.manualDiscountAmount,
+            pricingModeOverride: l.taxInclusive ? 'INCLUSIVE' : 'EXCLUSIVE',
+          })),
+        })
+      }
+    } catch {
+      centralizedTaxResult = null
+    }
+
     return {
       calculationVersion: '2.0',
       correlationId,
@@ -1208,11 +1236,23 @@ export class PricingResolutionService {
       subtotal: formatDecimal4(subtotalDec),
       promotionDiscountTotal: '0.0000',
       manualDiscountTotal: formatDecimal4(manualDiscountTotalDec),
-      taxTotal: formatDecimal4(taxTotalDec),
-      grandTotal: formatDecimal4(grandTotalDec),
+      taxTotal: centralizedTaxResult ? centralizedTaxResult.taxTotal : formatDecimal4(taxTotalDec),
+      grandTotal: centralizedTaxResult ? centralizedTaxResult.grandTotal : formatDecimal4(grandTotalDec),
       requiresApproval: lineResults.some((l) => l.requiresApproval),
       hasBlockingErrors,
-      lines: lineResults,
+      lines: centralizedTaxResult
+        ? lineResults.map((l) => {
+            const taxLine = centralizedTaxResult!.lines.find((tl) => tl.lineId === l.lineId)
+            return taxLine
+              ? {
+                  ...l,
+                  taxRatePercent: Number(taxLine.effectiveTaxRatePercent).toFixed(2),
+                  taxAmount: taxLine.taxAmount,
+                  finalLineAmount: taxLine.lineTotal,
+                }
+              : l
+          })
+        : lineResults,
       rejectedPromotions: [],
       couponValidationResults: [],
     }

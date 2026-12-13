@@ -6,7 +6,9 @@
  */
 
 import React, { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { translateFulfillmentEnum } from "@/modules/fulfillment/utils/fulfillment-i18n";
 import { useQuery } from "@tanstack/react-query";
 import {
   getFleetbaseAccountInfoFn,
@@ -62,6 +64,7 @@ export const Route = createFileRoute("/fulfillment/fleetbase")({
 });
 
 function FleetbaseHubPage() {
+  const { t } = useTranslation("fulfillment");
   const [placeSearch, setPlaceSearch] = useState("");
   const [activeTab, setActiveTab] = useState("order-configs");
   const fleetbaseConsoleUrl = getFleetbaseConsoleUrl(
@@ -114,14 +117,14 @@ function FleetbaseHubPage() {
   });
 
   const handleRefreshAll = async () => {
-    toast.info("Refreshing Fleetbase data...");
+    toast.info(t("pages.fleetbase.toasts.refreshing"));
     await Promise.all([
       refetchAccount(),
       refetchConfigs(),
       refetchPlaces(),
       refetchOrders(),
     ]);
-    toast.success("Fleetbase connection data refreshed");
+    toast.success(t("pages.fleetbase.toasts.refreshed"));
   };
 
   const filteredPlaces = places.filter(
@@ -144,15 +147,14 @@ function FleetbaseHubPage() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight">
-                Fleetbase Fleet Hub
+                {t("pages.fleetbase.title")}
               </h1>
               <Badge className="bg-emerald-600 text-white text-[11px] gap-1 px-2 py-0.5">
-                <CheckCircle2 className="w-3 h-3" /> Live Docker Bridge
+                <CheckCircle2 className="w-3 h-3" /> {t("pages.fleetbase.liveBridgeBadge")}
               </Badge>
             </div>
             <p className="text-sm text-muted-foreground">
-              Bridge between fulfillment operations, local driver dispatch, and
-              Fleetbase API
+              {t("pages.fleetbase.subtitle")}
             </p>
           </div>
         </div>
@@ -175,7 +177,7 @@ function FleetbaseHubPage() {
                 isRefetchingAccount ? "animate-spin" : ""
               }`}
             />
-            Sync Deliery OPS
+            {t("pages.fleetbase.syncBtn")}
           </Button>
 
           <Button
@@ -189,7 +191,7 @@ function FleetbaseHubPage() {
               rel="noopener noreferrer"
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              Open Delivery Tracking
+              {t("pages.fleetbase.openPortalBtn")}
             </a>
           </Button>
         </div>
@@ -202,21 +204,26 @@ function FleetbaseHubPage() {
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-blue-600" />
               <CardTitle className="text-sm font-semibold">
-                Connected Fleetbase Account & Environment
+                {t("pages.fleetbase.accountCardTitle")}
               </CardTitle>
             </div>
             <div className="flex items-center gap-2">
               <Badge
                 variant="outline"
                 className="font-mono text-[10px] bg-white"
+                dir="ltr"
               >
-                Host: {accountInfo?.host || "http://localhost:8000"}
+                {t("pages.fleetbase.hostBadge", {
+                  host: accountInfo?.host || "http://localhost:8000",
+                })}
               </Badge>
               <Badge
                 variant="outline"
                 className="font-mono text-[10px] bg-white flex items-center gap-1"
+                dir="ltr"
               >
-                <Key className="w-3 h-3 text-amber-500" /> Key: flb_live_...qkMJ
+                <Key className="w-3 h-3 text-amber-500" />{" "}
+                {t("pages.fleetbase.keyBadge", { key: "flb_live_...qkMJ" })}
               </Badge>
             </div>
           </div>
@@ -224,7 +231,7 @@ function FleetbaseHubPage() {
         <CardContent className="pt-4">
           {isLoadingAccount ? (
             <div className="p-4 text-center text-xs text-muted-foreground">
-              Checking Fleetbase credentials...
+              {t("pages.fleetbase.checkingCredentials")}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -235,13 +242,13 @@ function FleetbaseHubPage() {
                 </div>
                 <div>
                   <p className="text-[11px] text-muted-foreground uppercase font-semibold">
-                    Organization
+                    {t("pages.fleetbase.orgLabel")}
                   </p>
                   <p className="text-sm font-bold text-foreground">
                     {accountInfo?.name || "Bluewave Shipping"}
                   </p>
-                  <p className="text-[11px] text-muted-foreground font-mono">
-                    ID: {accountInfo?.id}
+                  <p className="text-[11px] text-muted-foreground font-mono" dir="ltr">
+                    {t("pages.fleetbase.idLabel", { id: accountInfo?.id || "—" })}
                   </p>
                 </div>
               </div>
@@ -253,12 +260,12 @@ function FleetbaseHubPage() {
                 </div>
                 <div>
                   <p className="text-[11px] text-muted-foreground uppercase font-semibold">
-                    Account Owner
+                    {t("pages.fleetbase.accountOwnerLabel")}
                   </p>
                   <p className="text-sm font-bold text-foreground">
                     {accountInfo?.owner?.name || "Ahmed Medo"}
                   </p>
-                  <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+                  <p className="text-[11px] text-muted-foreground flex items-center gap-1" dir="ltr">
                     <Mail className="w-3 h-3" />
                     {accountInfo?.owner?.email || "ahmedmedodev@gmail.com"}
                   </p>
@@ -272,14 +279,16 @@ function FleetbaseHubPage() {
                 </div>
                 <div>
                   <p className="text-[11px] text-muted-foreground uppercase font-semibold">
-                    Contact & Region
+                    {t("pages.fleetbase.contactRegionLabel")}
                   </p>
-                  <p className="text-sm font-bold text-foreground">
+                  <p className="text-sm font-bold text-foreground" dir="ltr">
                     {accountInfo?.owner?.phone || "+201032724048"}
                   </p>
                   <p className="text-[11px] text-muted-foreground flex items-center gap-1">
-                    <Globe className="w-3 h-3" /> Country: Egypt (
-                    {accountInfo?.owner?.country || "EG"})
+                    <Globe className="w-3 h-3" />{" "}
+                    {t("pages.fleetbase.countryEgypt", {
+                      code: accountInfo?.owner?.country || "EG",
+                    })}
                   </p>
                 </div>
               </div>
@@ -291,13 +300,19 @@ function FleetbaseHubPage() {
                 </div>
                 <div>
                   <p className="text-[11px] text-muted-foreground uppercase font-semibold">
-                    Fleet Timezone
+                    {t("pages.fleetbase.timezoneLabel")}
                   </p>
-                  <p className="text-sm font-bold text-foreground">
+                  <p className="text-sm font-bold text-foreground" dir="ltr">
                     {accountInfo?.timezone || "Africa/Cairo"}
                   </p>
                   <p className="text-[11px] text-emerald-600 font-medium">
-                    Status: {accountInfo?.owner?.status || "Active"}
+                    {t("pages.fleetbase.statusPrefix", {
+                      status: translateFulfillmentEnum(
+                        t,
+                        "fleetbaseStatuses",
+                        accountInfo?.owner?.status || "active"
+                      ),
+                    })}
                   </p>
                 </div>
               </div>
@@ -315,15 +330,15 @@ function FleetbaseHubPage() {
         <TabsList className="bg-muted/60 p-1">
           <TabsTrigger value="order-configs" className="gap-2 text-xs">
             <Workflow className="w-3.5 h-3.5" />
-            Order Types ({orderConfigs.length})
+            {t("pages.fleetbase.tabs.orderConfigs", { count: orderConfigs.length })}
           </TabsTrigger>
           <TabsTrigger value="places" className="gap-2 text-xs">
             <MapPin className="w-3.5 h-3.5" />
-            Internal Addresses & Places ({places.length})
+            {t("pages.fleetbase.tabs.places", { count: places.length })}
           </TabsTrigger>
           <TabsTrigger value="orders" className="gap-2 text-xs">
             <Navigation className="w-3.5 h-3.5" />
-            Live Fleetbase Orders ({orders.length})
+            {t("pages.fleetbase.tabs.orders", { count: orders.length })}
           </TabsTrigger>
         </TabsList>
 
@@ -332,25 +347,23 @@ function FleetbaseHubPage() {
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center justify-between">
-                <span>Fleetbase Order Configurations & Workflow Flows</span>
-                <Badge variant="outline" className="text-xs font-mono">
+                <span>{t("pages.fleetbase.configs.title")}</span>
+                <Badge variant="outline" className="text-xs font-mono" dir="ltr">
                   GET /v1/order-configs
                 </Badge>
               </CardTitle>
               <CardDescription className="text-xs">
-                Workflow templates configured in Fleetbase. When dispatching a
-                fulfillment shipment, the operator selects one of these
-                workflows.
+                {t("pages.fleetbase.configs.desc")}
               </CardDescription>
             </CardHeader>
             <CardContent>
               {isLoadingConfigs ? (
                 <div className="p-8 text-center text-xs text-muted-foreground">
-                  Loading order configs...
+                  {t("pages.fleetbase.configs.loading")}
                 </div>
               ) : orderConfigs.length === 0 ? (
                 <div className="p-8 text-center text-xs text-muted-foreground border rounded-lg border-dashed">
-                  No order configurations returned from Fleetbase.
+                  {t("pages.fleetbase.configs.empty")}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -369,26 +382,29 @@ function FleetbaseHubPage() {
                               {cfg.key}
                             </Badge>
                           </div>
-                          <p className="text-[10px] font-mono text-muted-foreground">
+                          <p className="text-[10px] font-mono text-muted-foreground" dir="ltr">
                             {cfg.namespace}
                           </p>
                         </div>
                         <Badge
                           variant="outline"
                           className="bg-blue-50 text-blue-700 text-[10px]"
+                          dir="ltr"
                         >
                           v{cfg.version || "0.0.1"}
                         </Badge>
                       </div>
 
                       <p className="text-xs text-muted-foreground line-clamp-2">
-                        {cfg.description || "No description provided."}
+                        {cfg.description || t("pages.fleetbase.configs.noDescription")}
                       </p>
 
                       {/* Workflow Flow Steps */}
                       <div className="space-y-1.5 pt-2 border-t">
                         <span className="text-[11px] font-semibold text-muted-foreground block">
-                          Lifecycle Flow ({cfg.flow?.length || 0} stages):
+                          {t("pages.fleetbase.configs.lifecycleFlow", {
+                            count: cfg.flow?.length || 0,
+                          })}
                         </span>
                         <div className="flex flex-wrap gap-1">
                           {cfg.flow?.map((step, idx) => (
@@ -400,7 +416,12 @@ function FleetbaseHubPage() {
                                   : "bg-muted/50 text-foreground border-border"
                               }`}
                             >
-                              {idx + 1}. {step.status}
+                              {idx + 1}.{" "}
+                              {translateFulfillmentEnum(
+                                t,
+                                "fleetbaseStatuses",
+                                step.status
+                              )}
                             </span>
                           ))}
                         </div>
@@ -409,12 +430,12 @@ function FleetbaseHubPage() {
                       {/* Tags */}
                       {cfg.tags && cfg.tags.length > 0 && (
                         <div className="flex flex-wrap gap-1 pt-1">
-                          {cfg.tags.map((t) => (
+                          {cfg.tags.map((tag) => (
                             <span
-                              key={t}
+                              key={tag}
                               className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground"
                             >
-                              #{t}
+                              #{tag}
                             </span>
                           ))}
                         </div>
@@ -434,23 +455,22 @@ function FleetbaseHubPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <CardTitle className="text-base flex items-center gap-2">
-                    <span>Internal Fleetbase Addresses & Hubs</span>
+                    <span>{t("pages.fleetbase.places.title")}</span>
                     <Badge variant="secondary" className="font-mono text-xs">
                       {places.length}
                     </Badge>
                   </CardTitle>
                   <CardDescription className="text-xs">
-                    Registered places in Fleetbase used as origin hubs and
-                    destination dropoff points
+                    {t("pages.fleetbase.places.desc")}
                   </CardDescription>
                 </div>
                 <div className="relative w-72">
-                  <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                  <Search className="absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                   <Input
-                    placeholder="Search places by name, city, street..."
+                    placeholder={t("pages.fleetbase.places.searchPlaceholder")}
                     value={placeSearch}
                     onChange={(e) => setPlaceSearch(e.target.value)}
-                    className="pl-8 h-8 text-xs"
+                    className="ps-8 h-8 text-xs"
                   />
                 </div>
               </div>
@@ -458,11 +478,11 @@ function FleetbaseHubPage() {
             <CardContent>
               {isLoadingPlaces ? (
                 <div className="p-8 text-center text-xs text-muted-foreground">
-                  Loading addresses...
+                  {t("pages.fleetbase.places.loading")}
                 </div>
               ) : filteredPlaces.length === 0 ? (
                 <div className="p-8 text-center text-xs text-muted-foreground border rounded-lg border-dashed">
-                  No places found matching search query.
+                  {t("pages.fleetbase.places.empty")}
                 </div>
               ) : (
                 <div className="rounded-lg border overflow-hidden">
@@ -470,22 +490,22 @@ function FleetbaseHubPage() {
                     <TableHeader className="bg-muted/40">
                       <TableRow>
                         <TableHead className="text-xs font-semibold">
-                          Place / Hub Name
+                          {t("pages.fleetbase.places.columns.placeName")}
                         </TableHead>
                         <TableHead className="text-xs font-semibold">
-                          Address String
+                          {t("pages.fleetbase.places.columns.address")}
                         </TableHead>
                         <TableHead className="text-xs font-semibold">
-                          City & Province
+                          {t("pages.fleetbase.places.columns.cityProvince")}
                         </TableHead>
                         <TableHead className="text-xs font-semibold">
-                          Country
+                          {t("pages.fleetbase.places.columns.country")}
                         </TableHead>
                         <TableHead className="text-xs font-semibold">
-                          Coordinates (Lng, Lat)
+                          {t("pages.fleetbase.places.columns.coordinates")}
                         </TableHead>
                         <TableHead className="text-xs font-semibold">
-                          Phone
+                          {t("pages.fleetbase.places.columns.phone")}
                         </TableHead>
                       </TableRow>
                     </TableHeader>
@@ -499,16 +519,16 @@ function FleetbaseHubPage() {
                               </div>
                               <div>
                                 <span className="font-bold text-foreground">
-                                  {place.name || "Unnamed Place"}
+                                  {place.name || t("pages.fleetbase.places.unnamedPlace")}
                                 </span>
-                                <span className="block font-mono text-[10px] text-muted-foreground">
+                                <span className="block font-mono text-[10px] text-muted-foreground" dir="ltr">
                                   {place.id}
                                 </span>
                               </div>
                             </div>
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground max-w-xs truncate">
-                            {place.address || place.street1 || "N/A"}
+                            {place.address || place.street1 || t("common.na")}
                           </TableCell>
                           <TableCell className="text-xs">
                             <span className="font-medium text-foreground">
@@ -525,19 +545,21 @@ function FleetbaseHubPage() {
                               {place.country || "EG"}
                             </Badge>
                           </TableCell>
-                          <TableCell className="text-xs font-mono text-muted-foreground">
+                          <TableCell className="text-xs font-mono text-muted-foreground" dir="ltr">
                             {place.location?.coordinates ? (
                               <span>
                                 {place.location.coordinates[0].toFixed(4)},{" "}
                                 {place.location.coordinates[1].toFixed(4)}
                               </span>
                             ) : (
-                              <span className="italic">Not geocoded</span>
+                              <span className="italic">
+                                {t("pages.fleetbase.places.notGeocoded")}
+                              </span>
                             )}
                           </TableCell>
                           <TableCell className="text-xs">
                             {place.phone ? (
-                              <span className="font-mono">{place.phone}</span>
+                              <span className="font-mono" dir="ltr">{place.phone}</span>
                             ) : (
                               <span className="text-muted-foreground italic">
                                 —
@@ -559,24 +581,23 @@ function FleetbaseHubPage() {
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center justify-between">
-                <span>Active Fleetbase Orders Surveillance</span>
+                <span>{t("pages.fleetbase.orders.title")}</span>
                 <Badge variant="secondary" className="font-mono text-xs">
                   {orders.length}
                 </Badge>
               </CardTitle>
               <CardDescription className="text-xs">
-                Real-time orders in Fleetbase with their current dispatch
-                status, assigned driver, and tracking codes
+                {t("pages.fleetbase.orders.desc")}
               </CardDescription>
             </CardHeader>
             <CardContent>
               {isLoadingOrders ? (
                 <div className="p-8 text-center text-xs text-muted-foreground">
-                  Loading live orders...
+                  {t("pages.fleetbase.orders.loading")}
                 </div>
               ) : orders.length === 0 ? (
                 <div className="p-8 text-center text-xs text-muted-foreground border rounded-lg border-dashed">
-                  No orders currently found in Fleetbase.
+                  {t("pages.fleetbase.orders.empty")}
                 </div>
               ) : (
                 <div className="rounded-lg border overflow-hidden">
@@ -584,28 +605,28 @@ function FleetbaseHubPage() {
                     <TableHeader className="bg-muted/40">
                       <TableRow>
                         <TableHead className="text-xs font-semibold">
-                          Fleetbase Order ID
+                          {t("pages.fleetbase.orders.columns.orderId")}
                         </TableHead>
                         <TableHead className="text-xs font-semibold">
-                          Workflow Type
+                          {t("pages.fleetbase.orders.columns.workflowType")}
                         </TableHead>
                         <TableHead className="text-xs font-semibold">
-                          Pickup Hub
+                          {t("pages.fleetbase.orders.columns.pickupHub")}
                         </TableHead>
                         <TableHead className="text-xs font-semibold">
-                          Destination
+                          {t("pages.fleetbase.orders.columns.destination")}
                         </TableHead>
                         <TableHead className="text-xs font-semibold">
-                          Status
+                          {t("pages.fleetbase.orders.columns.status")}
                         </TableHead>
                         <TableHead className="text-xs font-semibold">
-                          Assigned Driver
+                          {t("pages.fleetbase.orders.columns.assignedDriver")}
                         </TableHead>
                         <TableHead className="text-xs font-semibold">
-                          Tracking Code
+                          {t("pages.fleetbase.orders.columns.trackingCode")}
                         </TableHead>
-                        <TableHead className="text-right text-xs font-semibold">
-                          Action
+                        <TableHead className="text-end text-xs font-semibold">
+                          {t("pages.fleetbase.orders.columns.action")}
                         </TableHead>
                       </TableRow>
                     </TableHeader>
@@ -614,12 +635,14 @@ function FleetbaseHubPage() {
                         <TableRow key={ord.id} className="hover:bg-muted/30">
                           <TableCell className="text-xs font-mono font-medium">
                             <div>
-                              <span className="font-bold text-foreground">
+                              <span className="font-bold text-foreground" dir="ltr">
                                 {ord.id}
                               </span>
                               {ord.internal_id && (
-                                <span className="block text-[10px] text-muted-foreground">
-                                  Ref: {ord.internal_id}
+                                <span className="block text-[10px] text-muted-foreground" dir="ltr">
+                                  {t("pages.fleetbase.orders.refPrefix", {
+                                    ref: ord.internal_id,
+                                  })}
                                 </span>
                               )}
                             </div>
@@ -646,7 +669,11 @@ function FleetbaseHubPage() {
                                     : "bg-slate-700 text-white"
                               }`}
                             >
-                              {ord.status?.toUpperCase()}
+                              {translateFulfillmentEnum(
+                                t,
+                                "fleetbaseStatuses",
+                                ord.status
+                              )}
                             </Badge>
                           </TableCell>
                           <TableCell className="text-xs">
@@ -656,14 +683,14 @@ function FleetbaseHubPage() {
                                   {ord.driver_name}
                                 </span>
                                 {ord.driver_phone && (
-                                  <span className="block font-mono text-[10px] text-muted-foreground">
+                                  <span className="block font-mono text-[10px] text-muted-foreground" dir="ltr">
                                     {ord.driver_phone}
                                   </span>
                                 )}
                               </div>
                             ) : (
                               <span className="text-muted-foreground italic">
-                                Unassigned
+                                {t("common.unassigned")}
                               </span>
                             )}
                           </TableCell>
@@ -691,7 +718,10 @@ function FleetbaseHubPage() {
                                     href={trackingUrl}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    title={`Open Fleetbase tracking page for ${ord.tracking_number}`}
+                                    dir="ltr"
+                                    title={t("pages.fleetbase.orders.openTrackingTitle", {
+                                      code: ord.tracking_number,
+                                    })}
                                   >
                                     <span>{ord.tracking_number}</span>
                                     <ExternalLink className="w-3 h-3 shrink-0" />
@@ -700,7 +730,7 @@ function FleetbaseHubPage() {
                               );
                             })()}
                           </TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="text-end">
                             <Link to="/fulfillment/tracking">
                               <Button
                                 size="sm"
@@ -708,7 +738,7 @@ function FleetbaseHubPage() {
                                 className="h-7 text-xs gap-1"
                               >
                                 <Navigation className="w-3.5 h-3.5" />
-                                Track
+                                {t("pages.fleetbase.orders.trackBtn")}
                               </Button>
                             </Link>
                           </TableCell>

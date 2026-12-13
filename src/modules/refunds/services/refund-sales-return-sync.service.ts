@@ -78,7 +78,7 @@ export async function syncLinkedSalesReturnInTx(
   }
 
   await tx.$queryRaw`
-    SELECT id FROM public.sales_returns
+    SELECT id FROM sales_returns
     WHERE id = ${refund.salesReturnId}
     FOR UPDATE
   `
@@ -105,7 +105,7 @@ export async function syncLinkedSalesReturnInTx(
 
   if (wasReserved !== willBeReserved && salesReturn.lines.length > 0) {
     await tx.$queryRaw`
-      SELECT id FROM public.sales_invoice_lines
+      SELECT id FROM sales_invoice_lines
       WHERE sales_invoice_id = ${salesReturn.originalSalesInvoiceId}
       FOR UPDATE
     `

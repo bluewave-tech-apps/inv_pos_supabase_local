@@ -2,11 +2,28 @@ import { prisma } from '@/lib/db/prisma'
 import {
   CreateUnitCategoryInput,
   CreateUnitOfMeasureInput,
+  UpdateUnitOfMeasureInput,
   ConvertQuantityInput,
   ConvertQuantityByCodeInput,
 } from '../schemas/units.schema'
 import { convertUnitQuantity as calculateConversion, toDecimal, formatDecimal } from '@/lib/math/decimal'
-import { UnitConversionResult } from '../types/units.types'
+import type {
+  UnitConversionResult,
+  UnitOfMeasureDetailDTO,
+  UnitUsageBreakdown,
+  UnitUsageCategory,
+  UnitUsageCategoryKey,
+  UnitUsageItem,
+} from '../types/units.types'
+
+function buildUsageCategory(key: UnitUsageCategoryKey, items: UnitUsageItem[]): UnitUsageCategory {
+  const nonZeroItems = items.filter((item) => item.count > 0)
+  return {
+    key,
+    total: nonZeroItems.reduce((sum, item) => sum + item.count, 0),
+    items: nonZeroItems,
+  }
+}
 
 export class IncompatibleUnitCategoryError extends Error {
   constructor(sourceCat: number | string, targetCat: number | string) {
@@ -179,6 +196,225 @@ export class UnitsService {
       createdAt: u.createdAt.toISOString(),
       updatedAt: u.updatedAt.toISOString(),
     }))
+  }
+
+  /**
+   * Compute live ERP reference counts for a Unit of Measure across all referencing models
+   */
+  static async getUnitUsage(unitId: bigint): Promise<UnitUsageBreakdown> {
+    const unit = await prisma.unitOfMeasure.findUnique({
+      where: { id: unitId },
+      select: {
+        _count: {
+          select: {
+            products: true,
+            productVariants: true,
+            productBarcodes: true,
+            conversionsFrom: true,
+            conversionsTo: true,
+            inventoryItems: true,
+            supplierProducts: true,
+            supplierPricing: true,
+            purchaseOrderLines: true,
+            purchaseReceiptLines: true,
+            salesInvoiceLines: true,
+            transferItems: true,
+            priceListItems: true,
+            posSuspendedCartLines: true,
+            salesOrderLines: true,
+            salesFulfillmentLines: true,
+            refundItems: true,
+            fulfillmentLines: true,
+            fulfillmentLineBaseItems: true,
+            packageItems: true,
+            shipmentItems: true,
+            customerPricingRules: true,
+            minimumSellingPrices: true,
+          },
+        },
+      },
+    })
+
+    if (!unit) {
+      throw new Error(`Unit of measure ID ${unitId} not found`)
+    }
+
+    const c = unit._count
+    const categories = [
+      buildUsageCategory('catalog_products', [
+        { key: 'products', count: c.products },
+        { key: 'productVariants', count: c.productVariants },
+        { key: 'productBarcodes', count: c.productBarcodes },
+        { key: 'unitConversions', count: c.conversionsFrom + c.conversionsTo },
+      ]),
+      buildUsageCategory('inventory_transfers', [
+        { key: 'inventoryItems', count: c.inventoryItems },
+        { key: 'transferItems', count: c.transferItems },
+      ]),
+      buildUsageCategory('purchasing', [
+        { key: 'supplierProducts', count: c.supplierProducts },
+        { key: 'supplierPricing', count: c.supplierPricing },
+        { key: 'purchaseOrderLines', count: c.purchaseOrderLines },
+        { key: 'purchaseReceiptLines', count: c.purchaseReceiptLines },
+      ]),
+      buildUsageCategory('sales_pricing', [
+        { key: 'priceListItems', count: c.priceListItems },
+        { key: 'customerPricingRules', count: c.customerPricingRules },
+        { key: 'minimumSellingPrices', count: c.minimumSellingPrices },
+        { key: 'posSuspendedCartLines', count: c.posSuspendedCartLines },
+        { key: 'salesOrderLines', count: c.salesOrderLines },
+        { key: 'salesInvoiceLines', count: c.salesInvoiceLines },
+      ]),
+      buildUsageCategory('fulfillment_returns', [
+        { key: 'salesFulfillmentLines', count: c.salesFulfillmentLines },
+        { key: 'fulfillmentLines', count: c.fulfillmentLines + c.fulfillmentLineBaseItems },
+        { key: 'packageItems', count: c.packageItems },
+        { key: 'shipmentItems', count: c.shipmentItems },
+        { key: 'refundItems', count: c.refundItems },
+      ]),
+    ].filter((cat) => cat.total > 0)
+
+    const totalReferences = categories.reduce((sum, cat) => sum + cat.total, 0)
+
+    return {
+      unitId: unitId.toString(),
+      isUsed: totalReferences > 0,
+      totalReferences,
+      categories,
+    }
+  }
+
+  /**
+   * Fetch full Unit of Measure details + live ERP usage summary
+   */
+  static async getUnitById(unitId: bigint | string): Promise<UnitOfMeasureDetailDTO> {
+    const id = BigInt(unitId)
+    const [unit, usage] = await Promise.all([
+      prisma.unitOfMeasure.findUnique({
+        where: { id },
+        include: { category: true },
+      }),
+      this.getUnitUsage(id),
+    ])
+
+    if (!unit) {
+      throw new Error(`Unit of measure ID ${unitId} not found`)
+    }
+
+    return {
+      id: unit.id.toString(),
+      categoryId: unit.categoryId,
+      categoryCode: unit.category.code,
+      categoryName: unit.category.name,
+      code: unit.code,
+      name: unit.name,
+      symbol: unit.symbol,
+      isBaseUnit: unit.isBaseUnit,
+      factorToBase: unit.factorToBase.toString(),
+      decimalPlaces: unit.decimalPlaces,
+      isActive: unit.isActive,
+      createdAt: unit.createdAt.toISOString(),
+      updatedAt: unit.updatedAt.toISOString(),
+      usage,
+    }
+  }
+
+  /**
+   * Update Unit of Measure with usage-aware structural locking and base-unit invariants
+   */
+  static async updateUnit(input: UpdateUnitOfMeasureInput) {
+    const existing = await prisma.unitOfMeasure.findUnique({
+      where: { id: input.unitId },
+      include: { category: true },
+    })
+
+    if (!existing) {
+      throw new Error(`Unit of measure ID ${input.unitId} not found`)
+    }
+
+    const usage = await this.getUnitUsage(input.unitId)
+    const normalizedCode = input.code.trim().toUpperCase()
+    const normalizedName = input.name.trim()
+    const normalizedSymbol = input.symbol ? input.symbol.trim() : null
+    const normalizedFactor = input.isBaseUnit ? '1.0' : input.factorToBase.trim()
+
+    const factorNum = Number(normalizedFactor)
+    if (!Number.isFinite(factorNum) || factorNum <= 0) {
+      throw new Error('Factor to base must be strictly positive')
+    }
+    if (input.isBaseUnit && factorNum !== 1.0) {
+      throw new Error('Base unit factor to base must equal exactly 1.0')
+    }
+
+    if (usage.isUsed) {
+      if (input.categoryId !== existing.categoryId) {
+        throw new Error(
+          'UOM_STRUCTURAL_LOCKED: Measurement category cannot be changed because this unit is already referenced in ERP records.'
+        )
+      }
+      if (normalizedCode !== existing.code) {
+        throw new Error(
+          'UOM_STRUCTURAL_LOCKED: Unit code cannot be changed because this unit is already referenced in ERP records.'
+        )
+      }
+      if (input.isBaseUnit !== existing.isBaseUnit) {
+        throw new Error(
+          'UOM_STRUCTURAL_LOCKED: Base unit designation cannot be changed because this unit is already referenced in ERP records.'
+        )
+      }
+      if (factorNum !== Number(existing.factorToBase)) {
+        throw new Error(
+          'UOM_STRUCTURAL_LOCKED: Conversion factor cannot be changed because this unit is already referenced in ERP records.'
+        )
+      }
+    }
+
+    const [targetCategory, duplicateCode, otherBaseUnit] = await Promise.all([
+      prisma.unitCategory.findUnique({ where: { id: input.categoryId } }),
+      prisma.unitOfMeasure.findFirst({
+        where: { code: normalizedCode, id: { not: existing.id } },
+        select: { id: true },
+      }),
+      input.isBaseUnit
+        ? prisma.unitOfMeasure.findFirst({
+            where: {
+              categoryId: input.categoryId,
+              isBaseUnit: true,
+              id: { not: existing.id },
+            },
+            select: { id: true, code: true },
+          })
+        : Promise.resolve(null),
+    ])
+
+    if (!targetCategory || (!targetCategory.isActive && input.categoryId !== existing.categoryId)) {
+      throw new Error(`Measurement category ID ${input.categoryId} is invalid or inactive`)
+    }
+    if (duplicateCode) {
+      throw new Error(`Unit code '${normalizedCode}' already exists`)
+    }
+    if (otherBaseUnit) {
+      throw new Error(
+        `Category already has a designated base unit (${otherBaseUnit.code}). Only one base unit is allowed per category.`
+      )
+    }
+
+    const after = await prisma.unitOfMeasure.update({
+      where: { id: existing.id },
+      data: {
+        categoryId: input.categoryId,
+        code: normalizedCode,
+        name: normalizedName,
+        symbol: normalizedSymbol,
+        isBaseUnit: input.isBaseUnit,
+        factorToBase: normalizedFactor,
+        decimalPlaces: input.decimalPlaces,
+        isActive: input.isActive,
+      },
+      include: { category: true },
+    })
+
+    return { before: existing, after }
   }
 }
 

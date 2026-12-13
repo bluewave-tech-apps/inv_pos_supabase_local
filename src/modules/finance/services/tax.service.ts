@@ -1,7 +1,8 @@
 import { prisma } from '@/lib/db/prisma'
+import { TaxManagementService } from '@/modules/taxes/services/tax-management.service'
 import {
-  CreateTaxJurisdictionInput,
   CreateTaxInput,
+  CreateTaxJurisdictionInput,
   CreateTaxRateInput,
   GetEffectiveTaxRateInput,
 } from '../schemas/tax.schema'
@@ -12,6 +13,19 @@ export class NoTaxRateFoundError extends Error {
     super(`No valid tax rate found for tax ${taxCode} on date ${date}`)
     this.name = 'NoTaxRateFoundError'
   }
+}
+
+async function resolveFallbackCompanyId(companyId?: bigint): Promise<bigint> {
+  if (companyId) return companyId
+  const company = await prisma.company.findFirst({
+    where: { isActive: true },
+    orderBy: { id: 'asc' },
+    select: { id: true },
+  })
+  if (!company) {
+    throw new Error('No active company found for tax operation')
+  }
+  return company.id
 }
 
 export class TaxService {
@@ -41,54 +55,77 @@ export class TaxService {
   }
 
   /**
-   * Create statutory tax definition
+   * Create statutory tax definition (delegates to centralized TaxManagementService)
    */
-  static async createTax(input: CreateTaxInput) {
-    const jurisdiction = await prisma.taxJurisdiction.findUnique({ where: { id: input.jurisdictionId } })
+  static async createTax(
+    input: CreateTaxInput & { companyId?: bigint; actorEmployeeId?: bigint | null },
+  ) {
+    const jurisdiction = await prisma.taxJurisdiction.findUnique({
+      where: { id: input.jurisdictionId },
+    })
     if (!jurisdiction || !jurisdiction.isActive) {
       throw new Error(`Tax jurisdiction ID ${input.jurisdictionId} not found or inactive`)
     }
 
-    return prisma.tax.create({
-      data: {
-        jurisdictionId: input.jurisdictionId,
-        taxTypeId: input.taxTypeId,
-        taxCategoryId: input.taxCategoryId,
+    const companyId = await resolveFallbackCompanyId(input.companyId)
+    const created = await TaxManagementService.createTax(
+      companyId,
+      {
         code: input.code,
         name: input.name,
+        taxTypeId: input.taxTypeId,
+        taxCategoryId: input.taxCategoryId,
+        jurisdictionId: input.jurisdictionId.toString(),
+        calculationMethod: 'PERCENTAGE',
         isCompound: input.isCompound,
+        calculationSequence: 100,
         isActive: input.isActive,
       },
-    })
+      input.actorEmployeeId ?? null,
+    )
+
+    return prisma.tax.findUniqueOrThrow({ where: { id: BigInt(created.id) } })
   }
 
   /**
-   * Record effective tax rate over date interval
+   * Record effective tax rate over date interval (delegates to TaxManagementService)
    */
-  static async createTaxRate(input: CreateTaxRateInput) {
+  static async createTaxRate(
+    input: CreateTaxRateInput & { companyId?: bigint; actorEmployeeId?: bigint | null },
+  ) {
     const tax = await prisma.tax.findUnique({ where: { id: input.taxId } })
     if (!tax || !tax.isActive) {
       throw new Error(`Tax ID ${input.taxId} not found or inactive`)
     }
 
-    return prisma.taxRate.create({
-      data: {
-        taxId: input.taxId,
+    const created = await TaxManagementService.createTaxRate(
+      input.companyId ?? tax.companyId,
+      {
+        taxId: tax.id.toString(),
         rate: input.rate,
-        effectiveFrom: new Date(input.effectiveFrom),
-        effectiveTo: input.effectiveTo ? new Date(input.effectiveTo) : null,
+        effectiveFrom: input.effectiveFrom,
+        effectiveTo: input.effectiveTo ?? null,
       },
-    })
+      input.actorEmployeeId ?? null,
+    )
+
+    return prisma.taxRate.findUniqueOrThrow({ where: { id: BigInt(created.id) } })
   }
 
   /**
    * Retrieve applicable tax rate for a specific document transaction date
    */
-  static async getEffectiveTaxRate(input: GetEffectiveTaxRateInput): Promise<EffectiveTaxRateResult> {
+  static async getEffectiveTaxRate(
+    input: GetEffectiveTaxRateInput & { companyId?: bigint },
+  ): Promise<EffectiveTaxRateResult> {
     const docDate = new Date(input.documentDate)
 
     const tax = await prisma.tax.findFirst({
-      where: { code: input.taxCode },
+      where: {
+        code: input.taxCode,
+        deletedAt: null,
+        ...(input.companyId ? { companyId: input.companyId } : {}),
+      },
       include: { jurisdiction: true },
     })
 
@@ -99,11 +136,9 @@ export class TaxService {
     const rateRecord = await prisma.taxRate.findFirst({
       where: {
         taxId: tax.id,
+        isActive: true,
         effectiveFrom: { lte: docDate },
-        OR: [
-          { effectiveTo: null },
-          { effectiveTo: { gt: docDate } },
-        ],
+        OR: [{ effectiveTo: null }, { effectiveTo: { gt: docDate } }],
       },
       orderBy: { effectiveFrom: 'desc' },
     })
@@ -114,11 +149,16 @@ export class TaxService {
 
     return {
       tax: { id: tax.id.toString(), code: tax.code, name: tax.name },
-      jurisdiction: { id: tax.jurisdiction.id.toString(), code: tax.jurisdiction.code },
+      jurisdiction: {
+        id: tax.jurisdiction ? tax.jurisdiction.id.toString() : '',
+        code: tax.jurisdiction ? tax.jurisdiction.code : 'LOCAL',
+      },
       rate: rateRecord.rate.toString(),
       documentDate: input.documentDate,
       effectiveFrom: rateRecord.effectiveFrom.toISOString().split('T')[0],
-      effectiveTo: rateRecord.effectiveTo ? rateRecord.effectiveTo.toISOString().split('T')[0] : null,
+      effectiveTo: rateRecord.effectiveTo
+        ? rateRecord.effectiveTo.toISOString().split('T')[0]
+        : null,
     }
   }
 
@@ -132,7 +172,12 @@ export class TaxService {
     })
   }
 
-  static async createTaxType(input: { code: string; name: string; description?: string | null; isActive?: boolean }) {
+  static async createTaxType(input: {
+    code: string
+    name: string
+    description?: string | null
+    isActive?: boolean
+  }) {
     return prisma.taxType.create({
       data: {
         code: input.code,
@@ -153,7 +198,12 @@ export class TaxService {
     })
   }
 
-  static async createTaxCategory(input: { code: string; name: string; description?: string | null; isActive?: boolean }) {
+  static async createTaxCategory(input: {
+    code: string
+    name: string
+    description?: string | null
+    isActive?: boolean
+  }) {
     return prisma.taxCategory.create({
       data: {
         code: input.code,
@@ -167,76 +217,50 @@ export class TaxService {
   /**
    * List Taxes with relation details and current effective rate
    */
-  static async listTaxes(jurisdictionId?: string | bigint) {
-    const taxes = await prisma.tax.findMany({
-      where: jurisdictionId ? { jurisdictionId: BigInt(jurisdictionId) } : undefined,
-      include: {
-        jurisdiction: true,
-        taxType: true,
-        taxCategory: true,
-        taxRates: {
-          where: {
-            effectiveFrom: { lte: new Date() },
-            OR: [
-              { effectiveTo: null },
-              { effectiveTo: { gte: new Date() } },
-            ],
-          },
-          orderBy: { effectiveFrom: 'desc' },
-          take: 1,
-        },
-      },
-      orderBy: { name: 'asc' },
-    })
+  static async listTaxes(jurisdictionId?: string | bigint, companyId?: bigint) {
+    const resolvedCompanyId = companyId ?? (await resolveFallbackCompanyId())
+    const rows = await TaxManagementService.listTaxes(resolvedCompanyId)
+    const filtered = jurisdictionId
+      ? rows.filter((r) => r.jurisdictionId === jurisdictionId.toString())
+      : rows
 
-    return taxes.map((t) => {
-      const activeRate = t.taxRates?.[0]
-      const effectiveRate = activeRate
-        ? `${Number(activeRate.rate).toFixed(2)}%`
-        : null
-      const rateDecimal = activeRate ? activeRate.rate.toString() : null
-
-      return {
-        id: t.id.toString(),
-        jurisdictionId: t.jurisdictionId.toString(),
-        jurisdictionName: t.jurisdiction.name,
-        taxTypeId: t.taxTypeId,
-        taxTypeName: t.taxType.name,
-        taxCategoryId: t.taxCategoryId,
-        taxCategoryName: t.taxCategory.name,
-        code: t.code,
-        name: t.name,
-        isCompound: t.isCompound,
-        isActive: t.isActive,
-        effectiveRate,
-        rateDecimal,
-        createdAt: t.createdAt.toISOString(),
-        updatedAt: t.updatedAt.toISOString(),
-      }
-    })
+    return filtered.map((t) => ({
+      id: t.id,
+      jurisdictionId: t.jurisdictionId ?? '',
+      jurisdictionName: t.jurisdictionName ?? 'Local / Company',
+      taxTypeId: t.taxTypeId,
+      taxTypeName: t.taxTypeName,
+      taxCategoryId: t.taxCategoryId,
+      taxCategoryName: t.taxCategoryName,
+      code: t.code,
+      name: t.name,
+      isCompound: t.isCompound,
+      isActive: t.isActive,
+      effectiveRate: t.currentRate ? `${Number(t.currentRate).toFixed(2)}%` : null,
+      rateDecimal: t.currentRate,
+      createdAt: t.createdAt,
+      updatedAt: t.updatedAt,
+    }))
   }
 
   /**
    * List Tax Rates
    */
-  static async listTaxRates(taxId?: string | bigint) {
-    const rates = await prisma.taxRate.findMany({
-      where: taxId ? { taxId: BigInt(taxId) } : undefined,
-      include: {
-        tax: true,
-      },
-      orderBy: { effectiveFrom: 'desc' },
-    })
-
-    return rates.map((r) => ({
-      id: r.id.toString(),
-      taxId: r.taxId.toString(),
-      taxCode: r.tax.code,
-      taxName: r.tax.name,
-      rate: r.rate.toString(),
-      effectiveFrom: r.effectiveFrom.toISOString().split('T')[0],
-      effectiveTo: r.effectiveTo ? r.effectiveTo.toISOString().split('T')[0] : null,
-      createdAt: r.createdAt.toISOString(),
+  static async listTaxRates(taxId?: string | bigint, companyId?: bigint) {
+    const resolvedCompanyId = companyId ?? (await resolveFallbackCompanyId())
+    const rows = await TaxManagementService.listTaxRates(
+      resolvedCompanyId,
+      taxId ? taxId.toString() : undefined,
+    )
+    return rows.map((r) => ({
+      id: r.id,
+      taxId: r.taxId,
+      taxCode: r.taxCode,
+      taxName: r.taxName,
+      rate: r.rate,
+      effectiveFrom: r.effectiveFrom,
+      effectiveTo: r.effectiveTo,
+      createdAt: r.createdAt,
     }))
   }
 }

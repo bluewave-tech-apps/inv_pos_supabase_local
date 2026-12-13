@@ -12,7 +12,7 @@ import {
   createBusinessActivityServerFn,
   listCompanyActivitiesServerFn,
   assignCompanyActivityServerFn,
-  getCompanyProfileServerFn,
+  getActiveCompanyServerFn,
 } from '@/modules/organization/api/organization.server'
 
 export const Route = createFileRoute('/lookups/organization/business-activities')({
@@ -31,7 +31,7 @@ function BusinessActivitiesPage() {
   const { t } = useTranslation()
   const [data, setData] = useState<BusinessActivityRecord[]>([])
   const [companyActivities, setCompanyActivities] = useState<any[]>([])
-  const [companyId, setCompanyId] = useState<string>('1')
+  const [companyId, setCompanyId] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -47,13 +47,13 @@ function BusinessActivitiesPage() {
   const loadData = async () => {
     setIsLoading(true)
     try {
-      const company = await getCompanyProfileServerFn({ data: 'CORP-HQ-01' }).catch(() => null)
-      const cId = company?.id ? String(company.id) : '1'
+      const company = await getActiveCompanyServerFn().catch(() => null)
+      const cId = company?.id ? String(company.id) : null
       setCompanyId(cId)
 
       const [activities, compActs] = await Promise.all([
         listBusinessActivitiesServerFn({}),
-        listCompanyActivitiesServerFn({ data: cId }).catch(() => []),
+        cId ? listCompanyActivitiesServerFn({ data: cId }).catch(() => []) : Promise.resolve([]),
       ])
 
       setData(activities)
@@ -97,6 +97,7 @@ function BusinessActivitiesPage() {
   }
 
   const handleMakePrimary = async (activityId: number) => {
+    if (!companyId) return
     try {
       await assignCompanyActivityServerFn({
         data: {

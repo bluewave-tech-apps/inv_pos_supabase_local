@@ -669,6 +669,7 @@ export class VariantsService {
       variantNameAr: v.variantNameAr,
       sku: v.sku,
       taxId: v.taxId ? v.taxId.toString() : null,
+      taxAssignmentMode: v.taxAssignmentMode as 'INHERIT' | 'OVERRIDE',
       taxName: v.tax?.name || null,
       taxRate: v.tax?.taxRates?.[0]?.rate ? v.tax.taxRates[0].rate.toString() : null,
       baseUomId: v.baseUomId ? v.baseUomId.toString() : null,

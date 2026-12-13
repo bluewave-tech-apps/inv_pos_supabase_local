@@ -196,3 +196,28 @@
 - **Status**: Fixed
 
 ---
+
+## [2026-12-10 08:05] - Multi-Tenant Raw SQL Foreign Key Violation (`stock_balances_company_id_fkey` / Code `23503`)
+
+- **Type**: Multi-Tenancy & Database Isolation
+- **Severity**: Critical
+- **File**: `src/lib/db/prisma.ts:189`, `src/modules/stock-balance/services/stock-posting-engine.service.ts:156` (and 44 additional raw SQL modules/repositories)
+- **Agent**: @software-engineer
+- **Root Cause**:
+  1. **Hardcoded `public.` table prefixes in raw SQL**: In `StockPostingEngine.postTransaction`, `tx.inventoryTransaction.create(...)` used Prisma's model query builder (which honored `PrismaPg({ schema })` and targeted the active dedicated tenant schema where `companies.id = 1` exists). Immediately afterward, `tx.$executeRaw` executed `INSERT INTO public.stock_balances (...)`, bypassing the tenant schema and targeting `public.stock_balances` (where `public.companies` did not contain `id = 1`), triggering PostgreSQL error `23503` on `stock_balances_company_id_fkey`. The same hardcoded `public.<table_name>` pattern existed across 45 service and repository files (~498 occurrences).
+  2. **`@prisma/adapter-pg` does not configure PostgreSQL `search_path`**: `new PrismaPg(pgPool, { schema })` only passes `schemaName` to Prisma's query engine for generated model SQL; it never sets `search_path` on `pgPool` connections. Without transaction-local `search_path`, unqualified tables and schema-local enum casts (e.g., `::"StockStatus"`) in raw SQL would still resolve to `public` instead of the active `tenant_*` schema.
+- **Error Message**:
+  ```text
+  prisma:error
+  Invalid `prisma.$executeRaw()` invocation:
+
+  Raw query failed. Code: `23503`. Message: `insert or update on table "stock_balances" violates foreign key constraint "stock_balances_company_id_fkey"`
+  ```
+- **Fix Applied**:
+  1. Added `TenantScopedPrismaPg` in [prisma.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/lib/db/prisma.ts) for all non-`public` tenant schemas, executing `SET LOCAL search_path TO "<tenant_schema>", public, extensions` at the start of every transaction and wrapping standalone `$queryRaw` / `$executeRaw` calls in a transaction-local `BEGIN / SET LOCAL / COMMIT` (or `ROLLBACK` on error) so `search_path` never leaks across the shared `pgPool`.
+  2. Removed hardcoded `public.` table prefixes from raw SQL across all 45 production modules/repositories in `src/modules/` (stock balance, inventory, customers, documents, fulfillment, POS, products, refunds, returns, sales, sales channels, transfers, and dashboard repositories).
+  3. Added transactional raw SQL, standalone raw SQL, shared pool `search_path` hygiene, and static `public.<table_name>` regression guard tests in [tenant-security-isolation.test.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/test/tenant-context/tenant-security-isolation.test.ts).
+- **Prevention**: Never qualify tenant operational tables with `public.` in raw SQL (`$queryRaw` / `$executeRaw`); always let the schema-scoped adapter's transaction-local `search_path` resolve operational tables and schema-local enum types. Enforced automatically by the static regression test in `tenant-security-isolation.test.ts`.
+- **Status**: Fixed
+
+---

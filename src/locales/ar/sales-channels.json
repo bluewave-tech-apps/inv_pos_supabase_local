@@ -61,10 +61,63 @@
   },
   "statuses": {
     "DRAFT": "مسودة",
+    "PENDING_APPROVAL": "بانتظار الاعتماد",
     "ACTIVE": "نشطة",
     "INACTIVE": "غير نشطة",
     "SUSPENDED": "معلقة",
-    "ARCHIVED": "مؤرشفة"
+    "ARCHIVED": "مؤرشفة",
+    "REJECTED": "مرفوض"
+  },
+  "orderStatuses": {
+    "DRAFT": "مسودة",
+    "PENDING_APPROVAL": "بانتظار الاعتماد",
+    "CONFIRMED": "مؤكد",
+    "PROCESSING": "قيد المعالجة",
+    "PARTIALLY_FULFILLED": "منفذ جزئياً",
+    "FULFILLED": "منفذ بالكامل",
+    "COMPLETED": "مكتمل",
+    "CANCELLED": "ملغى"
+  },
+  "paymentMethods": {
+    "CASH": "نقدي",
+    "CARD": "بطاقة",
+    "BANK_TRANSFER": "تحويل بنكي",
+    "MOBILE_WALLET": "محفظة إلكترونية",
+    "STORE_CREDIT": "رصيد متجر",
+    "GIFT_CARD": "بطاقة هدايا",
+    "OTHER": "أخرى"
+  },
+  "priceListTypes": {
+    "RETAIL": "تجزئة",
+    "WHOLESALE": "جملة",
+    "CUSTOMER": "عميل",
+    "CHANNEL": "قناة بيع",
+    "PROMOTION": "عرض ترويجي",
+    "BRANCH": "فرع",
+    "STORE": "متجر"
+  },
+  "resolutionSources": {
+    "USER": "افتراضي المستخدم",
+    "ROLE": "افتراضي الدور",
+    "COMPANY": "افتراضي الشركة",
+    "POS_TERMINAL": "نقطة البيع",
+    "NONE": "غير معين"
+  },
+  "resolutionStatuses": {
+    "RESOLVED_USER_DEFAULT": "تم الحل عبر افتراضي المستخدم",
+    "RESOLVED_ROLE_DEFAULT": "تم الحل عبر افتراضي الدور",
+    "RESOLVED_COMPANY_DEFAULT": "تم الحل عبر افتراضي الشركة",
+    "RESOLVED_POS_TERMINAL": "تم الحل عبر نقطة البيع",
+    "CONFLICT_REQUIRES_SELECTION": "تعارض — يتطلب اختياراً يدوياً",
+    "MANUAL_SELECTION_REQUIRED": "يتطلب اختياراً يدوياً"
+  },
+  "providers": {
+    "CUSTOM_WEBHOOK": "ويب هوك مخصص",
+    "SHOPIFY": "شوبيفاي (Shopify)",
+    "AMAZON": "أمازون (Amazon)",
+    "NOON": "نون (Noon)",
+    "SALLA": "سلة (Salla)",
+    "ZID": "زد (Zid)"
   },
   "listingStatuses": {
     "DRAFT": "مسودة",
@@ -164,7 +217,11 @@
     "negativeStockForbidden": "المخزون السالب ممنوع منعاً باتاً عبر جميع قنوات البيع.",
     "selfApprovalForbidden": "انتهاك الرقابة الثنائية: لا يمكن لمقدم الطلب اعتماد أو رفض طلبه بنفسه.",
     "historicalDeleteBlocked": "القناة مرتبطة بطلبات أو فواتير أو دفعات أو مرتجعات أو نقاط بيع أو سجلات ولا يمكن حذفها.",
-    "inactiveProductPublishBlocked": "يمكن نشر المنتجات والمتغيرات النشطة (ACTIVE) فقط على قناة البيع."
+    "inactiveProductPublishBlocked": "يمكن نشر المنتجات والمتغيرات النشطة فقط على قناة البيع.",
+    "channelTypeCodePattern": "يجب أن يتكون رمز نوع القناة من أحرف إنجليزية كبيرة أو أرقام أو _ أو - فقط.",
+    "channelCodePattern": "يجب أن يتكون رمز القناة من أحرف إنجليزية كبيرة أو أرقام أو _ أو - فقط.",
+    "paymentMethodCodePattern": "يجب أن يتكون رمز وسيلة الدفع من أحرف إنجليزية كبيرة أو أرقام أو _ أو - فقط.",
+    "effectiveDateRange": "يجب أن يكون تاريخ البداية أسبق من أو مساوياً لتاريخ النهاية."
   },
   "wizard": {
     "createTitle": "تسجيل قناة بيع جديدة",
@@ -358,14 +415,39 @@
       "CREATED": "إنشاء",
       "UPDATED": "تحديث",
       "ACTIVATED": "تفعيل",
+      "DEACTIVATED": "إيقاف",
       "SUSPENDED": "تعليق",
-      "SETTINGS_UPDATED": "الإعدادات",
-      "ACCESS_DENIED": "تم رفض الوصول"
+      "DELETED": "حذف",
+      "SETTINGS_UPDATED": "تحديث الإعدادات",
+      "ACCESS_DENIED": "رفض الوصول",
+      "APPROVAL_REQUESTED": "طلب اعتماد",
+      "APPROVAL_APPROVED": "موافقة على الاعتماد",
+      "APPROVAL_REJECTED": "رفض الاعتماد",
+      "APPROVED": "معتمد",
+      "ASSIGNED": "ربط / تعيين",
+      "REMOVED": "إزالة",
+      "PUBLISHED": "نشر",
+      "UNPUBLISHED": "إلغاء النشر",
+      "BULK_PUBLISHED": "نشر جماعي",
+      "BULK_UNPUBLISHED": "إلغاء نشر جماعي",
+      "BULK_SUSPENDED": "تعليق جماعي",
+      "SECRET_ROTATED": "تدوير المفتاح السري"
     },
     "entities": {
       "SALES_CHANNEL": "قناة بيع",
+      "SALES_CHANNEL_TYPE": "نوع قناة",
+      "SALES_CHANNEL_SETTINGS": "الإعدادات التجارية",
+      "SALES_CHANNEL_ORDER_SETTINGS": "قواعد الطلبات",
       "SALES_CHANNEL_LISTING": "قائمة منتج",
+      "SALES_CHANNEL_PRICE_LIST": "قائمة أسعار القناة",
+      "SALES_CHANNEL_INVENTORY_POLICY": "سياسة المخزون",
+      "SALES_CHANNEL_INVENTORY_ALLOCATION": "تخصيص المخزون",
+      "SALES_CHANNEL_FULFILLMENT": "موقع التنفيذ",
+      "SALES_CHANNEL_PAYMENT_METHODS": "وسائل دفع القناة",
+      "PAYMENT_METHOD_CATALOG": "دليل وسائل الدفع",
       "SALES_CHANNEL_INTEGRATION": "تكامل",
+      "SALES_CHANNEL_INTEGRATION_SECRET": "سر التكامل",
+      "SALES_CHANNEL_APPROVAL": "طلب اعتماد",
       "SALES_CHANNEL_RBAC": "الصلاحيات والأمان"
     },
     "export": {
@@ -413,12 +495,12 @@
     },
     "kpis": {
       "netRevenue": "صافي الإيرادات",
-      "grossSubtext": "الإجمالي: ${{amount}}",
+      "grossSubtext": "الإجمالي: {{amount}}",
       "activeChannels": "القنوات النشطة",
       "channelsSubtext": "{{draft}} مسودة، {{suspended}} معلقة",
       "orderVolume": "حجم الطلبات",
       "ordersValue": "{{count}} طلب",
-      "ordersSubtext": "{{invoices}} فاتورة | متوسط الطلب: ${{aov}}",
+      "ordersSubtext": "{{invoices}} فاتورة | متوسط الطلب: {{aov}}",
       "returnsSyncHealth": "المرتجعات وصحة المزامنة",
       "returnRateValue": "{{rate}}% معدل المرتجعات",
       "syncSubtext": "{{connected}}/{{total}} تكامل متصل ({{rate}}% مزامنة)"
@@ -627,6 +709,11 @@
         "nameEn": "الاسم (بالإنجليزية)",
         "promotionMap": "ربط قناة العروض الترويجية"
       },
+      "placeholders": {
+        "code": "مثال: KIOSK_SHOWROOM",
+        "nameEn": "Showroom Kiosk",
+        "nameAr": "كشك العرض"
+      },
       "registerHeading": "تسجيل نوع قناة مخصص",
       "systemBadge": "نظام",
       "title": "أنواع قنوات البيع القابلة للتوسيع"
@@ -645,10 +732,15 @@
       "internalTitle": "قناة داخلية للمؤسسة",
       "nameArLabel": "اسم القناة (بالعربية)",
       "nameEnLabel": "اسم القناة (بالإنجليزية)",
+      "placeholders": {
+        "code": "مثال: ECOM_EG_MAIN",
+        "nameEn": "Official Online Store",
+        "nameAr": "المتجر الإلكتروني الرسمي"
+      },
       "noPriceListPermission": "ليست لديك صلاحية {{permission}}. تابع إلى المراجعة والحفظ واطلب من مدير التسعير ربط قائمة أسعار بعد الإنشاء.",
       "openPriceListsGovernance": "فتح حوكمة قوائم الأسعار",
       "priceListCompatibilityCount": "{{matching}} متوافقة بالعملة من أصل {{total}} نشطة",
-      "publishedVersionBadge": "منشور v{{version}}",
+      "publishedVersionBadge": "منشور (إصدار {{version}})",
       "review": {
         "channelType": "نوع القناة:",
         "code": "الرمز:",
@@ -719,7 +811,7 @@
       "legacyEnum": "التصنيف التراثي",
       "name": "الاسم"
     },
-    "description": "مرتبط بدليل وسائل الدفع المعتمد (payment_methods). يمكن لوسائل الدفع المفعلة فقط معالجة الطلبات أو عمليات نقاط البيع على هذه القناة.",
+    "description": "مرتبط بدليل وسائل الدفع المعتمد. يمكن لوسائل الدفع المفعلة فقط معالجة الطلبات أو عمليات نقاط البيع على هذه القناة.",
     "errors": {
       "createFailed": "فشل إنشاء وسيلة الدفع",
       "saveFailed": "فشل حفظ وسائل الدفع"
@@ -733,7 +825,7 @@
     },
     "mappings": {
       "title": "قائمة انتظار ربط الرموز والطلبات الخارجية",
-      "subtitle": "ربط المعرفات الخارجية للأسواق (Amazon ASIN وShopify Variant ID وSalla SKU) بسجلات النظام المركزية.",
+      "subtitle": "ربط المعرفات الخارجية للأسواق (معرف Amazon ASIN ومعرف متغير Shopify ورمز Salla SKU) بسجلات النظام المركزية.",
       "empty": "لم يتم تهيئة أي ارتباطات خارجية لهذه القناة.",
       "filters": {
         "allEntities": "جميع الكيانات"
@@ -785,7 +877,7 @@
         "externalStoreOptional": "المتجر الخارجي / النطاق (اختياري)",
         "apiKey": "مفتاح API",
         "apiSecret": "السر الخاص بـ API",
-        "accessToken": "رمز الوصول (Access Token)",
+        "accessToken": "رمز الوصول",
         "webhookSecret": "سر توقيع الويب هوك"
       },
       "placeholders": {
@@ -819,6 +911,7 @@
       "addIntegration": "إضافة تكامل",
       "empty": "لا توجد تكاملات أسواق مهيأة لقناة البيع هذه.",
       "noCredentials": "لا يوجد",
+      "keyVersionBadge": "مفتاح إ{{version}}",
       "table": {
         "provider": "المزود",
         "accountStore": "الحساب / المتجر",
@@ -901,6 +994,7 @@
       "onHandShort": "الفعلي",
       "reservedShort": "المحجوز",
       "sellableShort": "القابل للبيع",
+      "priorityPrefix": "أولوية {{priority}}",
       "metrics": {
         "centralOnHand": "الرصيد الفعلي المركزي",
         "centralReserved": "المحجوز المركزي",
@@ -984,6 +1078,10 @@
         "updateOverridesFailed": "تعذر تحديث التخصيصات",
         "transitionFailed": "فشل تغيير الحالة",
         "bulkFailed": "فشل الإجراء الجماعي"
+      },
+      "auditReasons": {
+        "bulkStatusChange": "تحديث حالة جماعي ({{status}}) من جدول الإدراجات",
+        "publishedFromPicker": "تم النشر من أداة اختيار القناة المركزية"
       }
     },
     "overridesForm": {

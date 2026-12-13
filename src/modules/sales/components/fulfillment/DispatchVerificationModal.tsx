@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,6 +25,7 @@ export function DispatchVerificationModal({
   onClose,
   onConfirmDispatch,
 }: DispatchVerificationModalProps) {
+  const { t } = useTranslation('sales');
   const [notes, setNotes] = useState('');
 
   if (!open) return null;
@@ -34,21 +36,21 @@ export function DispatchVerificationModal({
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Truck className="w-5 h-5 text-primary" />
-            Authorize Goods Issue ({fulfillmentNumber})
+            {t('fulfillment.dispatchModal.title', { fulfillmentNumber })}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Dispatching posts an immutable GOODS_ISSUE ledger entry, releases stock reservations, and deducts physical inventory balances.
+            {t('fulfillment.dispatchModal.description')}
           </p>
           <Input
-            placeholder="Optional carrier/dispatch notes..."
+            placeholder={t('fulfillment.dispatchModal.notesPlaceholder')}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
           />
           <div className="flex justify-end gap-2">
             <Button variant="outline" size="sm" onClick={onClose} disabled={isBusy}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               size="sm"
@@ -58,7 +60,7 @@ export function DispatchVerificationModal({
                 onClose();
               }}
             >
-              Confirm Dispatch
+              {t('fulfillment.dispatchModal.confirmDispatch')}
             </Button>
           </div>
         </CardContent>

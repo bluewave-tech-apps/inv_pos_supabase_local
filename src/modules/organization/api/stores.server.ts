@@ -39,12 +39,8 @@ export const getStoresServerFn = createServerFn({ method: 'POST' })
 export const getStoreByIdServerFn = createServerFn({ method: 'GET' })
   .validator((id: unknown) => z.string().uuid().parse(id))
   .handler(async ({ data }): Promise<StoreDetailDTO> => {
-    const { employeeId } = await getTenantContext()
-    if (!employeeId) throw new Error('UNAUTHORIZED: Active employee context required')
-    await authorizeOperation({
-      requiredPermission: 'organization.store.view_details',
-      employeeId: employeeId.toString(),
-      throwOnDenied: true,
+    await requireAuthenticatedContext({
+      requiredPermission: ['organization.store.view_details', 'organization.store.view'],
     })
     return StoresService.getStoreById(data)
   })

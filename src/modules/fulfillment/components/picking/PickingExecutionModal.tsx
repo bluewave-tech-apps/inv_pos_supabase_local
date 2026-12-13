@@ -5,6 +5,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
@@ -49,6 +50,7 @@ export const PickingExecutionModal: React.FC<PickingExecutionModalProps> = ({
   onConfirmTask,
   onReportDamaged,
 }) => {
+  const { t } = useTranslation('fulfillment');
   // Local state for picked quantities and serials per item
   const [itemState, setItemState] = useState<
     Record<
@@ -144,10 +146,10 @@ export const PickingExecutionModal: React.FC<PickingExecutionModalProps> = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ClipboardCheck className="h-5 w-5 text-primary" />
-            Picking Execution: {task.taskNumber}
+            {t('components.pickingModal.title', { taskNumber: task.taskNumber })}
           </DialogTitle>
           <DialogDescription>
-            Scan bin barcodes, verify quantities, capture serial numbers, and report discrepancies.
+            {t('components.pickingModal.description')}
           </DialogDescription>
         </DialogHeader>
 
@@ -156,11 +158,11 @@ export const PickingExecutionModal: React.FC<PickingExecutionModalProps> = ({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Item / SKU</TableHead>
-                  <TableHead>Location / Bin</TableHead>
-                  <TableHead className="text-right">Req Qty</TableHead>
-                  <TableHead className="text-right">Picked Qty</TableHead>
-                  <TableHead className="text-right">Shortage</TableHead>
+                  <TableHead>{t('components.pickingModal.columns.itemSku')}</TableHead>
+                  <TableHead>{t('components.pickingModal.columns.locationBin')}</TableHead>
+                  <TableHead className="text-end">{t('components.pickingModal.columns.reqQty')}</TableHead>
+                  <TableHead className="text-end">{t('components.pickingModal.columns.pickedQty')}</TableHead>
+                  <TableHead className="text-end">{t('components.pickingModal.columns.shortage')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -178,24 +180,27 @@ export const PickingExecutionModal: React.FC<PickingExecutionModalProps> = ({
                         <div className="font-semibold text-primary">{item.productName}</div>
                         {item.batchNumber && (
                           <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <Layers className="h-3 w-3" /> Batch: {item.batchNumber}
+                            <Layers className="h-3 w-3" />{' '}
+                            {t('components.pickingModal.batchPrefix', { batch: item.batchNumber })}
                           </div>
                         )}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1 text-sm">
                           <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
-                          <span>{item.locationCode || 'General Floor'}</span>
+                          <span>
+                            {item.locationCode || t('components.pickingModal.generalFloor')}
+                          </span>
                         </div>
                       </TableCell>
-                      <TableCell className="text-right font-medium">{item.requestedQuantity}</TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end font-medium">{item.requestedQuantity}</TableCell>
+                      <TableCell className="text-end">
                         <Input
                           type="number"
                           step="0.01"
                           min="0"
                           max={item.requestedQuantity}
-                          className="w-20 text-right h-8 ml-auto font-mono"
+                          className="w-20 text-end h-8 ms-auto font-mono"
                           value={state.picked}
                           onClick={(e) => e.stopPropagation()}
                           onChange={(e) => {
@@ -211,7 +216,7 @@ export const PickingExecutionModal: React.FC<PickingExecutionModalProps> = ({
                           }}
                         />
                       </TableCell>
-                      <TableCell className="text-right text-muted-foreground">
+                      <TableCell className="text-end text-muted-foreground">
                         {state.shortage > 0 ? (
                           <Badge variant="destructive" className="text-xs">
                             -{state.shortage}
@@ -231,10 +236,14 @@ export const PickingExecutionModal: React.FC<PickingExecutionModalProps> = ({
             <div className="p-4 border rounded-lg bg-muted/20 space-y-3">
               <div className="flex justify-between items-center">
                 <span className="font-semibold text-sm">
-                  Barcode & Serial Scanning: {activeItem.productName}
+                  {t('components.pickingModal.scanningTitle', {
+                    productName: activeItem.productName,
+                  })}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  Location: {activeItem.locationCode || 'General Floor'}
+                  {t('components.pickingModal.locationLabel', {
+                    location: activeItem.locationCode || t('components.pickingModal.generalFloor'),
+                  })}
                 </span>
               </div>
 
@@ -249,11 +258,13 @@ export const PickingExecutionModal: React.FC<PickingExecutionModalProps> = ({
 
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={isSubmitting} className="gap-1.5">
               <CheckCircle2 className="h-4 w-4" />
-              {isSubmitting ? 'Saving Pick Results...' : 'Complete Picking'}
+              {isSubmitting
+                ? t('components.pickingModal.submitting')
+                : t('components.pickingModal.completeBtn')}
             </Button>
           </DialogFooter>
         </form>

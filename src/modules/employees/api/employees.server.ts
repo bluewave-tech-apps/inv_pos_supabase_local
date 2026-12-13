@@ -8,10 +8,12 @@ import crypto from 'node:crypto'
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { prisma } from '@/lib/db/prisma'
+import { queryBluewaveCore } from '@/lib/db/tenant-db.server'
 import { getSupabaseAdmin } from '@/lib/supabase/admin'
 import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
 import { logSecurityEvent } from '@/modules/rbac/services/audit.server'
 import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server'
+import { invalidateTenantContextByUser } from '@/modules/tenant-context/services/tenant-context-cache.server'
 import {
   createEmployeeSchema,
   createEmployeeDirectSchema,
@@ -20,6 +22,87 @@ import {
   acceptInvitationFormSchema,
 } from '../schemas/employee.schema'
 import type { EmployeeListItem, EmployeeDetail } from '../types/employee.types'
+
+async function syncEmployeeToTenantUsers(params: {
+  authUserId: string | null | undefined
+  parentTenantId: string | null | undefined
+  externalEmployeeId: bigint
+  email: string
+  status: string
+  roleIds?: string[]
+}): Promise<void> {
+  if (!params.authUserId || !params.parentTenantId) return
+
+  let isAdmin = false
+  if (params.roleIds && params.roleIds.length > 0) {
+    const adminRoles = await prisma.role.count({
+      where: {
+        id: { in: params.roleIds },
+        key: { in: ['super_admin', 'company_admin'] },
+        isActive: true,
+      },
+    })
+    isAdmin = adminRoles > 0
+  } else {
+    const existingAdmin = await prisma.employeeRoleAssignment.count({
+      where: {
+        employeeId: params.externalEmployeeId,
+        status: 'ACTIVE',
+        role: { key: { in: ['super_admin', 'company_admin'] }, isActive: true },
+      },
+    })
+    isAdmin = existingAdmin > 0
+  }
+
+  const normalizedStatus =
+    params.status === 'ACTIVE'
+      ? 'active'
+      : params.status === 'INVITED'
+        ? 'invited'
+        : params.status === 'SUSPENDED'
+          ? 'suspended'
+          : params.status === 'BLOCKED'
+            ? 'blocked'
+            : 'deactivated'
+
+  await queryBluewaveCore(
+    `INSERT INTO bluewave_core.tenant_users (
+       auth_user_id, parent_tenant_id, user_type, external_employee_id, email, status
+     )
+     VALUES (
+       $1::uuid,
+       $2::uuid,
+       CASE WHEN EXISTS (
+         SELECT 1 FROM bluewave_core.tenants t
+         WHERE t.id = $2::uuid AND t.owner_auth_user_id = $1::uuid
+       ) THEN 'tenant_owner' WHEN $6::boolean THEN 'tenant_admin' ELSE 'tenant_user' END,
+       $3,
+       $4,
+       $5
+     )
+     ON CONFLICT (auth_user_id) DO UPDATE
+       SET external_employee_id = EXCLUDED.external_employee_id,
+           user_type = CASE
+             WHEN bluewave_core.tenant_users.user_type = 'tenant_owner' THEN 'tenant_owner'
+             ELSE EXCLUDED.user_type
+           END,
+           email = EXCLUDED.email,
+           status = EXCLUDED.status,
+           updated_at = now()`,
+    [
+      params.authUserId,
+      params.parentTenantId,
+      params.externalEmployeeId.toString(),
+      params.email.toLowerCase(),
+      normalizedStatus,
+      isAdmin,
+    ],
+  ).catch((err) => {
+    console.warn('[employees.server] Failed to sync tenant_users:', err)
+  })
+
+  invalidateTenantContextByUser(params.authUserId)
+}
 
 async function assertEmployeeTenantBranchAndRoles(params: {
   companyId: bigint
@@ -333,6 +416,7 @@ export const createEmployeeServerFn = createServerFn({ method: 'POST' })
         jobTitle: data.jobTitle || null,
         departmentId: data.departmentId ? BigInt(data.departmentId) : null,
         primaryBranchId: BigInt(data.primaryBranchId),
+        parentTenantId: ctx.tenantId,
         status: data.status || 'DRAFT',
       },
     })
@@ -509,6 +593,7 @@ export const createEmployeeDirectServerFn = createServerFn({ method: 'POST' })
         where: { id: employee.id },
         data: {
           authUserId,
+          parentTenantId: ctx.tenantId,
           firstName: data.firstName,
           lastName: data.lastName,
           phone: data.phone,
@@ -524,6 +609,7 @@ export const createEmployeeDirectServerFn = createServerFn({ method: 'POST' })
       employee = await prisma.employee.create({
         data: {
           authUserId,
+          parentTenantId: ctx.tenantId,
           employeeNumber,
           firstName: data.firstName,
           lastName: data.lastName,
@@ -538,6 +624,15 @@ export const createEmployeeDirectServerFn = createServerFn({ method: 'POST' })
         },
       })
     }
+
+    await syncEmployeeToTenantUsers({
+      authUserId,
+      parentTenantId: ctx.tenantId,
+      externalEmployeeId: employee.id,
+      email: emailLower,
+      status: 'ACTIVE',
+      roleIds: data.initialRoles?.map((r) => r.roleId),
+    })
 
     // 3. Assign initial roles if specified
     if (data.initialRoles && data.initialRoles.length > 0) {
@@ -755,6 +850,7 @@ export const inviteEmployeeServerFn = createServerFn({ method: 'POST' })
         where: { id: employee.id },
         data: {
           authUserId,
+          parentTenantId: ctx.tenantId,
           firstName: data.firstName,
           lastName: data.lastName,
           phone: data.phone,
@@ -770,6 +866,7 @@ export const inviteEmployeeServerFn = createServerFn({ method: 'POST' })
       employee = await prisma.employee.create({
         data: {
           authUserId,
+          parentTenantId: ctx.tenantId,
           employeeNumber,
           firstName: data.firstName,
           lastName: data.lastName,
@@ -784,6 +881,15 @@ export const inviteEmployeeServerFn = createServerFn({ method: 'POST' })
         },
       })
     }
+
+    await syncEmployeeToTenantUsers({
+      authUserId,
+      parentTenantId: ctx.tenantId,
+      externalEmployeeId: employee.id,
+      email: emailLower,
+      status: 'ACTIVE',
+      roleIds: data.initialRoles?.map((r) => r.roleId),
+    })
 
     // 3. Assign initial roles if specified
     if (data.initialRoles && data.initialRoles.length > 0) {
@@ -895,6 +1001,14 @@ export const acceptInvitationServerFn = createServerFn({ method: 'POST' })
       },
     })
 
+    await syncEmployeeToTenantUsers({
+      authUserId: ctx.authUserId,
+      parentTenantId: ctx.tenantId,
+      externalEmployeeId: ctx.employeeId,
+      email: ctx.email,
+      status: 'ACTIVE',
+    })
+
     return {
       success: true,
       message: 'Invitation accepted successfully. You can now sign in.',
@@ -961,6 +1075,14 @@ export const deactivateEmployeeServerFn = createServerFn({ method: 'POST' })
       data: {
         status: 'DEACTIVATED',
       },
+    })
+
+    await syncEmployeeToTenantUsers({
+      authUserId: employee.authUserId,
+      parentTenantId: ctx.tenantId,
+      externalEmployeeId: employee.id,
+      email: employee.email,
+      status: 'DEACTIVATED',
     })
 
     // 2. Revoke active role assignments

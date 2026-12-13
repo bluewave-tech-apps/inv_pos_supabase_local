@@ -52,6 +52,15 @@ export const POSCartItemInputSchema = z.object({
   manualPriceReason: z.string().optional().nullable(),
   approvedByUserId: z.string().optional().nullable(),
   approvalId: z.string().optional().nullable(),
+  manualTaxOverride: z
+    .object({
+      approvalId: z.string().min(1),
+      overrideTaxRate: z.string().optional().nullable(),
+      overrideTaxAmount: z.string().optional().nullable(),
+      reason: z.string().min(3),
+    })
+    .optional()
+    .nullable(),
 });
 
 export const POSPaymentInputSchema = z.object({

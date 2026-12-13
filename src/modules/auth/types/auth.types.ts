@@ -4,6 +4,8 @@
  * @module modules/auth/types/auth.types
  */
 
+import type { TenantContext } from '@/modules/tenant-context/types/tenant-context.types'
+
 export interface LoginRequest {
   email: string
   password: string
@@ -61,6 +63,7 @@ export interface CurrentSessionResponse {
     emailConfirmedAt: string | null
   } | null
   employee: AuthEmployeeProfile | null
+  tenantContext?: TenantContext | null
   isAuthenticated: boolean
   errorCode?: SessionErrorCode
   message?: string
@@ -82,6 +85,7 @@ export interface AuthSessionResponse {
     }
   } | null
   employeeProfile: AuthEmployeeProfile | null
+  tenantContext?: TenantContext | null
 }
 
 export interface AuthState {

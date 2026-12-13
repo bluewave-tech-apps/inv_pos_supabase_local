@@ -597,7 +597,7 @@ export class SalesInvoiceService {
 
       // Lock order lines to prevent concurrent over-allocation
       await tx.$queryRaw`
-        SELECT id FROM public.sales_order_lines
+        SELECT id FROM sales_order_lines
         WHERE sales_order_id = ${orderIdBigInt}
         FOR UPDATE
       `;
@@ -910,7 +910,7 @@ export class SalesInvoiceService {
     return await prisma.$transaction(async (tx) => {
       const idBigInt = BigInt(invoiceId);
       await tx.$queryRaw`
-        SELECT id FROM public.sales_invoices WHERE id = ${idBigInt} FOR UPDATE
+        SELECT id FROM sales_invoices WHERE id = ${idBigInt} FOR UPDATE
       `;
 
       const existing = await tx.salesInvoice.findUnique({
@@ -1093,7 +1093,7 @@ export class SalesInvoiceService {
     return await prisma.$transaction(async (tx) => {
       const idBigInt = BigInt(invoiceId);
       await tx.$queryRaw`
-        SELECT id FROM public.sales_invoices WHERE id = ${idBigInt} FOR UPDATE
+        SELECT id FROM sales_invoices WHERE id = ${idBigInt} FOR UPDATE
       `;
 
       const existing = await tx.salesInvoice.findUnique({

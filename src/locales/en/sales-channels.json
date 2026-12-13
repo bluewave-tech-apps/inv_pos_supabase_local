@@ -61,10 +61,63 @@
   },
   "statuses": {
     "DRAFT": "Draft",
+    "PENDING_APPROVAL": "Pending Approval",
     "ACTIVE": "Active",
     "INACTIVE": "Inactive",
     "SUSPENDED": "Suspended",
-    "ARCHIVED": "Archived"
+    "ARCHIVED": "Archived",
+    "REJECTED": "Rejected"
+  },
+  "orderStatuses": {
+    "DRAFT": "Draft",
+    "PENDING_APPROVAL": "Pending Approval",
+    "CONFIRMED": "Confirmed",
+    "PROCESSING": "Processing",
+    "PARTIALLY_FULFILLED": "Partially Fulfilled",
+    "FULFILLED": "Fulfilled",
+    "COMPLETED": "Completed",
+    "CANCELLED": "Cancelled"
+  },
+  "paymentMethods": {
+    "CASH": "Cash",
+    "CARD": "Card",
+    "BANK_TRANSFER": "Bank Transfer",
+    "MOBILE_WALLET": "Mobile Wallet",
+    "STORE_CREDIT": "Store Credit",
+    "GIFT_CARD": "Gift Card",
+    "OTHER": "Other"
+  },
+  "priceListTypes": {
+    "RETAIL": "Retail",
+    "WHOLESALE": "Wholesale",
+    "CUSTOMER": "Customer",
+    "CHANNEL": "Channel",
+    "PROMOTION": "Promotion",
+    "BRANCH": "Branch",
+    "STORE": "Store"
+  },
+  "resolutionSources": {
+    "USER": "User Default",
+    "ROLE": "Role Default",
+    "COMPANY": "Company Default",
+    "POS_TERMINAL": "POS Terminal",
+    "NONE": "Unassigned"
+  },
+  "resolutionStatuses": {
+    "RESOLVED_USER_DEFAULT": "Resolved via User Default",
+    "RESOLVED_ROLE_DEFAULT": "Resolved via Role Default",
+    "RESOLVED_COMPANY_DEFAULT": "Resolved via Company Default",
+    "RESOLVED_POS_TERMINAL": "Resolved via POS Terminal",
+    "CONFLICT_REQUIRES_SELECTION": "Conflict — Manual Selection Required",
+    "MANUAL_SELECTION_REQUIRED": "Manual Selection Required"
+  },
+  "providers": {
+    "CUSTOM_WEBHOOK": "Custom Webhook",
+    "SHOPIFY": "Shopify",
+    "AMAZON": "Amazon",
+    "NOON": "Noon",
+    "SALLA": "Salla",
+    "ZID": "Zid"
   },
   "listingStatuses": {
     "DRAFT": "Draft",
@@ -164,7 +217,11 @@
     "negativeStockForbidden": "Negative stock is strictly prohibited across all sales channels.",
     "selfApprovalForbidden": "Dual-control violation: requester cannot approve or reject their own request.",
     "historicalDeleteBlocked": "Channel is linked to orders, invoices, payments, returns, POS terminals, or logs and cannot be deleted.",
-    "inactiveProductPublishBlocked": "Only ACTIVE catalog products and variants can be published to a sales channel."
+    "inactiveProductPublishBlocked": "Only active catalog products and variants can be published to a sales channel.",
+    "channelTypeCodePattern": "Channel type code must use uppercase letters, numbers, underscores, or hyphens.",
+    "channelCodePattern": "Channel code must use uppercase letters, numbers, underscores, or hyphens.",
+    "paymentMethodCodePattern": "Payment method code must use uppercase letters, numbers, underscores, or hyphens.",
+    "effectiveDateRange": "Effective From date must be earlier than or equal to Effective To date."
   },
   "wizard": {
     "createTitle": "Register Sales Channel",
@@ -358,14 +415,39 @@
       "CREATED": "Created",
       "UPDATED": "Updated",
       "ACTIVATED": "Activated",
+      "DEACTIVATED": "Deactivated",
       "SUSPENDED": "Suspended",
-      "SETTINGS_UPDATED": "Settings",
-      "ACCESS_DENIED": "Access Denied"
+      "DELETED": "Deleted",
+      "SETTINGS_UPDATED": "Settings Updated",
+      "ACCESS_DENIED": "Access Denied",
+      "APPROVAL_REQUESTED": "Approval Requested",
+      "APPROVAL_APPROVED": "Approval Approved",
+      "APPROVAL_REJECTED": "Approval Rejected",
+      "APPROVED": "Approved",
+      "ASSIGNED": "Assigned",
+      "REMOVED": "Removed",
+      "PUBLISHED": "Published",
+      "UNPUBLISHED": "Unpublished",
+      "BULK_PUBLISHED": "Bulk Published",
+      "BULK_UNPUBLISHED": "Bulk Unpublished",
+      "BULK_SUSPENDED": "Bulk Suspended",
+      "SECRET_ROTATED": "Secret Rotated"
     },
     "entities": {
-      "SALES_CHANNEL": "Channel",
+      "SALES_CHANNEL": "Sales Channel",
+      "SALES_CHANNEL_TYPE": "Channel Type",
+      "SALES_CHANNEL_SETTINGS": "Commercial Settings",
+      "SALES_CHANNEL_ORDER_SETTINGS": "Order Rules",
       "SALES_CHANNEL_LISTING": "Listing",
+      "SALES_CHANNEL_PRICE_LIST": "Channel Price List",
+      "SALES_CHANNEL_INVENTORY_POLICY": "Inventory Policy",
+      "SALES_CHANNEL_INVENTORY_ALLOCATION": "Inventory Allocation",
+      "SALES_CHANNEL_FULFILLMENT": "Fulfillment Location",
+      "SALES_CHANNEL_PAYMENT_METHODS": "Channel Payment Methods",
+      "PAYMENT_METHOD_CATALOG": "Payment Method Catalog",
       "SALES_CHANNEL_INTEGRATION": "Integration",
+      "SALES_CHANNEL_INTEGRATION_SECRET": "Integration Secret",
+      "SALES_CHANNEL_APPROVAL": "Approval Request",
       "SALES_CHANNEL_RBAC": "RBAC / Security"
     },
     "export": {
@@ -413,12 +495,12 @@
     },
     "kpis": {
       "netRevenue": "Net Revenue",
-      "grossSubtext": "Gross: ${{amount}}",
+      "grossSubtext": "Gross: {{amount}}",
       "activeChannels": "Active Channels",
       "channelsSubtext": "{{draft}} draft, {{suspended}} suspended",
       "orderVolume": "Order Volume",
       "ordersValue": "{{count}} Orders",
-      "ordersSubtext": "{{invoices}} Invoices | AOV: ${{aov}}",
+      "ordersSubtext": "{{invoices}} Invoices | AOV: {{aov}}",
       "returnsSyncHealth": "Returns & Sync Health",
       "returnRateValue": "{{rate}}% Return Rate",
       "syncSubtext": "{{connected}}/{{total}} Integrations Connected ({{rate}}% sync)"
@@ -627,6 +709,11 @@
         "nameEn": "Name (EN)",
         "promotionMap": "Promotions Channel Mapping"
       },
+      "placeholders": {
+        "code": "e.g. KIOSK_SHOWROOM",
+        "nameEn": "Showroom Kiosk",
+        "nameAr": "Showroom Kiosk (Arabic)"
+      },
       "registerHeading": "Register Custom Channel Type",
       "systemBadge": "System",
       "title": "Extensible Sales Channel Types"
@@ -645,6 +732,11 @@
       "internalTitle": "Internal Enterprise Channel",
       "nameArLabel": "Channel Name (AR)",
       "nameEnLabel": "Channel Name (EN)",
+      "placeholders": {
+        "code": "e.g. ECOM_EG_MAIN",
+        "nameEn": "Official Online Store",
+        "nameAr": "Official Online Store (Arabic)"
+      },
       "noPriceListPermission": "You do not have {{permission}} permission. Continue to Review & Save and ask a Pricing Manager to assign a price list after creation.",
       "openPriceListsGovernance": "Open Price Lists Governance",
       "priceListCompatibilityCount": "{{matching}} currency-compatible of {{total}} active",
@@ -719,7 +811,7 @@
       "legacyEnum": "Legacy Enum",
       "name": "Name"
     },
-    "description": "Backed by canonical payment_methods catalog (Q2 Option A). Only enabled tenders can process orders or POS checkouts on this channel.",
+    "description": "Backed by the canonical payment methods catalog. Only enabled tenders can process orders or POS checkouts on this channel.",
     "errors": {
       "createFailed": "Failed to create payment method",
       "saveFailed": "Failed to save payment methods"
@@ -819,6 +911,7 @@
       "addIntegration": "Add Integration",
       "empty": "No marketplace integrations configured for this sales channel.",
       "noCredentials": "None",
+      "keyVersionBadge": "Key v{{version}}",
       "table": {
         "provider": "Provider",
         "accountStore": "Account / Store",
@@ -901,6 +994,7 @@
       "onHandShort": "OnHand",
       "reservedShort": "Res",
       "sellableShort": "Sellable",
+      "priorityPrefix": "P{{priority}}",
       "metrics": {
         "centralOnHand": "Central On Hand",
         "centralReserved": "Central Reserved",
@@ -912,7 +1006,7 @@
     "policy": {
       "title": "Channel Inventory Pooling & Safety Policy",
       "subtitle": "Computes live sellable quantities directly from central warehouse StockBalance.",
-      "negativeStockLocked": "allowNegativeStock: FALSE (Locked)",
+      "negativeStockLocked": "Negative Stock: Disabled (Locked)",
       "saving": "Saving Policy...",
       "fields": {
         "poolingMode": "Pooling Mode",
@@ -984,6 +1078,10 @@
         "updateOverridesFailed": "Failed to update overrides",
         "transitionFailed": "Status transition failed",
         "bulkFailed": "Bulk action failed"
+      },
+      "auditReasons": {
+        "bulkStatusChange": "Bulk status update ({{status}}) from listings grid",
+        "publishedFromPicker": "Published from centralized channel picker"
       }
     },
     "overridesForm": {

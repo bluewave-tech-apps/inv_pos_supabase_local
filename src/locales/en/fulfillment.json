@@ -18,8 +18,11 @@
     "DRAFT": "Draft",
     "PENDING_ALLOCATION": "Pending Allocation",
     "ALLOCATED": "Allocated",
+    "WAITING_STOCK": "Waiting Stock",
+    "RESERVED": "Reserved",
     "PICKING": "Picking",
     "PICKED": "Picked",
+    "QUALITY_CHECK": "Quality Check",
     "QUALITY_INSPECTION": "Quality Inspection",
     "QUALITY_PASSED": "Quality Passed",
     "QUALITY_FAILED": "Quality Failed",
@@ -27,11 +30,14 @@
     "PACKED": "Packed",
     "READY_FOR_PICKUP": "Ready for Pickup",
     "READY_FOR_DISPATCH": "Ready for Dispatch",
+    "PENDING_PROVIDER": "Pending Provider",
     "DISPATCHED": "Dispatched",
     "IN_TRANSIT": "In Transit",
     "DELIVERED": "Delivered",
     "DELIVERY_FAILED": "Delivery Failed",
     "AWAITING_REVIEW": "Awaiting Review",
+    "PARTIALLY_FULFILLED": "Partially Fulfilled",
+    "COMPLETED": "Completed",
     "RETURNED": "Returned",
     "CANCELLED": "Cancelled"
   },
@@ -58,5 +64,1047 @@
     "photo": "Delivery Photo",
     "otp": "OTP Verification Code",
     "manualConfirmed": "Manual Direct Handover Confirmed"
+  },
+  "priorities": {
+    "LOW": "Low",
+    "NORMAL": "Normal",
+    "HIGH": "High",
+    "URGENT": "Urgent"
+  },
+  "pickingStatuses": {
+    "PENDING": "Pending",
+    "ASSIGNED": "Assigned",
+    "IN_PROGRESS": "In Progress",
+    "COMPLETED": "Completed",
+    "CANCELLED": "Cancelled"
+  },
+  "qualityOutcomes": {
+    "PASSED": "Passed",
+    "PARTIALLY_PASSED": "Partial",
+    "FAILED": "Failed",
+    "PENDING_REINSPECTION": "Pending Reinspection"
+  },
+  "packageTypes": {
+    "BOX": "Box",
+    "PALLET": "Pallet",
+    "ENVELOPE": "Envelope",
+    "CRATE": "Crate",
+    "CUSTOM": "Custom"
+  },
+  "exceptionTypes": {
+    "PICKING_SHORTAGE": "Picking Shortage",
+    "DAMAGED_STOCK": "Damaged Stock",
+    "QUALITY_FAILURE": "Quality Failure",
+    "RESERVATION_CONFLICT": "Reservation Conflict",
+    "DELIVERY_FAILED": "Delivery Failed",
+    "FLEETBASE_SYNC_FAILED": "Fleetbase Sync Failed",
+    "COUNT_LOCK_BLOCKED": "Count Lock Blocked"
+  },
+  "exceptionSeverities": {
+    "LOW": "Low",
+    "MEDIUM": "Medium",
+    "HIGH": "High",
+    "CRITICAL": "Critical"
+  },
+  "exceptionStatuses": {
+    "OPEN": "Open",
+    "INVESTIGATING": "Investigating",
+    "RESOLVED": "Resolved",
+    "IGNORED": "Ignored"
+  },
+  "reviewStatuses": {
+    "APPROVED": "Approved",
+    "REJECTED": "Rejected"
+  },
+  "fleetbaseStatuses": {
+    "created": "Created",
+    "preparing": "Preparing",
+    "ready": "Ready",
+    "dispatched": "Dispatched",
+    "driver_assigned": "Driver Assigned",
+    "enroute": "En Route",
+    "in_transit": "In Transit",
+    "arrived": "Arrived",
+    "completed": "Completed",
+    "delivered": "Delivered",
+    "canceled": "Cancelled",
+    "cancelled": "Cancelled",
+    "failed": "Failed",
+    "pending": "Pending",
+    "active": "Active"
+  },
+  "common": {
+    "allStatuses": "All Statuses",
+    "allWarehouses": "All Warehouses",
+    "cancel": "Cancel",
+    "close": "Close",
+    "back": "Back",
+    "refresh": "Refresh",
+    "actions": "Actions",
+    "action": "Action",
+    "status": "Status",
+    "priority": "Priority",
+    "warehouse": "Warehouse",
+    "branch": "Branch",
+    "salesOrder": "Sales Order",
+    "fulfillmentNumber": "Fulfillment #",
+    "shipmentNumber": "Shipment #",
+    "fulfillmentRef": "Fulfillment Ref",
+    "destination": "Destination",
+    "recipient": "Recipient",
+    "customer": "Customer",
+    "unassigned": "Unassigned",
+    "system": "System",
+    "direct": "DIRECT",
+    "directPickup": "Direct Pickup",
+    "na": "N/A",
+    "itemFallback": "Item #{{id}}",
+    "warehouseFallback": "Warehouse #{{id}}",
+    "unexpectedError": "An unexpected error occurred."
+  },
+  "errorBoundary": {
+    "defaultTitle": "Fulfillment Operational Discrepancy",
+    "defaultDescription": "An unexpected error occurred while processing this fulfillment operation.",
+    "tryAgain": "Try Again",
+    "fulfillmentDashboard": "Fulfillment Dashboard",
+    "mainHome": "Main Home"
+  },
+  "pages": {
+    "dashboard": {
+      "title": "Fulfillment & Logistics Command Center",
+      "subtitle": "End-to-end operational visibility: allocation, picking, packing, dispatch, and proof of delivery",
+      "fleetbaseHubBtn": "Fleetbase Hub",
+      "settingsBtn": "Settings",
+      "viewAllOrdersBtn": "View All Orders",
+      "workflowsTitle": "Operational Workflows",
+      "workflowsDesc": "Direct navigation to warehouse stations and last-mile dispatch counters",
+      "tiles": {
+        "allocationTitle": "Allocation Queue",
+        "allocationDesc": "Assign warehouse & reserves",
+        "pickingTitle": "Picking Waves",
+        "pickingDesc": "Scan barcodes & pick items",
+        "packingTitle": "Packing Stations",
+        "packingDesc": "Multi-package carton packing",
+        "dispatchTitle": "Dispatch Center",
+        "dispatchDesc": "Carrier handover & 3PL sync",
+        "pickupTitle": "Customer Pickups",
+        "pickupDesc": "Verify OTP & hand over parcels",
+        "fleetbaseTitle": "Fleetbase Fleet Hub",
+        "fleetbaseDesc": "Addresses, order types & live fleet",
+        "reviewTitle": "Delivery Reviews",
+        "reviewDesc": "Audit photo & signature proofs",
+        "trackingTitle": "Live Fleet Tracking",
+        "trackingDesc": "Active driver GPS telemetry",
+        "exceptionsTitle": "Exceptions Queue",
+        "exceptionsDesc": "Damaged & shortage tickets"
+      }
+    },
+    "orders": {
+      "title": "Fulfillment Orders Repository",
+      "subtitle": "Complete master list of customer orders undergoing preparation and dispatch",
+      "backToDashboard": "Back to Dashboard",
+      "cardTitle": "Fulfillment Orders",
+      "cardDesc": "Filtered list of all commercial warehouse fulfillment records",
+      "searchPlaceholder": "Search order or fulfillment #...",
+      "loading": "Loading orders...",
+      "empty": "No fulfillment orders found matching criteria.",
+      "columns": {
+        "fulfillmentNo": "Fulfillment #",
+        "salesOrderNo": "Sales Order #",
+        "warehouse": "Warehouse",
+        "channel": "Channel",
+        "priority": "Priority",
+        "status": "Status",
+        "createdDate": "Created Date",
+        "action": "Action"
+      },
+      "viewDetails": "View Details"
+    },
+    "orderDetail": {
+      "loading": "Loading fulfillment details...",
+      "loadErrorTitle": "Failed to Load Fulfillment",
+      "loadErrorFallback": "Unexpected error while fetching fulfillment.",
+      "retry": "Retry",
+      "backToOrders": "Back to Orders",
+      "notFound": "Fulfillment Not Found",
+      "priorityBadge": "{{priority}} Priority",
+      "salesOrderLabel": "Sales Order:",
+      "customerSegment": " • Customer: {{name}}",
+      "sourceSegment": " • Source: {{source}}",
+      "creatingTask": "Creating Task...",
+      "createPickingTask": "Create Picking Task",
+      "goToPickingQueue": "Go to Picking Queue",
+      "inspectQuality": "Inspect Quality",
+      "inspectQualityOptional": "Inspect Quality (Optional)",
+      "reviewOverrideQuality": "Review / Override Quality",
+      "openPackingStation": "Open Packing Station",
+      "createShipment": "Create Shipment",
+      "viewShipments": "View Shipments ({{count}})",
+      "meta": {
+        "warehouse": "Warehouse",
+        "branch": "Branch",
+        "packages": "Packages",
+        "parcelsPacked": "{{count}} Parcels Packed",
+        "createdDate": "Created Date"
+      },
+      "lines": {
+        "title": "Fulfillment Line Items",
+        "desc": "Progress of reserved, picked, quality-accepted, packed, and issued quantities per item",
+        "itemSku": "Item / SKU",
+        "uom": "UOM",
+        "requested": "Requested",
+        "reserved": "Reserved",
+        "picked": "Picked",
+        "accepted": "Accepted",
+        "packed": "Packed",
+        "issued": "Issued",
+        "status": "Status",
+        "badges": {
+          "issued": "Issued",
+          "packed": "Packed",
+          "qcPassed": "QC Passed",
+          "fullyPicked": "Fully Picked",
+          "partiallyPicked": "Partially Picked",
+          "reserved": "Reserved",
+          "pending": "Pending"
+        }
+      },
+      "pickingTasks": {
+        "title": "Picking Tasks ({{count}})",
+        "empty": "No picking tasks created yet.",
+        "openQueue": "Open Queue"
+      },
+      "packagesShipments": {
+        "title": "Packages & Shipments ({{pkgCount}} pkg / {{shipCount}} ship)",
+        "packagesHeading": "Packages",
+        "lockedSuffix": " • Locked",
+        "shipmentsHeading": "Shipments",
+        "codePrefix": "Code: {{code}}",
+        "dispatchLink": "Dispatch",
+        "noShipments": "No shipments created yet."
+      },
+      "statusHistory": {
+        "title": "Status History"
+      },
+      "toasts": {
+        "pickingCreated": "Picking task {{taskNumber}} created",
+        "pickingCreateError": "Failed to create picking task"
+      }
+    },
+    "allocation": {
+      "title": "Warehouse Allocation & Reservations",
+      "subtitle": "Manage stock allocations across warehouses and authorize cross-branch fulfillment requests",
+      "searchPlaceholder": "Search fulfillments...",
+      "loading": "Loading allocations...",
+      "empty": "No active fulfillment allocations found.",
+      "columns": {
+        "fulfillmentNo": "Fulfillment #",
+        "salesOrder": "Sales Order",
+        "warehouse": "Warehouse",
+        "branch": "Branch",
+        "priority": "Priority",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "authorizeBtn": "Authorize",
+      "createPickTaskBtn": "Create Pick Task",
+      "cancelReason": "Cancelled by fulfillment supervisor",
+      "toasts": {
+        "crossBranchAuthorized": "Cross-branch fulfillment authorized",
+        "crossBranchError": "Failed to authorize cross-branch fulfillment",
+        "cancelled": "Fulfillment {{fulfillmentNumber}} cancelled",
+        "cancelError": "Failed to cancel fulfillment",
+        "pickingCreated": "Picking task {{taskNumber}} created",
+        "pickingCreateError": "Failed to create picking task"
+      }
+    },
+    "awaitingFulfillment": {
+      "errors": {
+        "orderNotFound": "Order not found",
+        "allLinesAllocated": "All lines on this order are already fulfilled or allocated."
+      },
+      "toasts": {
+        "allocated": "Fulfillment {{fulfillmentNumber}} allocated ({{status}})",
+        "allocateError": "Failed to allocate fulfillment"
+      }
+    },
+    "picking": {
+      "readyTitle": "Fulfillments Ready for Picking ({{count}})",
+      "readyDesc": "Allocated / reserved fulfillments awaiting warehouse picking task generation",
+      "columns": {
+        "fulfillmentNo": "Fulfillment #",
+        "salesOrder": "Sales Order",
+        "warehouse": "Warehouse",
+        "status": "Status",
+        "action": "Action"
+      },
+      "createPickingTask": "Create Picking Task",
+      "toasts": {
+        "taskCreated": "Picking task {{taskNumber}} created",
+        "taskCreateError": "Failed to create picking task",
+        "pickingCompleted": "Picking completed — fulfillment ready for next stage",
+        "pickingConfirmError": "Failed to confirm picking task",
+        "taskOpenError": "Failed to open picking task"
+      }
+    },
+    "quality": {
+      "awaitingTitle": "Fulfillments Awaiting Quality Inspection ({{count}})",
+      "awaitingDesc": "Picked fulfillments ready for quality audit or reinspection before packing",
+      "columns": {
+        "fulfillmentNo": "Fulfillment #",
+        "salesOrder": "Sales Order",
+        "warehouse": "Warehouse",
+        "status": "Status",
+        "action": "Action"
+      },
+      "inspectBtn": "Inspect",
+      "overridePrompt": "Enter supervisor override justification (min 10 chars):",
+      "toasts": {
+        "notFound": "Fulfillment #{{id}} not found",
+        "loadError": "Failed to load fulfillment for inspection",
+        "recordedWithDetails": "Quality inspection {{inspectionNumber}} recorded ({{outcome}})",
+        "recorded": "Quality inspection recorded",
+        "recordError": "Failed to record quality inspection",
+        "overrideApproved": "Quality override approved — fulfillment ready for packing",
+        "overrideError": "Failed to approve quality override",
+        "overrideMinLength": "Override justification must be at least 10 characters."
+      }
+    },
+    "packing": {
+      "backToQueue": "Back to Packing Queue",
+      "loadingStation": "Loading packing station...",
+      "notFound": "Fulfillment not found.",
+      "awaitingPickingAlert": "{{count}} reserved fulfillment(s) must complete warehouse picking before packing.",
+      "goToPicking": "Go to Picking",
+      "awaitingQcAlert": "{{count}} picked fulfillment(s) require Quality Inspection before packing.",
+      "goToQuality": "Go to Quality",
+      "queueTitle": "Packing Station Queue",
+      "queueDescWithQc": "Orders with passed quality inspections ready for multi-package packing and barcode label generation",
+      "queueDescNoQc": "Picked or quality-passed orders ready for multi-package packing and barcode label generation",
+      "loadingQueue": "Loading packing queue...",
+      "emptyTitle": "No orders ready for packing",
+      "emptyDescWithQc": "Complete warehouse picking and quality inspection to advance orders into the packing station.",
+      "emptyDescNoQc": "Complete warehouse picking to advance orders into the packing station.",
+      "columns": {
+        "fulfillmentNo": "Fulfillment #",
+        "salesOrder": "Sales Order",
+        "warehouse": "Warehouse",
+        "priority": "Priority",
+        "status": "Status",
+        "actions": "Actions",
+        "packages": "Packages"
+      },
+      "openStationBtn": "Open Packing Station",
+      "packedReadyTitle": "Packed — Ready for Shipment ({{count}})",
+      "packedReadyDesc": "Sealed fulfillments ready for shipment creation, Goods Issue, and dispatch handover",
+      "packagesCount": "{{count}} pkg",
+      "createShipmentBtn": "Create Shipment",
+      "toasts": {
+        "packageCreatedWithNo": "Package {{packageNumber}} created",
+        "packageCreated": "Package created",
+        "packageCreateError": "Failed to create package",
+        "packingCompleted": "Packing completed — ready to create shipment",
+        "packingCompleteError": "Failed to complete packing",
+        "loadAddressError": "Failed to load fulfillment address"
+      }
+    },
+    "shipments": {
+      "title": "Shipment Management",
+      "subtitle": "Monitor shipments, handle customer pickup verification, and dispatch parcels to Fleetbase",
+      "syncingFleetbase": "Syncing Fleetbase...",
+      "syncFleetbase": "Sync Fleetbase",
+      "fleetbaseHubBtn": "Fleetbase Fleet Hub",
+      "prompts": {
+        "enterCarrier": "Enter Carrier (e.g. DHL, ARAMEX):",
+        "enterTracking": "Enter Tracking Number:",
+        "enterAgent": "Enter Courier Agent Name:"
+      },
+      "toasts": {
+        "syncedCount": "Synced {{count}} shipment(s)",
+        "completedSuffix": "{{count}} completed",
+        "trackingBackfilledSuffix": "{{count}} tracking code(s) linked",
+        "allUpToDate": "Checked {{count}} Fleetbase shipment(s) — all up to date",
+        "syncWarnings": "Some Fleetbase orders reported errors: {{error}}",
+        "syncAllError": "Failed to sync Fleetbase shipments",
+        "singleSynced": "Shipment {{shipmentNumber}} synced ({{status}})",
+        "singleAlreadyUpToDate": "Shipment {{shipmentNumber}} is already up to date with Fleetbase",
+        "singleSyncError": "Failed to sync shipment with Fleetbase",
+        "giPosted": "Goods Issue posted successfully via StockPostingEngine",
+        "giError": "Failed to post Goods Issue",
+        "courierDispatched": "Shipment dispatched and handed over to courier",
+        "courierHandoverError": "Courier handover failed",
+        "pickupVerified": "Customer pickup verified and handed over",
+        "pickupVerifyError": "Pickup verification failed"
+      }
+    },
+    "dispatch": {
+      "title": "Dispatch Center",
+      "subtitle": "Manage handover and autonomous dispatch to Fleetbase driver fleet",
+      "fleetbaseHubBtn": "Fleetbase Fleet Hub",
+      "toasts": {
+        "giError": "Goods Issue posting failed",
+        "dispatched": "Dispatched parcel successfully",
+        "dispatchError": "Dispatch failed"
+      }
+    },
+    "pickup": {
+      "title": "Customer Pickup Counter",
+      "subtitle": "Verify customer identity and verification codes before releasing ready store pickups",
+      "toasts": {
+        "verified": "Pickup verified and order marked delivered!",
+        "verifyError": "Pickup verification failed"
+      }
+    },
+    "tracking": {
+      "title": "Active Delivery Fleet Tracking",
+      "subtitle": "Live Fleetbase order status sync, tracking codes, and driver telemetry surveillance",
+      "syncing": "Syncing with Fleetbase...",
+      "syncBtn": "Sync with Fleetbase",
+      "listTitle": "Fleet Deliveries",
+      "listDesc": "Select a delivery to inspect live Fleetbase status, timeline, and telemetry",
+      "tabs": {
+        "all": "All ({{count}})",
+        "active": "Active ({{count}})",
+        "completed": "Completed ({{count}})"
+      },
+      "searchPlaceholder": "Search shipment #, tracking code, city...",
+      "loading": "Loading dispatches...",
+      "empty": "No fleet deliveries match your current filter.",
+      "toLabel": "To:",
+      "customerFallback": "Customer",
+      "trackLink": "Track",
+      "noSelection": "No shipment selected for tracking display.",
+      "toasts": {
+        "synced": "Synced {{count}} shipment(s) with Fleetbase",
+        "completedSuffix": " • {{count}} completed",
+        "allUpToDate": "Checked {{count}} Fleetbase shipment(s) — all up to date",
+        "syncError": "Failed to sync with Fleetbase"
+      }
+    },
+    "review": {
+      "title": "Delivery Review Queue",
+      "subtitle": "Audit proof of delivery before final order closure and customer sign-off",
+      "cardTitle": "Shipments Awaiting Manager Review",
+      "cardDesc": "Inspect captured driver photos and recipient signatures to verify successful delivery",
+      "loading": "Loading pending reviews...",
+      "empty": "All deliveries reviewed! No shipments currently awaiting manager review.",
+      "columns": {
+        "shipmentNo": "Shipment #",
+        "fulfillmentRef": "Fulfillment Ref",
+        "recipient": "Recipient",
+        "destination": "Destination",
+        "podEvidence": "POD Evidence",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "directCustomer": "Direct Customer",
+      "customerFallback": "Customer",
+      "evidence": {
+        "photo": "Photo",
+        "signature": "Signature",
+        "otp": "OTP"
+      },
+      "reviewPodBtn": "Review POD",
+      "toasts": {
+        "approved": "Delivery approved successfully",
+        "rejected": "Delivery outcome rejected",
+        "reviewError": "Review action failed"
+      }
+    },
+    "exceptions": {
+      "title": "Fulfillment Exceptions Queue",
+      "subtitle": "Investigate damaged stock, picking shortages, and failed delivery attempts",
+      "toasts": {
+        "resolved": "Fulfillment exception resolved successfully",
+        "resolveError": "Failed to resolve exception"
+      }
+    },
+    "reports": {
+      "title": "Fulfillment Performance Reports",
+      "subtitle": "Warehouse throughput, SLA compliance, turnaround times, and last-mile metrics",
+      "exportCsv": "Export Report (CSV)",
+      "kpis": {
+        "deliveryRateTitle": "Delivery Success Rate",
+        "deliveryRateDesc": "Orders delivered successfully",
+        "openExceptionsTitle": "Open Discrepancies & Exceptions",
+        "openExceptionsDesc": "Damage, shortage, or failed delivery tickets",
+        "todayThroughputTitle": "Today's Throughput",
+        "todayOrders": "{{count}} Orders",
+        "todayThroughputDesc": "Closed and verified today"
+      },
+      "breakdownTitle": "Operational Pipeline Breakdown",
+      "breakdownDesc": "Order counts by fulfillment workflow stage"
+    },
+    "settings": {
+      "title": "Fulfillment Configuration",
+      "subtitle": "Configure company-wide policies for allocation, QC inspection, POD proofs, and Fleetbase dispatch",
+      "toasts": {
+        "updated": "Fulfillment settings updated successfully",
+        "updateError": "Failed to update settings"
+      }
+    },
+    "fleetbase": {
+      "title": "Fleetbase Fleet Hub",
+      "liveBridgeBadge": "Live Docker Bridge",
+      "subtitle": "Bridge between fulfillment operations, local driver dispatch, and Fleetbase API",
+      "syncBtn": "Sync Delivery Ops",
+      "openPortalBtn": "Open Delivery Tracking",
+      "accountCardTitle": "Connected Fleetbase Account & Environment",
+      "hostBadge": "Host: {{host}}",
+      "keyBadge": "Key: {{key}}",
+      "checkingCredentials": "Checking Fleetbase credentials...",
+      "orgLabel": "Organization",
+      "idLabel": "ID: {{id}}",
+      "accountOwnerLabel": "Account Owner",
+      "contactRegionLabel": "Contact & Region",
+      "countryEgypt": "Country: Egypt ({{code}})",
+      "timezoneLabel": "Fleet Timezone",
+      "statusPrefix": "Status: {{status}}",
+      "tabs": {
+        "orderConfigs": "Order Types ({{count}})",
+        "places": "Internal Addresses & Places ({{count}})",
+        "orders": "Live Fleetbase Orders ({{count}})"
+      },
+      "configs": {
+        "title": "Fleetbase Order Configurations & Workflow Flows",
+        "desc": "Workflow templates configured in Fleetbase. When dispatching a fulfillment shipment, the operator selects one of these workflows.",
+        "loading": "Loading order configs...",
+        "empty": "No order configurations returned from Fleetbase.",
+        "noDescription": "No description provided.",
+        "lifecycleFlow": "Lifecycle Flow ({{count}} stages):"
+      },
+      "places": {
+        "title": "Internal Fleetbase Addresses & Hubs",
+        "desc": "Registered places in Fleetbase used as origin hubs and destination dropoff points",
+        "searchPlaceholder": "Search places by name, city, street...",
+        "loading": "Loading addresses...",
+        "empty": "No places found matching search query.",
+        "columns": {
+          "placeName": "Place / Hub Name",
+          "address": "Address String",
+          "cityProvince": "City & Province",
+          "country": "Country",
+          "coordinates": "Coordinates (Lng, Lat)",
+          "phone": "Phone"
+        },
+        "unnamedPlace": "Unnamed Place",
+        "notGeocoded": "Not geocoded"
+      },
+      "orders": {
+        "title": "Active Fleetbase Orders Surveillance",
+        "desc": "Real-time orders in Fleetbase with their current dispatch status, assigned driver, and tracking codes",
+        "loading": "Loading live orders...",
+        "empty": "No orders currently found in Fleetbase.",
+        "columns": {
+          "orderId": "Fleetbase Order ID",
+          "workflowType": "Workflow Type",
+          "pickupHub": "Pickup Hub",
+          "destination": "Destination",
+          "status": "Status",
+          "assignedDriver": "Assigned Driver",
+          "trackingCode": "Tracking Code",
+          "action": "Action"
+        },
+        "refPrefix": "Ref: {{ref}}",
+        "openTrackingTitle": "Open Fleetbase tracking page for {{code}}",
+        "trackBtn": "Track"
+      },
+      "toasts": {
+        "refreshing": "Refreshing Fleetbase data...",
+        "refreshed": "Fleetbase connection data refreshed"
+      }
+    }
+  },
+  "components": {
+    "kpiCards": {
+      "pendingAllocation": "Pending Allocation",
+      "activePicking": "Active Picking",
+      "readyForPacking": "Ready for Packing",
+      "readyForDispatch": "Ready for Dispatch",
+      "inTransitDeliveries": "In Transit Deliveries",
+      "awaitingPodReview": "Awaiting POD Review",
+      "openExceptions": "Open Exceptions",
+      "deliveredToday": "Delivered Today"
+    },
+    "statusChart": {
+      "title": "Fulfillment Status Distribution",
+      "description": "Current breakdown of active and completed fulfillment pipeline orders ({{total}} total)",
+      "loading": "Loading status distribution...",
+      "empty": "No active fulfillment orders to display.",
+      "ordersCount": "{{count}} orders",
+      "segmentTooltip": "{{status}}: {{count}} ({{pct}}%)"
+    },
+    "ordersAwaitingTable": {
+      "title": "Orders Awaiting Fulfillment",
+      "subtitle": "Confirmed sales orders requiring warehouse stock allocation and preparation",
+      "searchPlaceholder": "Search orders or customer...",
+      "loading": "Loading confirmed sales orders...",
+      "emptyTitle": "No orders awaiting fulfillment",
+      "emptyDesc": "All confirmed sales orders have active fulfillments.",
+      "columns": {
+        "orderNo": "Order #",
+        "customer": "Customer",
+        "orderDate": "Order Date",
+        "items": "Items",
+        "totalValue": "Total Value",
+        "warehouseCandidate": "Warehouse Candidate",
+        "actions": "Actions"
+      },
+      "itemSingle": "{{count}} item",
+      "itemPlural": "{{count}} items",
+      "allocateBtn": "Allocate"
+    },
+    "allocationModal": {
+      "title": "Allocate Order: {{orderNumber}}",
+      "description": "Select fulfillment warehouse and priority. Stock will be reserved atomically via StockReservationsService.",
+      "warehouseLabel": "Fulfillment Warehouse",
+      "warehousePlaceholder": "Select warehouse...",
+      "centralBadge": "Central",
+      "priorityLabel": "Fulfillment Priority",
+      "branchLabel": "Branch:",
+      "fullStock": "Full Stock Available",
+      "partialStock": "Partial Stock (Backorders Created)",
+      "linesLabel": "Order Line Items to Allocate",
+      "multiWarehouseHint": "This order spans multiple warehouses. Only lines assigned to the selected warehouse will be included in this fulfillment batch.",
+      "columns": {
+        "skuItem": "SKU / Item",
+        "warehouse": "Warehouse",
+        "ordered": "Ordered",
+        "fulfilled": "Fulfilled",
+        "allocated": "Allocated",
+        "toAllocate": "To Allocate",
+        "status": "Status"
+      },
+      "submitting": "Allocating & Reserving...",
+      "confirm": "Confirm Allocation"
+    },
+    "crossBranchDialog": {
+      "title": "Cross-Branch Approval Required",
+      "description": "Fulfillment #{{fulfillmentNumber}} originates from branch {{sourceBranch}} but requires stock from {{targetWarehouse}} under a different branch jurisdiction.",
+      "defaultSourceBranch": "Source Branch",
+      "defaultTargetWarehouse": "Target Warehouse",
+      "reasonLabel": "Authorization Justification",
+      "reasonPlaceholder": "e.g. Local stock shortage, authorized by regional director...",
+      "reasonMinError": "A justification reason of at least 5 characters is required.",
+      "submitting": "Approving...",
+      "authorizeBtn": "Authorize Cross-Branch"
+    },
+    "pickingTable": {
+      "title": "Warehouse Picking Queue",
+      "description": "Assign and execute bin location scanning, batch/serial capture, and shortage recording",
+      "searchPlaceholder": "Search task or order...",
+      "loading": "Loading picking tasks...",
+      "emptyTitle": "No picking tasks found",
+      "emptyDesc": "Allocate fulfillment orders to generate picking tasks.",
+      "columns": {
+        "taskNo": "Task #",
+        "fulfillmentNo": "Fulfillment #",
+        "warehouse": "Warehouse",
+        "items": "Items",
+        "assignee": "Assignee",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "itemsCount": "{{count}} items",
+      "resumeBtn": "Resume",
+      "startPickBtn": "Start Pick",
+      "doneBtn": "Done"
+    },
+    "pickingModal": {
+      "title": "Picking Execution: {{taskNumber}}",
+      "description": "Scan bin barcodes, verify quantities, capture serial numbers, and report discrepancies.",
+      "columns": {
+        "itemSku": "Item / SKU",
+        "locationBin": "Location / Bin",
+        "reqQty": "Req Qty",
+        "pickedQty": "Picked Qty",
+        "shortage": "Shortage"
+      },
+      "batchPrefix": "Batch: {{batch}}",
+      "generalFloor": "General Floor",
+      "scanningTitle": "Barcode & Serial Scanning: {{productName}}",
+      "locationLabel": "Location: {{location}}",
+      "submitting": "Saving Pick Results...",
+      "completeBtn": "Complete Picking"
+    },
+    "barcodeScanner": {
+      "defaultPlaceholder": "Scan barcode or serial number...",
+      "addBtn": "Add",
+      "capturedSerials": "Captured Serials ({{count}})",
+      "capturedSerialsWithTarget": "Captured Serials ({{count}} / {{target}})",
+      "targetReached": "Target Reached"
+    },
+    "qualityTable": {
+      "title": "Quality Inspection Records",
+      "description": "Audit results for picked merchandise, multi-round reinspections, and supervisor overrides",
+      "searchPlaceholder": "Search inspections...",
+      "loading": "Loading inspections...",
+      "emptyTitle": "No quality inspections recorded",
+      "emptyDesc": "Picked fulfillment orders will appear here for quality checks.",
+      "overriddenBadge": "Overridden",
+      "columns": {
+        "inspectionNo": "Inspection #",
+        "fulfillmentNo": "Fulfillment #",
+        "round": "Round",
+        "auditor": "Auditor",
+        "outcome": "Outcome",
+        "date": "Date",
+        "actions": "Actions"
+      },
+      "roundBadge": "Round {{round}}",
+      "overrideBtn": "Override"
+    },
+    "qualityForm": {
+      "title": "Quality Inspection: #{{fulfillmentNumber}}",
+      "description": "Audit picked items for defects, packaging integrity, and compliance before packing.",
+      "columns": {
+        "itemProduct": "Item / Product",
+        "picked": "Picked",
+        "checked": "Checked",
+        "passed": "Passed",
+        "failed": "Failed"
+      },
+      "submitting": "Submitting Audit...",
+      "submitBtn": "Commit Inspection"
+    },
+    "packingStation": {
+      "title": "Packing Station: #{{fulfillmentNumber}}",
+      "description": "Pack picked / quality-accepted items into barcoded shipping containers and record physical weights & dimensions",
+      "progressLabel": "Packing Progress",
+      "progressUnits": "{{packed}} / {{total}} units",
+      "completePackingBtn": "Complete Packing",
+      "newPackageTitle": "New Package Configuration",
+      "containerType": "Container Type",
+      "grossWt": "Gross Wt (kg)",
+      "lengthCm": "L (cm)",
+      "widthHeightCm": "W × H (cm)",
+      "widthPlaceholder": "W",
+      "heightPlaceholder": "H",
+      "selectItemsLabel": "Select Items for this Package",
+      "columns": {
+        "product": "Product",
+        "packable": "Packable",
+        "alreadyPacked": "Already Packed",
+        "qtyInPkg": "Qty in this Pkg"
+      },
+      "sourceQc": "QC",
+      "sourcePicked": "Picked",
+      "createPackageBtn": "Create Package & Barcode",
+      "createdPackagesTitle": "Created Packages ({{count}})",
+      "noPackages": "No packages created yet. Use the form to pack items into containers.",
+      "specifyQuantityError": "Please specify at least one item quantity to pack."
+    },
+    "barcodeLabel": {
+      "printLabel": "Print Label"
+    },
+    "shipmentsTable": {
+      "title": "Shipment Management",
+      "description": "Track shipments, immutable destination snapshots, Goods Issue, and last-mile dispatch",
+      "searchPlaceholder": "Search shipments, orders, tracking...",
+      "loading": "Loading shipments...",
+      "empty": "No shipments found matching criteria.",
+      "columns": {
+        "shipmentNo": "Shipment #",
+        "type": "Type",
+        "fulfillmentRef": "Fulfillment Ref",
+        "destination": "Destination",
+        "goodsIssue": "Goods Issue",
+        "status": "Status",
+        "carrierTracking": "Carrier / Tracking",
+        "actions": "Actions"
+      },
+      "giPosted": "Posted",
+      "giPending": "Pending",
+      "openTrackingTitle": "Open Fleetbase tracking page for {{code}}",
+      "postGiBtn": "Post GI",
+      "verifyPickupBtn": "Verify Pickup",
+      "fleetbaseBtn": "Fleetbase",
+      "dispatchBtn": "Dispatch",
+      "syncTooltip": "Sync status & tracking code from Fleetbase",
+      "syncBtn": "Sync",
+      "openLiveTrackingTooltip": "Open in Live Fleet Tracking"
+    },
+    "createShipmentModal": {
+      "title": "Create Shipment for {{fulfillmentNumber}}",
+      "description": "Capture delivery method and immutable recipient address snapshot before Goods Issue and dispatch.",
+      "shipmentType": "Shipment Type",
+      "carrierCode": "Carrier Code (Optional)",
+      "carrierPlaceholder": "e.g. DHL, ARAMEX",
+      "deliveryFee": "Delivery Fee",
+      "fleetbasePlaceTitle": "Select Real Fleetbase Address (Pre-Geocoded)",
+      "linkedBadge": "Linked: {{id}}",
+      "clearPlaceTooltip": "Clear linked Fleetbase place",
+      "placeSearchPlaceholder": "Filter Fleetbase places by name, city, street...",
+      "loadingPlaces": "Loading Fleetbase places...",
+      "choosePlaces": "Choose from {{count}} Fleetbase place(s)",
+      "recipientName": "Recipient Name *",
+      "recipientPhone": "Recipient Phone *",
+      "country": "Country *",
+      "countryPlaceholder": "EG",
+      "city": "City *",
+      "district": "District",
+      "street": "Street *",
+      "building": "Building",
+      "postalCode": "Postal Code",
+      "deliveryInstructions": "Delivery Instructions",
+      "instructionsPlaceholder": "Optional drop-off notes",
+      "internalNotes": "Internal Shipment Notes",
+      "submitting": "Creating Shipment...",
+      "submitBtn": "Create Shipment",
+      "validation": {
+        "recipientRequired": "Recipient name is required",
+        "phoneMinLength": "Recipient phone must be at least 6 characters",
+        "countryMinLength": "Country is required (at least 2 characters)",
+        "cityRequired": "City is required",
+        "streetRequired": "Street is required"
+      },
+      "toasts": {
+        "created": "Shipment {{shipmentNumber}} created",
+        "createdWithCode": "Shipment {{shipmentNumber}} created (Pickup Code: {{code}})",
+        "createError": "Failed to create shipment"
+      }
+    },
+    "dispatchCenter": {
+      "queueTitle": "Dispatch Queue",
+      "queueDesc": "Parcels ready for 3PL carrier handover or internal fleet dispatch",
+      "filterPlaceholder": "Filter queue...",
+      "loadingQueue": "Loading queue...",
+      "emptyQueue": "All orders dispatched! No shipments currently waiting in the dispatch queue.",
+      "giPosted": "GI Posted",
+      "giPending": "GI Pending",
+      "refPrefix": "Ref: {{ref}}",
+      "recipientLabel": "Recipient:",
+      "destinationLabel": "Destination:",
+      "handoverTitle": "Handover Execution",
+      "handoverSelectedDesc": "Recording handover for #{{shipmentNumber}}",
+      "handoverEmptyDesc": "Select a shipment from the queue to dispatch",
+      "addressLabel": "Address:",
+      "goodsIssueLabel": "Goods Issue:",
+      "giReady": "Ready (Posted)",
+      "giAutoPost": "Will post automatically on dispatch",
+      "dispatchFleetbaseBtn": "Dispatch to Fleetbase App",
+      "manualDivider": "Or Manual Courier Handover",
+      "carrierLabel": "Carrier / Logistics Provider",
+      "carriers": {
+        "dhl": "DHL Express",
+        "aramex": "Aramex",
+        "smsa": "SMSA Express",
+        "fleetbase": "Fleetbase Local Fleet",
+        "internal": "Internal Driver"
+      },
+      "trackingLabel": "Tracking / Consignment Number *",
+      "trackingPlaceholder": "e.g. TRK-9812739182",
+      "driverNameLabel": "Driver / Agent Name *",
+      "driverNamePlaceholder": "Driver or courier agent full name",
+      "notesLabel": "Handover Notes (Optional)",
+      "notesPlaceholder": "Vehicle plate, manifest #, etc.",
+      "submitting": "Processing Handover...",
+      "confirmBtn": "Confirm Dispatch & Handover",
+      "selectPrompt": "Click a parcel in the left list to begin the dispatch handover workflow.",
+      "errors": {
+        "trackingAndRecipientRequired": "Tracking number and recipient name are required for dispatch.",
+        "dispatchFailed": "Dispatch failed."
+      }
+    },
+    "pickupModal": {
+      "title": "Customer Pickup Verification",
+      "description": "Verify the customer's 6-character pickup code and record handover",
+      "shipmentLabel": "Shipment:",
+      "fulfillmentRefLabel": "Fulfillment Ref:",
+      "customerLabel": "Customer:",
+      "codeLabel": "Customer Verification Code *",
+      "codePlaceholder": "e.g. 7X8K2M",
+      "codeHint": "Enter the code provided by the customer via SMS/Email",
+      "idDocLabel": "National ID / Passport / Phone (Optional)",
+      "idDocPlaceholder": "Captured ID or contact document",
+      "notesLabel": "Handover Notes (Optional)",
+      "notesPlaceholder": "Any condition remarks or identity notes",
+      "submitting": "Verifying...",
+      "confirmBtn": "Verify & Complete Handover",
+      "errors": {
+        "codeRequired": "Pickup verification code is required.",
+        "verifyFailed": "Verification failed. Please check code."
+      }
+    },
+    "trackingMap": {
+      "title": "Live Delivery Telemetry - #{{shipmentNumber}}",
+      "fleetbasePrefix": "Fleetbase: {{status}}",
+      "description": "Real-time Fleetbase status, tracking code, and route surveillance",
+      "orderSuffix": "• Order: {{orderId}}",
+      "activeDelivery": "Active Delivery",
+      "driverFallback": "Driver #{{id}}",
+      "awaitingGpsTitle": "Awaiting Live GPS from Fleetbase Driver",
+      "awaitingGpsAssigned": "Assigned to {{driverName}}. Live coordinates will appear once the driver app reports GPS telemetry.",
+      "awaitingGpsUnassigned": "Order is synced with Fleetbase and waiting for driver GPS telemetry.",
+      "completedMaskedTitle": "Delivery Completed — Telemetry Masked",
+      "pendingMaskedTitle": "Telemetry Coordinates Masked",
+      "maskedDesc": "Driver location telemetry is accessible only while a delivery is actively in-transit. Coordinates are masked before dispatch and following delivery for driver privacy.",
+      "pickupHubLabel": "Pickup Hub",
+      "originHubFallback": "Origin Hub",
+      "destinationLabel": "Destination",
+      "speedLabel": "Speed",
+      "speedUnit": "{{speed}} km/h",
+      "headingLabel": "Heading",
+      "lastUpdateLabel": "Last Update",
+      "timelineTitle": "Fleetbase Tracking Timeline ({{count}})",
+      "syncedAt": "Synced {{time}}"
+    },
+    "fleetbaseDispatchModal": {
+      "title": "Dispatch to Fleetbase Fleet App",
+      "subtitle": "Shipment #{{shipmentNumber}} • {{recipientName}}",
+      "destinationLabel": "Destination",
+      "orderTypeLabel": "Fleetbase Order Type (Required)",
+      "orderTypePlaceholder": "Select Fleetbase Workflow Type",
+      "pickupOriginLabel": "Origin Pickup Address (Fleetbase Place)",
+      "pickupOriginPlaceholder": "Select Origin Warehouse / Hub",
+      "dropoffLabel": "Destination Dropoff Address (Real Fleetbase Place)",
+      "dropoffPlaceholder": "Choose pre-geocoded Fleetbase Place or use snapshot",
+      "snapshotOption": "Use shipment address snapshot (resolve/create in Fleetbase)",
+      "geoVerified": "Geo-verified",
+      "autoDispatchTitle": "Auto-dispatch immediately",
+      "autoDispatchDesc": "Notify available Fleetbase drivers to accept order",
+      "notesLabel": "Driver Instructions / Dispatch Notes",
+      "notesPlaceholder": "Optional handling notes for Fleetbase driver...",
+      "submitting": "Creating in Fleetbase...",
+      "submitBtn": "Approve & Send to Fleetbase",
+      "errors": {
+        "noShipment": "No shipment selected",
+        "dispatchFailed": "Failed to dispatch order to Fleetbase"
+      },
+      "toasts": {
+        "sent": "Order sent to Fleetbase successfully (Order #{{orderId}})",
+        "sentWithTracking": "Order sent to Fleetbase successfully (Order #{{orderId}} • Tracking: {{trackingNumber}})"
+      }
+    },
+    "reviewModal": {
+      "title": "Manager Delivery Review",
+      "description": "Audit Proof of Delivery for Shipment #{{shipmentNumber}}",
+      "recipientLabel": "Recipient:",
+      "destinationLabel": "Destination:",
+      "recordedAtLabel": "Recorded At:",
+      "evidenceTitle": "Captured Proof Evidence",
+      "deliveryPhoto": "Delivery Photo",
+      "photoAlt": "POD Photo",
+      "noPhoto": "No photo captured",
+      "recipientSignature": "Recipient Signature",
+      "signatureAlt": "POD Signature",
+      "noSignature": "No signature captured",
+      "driverNotesLabel": "Driver Notes:",
+      "rejectTitle": "Reject Delivery Confirmation",
+      "reasonCodeLabel": "Rejection Reason Code *",
+      "reasons": {
+        "photoInvalid": "Photo Invalid / Blurry / Wrong Location",
+        "signatureIllegible": "Signature Illegible or Forged",
+        "wrongRecipient": "Unauthorized Recipient",
+        "parcelDamaged": "Reported Damaged by Customer",
+        "disputedDelivery": "Customer Disputed Delivery",
+        "other": "Other Operational Discrepancy"
+      },
+      "rejectionNotesLabel": "Detailed Rejection Notes *",
+      "rejectionNotesPlaceholder": "Explain why this delivery outcome was rejected...",
+      "rejectingBtn": "Rejecting...",
+      "confirmRejectionBtn": "Confirm Rejection",
+      "rejectDeliveryBtn": "Reject Delivery",
+      "approveDeliveryBtn": "Approve Delivery",
+      "errors": {
+        "approvalFailed": "Approval failed.",
+        "reasonAndNotesRequired": "A rejection reason code and detailed notes are mandatory.",
+        "rejectionFailed": "Rejection failed."
+      }
+    },
+    "podModal": {
+      "titleReadOnly": "Proof of Delivery Details",
+      "titleEdit": "Record Proof of Delivery",
+      "description": "Shipment #{{shipmentNumber}} - Capture recipient signature, photo, and OTP confirmation",
+      "recipientNameLabel": "Recipient Full Name",
+      "recipientNamePlaceholder": "Full name of person receiving parcel",
+      "otpLabel": "Customer Delivery OTP Code (Optional / Configurable)",
+      "otpPlaceholder": "e.g. 8492",
+      "signatureLabel": "Customer Signature",
+      "clearBtn": "Clear",
+      "signatureAlt": "Customer Signature",
+      "photoLabel": "Delivery Location / Parcel Photo",
+      "photoAlt": "Delivery Proof",
+      "changePhotoBtn": "Change Photo",
+      "photoUploadHint": "Upload parcel at doorstep or recipient receiving parcel",
+      "noPhotoRecorded": "No photo recorded",
+      "manualConfirmLabel": "Confirm parcel was handed directly to the authorized recipient",
+      "remarksLabel": "Delivery Remarks",
+      "remarksPlaceholder": "Left with security, doorstep delivery, etc.",
+      "submitting": "Submitting...",
+      "confirmDeliveryBtn": "Confirm Delivery",
+      "submitError": "Failed to submit Proof of Delivery."
+    },
+    "exceptionsTable": {
+      "title": "Fulfillment Exceptions Queue",
+      "description": "Track and resolve operational discrepancies: damaged stock, picking shortages, and delivery failures",
+      "searchPlaceholder": "Search exceptions or orders...",
+      "openOnly": "Open Only",
+      "loading": "Loading exceptions...",
+      "empty": "No exceptions found. All fulfillment operations running smoothly!",
+      "columns": {
+        "fulfillmentNo": "Fulfillment #",
+        "type": "Type",
+        "severity": "Severity",
+        "status": "Status",
+        "description": "Description",
+        "reportedBy": "Reported By",
+        "action": "Action"
+      },
+      "resolvedPrefix": "Resolved:",
+      "resolutionNotesPlaceholder": "Resolution notes...",
+      "resolveBtn": "Resolve",
+      "errors": {
+        "notesRequired": "Resolution notes are required.",
+        "resolveFailed": "Resolution failed."
+      }
+    },
+    "dlqTable": {
+      "title": "Dead-Letter Event Monitoring Queue",
+      "description": "Asynchronous integration webhooks and background events requiring manual investigation or re-queuing",
+      "refreshBtn": "Refresh Queue",
+      "loading": "Loading queue...",
+      "empty": "No poisoned or dead-letter events. All asynchronous deliveries processed cleanly!",
+      "columns": {
+        "eventId": "Event ID",
+        "type": "Type",
+        "status": "Status",
+        "failureReason": "Failure Reason",
+        "receivedAt": "Received At",
+        "action": "Action"
+      },
+      "unknownFailure": "Unknown processing failure",
+      "retryBtn": "Retry"
+    },
+    "settingsForm": {
+      "allocationSectionTitle": "Allocation & Warehouse Rules",
+      "allocationSectionDesc": "Configure inventory reservation precedence and multi-package packing requirements",
+      "allowPartialTitle": "Allow Partial Fulfillment",
+      "allowPartialDesc": "Permit warehouses to allocate and dispatch available lines when some items are out of stock",
+      "autoAllocateTitle": "Auto-Allocate Orders on Confirmation",
+      "autoAllocateDesc": "Automatically reserve warehouse stock as soon as sales orders are confirmed",
+      "requireQcTitle": "Require Quality Inspection (QC Gate)",
+      "requireQcDesc": "Require picked merchandise to pass quality control inspection before packing and shipping",
+      "enforcePackingTitle": "Enforce Multi-Package Packing Dimensions",
+      "enforcePackingDesc": "Require box weights, length, width, and height before printing shipping labels",
+      "podSectionTitle": "Proof of Delivery (POD) & Review Rules",
+      "podSectionDesc": "Select enabled verification methods collected by drivers and dispatch staff",
+      "enableReviewTitle": "Enable Delivery Review Workflow",
+      "enableReviewDesc": "Delivered shipments enter Awaiting Review queue before final order completion",
+      "requireRecipientName": "Require Recipient Full Name",
+      "requireSignature": "Require Customer Signature",
+      "requirePhoto": "Require Delivery Photo",
+      "requireOtp": "Require OTP Verification Code",
+      "fleetbaseSectionTitle": "Fleetbase Fleet Platform Integration",
+      "fleetbaseSectionDesc": "Synchronize ready parcels with external delivery dispatch and driver telemetry",
+      "enableFleetbaseTitle": "Enable Fleetbase Platform Synchronization",
+      "enableFleetbaseDesc": "Sync outbound shipments when status reaches Ready for Dispatch",
+      "autoDispatchTitle": "Auto-Dispatch on Synchronization",
+      "autoDispatchDesc": "Automatically trigger fleet driver search without manual dispatch button click",
+      "fleetbaseHostLabel": "Fleetbase API Host",
+      "fleetbaseHostPlaceholder": "https://api.fleetbase.io or self-hosted endpoint",
+      "submitting": "Saving Configuration...",
+      "saveBtn": "Save Fulfillment Settings"
+    }
   }
 }

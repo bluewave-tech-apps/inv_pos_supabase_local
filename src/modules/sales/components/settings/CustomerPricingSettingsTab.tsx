@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { ExternalLink, Loader2, Save, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -11,6 +12,7 @@ import { updateSalesSettingsSectionServerFn } from '../../api/sales-settings.api
 import type { SalesSettingsHubPayload } from '../../services/sales-settings.service'
 
 export function CustomerPricingSettingsTab({ hub }: { hub: SalesSettingsHubPayload }) {
+  const { t } = useTranslation('sales')
   const qc = useQueryClient()
   const ps = hub.pricingSettings
   const [customerPricingEnabled, setCustomerPricingEnabled] = useState(ps.customerPricingEnabled)
@@ -34,10 +36,11 @@ export function CustomerPricingSettingsTab({ hub }: { hub: SalesSettingsHubPaylo
         },
       }),
     onSuccess: () => {
-      toast.success('Customer pricing governance saved.')
+      toast.success(t('settings.customerPricingTab.toastSaved'))
       void qc.invalidateQueries({ queryKey: ['sales-settings-hub'] })
     },
-    onError: (err: any) => toast.error(err?.message || 'Failed to save settings'),
+    onError: (err: any) =>
+      toast.error(err?.message || t('settings.customerPricingTab.toastError')),
   })
 
   return (
@@ -46,17 +49,16 @@ export function CustomerPricingSettingsTab({ hub }: { hub: SalesSettingsHubPaylo
         <div>
           <CardTitle className="text-base flex items-center gap-2">
             <Users className="h-4 w-4 text-primary" />
-            Customer &amp; Group Pricing ({hub.customerPricingRulesCount} active rules)
+            {t('settings.customerPricingTab.title', { count: hub.customerPricingRulesCount })}
           </CardTitle>
           <CardDescription>
-            Negotiated agreements resolve with precedence: Customer+Variant → Customer+Product →
-            Group+Variant → Group+Product → Price List.
+            {t('settings.customerPricingTab.description')}
           </CardDescription>
         </div>
         <Button size="sm" variant="outline" asChild>
           <Link to="/customers">
-            <ExternalLink className="h-3.5 w-3.5 mr-1.5" />
-            Manage Customer Rules
+            <ExternalLink className="h-3.5 w-3.5 me-1.5" />
+            {t('settings.customerPricingTab.manageButton')}
           </Link>
         </Button>
       </CardHeader>
@@ -67,21 +69,21 @@ export function CustomerPricingSettingsTab({ hub }: { hub: SalesSettingsHubPaylo
               checked={customerPricingEnabled}
               onCheckedChange={(v) => setCustomerPricingEnabled(Boolean(v))}
             />
-            <span>Enable negotiated customer-specific &amp; customer-group pricing rules</span>
+            <span>{t('settings.customerPricingTab.enableRules')}</span>
           </label>
           <label className="flex items-center gap-2 cursor-pointer">
             <Checkbox
               checked={customerGroupPricingEnabled}
               onCheckedChange={(v) => setCustomerGroupPricingEnabled(Boolean(v))}
             />
-            <span>Enable Customer Group default discount fallback</span>
+            <span>{t('settings.customerPricingTab.enableGroupDiscount')}</span>
           </label>
           <label className="flex items-center gap-2 cursor-pointer">
             <Checkbox
               checked={customerPricingRequiresApproval}
               onCheckedChange={(v) => setCustomerPricingRequiresApproval(Boolean(v))}
             />
-            <span>Require manager approval before activating new customer agreements</span>
+            <span>{t('settings.customerPricingTab.requireApproval')}</span>
           </label>
         </div>
 
@@ -89,11 +91,11 @@ export function CustomerPricingSettingsTab({ hub }: { hub: SalesSettingsHubPaylo
           <div className="flex justify-end pt-2 border-t">
             <Button size="sm" disabled={mutation.isPending} onClick={() => mutation.mutate()}>
               {mutation.isPending ? (
-                <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                <Loader2 className="h-4 w-4 me-1.5 animate-spin" />
               ) : (
-                <Save className="h-4 w-4 mr-1.5" />
+                <Save className="h-4 w-4 me-1.5" />
               )}
-              Save Customer Pricing Settings
+              {t('settings.customerPricingTab.saveButton')}
             </Button>
           </div>
         </PermissionGate>

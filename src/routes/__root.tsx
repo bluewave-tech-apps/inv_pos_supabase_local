@@ -13,6 +13,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { NotFoundPage } from '@/components/common/NotFoundPage'
 import { RouteErrorPage } from '@/components/common/RouteErrorPage'
 import { PwaRuntimeProvider } from '@/components/pwa/PwaRuntimeProvider'
+import { TenantContextProvider } from '@/modules/tenant-context/components/TenantContextProvider'
 import {
   createIdbQueryPersister,
   QUERY_CACHE_BUSTER,
@@ -140,7 +141,9 @@ function RootComponent() {
       </head>
       <body className="min-h-screen bg-background text-foreground font-sans antialiased transition-colors duration-200">
         <PwaRuntimeProvider>
-          <AppLayout />
+          <TenantContextProvider>
+            <AppLayout />
+          </TenantContextProvider>
         </PwaRuntimeProvider>
         <Toaster
           theme={resolvedTheme}

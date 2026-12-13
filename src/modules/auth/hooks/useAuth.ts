@@ -27,6 +27,7 @@ import type {
   ResetPasswordInput,
 } from '../schemas/auth.schema'
 import type { AuthEmployeeProfile } from '../types/auth.types'
+import type { TenantContext } from '@/modules/tenant-context/types/tenant-context.types'
 
 interface AuthStoreState {
   user: {
@@ -35,6 +36,7 @@ interface AuthStoreState {
     emailConfirmedAt?: string | null
   } | null
   employeeProfile: AuthEmployeeProfile | null
+  tenantContext: TenantContext | null
   isAuthenticated: boolean
   isLoading: boolean
   isHydrated: boolean
@@ -42,6 +44,7 @@ interface AuthStoreState {
   setSession: (
     user: AuthStoreState['user'],
     employee: AuthEmployeeProfile | null,
+    tenantContext?: TenantContext | null,
   ) => void
   clearSession: () => void
   setError: (error: string | null) => void
@@ -54,14 +57,16 @@ export const useAuthStore = create<AuthStoreState>()(
     (set) => ({
       user: null,
       employeeProfile: null,
+      tenantContext: null,
       isAuthenticated: false,
       isLoading: true,
       isHydrated: false,
       error: null,
-      setSession: (user, employeeProfile) =>
+      setSession: (user, employeeProfile, tenantContext = null) =>
         set({
           user,
           employeeProfile,
+          tenantContext,
           isAuthenticated: !!user,
           isLoading: false,
           error: null,
@@ -73,6 +78,7 @@ export const useAuthStore = create<AuthStoreState>()(
         set({
           user: null,
           employeeProfile: null,
+          tenantContext: null,
           isAuthenticated: false,
           isLoading: false,
           error: null,
@@ -88,6 +94,7 @@ export const useAuthStore = create<AuthStoreState>()(
       partialize: (state) => ({
         user: state.user,
         employeeProfile: state.employeeProfile,
+        tenantContext: state.tenantContext,
         isAuthenticated: state.isAuthenticated,
       }),
       onRehydrateStorage: () => (state) => {
@@ -129,6 +136,7 @@ async function syncSessionWithServer(session: Session): Promise<void> {
           emailConfirmedAt: session.user.email_confirmed_at,
         },
         store.employeeProfile,
+        store.tenantContext,
       )
       return
     }
@@ -136,7 +144,7 @@ async function syncSessionWithServer(session: Session): Promise<void> {
     const current = await fetchServerSession(session.access_token)
 
     if (current.isAuthenticated && current.user) {
-      store.setSession(current.user, current.employee)
+      store.setSession(current.user, current.employee, current.tenantContext ?? null)
       return
     }
 
@@ -234,6 +242,7 @@ export function useAuth() {
   const {
     user,
     employeeProfile,
+    tenantContext,
     isAuthenticated,
     isLoading,
     isHydrated,
@@ -283,8 +292,15 @@ export function useAuth() {
         }
 
         useRateLimitStore.getState().clearScopedCooldown('auth:login')
-        setSession(response.session.user, response.employeeProfile)
-        return { success: true }
+        setSession(
+          response.session.user,
+          response.employeeProfile,
+          response.tenantContext ?? null,
+        )
+        return {
+          success: true,
+          tenantContext: response.tenantContext ?? null,
+        }
       } catch (err: unknown) {
         const msg =
           err instanceof Error
@@ -432,6 +448,7 @@ export function useAuth() {
   return {
     user,
     employeeProfile,
+    tenantContext,
     isAuthenticated,
     isLoading,
     isHydrated,

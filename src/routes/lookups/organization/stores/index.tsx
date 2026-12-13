@@ -6,7 +6,7 @@
 import React, { useState, useEffect } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Store, Plus, Warehouse, ShieldAlert, ArrowLeft } from "lucide-react";
+import { Plus, Warehouse, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LookupPageHeader } from "@/components/lookups/LookupPageHeader";
 import { useStoreFilterStore } from "@/modules/organization/stores/store-filter.store";
@@ -16,9 +16,15 @@ import {
   useUpdateStore,
   useUpdateStoreStatus,
 } from "@/modules/organization/hooks/useStores";
+import {
+  useAssignableWarehouses,
+  useAssignWarehouse,
+  useStoreWarehouses,
+} from "@/modules/organization/hooks/useStoreWarehouses";
 import { StoreListTable } from "@/modules/organization/components/StoreListTable";
 import { StoreFormDialog } from "@/modules/organization/components/StoreFormDialog";
 import { StoreStatusDialog } from "@/modules/organization/components/StoreStatusDialog";
+import { AssignWarehouseDialog } from "@/modules/organization/components/AssignWarehouseDialog";
 import { listBranchesServerFn } from "@/modules/organization/api/organization.server";
 import { listCurrenciesServerFn } from "@/modules/finance/api/currency.server";
 import { useAuthorization } from "@/modules/rbac/hooks/useAuthorization";
@@ -26,8 +32,9 @@ import type {
   CreateStoreInput,
   StoreSummaryDTO,
 } from "@/modules/organization/types/store.types";
+import type { AssignWarehouseInput } from "@/modules/organization/types/store-warehouse.types";
 
-export const Route = createFileRoute("/lookups/organization/stores")({
+export const Route = createFileRoute("/lookups/organization/stores/")({
   component: StoresPage,
 });
 
@@ -36,6 +43,11 @@ function StoresPage() {
   const navigate = useNavigate();
   const { hasPermission } = useAuthorization();
   const canCreateStore = hasPermission("organization.store.create");
+  const canAssignWarehouse = hasPermission("organization.store.assign_warehouse");
+  const canReviewApprovals =
+    hasPermission("organization.store.approve_assignment") ||
+    hasPermission("organization.store.reject_assignment");
+
   const filter = useStoreFilterStore();
   const { data: storesData, isLoading } = useStores({
     search: filter.search,
@@ -58,6 +70,9 @@ function StoresPage() {
   const [editingStore, setEditingStore] = useState<StoreSummaryDTO | null>(
     null,
   );
+  const [assigningStore, setAssigningStore] = useState<StoreSummaryDTO | null>(
+    null,
+  );
   const [statusDialogStore, setStatusDialogStore] =
     useState<StoreSummaryDTO | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -65,6 +80,13 @@ function StoresPage() {
   const createStoreMutation = useCreateStore();
   const updateStoreMutation = useUpdateStore();
   const updateStatusMutation = useUpdateStoreStatus();
+  const assignWarehouseMutation = useAssignWarehouse();
+
+  const { data: storeAssignments = [] } = useStoreWarehouses(
+    assigningStore?.id ?? "",
+  );
+  const { data: availableWarehouses = [], isLoading: isWarehousesLoading } =
+    useAssignableWarehouses(Boolean(assigningStore) && canAssignWarehouse);
 
   useEffect(() => {
     // Load active branches & currencies for filter and form selects
@@ -110,6 +132,15 @@ function StoresPage() {
       to: "/lookups/organization/stores/$storeId",
       params: { storeId: store.id },
     });
+  };
+
+  const handleAssignWarehouse = (store: StoreSummaryDTO) => {
+    setErrorMessage(null);
+    setAssigningStore(store);
+  };
+
+  const handleAssignSubmit = async (input: AssignWarehouseInput) => {
+    return assignWarehouseMutation.mutateAsync(input);
   };
 
   const handleToggleStatus = (store: StoreSummaryDTO) => {
@@ -172,6 +203,7 @@ function StoresPage() {
             <span>{errorMessage}</span>
           </div>
           <button
+            type="button"
             onClick={() => setErrorMessage(null)}
             className="text-zinc-400 hover:text-zinc-600"
           >
@@ -183,17 +215,19 @@ function StoresPage() {
       {/* Main Action Bar */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              navigate({ to: "/lookups/organization/stores/approvals" })
-            }
-            className="text-xs text-zinc-700 dark:text-zinc-300"
-          >
-            <Warehouse className="h-3.5 w-3.5 mr-1 text-purple-600" />
-            {t("lookups.pages.stores.approvalsInboxBtn")}
-          </Button>
+          {canReviewApprovals && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                navigate({ to: "/lookups/organization/stores/approvals" })
+              }
+              className="text-xs text-zinc-700 dark:text-zinc-300"
+            >
+              <Warehouse className="h-3.5 w-3.5 me-1 text-purple-600" />
+              {t("lookups.pages.stores.approvalsInboxBtn")}
+            </Button>
+          )}
         </div>
 
         {canCreateStore && (
@@ -216,6 +250,7 @@ function StoresPage() {
         branches={branches}
         onViewDetails={handleViewDetails}
         onEditStore={handleEdit}
+        onAssignWarehouse={handleAssignWarehouse}
         onToggleStatus={handleToggleStatus}
       />
 
@@ -228,6 +263,33 @@ function StoresPage() {
         currencies={currencies}
         onSubmit={handleFormSubmit}
       />
+
+      {/* Quick Assign Warehouse Dialog */}
+      {assigningStore && (
+        <AssignWarehouseDialog
+          open={Boolean(assigningStore)}
+          onOpenChange={(open) => {
+            if (!open) setAssigningStore(null);
+          }}
+          storeId={assigningStore.id}
+          storeName={assigningStore.name}
+          storeCode={assigningStore.storeCode}
+          storeBranchId={assigningStore.branchId}
+          storeBranchName={`${assigningStore.branchCode} - ${assigningStore.branchName}`}
+          assignments={storeAssignments}
+          availableWarehouses={availableWarehouses}
+          isLoadingWarehouses={isWarehousesLoading}
+          onAssign={handleAssignSubmit}
+          onManageAll={() => {
+            const targetId = assigningStore.id;
+            setAssigningStore(null);
+            navigate({
+              to: "/lookups/organization/stores/$storeId",
+              params: { storeId: targetId },
+            });
+          }}
+        />
+      )}
 
       {/* Activate / Deactivate Dialog */}
       {statusDialogStore && (

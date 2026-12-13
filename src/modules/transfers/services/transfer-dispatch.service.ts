@@ -83,7 +83,7 @@ export class TransferDispatchService {
       // Lock transfer header FOR UPDATE
       await tx.$queryRaw`
         SELECT id, status
-        FROM public.inventory_transfers
+        FROM inventory_transfers
         WHERE id = ${transferId} AND company_id = ${companyId}
         FOR UPDATE
       `;

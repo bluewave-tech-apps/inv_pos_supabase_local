@@ -6,8 +6,11 @@
 import React, { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery, useMutation } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Package } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import i18n from '@/lib/i18n';
+import { generateSeoMeta } from '@/lib/seo/meta';
 import {
   getFulfillmentByIdServerFn,
   updatePickingServerFn,
@@ -18,10 +21,17 @@ import { PickingPackingView } from '@/modules/sales/components/fulfillment/Picki
 import { DispatchVerificationModal } from '@/modules/sales/components/fulfillment/DispatchVerificationModal';
 
 export const Route = createFileRoute('/sales/fulfillment/$fulfillmentId')({
+  head: () => ({
+    meta: generateSeoMeta({
+      title: i18n.t('sales:seo.fulfillmentDetailTitle'),
+      description: i18n.t('sales:seo.fulfillmentDetailDesc'),
+    }),
+  }),
   component: SalesFulfillmentDetailPage,
 });
 
 function SalesFulfillmentDetailPage() {
+  const { t } = useTranslation('sales');
   const { fulfillmentId } = Route.useParams();
   const [dispatchOpen, setDispatchOpen] = useState(false);
 
@@ -55,7 +65,11 @@ function SalesFulfillmentDetailPage() {
   });
 
   if (isLoading || !fulfillment) {
-    return <div className="p-6 text-center text-muted-foreground">Loading fulfillment...</div>;
+    return (
+      <div className="p-6 text-center text-muted-foreground">
+        {t('fulfillment.detail.loading')}
+      </div>
+    );
   }
 
   return (
@@ -63,8 +77,8 @@ function SalesFulfillmentDetailPage() {
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="sm" asChild>
           <Link to="/sales/fulfillment">
-            <ArrowLeft className="w-4 h-4 mr-1" />
-            Fulfillments
+            <ArrowLeft className="w-4 h-4 me-1 rtl:rotate-180" />
+            {t('fulfillment.detail.backToList')}
           </Link>
         </Button>
         <div>
@@ -73,7 +87,10 @@ function SalesFulfillmentDetailPage() {
             {fulfillment.fulfillmentNumber}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Order: {fulfillment.orderNumber} · Customer: {fulfillment.customerName}
+            {t('fulfillment.detail.subtitle', {
+              orderNumber: fulfillment.orderNumber,
+              customerName: fulfillment.customerName,
+            })}
           </p>
         </div>
       </div>

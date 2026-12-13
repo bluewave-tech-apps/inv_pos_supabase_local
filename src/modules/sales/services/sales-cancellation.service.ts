@@ -38,7 +38,7 @@ export class SalesCancellationService {
 
     const txOutcome = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`
-        SELECT id FROM public.sales_orders WHERE id = ${orderIdBigInt} FOR UPDATE
+        SELECT id FROM sales_orders WHERE id = ${orderIdBigInt} FOR UPDATE
       `;
 
       const order = await tx.salesOrder.findUnique({

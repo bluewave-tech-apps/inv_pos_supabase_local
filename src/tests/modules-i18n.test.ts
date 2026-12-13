@@ -134,6 +134,13 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
     expect(i18n.t('fulfillment:title')).toBe('Fulfillment & Shipment Management')
     expect(i18n.t('fulfillment:statuses.READY_FOR_DISPATCH')).toBe('Ready for Dispatch')
     expect(i18n.t('fulfillment:actions.postGoodsIssue')).toBe('Post Goods Issue')
+    expect(i18n.t('fulfillment:pages.dashboard.title')).toBe('Fulfillment & Logistics Command Center')
+    expect(i18n.t('fulfillment:pages.fleetbase.title')).toBe('Fleetbase Fleet Hub')
+    expect(i18n.t('fulfillment:errorBoundary.defaultTitle')).toBe('Fulfillment Operational Discrepancy')
+    expect(i18n.t('fulfillment:priorities.URGENT')).toBe('Urgent')
+    expect(i18n.t('fulfillment:pages.shipments.toasts.syncedCount', { count: 3 })).toBe(
+      'Synced 3 shipment(s)'
+    )
     expect(i18n.t('units:unitsList.conversionFactor')).toBe('Conversion Multiplier to Base')
     expect(i18n.t('pos:opsRoutes.index.headerTitle')).toBe('POS Terminal Cashier')
     expect(i18n.t('sales-channels:seo.indexTitle')).toBe('Sales Channels Directory')
@@ -162,6 +169,13 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
     expect(i18n.t('fulfillment:title')).toBe('إدارة التنفيذ والشحن')
     expect(i18n.t('fulfillment:statuses.READY_FOR_DISPATCH')).toBe('جاهز للترحيل')
     expect(i18n.t('fulfillment:actions.postGoodsIssue')).toBe('ترحيل إخراج البضاعة')
+    expect(i18n.t('fulfillment:pages.dashboard.title')).toBe('مركز قيادة التنفيذ واللوجستيات')
+    expect(i18n.t('fulfillment:pages.fleetbase.title')).toBe('مركز أسطول Fleetbase')
+    expect(i18n.t('fulfillment:errorBoundary.defaultTitle')).toBe('خلل تشغيلي في قسم التنفيذ')
+    expect(i18n.t('fulfillment:priorities.URGENT')).toBe('عاجلة')
+    expect(i18n.t('fulfillment:pages.shipments.toasts.syncedCount', { count: 3 })).toBe(
+      'تمت مزامنة 3 شحنة'
+    )
     expect(i18n.t('units:unitsList.conversionFactor')).toBe('معامل التحويل للوحدة الأساسية')
     expect(i18n.t('pos:opsRoutes.index.headerTitle')).toBe('كاشير جهاز نقطة البيع')
     expect(i18n.t('sales-channels:seo.indexTitle')).toBe('دليل قنوات البيع')
@@ -216,6 +230,11 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
         name: 'pos',
         en: (i18n.getResourceBundle('en', 'pos') || {}) as Record<string, unknown>,
         ar: (i18n.getResourceBundle('ar', 'pos') || {}) as Record<string, unknown>,
+      },
+      {
+        name: 'fulfillment',
+        en: (i18n.getResourceBundle('en', 'fulfillment') || {}) as Record<string, unknown>,
+        ar: (i18n.getResourceBundle('ar', 'fulfillment') || {}) as Record<string, unknown>,
       },
       {
         name: 'lookups',
@@ -308,6 +327,8 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
       'src/modules/sales-channels/components',
       'src/routes/pos',
       'src/modules/pos/components',
+      'src/routes/fulfillment',
+      'src/modules/fulfillment/components',
     ]
 
     const filesWithoutI18n: string[] = []

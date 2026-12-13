@@ -5,6 +5,8 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { translateFulfillmentEnum } from '../../utils/fulfillment-i18n';
 import {
   Table,
   TableBody,
@@ -51,38 +53,40 @@ export const PickingTasksTable: React.FC<PickingTasksTableProps> = ({
   onExecutePicking,
   onAssignPicker,
 }) => {
+  const { t } = useTranslation('fulfillment');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>('ALL');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
 
-  const filteredTasks = tasks.filter((t) => {
+  const filteredTasks = tasks.filter((task) => {
     const matchesSearch =
-      t.taskNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      t.fulfillmentNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (t.assignedToEmployeeName?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false);
+      task.taskNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      task.fulfillmentNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (task.assignedToEmployeeName?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false);
 
     const matchesWarehouse =
-      selectedWarehouseId === 'ALL' || t.warehouseId === selectedWarehouseId;
+      selectedWarehouseId === 'ALL' || task.warehouseId === selectedWarehouseId;
     const matchesStatus =
-      selectedStatus === 'ALL' || t.status === selectedStatus;
+      selectedStatus === 'ALL' || task.status === selectedStatus;
 
     return matchesSearch && matchesWarehouse && matchesStatus;
   });
 
   const getStatusBadge = (status: PickingTaskStatus) => {
+    const label = translateFulfillmentEnum(t, 'pickingStatuses', status);
     switch (status) {
       case 'PENDING':
-        return <Badge variant="outline">Pending</Badge>;
+        return <Badge variant="outline">{label}</Badge>;
       case 'ASSIGNED':
-        return <Badge variant="secondary">Assigned</Badge>;
+        return <Badge variant="secondary">{label}</Badge>;
       case 'IN_PROGRESS':
-        return <Badge variant="default" className="bg-amber-600">In Progress</Badge>;
+        return <Badge variant="default" className="bg-amber-600">{label}</Badge>;
       case 'COMPLETED':
-        return <Badge variant="default" className="bg-emerald-600">Completed</Badge>;
+        return <Badge variant="default" className="bg-emerald-600">{label}</Badge>;
       case 'CANCELLED':
-        return <Badge variant="destructive">Cancelled</Badge>;
+        return <Badge variant="destructive">{label}</Badge>;
       default:
-        return <Badge variant="outline">{status}</Badge>;
+        return <Badge variant="outline">{label}</Badge>;
     }
   };
 
@@ -93,20 +97,20 @@ export const PickingTasksTable: React.FC<PickingTasksTableProps> = ({
           <div>
             <CardTitle className="text-xl font-bold flex items-center gap-2">
               <ClipboardCheck className="h-5 w-5 text-primary" />
-              Warehouse Picking Queue
+              {t('components.pickingTable.title')}
             </CardTitle>
             <CardDescription>
-              Assign and execute bin location scanning, batch/serial capture, and shortage recording
+              {t('components.pickingTable.description')}
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             {warehouses.length > 0 && (
               <Select value={selectedWarehouseId} onValueChange={setSelectedWarehouseId}>
                 <SelectTrigger className="w-[160px]">
-                  <SelectValue placeholder="All Warehouses" />
+                  <SelectValue placeholder={t('common.allWarehouses')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">All Warehouses</SelectItem>
+                  <SelectItem value="ALL">{t('common.allWarehouses')}</SelectItem>
                   {warehouses.map((w) => (
                     <SelectItem key={w.id} value={w.id}>
                       {w.name}
@@ -118,22 +122,22 @@ export const PickingTasksTable: React.FC<PickingTasksTableProps> = ({
 
             <Select value={selectedStatus} onValueChange={setSelectedStatus}>
               <SelectTrigger className="w-[140px]">
-                <SelectValue placeholder="All Statuses" />
+                <SelectValue placeholder={t('common.allStatuses')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ALL">All Statuses</SelectItem>
-                <SelectItem value="PENDING">Pending</SelectItem>
-                <SelectItem value="ASSIGNED">Assigned</SelectItem>
-                <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
-                <SelectItem value="COMPLETED">Completed</SelectItem>
+                <SelectItem value="ALL">{t('common.allStatuses')}</SelectItem>
+                <SelectItem value="PENDING">{t('pickingStatuses.PENDING')}</SelectItem>
+                <SelectItem value="ASSIGNED">{t('pickingStatuses.ASSIGNED')}</SelectItem>
+                <SelectItem value="IN_PROGRESS">{t('pickingStatuses.IN_PROGRESS')}</SelectItem>
+                <SelectItem value="COMPLETED">{t('pickingStatuses.COMPLETED')}</SelectItem>
               </SelectContent>
             </Select>
 
             <div className="relative w-full sm:w-56">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search task or order..."
-                className="pl-8"
+                placeholder={t('components.pickingTable.searchPlaceholder')}
+                className="ps-8"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
@@ -144,33 +148,37 @@ export const PickingTasksTable: React.FC<PickingTasksTableProps> = ({
       <CardContent>
         {isLoading ? (
           <div className="flex justify-center items-center py-12 text-muted-foreground">
-            Loading picking tasks...
+            {t('components.pickingTable.loading')}
           </div>
         ) : filteredTasks.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-center text-muted-foreground">
             <ClipboardCheck className="h-10 w-10 mb-2 text-muted-foreground/50" />
-            <p className="font-medium">No picking tasks found</p>
-            <p className="text-sm">Allocate fulfillment orders to generate picking tasks.</p>
+            <p className="font-medium">{t('components.pickingTable.emptyTitle')}</p>
+            <p className="text-sm">{t('components.pickingTable.emptyDesc')}</p>
           </div>
         ) : (
           <div className="rounded-md border overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Task #</TableHead>
-                  <TableHead>Fulfillment #</TableHead>
-                  <TableHead>Warehouse</TableHead>
-                  <TableHead>Items</TableHead>
-                  <TableHead>Assignee</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead>{t('components.pickingTable.columns.taskNo')}</TableHead>
+                  <TableHead>{t('components.pickingTable.columns.fulfillmentNo')}</TableHead>
+                  <TableHead>{t('components.pickingTable.columns.warehouse')}</TableHead>
+                  <TableHead>{t('components.pickingTable.columns.items')}</TableHead>
+                  <TableHead>{t('components.pickingTable.columns.assignee')}</TableHead>
+                  <TableHead>{t('components.pickingTable.columns.status')}</TableHead>
+                  <TableHead className="text-end">{t('components.pickingTable.columns.actions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredTasks.map((task) => (
                   <TableRow key={task.id} className="hover:bg-muted/50">
-                    <TableCell className="font-semibold text-primary">{task.taskNumber}</TableCell>
-                    <TableCell className="font-medium">{task.fulfillmentNumber}</TableCell>
+                    <TableCell className="font-semibold text-primary" dir="ltr">
+                      {task.taskNumber}
+                    </TableCell>
+                    <TableCell className="font-medium" dir="ltr">
+                      {task.fulfillmentNumber}
+                    </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1.5 text-sm">
                         <Warehouse className="h-3.5 w-3.5 text-muted-foreground" />
@@ -178,7 +186,9 @@ export const PickingTasksTable: React.FC<PickingTasksTableProps> = ({
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline">{task.itemsCount} items</Badge>
+                      <Badge variant="outline">
+                        {t('components.pickingTable.itemsCount', { count: task.itemsCount })}
+                      </Badge>
                     </TableCell>
                     <TableCell>
                       {task.assignedToEmployeeName ? (
@@ -187,11 +197,13 @@ export const PickingTasksTable: React.FC<PickingTasksTableProps> = ({
                           <span>{task.assignedToEmployeeName}</span>
                         </div>
                       ) : (
-                        <span className="text-xs text-muted-foreground italic">Unassigned</span>
+                        <span className="text-xs text-muted-foreground italic">
+                          {t('common.unassigned')}
+                        </span>
                       )}
                     </TableCell>
                     <TableCell>{getStatusBadge(task.status)}</TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       {task.status !== 'COMPLETED' && task.status !== 'CANCELLED' ? (
                         <Button
                           size="sm"
@@ -199,11 +211,14 @@ export const PickingTasksTable: React.FC<PickingTasksTableProps> = ({
                           onClick={() => onExecutePicking(task)}
                         >
                           <Play className="h-3.5 w-3.5" />
-                          {task.status === 'IN_PROGRESS' ? 'Resume' : 'Start Pick'}
+                          {task.status === 'IN_PROGRESS'
+                            ? t('components.pickingTable.resumeBtn')
+                            : t('components.pickingTable.startPickBtn')}
                         </Button>
                       ) : (
                         <Button size="sm" variant="outline" disabled className="gap-1">
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Done
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />{' '}
+                          {t('components.pickingTable.doneBtn')}
                         </Button>
                       )}
                     </TableCell>

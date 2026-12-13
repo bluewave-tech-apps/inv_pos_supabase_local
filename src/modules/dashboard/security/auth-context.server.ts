@@ -2,18 +2,20 @@
  * Strict Dashboard Authentication Context Resolver (Server-Only)
  * Feature: 021-company-dashboard-api
  *
- * Wraps `resolveAuthenticatedUser` + `findEmployeeForAuthUser` and strictly
- * rejects unauthenticated visitors, unlinked users, or inactive/blocked employees.
- * NEVER falls back to `getTenantContext()` or anonymous `COMPANY-ENTERPRISE`.
+ * Wraps `resolveAuthenticatedUser` + `resolveTenantContext` + `findEmployeeForAuthUser`
+ * and strictly rejects unauthenticated visitors, unlinked users, inactive/blocked
+ * employees, or tenants failing account/schema/subscription checks.
  *
  * @module modules/dashboard/security/auth-context.server
  */
 
+import { bindTenantContextToCurrentRequest } from '@/lib/db/tenant-request-store.server'
 import {
   findEmployeeForAuthUser,
   isLoginDisallowedEmployeeStatus,
   resolveAuthenticatedUser,
 } from '@/modules/auth/services/auth-session.server'
+import { resolveTenantContext } from '@/modules/tenant-context/services/tenant-context-resolver.server'
 import type { DashboardAuthContext } from '../types/dashboard.types'
 import {
   DashboardAuthError,
@@ -39,6 +41,20 @@ export async function requireDashboardAuth(
     throw new DashboardAuthError('Authentication required to access dashboard')
   }
 
+  const tenantContext = await resolveTenantContext({
+    authUserId: authUser.id,
+    email: authUser.email,
+    request,
+  })
+
+  if (!tenantContext.access.canAccessApplication || !tenantContext.schemaName) {
+    throw new DashboardForbiddenError(
+      tenantContext.access.userMessage || 'Tenant workspace access is restricted',
+    )
+  }
+
+  bindTenantContextToCurrentRequest(tenantContext)
+
   const employee = await findEmployeeForAuthUser(authUser.id, authUser.email)
 
   if (!employee) {
@@ -54,6 +70,10 @@ export async function requireDashboardAuth(
   const companyId = employee.primaryBranch?.companyId
   if (!companyId) {
     throw new DashboardForbiddenError('Employee is not assigned to a valid company branch')
+  }
+
+  if (tenantContext.companyId && companyId.toString() !== tenantContext.companyId) {
+    throw new DashboardForbiddenError('Employee company does not match resolved tenant')
   }
 
   return {

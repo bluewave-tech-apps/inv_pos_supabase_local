@@ -867,6 +867,65 @@ export function AppSidebar({
       ],
     },
     {
+      titleKey: "nav.sectionTaxes",
+      items: [
+        {
+          to: "/taxes",
+          labelKey: "nav.taxesList",
+          icon: BadgePercent,
+          requiredPermission: "taxes.view",
+          quickAction: {
+            to: "/taxes/new",
+            icon: Plus,
+            tooltipKey: "nav.taxesCreate",
+            requiredPermission: "taxes.create",
+          },
+        },
+        {
+          to: "/taxes/rates",
+          labelKey: "nav.taxesRates",
+          icon: Clock,
+          requiredPermission: "tax_rates.view",
+        },
+        {
+          to: "/taxes/groups",
+          labelKey: "nav.taxesGroups",
+          icon: Layers,
+          requiredPermission: "tax_groups.view",
+        },
+        {
+          to: "/taxes/rules",
+          labelKey: "nav.taxesRules",
+          icon: GitMerge,
+          requiredPermission: "tax_rules.view",
+        },
+        {
+          to: "/taxes/exemptions",
+          labelKey: "nav.taxesExemptions",
+          icon: ShieldCheck,
+          requiredPermission: "tax_exemptions.view",
+        },
+        {
+          to: "/taxes/settings",
+          labelKey: "nav.taxesSettings",
+          icon: Settings,
+          requiredPermission: "tax_settings.view",
+        },
+        {
+          to: "/taxes/reports",
+          labelKey: "nav.taxesReports",
+          icon: FileText,
+          requiredPermission: "tax_reports.view",
+        },
+        {
+          to: "/taxes/audit",
+          labelKey: "nav.taxesAudit",
+          icon: History,
+          requiredPermission: "tax_audit.view",
+        },
+      ],
+    },
+    {
       titleKey: "nav.sectionSuppliers",
       items: [
         {
@@ -1144,8 +1203,8 @@ export function AppSidebar({
 
         {/* Navigation Sections */}
         <nav className="space-y-4 pt-1">
-          {filteredNavSections.map((section, idx) => (
-            <React.Fragment key={idx}>
+          {filteredNavSections.map((section) => (
+            <React.Fragment key={section.titleKey}>
               <div className="space-y-1">
                 {(!isCollapsed || isMobile) && (
                   <div className="px-2.5 pb-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">

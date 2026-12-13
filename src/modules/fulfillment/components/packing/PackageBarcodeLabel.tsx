@@ -6,6 +6,7 @@
  */
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -25,6 +26,7 @@ export const PackageBarcodeLabel: React.FC<PackageBarcodeLabelProps> = ({
   destinationCity,
   onPrint,
 }) => {
+  const { t } = useTranslation('fulfillment');
   const handlePrint = () => {
     if (onPrint) {
       onPrint();
@@ -34,7 +36,10 @@ export const PackageBarcodeLabel: React.FC<PackageBarcodeLabelProps> = ({
   };
 
   return (
-    <Card className="w-full max-w-sm border-2 border-dashed border-primary/40 bg-card p-4 space-y-3 font-mono print:border-black print:shadow-none">
+    <Card
+      dir="ltr"
+      className="w-full max-w-sm border-2 border-dashed border-primary/40 bg-card p-4 space-y-3 font-mono print:border-black print:shadow-none"
+    >
       <div className="flex justify-between items-start border-b pb-2">
         <div>
           <div className="text-xs text-muted-foreground uppercase font-sans">Package Manifest</div>
@@ -88,7 +93,7 @@ export const PackageBarcodeLabel: React.FC<PackageBarcodeLabelProps> = ({
 
       <div className="pt-1 print:hidden flex justify-end">
         <Button size="sm" variant="outline" className="gap-1.5 w-full" onClick={handlePrint}>
-          <Printer className="h-3.5 w-3.5" /> Print Label
+          <Printer className="h-3.5 w-3.5" /> {t('components.barcodeLabel.printLabel')}
         </Button>
       </div>
     </Card>

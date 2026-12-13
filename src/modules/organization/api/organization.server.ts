@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { OrganizationService } from '../services/organization.service'
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
 import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server'
 import {
   upsertCompanySchema,
@@ -18,21 +19,39 @@ export const createCompanyWithActivitiesServerFn = createServerFn({ method: 'POS
     return OrganizationService.createCompanyWithActivities(data)
   })
 
+export const getCurrentCompanyProfileServerFn = createServerFn({ method: 'GET' })
+  .handler(async () => {
+    const auth = await requireAuthenticatedContext({
+      requiredPermission: 'organization.company.view',
+    })
+    return OrganizationService.getCompanyProfileForContext(auth.companyId)
+  })
+
 export const upsertCompanyServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => upsertCompanySchema.parse(data))
   .handler(async ({ data }) => {
-    return OrganizationService.upsertCompany(data)
+    const auth = await requireAuthenticatedContext({
+      requiredPermission: data.id ? 'organization.company.update' : 'organization.company.create',
+    })
+    return OrganizationService.saveCompanyProfile(data, {
+      actorEmployeeId: auth.employeeId > 0n ? auth.employeeId : null,
+      expectedCompanyId: data.id ? auth.companyId : undefined,
+    })
   })
 
 export const getCompanyProfileServerFn = createServerFn({ method: 'GET' })
   .validator((codeOrId: unknown) => String(codeOrId))
   .handler(async ({ data }) => {
-    return OrganizationService.getCompany(data)
+    await requireAuthenticatedContext({
+      requiredPermission: 'organization.company.view',
+    })
+    return OrganizationService.getCompanyDTO(data)
   })
 
 export const getActiveCompanyServerFn = createServerFn({ method: 'GET' })
   .handler(async () => {
-    return OrganizationService.getActiveCompany()
+    const auth = await requireAuthenticatedContext()
+    return OrganizationService.getActiveCompany(auth.companyId)
   })
 
 export const createBranchServerFn = createServerFn({ method: 'POST' })

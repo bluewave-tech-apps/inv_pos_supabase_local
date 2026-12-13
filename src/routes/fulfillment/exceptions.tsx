@@ -6,7 +6,9 @@
  */
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { createFileRoute } from '@tanstack/react-router';
+import { formatLocaleDate } from '@/lib/i18n/format';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   listFulfillmentExceptionsFn,
@@ -24,6 +26,7 @@ export const Route = createFileRoute('/fulfillment/exceptions')({
 });
 
 function FulfillmentExceptionsPage() {
+  const { t, i18n } = useTranslation('fulfillment');
   const queryClient = useQueryClient();
   const companyId = '1';
 
@@ -45,18 +48,18 @@ function FulfillmentExceptionsPage() {
         },
       }),
     onSuccess: () => {
-      toast.success('Fulfillment exception resolved successfully');
+      toast.success(t('pages.exceptions.toasts.resolved'));
       queryClient.invalidateQueries({ queryKey: ['fulfillment-exceptions'] });
     },
     onError: (err: any) => {
-      toast.error(err.message || 'Failed to resolve exception');
+      toast.error(err.message || t('pages.exceptions.toasts.resolveError'));
     },
   });
 
   const rows: FulfillmentExceptionRow[] = (exceptionsData?.items || []).map((e: any) => ({
     id: e.id.toString(),
     fulfillmentId: e.fulfillmentId.toString(),
-    fulfillmentNumber: e.fulfillment?.fulfillmentNumber || 'N/A',
+    fulfillmentNumber: e.fulfillment?.fulfillmentNumber || t('common.na'),
     exceptionType: e.exceptionType,
     severity: e.severity,
     status: e.status,
@@ -68,7 +71,7 @@ function FulfillmentExceptionsPage() {
     resolverEmployeeName: e.resolvedByEmployee
       ? `${e.resolvedByEmployee.firstName || ''} ${e.resolvedByEmployee.lastName || ''}`.trim()
       : null,
-    createdAt: new Date(e.createdAt).toLocaleDateString(),
+    createdAt: formatLocaleDate(e.createdAt, i18n.language),
   }));
 
   return (
@@ -78,9 +81,9 @@ function FulfillmentExceptionsPage() {
           <ShieldAlert className="w-6 h-6" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Fulfillment Exceptions Queue</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{t('pages.exceptions.title')}</h1>
           <p className="text-sm text-muted-foreground">
-            Investigate damaged stock, picking shortages, and failed delivery attempts
+            {t('pages.exceptions.subtitle')}
           </p>
         </div>
       </div>

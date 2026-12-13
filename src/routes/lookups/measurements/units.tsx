@@ -1,18 +1,21 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { LookupPageHeader } from '@/components/lookups/LookupPageHeader'
 import { LookupDataTable, type ColumnDef } from '@/components/lookups/LookupDataTable'
-import { LookupFormDialog } from '@/components/lookups/LookupFormDialog'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { Scale, Calculator, ArrowRight, Star, RefreshCw } from 'lucide-react'
+import { Calculator, ArrowRight, Star, RefreshCw, Eye, Edit2 } from 'lucide-react'
 import {
   listUnitCategoriesServerFn,
   listUnitsServerFn,
-  createUnitOfMeasureServerFn,
   convertQuantityServerFn,
 } from '@/modules/units/api/units.server'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
+import { UnitDetailsDialog } from '@/modules/units/components/UnitDetailsDialog'
+import { UnitFormDialog } from '@/modules/units/components/UnitFormDialog'
+import { unitKeys } from '@/modules/units/hooks/useUnitsOfMeasure'
 
 export const Route = createFileRoute('/lookups/measurements/units')({
   component: UnitsOfMeasurePage,
@@ -34,13 +37,20 @@ interface UnitRecord {
 
 function UnitsOfMeasurePage() {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const { hasPermission } = useAuthorization()
+  const canEdit = hasPermission('system.settings.view')
+
   const [categories, setCategories] = useState<any[]>([])
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | undefined>(undefined)
   const [data, setData] = useState<UnitRecord[]>([])
   const [isLoading, setIsLoading] = useState(true)
-  const [isDialogOpen, setIsDialogOpen] = useState(false)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [formError, setFormError] = useState<string | null>(null)
+
+  const [viewingUnitId, setViewingUnitId] = useState<string | null>(null)
+  const [isViewOpen, setIsViewOpen] = useState(false)
+  const [formMode, setFormMode] = useState<'create' | 'edit'>('create')
+  const [editingUnitId, setEditingUnitId] = useState<string | null>(null)
+  const [isFormOpen, setIsFormOpen] = useState(false)
 
   // Interactive Conversion Calculator State
   const [calcSourceUnitId, setCalcSourceUnitId] = useState<string>('')
@@ -50,19 +60,7 @@ function UnitsOfMeasurePage() {
   const [isCalculating, setIsCalculating] = useState(false)
   const [calcError, setCalcError] = useState<string | null>(null)
 
-  // Create Form State
-  const [formData, setFormData] = useState({
-    categoryId: 1,
-    code: '',
-    name: '',
-    symbol: '',
-    isBaseUnit: false,
-    factorToBase: '1.0',
-    decimalPlaces: 2,
-    isActive: true,
-  })
-
-  const loadData = async (catId?: number) => {
+  const loadData = useCallback(async (catId?: number) => {
     setIsLoading(true)
     try {
       const [cats, unitsList] = await Promise.all([
@@ -82,11 +80,11 @@ function UnitsOfMeasurePage() {
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
     loadData()
-  }, [])
+  }, [loadData])
 
   const handleCategoryFilter = async (catId?: number) => {
     setSelectedCategoryId(catId)
@@ -127,43 +125,29 @@ function UnitsOfMeasurePage() {
   }
 
   const handleOpenCreate = () => {
-    setFormData({
-      categoryId: selectedCategoryId || (categories[0]?.id ?? 1),
-      code: '',
-      name: '',
-      symbol: '',
-      isBaseUnit: false,
-      factorToBase: '1.0',
-      decimalPlaces: 2,
-      isActive: true,
-    })
-    setFormError(null)
-    setIsDialogOpen(true)
+    if (!canEdit) return
+    setFormMode('create')
+    setEditingUnitId(null)
+    setIsFormOpen(true)
   }
 
-  const handleSubmit = async () => {
-    setIsSubmitting(true)
-    setFormError(null)
-    try {
-      await createUnitOfMeasureServerFn({
-        data: {
-          categoryId: Number(formData.categoryId),
-          code: formData.code.trim().toUpperCase(),
-          name: formData.name.trim(),
-          symbol: formData.symbol ? formData.symbol.trim() : null,
-          isBaseUnit: formData.isBaseUnit,
-          factorToBase: formData.isBaseUnit ? '1.0' : formData.factorToBase.trim(),
-          decimalPlaces: Number(formData.decimalPlaces),
-          isActive: formData.isActive,
-        },
-      })
-      setIsDialogOpen(false)
-      loadData(selectedCategoryId)
-    } catch (err: any) {
-      setFormError(err?.message || t('lookups.pages.units.errCreate'))
-    } finally {
-      setIsSubmitting(false)
-    }
+  const handleOpenView = (unit: UnitRecord) => {
+    setViewingUnitId(unit.id)
+    setIsViewOpen(true)
+  }
+
+  const handleOpenEdit = (unitId: string) => {
+    if (!canEdit) return
+    setFormMode('edit')
+    setEditingUnitId(unitId)
+    setIsFormOpen(true)
+  }
+
+  const handleFormSuccess = async () => {
+    await Promise.all([
+      loadData(selectedCategoryId),
+      queryClient.invalidateQueries({ queryKey: unitKeys.all }),
+    ])
   }
 
   const columns: ColumnDef<UnitRecord>[] = [
@@ -233,8 +217,8 @@ function UnitsOfMeasurePage() {
           { label: t('lookups.breadcrumbs.measurements') },
           { label: t('lookups.pages.units.title') },
         ]}
-        actionLabel={t('lookups.pages.units.actionLabel')}
-        onAction={handleOpenCreate}
+        actionLabel={canEdit ? t('lookups.pages.units.actionLabel') : undefined}
+        onAction={canEdit ? handleOpenCreate : undefined}
       />
 
       {/* High-Precision Conversion Calculator Widget */}
@@ -253,10 +237,14 @@ function UnitsOfMeasurePage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
           <div>
-            <label className="block text-[11px] font-medium text-muted-foreground mb-1">
+            <label
+              htmlFor="calc-quantity"
+              className="block text-[11px] font-medium text-muted-foreground mb-1"
+            >
               {t('lookups.pages.units.calcQuantity')}
             </label>
             <Input
+              id="calc-quantity"
               type="number"
               step="any"
               value={calcQuantity}
@@ -266,10 +254,14 @@ function UnitsOfMeasurePage() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-muted-foreground mb-1">
+            <label
+              htmlFor="calc-source-unit"
+              className="block text-[11px] font-medium text-muted-foreground mb-1"
+            >
               {t('lookups.pages.units.calcSource')}
             </label>
             <select
+              id="calc-source-unit"
               value={calcSourceUnitId}
               onChange={(e) => setCalcSourceUnitId(e.target.value)}
               className="flex h-8 w-full rounded border border-border bg-white px-2 text-xs"
@@ -283,10 +275,14 @@ function UnitsOfMeasurePage() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-muted-foreground mb-1">
+            <label
+              htmlFor="calc-target-unit"
+              className="block text-[11px] font-medium text-muted-foreground mb-1"
+            >
               {t('lookups.pages.units.calcTarget')}
             </label>
             <select
+              id="calc-target-unit"
               value={calcTargetUnitId}
               onChange={(e) => setCalcTargetUnitId(e.target.value)}
               className="flex h-8 w-full rounded border border-border bg-white px-2 text-xs"
@@ -330,9 +326,9 @@ function UnitsOfMeasurePage() {
 
       {/* Category Segmented Filter */}
       <div className="flex items-center gap-2 bg-card p-3 rounded-lg border border-border shadow-xs">
-        <label className="text-xs font-semibold text-muted-foreground">
+        <span className="text-xs font-semibold text-muted-foreground">
           {t('lookups.pages.units.filterDimension')}:
-        </label>
+        </span>
         <div className="flex flex-wrap gap-1">
           <button
             type="button"
@@ -368,158 +364,54 @@ function UnitsOfMeasurePage() {
         isLoading={isLoading}
         searchPlaceholder={t('lookups.pages.units.searchPlaceholder')}
         searchFields={['code', 'name', 'symbol', 'categoryName']}
-        onCreateNew={handleOpenCreate}
+        onCreateNew={canEdit ? handleOpenCreate : undefined}
         createButtonLabel={t('lookups.pages.units.createButton')}
+        renderRowActions={(item) => (
+          <>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => handleOpenView(item)}
+              title={t('lookups.pages.units.viewTooltip', 'View Unit Details')}
+              className="h-7 w-7 text-muted-foreground hover:text-blue-600 dark:hover:text-blue-400 hover:bg-secondary/80"
+            >
+              <Eye className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              disabled={!canEdit}
+              onClick={() => handleOpenEdit(item.id)}
+              title={
+                canEdit
+                  ? t('lookups.pages.units.editTooltip', 'Edit Unit')
+                  : t('lookups.pages.units.requiresEditPerm', 'Requires settings permission to edit')
+              }
+              className="h-7 w-7 text-muted-foreground hover:text-primary-text hover:bg-secondary/80 disabled:opacity-40"
+            >
+              <Edit2 className="h-3.5 w-3.5" />
+            </Button>
+          </>
+        )}
       />
 
-      <LookupFormDialog
-        open={isDialogOpen}
-        onOpenChange={setIsDialogOpen}
-        title={t('lookups.pages.units.dialogTitle')}
-        description={t('lookups.pages.units.dialogDesc')}
-        onSubmit={handleSubmit}
-        isSubmitting={isSubmitting}
-        submitLabel={t('lookups.pages.units.submitLabel')}
-      >
-        {formError && (
-          <div className="p-2.5 text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/30 rounded border border-rose-200 dark:border-rose-900">
-            {formError}
-          </div>
-        )}
+      <UnitDetailsDialog
+        isOpen={isViewOpen}
+        onClose={() => setIsViewOpen(false)}
+        unitId={viewingUnitId}
+        canEdit={canEdit}
+        onOpenEdit={(unit) => handleOpenEdit(unit.id)}
+      />
 
-        <div className="space-y-3.5">
-          <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">
-              {t('lookups.pages.units.fieldCategory')} <span className="text-rose-500">*</span>
-            </label>
-            <select
-              value={formData.categoryId}
-              onChange={(e) => setFormData({ ...formData, categoryId: Number(e.target.value) })}
-              className="flex h-9 w-full rounded-md border border-border bg-white px-3 py-1 text-xs text-foreground shadow-xs"
-            >
-              {categories.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name} ({cat.code})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3.5">
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">
-                {t('lookups.pages.units.fieldCode')} <span className="text-rose-500">*</span>
-              </label>
-              <Input
-                type="text"
-                placeholder={t('lookups.pages.units.placeholderCode')}
-                value={formData.code}
-                onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
-                required
-                className="font-mono text-xs uppercase"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">
-                {t('lookups.pages.units.fieldSymbol')}
-              </label>
-              <Input
-                type="text"
-                placeholder={t('lookups.pages.units.placeholderSymbol')}
-                value={formData.symbol}
-                onChange={(e) => setFormData({ ...formData, symbol: e.target.value })}
-                className="font-mono text-xs"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">
-              {t('lookups.pages.units.fieldName')} <span className="text-rose-500">*</span>
-            </label>
-            <Input
-              type="text"
-              placeholder={t('lookups.pages.units.placeholderName')}
-              value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              required
-              className="text-xs"
-            />
-          </div>
-
-          {/* Base Unit Designation */}
-          <div className="p-3 rounded-lg border border-border bg-surface-subtle space-y-2">
-            <div className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                id="is-base-unit"
-                checked={formData.isBaseUnit}
-                onChange={(e) => {
-                  const checked = e.target.checked
-                  setFormData({
-                    ...formData,
-                    isBaseUnit: checked,
-                    factorToBase: checked ? '1.0' : formData.factorToBase,
-                  })
-                }}
-                className="rounded border-slate-300 text-amber-500 focus:ring-ring"
-              />
-              <label htmlFor="is-base-unit" className="text-xs font-bold text-foreground">
-                {t('lookups.pages.units.fieldBaseUnit')}
-              </label>
-            </div>
-            <p className="text-[11px] text-muted-foreground">
-              {t('lookups.pages.units.fieldBaseUnitHelp')}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3.5">
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">
-                {t('lookups.pages.units.fieldFactor')} <span className="text-rose-500">*</span>
-              </label>
-              <Input
-                type="text"
-                disabled={formData.isBaseUnit}
-                placeholder={t('lookups.pages.units.placeholderFactor')}
-                value={formData.isBaseUnit ? '1.0' : formData.factorToBase}
-                onChange={(e) => setFormData({ ...formData, factorToBase: e.target.value })}
-                required
-                className="font-mono text-xs"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">
-                {t('lookups.pages.units.fieldPrecision')}
-              </label>
-              <Input
-                type="number"
-                min="0"
-                max="6"
-                value={formData.decimalPlaces}
-                onChange={(e) => setFormData({ ...formData, decimalPlaces: Number(e.target.value) })}
-                required
-                className="font-mono text-xs"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 pt-2">
-            <input
-              type="checkbox"
-              id="uom-active"
-              checked={formData.isActive}
-              onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-              className="rounded border-slate-300 text-amber-500 focus:ring-ring"
-            />
-            <label htmlFor="uom-active" className="text-xs text-muted-foreground">
-              {t('lookups.pages.units.fieldActive')}
-            </label>
-          </div>
-        </div>
-      </LookupFormDialog>
+      <UnitFormDialog
+        open={isFormOpen}
+        onOpenChange={setIsFormOpen}
+        mode={formMode}
+        unitId={editingUnitId}
+        categories={categories}
+        defaultCategoryId={selectedCategoryId}
+        onSuccess={handleFormSuccess}
+      />
     </div>
   )
 }

@@ -47,6 +47,15 @@ export function LoginForm({ redirectTo = '/' }: LoginFormProps) {
     setServerError(null)
     const result = await login(data)
     if (result.success) {
+      const ctx = result.tenantContext
+      if (ctx?.userType === 'system_admin' && !ctx.supportSession) {
+        navigate({ to: '/platform/tenants' as any })
+        return
+      }
+      if (ctx && !ctx.access.canAccessApplication && ctx.access.redirectPath) {
+        navigate({ to: ctx.access.redirectPath as any })
+        return
+      }
       navigate({ to: redirectTo as any })
     } else if (!result.rateLimited) {
       setServerError(result.message || 'Invalid credentials or access denied.')

@@ -106,7 +106,7 @@ export class DashboardOverviewRepository {
           COUNT(*) FILTER (WHERE p.status = 'INACTIVE')::bigint AS inactive,
           COUNT(*) FILTER (WHERE p.status = 'DRAFT')::bigint AS draft,
           COUNT(*) FILTER (WHERE p.status = 'PENDING_APPROVAL')::bigint AS awaiting_approval
-        FROM public.products p
+        FROM products p
         WHERE p.company_id = ${companyId}
           AND p.deleted_at IS NULL
       `),
@@ -128,8 +128,8 @@ export class DashboardOverviewRepository {
             SUM(sb.quantity_on_hand) AS on_hand,
             SUM(CASE WHEN sb.stock_status = 'AVAILABLE' THEN GREATEST(0, sb.quantity_on_hand - sb.quantity_reserved) ELSE 0 END) AS avail_qty,
             SUM(CASE WHEN sb.stock_status = 'AVAILABLE' THEN sb.quantity_reserved ELSE 0 END) AS reserved_qty
-          FROM public.stock_balances sb
-          JOIN public.warehouses w ON w.id = sb.warehouse_id
+          FROM stock_balances sb
+          JOIN warehouses w ON w.id = sb.warehouse_id
           WHERE sb.company_id = ${companyId}
             AND ${excludeVirtualTransitSql('w')}
             AND ${whScopeSb}
@@ -139,7 +139,7 @@ export class DashboardOverviewRepository {
           SELECT DISTINCT ON (ile.inventory_item_id)
             ile.inventory_item_id,
             ile.unit_cost
-          FROM public.inventory_ledger_entries ile
+          FROM inventory_ledger_entries ile
           WHERE ile.company_id = ${companyId}
             AND ile.unit_cost IS NOT NULL
           ORDER BY ile.inventory_item_id, ile.transaction_date DESC, ile.id DESC
@@ -154,12 +154,12 @@ export class DashboardOverviewRepository {
             COALESCE(wh_pol.reorder_point, co_pol.reorder_point, 0) AS threshold,
             COALESCE(lc.unit_cost, 0) AS unit_cost
           FROM item_wh iw
-          LEFT JOIN public.inventory_reorder_policies wh_pol
+          LEFT JOIN inventory_reorder_policies wh_pol
             ON wh_pol.company_id = ${companyId}
             AND wh_pol.inventory_item_id = iw.inventory_item_id
             AND wh_pol.warehouse_id = iw.warehouse_id
             AND wh_pol.is_active = TRUE
-          LEFT JOIN public.inventory_reorder_policies co_pol
+          LEFT JOIN inventory_reorder_policies co_pol
             ON co_pol.company_id = ${companyId}
             AND co_pol.inventory_item_id = iw.inventory_item_id
             AND co_pol.warehouse_id IS NULL
@@ -180,9 +180,9 @@ export class DashboardOverviewRepository {
       prisma.$queryRaw<Array<{ incoming_qty: string }>>(Prisma.sql`
         SELECT
           COALESCE(SUM(GREATEST(0, pol.remaining_base_quantity)), 0)::text AS incoming_qty
-        FROM public.purchase_order_lines pol
-        JOIN public.purchase_orders po ON po.id = pol.purchase_order_id
-        JOIN public.warehouses w ON w.id = po.warehouse_id
+        FROM purchase_order_lines pol
+        JOIN purchase_orders po ON po.id = pol.purchase_order_id
+        JOIN warehouses w ON w.id = po.warehouse_id
         WHERE po.company_id = ${companyId}
           AND po.status IN ('APPROVED', 'PARTIALLY_RECEIVED')
           AND pol.remaining_base_quantity > 0
@@ -209,7 +209,7 @@ export class DashboardOverviewRepository {
               AND po.expected_delivery_date IS NOT NULL
               AND po.expected_delivery_date < CURRENT_DATE
           )::bigint AS overdue
-        FROM public.purchase_orders po
+        FROM purchase_orders po
         WHERE po.company_id = ${companyId}
           AND ${whScopePo}
           AND ${poDateFilter}
@@ -227,7 +227,7 @@ export class DashboardOverviewRepository {
         SELECT
           (
             SELECT COUNT(*)::bigint
-            FROM public.pos_terminals t
+            FROM pos_terminals t
             WHERE t.company_id = ${companyId}
               AND t.status = 'ACTIVE'
               AND t.is_active = TRUE
@@ -236,28 +236,28 @@ export class DashboardOverviewRepository {
           ) AS open_terminals,
           (
             SELECT COUNT(*)::bigint
-            FROM public.pos_register_sessions rs
+            FROM pos_register_sessions rs
             WHERE rs.company_id = ${companyId}
               AND rs.status = 'OPEN'
               AND ${brScopeReg}
           ) AS active_register_sessions,
           (
             SELECT COUNT(*)::bigint
-            FROM public.pos_employee_shifts sh
+            FROM pos_employee_shifts sh
             WHERE sh.company_id = ${companyId}
               AND sh.status = 'ACTIVE'
               AND ${brScopeShift}
           ) AS active_employee_shifts,
           (
             SELECT COUNT(*)::bigint
-            FROM public.pos_register_sessions rs
+            FROM pos_register_sessions rs
             WHERE rs.company_id = ${companyId}
               AND rs.status IN ('CLOSING', 'PENDING_VARIANCE_APPROVAL')
               AND ${brScopeReg}
           ) AS sessions_awaiting_closure,
           (
             SELECT COUNT(*)::bigint
-            FROM public.pos_register_sessions rs
+            FROM pos_register_sessions rs
             WHERE rs.company_id = ${companyId}
               AND rs.cash_variance IS NOT NULL
               AND rs.cash_variance <> 0
@@ -277,8 +277,8 @@ export class DashboardOverviewRepository {
       >(Prisma.sql`
         WITH scoped_sessions AS (
           SELECT ics.id, ics.status
-          FROM public.inventory_count_sessions ics
-          JOIN public.warehouses w ON w.id = ics.warehouse_id
+          FROM inventory_count_sessions ics
+          JOIN warehouses w ON w.id = ics.warehouse_id
           WHERE ics.company_id = ${companyId}
             AND ${excludeVirtualTransitSql('w')}
             AND ${whScopeCount}
@@ -289,14 +289,14 @@ export class DashboardOverviewRepository {
           COUNT(*) FILTER (WHERE status = 'PENDING_APPROVAL')::bigint AS awaiting_approval,
           COALESCE((
             SELECT COUNT(*)::bigint
-            FROM public.inventory_count_variances v
+            FROM inventory_count_variances v
             JOIN scoped_sessions ss ON ss.id = v.count_session_id
             WHERE v.variance_quantity <> 0
               AND ss.status NOT IN ('CANCELLED', 'REJECTED')
           ), 0) AS items_with_variances,
           COALESCE((
             SELECT COUNT(*)::bigint
-            FROM public.inventory_count_variances v
+            FROM inventory_count_variances v
             JOIN scoped_sessions ss ON ss.id = v.count_session_id
             WHERE v.requires_recount = TRUE
               AND v.recount_status::text IN ('NONE', 'REQUESTED', 'IN_PROGRESS')
@@ -396,18 +396,18 @@ export class DashboardOverviewRepository {
           SUM(CASE WHEN sb.stock_status = 'AVAILABLE' THEN GREATEST(0, sb.quantity_on_hand - sb.quantity_reserved) ELSE 0 END) AS avail_qty,
           COALESCE(wh_pol.reorder_point, co_pol.reorder_point, 0) AS threshold,
           MAX(sb.updated_at) AS last_updated
-        FROM public.stock_balances sb
-        JOIN public.warehouses w ON w.id = sb.warehouse_id
-        JOIN public.branches b ON b.id = w.branch_id
-        JOIN public.inventory_items ii ON ii.id = sb.inventory_item_id
-        JOIN public.product_variants pv ON pv.id = ii.product_variant_id
-        JOIN public.products p ON p.id = pv.product_id
-        LEFT JOIN public.inventory_reorder_policies wh_pol
+        FROM stock_balances sb
+        JOIN warehouses w ON w.id = sb.warehouse_id
+        JOIN branches b ON b.id = w.branch_id
+        JOIN inventory_items ii ON ii.id = sb.inventory_item_id
+        JOIN product_variants pv ON pv.id = ii.product_variant_id
+        JOIN products p ON p.id = pv.product_id
+        LEFT JOIN inventory_reorder_policies wh_pol
           ON wh_pol.company_id = ${companyId}
           AND wh_pol.inventory_item_id = sb.inventory_item_id
           AND wh_pol.warehouse_id = sb.warehouse_id
           AND wh_pol.is_active = TRUE
-        LEFT JOIN public.inventory_reorder_policies co_pol
+        LEFT JOIN inventory_reorder_policies co_pol
           ON co_pol.company_id = ${companyId}
           AND co_pol.inventory_item_id = sb.inventory_item_id
           AND co_pol.warehouse_id IS NULL
@@ -474,9 +474,9 @@ export class DashboardOverviewRepository {
           po.updated_at AS created_at,
           '/?tab=purchasing&view=overdue' AS navigation_target,
           'dashboard.purchasing.overdue.view'::text AS required_permission
-        FROM public.purchase_orders po
-        JOIN public.branches b ON b.id = po.branch_id
-        JOIN public.warehouses w ON w.id = po.warehouse_id
+        FROM purchase_orders po
+        JOIN branches b ON b.id = po.branch_id
+        JOIN warehouses w ON w.id = po.warehouse_id
         WHERE po.company_id = ${companyId}
           AND po.status IN ('APPROVED', 'PARTIALLY_RECEIVED')
           AND po.expected_delivery_date IS NOT NULL
@@ -500,10 +500,10 @@ export class DashboardOverviewRepository {
           prl.updated_at AS created_at,
           '/?tab=receiving&view=discrepancies' AS navigation_target,
           'dashboard.receiving.discrepancies.view'::text AS required_permission
-        FROM public.purchase_receipt_lines prl
-        JOIN public.purchase_receipts pr ON pr.id = prl.purchase_receipt_id
-        JOIN public.branches b ON b.id = pr.branch_id
-        JOIN public.warehouses w ON w.id = pr.warehouse_id
+        FROM purchase_receipt_lines prl
+        JOIN purchase_receipts pr ON pr.id = prl.purchase_receipt_id
+        JOIN branches b ON b.id = pr.branch_id
+        JOIN warehouses w ON w.id = pr.warehouse_id
         WHERE pr.company_id = ${companyId}
           AND (prl.rejected_base_quantity > 0 OR prl.damaged_stock_base_quantity > 0 OR prl.damaged_rejected_base_quantity > 0 OR prl.quarantine_base_quantity > 0)
           AND ${whScopePr}
@@ -525,8 +525,8 @@ export class DashboardOverviewRepository {
           rs.updated_at AS created_at,
           '/?tab=pos&view=awaiting-close' AS navigation_target,
           'dashboard.pos.sessions.view'::text AS required_permission
-        FROM public.pos_register_sessions rs
-        JOIN public.branches b ON b.id = rs.branch_id
+        FROM pos_register_sessions rs
+        JOIN branches b ON b.id = rs.branch_id
         WHERE rs.company_id = ${companyId}
           AND rs.status IN ('CLOSING', 'PENDING_VARIANCE_APPROVAL')
           AND ${brScopeReg}
@@ -548,8 +548,8 @@ export class DashboardOverviewRepository {
           rs.updated_at AS created_at,
           '/?tab=pos&view=cash-variances' AS navigation_target,
           'dashboard.pos.cash_variance.view'::text AS required_permission
-        FROM public.pos_register_sessions rs
-        JOIN public.branches b ON b.id = rs.branch_id
+        FROM pos_register_sessions rs
+        JOIN branches b ON b.id = rs.branch_id
         WHERE rs.company_id = ${companyId}
           AND rs.cash_variance IS NOT NULL
           AND rs.cash_variance <> 0
@@ -573,9 +573,9 @@ export class DashboardOverviewRepository {
           ics.updated_at AS created_at,
           '/?tab=stock-count&view=active' AS navigation_target,
           'dashboard.stock_count.active.view'::text AS required_permission
-        FROM public.inventory_count_sessions ics
-        JOIN public.warehouses w ON w.id = ics.warehouse_id
-        JOIN public.branches b ON b.id = w.branch_id
+        FROM inventory_count_sessions ics
+        JOIN warehouses w ON w.id = ics.warehouse_id
+        JOIN branches b ON b.id = w.branch_id
         WHERE ics.company_id = ${companyId}
           AND ics.status IN ('SCHEDULED', 'RELEASED', 'IN_PROGRESS', 'PAUSED')
           AND ics.scheduled_end_date IS NOT NULL
@@ -599,9 +599,9 @@ export class DashboardOverviewRepository {
           ics.updated_at AS created_at,
           '/?tab=stock-count&view=awaiting-approval' AS navigation_target,
           'dashboard.stock_count.approvals.view'::text AS required_permission
-        FROM public.inventory_count_sessions ics
-        JOIN public.warehouses w ON w.id = ics.warehouse_id
-        JOIN public.branches b ON b.id = w.branch_id
+        FROM inventory_count_sessions ics
+        JOIN warehouses w ON w.id = ics.warehouse_id
+        JOIN branches b ON b.id = w.branch_id
         WHERE ics.company_id = ${companyId}
           AND ics.status = 'PENDING_APPROVAL'
           AND ${whScopeCount}
@@ -623,10 +623,10 @@ export class DashboardOverviewRepository {
           ite.created_at,
           '/?tab=transfers&view=exceptions' AS navigation_target,
           'dashboard.transfers.exceptions.view'::text AS required_permission
-        FROM public.inventory_transfer_exceptions ite
-        JOIN public.inventory_transfers it ON it.id = ite.transfer_id
-        JOIN public.warehouses sw ON sw.id = it.source_warehouse_id
-        JOIN public.branches b ON b.id = sw.branch_id
+        FROM inventory_transfer_exceptions ite
+        JOIN inventory_transfers it ON it.id = ite.transfer_id
+        JOIN warehouses sw ON sw.id = it.source_warehouse_id
+        JOIN branches b ON b.id = sw.branch_id
         WHERE it.company_id = ${companyId}
           AND ite.status IN ('OPEN', 'UNDER_INVESTIGATION', 'RESOLUTION_PROPOSED')
           AND ${whScopeTransfer}
@@ -697,8 +697,8 @@ export class DashboardOverviewRepository {
           w.branch_id,
           tx.warehouse_id,
           tx.transaction_date AS occurred_at
-        FROM public.inventory_transactions tx
-        JOIN public.warehouses w ON w.id = tx.warehouse_id
+        FROM inventory_transactions tx
+        JOIN warehouses w ON w.id = tx.warehouse_id
         WHERE tx.company_id = ${companyId}
           AND ${excludeVirtualTransitSql('w')}
           AND ${whScopeTx}
@@ -713,7 +713,7 @@ export class DashboardOverviewRepository {
           po.branch_id,
           po.warehouse_id,
           po.updated_at AS occurred_at
-        FROM public.purchase_orders po
+        FROM purchase_orders po
         WHERE po.company_id = ${companyId}
           AND ${whScopePo}
 
@@ -727,7 +727,7 @@ export class DashboardOverviewRepository {
           rs.branch_id,
           NULL::bigint AS warehouse_id,
           rs.updated_at AS occurred_at
-        FROM public.pos_register_sessions rs
+        FROM pos_register_sessions rs
         WHERE rs.company_id = ${companyId}
           AND ${brScopeReg}
 
@@ -741,8 +741,8 @@ export class DashboardOverviewRepository {
           w.branch_id,
           ics.warehouse_id,
           ics.updated_at AS occurred_at
-        FROM public.inventory_count_sessions ics
-        JOIN public.warehouses w ON w.id = ics.warehouse_id
+        FROM inventory_count_sessions ics
+        JOIN warehouses w ON w.id = ics.warehouse_id
         WHERE ics.company_id = ${companyId}
           AND ${whScopeCount}
 
@@ -756,8 +756,8 @@ export class DashboardOverviewRepository {
           sw.branch_id,
           it.source_warehouse_id AS warehouse_id,
           it.updated_at AS occurred_at
-        FROM public.inventory_transfers it
-        JOIN public.warehouses sw ON sw.id = it.source_warehouse_id
+        FROM inventory_transfers it
+        JOIN warehouses sw ON sw.id = it.source_warehouse_id
         WHERE it.company_id = ${companyId}
           AND ${whScopeTransfer}
       ),
@@ -818,7 +818,7 @@ export class DashboardOverviewRepository {
           si.invoice_date AS d,
           COUNT(*)::bigint AS cnt,
           COALESCE(SUM(si.grand_total * COALESCE(si.exchange_rate, 1)), 0)::text AS total
-        FROM public.sales_invoices si
+        FROM sales_invoices si
         WHERE si.company_id = ${companyId}
           AND si.status = 'POSTED'
           AND si.invoice_date BETWEEN ${dateFrom}::date AND ${dateTo}::date
@@ -830,7 +830,7 @@ export class DashboardOverviewRepository {
           po.order_date AS d,
           COUNT(*)::bigint AS cnt,
           COALESCE(SUM(po.grand_total * COALESCE(po.exchange_rate, 1)), 0)::text AS total
-        FROM public.purchase_orders po
+        FROM purchase_orders po
         WHERE po.company_id = ${companyId}
           AND po.status <> 'CANCELLED'
           AND po.order_date BETWEEN ${dateFrom}::date AND ${dateTo}::date
@@ -841,8 +841,8 @@ export class DashboardOverviewRepository {
         SELECT
           (ile.transaction_date AT TIME ZONE 'UTC')::date AS d,
           COUNT(*)::bigint AS cnt
-        FROM public.inventory_ledger_entries ile
-        JOIN public.warehouses w ON w.id = ile.warehouse_id
+        FROM inventory_ledger_entries ile
+        JOIN warehouses w ON w.id = ile.warehouse_id
         WHERE ile.company_id = ${companyId}
           AND ${excludeVirtualTransitSql('w')}
           AND ile.transaction_date >= (${dateFrom}::date)::timestamptz
@@ -854,8 +854,8 @@ export class DashboardOverviewRepository {
         SELECT
           (it.created_at AT TIME ZONE 'UTC')::date AS d,
           COUNT(*)::bigint AS cnt
-        FROM public.inventory_transfers it
-        JOIN public.warehouses sw ON sw.id = it.source_warehouse_id
+        FROM inventory_transfers it
+        JOIN warehouses sw ON sw.id = it.source_warehouse_id
         WHERE it.company_id = ${companyId}
           AND it.created_at >= (${dateFrom}::date)::timestamptz
           AND it.created_at < ((${dateTo}::date + INTERVAL '1 day'))::timestamptz

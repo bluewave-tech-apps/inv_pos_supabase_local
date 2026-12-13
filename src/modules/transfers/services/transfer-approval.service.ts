@@ -129,7 +129,7 @@ export class TransferApprovalService {
       // Lock the transfer header row FOR UPDATE to serialize concurrent approvals of the same transfer
       const lockedTransferRows: Array<{ id: bigint; status: string }> = await tx.$queryRaw`
         SELECT id, status
-        FROM public.inventory_transfers
+        FROM inventory_transfers
         WHERE id = ${transferId} AND company_id = ${companyId}
         FOR UPDATE
       `;

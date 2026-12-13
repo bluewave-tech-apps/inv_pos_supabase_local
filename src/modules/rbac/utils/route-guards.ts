@@ -1,5 +1,5 @@
 /**
- * TanStack Router Route Authorization Guards
+ * TanStack Router Route Authorization & Tenant Access Guards
  * Feature: 003-auth-rbac-system
  * @module modules/rbac/utils/route-guards
  */
@@ -9,7 +9,7 @@ import { getCurrentSessionServerFn } from '@/modules/auth/api/auth.server'
 import { getMyAuthorizationServerFn } from '../services/authorization.server'
 
 /**
- * Route guard: Require authenticated active user session
+ * Route guard: Require authenticated active user session AND validated TenantContext
  */
 export async function requireAuth(targetPath?: string) {
   const session = await getCurrentSessionServerFn()
@@ -18,7 +18,58 @@ export async function requireAuth(targetPath?: string) {
     throw redirect({
       to: '/auth/login',
       search: {
-        redirect: targetPath || (typeof window !== 'undefined' ? window.location.pathname : '/'),
+        redirect:
+          targetPath ||
+          (typeof window !== 'undefined' ? window.location.pathname : '/'),
+      },
+    })
+  }
+
+  const tenantCtx = session.tenantContext
+  if (tenantCtx) {
+    if (
+      tenantCtx.userType === 'system_admin' &&
+      !tenantCtx.supportSession &&
+      !targetPath?.startsWith('/platform')
+    ) {
+      throw redirect({
+        to: '/platform/tenants' as never,
+      })
+    }
+
+    if (!tenantCtx.access.canAccessApplication && tenantCtx.access.redirectPath) {
+      throw redirect({
+        to: tenantCtx.access.redirectPath as never,
+      })
+    }
+  }
+
+  return session
+}
+
+/**
+ * Route guard: Require active System Administrator (`bluewave_core.platform_users`)
+ * Bypasses tenant subscription checks for platform administration routes.
+ */
+export async function requirePlatformAdmin(targetPath?: string) {
+  const session = await getCurrentSessionServerFn()
+
+  if (!session.isAuthenticated) {
+    throw redirect({
+      to: '/auth/login',
+      search: {
+        redirect:
+          targetPath ||
+          (typeof window !== 'undefined' ? window.location.pathname : '/platform/tenants'),
+      },
+    })
+  }
+
+  if (session.tenantContext?.userType !== 'system_admin') {
+    throw redirect({
+      to: '/unauthorized',
+      search: {
+        required: 'platform.admin',
       },
     })
   }
@@ -71,4 +122,3 @@ export async function requireScreen(screenKey: string, targetPath?: string) {
 
   return { session, auth }
 }
-

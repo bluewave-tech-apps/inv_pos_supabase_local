@@ -7,6 +7,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { prisma } from '@/lib/db/prisma'
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
 import { logSecurityEvent } from '../services/audit.server'
 import { authorizeOperation } from '../services/operation-authorizer.server'
 import type { ModuleEntity, ScreenEntity } from '../types/rbac.types'
@@ -16,6 +17,8 @@ import type { ModuleEntity, ScreenEntity } from '../types/rbac.types'
  */
 export const getModulesRegistryServerFn = createServerFn({ method: 'GET' })
   .handler(async (): Promise<ModuleEntity[]> => {
+    await requireAuthenticatedContext()
+
     const modules = await prisma.module.findMany({
       orderBy: { displayOrder: 'asc' },
       include: {
@@ -55,6 +58,8 @@ export const getScreensRegistryServerFn = createServerFn({ method: 'GET' })
       .parse(data || {})
   )
   .handler(async ({ data }): Promise<ScreenEntity[]> => {
+    await requireAuthenticatedContext()
+
     const where: any = {}
 
     if (data.moduleId) {
