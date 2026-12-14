@@ -16,7 +16,7 @@ import {
   CancelShipmentRequest,
 } from '../schemas/delivery-pod-review.schema';
 import { Decimal } from 'decimal.js';
-import { createClient } from '@supabase/supabase-js';
+import { getSupabaseAdmin } from '@/lib/supabase/admin';
 
 const BUCKET_NAME = 'pod-documents';
 
@@ -232,24 +232,16 @@ export class DeliveryPodService {
   /**
    * Generates a signed, time-limited URL for private POD document media
    */
-  async generateSignedMediaUrl(storagePath: string, expiresInSeconds: number = 3600) {
-    const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
-    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
-
-    if (!supabaseUrl || !serviceRoleKey) {
-      return { signedUrl: `/storage/mock/${storagePath}` };
-    }
-
-    const supabase = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { persistSession: false },
-    });
+  async generateSignedMediaUrl(storagePath: string, expiresInSeconds = 300) {
+    const safeExpiresIn = Math.min(Math.max(Math.trunc(expiresInSeconds || 300), 10), 900);
+    const supabase = getSupabaseAdmin();
 
     const { data, error } = await supabase.storage
       .from(BUCKET_NAME)
-      .createSignedUrl(storagePath, expiresInSeconds);
+      .createSignedUrl(storagePath, safeExpiresIn);
 
-    if (error) {
-      throw new Error(`Failed to generate signed URL: ${error.message}`);
+    if (error || !data?.signedUrl) {
+      throw new Error(`Failed to generate signed URL: ${error?.message ?? 'Storage error'}`);
     }
 
     return { signedUrl: data.signedUrl };

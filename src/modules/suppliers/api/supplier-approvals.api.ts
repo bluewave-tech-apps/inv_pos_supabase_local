@@ -6,6 +6,7 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import { getTenantContext } from '@/modules/products/api/tenant-context.server';
 import { prisma } from '@/lib/db/prisma';
 import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server';
@@ -73,7 +74,9 @@ export const executeApprovalDecisionServerFn = createServerFn({ method: 'POST' }
 export const listSupplierApprovalHistoryServerFn = createServerFn({ method: 'GET' })
   .validator((supplierId: unknown) => z.string().min(1).parse(supplierId))
   .handler(async ({ data: supplierId }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['suppliers.supplier.view', 'suppliers.supplier.approve'],
+    });
     return await getApprovalService().listSupplierApprovalHistory(
       BigInt(supplierId),
       ctx.companyId
@@ -86,11 +89,22 @@ export const listSupplierApprovalHistoryServerFn = createServerFn({ method: 'GET
 export const getSupplierAuditTrailServerFn = createServerFn({ method: 'GET' })
   .validator((supplierId: unknown) => z.string().min(1).parse(supplierId))
   .handler(async ({ data: supplierId }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['suppliers.supplier.view', 'security.audit_logs.view'],
+    });
     const sid = BigInt(supplierId);
+
+    const ownedSupplier = await prisma.supplier.findFirst({
+      where: { id: sid, companyId: ctx.companyId },
+      select: { id: true },
+    });
+    if (!ownedSupplier) {
+      throw new Error('Supplier not found in your company');
+    }
 
     // 1. Status history
     const statusHistory = await prisma.supplierStatusHistory.findMany({
-      where: { supplierId: sid },
+      where: { supplierId: sid, supplier: { companyId: ctx.companyId } },
       include: {
         changedByEmployee: true,
       },
@@ -102,6 +116,7 @@ export const getSupplierAuditTrailServerFn = createServerFn({ method: 'GET' })
       where: {
         documentId: supplierId,
         documentType: { startsWith: 'SUPPLIER_' },
+        approver: { primaryBranch: { companyId: ctx.companyId } },
       },
       include: {
         approver: true,

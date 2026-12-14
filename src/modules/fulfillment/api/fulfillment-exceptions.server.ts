@@ -22,7 +22,10 @@ export const createFulfillmentExceptionFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['sales.fulfillment.view', 'sales.fulfillment.manage_backorders'],
+      isMutation: true,
+    });
     const { fulfillmentExceptionService } = await import(
       '../services/fulfillment-exception.service'
     );
@@ -41,7 +44,10 @@ export const resolveFulfillmentExceptionFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.manage_backorders',
+      isMutation: true,
+    });
     const { fulfillmentExceptionService } = await import(
       '../services/fulfillment-exception.service'
     );
@@ -65,7 +71,9 @@ export const listFulfillmentExceptionsFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
     const { fulfillmentExceptionService } = await import(
       '../services/fulfillment-exception.service'
     );

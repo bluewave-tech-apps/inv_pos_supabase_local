@@ -7,14 +7,19 @@ export const Route = createFileRoute('/api/promotions/calculate')({
       POST: async ({ request }) => {
         try {
           const body = await parseJsonBody(request)
-          const { getTenantContext } = await import('@/modules/products/api/tenant-context.server')
+          const { requireAuthorizedPromotionContext } = await import(
+            '@/modules/promotions/utils/promotion-request-guard.server'
+          )
           const { promotionCalculationService } = await import(
             '@/modules/promotions/services/promotion-calculation.service'
           )
-          const ctx = await getTenantContext()
+          const ctx = await requireAuthorizedPromotionContext(
+            ['promotions.calculation.execute', 'pos.sale.create', 'sales.orders.create'],
+            request
+          )
           const result = await promotionCalculationService.calculate({
             ...(body as any),
-            companyId: String(body.companyId ?? ctx.companyId),
+            companyId: ctx.companyId.toString(),
           })
           return jsonOk(result)
         } catch (err) {

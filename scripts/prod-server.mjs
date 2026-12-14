@@ -68,16 +68,18 @@ const COMPRESSIBLE_EXTENSIONS = new Set([
   '.xml',
 ])
 
-function addOriginWithWebsocket(origins, rawUrl) {
+function addOriginWithWebsocket(origins, rawUrl, isProduction) {
   if (!rawUrl) return
   const trimmed = String(rawUrl).trim()
   if (!trimmed) return
   try {
     const parsed = new URL(trimmed)
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      if (isProduction && parsed.protocol === 'http:') return
       origins.add(parsed.origin)
       origins.add(`${parsed.protocol === 'https:' ? 'wss:' : 'ws:'}//${parsed.host}`)
     } else if (parsed.protocol === 'ws:' || parsed.protocol === 'wss:') {
+      if (isProduction && parsed.protocol === 'ws:') return
       origins.add(parsed.origin)
     }
   } catch {
@@ -88,6 +90,7 @@ function addOriginWithWebsocket(origins, rawUrl) {
 }
 
 function buildDynamicCsp() {
+  const isProduction = process.env.NODE_ENV === 'production'
   const origins = new Set([
     "'self'",
     'https://*.supabase.co',
@@ -96,19 +99,22 @@ function buildDynamicCsp() {
     'https://places.googleapis.com',
     'https://maps.gstatic.com',
   ])
-  if (process.env.NODE_ENV !== 'production') {
+  if (!isProduction) {
     origins.add('http://localhost:8001')
     origins.add('ws://localhost:8001')
   }
-  addOriginWithWebsocket(origins, process.env.VITE_SUPABASE_URL)
-  addOriginWithWebsocket(origins, process.env.SUPABASE_URL)
+  addOriginWithWebsocket(origins, process.env.VITE_SUPABASE_URL, isProduction)
+  addOriginWithWebsocket(origins, process.env.SUPABASE_URL, isProduction)
   if (process.env.CSP_EXTRA_CONNECT_SRC) {
     for (const token of process.env.CSP_EXTRA_CONNECT_SRC.split(/[\s,]+/)) {
-      addOriginWithWebsocket(origins, token)
+      addOriginWithWebsocket(origins, token, isProduction)
     }
   }
   return [
     "default-src 'self'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "object-src 'none'",
     "script-src 'self' 'unsafe-inline' https://maps.googleapis.com https://maps.gstatic.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src 'self' data: https: blob:",
@@ -197,10 +203,12 @@ function getForwardedHeader(req, name) {
   return value.split(',')[0].trim()
 }
 
-function setStaticSecurityAndCacheHeaders(res, pathname, isHttps) {
+function setBaselineSecurityHeaders(res, isHttps) {
   res.setHeader('X-Frame-Options', 'DENY')
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
   res.setHeader(
     'Permissions-Policy',
     'camera=(self), microphone=(), geolocation=(self), browsing-topics=()',
@@ -210,6 +218,10 @@ function setStaticSecurityAndCacheHeaders(res, pathname, isHttps) {
   if (isHttps || process.env.NODE_ENV === 'production') {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
   }
+}
+
+function setStaticSecurityAndCacheHeaders(res, pathname, isHttps) {
+  setBaselineSecurityHeaders(res, isHttps)
 
   if (pathname === '/sw.js') {
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
@@ -225,11 +237,85 @@ function setStaticSecurityAndCacheHeaders(res, pathname, isHttps) {
   }
 }
 
-const MAX_REQUEST_BODY_BYTES = 25 * 1024 * 1024
+const DEFAULT_MAX_BODY_BYTES = 2 * 1024 * 1024
+const UPLOAD_MAX_BODY_BYTES = 25 * 1024 * 1024
+const SAFE_HOST_HEADER_REGEX = /^[a-z0-9.-]+(:\d{1,5})?$/i
+
+function resolveAllowedHosts() {
+  const allowed = new Set()
+  if (process.env.ALLOWED_HOSTS) {
+    for (const entry of process.env.ALLOWED_HOSTS.split(',')) {
+      const normalized = entry.trim().toLowerCase()
+      if (normalized) allowed.add(normalized)
+    }
+  }
+  if (process.env.APP_URL) {
+    try {
+      const parsed = new URL(process.env.APP_URL.trim())
+      if (parsed.host) allowed.add(parsed.host.toLowerCase())
+      if (parsed.hostname) allowed.add(parsed.hostname.toLowerCase())
+    } catch {
+      // ignore invalid APP_URL
+    }
+  }
+  if (allowed.size > 0) {
+    allowed.add('localhost')
+    allowed.add(`localhost:${PORT}`)
+    allowed.add('127.0.0.1')
+    allowed.add(`127.0.0.1:${PORT}`)
+  }
+  return allowed
+}
+
+const ALLOWED_HOSTS = resolveAllowedHosts()
+
+function isAllowedHost(rawHost) {
+  if (!rawHost) return false
+  const candidate = String(rawHost).trim().toLowerCase()
+  if (!SAFE_HOST_HEADER_REGEX.test(candidate)) {
+    return false
+  }
+  if (ALLOWED_HOSTS.size === 0) {
+    return true
+  }
+  const hostnameOnly = candidate.replace(/:\d+$/, '')
+  return ALLOWED_HOSTS.has(candidate) || ALLOWED_HOSTS.has(hostnameOnly)
+}
+
+function resolveMaxBodyBytes(pathname, contentType) {
+  const lowerPath = pathname.toLowerCase()
+  const lowerContentType = String(contentType || '').toLowerCase()
+  if (
+    lowerPath.includes('/import') ||
+    lowerPath.includes('/upload') ||
+    lowerPath.includes('/documents') ||
+    lowerPath.includes('/images') ||
+    lowerContentType.startsWith('multipart/form-data')
+  ) {
+    return UPLOAD_MAX_BODY_BYTES
+  }
+  return DEFAULT_MAX_BODY_BYTES
+}
+
+function sendJsonError(req, res, statusCode, errorMessage, isHttps, destroySocket = false) {
+  if (!res.headersSent) {
+    res.statusCode = statusCode
+    setBaselineSecurityHeaders(res, isHttps)
+    res.setHeader('Content-Type', 'application/json; charset=utf-8')
+    res.setHeader('Cache-Control', 'no-store')
+    if (destroySocket) {
+      res.setHeader('Connection', 'close')
+    }
+    res.end(JSON.stringify({ error: errorMessage }))
+  }
+  if (destroySocket && !req.destroyed) {
+    req.destroy()
+  }
+}
 
 function resolveStaticAsset(pathname) {
   if (!pathname || pathname === '/') return null
-  if (pathname.endsWith('.map')) return null
+  if (pathname.toLowerCase().endsWith('.map')) return null
   let decoded
   try {
     decoded = decodeURIComponent(pathname)
@@ -342,7 +428,8 @@ function toWebHeaders(nodeHeaders) {
 
 let isShuttingDown = false
 
-function handleHealthProbe(req, res) {
+function handleHealthProbe(req, res, isHttps) {
+  setBaselineSecurityHeaders(res, isHttps)
   res.setHeader('Content-Type', 'application/json; charset=utf-8')
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
 
@@ -352,13 +439,7 @@ function handleHealthProbe(req, res) {
       res.end()
       return
     }
-    res.end(
-      JSON.stringify({
-        status: 'shutting_down',
-        timestamp: new Date().toISOString(),
-        service: 'inv-pos-supabase-local',
-      }),
-    )
+    res.end(JSON.stringify({ status: 'shutting_down' }))
     return
   }
 
@@ -367,33 +448,46 @@ function handleHealthProbe(req, res) {
     res.end()
     return
   }
-  res.end(
-    JSON.stringify({
-      status: 'ok',
-      uptimeSeconds: Math.floor(process.uptime()),
-      timestamp: new Date().toISOString(),
-      service: 'inv-pos-supabase-local',
-    }),
-  )
+  res.end(JSON.stringify({ status: 'ok' }))
 }
 
 async function handleRequest(req, res) {
-  const proto = getForwardedHeader(req, 'x-forwarded-proto') || 'http'
-  const host =
-    getForwardedHeader(req, 'x-forwarded-host') ||
-    req.headers.host ||
-    `localhost:${PORT}`
-  const isHttps = proto.toLowerCase() === 'https'
-  const requestUrl = new URL(req.url || '/', `${proto}://${host}`)
+  const trustProxy = process.env.TRUST_PROXY !== 'false'
+  const rawForwardedProto = trustProxy ? getForwardedHeader(req, 'x-forwarded-proto').toLowerCase() : ''
+  const proto = rawForwardedProto === 'https' || rawForwardedProto === 'http' ? rawForwardedProto : 'http'
+  const isHttps = proto === 'https'
+
+  const rawUrl = req.url || '/'
+  if (!rawUrl.startsWith('/') || rawUrl.startsWith('//')) {
+    sendJsonError(req, res, 400, 'Invalid request URL', isHttps)
+    return
+  }
+
+  const forwardedHost = trustProxy ? getForwardedHeader(req, 'x-forwarded-host') : ''
+  const host = forwardedHost || req.headers.host || `localhost:${PORT}`
+  if (!isAllowedHost(host)) {
+    sendJsonError(req, res, 400, 'Invalid or disallowed Host header', isHttps)
+    return
+  }
+
+  let requestUrl
+  try {
+    requestUrl = new URL(rawUrl, `${proto}://${host}`)
+  } catch {
+    sendJsonError(req, res, 400, 'Malformed request URL', isHttps)
+    return
+  }
 
   if ((req.method === 'GET' || req.method === 'HEAD') && requestUrl.pathname === '/api/health') {
-    handleHealthProbe(req, res)
+    handleHealthProbe(req, res, isHttps)
     return
   }
 
   if (req.method === 'GET' || req.method === 'HEAD') {
-    if (requestUrl.pathname.endsWith('.map')) {
+    if (requestUrl.pathname.toLowerCase().endsWith('.map')) {
       res.statusCode = 404
+      setBaselineSecurityHeaders(res, isHttps)
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8')
       res.end('Not Found')
       return
     }
@@ -406,11 +500,17 @@ async function handleRequest(req, res) {
 
   const method = req.method || 'GET'
   const hasBody = method !== 'GET' && method !== 'HEAD'
+  const maxBodyBytes = resolveMaxBodyBytes(requestUrl.pathname, req.headers['content-type'])
   const contentLengthHeader = Number(req.headers['content-length'] || 0)
-  if (hasBody && Number.isFinite(contentLengthHeader) && contentLengthHeader > MAX_REQUEST_BODY_BYTES) {
-    res.statusCode = 413
-    res.setHeader('Content-Type', 'application/json')
-    res.end(JSON.stringify({ error: 'Payload too large (max 25 MB)' }))
+  if (hasBody && Number.isFinite(contentLengthHeader) && contentLengthHeader > maxBodyBytes) {
+    sendJsonError(
+      req,
+      res,
+      413,
+      `Payload too large (max ${Math.round(maxBodyBytes / (1024 * 1024))} MB)`,
+      isHttps,
+      true,
+    )
     return
   }
 
@@ -430,10 +530,15 @@ async function handleRequest(req, res) {
     const chunks = []
     for await (const chunk of req) {
       totalBytes += chunk.length
-      if (totalBytes > MAX_REQUEST_BODY_BYTES) {
-        res.statusCode = 413
-        res.setHeader('Content-Type', 'application/json')
-        res.end(JSON.stringify({ error: 'Payload too large (max 25 MB)' }))
+      if (totalBytes > maxBodyBytes) {
+        sendJsonError(
+          req,
+          res,
+          413,
+          `Payload too large (max ${Math.round(maxBodyBytes / (1024 * 1024))} MB)`,
+          isHttps,
+          true,
+        )
         return
       }
       chunks.push(chunk)
@@ -488,6 +593,7 @@ const server = http.createServer((req, res) => {
     console.error('[prod-server] Unhandled request error:', err)
     if (!res.headersSent) {
       res.statusCode = 500
+      setBaselineSecurityHeaders(res, process.env.NODE_ENV === 'production')
       res.setHeader('Content-Type', 'application/json; charset=utf-8')
       res.end(JSON.stringify({ error: 'Internal Server Error' }))
     } else if (!res.destroyed) {
@@ -497,7 +603,7 @@ const server = http.createServer((req, res) => {
 })
 
 server.keepAliveTimeout = 65_000
-server.headersTimeout = 66_000
+server.headersTimeout = 20_000
 server.requestTimeout = REQUEST_TIMEOUT_MS
 
 server.listen(PORT, HOST, () => {

@@ -6,7 +6,8 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import { getTenantContext } from '@/modules/products/api/tenant-context.server';
+import { prisma } from '@/lib/db/prisma';
+import { AuthGuardError, requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import { SupplierPricingService } from '../services/supplier-pricing.service';
 import type { PriceVarianceFilter } from '../types/purchasing.types';
 
@@ -36,6 +37,16 @@ export const getContractedPriceServerFn = createServerFn({ method: 'GET' })
       .parse(params)
   )
   .handler(async ({ data }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['purchasing.supplier.view', 'purchasing.orders.create', 'suppliers.price.manage'],
+    });
+    const supplier = await prisma.supplier.findFirst({
+      where: { id: BigInt(data.supplierId), companyId: ctx.companyId },
+      select: { id: true },
+    });
+    if (!supplier) {
+      throw new AuthGuardError('FORBIDDEN: Supplier not found in your company.', 403, 'FORBIDDEN');
+    }
     return await getPricingService().getContractedPrice(data);
   });
 
@@ -45,7 +56,9 @@ export const getContractedPriceServerFn = createServerFn({ method: 'GET' })
 export const getPriceVariancesServerFn = createServerFn({ method: 'GET' })
   .validator((filter: unknown) => PriceVarianceFilterSchema.parse(filter || {}))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['purchasing.reports.price_variance', 'purchasing.reports.view'],
+    });
     return await getPricingService().getPriceVariances({
       ...data,
       companyId: ctx.companyId.toString(),

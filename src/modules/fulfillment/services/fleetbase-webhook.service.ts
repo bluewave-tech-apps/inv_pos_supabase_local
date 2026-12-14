@@ -65,14 +65,9 @@ export class FleetbaseWebhookService {
         ? params.rawPayload
         : JSON.stringify(params.rawPayload);
 
-    const parsedJson =
-      typeof params.rawPayload === 'string'
-        ? JSON.parse(params.rawPayload)
-        : params.rawPayload;
-
     const secret = params.webhookSecret || process.env.FLEETBASE_WEBHOOK_SECRET;
 
-    // 1. Fail-closed HMAC signature verification
+    // 1. Fail-closed HMAC signature verification BEFORE parsing untrusted JSON
     if (!secret || !params.signatureHeader) {
       throw new Error('UNAUTHORIZED_WEBHOOK: Missing Fleetbase webhook secret or signature.');
     }
@@ -82,7 +77,25 @@ export class FleetbaseWebhookService {
       throw new Error('UNAUTHORIZED_WEBHOOK: Invalid Fleetbase webhook signature.');
     }
 
+    const parsedJson =
+      typeof params.rawPayload === 'string'
+        ? JSON.parse(params.rawPayload)
+        : params.rawPayload;
+
     const payload: FleetbaseWebhookPayload = FleetbaseWebhookPayloadSchema.parse(parsedJson);
+
+    // Optional replay freshness check when timestamp is included in webhook payload
+    const rawTs = (parsedJson as Record<string, unknown>)?.created_at ??
+      (parsedJson as Record<string, unknown>)?.timestamp;
+    if (typeof rawTs === 'string' || typeof rawTs === 'number') {
+      const eventMs =
+        typeof rawTs === 'number'
+          ? (rawTs < 1e12 ? rawTs * 1000 : rawTs)
+          : Date.parse(rawTs);
+      if (Number.isFinite(eventMs) && Math.abs(Date.now() - eventMs) > 5 * 60 * 1000) {
+        throw new Error('UNAUTHORIZED_WEBHOOK: Webhook timestamp outside acceptable freshness window.');
+      }
+    }
 
     // 2. Event Deduplication check
     const existingEvent = await prisma.externalDeliveryEvent.findUnique({

@@ -24,7 +24,10 @@ export const createPickingTaskFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.pick',
+      isMutation: true,
+    });
     const { fulfillmentPickingService } = await import(
       '../services/fulfillment-picking.service'
     );
@@ -42,7 +45,10 @@ export const assignPickingTaskFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.pick',
+      isMutation: true,
+    });
     const { fulfillmentPickingService } = await import(
       '../services/fulfillment-picking.service'
     );
@@ -61,7 +67,10 @@ export const startPickingFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.pick',
+      isMutation: true,
+    });
     const { fulfillmentPickingService } = await import(
       '../services/fulfillment-picking.service'
     );
@@ -80,7 +89,10 @@ export const confirmPickingTaskFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.pick',
+      isMutation: true,
+    });
     const { fulfillmentPickingService } = await import(
       '../services/fulfillment-picking.service'
     );
@@ -98,7 +110,10 @@ export const recordShortageFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.pick',
+      isMutation: true,
+    });
     const { fulfillmentPickingService } = await import(
       '../services/fulfillment-picking.service'
     );
@@ -116,7 +131,10 @@ export const recordDamagedStockFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.pick',
+      isMutation: true,
+    });
     const { fulfillmentPickingService } = await import(
       '../services/fulfillment-picking.service'
     );
@@ -139,7 +157,9 @@ export const listPickingTasksFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
     const companyIdBigInt = ctx.companyId;
 
     const tasks = await prisma.pickingTask.findMany({
@@ -187,7 +207,9 @@ export const listPickingTasksFn = createServerFn({ method: 'GET' })
 export const getPickingTaskByIdFn = createServerFn({ method: 'GET' })
   .validator(z.object({ id: z.string(), companyId: z.string().optional() }))
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
     const task = await prisma.pickingTask.findFirst({
       where: {
         id: BigInt(payload.id),

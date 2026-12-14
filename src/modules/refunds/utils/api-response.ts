@@ -2,6 +2,9 @@
  * BigInt & Decimal safe API response helpers for Refund Management routes.
  */
 
+import { sanitizeClientErrorMessage } from '@/lib/security/error-sanitizer'
+import { AuthGuardError } from '@/modules/auth/services/request-guard.server'
+
 export function serializeJsonSafe<T>(value: T): T {
   return JSON.parse(
     JSON.stringify(value, (_key, v) => {
@@ -30,6 +33,19 @@ export function jsonCreated(data: unknown): Response {
 }
 
 export function jsonError(err: unknown): Response {
+  if (err instanceof AuthGuardError) {
+    return new Response(
+      JSON.stringify({ error: err.message, code: err.code }),
+      {
+        status: err.status,
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-store, no-cache, must-revalidate, private',
+        },
+      },
+    )
+  }
+
   const errorObj = err as {
     status?: number
     code?: string
@@ -43,18 +59,21 @@ export function jsonError(err: unknown): Response {
   if (errorObj?.code === 'P2002') status = 409
   if (errorObj?.code === 'P2025') status = 404
 
-  const message =
-    errorObj?.message || (err instanceof Error ? err.message : 'Internal server error')
+  const sanitized = sanitizeClientErrorMessage(err, 'Internal server error')
+  const message = sanitized.message
 
   return new Response(
     JSON.stringify({
       error: message,
-      code: errorObj?.code ?? 'REFUND_ERROR',
-      ...(errorObj?.issues ? { issues: errorObj.issues } : {}),
+      code: sanitized.isInternalError ? 'INTERNAL_ERROR' : (errorObj?.code ?? 'REFUND_ERROR'),
+      ...(errorObj?.issues && !sanitized.isInternalError ? { issues: errorObj.issues } : {}),
     }),
     {
-      status,
-      headers: { 'Content-Type': 'application/json' },
+      status: sanitized.isInternalError && status === 500 ? 500 : status,
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store, no-cache, must-revalidate, private',
+      },
     },
   )
 }

@@ -421,7 +421,12 @@ export const forgotPasswordServerFn = createServerFn({ method: 'POST' })
     }
 
     const supabase = createServerSupabaseClient()
-    const redirectBase = process.env.APP_URL || origin || 'http://localhost:3055'
+    const configuredAppUrl = process.env.APP_URL?.trim().replace(/\/+$/, '')
+    if (process.env.NODE_ENV === 'production' && !configuredAppUrl) {
+      console.error('[forgotPasswordServerFn] APP_URL is required in production for password reset redirects')
+      throw new Error('Password recovery is temporarily unavailable due to server configuration')
+    }
+    const redirectBase = configuredAppUrl || origin || 'http://localhost:3055'
 
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(data.email, {

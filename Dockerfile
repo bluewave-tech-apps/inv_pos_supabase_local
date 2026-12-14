@@ -30,10 +30,10 @@ RUN pnpm run prisma:generate
 COPY . .
 ARG VITE_SUPABASE_URL=""
 ARG VITE_SUPABASE_KEY=""
-ARG NODE_MAX_OLD_SPACE_SIZE=3072
+ARG BUILD_NODE_MAX_OLD_SPACE_SIZE=3072
 ENV VITE_SUPABASE_URL=$VITE_SUPABASE_URL \
     VITE_SUPABASE_KEY=$VITE_SUPABASE_KEY \
-    NODE_OPTIONS="--max-old-space-size=${NODE_MAX_OLD_SPACE_SIZE}"
+    NODE_OPTIONS="--max-old-space-size=${BUILD_NODE_MAX_OLD_SPACE_SIZE}"
 RUN --mount=type=cache,id=vite,target=/app/node_modules/.vite \
     pnpm run build && pnpm run verify:pwa
 RUN sed -i 's/\r$//' /app/docker/entrypoint.sh && chmod 755 /app/docker/entrypoint.sh
@@ -41,7 +41,7 @@ RUN sed -i 's/\r$//' /app/docker/entrypoint.sh && chmod 755 /app/docker/entrypoi
 FROM node:24-alpine AS runner
 LABEL org.opencontainers.image.title="inv-pos-supabase-local" \
       org.opencontainers.image.description="Inventory & POS Platform (TanStack Start + Prisma 7 + Workbox PWA)"
-RUN apk add --no-cache tini libc6-compat curl
+RUN apk add --no-cache tini libc6-compat
 WORKDIR /app
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
@@ -65,7 +65,7 @@ EXPOSE 3000
 STOPSIGNAL SIGTERM
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
-  CMD curl -fsS --max-time 3 "http://127.0.0.1:${PORT:-3000}/api/health" >/dev/null || exit 1
+  CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
 ENTRYPOINT ["/sbin/tini", "--", "/app/docker/entrypoint.sh"]
 CMD ["node", "scripts/prod-server.mjs"]

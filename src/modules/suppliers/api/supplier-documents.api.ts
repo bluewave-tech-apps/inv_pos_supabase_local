@@ -6,7 +6,7 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import { getTenantContext } from '@/modules/products/api/tenant-context.server';
+import { requireAuthorizedSupplierContext } from '../utils/supplier-auth.server';
 import { SupplierDocumentService } from '../services/supplier-document.service';
 import { SupplierDocumentMonitorService } from '../services/supplier-document-monitor.service';
 import {
@@ -23,10 +23,12 @@ const getMonitorService = () => new SupplierDocumentMonitorService();
 export const recordSupplierDocumentUploadServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CreateSupplierDocumentSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext('suppliers.document.manage', {
+      isMutation: true,
+    });
     return await getDocumentService().recordDocumentUpload(data, {
       companyId: ctx.companyId,
-      employeeId: ctx.employeeId || 1n,
+      employeeId: ctx.employeeId,
     });
   });
 
@@ -36,10 +38,12 @@ export const recordSupplierDocumentUploadServerFn = createServerFn({ method: 'PO
 export const verifySupplierDocumentServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => VerifySupplierDocumentSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext('suppliers.document.verify', {
+      isMutation: true,
+    });
     return await getDocumentService().verifyDocument(data, {
       companyId: ctx.companyId,
-      employeeId: ctx.employeeId || 1n,
+      employeeId: ctx.employeeId,
     });
   });
 
@@ -49,7 +53,7 @@ export const verifySupplierDocumentServerFn = createServerFn({ method: 'POST' })
 export const listSupplierDocumentsServerFn = createServerFn({ method: 'GET' })
   .validator((supplierId: unknown) => z.string().min(1).parse(supplierId))
   .handler(async ({ data: supplierId }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext('suppliers.document.view');
     return await getDocumentService().listSupplierDocuments(
       BigInt(supplierId),
       ctx.companyId
@@ -64,10 +68,12 @@ export const deleteSupplierDocumentServerFn = createServerFn({ method: 'POST' })
     z.object({ id: z.string().min(1), supplierId: z.string().min(1) }).parse(data)
   )
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext('suppliers.document.manage', {
+      isMutation: true,
+    });
     await getDocumentService().deleteDocument(BigInt(data.id), BigInt(data.supplierId), {
       companyId: ctx.companyId,
-      employeeId: ctx.employeeId || 1n,
+      employeeId: ctx.employeeId,
     });
     return { success: true };
   });
@@ -77,7 +83,9 @@ export const deleteSupplierDocumentServerFn = createServerFn({ method: 'POST' })
  */
 export const runDocumentExpirationSweepServerFn = createServerFn({ method: 'POST' })
   .handler(async () => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext('suppliers.document.manage', {
+      isMutation: true,
+    });
     return await getMonitorService().runExpirationSweep(ctx.companyId);
   });
 

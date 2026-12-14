@@ -6,14 +6,15 @@ export const Route = createFileRoute('/api/promotions/$promotionId/archive')({
     handlers: {
       POST: async ({ params, request }) => {
         try {
-          const body = await parseJsonBody(request)
-          const { getTenantContext } = await import('@/modules/products/api/tenant-context.server')
+          const { requireAuthorizedPromotionContext } = await import(
+            '@/modules/promotions/utils/promotion-request-guard.server'
+          )
           const { promotionManagementService } = await import('@/modules/promotions/services/promotion-management.service')
-          const ctx = await getTenantContext()
+          const ctx = await requireAuthorizedPromotionContext('promotions.promotion.archive', request)
           const result = await promotionManagementService.archivePromotion(
-            String(body.companyId ?? ctx.companyId),
+            ctx.companyId.toString(),
             params.promotionId,
-            body.actorEmployeeId ?? ctx.employeeId?.toString() ?? null
+            ctx.employeeId > 0n ? ctx.employeeId.toString() : null
           )
           return jsonOk(result)
         } catch (err) {

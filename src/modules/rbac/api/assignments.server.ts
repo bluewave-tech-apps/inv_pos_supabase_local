@@ -8,7 +8,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { prisma } from '@/lib/db/prisma'
 import { ACTIVE_NON_DELETED_WAREHOUSE_WHERE } from '@/modules/warehouse/utils/warehouse-filters'
-import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
+import { AuthGuardError, requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
 import { logSecurityEvent } from '../services/audit.server'
 import { authorizeOperation } from '../services/operation-authorizer.server'
 import {
@@ -118,13 +118,84 @@ export const getRoleAssignmentsServerFn = createServerFn({ method: 'GET' })
 export const createRoleAssignmentServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => createRoleAssignmentSchema.parse(data))
   .handler(async ({ data }) => {
-    const auth = await authorizeOperation({
+    const ctx = await requireAuthenticatedContext({
       requiredPermission: 'security.assignments.manage',
-      throwOnDenied: true,
+      isMutation: true,
     })
 
     const employeeId = BigInt(data.employeeId)
-    const assignedById = auth.employeeId ? BigInt(auth.employeeId) : null
+    const assignedById = ctx.employeeId > 0n ? ctx.employeeId : null
+
+    if (assignedById && employeeId === assignedById) {
+      throw new AuthGuardError(
+        'FORBIDDEN: You cannot assign roles to yourself.',
+        403,
+        'FORBIDDEN',
+      )
+    }
+
+    const [targetEmployee, targetRole] = await Promise.all([
+      prisma.employee.findFirst({
+        where: {
+          id: employeeId,
+          primaryBranch: { companyId: ctx.companyId },
+        },
+        select: { id: true },
+      }),
+      prisma.role.findUnique({
+        where: { id: data.roleId },
+        select: { id: true, key: true, isSystemProtected: true, isActive: true },
+      }),
+    ])
+
+    if (!targetEmployee) {
+      throw new AuthGuardError(
+        'FORBIDDEN: Target employee not found in your company.',
+        403,
+        'FORBIDDEN',
+      )
+    }
+    if (!targetRole || !targetRole.isActive) {
+      throw new Error('Target role not found or inactive.')
+    }
+
+    if (targetRole.key === 'super_admin' || targetRole.isSystemProtected) {
+      await requireAuthenticatedContext({
+        requireSuperAdmin: true,
+        isMutation: true,
+      })
+    }
+
+    if (data.scopeType === 'BRANCH' && data.targetBranchIds?.length) {
+      const branchIds = data.targetBranchIds.map((bid) => BigInt(bid))
+      const validCount = await prisma.branch.count({
+        where: { id: { in: branchIds }, companyId: ctx.companyId },
+      })
+      if (validCount !== branchIds.length) {
+        throw new AuthGuardError(
+          'FORBIDDEN: One or more target branches do not belong to your company.',
+          403,
+          'FORBIDDEN',
+        )
+      }
+    }
+
+    if (data.scopeType === 'WAREHOUSE' && data.targetWarehouseIds?.length) {
+      const warehouseIds = data.targetWarehouseIds.map((wid) => BigInt(wid))
+      const validCount = await prisma.warehouse.count({
+        where: {
+          id: { in: warehouseIds },
+          branch: { companyId: ctx.companyId },
+        },
+      })
+      if (validCount !== warehouseIds.length) {
+        throw new AuthGuardError(
+          'FORBIDDEN: One or more target warehouses do not belong to your company.',
+          403,
+          'FORBIDDEN',
+        )
+      }
+    }
 
     const assignment = await prisma.$transaction(async (tx) => {
       const created = await tx.employeeRoleAssignment.create({
@@ -191,13 +262,16 @@ export const createRoleAssignmentServerFn = createServerFn({ method: 'POST' })
 export const revokeRoleAssignmentServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => revokeRoleAssignmentSchema.parse(data))
   .handler(async ({ data }) => {
-    const auth = await authorizeOperation({
+    const ctx = await requireAuthenticatedContext({
       requiredPermission: 'security.assignments.manage',
-      throwOnDenied: true,
+      isMutation: true,
     })
 
-    const existing = await prisma.employeeRoleAssignment.findUnique({
-      where: { id: data.assignmentId },
+    const existing = await prisma.employeeRoleAssignment.findFirst({
+      where: {
+        id: data.assignmentId,
+        employee: { primaryBranch: { companyId: ctx.companyId } },
+      },
       include: { role: true },
     })
 
@@ -205,11 +279,27 @@ export const revokeRoleAssignmentServerFn = createServerFn({ method: 'POST' })
       return { success: false, message: 'Role assignment not found' }
     }
 
+    if (ctx.employeeId > 0n && existing.employeeId === ctx.employeeId) {
+      throw new AuthGuardError(
+        'FORBIDDEN: You cannot revoke your own role assignment.',
+        403,
+        'FORBIDDEN',
+      )
+    }
+
+    if (existing.role.key === 'super_admin' || existing.role.isSystemProtected) {
+      await requireAuthenticatedContext({
+        requireSuperAdmin: true,
+        isMutation: true,
+      })
+    }
+
     if (existing.role.key === 'super_admin' && existing.status === 'ACTIVE') {
       const activeSuperAdminCount = await prisma.employeeRoleAssignment.count({
         where: {
           status: 'ACTIVE',
           role: { key: 'super_admin' },
+          employee: { primaryBranch: { companyId: ctx.companyId } },
         },
       })
       if (activeSuperAdminCount <= 1) {
@@ -225,7 +315,7 @@ export const revokeRoleAssignmentServerFn = createServerFn({ method: 'POST' })
       data: {
         status: 'REVOKED',
         revokedAt: new Date(),
-        revokedById: auth.employeeId ? BigInt(auth.employeeId) : null,
+        revokedById: ctx.employeeId > 0n ? ctx.employeeId : null,
         revocationReason: data.revocationReason,
       },
     })
@@ -249,14 +339,21 @@ export const revokeRoleAssignmentServerFn = createServerFn({ method: 'POST' })
  */
 export const getScopeTargetsServerFn = createServerFn({ method: 'GET' })
   .handler(async () => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['security.assignments.view', 'security.assignments.manage', 'security.overrides.view', 'security.overrides.manage'],
+    })
+
     const [branches, warehouses] = await Promise.all([
       prisma.branch.findMany({
-        where: { isActive: true },
+        where: { isActive: true, companyId: ctx.companyId },
         select: { id: true, name: true },
         orderBy: { name: 'asc' },
       }),
       prisma.warehouse.findMany({
-        where: { ...ACTIVE_NON_DELETED_WAREHOUSE_WHERE },
+        where: {
+          ...ACTIVE_NON_DELETED_WAREHOUSE_WHERE,
+          branch: { companyId: ctx.companyId },
+        },
         select: { id: true, name: true, branchId: true },
         orderBy: { name: 'asc' },
       }),

@@ -51,15 +51,43 @@ export function normalizeIp(raw: string | null | undefined): string | null {
   return value
 }
 
-export function extractClientIp(request: Request, trustProxy: boolean): string {
+export function extractClientIp(
+  request: Request,
+  trustProxy: boolean,
+  options?: {
+    trustCloudflare?: boolean
+    trustedProxyHops?: number
+  },
+): string {
   if (trustProxy) {
-    const cfIp = normalizeIp(request.headers.get('cf-connecting-ip'))
-    if (cfIp) return cfIp
+    const trustCloudflare =
+      options?.trustCloudflare ??
+      (() => {
+        const flag = process.env.TRUST_CLOUDFLARE?.trim().toLowerCase()
+        return flag === 'true' || flag === '1'
+      })()
+
+    if (trustCloudflare) {
+      const cfIp = normalizeIp(request.headers.get('cf-connecting-ip'))
+      if (cfIp) return cfIp
+    }
+
+    const rawHops =
+      options?.trustedProxyHops ??
+      Number.parseInt(process.env.TRUSTED_PROXY_HOPS ?? '', 10)
+    const trustedProxyHops =
+      Number.isFinite(rawHops) && rawHops >= 1 && rawHops <= 10 ? rawHops : 1
 
     const forwardedFor = request.headers.get('x-forwarded-for')
     if (forwardedFor) {
-      const first = normalizeIp(forwardedFor.split(',')[0])
-      if (first) return first
+      const ips = forwardedFor
+        .split(',')
+        .map((segment) => normalizeIp(segment))
+        .filter((ip): ip is string => Boolean(ip))
+      if (ips.length > 0) {
+        const clientIndex = Math.max(0, ips.length - trustedProxyHops)
+        return ips[clientIndex]
+      }
     }
 
     const realIp = normalizeIp(request.headers.get('x-real-ip'))

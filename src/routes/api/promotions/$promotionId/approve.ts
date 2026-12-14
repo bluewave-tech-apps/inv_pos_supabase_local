@@ -7,10 +7,12 @@ export const Route = createFileRoute('/api/promotions/$promotionId/approve')({
       POST: async ({ params, request }) => {
         try {
           const body = await parseJsonBody(request)
-          const { getTenantContext } = await import('@/modules/products/api/tenant-context.server')
+          const { requireAuthorizedPromotionContext } = await import(
+            '@/modules/promotions/utils/promotion-request-guard.server'
+          )
           const { promotionApprovalService } = await import('@/modules/promotions/services/promotion-approval.service')
-          const ctx = await getTenantContext()
-          const actorEmployeeId = body.actorEmployeeId ?? ctx.employeeId?.toString() ?? null
+          const ctx = await requireAuthorizedPromotionContext('promotions.promotion.approve', request)
+          const actorEmployeeId = ctx.employeeId > 0n ? ctx.employeeId.toString() : null
           let allowSelfApproval = false
           if (actorEmployeeId) {
             const { authorizeOperation } = await import(
@@ -18,14 +20,15 @@ export const Route = createFileRoute('/api/promotions/$promotionId/approve')({
             )
             const canBypass = await authorizeOperation({
               requiredPermission: 'promotions.promotion.bypass_sod',
-              employeeId: String(actorEmployeeId),
+              employeeId: actorEmployeeId,
+              authUserId: ctx.authUserId,
               throwOnDenied: false,
             })
             allowSelfApproval = canBypass.allowed
           }
           const result = await promotionApprovalService.approveVersion(
             {
-              companyId: String(body.companyId ?? ctx.companyId),
+              companyId: ctx.companyId.toString(),
               promotionId: params.promotionId,
               versionId: String(body.versionId ?? ''),
               actorEmployeeId,

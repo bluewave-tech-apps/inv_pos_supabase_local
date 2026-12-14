@@ -9,6 +9,7 @@
  * @module modules/auth/services/request-guard.server
  */
 
+import { getRequest } from '@tanstack/react-start/server'
 import { prisma } from '@/lib/db/prisma'
 import { bindTenantContextToCurrentRequest } from '@/lib/db/tenant-request-store.server'
 import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server'
@@ -66,6 +67,16 @@ export interface RequireAuthOptions {
   requireSuperAdmin?: boolean
   request?: Request
   bypassCache?: boolean
+  isMutation?: boolean
+}
+
+function resolveCurrentRequest(explicitRequest?: Request): Request | undefined {
+  if (explicitRequest) return explicitRequest
+  try {
+    return getRequest() ?? undefined
+  } catch {
+    return undefined
+  }
 }
 
 function extractBearerToken(request?: Request): string | undefined {
@@ -97,17 +108,20 @@ async function isEmployeeSuperAdmin(employeeId: bigint): Promise<boolean> {
 export async function requireAuthenticatedContext(
   options: RequireAuthOptions = {},
 ): Promise<AuthenticatedTenantContext> {
-  const bearerToken = extractBearerToken(options.request)
+  const activeRequest = resolveCurrentRequest(options.request)
+  const bearerToken = extractBearerToken(activeRequest)
   const user = await resolveAuthenticatedUser(bearerToken)
 
   if (!user) {
     throw new AuthGuardError('UNAUTHORIZED: Authentication required', 401, 'UNAUTHORIZED')
   }
 
+  const isMutating = Boolean(options.isMutation) || isStateChangingRequest(activeRequest)
+
   // 1. Resolve & validate centralized TenantContext BEFORE loading tenant data
   const bypassCache =
     options.bypassCache ??
-    (isStateChangingRequest(options.request) ||
+    (isMutating ||
       Boolean(options.requireSuperAdmin) ||
       Boolean(options.requiredPermission))
 
@@ -115,7 +129,7 @@ export async function requireAuthenticatedContext(
     authUserId: user.id,
     email: user.email,
     bypassCache,
-    request: options.request,
+    request: activeRequest,
   })
 
   if (!tenantContext.access.canAccessApplication || !tenantContext.tenantId || !tenantContext.schemaName) {
@@ -128,11 +142,11 @@ export async function requireAuthenticatedContext(
     )
   }
 
-  // Enforce read-only support session guard on state-changing requests
+  // Enforce read-only support session guard on state-changing requests (including Server Functions)
   if (
     tenantContext.userType === 'system_admin' &&
     tenantContext.supportSession?.accessLevel === 'read_only' &&
-    isStateChangingRequest(options.request)
+    isMutating
   ) {
     throw new AuthGuardError(
       'FORBIDDEN: Active support session is read-only.',
@@ -303,7 +317,11 @@ export function assertSameOriginRequest(
   }
 
   const pathname = requestUrl.pathname
-  if (pathname.startsWith('/api/webhooks/') || pathname.startsWith('/webhooks/')) {
+  if (
+    pathname.startsWith('/api/webhooks/') ||
+    pathname.startsWith('/webhooks/') ||
+    /^\/api\/sales-channels\/[^/]+\/webhooks\//.test(pathname)
+  ) {
     return { ok: true }
   }
 

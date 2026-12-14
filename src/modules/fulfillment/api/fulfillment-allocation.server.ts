@@ -23,7 +23,10 @@ export const createFulfillmentFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.create',
+      isMutation: true,
+    });
     const { fulfillmentAllocationService } = await import(
       '../services/fulfillment-allocation.service'
     );
@@ -41,7 +44,10 @@ export const allocateFulfillmentFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.create',
+      isMutation: true,
+    });
     const { fulfillmentAllocationService } = await import(
       '../services/fulfillment-allocation.service'
     );
@@ -59,7 +65,10 @@ export const approveCrossBranchFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.manage_backorders',
+      isMutation: true,
+    });
     const { fulfillmentAllocationService } = await import(
       '../services/fulfillment-allocation.service'
     );
@@ -77,7 +86,10 @@ export const cancelFulfillmentFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.cancel',
+      isMutation: true,
+    });
     const { fulfillmentAllocationService } = await import(
       '../services/fulfillment-allocation.service'
     );
@@ -96,7 +108,10 @@ export const splitAllocationFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['sales.fulfillment.partial', 'sales.fulfillment.create'],
+      isMutation: true,
+    });
     const { fulfillmentAllocationService } = await import(
       '../services/fulfillment-allocation.service'
     );
@@ -118,7 +133,9 @@ export const listAwaitingFulfillmentFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
     const companyIdBigInt = ctx.companyId;
 
     const orders = await prisma.salesOrder.findMany({
@@ -229,7 +246,9 @@ export const listFulfillmentsFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
     const companyIdBigInt = ctx.companyId;
 
     const fulfillments = await prisma.fulfillment.findMany({
@@ -285,7 +304,9 @@ export const listFulfillmentsFn = createServerFn({ method: 'GET' })
 export const getFulfillmentByIdFn = createServerFn({ method: 'GET' })
   .validator(z.object({ id: z.string(), companyId: z.string().optional() }))
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
     const fulfillment = await prisma.fulfillment.findFirst({
       where: {
         id: BigInt(payload.id),
@@ -437,7 +458,9 @@ export const getFulfillmentByIdFn = createServerFn({ method: 'GET' })
 
 export const listCandidateWarehousesFn = createServerFn({ method: 'GET' }).handler(
   async () => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
     const { FULFILLABLE_WAREHOUSE_WHERE } = await import(
       '@/modules/warehouse/utils/warehouse-filters'
     );

@@ -32,14 +32,10 @@ export class FleetbaseClientService {
   constructor() {
     const isProd = process.env.NODE_ENV === 'production';
 
-    this.apiKey =
-      process.env.FLEETBASE_KEY ||
-      process.env.VITE_FLEETBASE_KEY ||
-      (isProd ? '' : 'flb_live_gBXokpYJkjzDPRbyHHRa0IQ7jj1VqkMJ');
+    this.apiKey = process.env.FLEETBASE_KEY?.trim() || '';
 
     this.host =
-      process.env.FLEETBASE_HOST ||
-      process.env.VITE_FLEETBASE_HOST ||
+      process.env.FLEETBASE_HOST?.trim() ||
       (isProd ? 'https://api.fleetbase.io' : 'http://localhost:8000');
   }
 

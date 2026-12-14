@@ -22,7 +22,14 @@ export const Route = createFileRoute('/api/stock-count/offline/sync')({
     handlers: {
       POST: async ({ request }) => {
         try {
-          const ctx = await requireAuthenticatedContext({ request })
+          const ctx = await requireAuthenticatedContext({
+            requiredPermission: [
+              'stock_count.active',
+              'stock_count.recounts',
+              'inventory.items.update',
+            ],
+            request,
+          })
           const rawBody = await request.json()
           const parsed = OfflineStockCountSyncBodySchema.parse(rawBody)
 

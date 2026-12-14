@@ -7,7 +7,8 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { Decimal } from 'decimal.js';
-import { getTenantContext } from '@/modules/products/api/tenant-context.server';
+import { prisma } from '@/lib/db/prisma';
+import { requireAuthorizedSupplierContext } from '../utils/supplier-auth.server';
 import { SupplierPricingService } from '../services/supplier-pricing.service';
 import {
   CreatePriceScheduleSchema,
@@ -22,10 +23,12 @@ const getPricingService = () => new SupplierPricingService();
 export const createPriceScheduleServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CreatePriceScheduleSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext('suppliers.price.manage', {
+      isMutation: true,
+    });
     return await getPricingService().createPriceSchedule(data, {
       companyId: ctx.companyId,
-      employeeId: ctx.employeeId || 1n,
+      employeeId: ctx.employeeId,
     });
   });
 
@@ -35,10 +38,12 @@ export const createPriceScheduleServerFn = createServerFn({ method: 'POST' })
 export const approvePriceScheduleServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => ApprovePriceScheduleSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext('suppliers.price.manage', {
+      isMutation: true,
+    });
     return await getPricingService().approvePriceSchedule(data, {
       companyId: ctx.companyId,
-      employeeId: ctx.employeeId || 1n,
+      employeeId: ctx.employeeId,
     });
   });
 
@@ -48,7 +53,7 @@ export const approvePriceScheduleServerFn = createServerFn({ method: 'POST' })
 export const listPriceSchedulesServerFn = createServerFn({ method: 'GET' })
   .validator((supplierProductId: unknown) => z.string().min(1).parse(supplierProductId))
   .handler(async ({ data: supplierProductId }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext('suppliers.supplier.view');
     return await getPricingService().listPriceSchedules(
       BigInt(supplierProductId),
       ctx.companyId
@@ -61,7 +66,7 @@ export const listPriceSchedulesServerFn = createServerFn({ method: 'GET' })
 export const listAllSupplierPriceSchedulesServerFn = createServerFn({ method: 'GET' })
   .validator((supplierId: unknown) => z.string().min(1).parse(supplierId))
   .handler(async ({ data: supplierId }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext('suppliers.supplier.view');
     return await getPricingService().listAllSupplierPriceSchedules(
       BigInt(supplierId),
       ctx.companyId
@@ -83,6 +88,21 @@ export const resolveSupplierPriceServerFn = createServerFn({ method: 'POST' })
       .parse(data)
   )
   .handler(async ({ data }) => {
+    const ctx = await requireAuthorizedSupplierContext([
+      'suppliers.supplier.view',
+      'suppliers.price.manage',
+      'purchasing.orders.create',
+    ]);
+    const sp = await prisma.supplierProduct.findFirst({
+      where: {
+        id: BigInt(data.supplierProductId),
+        supplier: { companyId: ctx.companyId },
+      },
+      select: { id: true },
+    });
+    if (!sp) {
+      throw new Error('Supplier product mapping not found in your company');
+    }
     const res = await getPricingService().resolvePrice({
       supplierProductId: BigInt(data.supplierProductId),
       quantity: new Decimal(data.quantity),

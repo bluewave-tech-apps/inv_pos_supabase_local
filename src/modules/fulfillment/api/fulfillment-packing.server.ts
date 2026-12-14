@@ -22,7 +22,10 @@ export const createPackageFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.pack',
+      isMutation: true,
+    });
     const { fulfillmentPackingService } = await import(
       '../services/fulfillment-packing.service'
     );
@@ -39,7 +42,10 @@ export const updatePackageDimensionsFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.pack',
+      isMutation: true,
+    });
     const { fulfillmentPackingService } = await import(
       '../services/fulfillment-packing.service'
     );
@@ -57,7 +63,10 @@ export const completePackingFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.pack',
+      isMutation: true,
+    });
     const { fulfillmentPackingService } = await import(
       '../services/fulfillment-packing.service'
     );
@@ -75,7 +84,9 @@ export const listPackagesForFulfillmentFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
     const packages = await prisma.package.findMany({
       where: {
         fulfillmentId: BigInt(payload.fulfillmentId),

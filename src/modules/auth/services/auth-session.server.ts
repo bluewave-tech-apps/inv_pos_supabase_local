@@ -14,6 +14,8 @@ import {
   createServerSupabaseClient,
 } from '@/lib/supabase/server'
 import type { AuthEmployeeProfile } from '../types/auth.types'
+import { extractClientIp } from '@/lib/rate-limit/identity.server'
+import { shouldTrustProxy } from '@/lib/rate-limit/policies.server'
 
 export const BLOCKED_EMPLOYEE_STATUSES = new Set([
   'DEACTIVATED',
@@ -249,11 +251,7 @@ export function extractRequestAuditContext(): {
       return { ipAddress: null, userAgent: null, origin: null }
     }
 
-    const forwardedFor = request.headers.get('x-forwarded-for')
-    const realIp = request.headers.get('x-real-ip')
-    const ipAddress = forwardedFor
-      ? forwardedFor.split(',')[0]?.trim() || null
-      : realIp?.trim() || null
+    const ipAddress = extractClientIp(request, shouldTrustProxy())
     const userAgent = request.headers.get('user-agent') || null
 
     let origin: string | null = null

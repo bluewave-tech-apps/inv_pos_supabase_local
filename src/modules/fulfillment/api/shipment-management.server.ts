@@ -25,7 +25,10 @@ export const createShipmentFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.dispatch',
+      isMutation: true,
+    });
     const { shipmentOrchestrationService } = await import(
       '../services/shipment-orchestration.service'
     );
@@ -52,7 +55,10 @@ export const postGoodsIssueForShipmentFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.dispatch',
+      isMutation: true,
+    });
     const { shipmentOrchestrationService } = await import(
       '../services/shipment-orchestration.service'
     );
@@ -71,7 +77,10 @@ export const recordCourierHandoverFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.dispatch',
+      isMutation: true,
+    });
     const { shipmentOrchestrationService } = await import(
       '../services/shipment-orchestration.service'
     );
@@ -90,7 +99,10 @@ export const verifyCustomerPickupAndHandoverFn = createServerFn({ method: 'POST'
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.dispatch',
+      isMutation: true,
+    });
     const { shipmentOrchestrationService } = await import(
       '../services/shipment-orchestration.service'
     );
@@ -110,7 +122,10 @@ export const updateShipmentAddressSnapshotFn = createServerFn({ method: 'POST' }
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.dispatch',
+      isMutation: true,
+    });
     const { shipmentOrchestrationService } = await import(
       '../services/shipment-orchestration.service'
     );
@@ -130,7 +145,9 @@ export const getShipmentDetailsFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
     const { shipmentOrchestrationService } = await import(
       '../services/shipment-orchestration.service'
     );
@@ -154,7 +171,9 @@ export const listShipmentsFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
     const { shipmentOrchestrationService } = await import(
       '../services/shipment-orchestration.service'
     );

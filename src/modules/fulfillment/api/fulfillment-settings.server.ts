@@ -20,7 +20,9 @@ export const getFulfillmentSettingsFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['sales.fulfillment.view', 'sales.settings.view'],
+    });
     const { fulfillmentSettingsService } = await import(
       '../services/fulfillment-settings.service'
     );
@@ -39,7 +41,10 @@ export const updateFulfillmentSettingsFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['sales.settings.manage', 'sales.fulfillment.manage_backorders'],
+      isMutation: true,
+    });
     const { fulfillmentSettingsService } = await import(
       '../services/fulfillment-settings.service'
     );

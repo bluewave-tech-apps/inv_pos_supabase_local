@@ -8,14 +8,16 @@ export const Route = createFileRoute('/api/coupons/')({
       GET: async ({ request }) => {
         try {
           const url = new URL(request.url)
-          const { getTenantContext } = await import('@/modules/products/api/tenant-context.server')
+          const { requireAuthorizedPromotionContext } = await import(
+            '@/modules/promotions/utils/promotion-request-guard.server'
+          )
           const { couponLifecycleService } = await import(
             '@/modules/promotions/services/coupon-lifecycle.service'
           )
-          const ctx = await getTenantContext()
+          const ctx = await requireAuthorizedPromotionContext('promotions.coupon.view', request)
           const sp = url.searchParams
           const input = ListCouponsInputSchema.parse({
-            companyId: sp.get('companyId') ?? ctx.companyId.toString(),
+            companyId: ctx.companyId.toString(),
             search: sp.get('search') || undefined,
             status: sp.get('status') || undefined,
             campaignId: sp.get('campaignId') || undefined,

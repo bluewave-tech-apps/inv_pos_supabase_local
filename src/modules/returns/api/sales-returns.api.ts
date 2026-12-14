@@ -5,7 +5,7 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import { getTenantContext } from '@/modules/products/api/tenant-context.server';
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import { salesReturnService } from '../services/sales-return.service';
 import { returnInspectionService } from '../services/return-inspection.service';
 import {
@@ -17,34 +17,43 @@ import {
 export const createSalesReturnServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CreateSalesReturnRequestSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['returns.sales.new', 'pos.return.create'],
+      isMutation: true,
+    });
     return await salesReturnService.createSalesReturn(
       {
         ...data,
-        companyId: data.companyId || ctx.companyId,
+        companyId: ctx.companyId.toString(),
       },
-      ctx.employeeId
+      ctx.employeeId.toString()
     );
   });
 
 export const postSalesReturnServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => PostSalesReturnRequestSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['returns.sales.new', 'pos.return.create'],
+      isMutation: true,
+    });
     return await salesReturnService.postSalesReturn(
       {
         ...data,
-        companyId: data.companyId || ctx.companyId,
+        companyId: ctx.companyId.toString(),
       },
-      ctx.employeeId
+      ctx.employeeId.toString()
     );
   });
 
 export const recordReturnInspectionServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => RecordReturnInspectionRequestSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
-    return await returnInspectionService.recordInspection(data, ctx.employeeId);
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['returns.sales.new', 'pos.return.create'],
+      isMutation: true,
+    });
+    return await returnInspectionService.recordInspection(data, ctx.employeeId.toString());
   });
 
 export const listSalesReturnsServerFn = createServerFn({ method: 'GET' })
@@ -61,9 +70,11 @@ export const listSalesReturnsServerFn = createServerFn({ method: 'GET' })
       .parse(data)
   )
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['returns.sales.list', 'pos.return.create'],
+    });
     return await salesReturnService.listSalesReturns({
-      companyId: data?.companyId || ctx.companyId,
+      companyId: ctx.companyId.toString(),
       branchId: data?.branchId,
       status: data?.status,
       search: data?.search,

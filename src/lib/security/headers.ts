@@ -2,7 +2,11 @@
  * Security headers configuration for TanStack Start SSR & API responses
  */
 
-function addOriginWithWebsocket(origins: Set<string>, rawUrl: string | undefined): void {
+function addOriginWithWebsocket(
+  origins: Set<string>,
+  rawUrl: string | undefined,
+  isProduction: boolean,
+): void {
   if (!rawUrl) return
   const trimmed = rawUrl.trim()
   if (!trimmed) return
@@ -10,10 +14,12 @@ function addOriginWithWebsocket(origins: Set<string>, rawUrl: string | undefined
   try {
     const parsed = new URL(trimmed)
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      if (isProduction && parsed.protocol === 'http:') return
       origins.add(parsed.origin)
       const wsProtocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:'
       origins.add(`${wsProtocol}//${parsed.host}`)
     } else if (parsed.protocol === 'ws:' || parsed.protocol === 'wss:') {
+      if (isProduction && parsed.protocol === 'ws:') return
       origins.add(parsed.origin)
     }
   } catch {
@@ -29,6 +35,7 @@ export function resolveConnectSrcOrigins(
     ? process.env
     : {},
 ): string[] {
+  const isProduction = env.NODE_ENV === 'production'
   const origins = new Set<string>([
     "'self'",
     'https://*.supabase.co',
@@ -38,17 +45,17 @@ export function resolveConnectSrcOrigins(
     'https://maps.gstatic.com',
   ])
 
-  if (env.NODE_ENV !== 'production') {
+  if (!isProduction) {
     origins.add('http://localhost:8001')
     origins.add('ws://localhost:8001')
   }
 
-  addOriginWithWebsocket(origins, env.VITE_SUPABASE_URL)
-  addOriginWithWebsocket(origins, env.SUPABASE_URL)
+  addOriginWithWebsocket(origins, env.VITE_SUPABASE_URL, isProduction)
+  addOriginWithWebsocket(origins, env.SUPABASE_URL, isProduction)
 
   if (env.CSP_EXTRA_CONNECT_SRC) {
     for (const token of env.CSP_EXTRA_CONNECT_SRC.split(/[\s,]+/)) {
-      addOriginWithWebsocket(origins, token)
+      addOriginWithWebsocket(origins, token, isProduction)
     }
   }
 
@@ -63,6 +70,9 @@ export function buildContentSecurityPolicy(
   const connectSrc = resolveConnectSrcOrigins(env).join(' ')
   return [
     "default-src 'self'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "object-src 'none'",
     "script-src 'self' 'unsafe-inline' https://maps.googleapis.com https://maps.gstatic.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src 'self' data: https: blob:",
@@ -81,6 +91,9 @@ export const defaultSecurityHeaders: Record<string, string> = {
   'X-Content-Type-Options': 'nosniff',
   // Referrer control
   'Referrer-Policy': 'strict-origin-when-cross-origin',
+  // Cross-origin process & resource isolation
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin',
   // Permissions Policy (camera & geolocation allowed for self to enable POS barcode scanner and map picker)
   'Permissions-Policy':
     'camera=(self), microphone=(), geolocation=(self), browsing-topics=()',

@@ -7,13 +7,16 @@ import {
   RemoveUnitConversionSchema,
 } from '../schemas/unit-conversion.schema'
 import { UnitConversionsService } from '../services/unit-conversions.service'
-import { getTenantContext } from './tenant-context.server'
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
 import type { ProductUnitConversionDto, UomOptionDto } from '../types/products.types'
 
 export const addUnitConversionServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => AddUnitConversionSchema.parse(data))
   .handler(async ({ data }): Promise<ProductUnitConversionDto> => {
-    const { companyId } = await getTenantContext()
+    const { companyId } = await requireAuthenticatedContext({
+      requiredPermission: 'products.product.update',
+      isMutation: true,
+    })
     return UnitConversionsService.addUnitConversion(companyId, data)
   })
 
@@ -27,7 +30,9 @@ export const getUnitConversionsServerFn = createServerFn({ method: 'GET' })
       .parse(input)
   )
   .handler(async ({ data }): Promise<ProductUnitConversionDto[]> => {
-    const { companyId } = await getTenantContext()
+    const { companyId } = await requireAuthenticatedContext({
+      requiredPermission: 'products.product.view',
+    })
     return UnitConversionsService.getUnitConversions(companyId, data.productId, data.variantId)
   })
 
@@ -37,7 +42,9 @@ export const calculateBaseQuantityServerFn = createServerFn({ method: 'POST' })
     async ({
       data,
     }): Promise<{ baseQuantity: string; baseUomId: string; baseUomName: string }> => {
-      const { companyId } = await getTenantContext()
+      const { companyId } = await requireAuthenticatedContext({
+        requiredPermission: ['products.product.view', 'inventory.items.view', 'pos.sale.create'],
+      })
       return UnitConversionsService.calculateBaseQuantity(companyId, data)
     }
   )
@@ -45,12 +52,18 @@ export const calculateBaseQuantityServerFn = createServerFn({ method: 'POST' })
 export const removeUnitConversionServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => RemoveUnitConversionSchema.parse(data))
   .handler(async ({ data }): Promise<{ success: boolean }> => {
-    const { companyId } = await getTenantContext()
+    const { companyId } = await requireAuthenticatedContext({
+      requiredPermission: 'products.product.update',
+      isMutation: true,
+    })
     return UnitConversionsService.removeUnitConversion(companyId, data.conversionId)
   })
 
 export const listUomsServerFn = createServerFn({ method: 'GET' }).handler(
   async (): Promise<UomOptionDto[]> => {
+    await requireAuthenticatedContext({
+      requiredPermission: ['products.product.view', 'products.product.create', 'inventory.items.view'],
+    })
     const uoms = await prisma.unitOfMeasure.findMany({
       where: { isActive: true },
       include: {

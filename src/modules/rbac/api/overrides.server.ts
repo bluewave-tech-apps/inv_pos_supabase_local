@@ -7,7 +7,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { prisma } from '@/lib/db/prisma'
-import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
+import { AuthGuardError, requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
 import { logSecurityEvent } from '../services/audit.server'
 import { authorizeOperation } from '../services/operation-authorizer.server'
 import {
@@ -118,22 +118,68 @@ export const getOverridesServerFn = createServerFn({ method: 'GET' })
 export const createPermissionOverrideServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => createPermissionOverrideSchema.parse(data))
   .handler(async ({ data }) => {
-    const auth = await authorizeOperation({
+    const ctx = await requireAuthenticatedContext({
       requiredPermission: 'security.overrides.manage',
-      throwOnDenied: true,
+      isMutation: true,
     })
     const employeeId = BigInt(data.employeeId)
 
+    if (ctx.employeeId > 0n && employeeId === ctx.employeeId) {
+      throw new AuthGuardError(
+        'FORBIDDEN: You cannot create permission overrides for yourself.',
+        403,
+        'FORBIDDEN',
+      )
+    }
+
     const [employee, permission] = await Promise.all([
-      prisma.employee.findUnique({ where: { id: employeeId } }),
+      prisma.employee.findFirst({
+        where: {
+          id: employeeId,
+          primaryBranch: { companyId: ctx.companyId },
+        },
+      }),
       prisma.permission.findUnique({ where: { id: data.permissionId } }),
     ])
 
     if (!employee) {
-      throw new Error(`Employee ID ${data.employeeId} not found`)
+      throw new AuthGuardError(
+        `FORBIDDEN: Employee ID ${data.employeeId} not found in your company`,
+        403,
+        'FORBIDDEN',
+      )
     }
     if (!permission) {
       throw new Error(`Permission ID ${data.permissionId} not found`)
+    }
+
+    if (data.effect === 'GRANT') {
+      const isPrivilegedPermission =
+        permission.key === 'system.super_admin' ||
+        permission.key === '*' ||
+        permission.sensitivity === 'CRITICAL' ||
+        permission.sensitivity === 'ELEVATED'
+
+      if (isPrivilegedPermission) {
+        await requireAuthenticatedContext({
+          requireSuperAdmin: true,
+          isMutation: true,
+        })
+      } else if (ctx.employeeId > 0n) {
+        const actorHasPerm = await authorizeOperation({
+          requiredPermission: permission.key,
+          employeeId: ctx.employeeId.toString(),
+          authUserId: ctx.authUserId,
+          throwOnDenied: false,
+        })
+        if (!actorHasPerm.allowed) {
+          throw new AuthGuardError(
+            `FORBIDDEN: You cannot grant permission '${permission.key}' that you do not hold.`,
+            403,
+            'FORBIDDEN',
+          )
+        }
+      }
     }
 
     // Super Admin Inviolability: Prohibit creating a DENY override on a Super Administrator
@@ -150,7 +196,7 @@ export const createPermissionOverrideServerFn = createServerFn({ method: 'POST' 
       }
     }
 
-    const createdById = auth.employeeId ? BigInt(auth.employeeId) : employeeId
+    const createdById = ctx.employeeId > 0n ? ctx.employeeId : employeeId
 
     const override = await prisma.userPermissionOverride.create({
       data: {
@@ -195,13 +241,16 @@ export const createPermissionOverrideServerFn = createServerFn({ method: 'POST' 
 export const revokePermissionOverrideServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => revokePermissionOverrideSchema.parse(data))
   .handler(async ({ data }) => {
-    const auth = await authorizeOperation({
+    const ctx = await requireAuthenticatedContext({
       requiredPermission: 'security.overrides.manage',
-      throwOnDenied: true,
+      isMutation: true,
     })
 
-    const existing = await prisma.userPermissionOverride.findUnique({
-      where: { id: data.overrideId },
+    const existing = await prisma.userPermissionOverride.findFirst({
+      where: {
+        id: data.overrideId,
+        employee: { primaryBranch: { companyId: ctx.companyId } },
+      },
       include: { permission: true },
     })
 
@@ -209,12 +258,20 @@ export const revokePermissionOverrideServerFn = createServerFn({ method: 'POST' 
       return { success: false, message: 'Permission override not found' }
     }
 
+    if (ctx.employeeId > 0n && existing.employeeId === ctx.employeeId) {
+      throw new AuthGuardError(
+        'FORBIDDEN: You cannot revoke your own permission overrides.',
+        403,
+        'FORBIDDEN',
+      )
+    }
+
     await prisma.userPermissionOverride.update({
       where: { id: data.overrideId },
       data: {
         status: 'REVOKED',
         revokedAt: new Date(),
-        revokedById: auth.employeeId ? BigInt(auth.employeeId) : undefined,
+        revokedById: ctx.employeeId > 0n ? ctx.employeeId : undefined,
         revocationReason: data.revocationReason,
       },
     })
@@ -245,11 +302,17 @@ export const getEmployeeAuthorizationTraceServerFn = createServerFn({ method: 'G
       .parse(data || {})
   )
   .handler(async ({ data }): Promise<EmployeeAuthorizationSummary> => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['security.overrides.view', 'security.assignments.view'],
+    })
     const employeeId = BigInt(data.employeeId)
 
     const [employee, assignments, overrides, allPermissions, allScreens] = await Promise.all([
-      prisma.employee.findUnique({
-        where: { id: employeeId },
+      prisma.employee.findFirst({
+        where: {
+          id: employeeId,
+          primaryBranch: { companyId: ctx.companyId },
+        },
         include: {
           primaryBranch: true,
           department: true,

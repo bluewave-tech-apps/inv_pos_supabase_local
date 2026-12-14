@@ -37,7 +37,7 @@ export const getCalendarEventsServerFn = createServerFn({ method: 'GET' })
 export const createCalendarEventServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => calendarEventSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await requireAuthenticatedContext()
+    const ctx = await requireAuthenticatedContext({ isMutation: true })
     return prisma.$transaction(async (tx) => {
       let store = await tx.store.findFirst({
         where: { branch: { companyId: ctx.companyId } },

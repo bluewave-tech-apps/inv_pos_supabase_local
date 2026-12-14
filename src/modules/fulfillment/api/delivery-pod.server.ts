@@ -24,7 +24,10 @@ export const submitProofOfDeliveryFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.dispatch',
+      isMutation: true,
+    });
     const { deliveryPodService } = await import('../services/delivery-pod.service');
     const result = await deliveryPodService.submitProofOfDelivery(
       { ...payload.data, companyId: ctx.companyId.toString() },
@@ -41,7 +44,10 @@ export const recordDeliveryFailureFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.dispatch',
+      isMutation: true,
+    });
     const { deliveryPodService } = await import('../services/delivery-pod.service');
     const result = await deliveryPodService.recordDeliveryFailure(
       { ...payload.data, companyId: ctx.companyId.toString() },
@@ -54,11 +60,13 @@ export const getSignedPodMediaUrlFn = createServerFn({ method: 'GET' })
   .validator(
     z.object({
       storagePath: z.string().min(1),
-      expiresInSeconds: z.number().optional(),
+      expiresInSeconds: z.number().int().min(10).max(900).optional().default(300),
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
     if (payload.storagePath.includes('..')) {
       throw new Error('FORBIDDEN: Invalid POD storage path');
     }
@@ -90,7 +98,10 @@ export const cancelShipmentFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.cancel',
+      isMutation: true,
+    });
     const { deliveryPodService } = await import('../services/delivery-pod.service');
     const result = await deliveryPodService.cancelShipment(
       { ...payload.data, companyId: ctx.companyId.toString() },

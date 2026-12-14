@@ -19,7 +19,10 @@ export const reviewDeliveryOutcomeFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.dispatch',
+      isMutation: true,
+    });
     const { deliveryReviewService } = await import('../services/delivery-review.service');
     const result = await deliveryReviewService.reviewDeliveryOutcome(
       { ...payload.data, companyId: ctx.companyId.toString() },
@@ -36,7 +39,9 @@ export const listPendingReviewsFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
     const { deliveryReviewService } = await import('../services/delivery-review.service');
     const reviews = await deliveryReviewService.listPendingReviews(
       ctx.companyId.toString(),

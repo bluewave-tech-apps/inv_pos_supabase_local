@@ -90,7 +90,7 @@ export const resolveRecountServerFn = createServerFn({ method: 'POST' })
       const recountRow = await prisma.inventoryCountRecount.findFirst({
         where: {
           id: data.input.recountId,
-          session: { companyId: ctx.companyId },
+          countSession: { companyId: ctx.companyId },
         },
         select: { id: true },
       });
@@ -149,7 +149,7 @@ export const logVarianceInvestigationServerFn = createServerFn({ method: 'POST' 
       const varianceRow = await prisma.inventoryCountVariance.findFirst({
         where: {
           id: data.input.varianceId,
-          session: { companyId: ctx.companyId },
+          countSession: { companyId: ctx.companyId },
         },
         select: { id: true },
       });

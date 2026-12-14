@@ -792,12 +792,11 @@ async function cleanupTestStorageObjects(
   }
 
   const supabaseUrl = process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL;
-  const serviceKey =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.VITE_SUPABASE_SECRET_KEY;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!supabaseUrl || !serviceKey) {
     throw new Error(
-      'Missing VITE_SUPABASE_URL/SUPABASE_URL or VITE_SUPABASE_SECRET_KEY/SUPABASE_SERVICE_ROLE_KEY for Storage API cleanup.',
+      'Missing VITE_SUPABASE_URL/SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY for Storage API cleanup.',
     );
   }
 

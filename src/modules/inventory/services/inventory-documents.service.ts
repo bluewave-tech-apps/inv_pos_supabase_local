@@ -3,8 +3,8 @@
  * Feature: 006-inventory-items-tracking (US7 / T059)
  */
 
-import { prisma } from '@/lib/db/prisma'
 import { getSupabaseAdmin } from '@/lib/supabase/admin'
+import { prisma } from '@/lib/db/prisma'
 import {
   AttachItemDocumentMetadataSchema,
   GetDocumentDownloadUrlSchema,
@@ -17,6 +17,24 @@ import type { InventoryItemDocumentDto } from '../types/inventory-documents.type
 import { recordInventoryAuditLog } from './inventory-audit.service'
 
 const INVENTORY_DOCUMENTS_BUCKET = 'inventory-documents'
+
+export function assertCompanyScopedFilePath(companyId: bigint, filePath: string): string {
+  const normalizedPath = filePath.trim()
+  if (
+    !normalizedPath ||
+    normalizedPath.includes('..') ||
+    normalizedPath.includes('\\') ||
+    normalizedPath.startsWith('/') ||
+    /[\x00-\x1f\x7f]/.test(normalizedPath)
+  ) {
+    throw new Error('Invalid document file path')
+  }
+  const expectedPrefix = `${companyId.toString()}/`
+  if (!normalizedPath.startsWith(expectedPrefix)) {
+    throw new Error('FORBIDDEN: Document storage path must be scoped to your company')
+  }
+  return normalizedPath
+}
 
 function toDateStr(d: Date | null | undefined): string | null {
   if (!d) return null
@@ -84,15 +102,7 @@ export async function attachItemDocumentMetadata(
   actorEmployeeId?: bigint | null
 ): Promise<InventoryItemDocumentDto> {
   const input = AttachItemDocumentMetadataSchema.parse(rawInput)
-  const normalizedPath = input.filePath.trim()
-  if (
-    !normalizedPath ||
-    normalizedPath.includes('..') ||
-    normalizedPath.includes('\\') ||
-    normalizedPath.startsWith('/')
-  ) {
-    throw new Error('Invalid document file path')
-  }
+  const normalizedPath = assertCompanyScopedFilePath(companyId, input.filePath)
   const inventoryItemId = BigInt(input.inventoryItemId)
 
   const created = await prisma.$transaction(async (tx) => {
@@ -112,7 +122,7 @@ export async function attachItemDocumentMetadata(
         documentCategory: input.documentCategory,
         title: input.title,
         fileName: input.fileName,
-        filePath: input.filePath,
+        filePath: normalizedPath,
         fileSizeBytes: BigInt(input.fileSizeBytes),
         mimeType: input.mimeType,
         expirationDate: expDate,
@@ -167,10 +177,11 @@ export async function deleteItemDocument(
 
     // Try deleting from Supabase Storage if configured
     try {
+      const safeFilePath = assertCompanyScopedFilePath(companyId, existing.filePath)
       const admin = getSupabaseAdmin()
-      await admin.storage.from(INVENTORY_DOCUMENTS_BUCKET).remove([existing.filePath])
+      await admin.storage.from(INVENTORY_DOCUMENTS_BUCKET).remove([safeFilePath])
     } catch {
-      // Non-fatal if storage file already removed or offline
+      // Non-fatal if storage file already removed, offline, or invalid legacy path
     }
 
     await tx.inventoryItemDocument.delete({
@@ -213,10 +224,13 @@ export async function generateDocumentDownloadUrl(
     throw new Error('Document not found in company')
   }
 
+  const safeFilePath = assertCompanyScopedFilePath(companyId, doc.filePath)
+  const safeTtlSeconds = Math.min(Math.max(Math.trunc(input.expiresInSeconds ?? 300), 10), 900)
+
   const admin = getSupabaseAdmin()
   const { data, error } = await admin.storage
     .from(INVENTORY_DOCUMENTS_BUCKET)
-    .createSignedUrl(doc.filePath, input.expiresInSeconds, {
+    .createSignedUrl(safeFilePath, safeTtlSeconds, {
       download: doc.fileName,
     })
 

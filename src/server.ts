@@ -74,11 +74,14 @@ export default createServerEntry({
     const isStateChanging = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(
       request.method.toUpperCase(),
     )
+    const isWebhookPath =
+      pathname.startsWith('/api/webhooks/') ||
+      pathname.startsWith('/webhooks/') ||
+      /^\/api\/sales-channels\/[^/]+\/webhooks\//.test(pathname)
     const shouldPrebindTenantContext =
       isApiOrServerFn &&
       !pathname.startsWith('/api/ready') &&
-      !pathname.startsWith('/api/webhooks/') &&
-      !pathname.startsWith('/webhooks/')
+      !isWebhookPath
 
     let response = await runWithTenantRequestScope(async () => {
       if (shouldPrebindTenantContext) {

@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import { PrismaClient, Prisma, $Enums } from '../../generated/prisma/client.ts'
 import { PrismaPg } from '@prisma/adapter-pg'
 import pg from 'pg'
@@ -37,8 +38,12 @@ function resolveSslConfig(): pg.PoolConfig['ssl'] {
     return { rejectUnauthorized: false }
   }
   if (rawSsl === 'true' || rawSsl === 'require') {
+    const rejectUnauthorized = process.env.PG_SSL_REJECT_UNAUTHORIZED !== 'false'
+    const caPath = process.env.PG_SSL_CA_PATH?.trim()
+    const ca = caPath && fs.existsSync(caPath) ? fs.readFileSync(caPath, 'utf8') : undefined
     return {
-      rejectUnauthorized: process.env.PG_SSL_REJECT_UNAUTHORIZED !== 'false',
+      rejectUnauthorized,
+      ...(ca ? { ca } : {}),
     }
   }
   return undefined
@@ -160,12 +165,12 @@ function initializePrismaAndPool(targetConnectionString: string): {
     log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
   })
 
-  if (process.env.NODE_ENV !== 'production') {
-    globalForPrisma.prisma = createdPrisma
-    globalForPrisma.pgPool = createdPool
-    globalForPrisma.pgConnectionString = targetConnectionString
-    globalForPrisma.prismaSchemaFingerprint = targetSchemaFingerprint
-  }
+  // Persist singleton references in all environments so prod-server's graceful shutdown
+  // can call closeDbPoolsIfActive() on globalThis.pgPool and drain connections cleanly.
+  globalForPrisma.prisma = createdPrisma
+  globalForPrisma.pgPool = createdPool
+  globalForPrisma.pgConnectionString = targetConnectionString
+  globalForPrisma.prismaSchemaFingerprint = targetSchemaFingerprint
 
   return {
     prismaClient: createdPrisma,
@@ -180,9 +185,7 @@ export const pgPool = poolInstance
 
 const schemaClientCache: Map<string, PrismaClient> =
   globalForPrisma.schemaPrismaClients ?? new Map<string, PrismaClient>()
-if (process.env.NODE_ENV !== 'production') {
-  globalForPrisma.schemaPrismaClients = schemaClientCache
-}
+globalForPrisma.schemaPrismaClients = schemaClientCache
 
 class TenantScopedPrismaPg extends PrismaPg {
   private readonly tenantSchema: string

@@ -18,7 +18,9 @@ export const getFulfillmentDashboardKPIsFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['sales.fulfillment.dashboard', 'sales.fulfillment.view'],
+    });
     const { fulfillmentAnalyticsService } = await import(
       '../services/fulfillment-analytics.service'
     );

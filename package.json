@@ -119,5 +119,17 @@
     "workbox-precaching": "^7.4.1",
     "workbox-routing": "^7.4.1",
     "workbox-strategies": "^7.4.1"
+  },
+  "pnpm": {
+    "overrides": {
+      "unzipper": ">=0.12.5",
+      "cross-spawn": ">=7.1.1",
+      "effect": ">=3.22.1",
+      "glob": ">=14.0.6",
+      "minimatch": ">=11.0.8",
+      "terser": ">=5.51.3",
+      "uuid": ">=11.1.1",
+      "tinypool": ">=2.1.2"
+    }
   }
 }

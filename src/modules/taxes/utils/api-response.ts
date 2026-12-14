@@ -1,5 +1,6 @@
 import { ZodError } from 'zod'
 import { defaultSecurityHeaders } from '@/lib/security/headers'
+import { sanitizeClientErrorMessage } from '@/lib/security/error-sanitizer'
 import { AuthGuardError } from '@/modules/auth/services/request-guard.server'
 import { TaxDomainError } from '../types/tax.errors'
 
@@ -56,7 +57,18 @@ export function taxJsonError(error: unknown, fallbackStatus = 400): Response {
     )
   }
 
-  const message = error instanceof Error ? error.message : 'Unexpected tax server error'
+  const sanitized = sanitizeClientErrorMessage(error, 'Unexpected tax server error')
+  if (sanitized.isInternalError) {
+    return new Response(JSON.stringify({ error: sanitized.message }), {
+      status: 500,
+      headers: {
+        'Content-Type': 'application/json',
+        ...defaultSecurityHeaders,
+      },
+    })
+  }
+
+  const message = sanitized.message
   const lower = message.toLowerCase()
   let status = fallbackStatus
   if (lower.includes('unauthorized')) status = 401

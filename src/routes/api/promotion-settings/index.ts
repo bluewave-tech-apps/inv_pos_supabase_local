@@ -6,22 +6,14 @@ export const Route = createFileRoute('/api/promotion-settings/')({
     handlers: {
       GET: async ({ request }) => {
         try {
-          const url = new URL(request.url)
-          const { getTenantContext } = await import('@/modules/products/api/tenant-context.server')
-          const { authorizePromotionOperation } = await import(
-            '@/modules/promotions/services/promotion-auth.service'
+          const { requireAuthorizedPromotionContext } = await import(
+            '@/modules/promotions/utils/promotion-request-guard.server'
           )
           const { promotionSettingsService } = await import(
             '@/modules/promotions/services/promotion-settings.service'
           )
-          const ctx = await getTenantContext()
-          await authorizePromotionOperation({
-            permission: 'promotions.settings.view',
-            employeeId: ctx.employeeId?.toString() ?? null,
-          })
-          const res = await promotionSettingsService.getSettings(
-            url.searchParams.get('companyId') ?? ctx.companyId.toString()
-          )
+          const ctx = await requireAuthorizedPromotionContext('promotions.settings.view', request)
+          const res = await promotionSettingsService.getSettings(ctx.companyId.toString())
           return jsonOk(res)
         } catch (err) {
           return jsonError(err)
@@ -30,14 +22,16 @@ export const Route = createFileRoute('/api/promotion-settings/')({
       PATCH: async ({ request }) => {
         try {
           const body = await parseJsonBody(request)
-          const { getTenantContext } = await import('@/modules/products/api/tenant-context.server')
+          const { requireAuthorizedPromotionContext } = await import(
+            '@/modules/promotions/utils/promotion-request-guard.server'
+          )
           const { promotionSettingsService } = await import(
             '@/modules/promotions/services/promotion-settings.service'
           )
-          const ctx = await getTenantContext()
+          const ctx = await requireAuthorizedPromotionContext('promotions.settings.manage', request)
           const res = await promotionSettingsService.updateSettings(
-            String(body.companyId ?? ctx.companyId),
-            body.actorEmployeeId ?? ctx.employeeId?.toString() ?? null,
+            ctx.companyId.toString(),
+            ctx.employeeId > 0n ? ctx.employeeId.toString() : null,
             body
           )
           return jsonOk(res)

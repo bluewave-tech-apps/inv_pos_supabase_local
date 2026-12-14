@@ -6,7 +6,7 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import { getTenantContext } from '@/modules/products/api/tenant-context.server';
+import { requireAuthorizedSupplierContext } from '../utils/supplier-auth.server';
 import { SupplierEvaluationService } from '../services/supplier-evaluation.service';
 import {
   CreateEvaluationSchema,
@@ -27,7 +27,7 @@ const ScorecardQuerySchema = z.object({
 export const calculateAutomatedScorecardServerFn = createServerFn({ method: 'GET' })
   .validator((data: unknown) => ScorecardQuerySchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext('suppliers.evaluation.view');
     return await getEvaluationService().calculateAutomatedScorecard(
       BigInt(data.supplierId),
       ctx.companyId,
@@ -44,7 +44,9 @@ export const calculateAutomatedScorecardServerFn = createServerFn({ method: 'GET
 export const saveAutomatedScorecardServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => ScorecardQuerySchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext('suppliers.evaluation.manage', {
+      isMutation: true,
+    });
     return await getEvaluationService().saveAutomatedScorecard(
       BigInt(data.supplierId),
       ctx.companyId,
@@ -52,7 +54,7 @@ export const saveAutomatedScorecardServerFn = createServerFn({ method: 'POST' })
         periodStart: new Date(data.periodStart),
         periodEnd: new Date(data.periodEnd),
       },
-      ctx.employeeId || 1n
+      ctx.employeeId
     );
   });
 
@@ -62,10 +64,12 @@ export const saveAutomatedScorecardServerFn = createServerFn({ method: 'POST' })
 export const createManualEvaluationServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CreateEvaluationSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext('suppliers.evaluation.manage', {
+      isMutation: true,
+    });
     return await getEvaluationService().createManualEvaluation(data, {
       companyId: ctx.companyId,
-      employeeId: ctx.employeeId || 1n,
+      employeeId: ctx.employeeId,
     });
   });
 
@@ -75,10 +79,12 @@ export const createManualEvaluationServerFn = createServerFn({ method: 'POST' })
 export const approveEvaluationServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => ApproveEvaluationSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext('suppliers.evaluation.manage', {
+      isMutation: true,
+    });
     return await getEvaluationService().approveEvaluation(data, {
       companyId: ctx.companyId,
-      employeeId: ctx.employeeId || 1n,
+      employeeId: ctx.employeeId,
     });
   });
 
@@ -88,7 +94,7 @@ export const approveEvaluationServerFn = createServerFn({ method: 'POST' })
 export const listSupplierEvaluationsServerFn = createServerFn({ method: 'GET' })
   .validator((supplierId: unknown) => z.string().min(1).parse(supplierId))
   .handler(async ({ data: supplierId }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext('suppliers.evaluation.view');
     return await getEvaluationService().listSupplierEvaluations(
       BigInt(supplierId),
       ctx.companyId

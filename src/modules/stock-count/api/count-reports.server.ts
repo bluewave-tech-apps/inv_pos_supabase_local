@@ -12,7 +12,9 @@ export const getAccuracyReportServerFn = createServerFn({ method: 'GET' })
   .validator(StockCountReportFilterSchema)
   .handler(async ({ data }) => {
     try {
-      const ctx = await requireAuthenticatedContext();
+      const ctx = await requireAuthenticatedContext({
+        requiredPermission: ['stock_count.progress', 'stock_count.variances', 'inventory.items.view'],
+      });
       const { countReportsService } = await import('../services/count-reports.service');
       const result = await countReportsService.generateAccuracyReport({
         ...data,
@@ -28,7 +30,9 @@ export const getShrinkageReportServerFn = createServerFn({ method: 'GET' })
   .validator(StockCountReportFilterSchema)
   .handler(async ({ data }) => {
     try {
-      const ctx = await requireAuthenticatedContext();
+      const ctx = await requireAuthenticatedContext({
+        requiredPermission: ['stock_count.variances', 'stock_count.progress', 'inventory.items.view'],
+      });
       const { countReportsService } = await import('../services/count-reports.service');
       const result = await countReportsService.generateShrinkageReport({
         ...data,
@@ -44,7 +48,9 @@ export const getEmployeePerformanceReportServerFn = createServerFn({ method: 'GE
   .validator(StockCountReportFilterSchema)
   .handler(async ({ data }) => {
     try {
-      const ctx = await requireAuthenticatedContext();
+      const ctx = await requireAuthenticatedContext({
+        requiredPermission: ['stock_count.progress', 'stock_count.approvals', 'inventory.items.view'],
+      });
       const { countReportsService } = await import('../services/count-reports.service');
       const result = await countReportsService.generateEmployeePerformanceReport({
         ...data,
@@ -60,7 +66,9 @@ export const getPosLockImpactReportServerFn = createServerFn({ method: 'GET' })
   .validator(StockCountReportFilterSchema)
   .handler(async ({ data }) => {
     try {
-      const ctx = await requireAuthenticatedContext();
+      const ctx = await requireAuthenticatedContext({
+        requiredPermission: ['stock_count.progress', 'stock_count.active', 'inventory.items.view'],
+      });
       const { countReportsService } = await import('../services/count-reports.service');
       const result = await countReportsService.generatePosLockImpactReport({
         ...data,
@@ -81,7 +89,10 @@ export const exportReportCsvServerFn = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }) => {
     try {
-      const ctx = await requireAuthenticatedContext();
+      const ctx = await requireAuthenticatedContext({
+        requiredPermission: ['stock_count.variances', 'stock_count.progress', 'inventory.items.view'],
+        isMutation: true,
+      });
       const { countReportsService } = await import('../services/count-reports.service');
       const { reportType } = data;
       const filter = { ...data.filter, companyId: ctx.companyId.toString() };

@@ -20,7 +20,10 @@ export const createCountPlanServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['stock_count.active', 'stock_count.approvals', 'inventory.items.update'],
+      isMutation: true,
+    });
     const { countPlanService } = await import('../services/count-plan.service');
     return await countPlanService.createPlan(
       { ...payload.data, companyId: ctx.companyId.toString() },
@@ -36,7 +39,10 @@ export const updateCountPlanServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['stock_count.active', 'stock_count.approvals', 'inventory.items.update'],
+      isMutation: true,
+    });
     const existing = await prisma.inventoryCountPlan.findFirst({
       where: { id: payload.data.id, companyId: ctx.companyId },
       select: { id: true },
@@ -51,7 +57,9 @@ export const updateCountPlanServerFn = createServerFn({ method: 'POST' })
 export const getCountPlanByIdServerFn = createServerFn({ method: 'GET' })
   .validator(z.object({ id: z.string() }))
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['stock_count.active', 'stock_count.progress', 'inventory.items.view'],
+    });
     const existing = await prisma.inventoryCountPlan.findFirst({
       where: { id: payload.id, companyId: ctx.companyId },
       select: { id: true },
@@ -75,7 +83,9 @@ export const listCountPlansServerFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['stock_count.active', 'stock_count.progress', 'inventory.items.view'],
+    });
     const { countPlanService } = await import('../services/count-plan.service');
     return await countPlanService.listPlans({
       ...payload,

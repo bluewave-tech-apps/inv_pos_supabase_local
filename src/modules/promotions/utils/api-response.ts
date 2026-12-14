@@ -1,4 +1,6 @@
 import { defaultSecurityHeaders } from '@/lib/security/headers'
+import { sanitizeClientErrorMessage } from '@/lib/security/error-sanitizer'
+import { AuthGuardError } from '@/modules/auth/services/request-guard.server'
 
 export function serializeBigInts<T>(data: T): any {
   return JSON.parse(
@@ -17,11 +19,34 @@ export function jsonOk(payload: unknown, status = 200): Response {
 }
 
 export function jsonError(error: unknown, fallbackStatus = 400): Response {
-  const message = error instanceof Error ? error.message : 'Unexpected server error'
+  if (error instanceof AuthGuardError) {
+    return new Response(JSON.stringify({ error: error.message, code: error.code }), {
+      status: error.status,
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store, no-cache, must-revalidate, private',
+        ...defaultSecurityHeaders,
+      },
+    })
+  }
+
+  const sanitized = sanitizeClientErrorMessage(error, 'Unexpected server error')
+  if (sanitized.isInternalError) {
+    return new Response(JSON.stringify({ error: sanitized.message }), {
+      status: 500,
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store, no-cache, must-revalidate, private',
+        ...defaultSecurityHeaders,
+      },
+    })
+  }
+
+  const message = sanitized.message
   const lower = message.toLowerCase()
   let status = fallbackStatus
-  if (
-    lower.includes('unauthorized') ||
+  if (lower.includes('unauthorized')) status = 401
+  else if (
     lower.includes('forbidden') ||
     lower.includes('segregation of duties')
   )
@@ -33,6 +58,7 @@ export function jsonError(error: unknown, fallbackStatus = 400): Response {
     status,
     headers: {
       'Content-Type': 'application/json',
+      'Cache-Control': 'no-store, no-cache, must-revalidate, private',
       ...defaultSecurityHeaders,
     },
   })

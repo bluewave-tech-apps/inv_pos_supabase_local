@@ -4,6 +4,8 @@
  */
 
 import { defaultSecurityHeaders } from '@/lib/security/headers'
+import { sanitizeClientErrorMessage } from '@/lib/security/error-sanitizer'
+import { AuthGuardError } from '@/modules/auth/services/request-guard.server'
 import { ZodError } from 'zod'
 import { SalesChannelAuthError } from '../services/sales-channel-auth.service'
 
@@ -29,6 +31,17 @@ export function jsonCreated(payload: unknown): Response {
 }
 
 export function jsonError(error: unknown, fallbackStatus = 400): Response {
+  if (error instanceof AuthGuardError) {
+    return new Response(JSON.stringify({ error: error.message, code: error.code }), {
+      status: error.status,
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store, no-cache, must-revalidate, private',
+        ...defaultSecurityHeaders,
+      },
+    })
+  }
+
   if (error instanceof SalesChannelAuthError) {
     const status = error.code === 'UNAUTHORIZED' ? 401 : 403
     return new Response(JSON.stringify({ error: error.message, code: error.code }), {
@@ -59,13 +72,22 @@ export function jsonError(error: unknown, fallbackStatus = 400): Response {
   }
 
   const errObj = error as { code?: string; message?: string }
-  const message =
-    error instanceof Error
-      ? error.message
-      : typeof errObj?.message === 'string'
-        ? errObj.message
-        : 'Unexpected server error'
+  const sanitized = sanitizeClientErrorMessage(error, 'Unexpected server error')
+  if (sanitized.isInternalError) {
+    return new Response(
+      JSON.stringify({ error: sanitized.message, code: 'INTERNAL_ERROR' }),
+      {
+        status: 500,
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-store, no-cache, must-revalidate, private',
+          ...defaultSecurityHeaders,
+        },
+      }
+    )
+  }
 
+  const message = sanitized.message
   const lower = message.toLowerCase()
   let status = fallbackStatus
   let code = errObj?.code

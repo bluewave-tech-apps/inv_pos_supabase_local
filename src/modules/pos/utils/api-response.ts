@@ -1,4 +1,6 @@
 import { defaultSecurityHeaders } from '@/lib/security/headers'
+import { sanitizeClientErrorMessage } from '@/lib/security/error-sanitizer'
+import { AuthGuardError } from '@/modules/auth/services/request-guard.server'
 import { ZodError } from 'zod'
 import { PosAuthorizationError } from '../services/pos-authorization.service'
 import { PosPinError } from '../services/pos-pin.service'
@@ -27,6 +29,13 @@ export function jsonCreated(payload: unknown): Response {
 }
 
 export function jsonError(error: unknown, fallbackStatus = 400): Response {
+  if (error instanceof AuthGuardError) {
+    return new Response(JSON.stringify({ error: error.message, code: error.code }), {
+      status: error.status,
+      headers: PRIVATE_NO_STORE_HEADERS,
+    })
+  }
+
   if (error instanceof PosAuthorizationError) {
     return new Response(JSON.stringify({ error: error.message, code: error.code }), {
       status: 403,
@@ -53,10 +62,19 @@ export function jsonError(error: unknown, fallbackStatus = 400): Response {
     )
   }
 
-  const message = error instanceof Error ? error.message : 'Unexpected server error'
+  const sanitized = sanitizeClientErrorMessage(error, 'Unexpected server error')
+  if (sanitized.isInternalError) {
+    return new Response(JSON.stringify({ error: sanitized.message }), {
+      status: 500,
+      headers: PRIVATE_NO_STORE_HEADERS,
+    })
+  }
+
+  const message = sanitized.message
   const lower = message.toLowerCase()
   let status = fallbackStatus
-  if (lower.includes('unauthorized') || lower.includes('forbidden')) status = 403
+  if (lower.includes('unauthorized')) status = 401
+  else if (lower.includes('forbidden')) status = 403
   else if (lower.includes('not found')) status = 404
   else if (
     lower.includes('conflict') ||

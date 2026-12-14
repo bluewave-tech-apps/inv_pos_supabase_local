@@ -11,8 +11,20 @@ import { getSupabaseAdmin } from '../src/lib/supabase/admin.ts'
 async function bootstrapSuperAdmin() {
   console.log('🚀 Starting Super Administrator Bootstrap...')
 
-  const adminEmail = process.env.INITIAL_SUPER_ADMIN_EMAIL || 'ahmedmedodev@gmail.com'
-  const adminPassword = process.env.INITIAL_SUPER_ADMIN_PASSWORD || 'Ahmed@2020'
+  const adminEmail = process.env.INITIAL_SUPER_ADMIN_EMAIL?.trim()
+  const adminPassword = process.env.INITIAL_SUPER_ADMIN_PASSWORD
+
+  if (!adminEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail)) {
+    throw new Error(
+      'INITIAL_SUPER_ADMIN_EMAIL environment variable is required and must be a valid email address.',
+    )
+  }
+
+  if (!adminPassword || adminPassword.length < 16) {
+    throw new Error(
+      'INITIAL_SUPER_ADMIN_PASSWORD environment variable is required and must be at least 16 characters.',
+    )
+  }
 
   const supabaseAdmin = getSupabaseAdmin()
 
@@ -285,7 +297,7 @@ async function bootstrapSuperAdmin() {
   console.log('🎉 Super Administrator Bootstrap Complete!')
   console.log('------------------------------------------------------')
   console.log(`Email:        ${adminEmail}`)
-  console.log(`Password:     ${adminPassword}`)
+  console.log('Password:     [configured via INITIAL_SUPER_ADMIN_PASSWORD env]')
   console.log(`Role:         SUPER_ADMIN (Company Scope)`)
   console.log(`Auth UUID:    ${authUserId}`)
   console.log(`Employee ID:  ${employee.id} (${employee.employeeNumber})`)

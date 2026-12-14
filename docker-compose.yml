@@ -10,7 +10,7 @@ services:
       args:
         VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
         VITE_SUPABASE_KEY: ${VITE_SUPABASE_KEY:-}
-        NODE_MAX_OLD_SPACE_SIZE: ${NODE_MAX_OLD_SPACE_SIZE:-3072}
+        BUILD_NODE_MAX_OLD_SPACE_SIZE: ${BUILD_NODE_MAX_OLD_SPACE_SIZE:-3072}
     restart: unless-stopped
     stop_grace_period: 20s
     cap_drop:
@@ -18,8 +18,9 @@ services:
     security_opt:
       - no-new-privileges:true
     read_only: true
+    pids_limit: 200
     tmpfs:
-      - /tmp:rw,nosuid,nodev,size=64m
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
     expose:
       - "3000"
     environment:
@@ -28,12 +29,17 @@ services:
       PORT: ${PORT:-3000}
       SHUTDOWN_TIMEOUT_MS: ${SHUTDOWN_TIMEOUT_MS:-15000}
       REQUEST_TIMEOUT_MS: ${REQUEST_TIMEOUT_MS:-60000}
-      NODE_OPTIONS: "--max-old-space-size=${NODE_MAX_OLD_SPACE_SIZE:-768}"
+      NODE_OPTIONS: "--max-old-space-size=${RUNTIME_NODE_MAX_OLD_SPACE_SIZE:-768}"
       APP_URL: ${APP_URL:-}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
+      TRUST_PROXY: ${TRUST_PROXY:-true}
+      TRUST_CLOUDFLARE: ${TRUST_CLOUDFLARE:-false}
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
       DATABASE_URL: ${DATABASE_URL:-}
       DIRECT_URL: ${DIRECT_URL:-}
-      PG_SSL: ${PG_SSL:-}
+      PG_SSL: ${PG_SSL:-require}
       PG_SSL_REJECT_UNAUTHORIZED: ${PG_SSL_REJECT_UNAUTHORIZED:-true}
+      PG_SSL_CA_PATH: ${PG_SSL_CA_PATH:-}
       PG_POOL_MAX: ${PG_POOL_MAX:-10}
       PG_IDLE_TIMEOUT_MS: ${PG_IDLE_TIMEOUT_MS:-30000}
       PG_CONNECTION_TIMEOUT_MS: ${PG_CONNECTION_TIMEOUT_MS:-5000}
@@ -44,6 +50,7 @@ services:
       INTEGRATION_ENCRYPTION_KEY: ${INTEGRATION_ENCRYPTION_KEY:-}
       INTEGRATION_ENCRYPTION_KEY_VERSION: ${INTEGRATION_ENCRYPTION_KEY_VERSION:-1}
       BANKING_ENCRYPTION_KEY: ${BANKING_ENCRYPTION_KEY:-}
+      SUPPORT_SESSION_SECRET: ${SUPPORT_SESSION_SECRET:-}
       RUN_MIGRATIONS: ${RUN_MIGRATIONS:-false}
       CSP_EXTRA_CONNECT_SRC: ${CSP_EXTRA_CONNECT_SRC:-}
       FLEETBASE_HOST: ${FLEETBASE_HOST:-}
@@ -57,7 +64,7 @@ services:
         reservations:
           memory: ${APP_MEMORY_RESERVATION:-256M}
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS --max-time 3 http://127.0.0.1:$${PORT:-3000}/api/health >/dev/null || exit 1"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 15s
       timeout: 5s
       retries: 3

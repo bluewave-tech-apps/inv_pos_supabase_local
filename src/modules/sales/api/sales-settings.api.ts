@@ -8,16 +8,18 @@ import { z } from 'zod'
 import { updateAdvancedPricingSettingsSchema } from '@/modules/pricing/schemas/advanced-pricing.schema'
 
 export const getSalesSettingsHubServerFn = createServerFn({ method: 'GET' }).handler(async () => {
-  const { getTenantContext } = await import('@/modules/products/api/tenant-context.server')
-  const { requirePricingPermission } = await import('@/modules/pricing/utils/pricing-auth.server')
+  const { requireAuthenticatedContext } = await import(
+    '@/modules/auth/services/request-guard.server'
+  )
   const { salesSettingsService } = await import('../services/sales-settings.service')
 
-  await requirePricingPermission('sales.settings.view')
-  const ctx = await getTenantContext()
+  const ctx = await requireAuthenticatedContext({
+    requiredPermission: 'sales.settings.view',
+  })
   return (await salesSettingsService.getHubSummary({
     companyId: ctx.companyId,
     actorEmployeeId: ctx.employeeId,
-    enforceRbac: false,
+    enforceRbac: ctx.employeeId > 0n,
   })) as any
 })
 
@@ -37,8 +39,9 @@ export const updateSalesSettingsSectionServerFn = createServerFn({ method: 'POST
       .parse(data)
   )
   .handler(async ({ data }) => {
-    const { getTenantContext } = await import('@/modules/products/api/tenant-context.server')
-    const { requirePricingPermission } = await import('@/modules/pricing/utils/pricing-auth.server')
+    const { requireAuthenticatedContext } = await import(
+      '@/modules/auth/services/request-guard.server'
+    )
     const { salesSettingsService } = await import('../services/sales-settings.service')
 
     const permMap: Record<typeof data.section, string> = {
@@ -48,16 +51,18 @@ export const updateSalesSettingsSectionServerFn = createServerFn({ method: 'POST
       APPROVAL_RULES: 'sales.settings.approvals.manage',
       PRICE_OVERRIDE: 'sales.settings.price_override.manage',
     }
-    await requirePricingPermission(permMap[data.section])
-    const ctx = await getTenantContext()
-    if (!ctx.employeeId) throw new Error('Active employee context required.')
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: permMap[data.section],
+      isMutation: true,
+    })
+    if (ctx.employeeId <= 0n) throw new Error('Active employee context required.')
 
     await salesSettingsService.updatePricingSettingsSection({
       companyId: ctx.companyId,
       actorEmployeeId: ctx.employeeId,
       section: data.section,
       data: data.settings,
-      enforceRbac: false,
+      enforceRbac: true,
     })
 
     return { ok: true }
@@ -68,18 +73,21 @@ export const setCompanyDefaultSalesChannelServerFn = createServerFn({ method: 'P
     z.object({ salesChannelId: z.string().uuid().nullable() }).parse(data)
   )
   .handler(async ({ data }) => {
-    const { getTenantContext } = await import('@/modules/products/api/tenant-context.server')
-    const { requirePricingPermission } = await import('@/modules/pricing/utils/pricing-auth.server')
+    const { requireAuthenticatedContext } = await import(
+      '@/modules/auth/services/request-guard.server'
+    )
     const { salesSettingsService } = await import('../services/sales-settings.service')
 
-    await requirePricingPermission('sales.settings.default_channel.manage')
-    const ctx = await getTenantContext()
-    if (!ctx.employeeId) throw new Error('Active employee context required.')
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.settings.default_channel.manage',
+      isMutation: true,
+    })
+    if (ctx.employeeId <= 0n) throw new Error('Active employee context required.')
 
     return salesSettingsService.setCompanyDefaultChannel({
       companyId: ctx.companyId,
       actorEmployeeId: ctx.employeeId,
       salesChannelId: data.salesChannelId,
-      enforceRbac: false,
+      enforceRbac: true,
     })
   })

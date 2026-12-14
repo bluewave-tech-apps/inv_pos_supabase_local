@@ -19,6 +19,9 @@ import {
  */
 export const getFleetbaseAccountInfoFn = createServerFn({ method: 'GET' }).handler(
   async () => {
+    await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
     const { fleetbaseAdapterService } = await import(
       '../services/fleetbase-adapter.service'
     );
@@ -31,6 +34,9 @@ export const getFleetbaseAccountInfoFn = createServerFn({ method: 'GET' }).handl
  */
 export const getFleetbaseOrderConfigsFn = createServerFn({ method: 'GET' }).handler(
   async () => {
+    await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
     const { fleetbaseAdapterService } = await import(
       '../services/fleetbase-adapter.service'
     );
@@ -50,6 +56,9 @@ export const getFleetbasePlacesFn = createServerFn({ method: 'GET' })
       .optional()
   )
   .handler(async ({ data }) => {
+    await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
     const { fleetbaseAdapterService } = await import(
       '../services/fleetbase-adapter.service'
     );
@@ -70,6 +79,9 @@ export const getFleetbaseCustomersFn = createServerFn({ method: 'GET' })
       .optional()
   )
   .handler(async ({ data }) => {
+    await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
     const { fleetbaseAdapterService } = await import(
       '../services/fleetbase-adapter.service'
     );
@@ -91,6 +103,9 @@ export const getFleetbaseServiceRatesFn = createServerFn({ method: 'GET' })
       .optional()
   )
   .handler(async ({ data }) => {
+    await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
     const { fleetbaseAdapterService } = await import(
       '../services/fleetbase-adapter.service'
     );
@@ -113,6 +128,9 @@ export const getFleetbaseServiceQuotesFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data }) => {
+    await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
     const { fleetbaseAdapterService } = await import(
       '../services/fleetbase-adapter.service'
     );
@@ -136,6 +154,9 @@ export const getFleetbaseOrdersFn = createServerFn({ method: 'GET' })
       .optional()
   )
   .handler(async ({ data }) => {
+    await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
     const { fleetbaseAdapterService } = await import(
       '../services/fleetbase-adapter.service'
     );
@@ -156,7 +177,10 @@ export const approveAndDispatchToFleetbaseFn = createServerFn({ method: 'POST' }
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.dispatch',
+      isMutation: true,
+    });
     const { prisma } = await import('@/lib/db/prisma');
     const { shipmentOrchestrationService } = await import(
       '../services/shipment-orchestration.service'
@@ -222,7 +246,10 @@ export const syncShipmentToFleetbaseFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.dispatch',
+      isMutation: true,
+    });
     const { fleetbaseAdapterService } = await import(
       '../services/fleetbase-adapter.service'
     );
@@ -244,7 +271,10 @@ export const syncFleetbaseShipmentsFn = createServerFn({ method: 'POST' })
       .optional()
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.dispatch',
+      isMutation: true,
+    });
     const { fleetbaseSyncService } = await import(
       '../services/fleetbase-sync.service'
     );
@@ -264,7 +294,10 @@ export const syncSingleShipmentFromFleetbaseFn = createServerFn({ method: 'POST'
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.dispatch',
+      isMutation: true,
+    });
     const { fleetbaseSyncService } = await import(
       '../services/fleetbase-sync.service'
     );
@@ -292,7 +325,10 @@ export const assignFleetbaseDriverFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.dispatch',
+      isMutation: true,
+    });
     const { fleetbaseAdapterService } = await import(
       '../services/fleetbase-adapter.service'
     );
@@ -314,7 +350,9 @@ export const getDriverTelemetryFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
     const { fleetbaseAdapterService } = await import(
       '../services/fleetbase-adapter.service'
     );
@@ -334,7 +372,9 @@ export const getShipmentLiveTrackingFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
     const { fleetbaseAdapterService } = await import(
       '../services/fleetbase-adapter.service'
     );

@@ -5,7 +5,7 @@
  */
 
 import { createServerFn } from '@tanstack/react-start';
-import { getTenantContext } from '@/modules/products/api/tenant-context.server';
+import { requireAuthorizedSupplierContext } from '../utils/supplier-auth.server';
 import { SupplierReportsService } from '../services/supplier-reports.service';
 import {
   SupplierReportFilterSchema,
@@ -20,7 +20,7 @@ const getReportsService = () => new SupplierReportsService();
 export const getSupplierSpendSummaryServerFn = createServerFn({ method: 'GET' })
   .validator((filter: unknown) => SupplierReportFilterSchema.optional().parse(filter))
   .handler(async ({ data: filter }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext('suppliers.reports.view');
     return await getReportsService().getSupplierSpendSummary(ctx.companyId, filter);
   });
 
@@ -30,7 +30,7 @@ export const getSupplierSpendSummaryServerFn = createServerFn({ method: 'GET' })
 export const getSupplierComplianceMatrixServerFn = createServerFn({ method: 'GET' })
   .validator((filter: unknown) => SupplierReportFilterSchema.optional().parse(filter))
   .handler(async ({ data: filter }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext('suppliers.reports.view');
     return await getReportsService().getComplianceMatrix(ctx.companyId, filter);
   });
 
@@ -40,7 +40,7 @@ export const getSupplierComplianceMatrixServerFn = createServerFn({ method: 'GET
 export const getSupplierLeaderboardServerFn = createServerFn({ method: 'GET' })
   .validator((filter: unknown) => SupplierReportFilterSchema.optional().parse(filter))
   .handler(async ({ data: filter }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext('suppliers.reports.view');
     return await getReportsService().getPerformanceLeaderboard(ctx.companyId, filter);
   });
 
@@ -50,7 +50,7 @@ export const getSupplierLeaderboardServerFn = createServerFn({ method: 'GET' })
 export const getSupplierAnalyticsDashboardServerFn = createServerFn({ method: 'GET' })
   .validator((filter: unknown) => SupplierReportFilterSchema.optional().parse(filter))
   .handler(async ({ data: filter }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext('suppliers.reports.view');
     return await getReportsService().getAnalyticsDashboard(ctx.companyId, filter);
   });
 
@@ -60,7 +60,9 @@ export const getSupplierAnalyticsDashboardServerFn = createServerFn({ method: 'G
 export const exportSupplierReportServerFn = createServerFn({ method: 'POST' })
   .validator((options: unknown) => ExportSupplierReportSchema.parse(options))
   .handler(async ({ data: options }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext('suppliers.export.data', {
+      isMutation: true,
+    });
     return await getReportsService().generateExportData(ctx.companyId, options);
   });
 

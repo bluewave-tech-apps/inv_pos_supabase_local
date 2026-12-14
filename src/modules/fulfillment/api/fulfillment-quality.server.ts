@@ -21,7 +21,10 @@ export const recordQualityInspectionFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['sales.fulfillment.pack', 'sales.fulfillment.pick'],
+      isMutation: true,
+    });
     const { fulfillmentQualityService } = await import(
       '../services/fulfillment-quality.service'
     );
@@ -39,7 +42,10 @@ export const approveQualityOverrideFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.manage_backorders',
+      isMutation: true,
+    });
     const { fulfillmentQualityService } = await import(
       '../services/fulfillment-quality.service'
     );
@@ -60,7 +66,9 @@ export const listQualityInspectionsFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
     const companyIdBigInt = ctx.companyId;
 
     const inspections = await prisma.qualityInspectionRecord.findMany({

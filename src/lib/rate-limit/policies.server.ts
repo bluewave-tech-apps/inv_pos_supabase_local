@@ -110,6 +110,23 @@ export function shouldTrustProxy(
   return env.NODE_ENV === 'production'
 }
 
+export function shouldTrustCloudflare(
+  env: Record<string, string | undefined> = getEnv(),
+): boolean {
+  const flag = env.TRUST_CLOUDFLARE?.trim().toLowerCase()
+  return flag === 'true' || flag === '1'
+}
+
+export function getTrustedProxyHops(
+  env: Record<string, string | undefined> = getEnv(),
+): number {
+  const parsed = Number.parseInt(env.TRUSTED_PROXY_HOPS ?? '', 10)
+  if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 10) {
+    return parsed
+  }
+  return 1
+}
+
 export function getPolicyConfig(
   id: RateLimitPolicyId,
   env: Record<string, string | undefined> = getEnv(),

@@ -7,7 +7,29 @@
 	# Uncomment for on-prem LAN / self-signed internal CA:
 	# tls internal
 
-	encode zstd gzip
+	# Baseline security headers and server fingerprint suppression
+	header {
+		-Server
+		X-Frame-Options "DENY"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	}
+
+	# Block public source map exposure
+	@sourcemaps path *.map
+	respond @sourcemaps 404
+
+	# Global request body cap
+	request_body {
+		max_size 25MB
+	}
+
+	# Compress only static assets (never compress authenticated dynamic/API responses: BREACH mitigation)
+	@compressible path /assets/* /icons/* /manifest.webmanifest
+	encode @compressible zstd gzip
 
 	# Service Worker MUST NEVER be HTTP-cached
 	@sw path /sw.js
@@ -46,5 +68,7 @@
 		header_up Host {host}
 		header_up X-Real-IP {remote_host}
 		header_up X-Forwarded-Proto {scheme}
+		header_up -X-Forwarded-Host
+		header_up -CF-Connecting-IP
 	}
 }

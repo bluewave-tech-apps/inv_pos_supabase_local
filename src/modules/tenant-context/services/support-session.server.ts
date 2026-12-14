@@ -16,15 +16,32 @@ import { invalidateTenantContextByUser } from './tenant-context-cache.server'
 export const SUPPORT_SESSION_COOKIE_NAME = 'bw_support_session'
 const DEFAULT_TTL_MINUTES = 30
 
+let supportFallbackWarned = false
+
 function getSigningSecret(): string {
-  const secret =
-    process.env.SUPPORT_SESSION_SECRET?.trim() ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
-    process.env.DATABASE_URL?.trim()
-  if (!secret) {
-    throw new Error('Support session signing secret is not configured.')
+  const dedicated = process.env.SUPPORT_SESSION_SECRET?.trim()
+  if (dedicated) {
+    if (process.env.NODE_ENV === 'production' && dedicated.length < 32) {
+      throw new Error('SUPPORT_SESSION_SECRET must be at least 32 characters in production.')
+    }
+    return crypto.createHash('sha256').update(`bw-support:${dedicated}`).digest('hex')
   }
-  return crypto.createHash('sha256').update(`bw-support:${secret}`).digest('hex')
+
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('SUPPORT_SESSION_SECRET must be configured in production.')
+  }
+
+  const devFallback = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
+  if (!devFallback) {
+    throw new Error('SUPPORT_SESSION_SECRET is not configured.')
+  }
+  if (!supportFallbackWarned) {
+    supportFallbackWarned = true
+    console.warn(
+      '[support-session] SUPPORT_SESSION_SECRET is unset; falling back to derived key in non-production environment.',
+    )
+  }
+  return crypto.createHash('sha256').update(`bw-support-dev:${devFallback}`).digest('hex')
 }
 
 function signSessionId(sessionId: string): string {

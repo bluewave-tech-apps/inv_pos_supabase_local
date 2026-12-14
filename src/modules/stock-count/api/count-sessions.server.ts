@@ -20,7 +20,10 @@ export const createCountSessionServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['stock_count.active', 'inventory.items.update'],
+      isMutation: true,
+    });
     const { countSessionService } = await import('../services/count-session.service');
     return await countSessionService.createSession(
       { ...payload.data, companyId: ctx.companyId.toString() },
@@ -36,7 +39,10 @@ export const transitionCountSessionStatusServerFn = createServerFn({ method: 'PO
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['stock_count.active', 'stock_count.approvals', 'inventory.items.update'],
+      isMutation: true,
+    });
     const existing = await prisma.inventoryCountSession.findFirst({
       where: { id: payload.data.sessionId, companyId: ctx.companyId },
       select: { id: true },
@@ -54,7 +60,9 @@ export const transitionCountSessionStatusServerFn = createServerFn({ method: 'PO
 export const getCountSessionByIdServerFn = createServerFn({ method: 'GET' })
   .validator(z.object({ id: z.string() }))
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['stock_count.active', 'stock_count.progress', 'inventory.items.view'],
+    });
     const existing = await prisma.inventoryCountSession.findFirst({
       where: { id: payload.id, companyId: ctx.companyId },
       select: { id: true },
@@ -79,7 +87,9 @@ export const listCountSessionsServerFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const ctx = await requireAuthenticatedContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['stock_count.active', 'stock_count.progress', 'inventory.items.view'],
+    });
     const { countSessionService } = await import('../services/count-session.service');
     return await countSessionService.listSessions({
       ...payload,

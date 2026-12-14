@@ -7,15 +7,17 @@ export const Route = createFileRoute('/api/coupon-campaigns/$campaignId/generate
       POST: async ({ params, request }) => {
         try {
           const body = await parseJsonBody(request)
-          const { getTenantContext } = await import('@/modules/products/api/tenant-context.server')
+          const { requireAuthorizedPromotionContext } = await import(
+            '@/modules/promotions/utils/promotion-request-guard.server'
+          )
           const { couponCampaignService } = await import('@/modules/promotions/services/coupon-campaign.service')
-          const ctx = await getTenantContext()
+          const ctx = await requireAuthorizedPromotionContext('promotions.coupon.generate', request)
           const res = await couponCampaignService.generateBulkCodes({
-            companyId: String(body.companyId ?? ctx.companyId),
+            companyId: ctx.companyId.toString(),
             campaignId: params.campaignId,
             count: Number(body.count ?? 10),
             explicitCodes: body.explicitCodes,
-            actorEmployeeId: body.actorEmployeeId ?? ctx.employeeId?.toString() ?? null,
+            actorEmployeeId: ctx.employeeId > 0n ? ctx.employeeId.toString() : null,
           })
           return jsonOk(res, 201)
         } catch (err) {

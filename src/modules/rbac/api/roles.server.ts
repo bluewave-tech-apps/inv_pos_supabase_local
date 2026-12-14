@@ -7,7 +7,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { prisma } from '@/lib/db/prisma'
-import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
+import { AuthGuardError, requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
 import { logSecurityEvent } from '../services/audit.server'
 import { authorizeOperation } from '../services/operation-authorizer.server'
 import type { RoleEntity } from '../types/rbac.types'
@@ -65,9 +65,8 @@ export const getRolesServerFn = createServerFn({ method: 'GET' })
 export const getRoleDetailServerFn = createServerFn({ method: 'GET' })
   .validator((data: unknown) => z.object({ roleId: z.string().uuid() }).parse(data))
   .handler(async ({ data }) => {
-    await authorizeOperation({
+    const ctx = await requireAuthenticatedContext({
       requiredPermission: 'security.roles.view',
-      throwOnDenied: true,
     })
 
     const role = await prisma.role.findUnique({
@@ -77,7 +76,10 @@ export const getRoleDetailServerFn = createServerFn({ method: 'GET' })
           include: { permission: { include: { module: true } } },
         },
         assignments: {
-          where: { status: 'ACTIVE' },
+          where: {
+            status: 'ACTIVE',
+            employee: { primaryBranch: { companyId: ctx.companyId } },
+          },
           include: {
             employee: {
               include: {
@@ -141,9 +143,9 @@ export const updateRoleMatrixServerFn = createServerFn({ method: 'POST' })
       .parse(data)
   )
   .handler(async ({ data }) => {
-    await authorizeOperation({
+    const ctx = await requireAuthenticatedContext({
       requiredPermission: 'security.matrix.update',
-      throwOnDenied: true,
+      isMutation: true,
     })
 
     const role = await prisma.role.findUnique({
@@ -158,6 +160,83 @@ export const updateRoleMatrixServerFn = createServerFn({ method: 'POST' })
       return {
         success: false,
         message: 'Super Administrator permissions are locked and cannot be revoked.',
+      }
+    }
+
+    const isActorSuperAdmin =
+      ctx.userType === 'system_admin' ||
+      (ctx.employeeId > 0n &&
+        Boolean(
+          await prisma.employeeRoleAssignment.findFirst({
+            where: {
+              employeeId: ctx.employeeId,
+              status: 'ACTIVE',
+              role: { key: 'super_admin', isActive: true },
+            },
+            select: { id: true },
+          }),
+        ))
+
+    if (!isActorSuperAdmin) {
+      if (role.key === 'super_admin' || role.isSystemProtected) {
+        throw new AuthGuardError(
+          'FORBIDDEN: Only a Super Administrator can modify protected system roles.',
+          403,
+          'FORBIDDEN',
+        )
+      }
+
+      if (ctx.employeeId > 0n) {
+        const selfAssignedToRole = await prisma.employeeRoleAssignment.findFirst({
+          where: {
+            employeeId: ctx.employeeId,
+            roleId: role.id,
+            status: 'ACTIVE',
+          },
+          select: { id: true },
+        })
+        if (selfAssignedToRole) {
+          throw new AuthGuardError(
+            'FORBIDDEN: You cannot modify permissions of a role assigned to yourself.',
+            403,
+            'FORBIDDEN',
+          )
+        }
+      }
+
+      if (data.permissionIdsToAdd.length > 0) {
+        const permsToAdd = await prisma.permission.findMany({
+          where: { id: { in: data.permissionIdsToAdd } },
+          select: { id: true, key: true, sensitivity: true },
+        })
+        for (const perm of permsToAdd) {
+          if (
+            perm.key === 'system.super_admin' ||
+            perm.key === '*' ||
+            perm.sensitivity === 'CRITICAL'
+          ) {
+            throw new AuthGuardError(
+              `FORBIDDEN: Only a Super Administrator can assign permission '${perm.key}'.`,
+              403,
+              'FORBIDDEN',
+            )
+          }
+          if (ctx.employeeId > 0n) {
+            const actorHolds = await authorizeOperation({
+              requiredPermission: perm.key,
+              employeeId: ctx.employeeId.toString(),
+              authUserId: ctx.authUserId,
+              throwOnDenied: false,
+            })
+            if (!actorHolds.allowed) {
+              throw new AuthGuardError(
+                `FORBIDDEN: You cannot add permission '${perm.key}' that you do not hold.`,
+                403,
+                'FORBIDDEN',
+              )
+            }
+          }
+        }
       }
     }
 
@@ -222,21 +301,56 @@ export const duplicateRoleServerFn = createServerFn({ method: 'POST' })
       .parse(data)
   )
   .handler(async ({ data }) => {
-    await authorizeOperation({
+    const ctx = await requireAuthenticatedContext({
       requiredPermission: 'security.roles.manage',
-      throwOnDenied: true,
+      isMutation: true,
     })
 
     const sourceRole = await prisma.role.findUnique({
       where: { id: data.sourceRoleId },
-      include: { rolePermissions: true },
+      include: {
+        rolePermissions: { include: { permission: true } },
+      },
     })
 
     if (!sourceRole) {
       return { success: false, message: 'Source role not found' }
     }
 
+    if (sourceRole.key === 'super_admin' || sourceRole.isSystemProtected) {
+      await requireAuthenticatedContext({
+        requireSuperAdmin: true,
+        isMutation: true,
+      })
+    }
+
     const cleanKey = data.newKey.toLowerCase().replace(/[^a-z0-9_]/g, '_')
+
+    const isActorSuperAdmin =
+      ctx.userType === 'system_admin' ||
+      (ctx.employeeId > 0n &&
+        Boolean(
+          await prisma.employeeRoleAssignment.findFirst({
+            where: {
+              employeeId: ctx.employeeId,
+              status: 'ACTIVE',
+              role: { key: 'super_admin', isActive: true },
+            },
+            select: { id: true },
+          }),
+        ))
+
+    if (!isActorSuperAdmin) {
+      for (const rp of sourceRole.rolePermissions) {
+        if (rp.permission.key === 'system.super_admin' || rp.permission.key === '*') {
+          throw new AuthGuardError(
+            'FORBIDDEN: Cannot duplicate super administrator privileges.',
+            403,
+            'FORBIDDEN',
+          )
+        }
+      }
+    }
 
     // Create new role
     const newRole = await prisma.role.create({
@@ -286,9 +400,9 @@ export const deactivateRoleServerFn = createServerFn({ method: 'POST' })
       .parse(data)
   )
   .handler(async ({ data }) => {
-    await authorizeOperation({
+    await requireAuthenticatedContext({
       requiredPermission: 'security.roles.manage',
-      throwOnDenied: true,
+      isMutation: true,
     })
 
     const role = await prisma.role.findUnique({

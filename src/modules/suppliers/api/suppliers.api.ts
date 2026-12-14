@@ -6,6 +6,7 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import { getTenantContext } from '@/modules/products/api/tenant-context.server';
 import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server';
 import { SupplierService } from '../services/supplier.service';
@@ -84,7 +85,10 @@ export const transitionSupplierStatusServerFn = createServerFn({ method: 'POST' 
         throwOnDenied: true,
       });
     }
-    const employeeId = ctx.employeeId ? ctx.employeeId.toString() : '1';
+    const employeeId = ctx.employeeId ? ctx.employeeId.toString() : undefined;
+    if (!employeeId) {
+      throw new Error('FORBIDDEN: Active employee profile is required.');
+    }
     return await getSupplierService().transitionStatus(data, employeeId);
   });
 
@@ -131,6 +135,13 @@ export const listSuppliersServerFn = createServerFn({ method: 'GET' })
 export const getSupplierStatusHistoryServerFn = createServerFn({ method: 'GET' })
   .validator((supplierId: unknown) => z.string().min(1).parse(supplierId))
   .handler(async ({ data: supplierId }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'suppliers.supplier.view',
+    });
+    const supplier = await getSupplierService().getSupplierById(supplierId);
+    if (!supplier || supplier.companyId !== ctx.companyId.toString()) {
+      throw new Error('Supplier not found in your company');
+    }
     return await getSupplierService().getStatusHistory(supplierId);
   });
 
@@ -140,7 +151,9 @@ export const getSupplierStatusHistoryServerFn = createServerFn({ method: 'GET' }
 export const listSupplierCategoriesServerFn = createServerFn({ method: 'GET' })
   .validator((search: unknown) => (typeof search === 'string' ? search : undefined))
   .handler(async ({ data: search }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['suppliers.supplier.view', 'suppliers.category.manage'],
+    });
     return await getCategoryService().listCategories({
       companyId: ctx.companyId.toString(),
       search,
@@ -153,7 +166,10 @@ export const listSupplierCategoriesServerFn = createServerFn({ method: 'GET' })
 export const createSupplierCategoryServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CreateSupplierCategoryRequestSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'suppliers.category.manage',
+      isMutation: true,
+    });
     return await getCategoryService().createCategory({
       ...data,
       companyId: ctx.companyId.toString(),
