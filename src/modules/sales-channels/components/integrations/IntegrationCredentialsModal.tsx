@@ -14,6 +14,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
+import { translateChannelEnum } from '../../utils/sales-channels-i18n'
 import {
   upsertIntegrationServerFn,
   rotateIntegrationSecretServerFn,
@@ -152,7 +153,7 @@ export function IntegrationCredentialsModal({
             <KeyRound className="h-5 w-5 text-indigo-500" />
             {integration
               ? t('integrations.credentialsModal.titleConfigure', {
-                  provider: integration.provider,
+                  provider: translateChannelEnum(t, 'providers', integration.provider),
                 })
               : t('integrations.credentialsModal.titleAdd')}
           </DialogTitle>

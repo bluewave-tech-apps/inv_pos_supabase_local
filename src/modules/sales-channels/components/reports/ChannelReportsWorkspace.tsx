@@ -11,6 +11,8 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { formatLocaleCurrency, formatLocaleDateTime } from '@/lib/i18n/format'
+import { translateChannelEnum } from '../../utils/sales-channels-i18n'
 import {
   Select,
   SelectContent,
@@ -45,7 +47,6 @@ export function ChannelReportsWorkspace({
   isLoading,
 }: ChannelReportsWorkspaceProps) {
   const { t, i18n } = useTranslation('sales-channels')
-  const locale = i18n.language?.startsWith('ar') ? 'ar-EG' : 'en-US'
   const [activeTab, setActiveTab] = useState<'sales' | 'profitability' | 'sync'>('sales')
   const [isExporting, setIsExporting] = useState(false)
 
@@ -226,19 +227,19 @@ export function ChannelReportsWorkspace({
                         <td className="py-2 px-3">{row.invoiceCount}</td>
                         <td className="py-2 px-3">{row.returnCount}</td>
                         <td className="py-2 px-3 text-end font-medium">
-                          ${parseFloat(row.grossSalesAmount).toFixed(2)}
+                          {formatLocaleCurrency(Number(row.grossSalesAmount || 0), 'EGP', i18n.language)}
                         </td>
                         <td className="py-2 px-3 text-end text-muted-foreground">
-                          ${parseFloat(row.discountAmount).toFixed(2)}
+                          {formatLocaleCurrency(Number(row.discountAmount || 0), 'EGP', i18n.language)}
                         </td>
                         <td className="py-2 px-3 text-end text-muted-foreground">
-                          ${parseFloat(row.taxAmount).toFixed(2)}
+                          {formatLocaleCurrency(Number(row.taxAmount || 0), 'EGP', i18n.language)}
                         </td>
                         <td className="py-2 px-3 text-end text-destructive">
-                          ${parseFloat(row.returnAmount).toFixed(2)}
+                          {formatLocaleCurrency(Number(row.returnAmount || 0), 'EGP', i18n.language)}
                         </td>
                         <td className="py-2 px-3 text-end font-bold text-emerald-600 dark:text-emerald-400">
-                          ${parseFloat(row.netRevenueAmount).toFixed(2)}
+                          {formatLocaleCurrency(Number(row.netRevenueAmount || 0), 'EGP', i18n.language)}
                         </td>
                       </tr>
                     ))
@@ -251,12 +252,12 @@ export function ChannelReportsWorkspace({
                       <td className="py-2.5 px-3">{summary.totals.orderCount}</td>
                       <td className="py-2.5 px-3">{summary.totals.invoiceCount}</td>
                       <td className="py-2.5 px-3">{summary.totals.returnCount}</td>
-                      <td className="py-2.5 px-3 text-end">${parseFloat(summary.totals.grossSalesAmount).toFixed(2)}</td>
-                      <td className="py-2.5 px-3 text-end">${parseFloat(summary.totals.discountAmount).toFixed(2)}</td>
-                      <td className="py-2.5 px-3 text-end">${parseFloat(summary.totals.taxAmount).toFixed(2)}</td>
-                      <td className="py-2.5 px-3 text-end text-destructive">${parseFloat(summary.totals.returnAmount).toFixed(2)}</td>
+                      <td className="py-2.5 px-3 text-end">{formatLocaleCurrency(Number(summary.totals.grossSalesAmount || 0), 'EGP', i18n.language)}</td>
+                      <td className="py-2.5 px-3 text-end">{formatLocaleCurrency(Number(summary.totals.discountAmount || 0), 'EGP', i18n.language)}</td>
+                      <td className="py-2.5 px-3 text-end">{formatLocaleCurrency(Number(summary.totals.taxAmount || 0), 'EGP', i18n.language)}</td>
+                      <td className="py-2.5 px-3 text-end text-destructive">{formatLocaleCurrency(Number(summary.totals.returnAmount || 0), 'EGP', i18n.language)}</td>
                       <td className="py-2.5 px-3 text-end text-emerald-600 dark:text-emerald-400">
-                        ${parseFloat(summary.totals.netRevenueAmount).toFixed(2)}
+                        {formatLocaleCurrency(Number(summary.totals.netRevenueAmount || 0), 'EGP', i18n.language)}
                       </td>
                     </tr>
                   </tfoot>
@@ -292,11 +293,11 @@ export function ChannelReportsWorkspace({
                       <tr key={p.salesChannelId} className="hover:bg-muted/40 transition-colors">
                         <td className="py-2 px-3 font-medium text-foreground">{p.salesChannelName}</td>
                         <td className="py-2 px-3 text-muted-foreground">{p.salesChannelCode}</td>
-                        <td className="py-2 px-3 text-end">${parseFloat(p.grossSalesAmount).toFixed(2)}</td>
-                        <td className="py-2 px-3 text-end font-medium">${parseFloat(p.netRevenueAmount).toFixed(2)}</td>
-                        <td className="py-2 px-3 text-end text-muted-foreground">${parseFloat(p.estimatedCostOfGoods).toFixed(2)}</td>
+                        <td className="py-2 px-3 text-end">{formatLocaleCurrency(Number(p.grossSalesAmount || 0), 'EGP', i18n.language)}</td>
+                        <td className="py-2 px-3 text-end font-medium">{formatLocaleCurrency(Number(p.netRevenueAmount || 0), 'EGP', i18n.language)}</td>
+                        <td className="py-2 px-3 text-end text-muted-foreground">{formatLocaleCurrency(Number(p.estimatedCostOfGoods || 0), 'EGP', i18n.language)}</td>
                         <td className="py-2 px-3 text-end font-semibold text-emerald-600 dark:text-emerald-400">
-                          ${parseFloat(p.estimatedGrossProfit).toFixed(2)}
+                          {formatLocaleCurrency(Number(p.estimatedGrossProfit || 0), 'EGP', i18n.language)}
                         </td>
                         <td className="py-2 px-3 text-end font-bold text-primary">
                           {p.grossMarginPercent}%
@@ -336,7 +337,7 @@ export function ChannelReportsWorkspace({
                     syncHealth.map((s) => (
                       <tr key={s.integrationId} className="hover:bg-muted/40 transition-colors">
                         <td className="py-2 px-3 font-medium text-foreground">{s.salesChannelName}</td>
-                        <td className="py-2 px-3">{s.provider}</td>
+                        <td className="py-2 px-3">{translateChannelEnum(t, 'providers', s.provider)}</td>
                         <td className="py-2 px-3">
                           <span
                             className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold ${
@@ -352,7 +353,7 @@ export function ChannelReportsWorkspace({
                         <td className="py-2 px-3 text-emerald-600 dark:text-emerald-400 font-medium">{s.successRuns}</td>
                         <td className="py-2 px-3 text-destructive font-medium">{s.failedRuns}</td>
                         <td className="py-2 px-3 text-muted-foreground">
-                          {s.lastSyncAt ? new Date(s.lastSyncAt).toLocaleString(locale) : t('reports.syncTable.never')}
+                          {s.lastSyncAt ? formatLocaleDateTime(s.lastSyncAt, i18n.language) : t('reports.syncTable.never')}
                         </td>
                         <td className="py-2 px-3 text-muted-foreground max-w-[200px] truncate" title={s.lastErrorMessage ?? ''}>
                           {s.lastErrorMessage ?? '-'}

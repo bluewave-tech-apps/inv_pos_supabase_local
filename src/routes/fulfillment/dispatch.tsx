@@ -100,6 +100,13 @@ function DispatchCenterPage() {
     deliveryFee: s.deliveryFee?.toString() || '0.00',
     goodsIssueTransactionId: s.goodsIssueTransactionId?.toString() || null,
     pickupVerificationCode: s.pickupVerificationCode,
+    fleetbaseCustomerId: s.fleetbasePreferences?.customerId ?? null,
+    fleetbaseCustomerName: s.fleetbasePreferences?.customerName ?? null,
+    fleetbaseOrderConfigId: s.fleetbasePreferences?.orderConfigId ?? null,
+    fleetbaseServiceType: s.fleetbasePreferences?.serviceType ?? null,
+    fleetbaseServiceRateId: s.fleetbasePreferences?.serviceRateId ?? null,
+    fleetbaseServiceRateName: s.fleetbasePreferences?.serviceRateName ?? null,
+    fleetbaseDropoffPlaceId: s.fleetbasePreferences?.dropoffPlaceId ?? null,
     createdAt: formatLocaleDate(s.createdAt, i18n.language),
   }));
 

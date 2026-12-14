@@ -30,6 +30,7 @@ import { SyncLogsRetryTable } from '@/modules/sales-channels/components/integrat
 import { ChannelAuditLogsTable } from '@/modules/sales-channels/components/audit/ChannelAuditLogsTable'
 import { getSalesChannelAuditLogsServerFn } from '@/modules/sales-channels/api/sales-channels-reports.api'
 import { SalesChannelErrorFallback } from '@/modules/sales-channels/components/SalesChannelErrorBoundary'
+import { getLocalizedChannelName } from '@/modules/sales-channels/utils/sales-channels-i18n'
 import {
   useSalesChannelsStore,
   type SalesChannelDetailTab,
@@ -62,7 +63,7 @@ const HUB_TABS: Array<{ key: SalesChannelDetailTab; labelKey: string }> = [
 ]
 
 function SalesChannelDetailRoute() {
-  const { t } = useTranslation('sales-channels')
+  const { t, i18n: activeI18n } = useTranslation('sales-channels')
   const { channelId } = Route.useParams()
   const queryClient = useQueryClient()
   const { hasPermission } = useAuthorization()
@@ -129,7 +130,9 @@ function SalesChannelDetailRoute() {
             </Link>
             <div className="flex items-center gap-3">
               <h1 className="text-2xl font-bold tracking-tight">
-                {channel ? `${channel.name} (${channel.code})` : t('screens.detail')}
+                {channel
+                  ? `${getLocalizedChannelName(channel, activeI18n.language)} (${channel.code})`
+                  : t('screens.detail')}
               </h1>
               {channel && <SalesChannelStatusBadge status={channel.status} />}
             </div>
@@ -183,7 +186,7 @@ function SalesChannelDetailRoute() {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">{t('routes.detail.overview.type')}</span>
-                      <span>{channel.channelType.name}</span>
+                      <span>{getLocalizedChannelName(channel.channelType, activeI18n.language)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">{t('routes.detail.overview.ownership')}</span>

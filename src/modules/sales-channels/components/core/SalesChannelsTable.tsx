@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/table'
 import { PermissionGate } from '@/modules/rbac/components/PermissionGate'
 import { useSalesChannelsStore } from '../../stores/sales-channels.store'
+import { getLocalizedChannelName } from '../../utils/sales-channels-i18n'
 import type {
   SalesChannelDto,
   SalesChannelStatus,
@@ -61,7 +62,7 @@ export function SalesChannelsTable({
   isLoading,
   onLifecycleAction,
 }: SalesChannelsTableProps) {
-  const { t } = useTranslation('sales-channels')
+  const { t, i18n } = useTranslation('sales-channels')
   const {
     searchQuery,
     statusFilter,
@@ -93,31 +94,48 @@ export function SalesChannelsTable({
       {
         accessorKey: 'name',
         header: () => t('fields.name'),
-        cell: ({ row }) => (
-          <div className="space-y-0.5">
-            <div className="font-medium text-sm">{row.original.name}</div>
-            {row.original.nameAr && (
-              <div className="text-xs text-muted-foreground" dir="rtl">
-                {row.original.nameAr}
-              </div>
-            )}
-          </div>
-        ),
+        cell: ({ row }) => {
+          const primaryName = getLocalizedChannelName(row.original, i18n.language)
+          const secondaryName = i18n.language?.startsWith('ar')
+            ? row.original.name
+            : row.original.nameAr
+          return (
+            <div className="space-y-0.5">
+              <div className="font-medium text-sm">{primaryName}</div>
+              {secondaryName && secondaryName !== primaryName && (
+                <div
+                  className="text-xs text-muted-foreground"
+                  dir={i18n.language?.startsWith('ar') ? 'ltr' : 'rtl'}
+                >
+                  {secondaryName}
+                </div>
+              )}
+            </div>
+          )
+        },
       },
       {
         accessorKey: 'channelTypeName',
         header: () => t('fields.channelType'),
-        cell: ({ row }) => (
-          <div className="flex items-center gap-1.5">
-            <Store className="h-3.5 w-3.5 text-muted-foreground" />
-            <span className="text-xs">{row.original.channelTypeName}</span>
-            <Badge variant="outline" className="text-[10px]">
-              {row.original.isInternal
-                ? t('core.labels.internal')
-                : t('core.labels.external')}
-            </Badge>
-          </div>
-        ),
+        cell: ({ row }) => {
+          const matchedType = channelTypes.find(
+            (ct) => ct.code === row.original.channelTypeCode,
+          )
+          const typeLabel = matchedType
+            ? getLocalizedChannelName(matchedType, i18n.language)
+            : row.original.channelTypeName
+          return (
+            <div className="flex items-center gap-1.5">
+              <Store className="h-3.5 w-3.5 text-muted-foreground" />
+              <span className="text-xs">{typeLabel}</span>
+              <Badge variant="outline" className="text-[10px]">
+                {row.original.isInternal
+                  ? t('core.labels.internal')
+                  : t('core.labels.external')}
+              </Badge>
+            </div>
+          )
+        },
       },
       {
         accessorKey: 'defaultCurrencyCode',
@@ -220,7 +238,7 @@ export function SalesChannelsTable({
         },
       },
     ],
-    [onLifecycleAction, t]
+    [channelTypes, i18n.language, onLifecycleAction, t]
   )
 
   const table = useReactTable({
@@ -279,7 +297,7 @@ export function SalesChannelsTable({
               </option>
               {channelTypes.map((ct) => (
                 <option key={ct.id} value={ct.code}>
-                  {ct.name}
+                  {getLocalizedChannelName(ct, i18n.language)}
                 </option>
               ))}
             </select>

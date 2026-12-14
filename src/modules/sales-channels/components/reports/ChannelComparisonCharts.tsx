@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { motion } from 'framer-motion'
 import { BarChart3, Package } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { formatLocaleCurrency } from '@/lib/i18n/format'
 import type {
   ChannelSalesReportRowDto,
   ChannelTopProductDto,
@@ -20,7 +21,6 @@ export function ChannelComparisonCharts({
   groupBy = 'CHANNEL',
 }: ChannelComparisonChartsProps) {
   const { t, i18n } = useTranslation('sales-channels')
-  const locale = i18n.language?.startsWith('ar') ? 'ar-EG' : 'en-US'
   const groupByLabel = t(`reports.groupBy.${groupBy}`, { defaultValue: groupBy })
   const maxNet = Math.max(...rows.map((r) => parseFloat(r.netRevenueAmount) || 1), 1)
 
@@ -60,7 +60,7 @@ export function ChannelComparisonCharts({
                       </span>
                       <div className="text-end flex items-center gap-2">
                         <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                          ${net.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          {formatLocaleCurrency(net, 'EGP', i18n.language)}
                         </span>
                         <span className="text-xs text-muted-foreground">
                           {t('reports.charts.ordersCount', { count: row.orderCount })}
@@ -111,7 +111,7 @@ export function ChannelComparisonCharts({
                   </div>
                   <div className="text-end shrink-0">
                     <p className="font-semibold text-foreground">
-                      ${parseFloat(p.grossRevenue).toFixed(2)}
+                      {formatLocaleCurrency(Number(p.grossRevenue || 0), 'EGP', i18n.language)}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {t('reports.charts.unitsSold', { count: Number(parseFloat(p.unitsSold).toFixed(0)) })}

@@ -28,6 +28,8 @@ interface VariantListingDrawerProps {
   ) => Promise<void>
 }
 
+import { formatLocaleDateTime } from '@/lib/i18n/format'
+
 export function VariantListingDrawer({
   channelId,
   listing,
@@ -39,7 +41,6 @@ export function VariantListingDrawer({
   onTransition,
 }: VariantListingDrawerProps) {
   const { t, i18n } = useTranslation('sales-channels')
-  const locale = i18n.language?.startsWith('ar') ? 'ar-EG' : 'en-US'
 
   return (
     <Dialog open={listing !== null} onOpenChange={(open) => !open && onClose()}>
@@ -92,7 +93,7 @@ export function VariantListingDrawer({
                 </span>
                 <span>
                   {listing.publishedAt
-                    ? new Date(listing.publishedAt).toLocaleString(locale)
+                    ? formatLocaleDateTime(listing.publishedAt, i18n.language)
                     : t('listings.drawer.neverPublished')}
                 </span>
               </div>

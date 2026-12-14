@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { formatLocaleDateTime } from '@/lib/i18n/format'
 import { CheckCircle2, Clock, ShieldCheck, XCircle } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -37,7 +38,6 @@ export function ChannelPendingApprovalsDrawer({
   onDecide,
 }: ChannelPendingApprovalsDrawerProps) {
   const { t, i18n } = useTranslation('sales-channels')
-  const dateLocale = i18n.language?.startsWith('ar') ? 'ar-EG' : 'en-US'
   const [notesById, setNotesById] = useState<Record<string, string>>({})
 
   return (
@@ -99,7 +99,7 @@ export function ChannelPendingApprovalsDrawer({
                     <span className="font-medium text-foreground">
                       {req.requestedByName ?? req.requestedByEmployeeId}
                     </span>{' '}
-                    • {new Date(req.requestedAt).toLocaleString(dateLocale)}
+                    • {formatLocaleDateTime(req.requestedAt, i18n.language)}
                   </div>
                   <div>{t('core.approvals.reason', { reason: req.reason })}</div>
                 </div>

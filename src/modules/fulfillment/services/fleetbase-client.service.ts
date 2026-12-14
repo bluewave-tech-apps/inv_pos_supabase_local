@@ -12,11 +12,16 @@ import type {
   FleetbaseOrderConfigDTO,
   FleetbasePlaceDTO,
   FleetbaseOrderSummaryDTO,
+  FleetbaseCustomerDTO,
+  FleetbaseServiceRateDTO,
+  FleetbaseServiceQuoteDTO,
 } from '../schemas/fleetbase-integration.schema';
 import {
   extractFleetbaseTrackingCode,
   extractFleetbaseTrackingStatusLabel,
   extractGeoPoint,
+  fleetbaseMinorToMajor,
+  isActiveFleetbaseCustomerRecord,
 } from '../utils/fleetbase-status';
 
 export class FleetbaseClientService {
@@ -143,6 +148,38 @@ export class FleetbaseClientService {
   }
 
   /**
+   * Normalizes a raw Fleetbase Place record (or wrapped Resource) into FleetbasePlaceDTO
+   */
+  private normalizePlace(p: any): FleetbasePlaceDTO {
+    const attrs = p?.attributes && typeof p.attributes === 'object' ? p.attributes : p || {};
+    const geo = extractGeoPoint(attrs.location);
+    const normalizedLocation = geo
+      ? { type: 'Point', coordinates: [geo.longitude, geo.latitude] }
+      : null;
+
+    return {
+      id: p?.id || attrs.id,
+      name: attrs.name || null,
+      address: attrs.address || attrs.street1 || 'No address line',
+      street1: attrs.street1 || null,
+      street2: attrs.street2 || null,
+      building: attrs.building || null,
+      district: attrs.district || null,
+      neighborhood: attrs.neighborhood || null,
+      city: attrs.city || null,
+      province: attrs.province || null,
+      postal_code: attrs.postal_code || null,
+      country: attrs.country || null,
+      phone: attrs.phone || null,
+      avatar_url: attrs.avatar_url || null,
+      location: normalizedLocation,
+      type: attrs.type || 'place',
+      created_at: attrs.created_at || null,
+      updated_at: attrs.updated_at || null,
+    };
+  }
+
+  /**
    * Retrieves places / internal addresses from Fleetbase
    */
   async getPlaces(query: Record<string, any> = {}): Promise<FleetbasePlaceDTO[]> {
@@ -151,35 +188,299 @@ export class FleetbaseClientService {
       const places: any = await flb.places.query({ limit: 100, ...query });
       const list = Array.isArray(places) ? places : [];
 
-      return list.map((p: any) => {
-        const attrs = p.attributes || p;
-        const geo = extractGeoPoint(attrs.location);
-        const normalizedLocation = geo
-          ? { type: 'Point', coordinates: [geo.longitude, geo.latitude] }
-          : null;
-        return {
-          id: p.id || attrs.id,
-          name: attrs.name || null,
-          address: attrs.address || attrs.street1 || 'No address line',
-          street1: attrs.street1 || null,
-          street2: attrs.street2 || null,
-          building: attrs.building || null,
-          district: attrs.district || null,
-          neighborhood: attrs.neighborhood || null,
-          city: attrs.city || null,
-          province: attrs.province || null,
-          postal_code: attrs.postal_code || null,
-          country: attrs.country || null,
-          phone: attrs.phone || null,
-          avatar_url: attrs.avatar_url || null,
-          location: normalizedLocation,
-          type: attrs.type || 'place',
-          created_at: attrs.created_at || null,
-          updated_at: attrs.updated_at || null,
-        };
-      });
+      return list.map((p: any) => this.normalizePlace(p));
     } catch (err: any) {
       console.error('[FleetbaseClientService] Failed to list places:', err);
+      return [];
+    }
+  }
+
+  /**
+   * Retrieves active Fleetbase customers (active customer contacts + active vendors)
+   */
+  async getActiveCustomers(
+    query: { query?: string; limit?: number } = {}
+  ): Promise<FleetbaseCustomerDTO[]> {
+    try {
+      const adapter = this.getClient().getAdapter();
+      const requestQuery = {
+        limit: query.limit ?? 100,
+        ...(query.query ? { query: query.query } : {}),
+      };
+
+      const [contactsRes, vendorsRes] = await Promise.allSettled([
+        adapter.get('contacts', { type: 'customer', ...requestQuery }),
+        adapter.get('vendors', { status: 'active', ...requestQuery }),
+      ]);
+
+      const customersById = new Map<string, FleetbaseCustomerDTO>();
+
+      const unwrapAttrs = (item: any) =>
+        item?.attributes && typeof item.attributes === 'object'
+          ? { ...item.attributes, id: item.id || item.attributes.id }
+          : item;
+
+      if (contactsRes.status === 'fulfilled' && Array.isArray(contactsRes.value)) {
+        for (const raw of contactsRes.value) {
+          const attrs = unwrapAttrs(raw);
+          if (!attrs?.id || !isActiveFleetbaseCustomerRecord(attrs, 'contact')) {
+            continue;
+          }
+
+          const primaryPlace = attrs.place && attrs.place.id ? this.normalizePlace(attrs.place) : null;
+          const placeMap = new Map<string, FleetbasePlaceDTO>();
+          if (primaryPlace) {
+            placeMap.set(primaryPlace.id, primaryPlace);
+          }
+          if (Array.isArray(attrs.places)) {
+            for (const p of attrs.places) {
+              const normalized = this.normalizePlace(p);
+              if (normalized.id && !placeMap.has(normalized.id)) {
+                placeMap.set(normalized.id, normalized);
+              }
+            }
+          }
+
+          customersById.set(attrs.id, {
+            id: attrs.id,
+            customer_id: attrs.customer_id || null,
+            kind: 'contact',
+            name: attrs.name || attrs.title || attrs.email || attrs.id,
+            title: attrs.title || null,
+            business_name: attrs.meta?.business_name || null,
+            email: attrs.email || null,
+            phone: attrs.phone || null,
+            status: String(attrs.status || attrs.meta?.status || 'active').toLowerCase(),
+            type: attrs.type || 'customer',
+            place: primaryPlace,
+            places: Array.from(placeMap.values()),
+          });
+        }
+      }
+
+      if (vendorsRes.status === 'fulfilled' && Array.isArray(vendorsRes.value)) {
+        for (const raw of vendorsRes.value) {
+          const attrs = unwrapAttrs(raw);
+          if (!attrs?.id || !isActiveFleetbaseCustomerRecord(attrs, 'vendor')) {
+            continue;
+          }
+          if (customersById.has(attrs.id)) {
+            continue;
+          }
+
+          const primaryPlace = attrs.place && attrs.place.id ? this.normalizePlace(attrs.place) : null;
+          const placeMap = new Map<string, FleetbasePlaceDTO>();
+          if (primaryPlace) {
+            placeMap.set(primaryPlace.id, primaryPlace);
+          }
+          if (Array.isArray(attrs.places)) {
+            for (const p of attrs.places) {
+              const normalized = this.normalizePlace(p);
+              if (normalized.id && !placeMap.has(normalized.id)) {
+                placeMap.set(normalized.id, normalized);
+              }
+            }
+          }
+
+          customersById.set(attrs.id, {
+            id: attrs.id,
+            customer_id: null,
+            kind: 'vendor',
+            name: attrs.name || attrs.email || attrs.id,
+            title: attrs.type || null,
+            business_name: attrs.name || null,
+            email: attrs.email || null,
+            phone: attrs.phone || null,
+            status: String(attrs.status || 'active').toLowerCase(),
+            type: attrs.type || 'vendor',
+            place: primaryPlace,
+            places: Array.from(placeMap.values()),
+          });
+        }
+      }
+
+      return Array.from(customersById.values()).sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+      );
+    } catch (err: any) {
+      console.error('[FleetbaseClientService] Failed to list active customers:', err);
+      return [];
+    }
+  }
+
+  /**
+   * Retrieves Fleetbase service rates filtered by service type and/or order config
+   */
+  async getServiceRates(
+    params: {
+      serviceType?: string;
+      orderConfigId?: string;
+      serviceArea?: string;
+      zone?: string;
+    } = {}
+  ): Promise<FleetbaseServiceRateDTO[]> {
+    try {
+      const adapter = this.getClient().getAdapter();
+      const queryParams: Record<string, any> = { limit: 100 };
+      if (params.serviceType) {
+        queryParams.service_type = params.serviceType;
+      }
+      if (params.serviceArea) {
+        queryParams.service_area = params.serviceArea;
+      }
+      if (params.zone) {
+        queryParams.zone = params.zone;
+      }
+
+      const rawRates: any = await adapter.get('service-rates', queryParams);
+      const list = Array.isArray(rawRates) ? rawRates : [];
+
+      const requestedType = params.serviceType?.trim().toLowerCase();
+      const requestedConfig = params.orderConfigId?.trim();
+
+      const mapped: FleetbaseServiceRateDTO[] = [];
+      for (const item of list) {
+        const attrs =
+          item?.attributes && typeof item.attributes === 'object'
+            ? { ...item.attributes, id: item.id || item.attributes.id }
+            : item;
+
+        if (!attrs?.id) continue;
+
+        const rateConfig =
+          typeof attrs.order_config === 'string'
+            ? attrs.order_config
+            : attrs.order_config?.id || null;
+        const rateType = String(attrs.service_type || '').trim();
+
+        // Defensive client-side filter because Fleetbase API ignores ?order_config
+        if (requestedType || requestedConfig) {
+          const matchesType = Boolean(
+            requestedType && rateType.toLowerCase() === requestedType
+          );
+          const matchesConfig = Boolean(
+            requestedConfig && rateConfig && rateConfig === requestedConfig
+          );
+          if (!matchesType && !matchesConfig) {
+            continue;
+          }
+        }
+
+        const currency = String(attrs.currency || 'EGP').toUpperCase();
+        const baseFeeMinor = Number(attrs.base_fee ?? 0) || 0;
+
+        mapped.push({
+          id: attrs.id,
+          order_config: rateConfig,
+          service_name: attrs.service_name || attrs.name || attrs.id,
+          service_type: rateType || params.serviceType || 'transport',
+          base_fee: baseFeeMinor,
+          base_fee_major: fleetbaseMinorToMajor(baseFeeMinor, currency),
+          currency,
+          rate_calculation_method: attrs.rate_calculation_method || null,
+          duration_terms: attrs.duration_terms || null,
+          estimated_days:
+            attrs.estimated_days !== undefined && attrs.estimated_days !== null
+              ? Number(attrs.estimated_days)
+              : null,
+          max_distance:
+            attrs.max_distance !== undefined && attrs.max_distance !== null
+              ? Number(attrs.max_distance)
+              : null,
+          max_distance_unit: attrs.max_distance_unit || null,
+          service_area:
+            typeof attrs.service_area === 'string'
+              ? attrs.service_area
+              : attrs.service_area?.name || attrs.service_area?.id || null,
+          zone:
+            typeof attrs.zone === 'string'
+              ? attrs.zone
+              : attrs.zone?.name || attrs.zone?.id || null,
+        });
+      }
+
+      return mapped;
+    } catch (err: any) {
+      console.error('[FleetbaseClientService] Failed to list service rates:', err);
+      return [];
+    }
+  }
+
+  /**
+   * Queries Fleetbase preliminary service quotes for a pickup/dropoff pair
+   */
+  async getServiceQuotes(params: {
+    pickup: string;
+    dropoff: string;
+    serviceType?: string;
+    currency?: string;
+  }): Promise<FleetbaseServiceQuoteDTO[]> {
+    if (!params.pickup || !params.dropoff) {
+      return [];
+    }
+    try {
+      const adapter = this.getClient().getAdapter();
+      const queryParams: Record<string, any> = {
+        pickup: params.pickup,
+        dropoff: params.dropoff,
+        all: true,
+      };
+      if (params.serviceType) {
+        queryParams.service_type = params.serviceType;
+      }
+      if (params.currency) {
+        queryParams.currency = params.currency;
+      }
+
+      const rawQuotes: any = await adapter.get('service-quotes', queryParams);
+      const list = Array.isArray(rawQuotes)
+        ? rawQuotes
+        : rawQuotes && typeof rawQuotes === 'object' && rawQuotes.id
+          ? [rawQuotes]
+          : [];
+
+      return list
+        .map((item: any) => {
+          const attrs =
+            item?.attributes && typeof item.attributes === 'object'
+              ? { ...item.attributes, id: item.id || item.attributes.id }
+              : item;
+          if (!attrs?.id) return null;
+
+          const currency = String(attrs.currency || 'EGP').toUpperCase();
+          const amountMinor = Number(attrs.amount ?? 0) || 0;
+          const items = Array.isArray(attrs.items)
+            ? attrs.items.map((it: any) => {
+                const itemCurr = String(it.currency || currency).toUpperCase();
+                const itemMinor = Number(it.amount ?? 0) || 0;
+                return {
+                  amount: itemMinor,
+                  amount_major: fleetbaseMinorToMajor(itemMinor, itemCurr),
+                  currency: itemCurr,
+                  details: it.details || null,
+                  code: it.code || null,
+                };
+              })
+            : [];
+
+          return {
+            id: attrs.id,
+            service_rate:
+              typeof attrs.service_rate === 'string'
+                ? attrs.service_rate
+                : attrs.service_rate?.id || null,
+            service_rate_name: attrs.service_rate_name || null,
+            service_name: attrs.service_name || null,
+            amount: amountMinor,
+            amount_major: fleetbaseMinorToMajor(amountMinor, currency),
+            currency,
+            request_id: attrs.request_id || null,
+            items,
+          } as FleetbaseServiceQuoteDTO;
+        })
+        .filter((q): q is FleetbaseServiceQuoteDTO => Boolean(q));
+    } catch (err: any) {
+      console.warn('[FleetbaseClientService] Failed to fetch service quotes:', err?.message || err);
       return [];
     }
   }

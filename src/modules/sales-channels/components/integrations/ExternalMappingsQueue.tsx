@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Link2, Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { formatLocaleDateTime } from '@/lib/i18n/format'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -42,7 +43,6 @@ interface ExternalMappingsQueueProps {
 
 export function ExternalMappingsQueue({ channelId }: ExternalMappingsQueueProps) {
   const { t, i18n } = useTranslation('sales-channels')
-  const locale = i18n.language?.startsWith('ar') ? 'ar-EG' : 'en-US'
   const queryClient = useQueryClient()
   const [filterType, setFilterType] = useState<string>('ALL')
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -169,7 +169,7 @@ export function ExternalMappingsQueue({ channelId }: ExternalMappingsQueueProps)
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       {m.lastSyncedAt
-                        ? new Date(m.lastSyncedAt).toLocaleString(locale)
+                        ? formatLocaleDateTime(m.lastSyncedAt, i18n.language)
                         : t('integrations.common.never')}
                     </TableCell>
                     <TableCell className="text-end">

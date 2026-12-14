@@ -2,6 +2,7 @@ import React from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, CheckCircle, Clock, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { formatLocaleDateTime } from '@/lib/i18n/format'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -24,7 +25,6 @@ interface SyncLogsRetryTableProps {
 
 export function SyncLogsRetryTable({ channelId }: SyncLogsRetryTableProps) {
   const { t, i18n } = useTranslation('sales-channels')
-  const locale = i18n.language?.startsWith('ar') ? 'ar-EG' : 'en-US'
   const queryClient = useQueryClient()
 
   const query = useQuery({
@@ -96,7 +96,7 @@ export function SyncLogsRetryTable({ channelId }: SyncLogsRetryTableProps) {
                 logs.map((log) => (
                   <TableRow key={log.id}>
                     <TableCell className="text-xs text-muted-foreground">
-                      {new Date(log.startedAt).toLocaleString(locale)}
+                      {formatLocaleDateTime(log.startedAt, i18n.language)}
                     </TableCell>
                     <TableCell className="font-mono text-xs font-medium">
                       {t(`integrations.logs.jobTypes.${log.jobType}`, {

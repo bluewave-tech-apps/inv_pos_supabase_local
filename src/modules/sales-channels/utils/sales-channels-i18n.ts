@@ -26,16 +26,14 @@ export function translateChannelEnum(
 const CHANNEL_VALIDATION_ERROR_MAP: Record<string, string> = {
   'Channel type code must be uppercase alphanumeric with _ or -':
     'validation.channelTypeCodePattern',
-  'Channel code must be uppercase alphanumeric with _ or -':
-    'validation.channelCodePattern',
+  'Channel code must be uppercase alphanumeric with _ or -': 'validation.channelCodePattern',
   'allowGuestCheckout and requireCustomer cannot both be true':
     'validation.allowGuestAndRequireCustomer',
   'minimumOrderAmount must be less than or equal to maximumOrderAmount':
     'validation.minMaxOrderAmount',
   'Payment method code must be uppercase alphanumeric with _ or -':
     'validation.paymentMethodCodePattern',
-  'effectiveFrom must be earlier than or equal to effectiveTo':
-    'validation.effectiveDateRange',
+  'effectiveFrom must be earlier than or equal to effectiveTo': 'validation.effectiveDateRange',
 }
 
 export function translateChannelValidationError(

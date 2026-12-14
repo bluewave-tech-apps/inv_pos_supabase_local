@@ -11,6 +11,7 @@ import { IntegrationsListPanel } from '@/modules/sales-channels/components/integ
 import { ExternalMappingsQueue } from '@/modules/sales-channels/components/integrations/ExternalMappingsQueue'
 import { SyncLogsRetryTable } from '@/modules/sales-channels/components/integrations/SyncLogsRetryTable'
 import { SalesChannelErrorFallback } from '@/modules/sales-channels/components/SalesChannelErrorBoundary'
+import { getLocalizedChannelName } from '@/modules/sales-channels/utils/sales-channels-i18n'
 
 export const Route = createFileRoute('/sales-channels/$channelId/integrations')({
   head: () => ({
@@ -26,12 +27,15 @@ export const Route = createFileRoute('/sales-channels/$channelId/integrations')(
 })
 
 function SalesChannelIntegrationsRoute() {
-  const { t } = useTranslation('sales-channels')
+  const { t, i18n: activeI18n } = useTranslation('sales-channels')
   const { channelId } = Route.useParams()
   const detailQuery = useQuery({
     queryKey: ['sales-channels', 'detail', channelId],
     queryFn: () => getSalesChannelDetailServerFn({ data: { channelId } }),
   })
+  const channelName = detailQuery.data
+    ? getLocalizedChannelName(detailQuery.data, activeI18n.language)
+    : undefined
 
   return (
     <ScreenGuard screenKey="sales_channels.integrations">
@@ -43,11 +47,11 @@ function SalesChannelIntegrationsRoute() {
             className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
-            {t('routes.subpage.backTo', { name: detailQuery.data?.name ?? t('screens.detail') })}
+            {t('routes.subpage.backTo', { name: channelName ?? t('screens.detail') })}
           </Link>
           <h1 className="text-2xl font-bold tracking-tight">
-            {detailQuery.data
-              ? t('routes.integrations.titleWithChannel', { name: detailQuery.data.name })
+            {channelName
+              ? t('routes.integrations.titleWithChannel', { name: channelName })
               : t('routes.integrations.titleFallback')}
           </h1>
           <p className="text-sm text-muted-foreground">

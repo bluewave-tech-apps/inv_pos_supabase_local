@@ -977,7 +977,9 @@
       "title": "Access Restricted",
       "subtitle": "You do not have the required permissions to view this security resource.",
       "requiredPermission": "Required Permission Slug",
-      "contactAdmin": "Contact your security administrator if you require access to this section."
+      "contactAdmin": "Contact your security administrator if you require access to this section.",
+      "checkingAccess": "Checking access authorization...",
+      "screenLabel": "Screen: {{screenKey}}"
     }
   },
   "products": {

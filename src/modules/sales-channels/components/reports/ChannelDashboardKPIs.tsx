@@ -11,6 +11,7 @@ import {
   AlertTriangle,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { formatLocaleCurrency } from '@/lib/i18n/format'
 import type { ChannelDashboardKPIsDto } from '../../services/sales-channel-reports.service'
 
 interface ChannelDashboardKPIsProps {
@@ -20,7 +21,6 @@ interface ChannelDashboardKPIsProps {
 
 export function ChannelDashboardKPIs({ kpis, isLoading }: ChannelDashboardKPIsProps) {
   const { t, i18n } = useTranslation('sales-channels')
-  const locale = i18n.language?.startsWith('ar') ? 'ar-EG' : 'en-US'
 
   if (isLoading) {
     return (
@@ -36,8 +36,8 @@ export function ChannelDashboardKPIs({ kpis, isLoading }: ChannelDashboardKPIsPr
   const channels = kpis?.channels
   const sync = kpis?.syncHealth
 
-  const grossSales = sales ? parseFloat(sales.grossSalesAmount).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'
-  const netRevenue = sales ? parseFloat(sales.netRevenueAmount).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'
+  const grossSales = formatLocaleCurrency(Number(sales?.grossSalesAmount ?? 0), 'EGP', i18n.language)
+  const netRevenue = formatLocaleCurrency(Number(sales?.netRevenueAmount ?? 0), 'EGP', i18n.language)
   const returnRate = sales?.returnRatePercent ?? '0.0'
   const activeChannels = channels?.active ?? 0
   const totalChannels = channels?.total ?? 0
@@ -45,7 +45,7 @@ export function ChannelDashboardKPIs({ kpis, isLoading }: ChannelDashboardKPIsPr
   const cards = [
     {
       title: t('reports.kpis.netRevenue'),
-      value: `$${netRevenue}`,
+      value: netRevenue,
       subtext: t('reports.kpis.grossSubtext', { amount: grossSales }),
       icon: DollarSign,
       color: 'text-emerald-600 dark:text-emerald-400',
@@ -67,7 +67,7 @@ export function ChannelDashboardKPIs({ kpis, isLoading }: ChannelDashboardKPIsPr
       value: t('reports.kpis.ordersValue', { count: sales?.orderCount ?? 0 }),
       subtext: t('reports.kpis.ordersSubtext', {
         invoices: sales?.invoiceCount ?? 0,
-        aov: parseFloat(sales?.averageOrderValue ?? '0').toFixed(2),
+        aov: formatLocaleCurrency(Number(sales?.averageOrderValue ?? 0), 'EGP', i18n.language),
       }),
       icon: ShoppingCart,
       color: 'text-indigo-600 dark:text-indigo-400',

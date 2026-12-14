@@ -6,6 +6,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { FleetbaseAdapterService } from '@/modules/fulfillment/services/fleetbase-adapter.service';
+import { fleetbaseClientService } from '@/modules/fulfillment/services/fleetbase-client.service';
 import { FleetbaseWebhookService } from '@/modules/fulfillment/services/fleetbase-webhook.service';
 import { prisma } from '@/lib/db/prisma';
 import crypto from 'crypto';
@@ -110,6 +111,175 @@ describe('Fleetbase Platform Integration & Webhook Tests', () => {
           reason: expect.stringContaining('Synchronized to Fleetbase as order #'),
         },
       });
+    });
+
+    it('passes customer, dynamic serviceType, and resolved service_quote to Fleetbase and updates Shipment.deliveryFee', async () => {
+      vi.mocked(prisma.shipment.findFirst).mockResolvedValue({
+        id: 705n,
+        companyId: 1n,
+        fulfillmentId: 205n,
+        shipmentNumber: 'SHP-005',
+        status: 'READY_FOR_DISPATCH',
+        fleetbaseOrderId: null,
+        items: [{ inventoryItemId: 10n, shippedQuantity: 2 }],
+        addressSnapshot: {
+          id: 58n,
+          recipientName: 'Nour Store',
+          recipientPhone: '+201022334466',
+          country: 'EG',
+          city: 'Suez',
+          street: 'Almoshy St',
+        },
+      } as any);
+
+      vi.mocked(prisma.externalDeliveryMapping.findUnique).mockResolvedValue(null);
+      vi.mocked(prisma.externalDeliveryMapping.create).mockResolvedValue({ id: 9n } as any);
+      vi.mocked(prisma.shipment.update).mockResolvedValue({ id: 705n } as any);
+
+      const getQuotesSpy = vi
+        .spyOn(fleetbaseClientService, 'getServiceQuotes')
+        .mockResolvedValue([
+          {
+            id: 'quote_resolved_99',
+            service_rate: 'service_revatpy5i8',
+            service_rate_name: 'suez-parcel-rates',
+            service_name: 'suez-parcel-rates',
+            amount: 7500,
+            amount_major: 75,
+            currency: 'EGP',
+            request_id: 'req_1',
+            items: [],
+          },
+        ]);
+      const createOrderSpy = vi
+        .spyOn(fleetbaseClientService, 'createOrder')
+        .mockResolvedValue({
+          id: 'order_flb_705',
+          tracking_number: { tracking_number: 'TRK-705' },
+        });
+      const dispatchSpy = vi
+        .spyOn(fleetbaseClientService, 'dispatchOrder')
+        .mockResolvedValue({ id: 'order_flb_705' });
+
+      const result = await adapterService.syncShipmentToFleetbase({
+        companyId: '1',
+        shipmentId: '705',
+        orderConfigId: 'order_config_hj75ziphoe',
+        serviceType: 'storefront',
+        fleetbaseCustomerId: 'contact_ybnayjwqae',
+        fleetbaseCustomerName: 'nourshipping',
+        serviceRateId: 'service_revatpy5i8',
+        serviceRateName: 'suez-parcel-rates',
+        pickupPlaceId: 'plc_pickup',
+        dropoffPlaceId: 'plc_dropoff',
+        autoDispatch: true,
+      });
+
+      expect(getQuotesSpy).toHaveBeenCalledWith({
+        pickup: 'plc_pickup',
+        dropoff: 'plc_dropoff',
+        serviceType: 'storefront',
+      });
+      expect(createOrderSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          order_config: 'order_config_hj75ziphoe',
+          type: 'storefront',
+          customer: 'contact_ybnayjwqae',
+          service_quote: 'quote_resolved_99',
+          meta: expect.objectContaining({
+            fleetbaseCustomerId: 'contact_ybnayjwqae',
+            serviceRateId: 'service_revatpy5i8',
+            serviceQuoteId: 'quote_resolved_99',
+            quotedAmountMajor: 75,
+          }),
+        })
+      );
+      expect(prisma.shipment.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 705n },
+          data: expect.objectContaining({
+            deliveryFee: '75.0000',
+          }),
+        })
+      );
+      expect(result.serviceQuoteId).toBe('quote_resolved_99');
+      expect(result.deliveryFee).toBe(75);
+
+      getQuotesSpy.mockRestore();
+      createOrderSpy.mockRestore();
+      dispatchSpy.mockRestore();
+    });
+
+    it('falls back gracefully to order.meta when route is unquotable', async () => {
+      vi.mocked(prisma.shipment.findFirst).mockResolvedValue({
+        id: 706n,
+        companyId: 1n,
+        fulfillmentId: 206n,
+        shipmentNumber: 'SHP-006',
+        status: 'READY_FOR_DISPATCH',
+        fleetbaseOrderId: null,
+        items: [],
+        addressSnapshot: {
+          id: 59n,
+          recipientName: 'Ahmed Medo',
+          recipientPhone: '+201032724048',
+          country: 'EG',
+          city: 'Suez',
+          street: 'Tahrir St',
+        },
+      } as any);
+
+      vi.mocked(prisma.externalDeliveryMapping.findUnique).mockResolvedValue(null);
+      vi.mocked(prisma.externalDeliveryMapping.create).mockResolvedValue({ id: 10n } as any);
+      vi.mocked(prisma.shipment.update).mockResolvedValue({ id: 706n } as any);
+
+      const getQuotesSpy = vi
+        .spyOn(fleetbaseClientService, 'getServiceQuotes')
+        .mockResolvedValue([]);
+      const createOrderSpy = vi
+        .spyOn(fleetbaseClientService, 'createOrder')
+        .mockResolvedValue({ id: 'order_flb_706' });
+      const getOrderSpy = vi
+        .spyOn(fleetbaseClientService, 'getOrder')
+        .mockResolvedValue({ id: 'order_flb_706' });
+
+      const result = await adapterService.syncShipmentToFleetbase({
+        companyId: '1',
+        shipmentId: '706',
+        orderConfigId: 'order_config_aeyxgkfxma',
+        serviceType: 'transport',
+        fleetbaseCustomerId: 'contact_66gqauw0cy',
+        fleetbaseCustomerName: 'ahmed medo',
+        serviceRateId: 'service_revatpy5i8',
+        serviceRateName: 'suez-parcel-rates',
+        quotedAmountMajor: 50,
+        quotedCurrency: 'EGP',
+        pickupPlaceId: 'plc_pickup',
+        dropoffPlaceId: 'plc_dropoff',
+        autoDispatch: false,
+      });
+
+      expect(createOrderSpy).toHaveBeenCalledWith(
+        expect.not.objectContaining({
+          service_quote: expect.anything(),
+        })
+      );
+      expect(createOrderSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          customer: 'contact_66gqauw0cy',
+          meta: expect.objectContaining({
+            serviceRateId: 'service_revatpy5i8',
+            serviceRateName: 'suez-parcel-rates',
+            quotedAmountMajor: 50,
+          }),
+        })
+      );
+      expect(result.serviceQuoteId).toBeNull();
+      expect(result.deliveryFee).toBe(50);
+
+      getQuotesSpy.mockRestore();
+      createOrderSpy.mockRestore();
+      getOrderSpy.mockRestore();
     });
   });
 
