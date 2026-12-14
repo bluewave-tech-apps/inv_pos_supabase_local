@@ -65,6 +65,9 @@ export class StockPostingEngine implements IStockPostingEngine {
       throw new Error(`Transaction with idempotency key ${validated.idempotencyKey} already exists in ${existingTx.status} state.`);
     }
 
+    if (!validated.companyId) {
+      throw new Error('Company context is required for stock posting.');
+    }
     const companyIdBigInt = BigInt(validated.companyId);
     const warehouseIdBigInt = BigInt(validated.warehouseId);
     const destWarehouseIdBigInt = validated.destinationWarehouseId ? BigInt(validated.destinationWarehouseId) : null;
@@ -670,6 +673,9 @@ export class StockPostingEngine implements IStockPostingEngine {
     actorEmployeeId?: string
   ): Promise<PostInventoryTransactionResult> {
     const validated = TransferReturnToSourceRequestSchema.parse(request);
+    if (!validated.companyId) {
+      throw new Error('Company context is required for stock posting.');
+    }
     const companyIdBigInt = BigInt(validated.companyId);
     const rawDispatchRef = validated.dispatchTransactionId.trim();
     const isNumericId = /^\d+$/.test(rawDispatchRef);

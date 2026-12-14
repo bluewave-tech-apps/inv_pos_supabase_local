@@ -6,6 +6,8 @@
 
 import React from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import {
   Table,
   TableHeader,
@@ -15,8 +17,10 @@ import {
   TableCell,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { CheckCircle2, XCircle, Tag, Calendar, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, XCircle, Calendar } from 'lucide-react';
 import { approvePriceScheduleServerFn } from '../../api/supplier-pricing.api';
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
+import { formatLocaleCurrency, formatLocaleDate, formatLocaleNumber } from '@/lib/i18n/format';
 import type { SupplierProductPriceDTO } from '../../types/supplier.types';
 
 interface PriceBreaksTableProps {
@@ -34,6 +38,9 @@ export const PriceBreaksTable: React.FC<PriceBreaksTableProps> = ({
   supplierId,
   schedules,
 }) => {
+  const { t, i18n } = useTranslation('suppliers');
+  const { hasPermission } = useAuthorization();
+  const canManage = hasPermission('suppliers.price.manage');
   const queryClient = useQueryClient();
 
   const approvalMutation = useMutation({
@@ -51,23 +58,27 @@ export const PriceBreaksTable: React.FC<PriceBreaksTableProps> = ({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['supplier-pricing-schedules', supplierId] });
       queryClient.invalidateQueries({ queryKey: ['supplier-products', supplierId] });
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] });
+      toast.success(t('pricing.decisionUpdatedToast'));
     },
-    onError: (err: any) => {
-      alert(err.message || 'Failed to update price schedule approval decision');
+    onError: (err: unknown) => {
+      toast.error(
+        err instanceof Error && err.message ? err.message : t('pricing.decisionFailedError')
+      );
     },
   });
 
   if (schedules.length === 0) {
     return (
       <div className="text-center py-10 border border-dashed rounded-lg bg-muted/20 text-muted-foreground text-xs">
-        No price schedules found. Negotiate and create effective-dated tiered price agreements above.
+        {t('pricing.empty')}
       </div>
     );
   }
 
   const formatDate = (iso: string | null) => {
-    if (!iso) return 'Open-Ended';
-    return new Date(iso).toLocaleDateString(undefined, {
+    if (!iso) return t('pricing.openEnded');
+    return formatLocaleDate(iso, i18n.language, {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -79,11 +90,11 @@ export const PriceBreaksTable: React.FC<PriceBreaksTableProps> = ({
       <Table>
         <TableHeader className="bg-muted/40">
           <TableRow>
-            <TableHead className="text-xs">Product & Code</TableHead>
-            <TableHead className="text-xs">Effective Period</TableHead>
-            <TableHead className="text-xs">Volume Price Tiers</TableHead>
-            <TableHead className="text-xs">Status & Approver</TableHead>
-            <TableHead className="text-xs text-right">Actions</TableHead>
+            <TableHead className="text-xs">{t('pricing.colProduct')}</TableHead>
+            <TableHead className="text-xs">{t('pricing.colEffectivePeriod')}</TableHead>
+            <TableHead className="text-xs">{t('pricing.colTiers')}</TableHead>
+            <TableHead className="text-xs">{t('pricing.colStatus')}</TableHead>
+            <TableHead className="text-xs text-end">{t('pricing.colActions')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -97,15 +108,17 @@ export const PriceBreaksTable: React.FC<PriceBreaksTableProps> = ({
                 <TableCell>
                   <div className="font-semibold text-foreground">{schedule.productName}</div>
                   <div className="font-mono text-[10px] text-muted-foreground">
-                    SKU: {schedule.productSku}
-                    {schedule.supplierSku ? ` • Vendor SKU: ${schedule.supplierSku}` : ''}
+                    {t('pricing.skuLabel', { sku: schedule.productSku })}
+                    {schedule.supplierSku
+                      ? t('pricing.vendorSku', { sku: schedule.supplierSku })
+                      : ''}
                   </div>
                 </TableCell>
 
                 {/* Date Range */}
                 <TableCell>
                   <div className="flex items-center gap-1.5 text-foreground font-medium">
-                    <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
+                    <Calendar className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                     <span>
                       {formatDate(schedule.effectiveFrom)} - {formatDate(schedule.effectiveTo)}
                     </span>
@@ -121,11 +134,19 @@ export const PriceBreaksTable: React.FC<PriceBreaksTableProps> = ({
                         className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-muted/70 text-foreground font-mono text-[11px]"
                       >
                         <span className="text-muted-foreground font-sans">
-                          {parseFloat(b.minQuantity)}
-                          {b.maxQuantity ? ` - ${parseFloat(b.maxQuantity)}` : '+'} units:
+                          {t('pricing.unitsRange', {
+                            min: formatLocaleNumber(parseFloat(b.minQuantity), i18n.language),
+                            max: b.maxQuantity
+                              ? ` - ${formatLocaleNumber(parseFloat(b.maxQuantity), i18n.language)}`
+                              : t('pricing.unitsPlus'),
+                          })}
                         </span>
-                        <span className="font-bold text-primary">
-                          {parseFloat(b.unitPrice).toFixed(2)} {schedule.currencyCode}
+                        <span dir="ltr" className="font-bold text-primary inline-block">
+                          {formatLocaleCurrency(
+                            b.unitPrice,
+                            schedule.currencyCode || 'EGP',
+                            i18n.language
+                          )}
                         </span>
                       </span>
                     ))}
@@ -138,29 +159,29 @@ export const PriceBreaksTable: React.FC<PriceBreaksTableProps> = ({
                     {isApproved ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
                         <CheckCircle2 className="h-3 w-3" />
-                        Approved
+                        {t('pricing.approved')}
                       </span>
                     ) : schedule.status === 'REJECTED' ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400">
                         <XCircle className="h-3 w-3" />
-                        Rejected
+                        {t('pricing.rejected')}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
-                        Draft / Pending
+                        {t('pricing.draftPending')}
                       </span>
                     )}
                   </div>
                   {schedule.approvedByEmployeeName && (
                     <span className="text-[10px] text-muted-foreground block mt-0.5">
-                      by {schedule.approvedByEmployeeName}
+                      {t('common.byAuthor', { name: schedule.approvedByEmployeeName })}
                     </span>
                   )}
                 </TableCell>
 
                 {/* Approval Actions */}
-                <TableCell className="text-right">
-                  {isPending && (
+                <TableCell className="text-end">
+                  {canManage && isPending && (
                     <div className="flex items-center justify-end gap-1">
                       <Button
                         variant="ghost"
@@ -173,7 +194,8 @@ export const PriceBreaksTable: React.FC<PriceBreaksTableProps> = ({
                         }
                         disabled={approvalMutation.isPending}
                         className="h-7 w-7 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
-                        title="Approve Price Schedule"
+                        title={t('pricing.approveTitle')}
+                        aria-label={t('pricing.approveTitle')}
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                       </Button>
@@ -188,7 +210,8 @@ export const PriceBreaksTable: React.FC<PriceBreaksTableProps> = ({
                         }
                         disabled={approvalMutation.isPending}
                         className="h-7 w-7 text-rose-600 hover:text-rose-700 hover:bg-rose-50"
-                        title="Reject Price Schedule"
+                        title={t('pricing.rejectTitle')}
+                        aria-label={t('pricing.rejectTitle')}
                       >
                         <XCircle className="h-3.5 w-3.5" />
                       </Button>

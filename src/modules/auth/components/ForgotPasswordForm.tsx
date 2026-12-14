@@ -4,34 +4,40 @@
  * @module modules/auth/components/ForgotPasswordForm
  */
 
-import React, { useState } from 'react'
-import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link } from '@tanstack/react-router'
-import { KeyRound, ArrowLeft, CheckCircle2, Loader2, AlertCircle, Timer } from 'lucide-react'
+import { AlertCircle, ArrowLeft, CheckCircle2, KeyRound, Loader2, Timer } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { useRateLimitCooldown } from '@/hooks/useRateLimit'
 import { useRateLimitStore } from '@/stores/rate-limit.store'
-import { forgotPasswordSchema, type ForgotPasswordInput } from '../schemas/auth.schema'
 import { useAuth } from '../hooks/useAuth'
+import {
+  createForgotPasswordSchema,
+  translateAuthServerError,
+  type ForgotPasswordInput,
+} from '../schemas/auth.schema'
 
 export function ForgotPasswordForm() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation(['auth', 'translation'])
   const [submitted, setSubmitted] = useState(false)
   const [serverMessage, setServerMessage] = useState<string | null>(null)
   const [serverError, setServerError] = useState<string | null>(null)
   const { forgotPassword } = useAuth()
   const cooldown = useRateLimitCooldown('auth:forgot-password')
 
+  const schema = useMemo(() => createForgotPasswordSchema((key) => t(key)), [t, i18n.language])
+
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<ForgotPasswordInput>({
-    resolver: zodResolver(forgotPasswordSchema),
+    resolver: zodResolver(schema),
     defaultValues: { email: '' },
   })
 
@@ -46,14 +52,17 @@ export function ForgotPasswordForm() {
       (result as { rateLimited?: boolean }).rateLimited
     ) {
       setServerError(
-        result.message ||
-          'Too many password recovery requests. Please wait before trying again.',
+        translateAuthServerError(
+          result.message,
+          (key) => t(key),
+          'auth:recovery.rateLimitFallback',
+        ),
       )
       return
     }
     // Brief 3s client-side guard to prevent accidental double-dispatch
     useRateLimitStore.getState().setScopedCooldown('auth:forgot-password', 3)
-    setServerMessage(result.message || 'If an account exists, a recovery link has been dispatched.')
+    setServerMessage(t('auth:recovery.defaultMessage'))
     setSubmitted(true)
   }
 
@@ -66,12 +75,12 @@ export function ForgotPasswordForm() {
           </div>
           <div>
             <CardTitle className="apple-display text-lg font-semibold text-foreground">
-              Password Recovery
+              {t('auth:recovery.pageTitle')}
             </CardTitle>
           </div>
         </div>
         <CardDescription className="text-xs text-muted-foreground">
-          Enter your registered work email to receive a secure recovery link.
+          {t('auth:recovery.workEmailDescription')}
         </CardDescription>
       </CardHeader>
 
@@ -81,15 +90,15 @@ export function ForgotPasswordForm() {
             <div className="flex items-start gap-3 rounded-[11px] border border-[var(--status-emerald-border)] bg-[var(--status-emerald-bg)] p-3.5 text-xs text-[var(--status-emerald-text)]">
               <CheckCircle2 className="h-5 w-5 shrink-0" />
               <div>
-                <p className="font-semibold">Recovery Request Dispatched</p>
+                <p className="font-semibold">{t('auth:recovery.dispatchedTitle')}</p>
                 <p className="mt-1 text-foreground/85 leading-relaxed">{serverMessage}</p>
               </div>
             </div>
 
             <Link to="/auth/login" className="block w-full">
               <Button variant="outline" className="w-full">
-                <ArrowLeft className="me-2 h-4 w-4" />
-                Return to Sign In
+                <ArrowLeft className="me-2 h-4 w-4 rtl:rotate-180" />
+                {t('auth:recovery.returnToLogin')}
               </Button>
             </Link>
           </div>
@@ -99,13 +108,10 @@ export function ForgotPasswordForm() {
               <div className="flex items-start gap-2.5 rounded-[11px] border border-[var(--status-amber-border)] bg-[var(--status-amber-bg)] p-3 text-xs text-[var(--status-amber-text)]">
                 <Timer className="h-4 w-4 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-semibold">
-                    {t('rateLimit.authLockedTitle', 'Too many attempts')}
-                  </p>
+                  <p className="font-semibold">{t('translation:rateLimit.authLockedTitle')}</p>
                   <p className="mt-0.5 opacity-90">
-                    {t('rateLimit.authLockedCountdown', {
+                    {t('translation:rateLimit.authLockedCountdown', {
                       countdown: cooldown.formattedCountdown,
-                      defaultValue: `Please wait ${cooldown.formattedCountdown} before trying again.`,
                     })}
                   </p>
                 </div>
@@ -120,14 +126,20 @@ export function ForgotPasswordForm() {
             )}
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-foreground">Registered Email Address</label>
+              <label htmlFor="recovery-email" className="text-xs font-semibold text-foreground">
+                {t('auth:recovery.emailLabel')}
+              </label>
               <Input
+                id="recovery-email"
                 type="email"
-                placeholder="operator@company.com"
+                dir="ltr"
+                placeholder={t('auth:recovery.emailPlaceholder')}
                 {...register('email')}
               />
               {errors.email && (
-                <p className="text-[11px] text-[var(--status-rose-text)] font-medium">{errors.email.message}</p>
+                <p className="text-[11px] text-[var(--status-rose-text)] font-medium">
+                  {errors.email.message}
+                </p>
               )}
             </div>
 
@@ -139,25 +151,24 @@ export function ForgotPasswordForm() {
               {cooldown.isLimited ? (
                 <>
                   <Timer className="me-2 h-4 w-4" />
-                  {t('rateLimit.waitButtonLabel', {
+                  {t('translation:rateLimit.waitButtonLabel', {
                     countdown: cooldown.formattedCountdown,
-                    defaultValue: `Wait ${cooldown.formattedCountdown}`,
                   })}
                 </>
               ) : isSubmitting ? (
                 <>
                   <Loader2 className="me-2 h-4 w-4 animate-spin" />
-                  Dispatching Recovery Email...
+                  {t('auth:recovery.sending')}
                 </>
               ) : (
-                'Send Recovery Link'
+                t('auth:recovery.submitButton')
               )}
             </Button>
 
             <div className="pt-2 text-center text-xs text-muted-foreground">
-              Remembered your credentials?{' '}
+              {t('auth:recovery.rememberedPrompt')}{' '}
               <Link to="/auth/login" className="font-medium text-primary-text hover:underline">
-                Back to Sign In
+                {t('auth:recovery.backToLogin')}
               </Link>
             </div>
           </form>
@@ -166,4 +177,3 @@ export function ForgotPasswordForm() {
     </Card>
   )
 }
-

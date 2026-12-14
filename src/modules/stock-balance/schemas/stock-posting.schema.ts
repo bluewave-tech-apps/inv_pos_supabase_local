@@ -69,7 +69,7 @@ export type PostTransactionLineInputDTO = z.infer<typeof PostTransactionLineInpu
  * Top-level transaction submission request schema
  */
 export const PostInventoryTransactionRequestSchema = z.object({
-  companyId: z.union([z.string(), z.bigint(), z.number()]).transform(String),
+  companyId: z.union([z.string(), z.bigint(), z.number()]).transform(String).optional(),
   warehouseId: z.union([z.string(), z.bigint(), z.number()]).transform(String),
   destinationWarehouseId: z.union([z.string(), z.bigint(), z.number()]).transform(String).nullable().optional(),
   transactionType: InventoryTransactionTypeSchema,
@@ -119,7 +119,7 @@ export const OpeningStockLineSchema = z.object({
 });
 
 export const OpeningStockFormSchema = z.object({
-  companyId: z.string().min(1, 'Company ID is required'),
+  companyId: z.string().optional(),
   warehouseId: z.string().min(1, 'Warehouse ID is required'),
   transactionDate: z.string().optional(),
   notes: z.string().max(1000).optional(),

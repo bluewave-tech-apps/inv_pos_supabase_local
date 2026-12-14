@@ -5,6 +5,7 @@
 
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber } from '@/lib/i18n/format';
 import {
   Boxes,
   PackageCheck,
@@ -34,7 +35,7 @@ export function StockKPICards({
   onSelectStatus,
   onSelectStockLevel,
 }: StockKPICardsProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   if (isLoading || !kpi) {
     return (
@@ -49,8 +50,11 @@ export function StockKPICards({
   const formatQty = (val: string | number) => {
     const num = typeof val === 'string' ? parseFloat(val) : val;
     return Number.isNaN(num)
-      ? '0'
-      : num.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+      ? formatLocaleNumber(0, i18n.language)
+      : formatLocaleNumber(num, i18n.language, {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 2,
+        });
   };
 
   const quarantineDamagedTotal =
@@ -88,7 +92,7 @@ export function StockKPICards({
         </div>
         <div className="mt-2 flex items-baseline justify-between gap-2 flex-wrap">
           <span className="font-mono font-bold text-lg text-foreground tracking-tight">
-            {kpi.totalItemsTracked.toLocaleString()}
+            {formatLocaleNumber(kpi.totalItemsTracked, i18n.language)}
           </span>
           {(kpi.lowStockCount > 0 || kpi.outOfStockCount > 0) && (
             <div className="flex items-center gap-1 flex-wrap">
@@ -105,7 +109,12 @@ export function StockKPICards({
                   title={t('stockBalance.kpi.clickToFilter', 'Click to filter')}
                 >
                   <AlertTriangle className="w-2.5 h-2.5" />
-                  <span>{t('stockBalance.kpi.lowStockAlerts', '{{count}} Low', { count: kpi.lowStockCount })}</span>
+                  <span>
+                    {t('stockBalance.kpi.lowStockAlerts', {
+                      defaultValue: '{{count}} Low Stock',
+                      count: formatLocaleNumber(kpi.lowStockCount, i18n.language),
+                    })}
+                  </span>
                 </button>
               )}
               {kpi.outOfStockCount > 0 && (
@@ -120,7 +129,10 @@ export function StockKPICards({
                   )}
                   title={t('stockBalance.kpi.clickToFilter', 'Click to filter')}
                 >
-                  {t('stockBalance.kpi.outOfStockAlerts', '{{count}} Out', { count: kpi.outOfStockCount })}
+                  {t('stockBalance.kpi.outOfStockAlerts', {
+                    defaultValue: '{{count}} Out of Stock',
+                    count: formatLocaleNumber(kpi.outOfStockCount, i18n.language),
+                  })}
                 </button>
               )}
             </div>
@@ -136,7 +148,7 @@ export function StockKPICards({
           onSelectStockLevel?.('ALL');
         }}
         className={cn(
-          'rounded-lg border bg-card p-3 shadow-xs flex flex-col justify-between text-left transition-all hover:border-blue-500/40',
+          'rounded-lg border bg-card p-3 shadow-xs flex flex-col justify-between text-start transition-all hover:border-blue-500/40',
           activeStatus === 'ALL' && activeStockLevel === 'ALL' && 'hover:bg-muted/20'
         )}
       >
@@ -158,7 +170,7 @@ export function StockKPICards({
         type="button"
         onClick={() => handleToggleStatus('AVAILABLE')}
         className={cn(
-          'rounded-lg border bg-card p-3 shadow-xs flex flex-col justify-between text-left transition-all hover:border-emerald-500/40',
+          'rounded-lg border bg-card p-3 shadow-xs flex flex-col justify-between text-start transition-all hover:border-emerald-500/40',
           activeStatus === 'AVAILABLE' && 'ring-2 ring-emerald-500/60 border-emerald-500/50'
         )}
         title={t('stockBalance.kpi.clickToFilter', 'Click to filter')}
@@ -196,7 +208,7 @@ export function StockKPICards({
         type="button"
         onClick={() => handleToggleStatus('IN_TRANSIT')}
         className={cn(
-          'rounded-lg border bg-card p-3 shadow-xs flex flex-col justify-between text-left transition-all hover:border-indigo-500/40',
+          'rounded-lg border bg-card p-3 shadow-xs flex flex-col justify-between text-start transition-all hover:border-indigo-500/40',
           activeStatus === 'IN_TRANSIT' && 'ring-2 ring-indigo-500/60 border-indigo-500/50'
         )}
         title={t('stockBalance.kpi.clickToFilter', 'Click to filter')}
@@ -217,9 +229,13 @@ export function StockKPICards({
       {/* 6. Quarantine / Damaged */}
       <button
         type="button"
-        onClick={() => handleToggleStatus('QUARANTINED')}
+        onClick={() =>
+          onSelectStatus?.(
+            activeStatus === 'QUARANTINED' || activeStatus === 'DAMAGED' ? 'ALL' : 'QUARANTINED'
+          )
+        }
         className={cn(
-          'rounded-lg border bg-card p-3 shadow-xs flex flex-col justify-between text-left transition-all hover:border-rose-500/40',
+          'rounded-lg border bg-card p-3 shadow-xs flex flex-col justify-between text-start transition-all hover:border-rose-500/40',
           isQuarantineActive && 'ring-2 ring-rose-500/60 border-rose-500/50'
         )}
         title={t('stockBalance.kpi.clickToFilter', 'Click to filter')}

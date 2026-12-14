@@ -4,27 +4,40 @@
  * @module routes/suppliers/new
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createFileRoute, useNavigate, Link } from '@tanstack/react-router';
 import { useQuery, useMutation } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
+import i18n from '@/lib/i18n';
+import { generateSeoMeta } from '@/lib/seo/meta';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
-import { ArrowLeft, Building2, User, CreditCard, ShieldCheck, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Building2, User, CreditCard, AlertCircle } from 'lucide-react';
 import { createSupplierServerFn, listSupplierCategoriesServerFn } from '@/modules/suppliers/api/suppliers.api';
 import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
 import type { SupplierType, PaymentMode } from '@/modules/suppliers/types/supplier.types';
+import type { CreateSupplierRequestInput } from '@/modules/suppliers/schemas/supplier.schema';
 
 export const Route = createFileRoute('/suppliers/new')({
+  head: () => ({
+    meta: generateSeoMeta({
+      title: i18n.t('suppliers:seo.newTitle'),
+      description: i18n.t('suppliers:seo.newDesc'),
+      path: '/suppliers/new',
+    }),
+  }),
   component: NewSupplierPage,
 });
 
 function NewSupplierPage() {
+  const { t } = useTranslation('suppliers');
   const navigate = useNavigate();
   const { hasPermission, isLoading: isAuthLoading } = useAuthorization();
 
-  // Form State
-  const [code, setCode] = useState(`SUP-${Date.now().toString().slice(-6)}`);
+  // Deterministic initial SSR state (client generates default code after mount)
+  const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [legalName, setLegalName] = useState('');
   const [supplierType, setSupplierType] = useState<SupplierType>('COMPANY');
@@ -32,7 +45,9 @@ function NewSupplierPage() {
   const [taxNumber, setTaxNumber] = useState('');
   const [commercialRegister, setCommercialRegister] = useState('');
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('CREDIT');
-  const [paymentTerms, setPaymentTerms] = useState('Net 30 Days');
+  const [paymentTerms, setPaymentTerms] = useState(() =>
+    i18n.t('suppliers:newPage.defaultPaymentTerms')
+  );
   const [creditLimit, setCreditLimit] = useState('0.0000');
   const [creditPeriodDays, setCreditPeriodDays] = useState(30);
   const [email, setEmail] = useState('');
@@ -41,6 +56,10 @@ function NewSupplierPage() {
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    setCode((prev) => prev || `SUP-${Date.now().toString().slice(-6)}`);
+  }, []);
+
   // Fetch categories
   const { data: categories = [] } = useQuery({
     queryKey: ['supplier-categories'],
@@ -48,15 +67,20 @@ function NewSupplierPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (payload: any) => createSupplierServerFn({ data: payload }),
+    mutationFn: (payload: CreateSupplierRequestInput) =>
+      createSupplierServerFn({ data: payload }),
     onSuccess: (created) => {
+      toast.success(t('dialogs.createTitle'));
       navigate({
         to: '/suppliers/$supplierId',
         params: { supplierId: created.id },
       });
     },
-    onError: (err: any) => {
-      setError(err?.message || 'Failed to register new supplier');
+    onError: (err: unknown) => {
+      const msg =
+        err instanceof Error && err.message ? err.message : t('newPage.failedError');
+      setError(msg);
+      toast.error(msg);
     },
   });
 
@@ -65,12 +89,11 @@ function NewSupplierPage() {
     setError(null);
 
     if (!code.trim() || !name.trim()) {
-      setError('Supplier Code and Commercial Name are required.');
+      setError(t('newPage.validationRequired'));
       return;
     }
 
     createMutation.mutate({
-      companyId: '1',
       code: code.trim(),
       name: name.trim(),
       legalName: legalName.trim() || null,
@@ -95,12 +118,14 @@ function NewSupplierPage() {
         <div className="inline-flex p-3 rounded-full bg-rose-50 text-rose-600 dark:bg-rose-950/50">
           <AlertCircle className="h-6 w-6" />
         </div>
-        <h2 className="text-lg font-semibold text-foreground">Access Denied</h2>
+        <h2 className="text-lg font-semibold text-foreground">
+          {t('newPage.accessDeniedTitle')}
+        </h2>
         <p className="text-sm text-muted-foreground">
-          You do not have the required permission (<code className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded">suppliers.supplier.create</code>) to register new suppliers.
+          {t('newPage.accessDeniedDesc', { perm: 'suppliers.supplier.create' })}
         </p>
         <Button asChild variant="outline">
-          <Link to="/suppliers">Return to Supplier Directory</Link>
+          <Link to="/suppliers">{t('newPage.returnToDirectory')}</Link>
         </Button>
       </div>
     );
@@ -110,22 +135,25 @@ function NewSupplierPage() {
     <div className="p-6 max-w-4xl mx-auto space-y-6">
       {/* Back button */}
       <div>
-        <Button variant="ghost" size="sm" asChild className="mb-2 -ml-2 text-muted-foreground">
+        <Button variant="ghost" size="sm" asChild className="mb-2 -ms-2 text-muted-foreground">
           <Link to="/suppliers">
-            <ArrowLeft className="h-4 w-4 mr-1.5" />
-            Back to Supplier Directory
+            <ArrowLeft className="h-4 w-4 me-1.5 rtl:rotate-180" />
+            {t('newPage.backToDirectory')}
           </Link>
         </Button>
         <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          Register New Supplier
+          {t('newPage.heading')}
         </h1>
         <p className="text-sm text-muted-foreground mt-0.5">
-          Create a draft vendor profile. Once basic details are registered, add contacts, addresses, and submit for onboarding approval.
+          {t('newPage.description')}
         </p>
       </div>
 
       {error && (
-        <div className="flex items-start gap-2.5 p-3.5 rounded-lg bg-rose-50 text-rose-800 text-sm border border-rose-200">
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 p-3.5 rounded-lg bg-rose-50 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300 text-sm border border-rose-200 dark:border-rose-900"
+        >
           <AlertCircle className="h-5 w-5 shrink-0 mt-0.5 text-rose-600" />
           <span>{error}</span>
         </div>
@@ -138,22 +166,23 @@ function NewSupplierPage() {
             <CardHeader className="pb-4">
               <div className="flex items-center gap-2">
                 <Building2 className="h-4 w-4 text-primary" />
-                <CardTitle className="text-base">Identity & Legal Registration</CardTitle>
+                <CardTitle className="text-base">{t('newPage.identityCardTitle')}</CardTitle>
               </div>
               <CardDescription className="text-xs">
-                Official legal entity designations, machine code, and statutory tax credentials.
+                {t('newPage.identityCardDesc')}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-muted-foreground mb-1">
-                    Supplier Code <span className="text-destructive">*</span>
+                    {t('newPage.codeLabel')} <span className="text-destructive">*</span>
                   </label>
                   <Input
+                    dir="ltr"
                     value={code}
                     onChange={(e) => setCode(e.target.value.toUpperCase())}
-                    placeholder="e.g. SUP-2026-0001"
+                    placeholder={t('newPage.codePlaceholder')}
                     className="font-mono text-sm"
                     required
                   />
@@ -161,28 +190,28 @@ function NewSupplierPage() {
 
                 <div>
                   <label className="block text-xs font-medium text-muted-foreground mb-1">
-                    Supplier Entity Type <span className="text-destructive">*</span>
+                    {t('newPage.entityTypeLabel')} <span className="text-destructive">*</span>
                   </label>
                   <select
                     className="w-full h-9 px-3 rounded-md border border-input bg-transparent text-sm shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
                     value={supplierType}
                     onChange={(e) => setSupplierType(e.target.value as SupplierType)}
                   >
-                    <option value="COMPANY">Company / Corporation</option>
-                    <option value="INDIVIDUAL">Individual / Sole Proprietor</option>
+                    <option value="COMPANY">{t('enums.supplierType.COMPANY')}</option>
+                    <option value="INDIVIDUAL">{t('enums.supplierType.INDIVIDUAL')}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-xs font-medium text-muted-foreground mb-1">
-                    Industry Category
+                    {t('newPage.categoryLabel')}
                   </label>
                   <select
                     className="w-full h-9 px-3 rounded-md border border-input bg-transparent text-sm shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
                     value={categoryId}
                     onChange={(e) => setCategoryId(e.target.value)}
                   >
-                    <option value="">Unassigned Category</option>
+                    <option value="">{t('newPage.unassignedCategory')}</option>
                     {categories.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
@@ -195,24 +224,24 @@ function NewSupplierPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-muted-foreground mb-1">
-                    Commercial Trade Name <span className="text-destructive">*</span>
+                    {t('newPage.nameLabel')} <span className="text-destructive">*</span>
                   </label>
                   <Input
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Trade name (e.g. Nile Grains Ltd)"
+                    placeholder={t('newPage.namePlaceholder')}
                     required
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-medium text-muted-foreground mb-1">
-                    Registered Legal Name
+                    {t('newPage.legalNameLabel')}
                   </label>
                   <Input
                     value={legalName}
                     onChange={(e) => setLegalName(e.target.value)}
-                    placeholder="Statutory registered name (e.g. Nile Agricultural Trading SAE)"
+                    placeholder={t('newPage.legalNamePlaceholder')}
                   />
                 </div>
               </div>
@@ -220,23 +249,25 @@ function NewSupplierPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-muted-foreground mb-1">
-                    Tax / VAT Registration Number
+                    {t('newPage.taxLabel')}
                   </label>
                   <Input
+                    dir="ltr"
                     value={taxNumber}
                     onChange={(e) => setTaxNumber(e.target.value)}
-                    placeholder="e.g. EG-100-200-300"
+                    placeholder={t('newPage.taxPlaceholder')}
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-medium text-muted-foreground mb-1">
-                    Commercial Registration / Trade License
+                    {t('newPage.crLabel')}
                   </label>
                   <Input
+                    dir="ltr"
                     value={commercialRegister}
                     onChange={(e) => setCommercialRegister(e.target.value)}
-                    placeholder="e.g. CR-89472"
+                    placeholder={t('newPage.crPlaceholder')}
                   />
                 </div>
               </div>
@@ -248,34 +279,35 @@ function NewSupplierPage() {
             <CardHeader className="pb-4">
               <div className="flex items-center gap-2">
                 <CreditCard className="h-4 w-4 text-primary" />
-                <CardTitle className="text-base">Commercial Terms & Credit Governance</CardTitle>
+                <CardTitle className="text-base">{t('newPage.financialCardTitle')}</CardTitle>
               </div>
               <CardDescription className="text-xs">
-                Payment policies, grace periods, and authorized credit exposure limits.
+                {t('newPage.financialCardDesc')}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-muted-foreground mb-1">
-                    Payment Mode <span className="text-destructive">*</span>
+                    {t('newPage.paymentModeLabel')} <span className="text-destructive">*</span>
                   </label>
                   <select
                     className="w-full h-9 px-3 rounded-md border border-input bg-transparent text-sm shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
                     value={paymentMode}
                     onChange={(e) => setPaymentMode(e.target.value as PaymentMode)}
                   >
-                    <option value="CREDIT">Credit Account</option>
-                    <option value="CASH">Cash on Delivery / Upfront</option>
-                    <option value="BOTH">Cash & Credit</option>
+                    <option value="CREDIT">{t('newPage.creditModeOption')}</option>
+                    <option value="CASH">{t('newPage.cashModeOption')}</option>
+                    <option value="BOTH">{t('newPage.bothModeOption')}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-xs font-medium text-muted-foreground mb-1">
-                    Approved Credit Limit
+                    {t('newPage.creditLimitLabel')}
                   </label>
                   <Input
+                    dir="ltr"
                     type="number"
                     step="0.01"
                     min="0"
@@ -288,9 +320,10 @@ function NewSupplierPage() {
 
                 <div>
                   <label className="block text-xs font-medium text-muted-foreground mb-1">
-                    Credit Grace Period (Days)
+                    {t('newPage.creditPeriodLabel')}
                   </label>
                   <Input
+                    dir="ltr"
                     type="number"
                     min="0"
                     disabled={paymentMode === 'CASH'}
@@ -303,12 +336,12 @@ function NewSupplierPage() {
 
               <div>
                 <label className="block text-xs font-medium text-muted-foreground mb-1">
-                  Standard Payment Terms Description
+                  {t('newPage.paymentTermsLabel')}
                 </label>
                 <Input
                   value={paymentTerms}
                   onChange={(e) => setPaymentTerms(e.target.value)}
-                  placeholder="e.g. Net 30 Days from Goods Receipt"
+                  placeholder={t('newPage.paymentTermsPlaceholder')}
                 />
               </div>
             </CardContent>
@@ -319,54 +352,57 @@ function NewSupplierPage() {
             <CardHeader className="pb-4">
               <div className="flex items-center gap-2">
                 <User className="h-4 w-4 text-primary" />
-                <CardTitle className="text-base">Central Communications & Notes</CardTitle>
+                <CardTitle className="text-base">{t('newPage.contactCardTitle')}</CardTitle>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-muted-foreground mb-1">
-                    Central Email
+                    {t('newPage.emailLabel')}
                   </label>
                   <Input
+                    dir="ltr"
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="orders@supplier.com"
+                    placeholder={t('newPage.emailPlaceholder')}
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-medium text-muted-foreground mb-1">
-                    Central Phone
+                    {t('newPage.phoneLabel')}
                   </label>
                   <Input
+                    dir="ltr"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+20 2 1234 5678"
+                    placeholder={t('newPage.phonePlaceholder')}
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-medium text-muted-foreground mb-1">
-                    Website URL
+                    {t('newPage.websiteLabel')}
                   </label>
                   <Input
+                    dir="ltr"
                     type="url"
                     value={website}
                     onChange={(e) => setWebsite(e.target.value)}
-                    placeholder="https://www.supplier.com"
+                    placeholder={t('newPage.websitePlaceholder')}
                   />
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-medium text-muted-foreground mb-1">
-                  Operational / Administrative Notes
+                  {t('newPage.notesLabel')}
                 </label>
                 <textarea
                   className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring min-h-[70px]"
-                  placeholder="Additional commercial background, special handling requests, or onboarding context..."
+                  placeholder={t('newPage.notesPlaceholder')}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                 />
@@ -374,10 +410,10 @@ function NewSupplierPage() {
             </CardContent>
             <CardFooter className="flex justify-end gap-3 pt-2">
               <Button type="button" variant="outline" asChild>
-                <Link to="/suppliers">Cancel</Link>
+                <Link to="/suppliers">{t('common.cancel')}</Link>
               </Button>
               <Button type="submit" disabled={createMutation.isPending}>
-                {createMutation.isPending ? 'Registering...' : 'Create Draft Supplier'}
+                {createMutation.isPending ? t('newPage.submitting') : t('newPage.submit')}
               </Button>
             </CardFooter>
           </Card>

@@ -5,8 +5,10 @@
  */
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
+import { formatLocaleCurrency, formatLocaleNumber } from '@/lib/i18n/format';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { PieChart, Layers } from 'lucide-react';
+import { PieChart } from 'lucide-react';
 import { useCompanyCurrency } from '@/modules/organization/hooks/useCompanyContext';
 
 interface SpendByCategoryWidgetProps {
@@ -33,29 +35,32 @@ export const SpendByCategoryWidget: React.FC<SpendByCategoryWidgetProps> = ({
   spendByCategory,
   currencyCode: propCurrencyCode,
 }) => {
+  const { t, i18n } = useTranslation('suppliers');
   const companyCurrency = useCompanyCurrency();
-  const currencyCode = propCurrencyCode || companyCurrency.code;
+  const currencyCode = propCurrencyCode || companyCurrency.code || 'EGP';
   return (
     <Card className="border border-border/80 shadow-xs">
       <CardHeader className="pb-3 flex flex-row items-center justify-between">
         <div className="space-y-1">
           <CardTitle className="text-base font-semibold tracking-tight text-foreground flex items-center gap-2">
             <PieChart className="h-4 w-4 text-primary" />
-            <span>Procurement by Category</span>
+            <span>{t('reports.spendByCategory.title')}</span>
           </CardTitle>
           <p className="text-xs text-muted-foreground">
-            Spend concentration across supplier categories
+            {t('reports.spendByCategory.subtitle')}
           </p>
         </div>
         <span className="text-xs font-mono font-medium text-muted-foreground">
-          {spendByCategory.length} Categories
+          {t('reports.spendByCategory.count', {
+            count: formatLocaleNumber(spendByCategory.length, i18n.language),
+          })}
         </span>
       </CardHeader>
 
       <CardContent className="space-y-4">
         {spendByCategory.length === 0 ? (
           <div className="p-8 text-center text-sm text-muted-foreground">
-            No category spend data available.
+            {t('reports.spendByCategory.empty')}
           </div>
         ) : (
           <div className="space-y-3">
@@ -71,15 +76,15 @@ export const SpendByCategoryWidget: React.FC<SpendByCategoryWidgetProps> = ({
                       <span className="font-medium text-foreground">{cat.categoryName}</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold text-foreground">
-                        {amount.toLocaleString(undefined, {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        })}{' '}
-                        {currencyCode}
+                      <span className="font-mono font-bold text-foreground" dir="ltr">
+                        {formatLocaleCurrency(amount, i18n.language, currencyCode)}
                       </span>
-                      <span className="font-mono text-[11px] text-muted-foreground w-11 text-right">
-                        ({cat.percent.toFixed(1)}%)
+                      <span className="font-mono text-[11px] text-muted-foreground w-11 text-end">
+                        ({formatLocaleNumber(cat.percent, i18n.language, {
+                          minimumFractionDigits: 1,
+                          maximumFractionDigits: 1,
+                        })}
+                        %)
                       </span>
                     </div>
                   </div>

@@ -1,40 +1,58 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useTranslation } from 'react-i18next'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import {
-  Settings,
-  Save,
-  Sun,
-  Moon,
-  Laptop,
-  SlidersHorizontal,
-  RotateCcw,
   Check,
+  Laptop,
+  Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  RotateCcw,
+  Settings,
+  SlidersHorizontal,
+  Sun,
 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import i18n from '@/lib/i18n'
+import { generateSeoMeta } from '@/lib/seo/meta'
+import { requirePermission } from '@/modules/rbac/utils/route-guards'
 import { useUIStore } from '@/stores/ui.store'
 
 export const Route = createFileRoute('/admin/settings')({
+  beforeLoad: async () => {
+    await requirePermission('system.settings.view', '/admin/settings')
+  },
+  head: () => ({
+    meta: generateSeoMeta({
+      title: i18n.t('admin:seo.settingsTitle', 'System Configuration | Enterprise POS & Inventory'),
+      description: i18n.t(
+        'admin:seo.settingsDesc',
+        'Configure display appearance, layout density, sidebar defaults, and inspect runtime engine settings.',
+      ),
+    }),
+  }),
   component: AdminSettingsPage,
 })
 
 function AdminSettingsPage() {
   const { t } = useTranslation()
-  const {
-    theme,
-    resolvedTheme,
-    setTheme,
-    layoutDensity,
-    setLayoutDensity,
-    contentWidth,
-    setContentWidth,
-    isSidebarCollapsed,
-    toggleSidebarCollapse,
-    resetLayoutConfig,
-  } = useUIStore()
+  const [mounted, setMounted] = useState(false)
+  const store = useUIStore()
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  // Gate persisted client UI preferences behind mounted to prevent SSR hydration mismatch
+  const theme = mounted ? store.theme : 'system'
+  const resolvedTheme = mounted ? store.resolvedTheme : 'light'
+  const layoutDensity = mounted ? store.layoutDensity : 'comfortable'
+  const contentWidth = mounted ? store.contentWidth : 'contained'
+  const isSidebarCollapsed = mounted ? store.isSidebarCollapsed : false
+
+  const resolvedThemeLabel =
+    resolvedTheme === 'dark' ? t('admin.settings.dark') : t('admin.settings.light')
 
   return (
     <div className="space-y-6">
@@ -42,9 +60,7 @@ function AdminSettingsPage() {
         <h1 className="text-xl font-bold tracking-tight text-foreground">
           {t('admin.settings.title')}
         </h1>
-        <p className="text-xs text-muted-foreground">
-          {t('admin.settings.subtitle')}
-        </p>
+        <p className="text-xs text-muted-foreground">{t('admin.settings.subtitle')}</p>
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
@@ -54,14 +70,12 @@ function AdminSettingsPage() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="h-4 w-4 text-amber-500 dark:text-amber-400" />
-                <CardTitle className="text-foreground">
-                  {t('admin.settings.displayCard')}
-                </CardTitle>
+                <CardTitle className="text-foreground">{t('admin.settings.displayCard')}</CardTitle>
               </div>
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={resetLayoutConfig}
+                onClick={store.resetLayoutConfig}
                 className="h-7 text-xs text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 flex items-center gap-1"
               >
                 <RotateCcw className="h-3 w-3" />
@@ -76,12 +90,13 @@ function AdminSettingsPage() {
             {/* Theme Mode Selector */}
             <div className="space-y-2">
               <label className="text-xs font-semibold text-muted-foreground">
-                {t('admin.settings.themeTitle')} ({t('admin.settings.themeActive')}: {resolvedTheme.toUpperCase()})
+                {t('admin.settings.themeTitle')} ({t('admin.settings.themeActive')}:{' '}
+                {resolvedThemeLabel})
               </label>
               <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
-                  onClick={() => setTheme('light')}
+                  onClick={() => store.setTheme('light')}
                   className={`flex flex-col items-center justify-center gap-1.5 rounded-lg border p-3 text-xs font-medium transition-all ${
                     theme === 'light'
                       ? 'border-amber-500 bg-amber-50/60 dark:bg-amber-950/20 text-amber-900 dark:text-amber-300 shadow-xs'
@@ -90,12 +105,14 @@ function AdminSettingsPage() {
                 >
                   <Sun className="h-4 w-4 text-amber-500" />
                   <span>{t('admin.settings.light')}</span>
-                  {theme === 'light' && <Check className="h-3 w-3 text-amber-600 dark:text-amber-400" />}
+                  {theme === 'light' && (
+                    <Check className="h-3 w-3 text-amber-600 dark:text-amber-400" />
+                  )}
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setTheme('dark')}
+                  onClick={() => store.setTheme('dark')}
                   className={`flex flex-col items-center justify-center gap-1.5 rounded-lg border p-3 text-xs font-medium transition-all ${
                     theme === 'dark'
                       ? 'border-amber-500 bg-amber-50/60 dark:bg-amber-950/20 text-amber-900 dark:text-amber-300 shadow-xs'
@@ -104,12 +121,14 @@ function AdminSettingsPage() {
                 >
                   <Moon className="h-4 w-4 text-sky-500" />
                   <span>{t('admin.settings.dark')}</span>
-                  {theme === 'dark' && <Check className="h-3 w-3 text-amber-600 dark:text-amber-400" />}
+                  {theme === 'dark' && (
+                    <Check className="h-3 w-3 text-amber-600 dark:text-amber-400" />
+                  )}
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setTheme('system')}
+                  onClick={() => store.setTheme('system')}
                   className={`flex flex-col items-center justify-center gap-1.5 rounded-lg border p-3 text-xs font-medium transition-all ${
                     theme === 'system'
                       ? 'border-amber-500 bg-amber-50/60 dark:bg-amber-950/20 text-amber-900 dark:text-amber-300 shadow-xs'
@@ -118,7 +137,9 @@ function AdminSettingsPage() {
                 >
                   <Laptop className="h-4 w-4 text-muted-foreground" />
                   <span>{t('admin.settings.system')}</span>
-                  {theme === 'system' && <Check className="h-3 w-3 text-amber-600 dark:text-amber-400" />}
+                  {theme === 'system' && (
+                    <Check className="h-3 w-3 text-amber-600 dark:text-amber-400" />
+                  )}
                 </button>
               </div>
             </div>
@@ -131,7 +152,7 @@ function AdminSettingsPage() {
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => setLayoutDensity('comfortable')}
+                  onClick={() => store.setLayoutDensity('comfortable')}
                   className={`flex items-center justify-between rounded-lg border px-3 py-2 text-xs font-medium transition-all ${
                     layoutDensity === 'comfortable'
                       ? 'border-amber-500 bg-amber-50/60 dark:bg-amber-950/20 text-amber-900 dark:text-amber-300'
@@ -139,12 +160,14 @@ function AdminSettingsPage() {
                   }`}
                 >
                   <span>{t('admin.settings.densityComfortable')}</span>
-                  {layoutDensity === 'comfortable' && <Check className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />}
+                  {layoutDensity === 'comfortable' && (
+                    <Check className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                  )}
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setLayoutDensity('compact')}
+                  onClick={() => store.setLayoutDensity('compact')}
                   className={`flex items-center justify-between rounded-lg border px-3 py-2 text-xs font-medium transition-all ${
                     layoutDensity === 'compact'
                       ? 'border-amber-500 bg-amber-50/60 dark:bg-amber-950/20 text-amber-900 dark:text-amber-300'
@@ -152,7 +175,9 @@ function AdminSettingsPage() {
                   }`}
                 >
                   <span>{t('admin.settings.densityCompact')}</span>
-                  {layoutDensity === 'compact' && <Check className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />}
+                  {layoutDensity === 'compact' && (
+                    <Check className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                  )}
                 </button>
               </div>
             </div>
@@ -165,7 +190,7 @@ function AdminSettingsPage() {
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => setContentWidth('contained')}
+                  onClick={() => store.setContentWidth('contained')}
                   className={`flex items-center justify-between rounded-lg border px-3 py-2 text-xs font-medium transition-all ${
                     contentWidth === 'contained'
                       ? 'border-amber-500 bg-amber-50/60 dark:bg-amber-950/20 text-amber-900 dark:text-amber-300'
@@ -173,12 +198,14 @@ function AdminSettingsPage() {
                   }`}
                 >
                   <span>{t('admin.settings.widthConstrained')}</span>
-                  {contentWidth === 'contained' && <Check className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />}
+                  {contentWidth === 'contained' && (
+                    <Check className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                  )}
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setContentWidth('full')}
+                  onClick={() => store.setContentWidth('full')}
                   className={`flex items-center justify-between rounded-lg border px-3 py-2 text-xs font-medium transition-all ${
                     contentWidth === 'full'
                       ? 'border-amber-500 bg-amber-50/60 dark:bg-amber-950/20 text-amber-900 dark:text-amber-300'
@@ -186,7 +213,9 @@ function AdminSettingsPage() {
                   }`}
                 >
                   <span>{t('admin.settings.widthFull')}</span>
-                  {contentWidth === 'full' && <Check className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />}
+                  {contentWidth === 'full' && (
+                    <Check className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                  )}
                 </button>
               </div>
             </div>
@@ -198,24 +227,26 @@ function AdminSettingsPage() {
                   {t('admin.settings.sidebarTitle')}
                 </div>
                 <div className="text-[11px] text-muted-foreground">
-                  {isSidebarCollapsed ? t('admin.settings.sidebarCollapsed') : t('admin.settings.sidebarExpanded')}
+                  {isSidebarCollapsed
+                    ? t('admin.settings.sidebarCollapsed')
+                    : t('admin.settings.sidebarExpanded')}
                 </div>
               </div>
               <Button
                 variant="outline"
                 size="sm"
-                onClick={toggleSidebarCollapse}
+                onClick={store.toggleSidebarCollapse}
                 className="flex items-center gap-1.5 border-border bg-secondary text-slate-800 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-secondary/80"
               >
                 {isSidebarCollapsed ? (
                   <>
-                    <PanelLeftOpen className="h-3.5 w-3.5 text-amber-500" />
-                    {t('admin.settings.sidebarExpanded')}
+                    <PanelLeftOpen className="h-3.5 w-3.5 text-amber-500 rtl:rotate-180" />
+                    {t('admin.settings.expandSidebar')}
                   </>
                 ) : (
                   <>
-                    <PanelLeftClose className="h-3.5 w-3.5 text-amber-500" />
-                    {t('admin.settings.sidebarCollapsed')}
+                    <PanelLeftClose className="h-3.5 w-3.5 text-amber-500 rtl:rotate-180" />
+                    {t('admin.settings.collapseSidebar')}
                   </>
                 )}
               </Button>
@@ -223,14 +254,12 @@ function AdminSettingsPage() {
           </CardContent>
         </Card>
 
-        {/* Global Store Settings Card */}
+        {/* Database & Engine Environment Card */}
         <Card className="border border-border bg-card">
           <CardHeader>
             <div className="flex items-center gap-2">
               <Settings className="h-4 w-4 text-amber-500 dark:text-amber-400" />
-              <CardTitle className="text-foreground">
-                {t('admin.settings.envCard')}
-              </CardTitle>
+              <CardTitle className="text-foreground">{t('admin.settings.envCard')}</CardTitle>
             </div>
             <CardDescription className="text-muted-foreground">
               {t('admin.settings.envCardDesc')}

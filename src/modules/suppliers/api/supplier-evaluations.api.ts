@@ -6,7 +6,10 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import { requireAuthorizedSupplierContext } from '../utils/supplier-auth.server';
+import {
+  parseBigIntId,
+  requireAuthorizedSupplierContext,
+} from '../utils/supplier-auth.server';
 import { SupplierEvaluationService } from '../services/supplier-evaluation.service';
 import {
   CreateEvaluationSchema,
@@ -27,9 +30,13 @@ const ScorecardQuerySchema = z.object({
 export const calculateAutomatedScorecardServerFn = createServerFn({ method: 'GET' })
   .validator((data: unknown) => ScorecardQuerySchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await requireAuthorizedSupplierContext('suppliers.evaluation.view');
+    const ctx = await requireAuthorizedSupplierContext([
+      'suppliers.evaluation.view',
+      'suppliers.evaluation.manage',
+      'suppliers.supplier.view',
+    ]);
     return await getEvaluationService().calculateAutomatedScorecard(
-      BigInt(data.supplierId),
+      parseBigIntId(data.supplierId, 'supplierId'),
       ctx.companyId,
       {
         periodStart: new Date(data.periodStart),
@@ -48,7 +55,7 @@ export const saveAutomatedScorecardServerFn = createServerFn({ method: 'POST' })
       isMutation: true,
     });
     return await getEvaluationService().saveAutomatedScorecard(
-      BigInt(data.supplierId),
+      parseBigIntId(data.supplierId, 'supplierId'),
       ctx.companyId,
       {
         periodStart: new Date(data.periodStart),
@@ -94,9 +101,13 @@ export const approveEvaluationServerFn = createServerFn({ method: 'POST' })
 export const listSupplierEvaluationsServerFn = createServerFn({ method: 'GET' })
   .validator((supplierId: unknown) => z.string().min(1).parse(supplierId))
   .handler(async ({ data: supplierId }) => {
-    const ctx = await requireAuthorizedSupplierContext('suppliers.evaluation.view');
+    const ctx = await requireAuthorizedSupplierContext([
+      'suppliers.evaluation.view',
+      'suppliers.evaluation.manage',
+      'suppliers.supplier.view',
+    ]);
     return await getEvaluationService().listSupplierEvaluations(
-      BigInt(supplierId),
+      parseBigIntId(supplierId, 'supplierId'),
       ctx.companyId
     );
   });

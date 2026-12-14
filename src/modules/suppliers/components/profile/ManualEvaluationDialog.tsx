@@ -4,8 +4,10 @@
  * @module modules/suppliers/components/profile/ManualEvaluationDialog
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import {
   Dialog,
   DialogContent,
@@ -24,17 +26,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Plus,
-  Trash2,
-  AlertCircle,
-  Award,
-  CheckCircle2,
-  Calendar,
-} from 'lucide-react';
+import { Plus, Trash2, AlertCircle, Award } from 'lucide-react';
 import { createManualEvaluationServerFn } from '../../api/supplier-evaluations.api';
 import type { EvaluationCategory } from '../../types/supplier.types';
 import { DatePicker } from '@/components/ui/date-picker';
+import { formatLocaleNumber } from '@/lib/i18n/format';
 
 interface EvaluationItemRowState {
   id: string;
@@ -52,72 +48,94 @@ interface ManualEvaluationDialogProps {
   onClose: () => void;
 }
 
-const DEFAULT_ITEMS: EvaluationItemRowState[] = [
-  {
-    id: '1',
-    criterionName: 'On-Time Delivery & Dispatch',
-    category: 'DELIVERY',
-    weightPercent: '30',
-    targetScore: '100',
-    actualScore: '90',
-    commentary: 'Adherence to purchase order agreed delivery window',
-  },
-  {
-    id: '2',
-    criterionName: 'Product Quality & Packaging',
-    category: 'QUALITY',
-    weightPercent: '30',
-    targetScore: '100',
-    actualScore: '95',
-    commentary: 'Goods receipt inspection acceptance rate and absence of defects',
-  },
-  {
-    id: '3',
-    criterionName: 'Order Fulfillment & Line Fill Rate',
-    category: 'FULFILLMENT',
-    weightPercent: '20',
-    targetScore: '100',
-    actualScore: '90',
-    commentary: 'Shipped quantities matching PO ordered quantities',
-  },
-  {
-    id: '4',
-    criterionName: 'Price Competitiveness & Invoice Accuracy',
-    category: 'PRICING',
-    weightPercent: '10',
-    targetScore: '100',
-    actualScore: '85',
-    commentary: 'Adherence to contracted price breaks and billing accuracy',
-  },
-  {
-    id: '5',
-    criterionName: 'Customer Service & Responsiveness',
-    category: 'SERVICE',
-    weightPercent: '10',
-    targetScore: '100',
-    actualScore: '90',
-    commentary: 'Supplier account manager responsiveness and issue resolution',
-  },
+const EVALUATION_CATEGORIES: EvaluationCategory[] = [
+  'DELIVERY',
+  'QUALITY',
+  'FULFILLMENT',
+  'PRICING',
+  'SERVICE',
 ];
+
+function getDefaultEvaluationDates(): { periodStart: string; periodEnd: string } {
+  const today = new Date();
+  const ninetyDaysAgo = new Date(today);
+  ninetyDaysAgo.setDate(today.getDate() - 90);
+  return {
+    periodStart: ninetyDaysAgo.toISOString().split('T')[0],
+    periodEnd: today.toISOString().split('T')[0],
+  };
+}
 
 export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
   supplierId,
   isOpen,
   onClose,
 }) => {
+  const { t, i18n } = useTranslation('suppliers');
   const queryClient = useQueryClient();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const today = new Date();
-  const ninetyDaysAgo = new Date();
-  ninetyDaysAgo.setDate(today.getDate() - 90);
-
-  const [periodStart, setPeriodStart] = useState(
-    ninetyDaysAgo.toISOString().split('T')[0]
-  );
-  const [periodEnd, setPeriodEnd] = useState(today.toISOString().split('T')[0]);
+  const [periodStart, setPeriodStart] = useState('');
+  const [periodEnd, setPeriodEnd] = useState('');
   const [notes, setNotes] = useState('');
-  const [items, setItems] = useState<EvaluationItemRowState[]>(DEFAULT_ITEMS);
+  const [items, setItems] = useState<EvaluationItemRowState[]>([]);
+
+  useEffect(() => {
+    if (isOpen) {
+      const dates = getDefaultEvaluationDates();
+      setErrorMsg(null);
+      setPeriodStart(dates.periodStart);
+      setPeriodEnd(dates.periodEnd);
+      setNotes('');
+      setItems([
+        {
+          id: '1',
+          criterionName: t('evaluation.scorecard.onTimeDelivery'),
+          category: 'DELIVERY',
+          weightPercent: '30',
+          targetScore: '100',
+          actualScore: '90',
+          commentary: '',
+        },
+        {
+          id: '2',
+          criterionName: t('evaluation.scorecard.qualityAcceptance'),
+          category: 'QUALITY',
+          weightPercent: '30',
+          targetScore: '100',
+          actualScore: '95',
+          commentary: '',
+        },
+        {
+          id: '3',
+          criterionName: t('evaluation.scorecard.orderFulfillment'),
+          category: 'FULFILLMENT',
+          weightPercent: '20',
+          targetScore: '100',
+          actualScore: '90',
+          commentary: '',
+        },
+        {
+          id: '4',
+          criterionName: t('evaluation.scorecard.priceCompetitiveness'),
+          category: 'PRICING',
+          weightPercent: '10',
+          targetScore: '100',
+          actualScore: '85',
+          commentary: '',
+        },
+        {
+          id: '5',
+          criterionName: t('enums.evaluationCategory.SERVICE'),
+          category: 'SERVICE',
+          weightPercent: '10',
+          targetScore: '100',
+          actualScore: '90',
+          commentary: '',
+        },
+      ]);
+    }
+  }, [isOpen, t]);
 
   // Calculate total weight and projected score
   let totalWeight = 0;
@@ -132,11 +150,20 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
 
   const isWeightValid = Math.abs(totalWeight - 100) < 0.001;
 
+  const formattedWeight = formatLocaleNumber(totalWeight, i18n.language, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+  const formattedProjected = formatLocaleNumber(projectedScore, i18n.language, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+
   const handleAddItem = () => {
     setItems((prev) => [
       ...prev,
       {
-        id: Math.random().toString(),
+        id: `row-${Date.now()}-${prev.length + 1}`,
         criterionName: '',
         category: 'SERVICE',
         weightPercent: '0',
@@ -164,8 +191,9 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
 
   const createMutation = useMutation({
     mutationFn: async () => {
+      setErrorMsg(null);
       if (!isWeightValid) {
-        throw new Error(`Total criteria weights must equal 100% (currently ${totalWeight.toFixed(1)}%)`);
+        throw new Error(t('evaluation.manualDialog.weightError', { weight: formattedWeight }));
       }
 
       return await createManualEvaluationServerFn({
@@ -188,21 +216,25 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['supplier-evaluations', supplierId] });
-      queryClient.invalidateQueries({ queryKey: ['supplier', supplierId] });
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] });
+      toast.success(t('evaluation.manualDialog.successToast'));
       onClose();
     },
-    onError: (err: any) => {
-      setErrorMsg(err.message || 'Failed to submit supplier evaluation');
+    onError: (err: unknown) => {
+      const msg =
+        err instanceof Error && err.message ? err.message : t('evaluation.manualDialog.failedError');
+      setErrorMsg(msg);
+      toast.error(msg);
     },
   });
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && !createMutation.isPending && onClose()}>
       <DialogContent className="sm:max-w-[750px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
             <Award className="h-5 w-5 text-primary" />
-            <span>Create Structured Supplier Evaluation</span>
+            <span>{t('evaluation.manualDialog.title')}</span>
           </DialogTitle>
         </DialogHeader>
 
@@ -218,7 +250,8 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label htmlFor="periodStart" className="text-xs">
-                Period Start Date *
+                {t('evaluation.manualDialog.periodStartLabel')}{' '}
+                <span className="text-destructive">*</span>
               </Label>
               <DatePicker
                 id="periodStart"
@@ -229,7 +262,8 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="periodEnd" className="text-xs">
-                Period End Date *
+                {t('evaluation.manualDialog.periodEndLabel')}{' '}
+                <span className="text-destructive">*</span>
               </Label>
               <DatePicker
                 id="periodEnd"
@@ -244,7 +278,7 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
           <div className="space-y-2 pt-2">
             <div className="flex items-center justify-between">
               <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Evaluation Criteria & Weighting
+                {t('evaluation.manualDialog.criteriaTitle')}
               </Label>
               <Button
                 type="button"
@@ -254,30 +288,34 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
                 className="h-7 text-xs gap-1"
               >
                 <Plus className="h-3 w-3" />
-                Add Criterion
+                {t('evaluation.manualDialog.addCriterion')}
               </Button>
             </div>
 
             <div className="space-y-2.5">
-              {items.map((item, idx) => (
+              {items.map((item) => (
                 <div
                   key={item.id}
                   className="p-3 rounded-lg border border-border/80 bg-muted/20 space-y-2.5"
                 >
                   <div className="grid grid-cols-12 gap-2 items-center">
                     <div className="col-span-5">
-                      <Label className="text-[10px] text-muted-foreground">Criterion Name</Label>
+                      <Label className="text-[10px] text-muted-foreground">
+                        {t('evaluation.manualDialog.criterionNameLabel')}
+                      </Label>
                       <Input
                         value={item.criterionName}
                         onChange={(e) =>
                           handleUpdateItem(item.id, 'criterionName', e.target.value)
                         }
-                        placeholder="e.g. Delivery Punctuality"
+                        placeholder={t('evaluation.manualDialog.criterionNamePlaceholder')}
                         className="h-8 text-xs"
                       />
                     </div>
                     <div className="col-span-3">
-                      <Label className="text-[10px] text-muted-foreground">Category</Label>
+                      <Label className="text-[10px] text-muted-foreground">
+                        {t('evaluation.manualDialog.categoryLabel')}
+                      </Label>
                       <Select
                         value={item.category}
                         onValueChange={(val: string) =>
@@ -288,17 +326,20 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="DELIVERY">Delivery</SelectItem>
-                          <SelectItem value="QUALITY">Quality</SelectItem>
-                          <SelectItem value="FULFILLMENT">Fulfillment</SelectItem>
-                          <SelectItem value="PRICING">Pricing</SelectItem>
-                          <SelectItem value="SERVICE">Service</SelectItem>
+                          {EVALUATION_CATEGORIES.map((category) => (
+                            <SelectItem key={category} value={category} className="text-xs">
+                              {t(`enums.evaluationCategory.${category}`)}
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </div>
                     <div className="col-span-2">
-                      <Label className="text-[10px] text-muted-foreground">Weight (%)</Label>
+                      <Label className="text-[10px] text-muted-foreground">
+                        {t('evaluation.manualDialog.weightLabel')}
+                      </Label>
                       <Input
+                        dir="ltr"
                         type="number"
                         min="1"
                         max="100"
@@ -311,8 +352,11 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
                     </div>
                     <div className="col-span-2 flex items-end gap-1">
                       <div className="flex-1">
-                        <Label className="text-[10px] text-muted-foreground">Score (0-100)</Label>
+                        <Label className="text-[10px] text-muted-foreground">
+                          {t('evaluation.manualDialog.scoreLabel')}
+                        </Label>
                         <Input
+                          dir="ltr"
                           type="number"
                           min="0"
                           max="100"
@@ -330,6 +374,7 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
                           size="icon"
                           onClick={() => handleRemoveItem(item.id)}
                           className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                          aria-label={t('common.delete')}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -343,7 +388,7 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
                       onChange={(e) =>
                         handleUpdateItem(item.id, 'commentary', e.target.value)
                       }
-                      placeholder="Auditor comments / notes for this criterion..."
+                      placeholder={t('evaluation.manualDialog.commentaryPlaceholder')}
                       className="h-7 text-xs bg-background/60"
                     />
                   </div>
@@ -352,29 +397,36 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
             </div>
 
             {/* Weights summary bar */}
-            <div className="p-3 rounded-lg border bg-card flex items-center justify-between">
+            <div className="p-3 rounded-lg border bg-card flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-medium">Total Criteria Weight:</span>
+                <span className="text-xs font-medium">
+                  {t('evaluation.manualDialog.totalWeightLabel')}
+                </span>
                 <span
-                  className={`text-xs font-mono font-bold px-2 py-0.5 rounded ${
+                  dir="ltr"
+                  className={`text-xs font-mono font-bold px-2 py-0.5 rounded inline-block ${
                     isWeightValid
                       ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400'
                       : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-400'
                   }`}
                 >
-                  {totalWeight.toFixed(1)}% / 100%
+                  {t('evaluation.manualDialog.weightValue', { weight: formattedWeight })}
                 </span>
                 {!isWeightValid && (
                   <span className="text-[11px] text-rose-600">
-                    Must equal exactly 100%
+                    {t('evaluation.manualDialog.weightMismatch')}
                   </span>
                 )}
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground">Projected Score:</span>
-                <span className="text-sm font-black font-mono text-primary">
-                  {projectedScore.toFixed(1)} / 100
+                <span className="text-xs text-muted-foreground">
+                  {t('evaluation.manualDialog.projectedScoreLabel')}
+                </span>
+                <span dir="ltr" className="text-sm font-black font-mono text-primary inline-block">
+                  {t('evaluation.manualDialog.projectedScoreValue', {
+                    score: formattedProjected,
+                  })}
                 </span>
               </div>
             </div>
@@ -383,13 +435,13 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
           {/* Notes */}
           <div className="space-y-1.5 pt-1">
             <Label htmlFor="notes" className="text-xs">
-              General Evaluation Notes / Summary
+              {t('evaluation.manualDialog.notesLabel')}
             </Label>
             <Textarea
               id="notes"
               value={notes}
               onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setNotes(e.target.value)}
-              placeholder="Summary of vendor performance review meeting and recommendations..."
+              placeholder={t('evaluation.manualDialog.notesPlaceholder')}
               rows={2}
               className="text-xs"
             />
@@ -397,15 +449,24 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
         </div>
 
         <DialogFooter className="gap-2 sm:gap-0">
-          <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
+          <Button
+            type="button"
+            variant="outline"
+            disabled={createMutation.isPending}
+            onClick={onClose}
+          >
+            {t('common.cancel')}
           </Button>
           <Button
             type="button"
             onClick={() => createMutation.mutate()}
-            disabled={createMutation.isPending || !isWeightValid}
+            disabled={
+              createMutation.isPending || !isWeightValid || !periodStart || !periodEnd
+            }
           >
-            {createMutation.isPending ? 'Submitting...' : 'Submit Evaluation'}
+            {createMutation.isPending
+              ? t('evaluation.manualDialog.submitting')
+              : t('evaluation.manualDialog.submit')}
           </Button>
         </DialogFooter>
       </DialogContent>

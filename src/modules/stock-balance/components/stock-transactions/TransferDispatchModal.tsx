@@ -8,81 +8,84 @@
  * - Responsive Mobile-to-Desktop Line Cards & Sticky Header/Footer
  */
 
-import React, { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 import {
-  Plus,
-  Trash2,
-  ArrowRightLeft,
-  ArrowRight,
   AlertCircle,
+  ArrowRight,
+  ArrowRightLeft,
   CheckCircle2,
   Loader2,
   PackageCheck,
-} from "lucide-react";
+  Plus,
+  Trash2,
+} from 'lucide-react'
+import type React from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
-  DialogTitle,
   DialogDescription,
   DialogFooter,
-} from "@/components/ui/dialog";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { postTransferDispatchServerFn } from "../../api/stock-transactions.server";
-import { VirtualItemCombobox } from "../common/VirtualItemCombobox";
-import { WarehouseCombobox } from "../common/WarehouseCombobox";
-import { WarehouseLocationCombobox } from "../common/WarehouseLocationCombobox";
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { formatLocaleNumber } from '@/lib/i18n/format'
+import { cn } from '@/lib/utils'
+import { postTransferDispatchServerFn } from '../../api/stock-transactions.server'
 import {
   buildAvailabilityKey,
   useLineStockAvailability,
-} from "../../hooks/useLineStockAvailability";
-import { invalidateStockQueries } from "../../utils/invalidate-stock-queries";
-import { cn } from "@/lib/utils";
+} from '../../hooks/useLineStockAvailability'
+import { invalidateStockQueries } from '../../utils/invalidate-stock-queries'
+import { VirtualItemCombobox } from '../common/VirtualItemCombobox'
+import { WarehouseCombobox } from '../common/WarehouseCombobox'
+import { WarehouseLocationCombobox } from '../common/WarehouseLocationCombobox'
 
 interface DispatchLineState {
-  id: string;
-  inventoryItemId: string;
-  inventoryCode: string;
-  quantity: string;
-  originLocationId: string;
-  notes: string;
+  id: string
+  inventoryItemId: string
+  inventoryCode: string
+  quantity: string
+  originLocationId: string
+  notes: string
 }
 
 interface RowErrorState {
-  inventoryItemId?: boolean;
-  quantity?: boolean;
-  stockExceeded?: string;
+  inventoryItemId?: boolean
+  quantity?: boolean
+  stockExceeded?: string
 }
 
 interface TransferDispatchModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onSuccess?: () => void;
+  isOpen: boolean
+  onClose: () => void
+  onSuccess?: () => void
   onDispatched?: (info: {
-    transactionId: string;
-    transactionNumber: string;
-    destinationWarehouseId: string;
-    destinationWarehouseName?: string;
-  }) => void;
-  warehouses?: Array<{ id: string; name: string; warehouseCode: string }>;
+    transactionId: string
+    transactionNumber: string
+    destinationWarehouseId: string
+    destinationWarehouseName?: string
+  }) => void
+  warehouses?: Array<{ id: string; name: string; warehouseCode: string }>
 }
 
 function createInitialLine(): DispatchLineState {
   return {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    inventoryItemId: "",
-    inventoryCode: "",
-    quantity: "",
-    originLocationId: "",
-    notes: "",
-  };
+    inventoryItemId: '',
+    inventoryCode: '',
+    quantity: '',
+    originLocationId: '',
+    notes: '',
+  }
 }
 
 export function TransferDispatchModal({
@@ -92,48 +95,46 @@ export function TransferDispatchModal({
   onDispatched,
   warehouses = [],
 }: TransferDispatchModalProps) {
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const [originWarehouseId, setOriginWarehouseId] = useState<string>("");
-  const [destinationWarehouseId, setDestinationWarehouseId] =
-    useState<string>("");
-  const [referenceId, setReferenceId] = useState<string>("");
-  const [notes, setNotes] = useState<string>("");
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [rowErrors, setRowErrors] = useState<Record<string, RowErrorState>>({});
-  const [lines, setLines] = useState<DispatchLineState[]>(() => [
-    createInitialLine(),
-  ]);
+  const { t, i18n } = useTranslation()
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const [originWarehouseId, setOriginWarehouseId] = useState<string>('')
+  const [destinationWarehouseId, setDestinationWarehouseId] = useState<string>('')
+  const [referenceId, setReferenceId] = useState<string>('')
+  const [notes, setNotes] = useState<string>('')
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [successMessage, setSuccessMessage] = useState<string | null>(null)
+  const [rowErrors, setRowErrors] = useState<Record<string, RowErrorState>>({})
+  const [lines, setLines] = useState<DispatchLineState[]>(() => [createInitialLine()])
 
   // Reset form state cleanly when closed
   useEffect(() => {
     if (!isOpen) {
-      setOriginWarehouseId("");
-      setDestinationWarehouseId("");
-      setReferenceId("");
-      setNotes("");
-      setErrorMessage(null);
-      setSuccessMessage(null);
-      setRowErrors({});
-      setLines([createInitialLine()]);
+      setOriginWarehouseId('')
+      setDestinationWarehouseId('')
+      setReferenceId('')
+      setNotes('')
+      setErrorMessage(null)
+      setSuccessMessage(null)
+      setRowErrors({})
+      setLines([createInitialLine()])
     }
-  }, [isOpen]);
+  }, [isOpen])
 
   const destinationWarehouses = useMemo(
     () => warehouses.filter((wh) => wh.id !== originWarehouseId),
     [warehouses, originWarehouseId],
-  );
+  )
 
   const originWh = useMemo(
     () => warehouses.find((w) => w.id === originWarehouseId),
     [warehouses, originWarehouseId],
-  );
+  )
   const destWh = useMemo(
     () => warehouses.find((w) => w.id === destinationWarehouseId),
     [warehouses, destinationWarehouseId],
-  );
+  )
 
   // Live stock availability per line
   const availabilityRequests = useMemo(
@@ -144,249 +145,261 @@ export function TransferDispatchModal({
           inventoryItemId: l.inventoryItemId,
           warehouseId: originWarehouseId,
           locationId: l.originLocationId || undefined,
-          mode: "DISPATCH" as const,
+          mode: 'DISPATCH' as const,
         })),
     [lines, originWarehouseId],
-  );
+  )
 
-  const availabilityMap = useLineStockAvailability(
-    availabilityRequests,
-    isOpen,
-  );
+  const availabilityMap = useLineStockAvailability(availabilityRequests, isOpen)
 
   // Aggregate requested qty per (item + bin) key to catch split-line over-dispatch
   const aggregatedQtyByKey = useMemo(() => {
-    const sums = new Map<string, number>();
+    const sums = new Map<string, number>()
     for (const l of lines) {
-      if (!l.inventoryItemId || !originWarehouseId) continue;
+      if (!l.inventoryItemId || !originWarehouseId) continue
       const key = buildAvailabilityKey(
         l.inventoryItemId,
         originWarehouseId,
         l.originLocationId || undefined,
-        "DISPATCH",
-      );
-      const q = parseFloat(l.quantity);
+        'DISPATCH',
+      )
+      const q = parseFloat(l.quantity)
       if (Number.isFinite(q) && q > 0) {
-        sums.set(key, (sums.get(key) ?? 0) + q);
+        sums.set(key, (sums.get(key) ?? 0) + q)
       }
     }
-    return sums;
-  }, [lines, originWarehouseId]);
+    return sums
+  }, [lines, originWarehouseId])
 
   const totalUnits = useMemo(
     () =>
       lines.reduce((sum, l) => {
-        const q = parseFloat(l.quantity);
-        return sum + (Number.isFinite(q) && q > 0 ? q : 0);
+        const q = parseFloat(l.quantity)
+        return sum + (Number.isFinite(q) && q > 0 ? q : 0)
       }, 0),
     [lines],
-  );
+  )
 
   const handleOriginWarehouseChange = (val: string) => {
-    setOriginWarehouseId(val);
-    setErrorMessage(null);
+    setOriginWarehouseId(val)
+    setErrorMessage(null)
     if (val && val === destinationWarehouseId) {
-      setDestinationWarehouseId("");
+      setDestinationWarehouseId('')
     }
     // Clear origin bin locations since bins belong to the previous warehouse
-    setLines((prev) => prev.map((l) => ({ ...l, originLocationId: "" })));
-  };
+    setLines((prev) => prev.map((l) => ({ ...l, originLocationId: '' })))
+  }
 
   const getLineStockError = (line: DispatchLineState): string | undefined => {
-    if (!line.inventoryItemId || !originWarehouseId) return undefined;
+    if (!line.inventoryItemId || !originWarehouseId) return undefined
     const key = buildAvailabilityKey(
       line.inventoryItemId,
       originWarehouseId,
       line.originLocationId || undefined,
-      "DISPATCH",
-    );
-    const avail = availabilityMap.get(key);
-    if (!avail) return undefined;
-    if (avail.isLoading) return "Checking available stock...";
+      'DISPATCH',
+    )
+    const avail = availabilityMap.get(key)
+    if (!avail) return undefined
+    if (avail.isLoading) return t('stockBalance.transactions.dispatchModal.validationChecking')
     if (avail.isTransitWarehouse)
-      return "Cannot dispatch directly from Virtual Transit Warehouse.";
-    const qty = parseFloat(line.quantity);
-    const totalForKey = aggregatedQtyByKey.get(key) ?? 0;
+      return t('stockBalance.transactions.dispatchModal.validationTransitWh')
+    const qty = parseFloat(line.quantity)
+    const totalForKey = aggregatedQtyByKey.get(key) ?? 0
     if (avail.available <= 0) {
       if (!line.originLocationId && avail.binnedAvailable > 0) {
-        return `0 unbinned stock (${avail.binnedAvailable.toFixed(2)} available in bins — select Origin Bin).`;
+        return t('stockBalance.transactions.dispatchModal.validationUnbinnedZero', {
+          binned: formatLocaleNumber(avail.binnedAvailable, i18n.language, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          }),
+        })
       }
-      return "No available stock at selected origin.";
+      return t('stockBalance.transactions.dispatchModal.validationNoStock')
     }
     if (Number.isFinite(qty) && qty > 0 && totalForKey > avail.available) {
-      return `Requested (${totalForKey.toFixed(2)}) exceeds available (${avail.available.toFixed(2)}).`;
+      return t('stockBalance.transactions.dispatchModal.validationExceeds', {
+        requested: formatLocaleNumber(totalForKey, i18n.language, {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }),
+        available: formatLocaleNumber(avail.available, i18n.language, {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }),
+      })
     }
-    return undefined;
-  };
+    return undefined
+  }
 
   const validateLine = (
     line: DispatchLineState,
   ): { isValid: boolean; errors: RowErrorState; reason?: string } => {
-    const errors: RowErrorState = {};
+    const errors: RowErrorState = {}
     if (!line.inventoryItemId.trim()) {
-      errors.inventoryItemId = true;
+      errors.inventoryItemId = true
     }
-    const qty = parseFloat(line.quantity);
-    if (!line.quantity || isNaN(qty) || qty <= 0) {
-      errors.quantity = true;
+    const qty = parseFloat(line.quantity)
+    if (!line.quantity || Number.isNaN(qty) || qty <= 0) {
+      errors.quantity = true
     }
-    const stockErr = getLineStockError(line);
+    const stockErr = getLineStockError(line)
     if (stockErr) {
-      errors.stockExceeded = stockErr;
-      errors.quantity = true;
+      errors.stockExceeded = stockErr
+      errors.quantity = true
     }
 
-    const isValid =
-      !errors.inventoryItemId && !errors.quantity && !errors.stockExceeded;
-    let reason: string | undefined;
+    const isValid = !errors.inventoryItemId && !errors.quantity && !errors.stockExceeded
+    let reason: string | undefined
     if (errors.inventoryItemId && !line.quantity) {
-      reason = "Please select a product item and enter a quantity (> 0).";
+      reason = t('stockBalance.transactions.dispatchModal.validationItemQty')
     } else if (errors.inventoryItemId) {
-      reason = "Please select an item to dispatch.";
+      reason = t('stockBalance.transactions.dispatchModal.validationItem')
     } else if (errors.stockExceeded) {
-      reason = errors.stockExceeded;
+      reason = errors.stockExceeded
     } else if (errors.quantity) {
-      reason = "Quantity must be greater than zero.";
+      reason = t('stockBalance.transactions.dispatchModal.validationQtyPositive')
     }
-    return { isValid, errors, reason };
-  };
+    return { isValid, errors, reason }
+  }
 
   const handleAddLine = () => {
-    const lastLine = lines[lines.length - 1];
+    const lastLine = lines[lines.length - 1]
     if (lastLine) {
-      const { isValid, errors, reason } = validateLine(lastLine);
+      const { isValid, errors, reason } = validateLine(lastLine)
       if (!isValid) {
-        setRowErrors((prev) => ({ ...prev, [lastLine.id]: errors }));
+        setRowErrors((prev) => ({ ...prev, [lastLine.id]: errors }))
         setErrorMessage(
-          `Cannot add item: Row #${lines.length} is incomplete. ${reason}`,
-        );
-        return;
+          t('stockBalance.transactions.dispatchModal.validationCannotAdd', {
+            row: lines.length,
+            reason: reason ?? '',
+          }),
+        )
+        return
       }
     }
 
-    const seen = new Set<string>();
+    const seen = new Set<string>()
     for (let i = 0; i < lines.length; i++) {
-      const l = lines[i];
-      const key = `${l.inventoryItemId}::${l.originLocationId || "DEFAULT"}`;
+      const l = lines[i]
+      const key = `${l.inventoryItemId}::${l.originLocationId || 'DEFAULT'}`
       if (seen.has(key)) {
         setErrorMessage(
-          `Cannot add item: Duplicate item found at row #${i + 1} with the same origin bin.`,
-        );
-        return;
+          t('stockBalance.transactions.dispatchModal.validationDuplicateAdd', {
+            row: i + 1,
+          }),
+        )
+        return
       }
-      seen.add(key);
+      seen.add(key)
     }
 
-    setErrorMessage(null);
-    setLines((prev) => [...prev, createInitialLine()]);
-  };
+    setErrorMessage(null)
+    setLines((prev) => [...prev, createInitialLine()])
+  }
 
   const handleRemoveLine = (id: string) => {
-    if (lines.length === 1) return;
-    setLines((prev) => prev.filter((l) => l.id !== id));
+    if (lines.length === 1) return
+    setLines((prev) => prev.filter((l) => l.id !== id))
     setRowErrors((prev) => {
-      const copy = { ...prev };
-      delete copy[id];
-      return copy;
-    });
-    setErrorMessage(null);
-  };
+      const copy = { ...prev }
+      delete copy[id]
+      return copy
+    })
+    setErrorMessage(null)
+  }
 
-  const handleLineChange = (
-    id: string,
-    field: keyof DispatchLineState,
-    value: string,
-  ) => {
-    setLines((prev) =>
-      prev.map((l) => (l.id === id ? { ...l, [field]: value } : l)),
-    );
-    setErrorMessage(null);
+  const handleLineChange = (id: string, field: keyof DispatchLineState, value: string) => {
+    setLines((prev) => prev.map((l) => (l.id === id ? { ...l, [field]: value } : l)))
+    setErrorMessage(null)
 
     setRowErrors((prev) => {
-      if (!prev[id]) return prev;
-      const updated = { ...prev[id] };
-      if (field === "inventoryItemId" && value.trim()) {
-        delete updated.inventoryItemId;
-        delete updated.stockExceeded;
+      if (!prev[id]) return prev
+      const updated = { ...prev[id] }
+      if (field === 'inventoryItemId' && value.trim()) {
+        delete updated.inventoryItemId
+        delete updated.stockExceeded
       }
-      if (field === "originLocationId") {
-        delete updated.stockExceeded;
+      if (field === 'originLocationId') {
+        delete updated.stockExceeded
       }
-      if (field === "quantity" && parseFloat(value) > 0) {
-        delete updated.quantity;
-        delete updated.stockExceeded;
+      if (field === 'quantity' && parseFloat(value) > 0) {
+        delete updated.quantity
+        delete updated.stockExceeded
       }
       if (Object.keys(updated).length === 0) {
-        const copy = { ...prev };
-        delete copy[id];
-        return copy;
+        const copy = { ...prev }
+        delete copy[id]
+        return copy
       }
-      return { ...prev, [id]: updated };
-    });
-  };
+      return { ...prev, [id]: updated }
+    })
+  }
 
-  const hasAnyLiveStockViolation = lines.some((l) =>
-    Boolean(getLineStockError(l)),
-  );
+  const hasAnyLiveStockViolation = lines.some((l) => Boolean(getLineStockError(l)))
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMessage(null);
-    setSuccessMessage(null);
+    e.preventDefault()
+    setErrorMessage(null)
+    setSuccessMessage(null)
 
     if (!originWarehouseId) {
-      setErrorMessage("Please select an origin warehouse.");
-      return;
+      setErrorMessage(t('stockBalance.transactions.dispatchModal.validationOriginRequired'))
+      return
     }
     if (!destinationWarehouseId) {
-      setErrorMessage("Please select a destination warehouse.");
-      return;
+      setErrorMessage(t('stockBalance.transactions.dispatchModal.validationDestRequired'))
+      return
     }
     if (originWarehouseId === destinationWarehouseId) {
-      setErrorMessage("Origin and Destination warehouses cannot be identical.");
-      return;
+      setErrorMessage(t('stockBalance.transactions.dispatchModal.validationSameWarehouse'))
+      return
     }
 
-    const newErrors: Record<string, RowErrorState> = {};
-    let firstInvalidReason: string | null = null;
+    const newErrors: Record<string, RowErrorState> = {}
+    let firstInvalidReason: string | null = null
 
     for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-      const { isValid, errors, reason } = validateLine(line);
+      const line = lines[i]
+      const { isValid, errors, reason } = validateLine(line)
       if (!isValid) {
-        newErrors[line.id] = errors;
+        newErrors[line.id] = errors
         if (!firstInvalidReason) {
-          firstInvalidReason = `Row #${i + 1}: ${reason}`;
+          firstInvalidReason = t('stockBalance.transactions.dispatchModal.validationRowPrefix', {
+            row: i + 1,
+            reason: reason ?? '',
+          })
         }
       }
     }
 
     if (firstInvalidReason) {
-      setRowErrors(newErrors);
-      setErrorMessage(firstInvalidReason);
-      return;
+      setRowErrors(newErrors)
+      setErrorMessage(firstInvalidReason)
+      return
     }
 
-    const seen = new Set<string>();
+    const seen = new Set<string>()
     for (let i = 0; i < lines.length; i++) {
-      const l = lines[i];
-      const key = `${l.inventoryItemId}::${l.originLocationId || "DEFAULT"}`;
+      const l = lines[i]
+      const key = `${l.inventoryItemId}::${l.originLocationId || 'DEFAULT'}`
       if (seen.has(key)) {
         setErrorMessage(
-          `Duplicate item found at row #${i + 1}. Please combine dispatch quantities.`,
-        );
-        return;
+          t('stockBalance.transactions.dispatchModal.validationDuplicateSubmit', {
+            row: i + 1,
+          }),
+        )
+        return
       }
-      seen.add(key);
+      seen.add(key)
     }
 
-    setIsSubmitting(true);
+    setIsSubmitting(true)
     try {
       const result = await postTransferDispatchServerFn({
         data: {
           originWarehouseId,
           destinationWarehouseId,
-          referenceType: "TRANSFER_ORDER",
+          referenceType: 'TRANSFER_ORDER',
           referenceId: referenceId || undefined,
           notes: notes || undefined,
           lines: lines.map((l) => ({
@@ -396,53 +409,58 @@ export function TransferDispatchModal({
             notes: l.notes || undefined,
           })),
         },
-      });
+      })
 
-      const destWh = warehouses.find((w) => w.id === destinationWarehouseId);
-      const msg = `Dispatch ${result.transactionNumber} posted — stock is now In Transit awaiting receipt at ${destWh?.name ?? "destination warehouse"}.`;
-      setSuccessMessage(msg);
+      const destWh = warehouses.find((w) => w.id === destinationWarehouseId)
+      const msg = t('stockBalance.transactions.dispatchModal.successToast', {
+        number: result.transactionNumber,
+        destination:
+          destWh?.name ?? t('stockBalance.transactions.dispatchModal.defaultDestination'),
+      })
+      setSuccessMessage(msg)
       toast.success(msg, {
         action: {
-          label: "View In-Transit",
+          label: t('stockBalance.transactions.dispatchModal.viewInTransitAction'),
           onClick: () => {
             void navigate({
-              to: "/stock-balance/in-transit",
+              to: '/stock-balance/in-transit',
               search: { search: result.transactionNumber },
-            });
+            })
           },
         },
-      });
-      await invalidateStockQueries(queryClient);
+      })
+      await invalidateStockQueries(queryClient)
       onDispatched?.({
         transactionId: result.transactionId,
         transactionNumber: result.transactionNumber,
         destinationWarehouseId,
         destinationWarehouseName: destWh?.name,
-      });
-      onSuccess?.();
-      onClose();
-    } catch (err: any) {
+      })
+      onSuccess?.()
+      onClose()
+    } catch (err: unknown) {
       setErrorMessage(
-        err?.message || "Failed to dispatch inter-warehouse transfer",
-      );
+        err instanceof Error && err.message
+          ? err.message
+          : t('stockBalance.transactions.dispatchModal.errorFailed'),
+      )
     } finally {
-      setIsSubmitting(false);
+      setIsSubmitting(false)
     }
-  };
+  }
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && !isSubmitting && onClose()}>
       <DialogContent className="max-w-4xl max-h-[92vh] flex flex-col p-0 gap-0 overflow-hidden">
         <DialogHeader className="px-4 sm:px-6 pt-5 pb-4 border-b border-border shrink-0">
-          <div className="flex items-center gap-2.5 pr-6">
+          <div className="flex items-center gap-2.5 pe-6">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 text-primary shrink-0">
               <ArrowRightLeft className="w-4 h-4" />
             </div>
             <div>
-              <DialogTitle>Dispatch Inter-Warehouse Stock Transfer</DialogTitle>
+              <DialogTitle>{t('stockBalance.transactions.dispatchModal.title')}</DialogTitle>
               <DialogDescription className="mt-0.5">
-                Deduct available stock from an origin warehouse and stage into
-                destination in-transit inventory.
+                {t('stockBalance.transactions.dispatchModal.description')}
               </DialogDescription>
             </div>
           </div>
@@ -469,7 +487,7 @@ export function TransferDispatchModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="space-y-1.5">
                   <Label htmlFor="origin-wh" className="text-xs font-medium">
-                    Origin Warehouse (Dispatched From){" "}
+                    {t('stockBalance.transactions.dispatchModal.originLabel')}{' '}
                     <span className="text-destructive">*</span>
                   </Label>
                   <WarehouseCombobox
@@ -477,25 +495,27 @@ export function TransferDispatchModal({
                     value={originWarehouseId}
                     onChange={handleOriginWarehouseChange}
                     warehouses={warehouses}
-                    placeholder="Search origin warehouse..."
+                    placeholder={t('stockBalance.transactions.dispatchModal.originPlaceholder')}
                     triggerClassName="h-9 text-xs"
                   />
                 </div>
 
                 <div className="space-y-1.5">
                   <Label htmlFor="dest-wh" className="text-xs font-medium">
-                    Destination Warehouse (In-Transit To){" "}
+                    {t('stockBalance.transactions.dispatchModal.destinationLabel')}{' '}
                     <span className="text-destructive">*</span>
                   </Label>
                   <WarehouseCombobox
                     id="dest-wh"
                     value={destinationWarehouseId}
                     onChange={(val) => {
-                      setDestinationWarehouseId(val);
-                      setErrorMessage(null);
+                      setDestinationWarehouseId(val)
+                      setErrorMessage(null)
                     }}
                     warehouses={destinationWarehouses}
-                    placeholder="Search destination warehouse..."
+                    placeholder={t(
+                      'stockBalance.transactions.dispatchModal.destinationPlaceholder',
+                    )}
                     triggerClassName="h-9 text-xs"
                   />
                 </div>
@@ -504,12 +524,12 @@ export function TransferDispatchModal({
               {originWh && destWh && (
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/60 text-xs">
                   <span className="text-muted-foreground font-medium">
-                    Transfer Route:
+                    {t('stockBalance.transactions.dispatchModal.routeLabel')}
                   </span>
                   <Badge variant="outline" className="font-mono text-[11px]">
                     {originWh.warehouseCode} • {originWh.name}
                   </Badge>
-                  <ArrowRight className="w-3.5 h-3.5 text-primary shrink-0" />
+                  <ArrowRight className="w-3.5 h-3.5 text-primary shrink-0 rtl:rotate-180" />
                   <Badge variant="info" className="font-mono text-[11px]">
                     {destWh.warehouseCode} • {destWh.name}
                   </Badge>
@@ -521,11 +541,11 @@ export function TransferDispatchModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div className="space-y-1.5">
                 <Label htmlFor="ref-id" className="text-xs font-medium">
-                  Transfer Order / Ref #
+                  {t('stockBalance.transactions.dispatchModal.referenceLabel')}
                 </Label>
                 <Input
                   id="ref-id"
-                  placeholder="e.g. TO-2026-0042"
+                  placeholder={t('stockBalance.transactions.dispatchModal.referencePlaceholder')}
                   value={referenceId}
                   onChange={(e) => setReferenceId(e.target.value)}
                   className="h-9 text-xs"
@@ -533,11 +553,11 @@ export function TransferDispatchModal({
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="notes" className="text-xs font-medium">
-                  Dispatch Notes
+                  {t('stockBalance.transactions.dispatchModal.notesLabel')}
                 </Label>
                 <Input
                   id="notes"
-                  placeholder="Driver, seal #, or route notes"
+                  placeholder={t('stockBalance.transactions.dispatchModal.notesPlaceholder')}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   className="h-9 text-xs"
@@ -550,31 +570,37 @@ export function TransferDispatchModal({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <Label className="text-sm font-semibold">
-                    Items to Dispatch ({lines.length})
+                    {t('stockBalance.transactions.dispatchModal.linesTitle', {
+                      count: lines.length,
+                    })}
                   </Label>
                   <p className="text-[11px] text-muted-foreground">
-                    Live stock availability is checked against the selected
-                    origin warehouse &amp; bin.
+                    {t('stockBalance.transactions.dispatchModal.linesHint')}
                   </p>
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleAddLine}
-                >
-                  <Plus className="w-3.5 h-3.5 mr-1" />
-                  Add Item
+                <Button type="button" variant="outline" size="sm" onClick={handleAddLine}>
+                  <Plus className="w-3.5 h-3.5 me-1" />
+                  {t('stockBalance.transactions.dispatchModal.addLine')}
                 </Button>
               </div>
 
               {/* Desktop Column Header */}
               <div className="hidden md:grid md:grid-cols-12 gap-2.5 px-3 py-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                <div className="col-span-1">#</div>
-                <div className="col-span-5">Product Item</div>
-                <div className="col-span-3">Origin Bin (Optional)</div>
-                <div className="col-span-2">Quantity</div>
-                <div className="col-span-1 text-right">Remove</div>
+                <div className="col-span-1">
+                  {t('stockBalance.transactions.dispatchModal.rowIndex')}
+                </div>
+                <div className="col-span-5">
+                  {t('stockBalance.transactions.dispatchModal.productHeader')}
+                </div>
+                <div className="col-span-3">
+                  {t('stockBalance.transactions.dispatchModal.originBinHeader')}
+                </div>
+                <div className="col-span-2">
+                  {t('stockBalance.transactions.dispatchModal.quantityHeader')}
+                </div>
+                <div className="col-span-1 text-end">
+                  {t('stockBalance.transactions.dispatchModal.removeHeader')}
+                </div>
               </div>
 
               <div className="space-y-2.5">
@@ -585,34 +611,27 @@ export function TransferDispatchModal({
                           line.inventoryItemId,
                           originWarehouseId,
                           line.originLocationId || undefined,
-                          "DISPATCH",
+                          'DISPATCH',
                         )
-                      : null;
-                  const avail = availKey
-                    ? availabilityMap.get(availKey)
-                    : undefined;
-                  const liveStockErr = getLineStockError(line);
-                  const qtyNum = parseFloat(line.quantity);
+                      : null
+                  const avail = availKey ? availabilityMap.get(availKey) : undefined
+                  const liveStockErr = getLineStockError(line)
+                  const qtyNum = parseFloat(line.quantity)
                   const exceedsStock =
                     Boolean(liveStockErr && !avail?.isLoading) ||
-                    Boolean(rowErrors[line.id]?.stockExceeded);
+                    Boolean(rowErrors[line.id]?.stockExceeded)
 
                   return (
                     <div
                       key={line.id}
                       className={cn(
-                        "rounded-lg border p-3 bg-card transition-colors space-y-2",
-                        exceedsStock
-                          ? "border-destructive/60 bg-destructive/5"
-                          : "border-border",
+                        'rounded-lg border p-3 bg-card transition-colors space-y-2',
+                        exceedsStock ? 'border-destructive/60 bg-destructive/5' : 'border-border',
                       )}
                     >
                       <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-start md:items-center">
                         <div className="flex items-center justify-between md:justify-center md:col-span-1">
-                          <Badge
-                            variant="outline"
-                            className="font-mono text-[11px]"
-                          >
+                          <Badge variant="outline" className="font-mono text-[11px]">
                             #{idx + 1}
                           </Badge>
                           <Button
@@ -622,7 +641,7 @@ export function TransferDispatchModal({
                             className="h-7 w-7 text-destructive md:hidden"
                             disabled={lines.length === 1}
                             onClick={() => handleRemoveLine(line.id)}
-                            title="Remove Item"
+                            title={t('stockBalance.transactions.dispatchModal.removeLine')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </Button>
@@ -630,20 +649,16 @@ export function TransferDispatchModal({
 
                         <div className="md:col-span-5 space-y-1">
                           <Label className="text-[11px] text-muted-foreground md:hidden">
-                            Product Item *
+                            {t('stockBalance.transactions.dispatchModal.productHeader')} *
                           </Label>
                           <VirtualItemCombobox
                             value={line.inventoryItemId}
                             error={rowErrors[line.id]?.inventoryItemId}
-                            placeholder="Select Product..."
+                            placeholder={t('stockBalance.transactions.dispatchModal.selectProduct')}
                             onChange={(val, item) => {
-                              handleLineChange(line.id, "inventoryItemId", val);
+                              handleLineChange(line.id, 'inventoryItemId', val)
                               if (item) {
-                                handleLineChange(
-                                  line.id,
-                                  "inventoryCode",
-                                  item.inventoryCode,
-                                );
+                                handleLineChange(line.id, 'inventoryCode', item.inventoryCode)
                               }
                             }}
                           />
@@ -651,7 +666,7 @@ export function TransferDispatchModal({
 
                         <div className="md:col-span-3 space-y-1">
                           <Label className="text-[11px] text-muted-foreground md:hidden">
-                            Origin Bin (Optional)
+                            {t('stockBalance.transactions.dispatchModal.originBinHeader')}
                           </Label>
                           <WarehouseLocationCombobox
                             value={line.originLocationId}
@@ -659,62 +674,52 @@ export function TransferDispatchModal({
                             disabled={!originWarehouseId}
                             placeholder={
                               originWarehouseId
-                                ? "Unbinned / Select Bin"
-                                : "Select origin WH first"
+                                ? t('stockBalance.transactions.dispatchModal.unbinnedSelectBin')
+                                : t('stockBalance.transactions.dispatchModal.selectOriginFirst')
                             }
-                            onChange={(val) =>
-                              handleLineChange(line.id, "originLocationId", val)
-                            }
+                            onChange={(val) => handleLineChange(line.id, 'originLocationId', val)}
                           />
                         </div>
 
                         <div className="md:col-span-2 space-y-1">
                           <Label className="text-[11px] text-muted-foreground md:hidden">
-                            Quantity *
+                            {t('stockBalance.transactions.dispatchModal.quantityHeader')} *
                           </Label>
                           <div className="flex items-center gap-1">
                             <Input
                               type="number"
                               inputMode="decimal"
+                              dir="ltr"
                               step="0.0001"
                               min="0.0001"
-                              placeholder="Qty *"
+                              placeholder={t(
+                                'stockBalance.transactions.dispatchModal.qtyPlaceholder',
+                              )}
                               value={line.quantity}
                               onChange={(e) =>
-                                handleLineChange(
-                                  line.id,
-                                  "quantity",
-                                  e.target.value,
-                                )
+                                handleLineChange(line.id, 'quantity', e.target.value)
                               }
                               className={cn(
-                                "h-8 text-xs font-mono",
-                                (rowErrors[line.id]?.quantity ||
-                                  exceedsStock) &&
-                                  "border-destructive ring-1 ring-destructive",
+                                'h-8 text-xs font-mono',
+                                (rowErrors[line.id]?.quantity || exceedsStock) &&
+                                  'border-destructive ring-1 ring-destructive',
                               )}
                               required
                             />
-                            {avail &&
-                              !avail.isLoading &&
-                              avail.available > 0 && (
-                                <Button
-                                  type="button"
-                                  variant="secondary"
-                                  size="sm"
-                                  className="h-8 px-2 text-[10px] font-mono shrink-0"
-                                  onClick={() =>
-                                    handleLineChange(
-                                      line.id,
-                                      "quantity",
-                                      String(avail.available),
-                                    )
-                                  }
-                                  title="Fill maximum available quantity"
-                                >
-                                  Max
-                                </Button>
-                              )}
+                            {avail && !avail.isLoading && avail.available > 0 && (
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                className="h-8 px-2 text-[10px] font-mono shrink-0"
+                                onClick={() =>
+                                  handleLineChange(line.id, 'quantity', String(avail.available))
+                                }
+                                title={t('stockBalance.transactions.dispatchModal.fillMaxTitle')}
+                              >
+                                {t('stockBalance.transactions.dispatchModal.maxBtn')}
+                              </Button>
+                            )}
                           </div>
                         </div>
 
@@ -726,7 +731,7 @@ export function TransferDispatchModal({
                             className="h-8 w-8 text-destructive hover:bg-destructive/10"
                             disabled={lines.length === 1}
                             onClick={() => handleRemoveLine(line.id)}
-                            title="Remove Item"
+                            title={t('stockBalance.transactions.dispatchModal.removeLine')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </Button>
@@ -739,41 +744,41 @@ export function TransferDispatchModal({
                           {avail?.isLoading ? (
                             <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                               <Loader2 className="w-3 h-3 animate-spin" />
-                              Checking origin stock balance...
+                              {t('stockBalance.transactions.dispatchModal.checkingStock')}
                             </span>
                           ) : avail ? (
                             <div className="flex flex-wrap items-center gap-2">
                               <Badge
                                 variant={
-                                  avail.isTransitWarehouse ||
-                                  avail.available <= 0
-                                    ? "destructive"
+                                  avail.isTransitWarehouse || avail.available <= 0
+                                    ? 'destructive'
                                     : exceedsStock
-                                      ? "warning"
-                                      : "success"
+                                      ? 'warning'
+                                      : 'success'
                                 }
                                 className="font-mono text-[10px] gap-1"
                               >
                                 <PackageCheck className="w-3 h-3" />
-                                Avail:{" "}
-                                {avail.available.toLocaleString(undefined, {
-                                  maximumFractionDigits: 4,
-                                })}{" "}
-                                {avail.uomCode}
+                                {t('stockBalance.transactions.dispatchModal.availBadge', {
+                                  qty: formatLocaleNumber(avail.available, i18n.language, {
+                                    maximumFractionDigits: 4,
+                                  }),
+                                  uom: avail.uomCode,
+                                })}
                               </Badge>
                               <span className="text-muted-foreground font-mono">
-                                On Hand:{" "}
-                                {avail.onHand.toLocaleString(undefined, {
-                                  maximumFractionDigits: 4,
-                                })}{" "}
-                                • Reserved:{" "}
-                                {avail.reserved.toLocaleString(undefined, {
-                                  maximumFractionDigits: 4,
+                                {t('stockBalance.transactions.dispatchModal.onHandReserved', {
+                                  onHand: formatLocaleNumber(avail.onHand, i18n.language, {
+                                    maximumFractionDigits: 4,
+                                  }),
+                                  reserved: formatLocaleNumber(avail.reserved, i18n.language, {
+                                    maximumFractionDigits: 4,
+                                  }),
                                 })}
                               </span>
                               {avail.nonAvailableBreakdown.length > 0 && (
                                 <span className="text-muted-foreground">
-                                  ({avail.nonAvailableBreakdown.join(", ")})
+                                  ({avail.nonAvailableBreakdown.join(', ')})
                                 </span>
                               )}
                             </div>
@@ -785,60 +790,48 @@ export function TransferDispatchModal({
                               {liveStockErr}
                             </span>
                           )}
-                          {!liveStockErr &&
-                            Number.isFinite(qtyNum) &&
-                            qtyNum > 0 &&
-                            avail && (
-                              <span className="text-emerald-600 dark:text-emerald-400 font-mono">
-                                Remaining after dispatch:{" "}
-                                {Math.max(
-                                  0,
-                                  avail.available - qtyNum,
-                                ).toLocaleString(undefined, {
-                                  maximumFractionDigits: 4,
-                                })}{" "}
-                                {avail.uomCode}
-                              </span>
-                            )}
+                          {!liveStockErr && Number.isFinite(qtyNum) && qtyNum > 0 && avail && (
+                            <span className="text-emerald-600 dark:text-emerald-400 font-mono">
+                              {t('stockBalance.transactions.dispatchModal.remainingAfterDispatch', {
+                                qty: formatLocaleNumber(
+                                  Math.max(0, avail.available - qtyNum),
+                                  i18n.language,
+                                  { maximumFractionDigits: 4 },
+                                ),
+                                uom: avail.uomCode,
+                              })}
+                            </span>
+                          )}
                         </div>
                       )}
                     </div>
-                  );
+                  )
                 })}
               </div>
             </div>
           </div>
 
           <DialogFooter className="px-4 sm:px-6 py-3.5 border-t border-border bg-muted/20 flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 shrink-0">
-            <div className="text-xs text-muted-foreground font-mono text-center sm:text-left">
-              {lines.length} {lines.length === 1 ? "line" : "lines"} •{" "}
-              {totalUnits.toLocaleString(undefined, {
-                maximumFractionDigits: 4,
-              })}{" "}
-              total units
+            <div className="text-xs text-muted-foreground font-mono text-center sm:text-start">
+              {t('stockBalance.transactions.dispatchModal.footerSummary', {
+                lines: lines.length,
+                units: formatLocaleNumber(totalUnits, i18n.language, {
+                  maximumFractionDigits: 4,
+                }),
+              })}
             </div>
             <div className="flex flex-col-reverse sm:flex-row gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onClose}
-                disabled={isSubmitting}
-              >
-                Cancel
+              <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
+                {t('stockBalance.transactions.dispatchModal.cancel')}
               </Button>
-              <Button
-                type="submit"
-                disabled={isSubmitting || hasAnyLiveStockViolation}
-              >
-                {isSubmitting && (
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                )}
-                Confirm Dispatch
+              <Button type="submit" disabled={isSubmitting || hasAnyLiveStockViolation}>
+                {isSubmitting && <Loader2 className="w-4 h-4 me-2 animate-spin" />}
+                {t('stockBalance.transactions.dispatchModal.submit')}
               </Button>
             </div>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
-  );
+  )
 }

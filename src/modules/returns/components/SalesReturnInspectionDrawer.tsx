@@ -6,7 +6,10 @@
  * ensuring valuation protection and transparent refund credit inspection.
  */
 
-import React from 'react'
+import { AlertCircle, RotateCcw, ShieldCheck } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import {
   Sheet,
   SheetContent,
@@ -14,10 +17,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import { ShieldCheck, AlertCircle, ArrowRight, RotateCcw } from 'lucide-react'
+import { formatLocaleCurrency, formatLocaleNumber } from '@/lib/i18n/format'
 
 export interface ReturnInspectionItemInfo {
   returnLineId: string
@@ -33,6 +33,7 @@ export interface ReturnInspectionItemInfo {
   condition: string
   disposition: string
   refundLineTotal: string
+  currencyCode?: string
 }
 
 interface SalesReturnInspectionDrawerProps {
@@ -42,14 +43,17 @@ interface SalesReturnInspectionDrawerProps {
   onConfirmInspection?: (item: ReturnInspectionItemInfo) => void
 }
 
-export const SalesReturnInspectionDrawer: React.FC<SalesReturnInspectionDrawerProps> = ({
+export function SalesReturnInspectionDrawer({
   item,
   open,
   onOpenChange,
   onConfirmInspection,
-}) => {
+}: SalesReturnInspectionDrawerProps) {
+  const { t, i18n } = useTranslation('returns')
+
   if (!item) return null
 
+  const currency = item.currencyCode || 'EGP'
   const origPriceNum = Number(item.originalUnitPrice || '0')
   const currPriceNum = Number(item.currentListPrice || item.originalUnitPrice || '0')
   const priceVariance = currPriceNum - origPriceNum
@@ -61,10 +65,10 @@ export const SalesReturnInspectionDrawer: React.FC<SalesReturnInspectionDrawerPr
         <SheetHeader>
           <div className="flex items-center gap-2">
             <RotateCcw className="h-5 w-5 text-primary" />
-            <SheetTitle>Return Item Valuation Inspection</SheetTitle>
+            <SheetTitle>{t('inspectionDrawer.title')}</SheetTitle>
           </div>
           <SheetDescription>
-            Audit and verify valuation protection against Invoice #{item.invoiceNumber}.
+            {t('inspectionDrawer.description', { invoiceNumber: item.invoiceNumber })}
           </SheetDescription>
         </SheetHeader>
 
@@ -72,11 +76,21 @@ export const SalesReturnInspectionDrawer: React.FC<SalesReturnInspectionDrawerPr
           {/* Item Banner */}
           <div className="p-3 bg-muted/40 rounded-lg border space-y-1">
             <div className="font-semibold text-sm text-foreground">{item.itemName}</div>
-            <div className="text-muted-foreground font-mono">SKU: {item.itemSku}</div>
-            <div className="flex items-center gap-2 pt-1">
-              <Badge variant="outline">Qty: {Number(item.returnQuantity).toFixed(0)}</Badge>
-              <Badge variant="secondary">{item.condition}</Badge>
-              <Badge variant="secondary">{item.disposition}</Badge>
+            <div className="text-muted-foreground font-mono">
+              {t('inspectionDrawer.skuLabel', { sku: item.itemSku })}
+            </div>
+            <div className="flex items-center gap-2 pt-1 flex-wrap">
+              <Badge variant="outline">
+                {t('inspectionDrawer.qtyBadge', {
+                  qty: formatLocaleNumber(item.returnQuantity, i18n.language, {
+                    maximumFractionDigits: 0,
+                  }),
+                })}
+              </Badge>
+              <Badge variant="secondary">{t(`conditions.${item.condition}`, item.condition)}</Badge>
+              <Badge variant="secondary">
+                {t(`dispositions.${item.disposition}`, item.disposition)}
+              </Badge>
             </div>
           </div>
 
@@ -84,14 +98,16 @@ export const SalesReturnInspectionDrawer: React.FC<SalesReturnInspectionDrawerPr
           <div className="border rounded-lg p-3 space-y-3 bg-card">
             <div className="flex items-center gap-1.5 font-semibold text-sm">
               <ShieldCheck className="h-4 w-4 text-emerald-600" />
-              <span>Valuation Snapshot Protection</span>
+              <span>{t('inspectionDrawer.snapshotTitle')}</span>
             </div>
 
             <div className="grid grid-cols-2 gap-3 pt-1">
               <div className="p-2.5 rounded bg-muted/30 border">
-                <div className="text-[10px] text-muted-foreground">Original Purchase Price</div>
+                <div className="text-[10px] text-muted-foreground">
+                  {t('inspectionDrawer.originalPriceLabel')}
+                </div>
                 <div className="text-base font-bold text-foreground mt-0.5">
-                  ${origPriceNum.toFixed(2)}
+                  {formatLocaleCurrency(origPriceNum, currency, i18n.language)}
                 </div>
                 {item.originalPriceListCode && (
                   <Badge variant="outline" className="text-[9px] mt-1">
@@ -101,9 +117,11 @@ export const SalesReturnInspectionDrawer: React.FC<SalesReturnInspectionDrawerPr
               </div>
 
               <div className="p-2.5 rounded bg-muted/30 border">
-                <div className="text-[10px] text-muted-foreground">Current Active Price</div>
+                <div className="text-[10px] text-muted-foreground">
+                  {t('inspectionDrawer.currentPriceLabel')}
+                </div>
                 <div className="text-base font-bold text-muted-foreground mt-0.5">
-                  ${currPriceNum.toFixed(2)}
+                  {formatLocaleCurrency(currPriceNum, currency, i18n.language)}
                 </div>
                 {item.currentPriceListCode && (
                   <Badge variant="outline" className="text-[9px] mt-1">
@@ -117,12 +135,18 @@ export const SalesReturnInspectionDrawer: React.FC<SalesReturnInspectionDrawerPr
               <div className="p-2.5 rounded bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 text-blue-900 dark:text-blue-200 space-y-1 text-[11px]">
                 <div className="font-semibold flex items-center gap-1">
                   <AlertCircle className="h-3.5 w-3.5" />
-                  Historical Snapshot Policy Enforced
+                  {t('inspectionDrawer.policyTitle')}
                 </div>
                 <p>
-                  Active price is {priceVariance > 0 ? '+' : ''}${priceVariance.toFixed(2)} higher than
-                  the purchased price. Customer refund credit is strictly calculated at $
-                  {origPriceNum.toFixed(2)} to protect commercial margins.
+                  {priceVariance > 0
+                    ? t('inspectionDrawer.varianceHigher', {
+                        diff: formatLocaleCurrency(Math.abs(priceVariance), currency, i18n.language),
+                        orig: formatLocaleCurrency(origPriceNum, currency, i18n.language),
+                      })
+                    : t('inspectionDrawer.varianceLower', {
+                        diff: formatLocaleCurrency(Math.abs(priceVariance), currency, i18n.language),
+                        orig: formatLocaleCurrency(origPriceNum, currency, i18n.language),
+                      })}
                 </p>
               </div>
             )}
@@ -131,27 +155,40 @@ export const SalesReturnInspectionDrawer: React.FC<SalesReturnInspectionDrawerPr
           {/* Refund Calculation Summary */}
           <div className="p-3 bg-muted/30 rounded-lg border space-y-2">
             <div className="flex justify-between items-center">
-              <span className="text-muted-foreground">Refund Base Rate:</span>
-              <span className="font-mono font-medium">${origPriceNum.toFixed(4)} / unit</span>
+              <span className="text-muted-foreground">{t('inspectionDrawer.refundBaseRate')}</span>
+              <span className="font-mono font-medium">
+                {t('inspectionDrawer.perUnit', {
+                  price: formatLocaleCurrency(origPriceNum, currency, i18n.language),
+                })}
+              </span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-muted-foreground">Returned Quantity:</span>
-              <span className="font-mono font-medium">{Number(item.returnQuantity).toFixed(4)}</span>
+              <span className="text-muted-foreground">
+                {t('inspectionDrawer.returnedQuantity')}
+              </span>
+              <span className="font-mono font-medium">
+                {formatLocaleNumber(item.returnQuantity, i18n.language, {
+                  minimumFractionDigits: 0,
+                  maximumFractionDigits: 4,
+                })}
+              </span>
             </div>
             <div className="flex justify-between items-center text-sm font-bold pt-2 border-t text-foreground">
-              <span>Total Refund Credit:</span>
-              <span className="text-primary font-mono">${Number(item.refundLineTotal).toFixed(2)}</span>
+              <span>{t('inspectionDrawer.totalRefundCredit')}</span>
+              <span className="text-primary font-mono">
+                {formatLocaleCurrency(item.refundLineTotal, currency, i18n.language)}
+              </span>
             </div>
           </div>
         </div>
 
         <div className="flex items-center justify-end gap-2 pt-3 border-t">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-            Close
+            {t('inspectionDrawer.close')}
           </Button>
           {onConfirmInspection && (
             <Button size="sm" onClick={() => onConfirmInspection(item)}>
-              Confirm Valuation
+              {t('inspectionDrawer.confirm')}
             </Button>
           )}
         </div>

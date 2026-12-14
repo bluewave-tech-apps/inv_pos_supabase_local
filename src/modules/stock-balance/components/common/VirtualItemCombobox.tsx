@@ -11,6 +11,7 @@
 import React, { useState, useRef, useMemo, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useVirtualizer } from '@tanstack/react-virtual'
+import { useTranslation } from 'react-i18next'
 import {
   Check,
   ChevronsUpDown,
@@ -21,6 +22,7 @@ import {
   Tag,
   Loader2,
 } from 'lucide-react'
+import { formatLocaleNumber } from '@/lib/i18n/format'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -52,17 +54,21 @@ export interface VirtualItemComboboxProps {
 export function VirtualItemCombobox({
   value,
   onChange,
-  placeholder = 'Select Inventory Item...',
-  searchPlaceholder = 'Search SKU, name, barcode or code...',
+  placeholder,
+  searchPlaceholder,
   disabled = false,
   error = false,
   className,
   id,
 }: VirtualItemComboboxProps) {
+  const { t, i18n } = useTranslation()
   const [open, setOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('ALL')
+  const [lastSelectedItem, setLastSelectedItem] = useState<InventoryItemLookupDTO | null>(null)
+  const resolvedPlaceholder = placeholder ?? t('stockBalance.comboboxes.selectItem', 'Select Inventory Item...')
+  const resolvedSearchPlaceholder = searchPlaceholder ?? t('stockBalance.comboboxes.searchItem', 'Search SKU, name, barcode or code...')
 
   // Search input debouncing (200ms) for server fallback
   useEffect(() => {
@@ -93,11 +99,22 @@ export function VirtualItemCombobox({
     staleTime: 1000 * 60 * 3, // 3 minutes cache
   })
 
-  // Currently selected item resolution
+  // Currently selected item resolution (retain cached label if filters hide the selected item)
   const selectedItem = useMemo(() => {
     if (!value) return null
-    return items.find((i) => i.id === value) || null
-  }, [items, value])
+    const fromItems = items.find((i) => i.id === value)
+    if (fromItems) return fromItems
+    return lastSelectedItem?.id === value ? lastSelectedItem : null
+  }, [items, value, lastSelectedItem])
+
+  useEffect(() => {
+    if (!value) {
+      setLastSelectedItem(null)
+    } else {
+      const found = items.find((i) => i.id === value)
+      if (found) setLastSelectedItem(found)
+    }
+  }, [value, items])
 
   // Virtualized scroll container ref
   const parentRef = useRef<HTMLDivElement>(null)
@@ -111,12 +128,14 @@ export function VirtualItemCombobox({
   })
 
   const handleSelect = (item: InventoryItemLookupDTO) => {
+    setLastSelectedItem(item)
     onChange(item.id, item)
     setOpen(false)
   }
 
   const handleClearSelection = (e: React.MouseEvent) => {
     e.stopPropagation()
+    setLastSelectedItem(null)
     onChange('', undefined)
   }
 
@@ -138,14 +157,14 @@ export function VirtualItemCombobox({
             aria-expanded={open}
             disabled={disabled}
             className={cn(
-              'w-full justify-between font-normal text-left h-8 px-2.5 text-xs bg-background border transition-colors',
+              'w-full justify-between font-normal text-start h-8 px-2.5 text-xs bg-background border transition-colors',
               error
                 ? 'border-destructive ring-1 ring-destructive focus:ring-destructive'
                 : 'border-input hover:border-slate-400 dark:hover:border-border-strong',
               !selectedItem && 'text-muted-foreground'
             )}
           >
-            <span className="truncate flex-1 pr-1.5 flex items-center gap-1.5">
+            <span className="truncate flex-1 pe-1.5 flex items-center gap-1.5">
               {selectedItem ? (
                 <>
                   <span className="shrink-0 px-1 py-0.5 font-mono text-[10px] font-semibold bg-primary/10 text-primary dark:bg-primary/20 rounded">
@@ -163,7 +182,7 @@ export function VirtualItemCombobox({
               ) : (
                 <span className="flex items-center gap-1.5">
                   <Package className="w-3.5 h-3.5 text-muted-foreground" />
-                  {placeholder}
+                  {resolvedPlaceholder}
                 </span>
               )}
             </span>
@@ -175,7 +194,8 @@ export function VirtualItemCombobox({
                   tabIndex={0}
                   onClick={handleClearSelection}
                   className="p-0.5 rounded-sm hover:bg-secondary/80 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
-                  title="Clear item selection"
+                  title={t('stockBalance.comboboxes.clearItemSelection', 'Clear item selection')}
+                  aria-label={t('stockBalance.comboboxes.clearItemSelection', 'Clear item selection')}
                 >
                   <X className="h-3 w-3" />
                 </span>
@@ -191,11 +211,11 @@ export function VirtualItemCombobox({
         >
           {/* Search Box Header with Clear/Cancel button */}
           <div className="flex items-center px-3 py-2 border-b border-border bg-muted/20">
-            <Search className="w-4 h-4 text-muted-foreground shrink-0 mr-2" />
+            <Search className="w-4 h-4 text-muted-foreground shrink-0 me-2" />
             <input
               type="text"
               className="flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
-              placeholder={searchPlaceholder}
+              placeholder={resolvedSearchPlaceholder}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               autoFocus
@@ -205,7 +225,8 @@ export function VirtualItemCombobox({
                 type="button"
                 onClick={handleClearSearch}
                 className="p-1 rounded-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                title="Cancel search (Clear)"
+                title={t('stockBalance.comboboxes.clearSearch', 'Clear search')}
+                aria-label={t('stockBalance.comboboxes.clearSearch', 'Clear search')}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -216,9 +237,9 @@ export function VirtualItemCombobox({
 
           {/* Horizontal Category Filter Pills (Chips) for 1-click speed */}
           <div className="flex items-center gap-1 px-2.5 py-1.5 border-b border-border bg-muted/70 overflow-x-auto text-[11px] no-scrollbar">
-            <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider shrink-0 mr-1 flex items-center gap-1">
+            <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider shrink-0 me-1 flex items-center gap-1">
               <Layers className="w-3 h-3" />
-              Cat:
+              {t('stockBalance.comboboxes.catLabel', 'Cat:')}
             </span>
             <button
               type="button"
@@ -230,7 +251,7 @@ export function VirtualItemCombobox({
                   : 'bg-muted/80 text-muted-foreground hover:bg-muted hover:text-foreground'
               )}
             >
-              All
+              {t('stockBalance.comboboxes.allChip', 'All')}
             </button>
             {categories.map((cat) => (
               <button
@@ -258,8 +279,16 @@ export function VirtualItemCombobox({
             {items.length === 0 ? (
               <div className="p-6 text-center text-xs text-muted-foreground flex flex-col items-center justify-center h-full">
                 <Package className="w-8 h-8 text-muted-foreground/40 mb-2 stroke-[1.5]" />
-                <span className="font-medium text-foreground">No matching inventory items</span>
-                <span className="text-[11px] mt-0.5">Try adjusting your search or category filter.</span>
+                <span className="font-medium text-foreground">
+                  {isLoading
+                    ? t('stockBalance.comboboxes.loadingItems', 'Loading inventory items...')
+                    : t('stockBalance.comboboxes.noItems', 'No matching inventory items')}
+                </span>
+                {!isLoading && (
+                  <span className="text-[11px] mt-0.5">
+                    {t('stockBalance.comboboxes.noItemsHint', 'Try adjusting your search or category filter.')}
+                  </span>
+                )}
               </div>
             ) : (
               <div
@@ -313,7 +342,7 @@ export function VirtualItemCombobox({
                           </div>
                           <div className="flex items-center gap-2 mt-0.5 text-[10px] text-muted-foreground">
                             <span className="font-mono bg-muted px-1 rounded text-foreground font-medium">
-                              SKU: {item.sku}
+                              {t('stockBalance.comboboxes.skuLabel', { sku: item.sku })}
                             </span>
                             <span>•</span>
                             <span className="truncate flex items-center gap-0.5">
@@ -321,18 +350,18 @@ export function VirtualItemCombobox({
                               {item.categoryName}
                             </span>
                             <span>•</span>
-                            <span>UOM: {item.stockUomCode}</span>
+                            <span>{t('stockBalance.comboboxes.uomLabel', { uom: item.stockUomCode })}</span>
                           </div>
                         </div>
                       </div>
 
-                      <div className="text-right shrink-0">
+                      <div className="text-end shrink-0">
                         <span className="text-[10px] font-mono text-muted-foreground block">
                           {item.inventoryCode}
                         </span>
                         {item.isBatchTracked && (
                           <Badge variant="outline" className="text-[9px] px-1 py-0 h-4 border-amber-500/40 text-amber-600 dark:text-amber-400">
-                            Batch
+                            {t('stockBalance.comboboxes.batchBadge', 'Batch')}
                           </Badge>
                         )}
                       </div>
@@ -346,9 +375,11 @@ export function VirtualItemCombobox({
           {/* Footer Status Bar */}
           <div className="px-3 py-1.5 border-t border-border bg-muted/40 text-[10px] text-muted-foreground flex items-center justify-between">
             <span>
-              {items.length} {items.length === 1 ? 'item' : 'items'} available
+              {t('stockBalance.comboboxes.itemsAvailableCount', {
+                count: formatLocaleNumber(items.length, i18n.language),
+              })}
             </span>
-            <span>Virtual scroll active</span>
+            <span>{t('stockBalance.comboboxes.virtualScrollActive', 'Virtual scroll active')}</span>
           </div>
         </PopoverContent>
       </Popover>

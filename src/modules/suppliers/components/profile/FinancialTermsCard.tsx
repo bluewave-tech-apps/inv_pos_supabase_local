@@ -4,8 +4,10 @@
  * @module modules/suppliers/components/profile/FinancialTermsCard
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,18 +19,23 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { CreditCard, Edit2, ShieldCheck, AlertCircle } from 'lucide-react';
+import { CreditCard, Edit2, AlertCircle } from 'lucide-react';
 import { updateSupplierFinancialsServerFn } from '../../api/supplier-banking.api';
 import { PaymentMode } from '../../types/supplier.types';
 import type { SupplierDetailDTO } from '../../types/supplier.types';
 import { useCompanyCurrency } from '@/modules/organization/hooks/useCompanyContext';
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
+import { formatLocaleNumber } from '@/lib/i18n/format';
 
 interface FinancialTermsCardProps {
   supplier: SupplierDetailDTO;
 }
 
 export const FinancialTermsCard: React.FC<FinancialTermsCardProps> = ({ supplier }) => {
+  const { t, i18n } = useTranslation('suppliers');
   const companyCurrency = useCompanyCurrency();
+  const { hasPermission } = useAuthorization();
+  const canManage = hasPermission('suppliers.financial.manage');
   const queryClient = useQueryClient();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -40,6 +47,19 @@ export const FinancialTermsCard: React.FC<FinancialTermsCardProps> = ({ supplier
     creditRating: supplier.creditRating || '',
     paymentTerms: supplier.paymentTerms || '',
   });
+
+  useEffect(() => {
+    if (isDialogOpen) {
+      setErrorMsg(null);
+      setFormData({
+        paymentMode: supplier.paymentMode,
+        creditLimit: supplier.creditLimit || '0.0000',
+        creditPeriodDays: supplier.creditPeriodDays || 0,
+        creditRating: supplier.creditRating || '',
+        paymentTerms: supplier.paymentTerms || '',
+      });
+    }
+  }, [isDialogOpen, supplier]);
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -56,12 +76,16 @@ export const FinancialTermsCard: React.FC<FinancialTermsCardProps> = ({ supplier
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier', supplier.id] });
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplier.id] });
       queryClient.invalidateQueries({ queryKey: ['supplier-credit-exposure', supplier.id] });
+      toast.success(t('financials.termsUpdatedToast'));
       setIsDialogOpen(false);
     },
-    onError: (err: any) => {
-      setErrorMsg(err.message || 'Failed to update financial terms');
+    onError: (err: unknown) => {
+      const msg =
+        err instanceof Error && err.message ? err.message : t('financials.updateFailedError');
+      setErrorMsg(msg);
+      toast.error(msg);
     },
   });
 
@@ -81,51 +105,70 @@ export const FinancialTermsCard: React.FC<FinancialTermsCardProps> = ({ supplier
     }
   };
 
+  const displayCurrency = supplier.currencyCode || companyCurrency.code || 'EGP';
+
   return (
     <>
       <Card className="border border-border/80 shadow-xs">
-        <CardHeader className="pb-3 flex flex-row items-center justify-between">
+        <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2">
           <CardTitle className="text-sm font-semibold tracking-tight text-foreground flex items-center gap-2">
             <CreditCard className="h-4 w-4 text-primary" />
-            <span>Commercial & Financial Terms</span>
+            <span>{t('financials.termsCardTitle')}</span>
           </CardTitle>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setIsDialogOpen(true)}
-            className="h-7 text-xs gap-1.5"
-          >
-            <Edit2 className="h-3 w-3" />
-            Edit Terms
-          </Button>
+          {canManage && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsDialogOpen(true)}
+              className="h-7 text-xs gap-1.5"
+            >
+              <Edit2 className="h-3 w-3" />
+              {t('financials.editTerms')}
+            </Button>
+          )}
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div>
-              <span className="text-[11px] text-muted-foreground block font-medium">Payment Mode</span>
+              <span className="text-[11px] text-muted-foreground block font-medium">
+                {t('financials.paymentMode')}
+              </span>
               <span className="text-sm font-semibold text-foreground mt-0.5 inline-block">
-                {supplier.paymentMode}
+                {t(`enums.paymentMode.${supplier.paymentMode}`)}
               </span>
             </div>
 
             <div>
-              <span className="text-[11px] text-muted-foreground block font-medium">Credit Period</span>
+              <span className="text-[11px] text-muted-foreground block font-medium">
+                {t('financials.creditPeriod')}
+              </span>
               <span className="text-sm font-semibold text-foreground mt-0.5 inline-block font-mono">
-                {supplier.creditPeriodDays ? `${supplier.creditPeriodDays} Days` : 'Immediate / Cash'}
+                {supplier.creditPeriodDays
+                  ? t('financials.exposure.termsDays', {
+                      days: formatLocaleNumber(supplier.creditPeriodDays, i18n.language),
+                    })
+                  : t('enums.paymentMode.CASH')}
               </span>
             </div>
 
             <div>
-              <span className="text-[11px] text-muted-foreground block font-medium">Credit Rating</span>
-              <span className="text-sm font-semibold text-foreground mt-0.5 inline-block font-mono">
-                {supplier.creditRating || 'Unrated'}
+              <span className="text-[11px] text-muted-foreground block font-medium">
+                {t('financials.creditRating')}
+              </span>
+              <span
+                dir="ltr"
+                className="text-sm font-semibold text-foreground mt-0.5 inline-block font-mono"
+              >
+                {supplier.creditRating || t('financials.unrated')}
               </span>
             </div>
 
             <div>
-              <span className="text-[11px] text-muted-foreground block font-medium">Payment Terms</span>
+              <span className="text-[11px] text-muted-foreground block font-medium">
+                {t('financials.paymentTerms')}
+              </span>
               <span className="text-sm font-semibold text-foreground mt-0.5 inline-block">
-                {supplier.paymentTerms || 'Standard Terms'}
+                {supplier.paymentTerms || t('financials.standardTerms')}
               </span>
             </div>
           </div>
@@ -133,11 +176,17 @@ export const FinancialTermsCard: React.FC<FinancialTermsCardProps> = ({ supplier
       </Card>
 
       {/* Edit Terms Dialog */}
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+      <Dialog
+        open={isDialogOpen}
+        onOpenChange={(open) => {
+          if (!open && mutation.isPending) return;
+          setIsDialogOpen(open);
+        }}
+      >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="text-base font-semibold">
-              Edit Supplier Financial Terms
+              {t('financials.editDialogTitle')}
             </DialogTitle>
           </DialogHeader>
 
@@ -150,7 +199,7 @@ export const FinancialTermsCard: React.FC<FinancialTermsCardProps> = ({ supplier
 
           <div className="space-y-4 py-2">
             <div>
-              <Label className="text-xs">Payment Mode</Label>
+              <Label className="text-xs">{t('financials.paymentMode')}</Label>
               <div className="grid grid-cols-3 gap-2 mt-1.5">
                 {(['CASH', 'CREDIT', 'BOTH'] as PaymentMode[]).map((mode) => (
                   <button
@@ -163,7 +212,7 @@ export const FinancialTermsCard: React.FC<FinancialTermsCardProps> = ({ supplier
                         : 'border-input hover:bg-muted/60 text-muted-foreground'
                     }`}
                   >
-                    {mode}
+                    {t(`enums.paymentMode.${mode}`)}
                   </button>
                 ))}
               </div>
@@ -172,10 +221,11 @@ export const FinancialTermsCard: React.FC<FinancialTermsCardProps> = ({ supplier
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="creditLimit" className="text-xs">
-                  Credit Limit ({supplier.currencyCode || companyCurrency.code})
+                  {t('financials.creditLimitCurrency', { currency: displayCurrency })}
                 </Label>
                 <Input
                   id="creditLimit"
+                  dir="ltr"
                   disabled={formData.paymentMode === PaymentMode.CASH}
                   value={formData.creditLimit}
                   onChange={(e) =>
@@ -187,10 +237,11 @@ export const FinancialTermsCard: React.FC<FinancialTermsCardProps> = ({ supplier
 
               <div>
                 <Label htmlFor="creditPeriod" className="text-xs">
-                  Credit Period (Days)
+                  {t('financials.creditPeriodDays')}
                 </Label>
                 <Input
                   id="creditPeriod"
+                  dir="ltr"
                   type="number"
                   min="0"
                   disabled={formData.paymentMode === PaymentMode.CASH}
@@ -198,7 +249,7 @@ export const FinancialTermsCard: React.FC<FinancialTermsCardProps> = ({ supplier
                   onChange={(e) =>
                     setFormData((prev) => ({
                       ...prev,
-                      creditPeriodDays: parseInt(e.target.value, 10) || 0,
+                      creditPeriodDays: Number.parseInt(e.target.value, 10) || 0,
                     }))
                   }
                   className="h-8 text-xs font-mono mt-1"
@@ -209,22 +260,23 @@ export const FinancialTermsCard: React.FC<FinancialTermsCardProps> = ({ supplier
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="creditRating" className="text-xs">
-                  Credit Rating (e.g. AAA, A, B)
+                  {t('financials.creditRatingLabel')}
                 </Label>
                 <Input
                   id="creditRating"
+                  dir="ltr"
                   value={formData.creditRating}
                   onChange={(e) =>
                     setFormData((prev) => ({ ...prev, creditRating: e.target.value }))
                   }
-                  placeholder="AAA / AA / B"
+                  placeholder={t('financials.creditRatingPlaceholder')}
                   className="h-8 text-xs mt-1 uppercase"
                 />
               </div>
 
               <div>
                 <Label htmlFor="paymentTerms" className="text-xs">
-                  Payment Terms Clause
+                  {t('financials.paymentTermsClause')}
                 </Label>
                 <Input
                   id="paymentTerms"
@@ -232,7 +284,7 @@ export const FinancialTermsCard: React.FC<FinancialTermsCardProps> = ({ supplier
                   onChange={(e) =>
                     setFormData((prev) => ({ ...prev, paymentTerms: e.target.value }))
                   }
-                  placeholder="e.g. Net 30, COD"
+                  placeholder={t('financials.paymentTermsPlaceholder')}
                   className="h-8 text-xs mt-1"
                 />
               </div>
@@ -243,10 +295,11 @@ export const FinancialTermsCard: React.FC<FinancialTermsCardProps> = ({ supplier
             <Button
               variant="outline"
               size="sm"
+              disabled={mutation.isPending}
               onClick={() => setIsDialogOpen(false)}
               className="text-xs"
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               size="sm"
@@ -254,7 +307,7 @@ export const FinancialTermsCard: React.FC<FinancialTermsCardProps> = ({ supplier
               onClick={() => mutation.mutate()}
               className="text-xs"
             >
-              {mutation.isPending ? 'Saving...' : 'Save Terms'}
+              {mutation.isPending ? t('common.saving') : t('financials.saveTerms')}
             </Button>
           </DialogFooter>
         </DialogContent>

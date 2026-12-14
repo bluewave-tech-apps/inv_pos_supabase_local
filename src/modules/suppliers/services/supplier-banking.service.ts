@@ -12,6 +12,7 @@ import {
   maskAccountNumber,
   maskIban,
 } from '../utils/banking-crypto';
+import { parseBigIntId } from '../utils/supplier-auth.server';
 import { SupplierAuditService } from './supplier-audit.service';
 import {
   CreateSupplierBankAccountSchema,
@@ -40,7 +41,10 @@ export class SupplierBankingService {
     context: { companyId: bigint; employeeId: bigint; userId?: string }
   ): Promise<SupplierBankAccountDTO> {
     const validated = CreateSupplierBankAccountSchema.parse(input);
-    const supplierId = BigInt(validated.supplierId);
+    const supplierId = parseBigIntId(validated.supplierId, 'supplierId');
+    const currencyId = validated.currencyId
+      ? Number(parseBigIntId(validated.currencyId, 'currencyId'))
+      : null;
 
     // Verify supplier exists and belongs to company
     const supplier = await prisma.supplier.findFirstOrThrow({
@@ -72,7 +76,7 @@ export class SupplierBankingService {
           ibanMasked: maskedIban,
           swiftBic: validated.swiftBic || null,
           branchCode: validated.branchCode || null,
-          currencyId: validated.currencyId ? parseInt(validated.currencyId, 10) : null,
+          currencyId,
           isPrimary: validated.isPrimary,
           verificationStatus: 'PENDING',
         },
@@ -175,7 +179,7 @@ export class SupplierBankingService {
     }
 
     const validated = VerifySupplierBankAccountSchema.parse(input);
-    const bankAccountId = BigInt(validated.bankAccountId);
+    const bankAccountId = parseBigIntId(validated.bankAccountId, 'bankAccountId');
 
     const existing = await prisma.supplierBankAccount.findFirstOrThrow({
       where: {

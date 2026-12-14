@@ -5,6 +5,8 @@
  */
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber } from '@/lib/i18n/format';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
@@ -30,6 +32,8 @@ export const VendorLeaderboardTable: React.FC<VendorLeaderboardTableProps> = ({
   onExportCsv,
   isExporting,
 }) => {
+  const { t, i18n } = useTranslation('suppliers');
+
   const getRankBadge = (rank: number) => {
     if (rank === 1) {
       return (
@@ -54,7 +58,7 @@ export const VendorLeaderboardTable: React.FC<VendorLeaderboardTableProps> = ({
     }
     return (
       <span className="flex items-center justify-center w-6 h-6 rounded-full bg-muted text-muted-foreground font-mono text-xs font-semibold">
-        #{rank}
+        #{formatLocaleNumber(rank, i18n.language)}
       </span>
     );
   };
@@ -78,10 +82,10 @@ export const VendorLeaderboardTable: React.FC<VendorLeaderboardTableProps> = ({
         <div className="space-y-1">
           <CardTitle className="text-base font-semibold tracking-tight text-foreground flex items-center gap-2">
             <Award className="h-4 w-4 text-primary" />
-            <span>Supplier Performance Leaderboard</span>
+            <span>{t('reports.leaderboardTitle')}</span>
           </CardTitle>
           <p className="text-xs text-muted-foreground">
-            Ranked by overall composite score and SLA reliability
+            {t('reports.leaderboard.subtitle')}
           </p>
         </div>
 
@@ -94,7 +98,7 @@ export const VendorLeaderboardTable: React.FC<VendorLeaderboardTableProps> = ({
             className="h-8 gap-1.5 text-xs"
           >
             <Download className="h-3.5 w-3.5" />
-            <span>Export Leaderboard</span>
+            <span>{t('reports.exportLeaderboard')}</span>
           </Button>
         )}
       </CardHeader>
@@ -103,19 +107,19 @@ export const VendorLeaderboardTable: React.FC<VendorLeaderboardTableProps> = ({
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="w-[50px] text-xs">Rank</TableHead>
-              <TableHead className="text-xs">Supplier</TableHead>
-              <TableHead className="text-xs">Category</TableHead>
-              <TableHead className="text-xs">Evaluation Score</TableHead>
-              <TableHead className="text-xs">Grade</TableHead>
-              <TableHead className="text-xs text-right">Profile</TableHead>
+              <TableHead className="w-[50px] text-xs">{t('reports.leaderboard.rank')}</TableHead>
+              <TableHead className="text-xs">{t('reports.leaderboard.supplier')}</TableHead>
+              <TableHead className="text-xs">{t('reports.leaderboard.category')}</TableHead>
+              <TableHead className="text-xs">{t('reports.leaderboard.score')}</TableHead>
+              <TableHead className="text-xs">{t('reports.leaderboard.grade')}</TableHead>
+              <TableHead className="text-xs text-end">{t('reports.leaderboard.profile')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {topSuppliers.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="h-24 text-center text-sm text-muted-foreground">
-                  No evaluated suppliers found yet.
+                  {t('reports.leaderboard.empty')}
                 </TableCell>
               </TableRow>
             ) : (
@@ -133,12 +137,15 @@ export const VendorLeaderboardTable: React.FC<VendorLeaderboardTableProps> = ({
                     </div>
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">
-                    {item.categoryName || 'Uncategorized'}
+                    {item.categoryName || t('reports.spendLedger.uncategorized')}
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-mono font-black text-foreground">
-                        {item.overallScore.toFixed(1)}
+                        {formatLocaleNumber(item.overallScore, i18n.language, {
+                          minimumFractionDigits: 1,
+                          maximumFractionDigits: 1,
+                        })}
                       </span>
                       <div className="w-16 h-1.5 bg-muted rounded-full overflow-hidden hidden sm:block">
                         <div
@@ -157,11 +164,11 @@ export const VendorLeaderboardTable: React.FC<VendorLeaderboardTableProps> = ({
                       {item.grade}
                     </span>
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="text-end">
                     <Button variant="ghost" size="sm" asChild className="h-7 text-xs gap-1">
                       <Link to="/suppliers/$supplierId" params={{ supplierId: item.supplierId }}>
-                        <span>View</span>
-                        <ExternalLink className="h-3 w-3" />
+                        <span>{t('reports.leaderboard.view')}</span>
+                        <ExternalLink className="h-3 w-3 rtl:rotate-180" />
                       </Link>
                     </Button>
                   </TableCell>

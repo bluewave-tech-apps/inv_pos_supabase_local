@@ -71,7 +71,7 @@ const resources = {
   en: {
     translation: {
       ...enTranslations,
-      admin: { ...(enTranslations.admin || {}), ...enAdmin },
+      admin: enAdmin,
       auth: enAuth,
       customers: enCustomers,
       documents: enDocuments,
@@ -98,7 +98,7 @@ const resources = {
       returns: enReturns,
       sales: enSales,
       salesChannels: enSalesChannels,
-      stockBalance: { ...(enTranslations.stockBalance || {}), ...enStockBalance },
+      stockBalance: enStockBalance,
       stockCount: { ...(enTranslations.stockCount || {}), ...enStockCount },
       stores: enStores,
       suppliers: enSuppliers,
@@ -147,7 +147,7 @@ const resources = {
   ar: {
     translation: {
       ...arTranslations,
-      admin: { ...(arTranslations.admin || {}), ...arAdmin },
+      admin: arAdmin,
       auth: arAuth,
       customers: arCustomers,
       documents: arDocuments,
@@ -174,7 +174,7 @@ const resources = {
       returns: arReturns,
       sales: arSales,
       salesChannels: arSalesChannels,
-      stockBalance: { ...(arTranslations.stockBalance || {}), ...arStockBalance },
+      stockBalance: arStockBalance,
       stockCount: { ...(arTranslations.stockCount || {}), ...arStockCount },
       stores: arStores,
       suppliers: arSuppliers,

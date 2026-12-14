@@ -35,6 +35,7 @@ import {
 } from '@/components/ui/sheet';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { formatLocaleDate, formatLocaleDateTime, formatLocaleNumber } from '@/lib/i18n/format';
 import { useInventoryLedgerEntryDetailQuery } from '../../queries/useInventoryLedger';
 import type { HistoricalAuditTarget, ReversalTargetTransaction } from '../../stores/stock-ledger-store';
 import type { StockStatus } from '../../types/stock-balance.types';
@@ -58,8 +59,14 @@ export function MovementAuditDrawer({
   onReconstruct,
   onRequestReversal,
 }: MovementAuditDrawerProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { data: detail, isLoading, error } = useInventoryLedgerEntryDetailQuery(entryId, open);
+
+  const fmtNum = (val: string | number, digits = 4) =>
+    formatLocaleNumber(typeof val === 'string' ? parseFloat(val) : val, i18n.language, {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    });
 
   const mathValid = detail
     ? Math.abs(
@@ -72,7 +79,7 @@ export function MovementAuditDrawer({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full sm:max-w-xl overflow-y-auto flex flex-col gap-4">
+      <SheetContent side={i18n.dir() === 'rtl' ? 'left' : 'right'} className="w-full sm:max-w-xl overflow-y-auto flex flex-col gap-4">
         <SheetHeader className="border-b pb-3">
           <SheetTitle className="flex items-center gap-2 text-base">
             <ShieldCheck className="h-5 w-5 text-emerald-500" />
@@ -80,7 +87,11 @@ export function MovementAuditDrawer({
           </SheetTitle>
           <SheetDescription className="text-xs">
             {detail
-              ? `${detail.transactionNumber} • Entry #${detail.id} • ${new Date(detail.transactionDate).toLocaleString()}`
+              ? t('stockBalance.ledger.entryHeaderSubtitle', {
+                  txNumber: detail.transactionNumber,
+                  id: detail.id,
+                  date: formatLocaleDateTime(detail.transactionDate, i18n.language),
+                })
               : t('inventory.movementsPage.drawer.subtitle', 'Inspect movement lineage, physical coordinates, and counterparty legs.')}
           </SheetDescription>
         </SheetHeader>
@@ -93,7 +104,11 @@ export function MovementAuditDrawer({
         ) : error ? (
           <div className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span>{error instanceof Error ? error.message : 'Failed to load movement details'}</span>
+            <span>
+              {error instanceof Error
+                ? error.message
+                : t('stockBalance.ledger.loadError', 'Failed to load movement details')}
+            </span>
           </div>
         ) : detail ? (
           <div className="flex-1 space-y-4 text-sm">
@@ -105,18 +120,18 @@ export function MovementAuditDrawer({
                   <div className="font-semibold">
                     {t('inventory.movementsPage.drawer.immutableVerified', 'Append-Only Ledger Equation Verified')}
                   </div>
-                  <div className="font-mono text-[11px] opacity-90">
-                    {parseFloat(detail.quantityBefore).toFixed(4)}{' '}
+                  <div className="font-mono text-[11px] opacity-90" dir="ltr">
+                    {fmtNum(detail.quantityBefore)}{' '}
                     {detail.direction === 'IN'
-                      ? `+ ${parseFloat(detail.quantityIn).toFixed(4)}`
-                      : `- ${parseFloat(detail.quantityOut).toFixed(4)}`}{' '}
-                    = {parseFloat(detail.quantityAfter).toFixed(4)}
+                      ? `+ ${fmtNum(detail.quantityIn)}`
+                      : `- ${fmtNum(detail.quantityOut)}`}{' '}
+                    = {fmtNum(detail.quantityAfter)}
                   </div>
                 </div>
               </div>
               {mathValid && (
                 <Badge className="bg-emerald-600 text-white text-[10px]">
-                  <CheckCircle2 className="h-3 w-3 mr-1" />
+                  <CheckCircle2 className="h-3 w-3 me-1" />
                   {t('inventory.movementsPage.drawer.balanced', 'Balanced')}
                 </Badge>
               )}
@@ -131,16 +146,16 @@ export function MovementAuditDrawer({
                     {detail.inventoryCode} • {detail.sku}
                   </div>
                 </div>
-                <div className="text-right font-mono">
+                <div className="text-end font-mono">
                   {detail.direction === 'IN' ? (
                     <span className="inline-flex items-center text-lg font-bold text-emerald-500">
-                      <ArrowUpRight className="h-4 w-4 mr-0.5" />
-                      +{parseFloat(detail.quantityIn).toFixed(4)}
+                      <ArrowUpRight className="h-4 w-4 me-0.5" />
+                      +{fmtNum(detail.quantityIn)}
                     </span>
                   ) : (
                     <span className="inline-flex items-center text-lg font-bold text-rose-500">
-                      <ArrowDownLeft className="h-4 w-4 mr-0.5" />
-                      -{parseFloat(detail.quantityOut).toFixed(4)}
+                      <ArrowDownLeft className="h-4 w-4 me-0.5" />
+                      -{fmtNum(detail.quantityOut)}
                     </span>
                   )}
                   {detail.stockUomCode && (
@@ -159,18 +174,18 @@ export function MovementAuditDrawer({
                 <div>
                   <span className="text-muted-foreground">{t('inventory.movementsPage.status', 'Stock Status')}:</span>{' '}
                   <Badge variant="outline" className="text-[10px]">
-                    {detail.stockStatus}
+                    {t(`stockBalance.statuses.${detail.stockStatus}`, detail.stockStatus)}
                   </Badge>
                 </div>
                 {canViewCost && detail.unitCost && (
                   <>
                     <div>
                       <span className="text-muted-foreground">{t('inventory.movementsPage.drawer.unitCost', 'Unit Cost')}:</span>{' '}
-                      <span className="font-mono font-semibold">{parseFloat(detail.unitCost).toFixed(4)}</span>
+                      <span className="font-mono font-semibold">{fmtNum(detail.unitCost)}</span>
                     </div>
                     <div>
                       <span className="text-muted-foreground">{t('inventory.movementsPage.drawer.totalCost', 'Total Valuation')}:</span>{' '}
-                      <span className="font-mono font-semibold">{detail.totalCost ? parseFloat(detail.totalCost).toFixed(4) : '—'}</span>
+                      <span className="font-mono font-semibold">{detail.totalCost ? fmtNum(detail.totalCost) : '—'}</span>
                     </div>
                   </>
                 )}
@@ -188,7 +203,9 @@ export function MovementAuditDrawer({
                   <span className="text-muted-foreground">{t('inventory.movementsPage.warehouse', 'Warehouse')}:</span>
                   <span className="font-medium">{detail.warehouseName}</span>
                   {detail.isVirtualTransit && (
-                    <Badge className="bg-blue-500/15 text-blue-500 text-[10px] px-1 py-0">Transit</Badge>
+                    <Badge className="bg-blue-500/15 text-blue-500 text-[10px] px-1 py-0">
+                      {t('stockBalance.ledger.transitBadge', 'Transit')}
+                    </Badge>
                   )}
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -204,7 +221,7 @@ export function MovementAuditDrawer({
                 {detail.batchExpiryDate && (
                   <div className="flex items-center gap-1.5">
                     <span className="text-muted-foreground">{t('inventory.movementsPage.drawer.expiry', 'Expiry')}:</span>
-                    <span className="font-mono">{new Date(detail.batchExpiryDate).toLocaleDateString()}</span>
+                    <span className="font-mono">{formatLocaleDate(detail.batchExpiryDate, i18n.language)}</span>
                   </div>
                 )}
               </div>
@@ -223,7 +240,7 @@ export function MovementAuditDrawer({
                   <div className="flex flex-wrap gap-1.5">
                     {detail.serialNumbers.map((sn) => (
                       <Badge key={sn.id} variant="secondary" className="font-mono text-[10px]">
-                        {sn.serialNumber} ({sn.status})
+                        {sn.serialNumber} ({t(`stockBalance.serialStatuses.${sn.status}`, sn.status)})
                       </Badge>
                     ))}
                   </div>
@@ -250,42 +267,42 @@ export function MovementAuditDrawer({
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   <div>
-                    <span className="text-muted-foreground">Route:</span>{' '}
+                    <span className="text-muted-foreground">{t('stockBalance.ledger.routeLabel', 'Route:')}</span>{' '}
                     <span className="font-medium">
                       {detail.transferContext.sourceWarehouseName} → {detail.transferContext.destinationWarehouseName}
                     </span>
                   </div>
                   <div>
-                    <span className="text-muted-foreground">Transfer Status:</span>{' '}
+                    <span className="text-muted-foreground">{t('stockBalance.ledger.transferStatusLabel', 'Transfer Status:')}</span>{' '}
                     <Badge variant="outline" className="text-[10px]">{detail.transferContext.transferStatus}</Badge>
                   </div>
                   {detail.transferContext.dispatchNumber && (
                     <div>
-                      <span className="text-muted-foreground">Dispatch #:</span>{' '}
+                      <span className="text-muted-foreground">{t('stockBalance.ledger.dispatchNumberLabel', 'Dispatch #:')}</span>{' '}
                       <span className="font-mono">{detail.transferContext.dispatchNumber}</span>
                     </div>
                   )}
                   {detail.transferContext.receiptNumber && (
                     <div>
-                      <span className="text-muted-foreground">Receipt #:</span>{' '}
+                      <span className="text-muted-foreground">{t('stockBalance.ledger.receiptNumberLabel', 'Receipt #:')}</span>{' '}
                       <span className="font-mono">{detail.transferContext.receiptNumber}</span>
                     </div>
                   )}
                   {detail.transferContext.carrierName && (
                     <div>
-                      <span className="text-muted-foreground">Carrier:</span>{' '}
+                      <span className="text-muted-foreground">{t('stockBalance.ledger.carrierLabel', 'Carrier:')}</span>{' '}
                       <span>{detail.transferContext.carrierName}</span>
                     </div>
                   )}
                   {detail.transferContext.vehicleNumber && (
                     <div>
-                      <span className="text-muted-foreground">Vehicle:</span>{' '}
+                      <span className="text-muted-foreground">{t('stockBalance.ledger.vehicleLabel', 'Vehicle:')}</span>{' '}
                       <span className="font-mono">{detail.transferContext.vehicleNumber}</span>
                     </div>
                   )}
                   {detail.transferContext.trackingNumber && (
                     <div className="col-span-2">
-                      <span className="text-muted-foreground">Tracking #:</span>{' '}
+                      <span className="text-muted-foreground">{t('stockBalance.ledger.trackingLabel', 'Tracking #:')}</span>{' '}
                       <span className="font-mono">{detail.transferContext.trackingNumber}</span>
                     </div>
                   )}
@@ -293,7 +310,11 @@ export function MovementAuditDrawer({
                 {detail.transferContext.exceptionId && (
                   <div className="pt-2 border-t border-blue-500/20 flex items-center justify-between">
                     <span className="text-amber-600 dark:text-amber-300 font-medium">
-                      Exception: {detail.transferContext.exceptionNumber} ({detail.transferContext.exceptionCategory} • {detail.transferContext.exceptionStatus})
+                      {t('stockBalance.ledger.exceptionSummary', {
+                        number: detail.transferContext.exceptionNumber,
+                        category: detail.transferContext.exceptionCategory,
+                        status: detail.transferContext.exceptionStatus,
+                      })}
                     </span>
                     <Link
                       to="/inventory/transfers/exceptions/$exceptionId"
@@ -319,7 +340,7 @@ export function MovementAuditDrawer({
                 <div className="space-y-1.5">
                   {detail.siblingEntries.map((leg) => {
                     const isCurrent = leg.id === detail.id;
-                    const legQty = leg.direction === 'IN' ? `+${parseFloat(leg.quantityIn).toFixed(2)}` : `-${parseFloat(leg.quantityOut).toFixed(2)}`;
+                    const legQty = leg.direction === 'IN' ? `+${fmtNum(leg.quantityIn, 2)}` : `-${fmtNum(leg.quantityOut, 2)}`;
                     return (
                       <div
                         key={leg.id}
@@ -330,9 +351,13 @@ export function MovementAuditDrawer({
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="font-medium">{leg.warehouseName}</span>
                           {leg.isVirtualTransit && (
-                            <Badge className="bg-blue-500/15 text-blue-500 text-[9px] px-1 py-0">Transit</Badge>
+                            <Badge className="bg-blue-500/15 text-blue-500 text-[9px] px-1 py-0">
+                              {t('stockBalance.ledger.transitBadge', 'Transit')}
+                            </Badge>
                           )}
-                          <Badge variant="outline" className="text-[9px] px-1 py-0">{leg.stockStatus}</Badge>
+                          <Badge variant="outline" className="text-[9px] px-1 py-0">
+                            {t(`stockBalance.statuses.${leg.stockStatus}`, leg.stockStatus)}
+                          </Badge>
                           {leg.locationCode && <span className="font-mono text-[10px] text-muted-foreground">{leg.locationCode}</span>}
                         </div>
                         <div className="font-mono font-semibold flex items-center gap-2">
@@ -340,7 +365,7 @@ export function MovementAuditDrawer({
                             {legQty}
                           </span>
                           <span className="text-[10px] text-muted-foreground">
-                            ({parseFloat(leg.quantityBefore).toFixed(0)}→{parseFloat(leg.quantityAfter).toFixed(0)})
+                            ({fmtNum(leg.quantityBefore, 0)}→{fmtNum(leg.quantityAfter, 0)})
                           </span>
                         </div>
                       </div>
@@ -374,13 +399,13 @@ export function MovementAuditDrawer({
                 )}
                 {detail.reversedTransaction && (
                   <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Reverses Original Tx:</span>
+                    <span className="text-muted-foreground">{t('stockBalance.ledger.reversesOriginalLabel', 'Reverses Original Tx:')}</span>
                     <span className="font-mono">{detail.reversedTransaction.transactionNumber}</span>
                   </div>
                 )}
                 {detail.reversedByTransaction && (
                   <div className="flex items-center justify-between text-purple-600 dark:text-purple-300">
-                    <span>Reversed By:</span>
+                    <span>{t('stockBalance.ledger.reversedByLabel', 'Reversed By:')}</span>
                     <span className="font-mono font-semibold">{detail.reversedByTransaction.transactionNumber}</span>
                   </div>
                 )}
@@ -396,22 +421,22 @@ export function MovementAuditDrawer({
               <div className="grid grid-cols-2 gap-1.5">
                 {detail.actors.createdBy && (
                   <div>
-                    <span className="text-muted-foreground">Created By:</span> {detail.actors.createdBy}
+                    <span className="text-muted-foreground">{t('stockBalance.ledger.createdByLabel', 'Created By:')}</span> {detail.actors.createdBy}
                   </div>
                 )}
                 {detail.actors.postedBy && (
                   <div>
-                    <span className="text-muted-foreground">Posted By:</span> {detail.actors.postedBy}
+                    <span className="text-muted-foreground">{t('stockBalance.ledger.postedByLabel', 'Posted By:')}</span> {detail.actors.postedBy}
                   </div>
                 )}
                 {detail.actors.approvedBy && (
                   <div>
-                    <span className="text-muted-foreground">Approved By:</span> {detail.actors.approvedBy}
+                    <span className="text-muted-foreground">{t('stockBalance.ledger.approvedByLabel', 'Approved By:')}</span> {detail.actors.approvedBy}
                   </div>
                 )}
                 {detail.idempotencyKey && (
                   <div className="col-span-2 font-mono text-[11px] text-muted-foreground truncate">
-                    Idempotency: {detail.idempotencyKey}
+                    {t('stockBalance.ledger.idempotencyLabel', { key: detail.idempotencyKey })}
                   </div>
                 )}
               </div>
@@ -457,7 +482,7 @@ export function MovementAuditDrawer({
                   })
                 }
               >
-                <History className="h-4 w-4 mr-1.5" />
+                <History className="h-4 w-4 me-1.5" />
                 {t('inventory.movementsPage.drawer.reconstructBtn', 'Reconstruct At Time')}
               </Button>
 
@@ -478,7 +503,7 @@ export function MovementAuditDrawer({
                   }
                   className="border-amber-500/50 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
                 >
-                  <RotateCcw className="h-4 w-4 mr-1.5" />
+                  <RotateCcw className="h-4 w-4 me-1.5" />
                   {t('inventory.movementsPage.drawer.reverseBtn', 'Reverse Transaction')}
                 </Button>
               )}

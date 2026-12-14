@@ -4,7 +4,8 @@
  * @module modules/suppliers/components/list/SupplierStatusDialog
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
@@ -37,13 +38,21 @@ export const SupplierStatusDialog: React.FC<SupplierStatusDialogProps> = ({
   targetStatus,
   isLoading = false,
 }) => {
+  const { t } = useTranslation('suppliers');
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setReason('');
+      setError(null);
+    }
+  }, [isOpen, targetStatus]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reason.trim() || reason.trim().length < 5) {
-      setError('A detailed reason (at least 5 characters) is mandatory.');
+      setError(t('statusDialog.reasonMinError'));
       return;
     }
     setError(null);
@@ -51,15 +60,19 @@ export const SupplierStatusDialog: React.FC<SupplierStatusDialogProps> = ({
       await onConfirm(targetStatus, reason.trim());
       setReason('');
       onClose();
-    } catch (err: any) {
-      setError(err?.message || 'Failed to update supplier status');
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error && err.message ? err.message : t('statusDialog.failedError')
+      );
     }
   };
 
   const isSevere = targetStatus === 'BLOCKED' || targetStatus === 'SUSPENDED';
+  const currentLabel = t(`enums.supplierStatus.${currentStatus}`, { defaultValue: currentStatus });
+  const targetLabel = t(`enums.supplierStatus.${targetStatus}`, { defaultValue: targetStatus });
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && !isLoading && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <div className="flex items-center gap-2">
@@ -68,18 +81,21 @@ export const SupplierStatusDialog: React.FC<SupplierStatusDialogProps> = ({
             ) : (
               <CheckCircle2 className="h-5 w-5 text-emerald-600" />
             )}
-            <DialogTitle>Change Supplier Status</DialogTitle>
+            <DialogTitle>{t('statusDialog.title')}</DialogTitle>
           </div>
           <DialogDescription>
-            Transition <span className="font-semibold text-foreground">{supplierName}</span> from{' '}
-            <span className="font-medium text-foreground">{currentStatus}</span> to{' '}
-            <span className="font-semibold text-primary">{targetStatus}</span>.
+            {t('statusDialog.descriptionPrefix')}{' '}
+            <span className="font-semibold text-foreground">{supplierName}</span>{' '}
+            {t('statusDialog.descriptionFrom')}{' '}
+            <span className="font-medium text-foreground">{currentLabel}</span>{' '}
+            {t('statusDialog.descriptionTo')}{' '}
+            <span className="font-semibold text-primary">{targetLabel}</span>.
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 pt-2">
           {error && (
-            <div className="flex items-start gap-2 p-2.5 rounded-md bg-rose-50 text-rose-700 text-xs border border-rose-200">
+            <div className="flex items-start gap-2 p-2.5 rounded-md bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 text-xs border border-rose-200 dark:border-rose-900">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
@@ -87,11 +103,11 @@ export const SupplierStatusDialog: React.FC<SupplierStatusDialogProps> = ({
 
           <div>
             <label className="block text-xs font-medium text-muted-foreground mb-1">
-              Mandatory Justification / Reason <span className="text-destructive">*</span>
+              {t('statusDialog.reasonLabel')} <span className="text-destructive">*</span>
             </label>
             <textarea
               className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring min-h-[90px]"
-              placeholder="Provide a clear explanation for this lifecycle status transition..."
+              placeholder={t('statusDialog.reasonPlaceholder')}
               value={reason}
               onChange={(e) => {
                 setReason(e.target.value);
@@ -100,20 +116,22 @@ export const SupplierStatusDialog: React.FC<SupplierStatusDialogProps> = ({
               required
             />
             <p className="text-[11px] text-muted-foreground mt-1">
-              This action is logged into the immutable audit history.
+              {t('statusDialog.auditHint')}
             </p>
           </div>
 
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
               variant={isSevere ? 'destructive' : 'default'}
               disabled={isLoading || reason.trim().length < 5}
             >
-              {isLoading ? 'Processing...' : `Confirm ${targetStatus}`}
+              {isLoading
+                ? t('common.processing')
+                : t('statusDialog.confirmAction', { status: targetLabel })}
             </Button>
           </DialogFooter>
         </form>

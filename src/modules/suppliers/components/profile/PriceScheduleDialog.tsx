@@ -6,6 +6,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import {
   Dialog,
   DialogContent,
@@ -38,6 +40,24 @@ interface PriceScheduleDialogProps {
   onClose: () => void;
 }
 
+interface PriceTierRow {
+  rowKey: string;
+  minQuantity: string;
+  maxQuantity: string;
+  unitPrice: string;
+}
+
+interface CurrencyOption {
+  id: string | number | bigint;
+  code: string;
+  symbol?: string | null;
+}
+
+const getDefaultTiers = (): PriceTierRow[] => [
+  { rowKey: 'tier-1', minQuantity: '1.0000', maxQuantity: '49.0000', unitPrice: '100.0000' },
+  { rowKey: 'tier-2', minQuantity: '50.0000', maxQuantity: '', unitPrice: '90.0000' },
+];
+
 export const PriceScheduleDialog: React.FC<PriceScheduleDialogProps> = ({
   supplierId,
   products,
@@ -45,6 +65,7 @@ export const PriceScheduleDialog: React.FC<PriceScheduleDialogProps> = ({
   isOpen,
   onClose,
 }) => {
+  const { t } = useTranslation('suppliers');
   const companyCurrency = useCompanyCurrency();
   const queryClient = useQueryClient();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -58,31 +79,39 @@ export const PriceScheduleDialog: React.FC<PriceScheduleDialogProps> = ({
   });
 
   const [supplierProductId, setSupplierProductId] = useState(
-    preselectedProductId || (products[0]?.id || '')
+    preselectedProductId || products[0]?.id || ''
   );
-  const [currencyId, setCurrencyId] = useState(companyCurrency.id.toString());
-  const [effectiveFrom, setEffectiveFrom] = useState(
-    new Date().toISOString().split('T')[0]
-  );
+  const [currencyId, setCurrencyId] = useState(companyCurrency?.id ? companyCurrency.id.toString() : '');
+  const [effectiveFrom, setEffectiveFrom] = useState('');
   const [effectiveTo, setEffectiveTo] = useState('');
+  const [priceBreaks, setPriceBreaks] = useState<PriceTierRow[]>(getDefaultTiers);
 
   useEffect(() => {
-    if (companyCurrency?.id) {
-      setCurrencyId(companyCurrency.id.toString());
+    if (isOpen) {
+      setErrorMsg(null);
+      setSupplierProductId(preselectedProductId || products[0]?.id || '');
+      if (companyCurrency?.id) {
+        setCurrencyId(companyCurrency.id.toString());
+      }
+      setEffectiveFrom(new Date().toISOString().split('T')[0]);
+      setEffectiveTo('');
+      setPriceBreaks(getDefaultTiers());
     }
-  }, [companyCurrency?.id]);
-
-  const [priceBreaks, setPriceBreaks] = useState<
-    Array<{ minQuantity: string; maxQuantity: string; unitPrice: string }>
-  >([
-    { minQuantity: '1.0000', maxQuantity: '49.0000', unitPrice: '100.0000' },
-    { minQuantity: '50.0000', maxQuantity: '', unitPrice: '90.0000' },
-  ]);
+  }, [isOpen, preselectedProductId, products, companyCurrency?.id]);
 
   const addTier = () => {
     const lastTier = priceBreaks[priceBreaks.length - 1];
-    const nextMin = lastTier && lastTier.maxQuantity ? String(Number(lastTier.maxQuantity) + 1) : '100';
-    setPriceBreaks([...priceBreaks, { minQuantity: nextMin, maxQuantity: '', unitPrice: '' }]);
+    const nextMin =
+      lastTier && lastTier.maxQuantity ? String(Number(lastTier.maxQuantity) + 1) : '100';
+    setPriceBreaks([
+      ...priceBreaks,
+      {
+        rowKey: `tier-${Date.now()}-${priceBreaks.length + 1}`,
+        minQuantity: nextMin,
+        maxQuantity: '',
+        unitPrice: '',
+      },
+    ]);
   };
 
   const removeTier = (index: number) => {
@@ -90,7 +119,11 @@ export const PriceScheduleDialog: React.FC<PriceScheduleDialogProps> = ({
     setPriceBreaks(priceBreaks.filter((_, i) => i !== index));
   };
 
-  const updateTier = (index: number, field: 'minQuantity' | 'maxQuantity' | 'unitPrice', val: string) => {
+  const updateTier = (
+    index: number,
+    field: 'minQuantity' | 'maxQuantity' | 'unitPrice',
+    val: string
+  ) => {
     setPriceBreaks((prev) => {
       const copy = [...prev];
       copy[index] = { ...copy[index], [field]: val };
@@ -117,21 +150,25 @@ export const PriceScheduleDialog: React.FC<PriceScheduleDialogProps> = ({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['supplier-pricing-schedules', supplierId] });
-      queryClient.invalidateQueries({ queryKey: ['supplier', supplierId] });
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] });
+      toast.success(t('pricing.dialog.successToast'));
       onClose();
     },
-    onError: (err: any) => {
-      setErrorMsg(err.message || 'Failed to create price schedule');
+    onError: (err: unknown) => {
+      const msg =
+        err instanceof Error && err.message ? err.message : t('pricing.dialog.failedError');
+      setErrorMsg(msg);
+      toast.error(msg);
     },
   });
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && !mutation.isPending && onClose()}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle className="text-base font-semibold flex items-center gap-2">
             <Tag className="h-4 w-4 text-primary" />
-            <span>New Effective-Dated Volume Price Schedule</span>
+            <span>{t('pricing.dialog.title')}</span>
           </DialogTitle>
         </DialogHeader>
 
@@ -146,16 +183,20 @@ export const PriceScheduleDialog: React.FC<PriceScheduleDialogProps> = ({
           {/* Product Mapping Picker */}
           <div>
             <Label className="text-xs">
-              Linked Catalog Product <span className="text-destructive">*</span>
+              {t('pricing.dialog.productLabel')} <span className="text-destructive">*</span>
             </Label>
             <Select value={supplierProductId} onValueChange={setSupplierProductId}>
               <SelectTrigger className="h-8 text-xs mt-1">
-                <SelectValue placeholder="Select Product" />
+                <SelectValue placeholder={t('pricing.dialog.productPlaceholder')} />
               </SelectTrigger>
               <SelectContent>
                 {products.map((p) => (
                   <SelectItem key={p.id} value={p.id} className="text-xs">
-                    {p.productName} ({p.productSku}) - UOM: {p.purchaseUomName}
+                    {t('pricing.dialog.productOption', {
+                      name: p.productName,
+                      sku: p.productSku,
+                      uom: p.purchaseUomName,
+                    })}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -166,16 +207,18 @@ export const PriceScheduleDialog: React.FC<PriceScheduleDialogProps> = ({
           <div className="grid grid-cols-3 gap-3">
             <div>
               <Label className="text-xs">
-                Currency <span className="text-destructive">*</span>
+                {t('pricing.dialog.currencyLabel')} <span className="text-destructive">*</span>
               </Label>
               <Select value={currencyId} onValueChange={setCurrencyId}>
                 <SelectTrigger className="h-8 text-xs mt-1">
-                  <SelectValue placeholder="Currency" />
+                  <SelectValue
+                    placeholder={companyCurrency?.code || t('pricing.dialog.currencyPlaceholder')}
+                  />
                 </SelectTrigger>
                 <SelectContent>
-                  {currencies.map((c: any) => (
-                    <SelectItem key={c.id} value={c.id.toString()} className="text-xs">
-                      {c.code} ({c.symbol})
+                  {(currencies as CurrencyOption[]).map((c) => (
+                    <SelectItem key={c.id.toString()} value={c.id.toString()} className="text-xs">
+                      {c.code} {c.symbol ? `(${c.symbol})` : ''}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -184,7 +227,7 @@ export const PriceScheduleDialog: React.FC<PriceScheduleDialogProps> = ({
 
             <div>
               <Label htmlFor="effectiveFrom" className="text-xs">
-                Effective Start <span className="text-destructive">*</span>
+                {t('pricing.dialog.effectiveFromLabel')} <span className="text-destructive">*</span>
               </Label>
               <div className="mt-1">
                 <DatePicker
@@ -198,7 +241,7 @@ export const PriceScheduleDialog: React.FC<PriceScheduleDialogProps> = ({
 
             <div>
               <Label htmlFor="effectiveTo" className="text-xs">
-                Effective End (Optional)
+                {t('pricing.dialog.effectiveToLabel')}
               </Label>
               <div className="mt-1">
                 <DatePicker
@@ -215,7 +258,7 @@ export const PriceScheduleDialog: React.FC<PriceScheduleDialogProps> = ({
           {/* Volume Tiers */}
           <div className="space-y-2 pt-2 border-t">
             <div className="flex items-center justify-between">
-              <Label className="text-xs font-semibold">Quantity-Based Volume Price Tiers</Label>
+              <Label className="text-xs font-semibold">{t('pricing.dialog.tiersTitle')}</Label>
               <Button
                 type="button"
                 variant="outline"
@@ -224,25 +267,27 @@ export const PriceScheduleDialog: React.FC<PriceScheduleDialogProps> = ({
                 className="h-7 text-xs gap-1"
               >
                 <Plus className="h-3 w-3" />
-                Add Tier
+                {t('pricing.dialog.addTier')}
               </Button>
             </div>
 
             <div className="space-y-2">
               {priceBreaks.map((tier, idx) => (
-                <div key={idx} className="flex items-center gap-2 text-xs">
+                <div key={tier.rowKey} className="flex items-center gap-2 text-xs">
                   <div className="flex-1">
                     <Input
-                      placeholder="Min Qty"
+                      dir="ltr"
+                      placeholder={t('pricing.dialog.minQtyPlaceholder')}
                       value={tier.minQuantity}
                       onChange={(e) => updateTier(idx, 'minQuantity', e.target.value)}
                       className="h-8 text-xs font-mono"
                     />
                   </div>
-                  <span className="text-muted-foreground">to</span>
+                  <span className="text-muted-foreground">{t('pricing.dialog.toSeparator')}</span>
                   <div className="flex-1">
                     <Input
-                      placeholder="Max Qty (or open)"
+                      dir="ltr"
+                      placeholder={t('pricing.dialog.maxQtyPlaceholder')}
                       value={tier.maxQuantity}
                       onChange={(e) => updateTier(idx, 'maxQuantity', e.target.value)}
                       className="h-8 text-xs font-mono"
@@ -250,7 +295,8 @@ export const PriceScheduleDialog: React.FC<PriceScheduleDialogProps> = ({
                   </div>
                   <div className="flex-1">
                     <Input
-                      placeholder="Unit Price"
+                      dir="ltr"
+                      placeholder={t('pricing.dialog.unitPricePlaceholder')}
                       value={tier.unitPrice}
                       onChange={(e) => updateTier(idx, 'unitPrice', e.target.value)}
                       className="h-8 text-xs font-mono"
@@ -263,6 +309,7 @@ export const PriceScheduleDialog: React.FC<PriceScheduleDialogProps> = ({
                       size="icon"
                       onClick={() => removeTier(idx)}
                       className="h-8 w-8 text-muted-foreground hover:text-destructive shrink-0"
+                      aria-label={t('common.delete')}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
@@ -274,16 +321,28 @@ export const PriceScheduleDialog: React.FC<PriceScheduleDialogProps> = ({
         </div>
 
         <DialogFooter className="gap-2">
-          <Button variant="outline" size="sm" onClick={onClose} className="text-xs">
-            Cancel
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={mutation.isPending}
+            onClick={onClose}
+            className="text-xs"
+          >
+            {t('common.cancel')}
           </Button>
           <Button
             size="sm"
-            disabled={mutation.isPending || !supplierProductId || priceBreaks.length === 0}
+            disabled={
+              mutation.isPending ||
+              !supplierProductId ||
+              !currencyId ||
+              !effectiveFrom ||
+              priceBreaks.length === 0
+            }
             onClick={() => mutation.mutate()}
             className="text-xs"
           >
-            {mutation.isPending ? 'Saving...' : 'Create Draft Schedule'}
+            {mutation.isPending ? t('common.saving') : t('pricing.dialog.submit')}
           </Button>
         </DialogFooter>
       </DialogContent>

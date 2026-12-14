@@ -5,6 +5,7 @@
  */
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,6 +18,7 @@ import {
   RotateCw,
   Calendar,
 } from 'lucide-react';
+import { formatLocaleDate, formatLocaleNumber } from '@/lib/i18n/format';
 import type { AutomatedScorecardResultDTO } from '../../types/supplier.types';
 
 interface ScorecardSummaryCardProps {
@@ -32,12 +34,14 @@ export const ScorecardSummaryCard: React.FC<ScorecardSummaryCardProps> = ({
   onRefresh,
   onSaveAsEvaluation,
 }) => {
+  const { t, i18n } = useTranslation('suppliers');
+
   if (!scorecard) {
     return (
       <Card className="border border-border/80 shadow-xs">
         <CardContent className="p-8 text-center text-muted-foreground flex flex-col items-center gap-2">
           <Award className="h-10 w-10 text-muted-foreground/40" />
-          <p className="text-sm">No scorecard computed for this period.</p>
+          <p className="text-sm">{t('evaluation.scorecard.empty')}</p>
           {onRefresh && (
             <Button
               variant="outline"
@@ -46,8 +50,8 @@ export const ScorecardSummaryCard: React.FC<ScorecardSummaryCardProps> = ({
               disabled={isLoading}
               className="mt-2"
             >
-              <RotateCw className={`h-4 w-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
-              Compute Automated Scorecard
+              <RotateCw className={`h-4 w-4 me-2 ${isLoading ? 'animate-spin' : ''}`} />
+              {t('evaluation.scorecard.computeButton')}
             </Button>
           )}
         </CardContent>
@@ -88,35 +92,35 @@ export const ScorecardSummaryCard: React.FC<ScorecardSummaryCardProps> = ({
 
   const metrics = [
     {
-      label: 'On-Time Delivery',
+      label: t('evaluation.scorecard.onTimeDelivery'),
       weight: '30%',
       rate: onTimeDeliveryRate,
       icon: Clock,
       color: 'bg-emerald-500',
     },
     {
-      label: 'Quality Acceptance',
+      label: t('evaluation.scorecard.qualityAcceptance'),
       weight: '30%',
       rate: qualityAcceptanceRate,
       icon: CheckCircle2,
       color: 'bg-indigo-500',
     },
     {
-      label: 'Order Fulfillment',
+      label: t('evaluation.scorecard.orderFulfillment'),
       weight: '20%',
       rate: orderFulfillmentRate,
       icon: PackageCheck,
       color: 'bg-blue-500',
     },
     {
-      label: 'Price Competitiveness',
+      label: t('evaluation.scorecard.priceCompetitiveness'),
       weight: '10%',
       rate: priceCompetitivenessRate,
       icon: TrendingUp,
       color: 'bg-cyan-500',
     },
     {
-      label: 'Lead Time Performance',
+      label: t('evaluation.scorecard.leadTimePerformance'),
       weight: '10%',
       rate: leadTimePerformanceRate,
       icon: Award,
@@ -124,17 +128,27 @@ export const ScorecardSummaryCard: React.FC<ScorecardSummaryCardProps> = ({
     },
   ];
 
+  const formatScore = (val: number) =>
+    formatLocaleNumber(val, i18n.language, {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    });
+
   return (
     <Card className="border border-border/80 shadow-xs">
-      <CardHeader className="pb-3 flex flex-row items-center justify-between">
+      <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2">
         <div className="space-y-1">
           <CardTitle className="text-base font-semibold tracking-tight text-foreground flex items-center gap-2">
             <Award className="h-5 w-5 text-primary" />
-            <span>Automated Performance Scorecard</span>
+            <span>{t('evaluation.scorecard.title')}</span>
           </CardTitle>
           <p className="text-xs text-muted-foreground flex items-center gap-1">
             <Calendar className="h-3.5 w-3.5" />
-            Period: {periodStart} to {periodEnd} ({totalReceipts} goods receipt{totalReceipts === 1 ? '' : 's'})
+            {t('evaluation.scorecard.periodRange', {
+              start: formatLocaleDate(periodStart, i18n.language),
+              end: formatLocaleDate(periodEnd, i18n.language),
+              count: formatLocaleNumber(totalReceipts, i18n.language),
+            })}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -147,7 +161,7 @@ export const ScorecardSummaryCard: React.FC<ScorecardSummaryCardProps> = ({
               className="h-8 gap-1.5"
             >
               <RotateCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-              <span className="text-xs">Recalculate</span>
+              <span className="text-xs">{t('evaluation.scorecard.recalculate')}</span>
             </Button>
           )}
           {onSaveAsEvaluation && !isInsufficientHistory && (
@@ -158,7 +172,7 @@ export const ScorecardSummaryCard: React.FC<ScorecardSummaryCardProps> = ({
               disabled={isLoading}
               className="h-8 text-xs"
             >
-              Save as Periodic Evaluation
+              {t('evaluation.scorecard.saveAsEval')}
             </Button>
           )}
         </div>
@@ -170,12 +184,13 @@ export const ScorecardSummaryCard: React.FC<ScorecardSummaryCardProps> = ({
             <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
             <div className="space-y-1">
               <h4 className="text-sm font-semibold text-amber-900 dark:text-amber-300">
-                Insufficient Transaction History
+                {t('evaluation.scorecard.insufficientTitle')}
               </h4>
               <p className="text-xs text-amber-700 dark:text-amber-400">
-                This supplier has {totalReceipts} posted goods receipt(s). A minimum of{' '}
-                {minOrdersThreshold} receipts is required to compute reliable statistical performance
-                benchmarks.
+                {t('evaluation.scorecard.insufficientDesc', {
+                  count: formatLocaleNumber(totalReceipts, i18n.language),
+                  threshold: formatLocaleNumber(minOrdersThreshold, i18n.language),
+                })}
               </p>
             </div>
           </div>
@@ -183,9 +198,10 @@ export const ScorecardSummaryCard: React.FC<ScorecardSummaryCardProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center p-4 bg-muted/30 rounded-xl border border-border/50">
             <div className="flex flex-col items-center justify-center p-4 bg-card rounded-lg border border-border/80 shadow-2xs">
               <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                Performance Grade
+                {t('evaluation.scorecard.gradeTitle')}
               </span>
               <div
+                dir="ltr"
                 className={`w-16 h-16 rounded-2xl flex items-center justify-center text-3xl font-black border-2 shadow-sm ${getGradeStyle(
                   grade
                 )}`}
@@ -197,27 +213,29 @@ export const ScorecardSummaryCard: React.FC<ScorecardSummaryCardProps> = ({
             <div className="md:col-span-3 flex flex-col justify-center space-y-2">
               <div className="flex items-baseline justify-between">
                 <div>
-                  <span className="text-3xl font-black tracking-tight text-foreground">
-                    {compositeScore.toFixed(1)}
+                  <span dir="ltr" className="text-3xl font-black tracking-tight text-foreground inline-block">
+                    {formatScore(compositeScore)}
                   </span>
-                  <span className="text-sm text-muted-foreground ml-1.5 font-medium">/ 100</span>
+                  <span dir="ltr" className="text-sm text-muted-foreground ms-1.5 font-medium inline-block">
+                    {t('evaluation.scorecard.outOf100')}
+                  </span>
                 </div>
                 <span className="text-xs font-medium text-muted-foreground">
-                  Weighted Composite Score
+                  {t('evaluation.scorecard.weightedComposite')}
                 </span>
               </div>
 
-              <div className="h-3 w-full bg-muted rounded-full overflow-hidden border border-border/40">
+              <div dir="ltr" className="h-3 w-full bg-muted rounded-full overflow-hidden border border-border/40">
                 <div
                   className="h-full bg-primary transition-all duration-500 rounded-full"
                   style={{ width: `${Math.min(100, Math.max(0, compositeScore))}%` }}
                 />
               </div>
 
-              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                <span>0 (Unacceptable)</span>
-                <span>70 (Target Benchmark)</span>
-                <span>100 (Optimal)</span>
+              <div dir="ltr" className="flex items-center justify-between text-[11px] text-muted-foreground">
+                <span>{t('evaluation.scorecard.scaleUnacceptable')}</span>
+                <span>{t('evaluation.scorecard.scaleTarget')}</span>
+                <span>{t('evaluation.scorecard.scaleOptimal')}</span>
               </div>
             </div>
           </div>
@@ -226,7 +244,7 @@ export const ScorecardSummaryCard: React.FC<ScorecardSummaryCardProps> = ({
         {/* 5-pillar Breakdown */}
         <div className="space-y-3 pt-2">
           <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Core Evaluation Dimensions
+            {t('evaluation.scorecard.coreDimensions')}
           </h4>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -245,16 +263,16 @@ export const ScorecardSummaryCard: React.FC<ScorecardSummaryCardProps> = ({
                       <span className="text-xs font-medium text-foreground">{m.label}</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-mono text-muted-foreground px-1.5 py-0.5 rounded bg-muted/60">
+                      <span dir="ltr" className="text-[11px] font-mono text-muted-foreground px-1.5 py-0.5 rounded bg-muted/60">
                         {m.weight}
                       </span>
-                      <span className="text-xs font-bold font-mono text-foreground">
-                        {m.rate.toFixed(1)}%
+                      <span dir="ltr" className="text-xs font-bold font-mono text-foreground">
+                        {formatScore(m.rate)}%
                       </span>
                     </div>
                   </div>
 
-                  <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
+                  <div dir="ltr" className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
                     <div
                       className={`h-full ${m.color} rounded-full`}
                       style={{ width: `${Math.min(100, Math.max(0, m.rate))}%` }}

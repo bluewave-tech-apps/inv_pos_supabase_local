@@ -12,6 +12,7 @@
 
 import React, { useState, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { Check, ChevronsUpDown, Search, X, Warehouse as WarehouseIcon, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -51,18 +52,22 @@ export function WarehouseCombobox({
   value,
   onChange,
   warehouses: propWarehouses,
-  placeholder = 'Select Warehouse...',
-  searchPlaceholder = 'Search warehouse name or code...',
+  placeholder,
+  searchPlaceholder,
   disabled = false,
   error = false,
   allowClear = false,
-  clearLabel = 'None (Clear selection)',
+  clearLabel,
   className,
   triggerClassName,
   id,
 }: WarehouseComboboxProps) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
+  const resolvedPlaceholder = placeholder ?? t('stockBalance.comboboxes.selectWarehouse', 'Select Warehouse...')
+  const resolvedSearchPlaceholder = searchPlaceholder ?? t('stockBalance.comboboxes.searchWarehouse', 'Search warehouse name or code...')
+  const resolvedClearLabel = clearLabel ?? t('stockBalance.comboboxes.clearSelection', 'None (Clear selection)')
 
   // Self-contained query only when warehouses prop is not supplied
   const { data: fetchedWarehouses = [], isLoading } = useQuery<WarehouseOptionDTO[]>({
@@ -123,7 +128,7 @@ export function WarehouseCombobox({
             aria-expanded={open}
             disabled={disabled}
             className={cn(
-              'w-full justify-between font-normal text-left h-8 px-2.5 text-xs bg-background border transition-colors',
+              'w-full justify-between font-normal text-start h-8 px-2.5 text-xs bg-background border transition-colors',
               error
                 ? 'border-destructive ring-1 ring-destructive focus:ring-destructive'
                 : 'border-input hover:border-slate-400 dark:hover:border-border-strong',
@@ -131,7 +136,7 @@ export function WarehouseCombobox({
               triggerClassName
             )}
           >
-            <span className="truncate flex-1 pr-1.5 flex items-center gap-1.5">
+            <span className="truncate flex-1 pe-1.5 flex items-center gap-1.5">
               <WarehouseIcon className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
               {selectedWarehouse ? (
                 <span className="truncate font-medium text-foreground flex items-center gap-1.5">
@@ -144,7 +149,7 @@ export function WarehouseCombobox({
                   </Badge>
                 </span>
               ) : (
-                <span className="text-muted-foreground truncate">{placeholder}</span>
+                <span className="text-muted-foreground truncate">{resolvedPlaceholder}</span>
               )}
             </span>
 
@@ -155,7 +160,8 @@ export function WarehouseCombobox({
                   tabIndex={0}
                   onClick={handleClearSelection}
                   className="p-0.5 rounded-sm hover:bg-secondary/80 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
-                  title="Clear warehouse selection"
+                  title={t('stockBalance.comboboxes.clearWarehouse', 'Clear warehouse selection')}
+                  aria-label={t('stockBalance.comboboxes.clearWarehouse', 'Clear warehouse selection')}
                 >
                   <X className="h-3 w-3" />
                 </span>
@@ -171,11 +177,11 @@ export function WarehouseCombobox({
         >
           {/* Search Box Header */}
           <div className="flex items-center px-3 py-2 border-b border-border bg-muted/20">
-            <Search className="w-4 h-4 text-muted-foreground shrink-0 mr-2" />
+            <Search className="w-4 h-4 text-muted-foreground shrink-0 me-2" />
             <input
               type="text"
               className="flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
-              placeholder={searchPlaceholder}
+              placeholder={resolvedSearchPlaceholder}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               autoFocus
@@ -185,7 +191,8 @@ export function WarehouseCombobox({
                 type="button"
                 onClick={handleClearSearch}
                 className="p-1 rounded-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                title="Clear search"
+                title={t('stockBalance.comboboxes.clearSearch', 'Clear search')}
+                aria-label={t('stockBalance.comboboxes.clearSearch', 'Clear search')}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -201,7 +208,7 @@ export function WarehouseCombobox({
                 type="button"
                 onClick={() => handleSelect('', undefined)}
                 className={cn(
-                  'w-full px-2.5 py-1.5 rounded-md text-left text-xs flex items-center justify-between text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors',
+                  'w-full px-2.5 py-1.5 rounded-md text-start text-xs flex items-center justify-between text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors',
                   !value && 'bg-primary/10 text-primary font-medium'
                 )}
               >
@@ -212,7 +219,7 @@ export function WarehouseCombobox({
                       !value ? 'opacity-100 text-primary font-bold' : 'opacity-0'
                     )}
                   />
-                  <span className="italic">{clearLabel}</span>
+                  <span className="italic">{resolvedClearLabel}</span>
                 </div>
               </button>
             </div>
@@ -223,11 +230,11 @@ export function WarehouseCombobox({
             {isLoading && effectiveWarehouses.length === 0 ? (
               <div className="flex items-center justify-center p-4 text-xs text-muted-foreground gap-2">
                 <Loader2 className="w-4 h-4 animate-spin text-primary" />
-                <span>Loading warehouses...</span>
+                <span>{t('stockBalance.comboboxes.loadingWarehouses', 'Loading warehouses...')}</span>
               </div>
             ) : filteredWarehouses.length === 0 ? (
               <div className="p-4 text-center text-xs text-muted-foreground">
-                No matching warehouses found.
+                {t('stockBalance.comboboxes.noWarehouses', 'No matching warehouses found.')}
               </div>
             ) : (
               filteredWarehouses.map((wh) => {
@@ -238,7 +245,7 @@ export function WarehouseCombobox({
                     type="button"
                     onClick={() => handleSelect(wh.id, wh)}
                     className={cn(
-                      'w-full px-2.5 py-2 text-left text-xs rounded-md transition-all flex items-center justify-between gap-2',
+                      'w-full px-2.5 py-2 text-start text-xs rounded-md transition-all flex items-center justify-between gap-2',
                       isSelected
                         ? 'bg-primary/10 text-primary font-medium'
                         : 'hover:bg-muted/80 text-foreground'
@@ -262,7 +269,7 @@ export function WarehouseCombobox({
                           variant="outline"
                           className="h-4 px-1 text-[9px] font-mono border-amber-500/40 text-amber-600 dark:text-amber-400"
                         >
-                          {wh.statusCode}
+                          {t(`stockBalance.warehouseStatuses.${wh.statusCode}`, wh.statusCode)}
                         </Badge>
                       )}
                       <Badge

@@ -518,9 +518,19 @@ export const resetPasswordServerFn = createServerFn({ method: 'POST' })
       }
 
       const supabase = createServerSupabaseClient()
-      const { error } = await supabase.auth.updateUser({
+      let { error } = await supabase.auth.updateUser({
         password: data.newPassword,
       })
+
+      // Cookie-only recovery sessions lack an Authorization Bearer header for createServerSupabaseClient;
+      // fall back to Supabase Admin update for the already-authenticated user.
+      if (error && /session missing/i.test(error.message)) {
+        const admin = getSupabaseAdmin()
+        const adminResult = await admin.auth.admin.updateUserById(user.id, {
+          password: data.newPassword,
+        })
+        error = adminResult.error
+      }
 
       if (error) {
         console.warn(

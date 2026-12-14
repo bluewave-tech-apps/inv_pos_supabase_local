@@ -12,6 +12,7 @@ import {
   ACTIVE_NON_DELETED_WAREHOUSE_WHERE,
   STRICTLY_ACTIVE_WAREHOUSE_WHERE,
 } from '@/modules/warehouse/utils/warehouse-filters';
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import { getTenantContext } from '@/modules/products/api/tenant-context.server';
 import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server';
 import { logSecurityEvent } from '@/modules/rbac/services/audit.server';
@@ -43,9 +44,10 @@ const stockBalancesService = new StockBalancesService();
 export const postOpeningStockServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => OpeningStockFormSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({ isMutation: true });
     await authorizeOperation({
-      requiredPermission: 'inventory.stock.view',
+      requiredPermission: 'inventory.adjustments.create',
+      warehouseId: data.warehouseId,
       employeeId: ctx.employeeId?.toString(),
       throwOnDenied: true,
     });
@@ -82,9 +84,10 @@ export const postOpeningStockServerFn = createServerFn({ method: 'POST' })
 export const postStockTransactionServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => PostInventoryTransactionRequestSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({ isMutation: true });
     await authorizeOperation({
-      requiredPermission: 'inventory.stock.view',
+      requiredPermission: 'inventory.adjustments.create',
+      warehouseId: data.warehouseId,
       employeeId: ctx.employeeId?.toString(),
       throwOnDenied: true,
     });
@@ -104,9 +107,10 @@ export const postStockTransactionServerFn = createServerFn({ method: 'POST' })
 export const postTransferDispatchServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => TransferDispatchFormSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({ isMutation: true });
     await authorizeOperation({
-      requiredPermission: 'inventory.stock.view',
+      requiredPermission: 'inventory.transfers.dispatch',
+      warehouseId: data.originWarehouseId,
       employeeId: ctx.employeeId?.toString(),
       throwOnDenied: true,
     });
@@ -129,9 +133,10 @@ export const postTransferDispatchServerFn = createServerFn({ method: 'POST' })
 export const postTransferReceiptServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => TransferReceiptFormSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({ isMutation: true });
     await authorizeOperation({
-      requiredPermission: 'inventory.stock.view',
+      requiredPermission: 'inventory.transfers.receive',
+      warehouseId: data.destinationWarehouseId,
       employeeId: ctx.employeeId?.toString(),
       throwOnDenied: true,
     });

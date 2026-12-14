@@ -7,6 +7,7 @@ import React, { useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import {
   Download,
   RefreshCw,
@@ -14,6 +15,10 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react'
+import i18n from '@/lib/i18n'
+import { formatLocaleNumber } from '@/lib/i18n/format'
+import { generateSeoMeta } from '@/lib/seo/meta'
+import { requirePermission } from '@/modules/rbac/utils/route-guards'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -42,13 +47,25 @@ import type {
 } from '@/modules/stock-balance/types/stock-balance.types'
 
 export const Route = createFileRoute('/stock-balance/')({
+  beforeLoad: async () => {
+    await requirePermission('inventory.stock.view', '/stock-balance')
+  },
+  head: () => ({
+    meta: generateSeoMeta({
+      title: i18n.t('stockBalance:seo.indexTitle', 'Stock Balances | Inventory ERP'),
+      description: i18n.t(
+        'stockBalance:seo.indexDescription',
+        'Real-time multi-warehouse physical balances, allocated stock, and available-to-promise (ATP) inventory.'
+      ),
+    }),
+  }),
   component: StockBalancesDashboardPage,
 })
 
 const PAGE_SIZE_OPTIONS = [25, 50, 100] as const
 
 function StockBalancesDashboardPage() {
-  const { t } = useTranslation()
+  const { t, i18n: i18nInstance } = useTranslation()
   const {
     search,
     setSearch,
@@ -233,6 +250,7 @@ function StockBalancesDashboardPage() {
       URL.revokeObjectURL(url)
     } catch (err: any) {
       console.error('Failed to export CSV:', err)
+      toast.error(err?.message || t('stockBalance.errors.exportCsvFailed', 'Failed to export stock balances CSV.'))
     } finally {
       setIsExporting(false)
     }
@@ -248,7 +266,7 @@ function StockBalancesDashboardPage() {
         disabled={isExporting}
         className="shrink-0"
       >
-        <Download className={`w-4 h-4 mr-1.5 ${isExporting ? 'animate-bounce' : ''}`} />
+        <Download className={`w-4 h-4 me-1.5 ${isExporting ? 'animate-bounce' : ''}`} />
         {t('stockBalance.exportCsv', 'Export CSV')}
       </Button>
 
@@ -260,7 +278,7 @@ function StockBalancesDashboardPage() {
         disabled={isLoading}
         className="shrink-0"
       >
-        <RefreshCw className={`w-4 h-4 mr-1.5 ${isLoading ? 'animate-spin' : ''}`} />
+        <RefreshCw className={`w-4 h-4 me-1.5 ${isLoading ? 'animate-spin' : ''}`} />
         {t('common.refresh', 'Refresh')}
       </Button>
 
@@ -270,7 +288,7 @@ function StockBalancesDashboardPage() {
         onClick={() => setIsOpeningStockOpen(true)}
         className="bg-primary text-primary-foreground hover:bg-primary-hover font-semibold text-xs shrink-0"
       >
-        <PackagePlus className="w-4 h-4 mr-1.5" />
+        <PackagePlus className="w-4 h-4 me-1.5" />
         {t('stockBalance.openingStock', 'Opening Stock')}
       </Button>
     </div>
@@ -319,9 +337,9 @@ function StockBalancesDashboardPage() {
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-border pt-3">
           <div className="text-xs text-muted-foreground">
             {t('stockBalance.pagination.showingRange', 'Showing {{from}}–{{to}} of {{total}} records', {
-              from: showingFrom,
-              to: showingTo,
-              total: totalRecords,
+              from: formatLocaleNumber(showingFrom, i18nInstance.language),
+              to: formatLocaleNumber(showingTo, i18nInstance.language),
+              total: formatLocaleNumber(totalRecords, i18nInstance.language),
             })}
           </div>
 
@@ -336,12 +354,12 @@ function StockBalancesDashboardPage() {
                   onValueChange={(val) => setPageSize(Number(val))}
                 >
                   <SelectTrigger className="h-7 text-xs">
-                    <span>{pageSize}</span>
+                    <span>{formatLocaleNumber(pageSize, i18nInstance.language)}</span>
                   </SelectTrigger>
                   <SelectContent>
                     {PAGE_SIZE_OPTIONS.map((size) => (
                       <SelectItem key={size} value={String(size)}>
-                        {size}
+                        {formatLocaleNumber(size, i18nInstance.language)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -358,13 +376,13 @@ function StockBalancesDashboardPage() {
                 onClick={() => setPage(page - 1)}
                 disabled={page <= 1 || isLoading}
               >
-                <ChevronLeft className="w-3.5 h-3.5 mr-1" />
+                <ChevronLeft className="w-3.5 h-3.5 me-1 rtl:rotate-180" />
                 {t('stockBalance.pagination.previous', 'Previous')}
               </Button>
               <span className="text-xs text-muted-foreground px-1">
                 {t('stockBalance.pagination.pageOf', 'Page {{page}} of {{totalPages}}', {
-                  page,
-                  totalPages,
+                  page: formatLocaleNumber(page, i18nInstance.language),
+                  totalPages: formatLocaleNumber(totalPages, i18nInstance.language),
                 })}
               </span>
               <Button
@@ -376,7 +394,7 @@ function StockBalancesDashboardPage() {
                 disabled={page >= totalPages || isLoading}
               >
                 {t('stockBalance.pagination.next', 'Next')}
-                <ChevronRight className="w-3.5 h-3.5 ml-1" />
+                <ChevronRight className="w-3.5 h-3.5 ms-1 rtl:rotate-180" />
               </Button>
             </div>
           </div>

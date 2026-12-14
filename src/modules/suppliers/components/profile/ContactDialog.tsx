@@ -5,6 +5,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
@@ -29,6 +30,7 @@ interface ContactDialogProps {
     phone?: string | null;
     mobile?: string | null;
     isPrimary: boolean;
+    isActive?: boolean;
     notes?: string | null;
   }) => Promise<void>;
   contact?: SupplierContactDTO | null;
@@ -42,6 +44,7 @@ export const ContactDialog: React.FC<ContactDialogProps> = ({
   contact,
   isLoading = false,
 }) => {
+  const { t } = useTranslation('suppliers');
   const [name, setName] = useState('');
   const [title, setTitle] = useState('');
   const [department, setDepartment] = useState('');
@@ -49,6 +52,7 @@ export const ContactDialog: React.FC<ContactDialogProps> = ({
   const [phone, setPhone] = useState('');
   const [mobile, setMobile] = useState('');
   const [isPrimary, setIsPrimary] = useState(false);
+  const [isActive, setIsActive] = useState(true);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -61,6 +65,7 @@ export const ContactDialog: React.FC<ContactDialogProps> = ({
       setPhone(contact.phone || '');
       setMobile(contact.mobile || '');
       setIsPrimary(contact.isPrimary);
+      setIsActive(contact.isActive ?? true);
       setNotes(contact.notes || '');
     } else {
       setName('');
@@ -70,6 +75,7 @@ export const ContactDialog: React.FC<ContactDialogProps> = ({
       setPhone('');
       setMobile('');
       setIsPrimary(false);
+      setIsActive(true);
       setNotes('');
     }
     setError(null);
@@ -78,7 +84,7 @@ export const ContactDialog: React.FC<ContactDialogProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      setError('Contact full name is required.');
+      setError(t('contacts.nameRequiredError'));
       return;
     }
 
@@ -92,16 +98,19 @@ export const ContactDialog: React.FC<ContactDialogProps> = ({
         phone: phone.trim() || null,
         mobile: mobile.trim() || null,
         isPrimary,
+        ...(contact ? { isActive } : {}),
         notes: notes.trim() || null,
       });
       onClose();
-    } catch (err: any) {
-      setError(err?.message || 'Failed to save contact');
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error && err.message ? err.message : t('contacts.saveFailedError')
+      );
     }
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && !isLoading && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <div className="flex items-center gap-2">
@@ -110,12 +119,14 @@ export const ContactDialog: React.FC<ContactDialogProps> = ({
             ) : (
               <UserPlus className="h-5 w-5 text-primary" />
             )}
-            <DialogTitle>{contact ? 'Edit Contact Person' : 'Add New Contact'}</DialogTitle>
+            <DialogTitle>
+              {contact ? t('contacts.editTitle') : t('contacts.createTitle')}
+            </DialogTitle>
           </div>
         </DialogHeader>
 
         {error && (
-          <div className="flex items-start gap-2 p-3 rounded-md bg-rose-50 text-rose-700 text-xs border border-rose-200">
+          <div className="flex items-start gap-2 p-3 rounded-md bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 text-xs border border-rose-200 dark:border-rose-900">
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
@@ -125,24 +136,24 @@ export const ContactDialog: React.FC<ContactDialogProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">
-                Full Name <span className="text-destructive">*</span>
+                {t('contacts.fullNameLabel')} <span className="text-destructive">*</span>
               </label>
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Ahmed Mansour"
+                placeholder={t('contacts.fullNamePlaceholder')}
                 required
               />
             </div>
 
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">
-                Job Title
+                {t('contacts.jobTitleLabel')}
               </label>
               <Input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Sales Director"
+                placeholder={t('contacts.jobTitlePlaceholder')}
               />
             </div>
           </div>
@@ -150,70 +161,90 @@ export const ContactDialog: React.FC<ContactDialogProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">
-                Department
+                {t('contacts.departmentLabel')}
               </label>
               <Input
                 value={department}
                 onChange={(e) => setDepartment(e.target.value)}
-                placeholder="e.g. Sales, Accounts"
+                placeholder={t('contacts.departmentPlaceholder')}
               />
             </div>
 
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">
-                Direct Email
+                {t('contacts.emailLabel')}
               </label>
               <Input
+                dir="ltr"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="email@supplier.com"
+                placeholder={t('contacts.emailPlaceholder')}
               />
             </div>
 
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">
-                Direct Phone
+                {t('contacts.phoneLabel')}
               </label>
               <Input
+                dir="ltr"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="+20 2 1234 5678"
+                placeholder={t('contacts.phonePlaceholder')}
               />
             </div>
           </div>
 
           <div>
             <label className="block text-xs font-medium text-muted-foreground mb-1">
-              Mobile / WhatsApp Number
+              {t('contacts.mobileLabel')}
             </label>
             <Input
+              dir="ltr"
               value={mobile}
               onChange={(e) => setMobile(e.target.value)}
-              placeholder="+20 100 123 4567"
+              placeholder={t('contacts.mobilePlaceholder')}
             />
           </div>
 
-          <div className="flex items-center gap-2 p-2 rounded-md bg-muted/40 border">
-            <input
-              type="checkbox"
-              id="isPrimaryContact"
-              checked={isPrimary}
-              onChange={(e) => setIsPrimary(e.target.checked)}
-              className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
-            />
-            <label htmlFor="isPrimaryContact" className="text-xs font-medium text-foreground cursor-pointer">
-              Set as Primary Commercial Contact for this Supplier
-            </label>
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-2 p-2 rounded-md bg-muted/40 border">
+              <input
+                type="checkbox"
+                id="isPrimaryContact"
+                checked={isPrimary}
+                onChange={(e) => setIsPrimary(e.target.checked)}
+                className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+              />
+              <label htmlFor="isPrimaryContact" className="text-xs font-medium text-foreground cursor-pointer">
+                {t('contacts.setPrimaryCheckbox')}
+              </label>
+            </div>
+
+            {contact && (
+              <div className="flex items-center gap-2 p-2 rounded-md bg-muted/40 border">
+                <input
+                  type="checkbox"
+                  id="isActiveContact"
+                  checked={isActive}
+                  onChange={(e) => setIsActive(e.target.checked)}
+                  className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                />
+                <label htmlFor="isActiveContact" className="text-xs font-medium text-foreground cursor-pointer">
+                  {t('contacts.isActiveCheckbox')}
+                </label>
+              </div>
+            )}
           </div>
 
           <div>
             <label className="block text-xs font-medium text-muted-foreground mb-1">
-              Notes
+              {t('contacts.notesLabel')}
             </label>
             <textarea
               className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-xs shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring min-h-[60px]"
-              placeholder="Working hours, preferred contact methods, etc."
+              placeholder={t('contacts.notesPlaceholder')}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />
@@ -221,10 +252,10 @@ export const ContactDialog: React.FC<ContactDialogProps> = ({
 
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={isLoading || !name.trim()}>
-              {isLoading ? 'Saving...' : 'Save Contact'}
+              {isLoading ? t('common.saving') : t('contacts.saveContact')}
             </Button>
           </DialogFooter>
         </form>

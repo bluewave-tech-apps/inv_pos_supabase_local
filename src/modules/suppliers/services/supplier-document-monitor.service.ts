@@ -6,9 +6,11 @@
  */
 
 import { prisma } from '@/lib/db/prisma';
+import { SupplierDocumentService } from './supplier-document.service';
 
 export interface ExpirationSweepResult {
   alertsCreated: number;
+  expiredDocumentsMarked: number;
   evaluatedDocumentsCount: number;
   timestamp: string;
 }
@@ -30,6 +32,8 @@ export class SupplierDocumentMonitorService {
 
     const now = new Date();
     let alertsCreated = 0;
+    let expiredDocumentsMarked = 0;
+    const affectedSupplierIds = new Set<bigint>();
 
     for (const doc of documents) {
       if (!doc.expirationDate) continue;
@@ -38,19 +42,30 @@ export class SupplierDocumentMonitorService {
       const diffMs = exp.getTime() - now.getTime();
       const daysRemaining = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
 
-      // Determine applicable alert types
-      const applicableAlerts: string[] = [];
+      if (daysRemaining <= 0 && doc.verificationStatus !== 'EXPIRED') {
+        await prisma.supplierDocument.update({
+          where: { id: doc.id },
+          data: { verificationStatus: 'EXPIRED' },
+        });
+        expiredDocumentsMarked++;
+        affectedSupplierIds.add(doc.supplierId);
+      }
+
+      // Determine applicable alert types matching DocumentExpirationAlertDTO
+      const applicableAlerts: Array<
+        'EXPIRED' | 'EXPIRATION_1D' | 'EXPIRATION_7D' | 'EXPIRATION_30D'
+      > = [];
       if (daysRemaining <= 0) {
         applicableAlerts.push('EXPIRED');
       }
       if (daysRemaining <= 1) {
-        applicableAlerts.push('EXPIRATION_1_DAY');
+        applicableAlerts.push('EXPIRATION_1D');
       }
       if (daysRemaining <= 7) {
-        applicableAlerts.push('EXPIRATION_7_DAYS');
+        applicableAlerts.push('EXPIRATION_7D');
       }
       if (daysRemaining <= 30) {
-        applicableAlerts.push('EXPIRATION_30_DAYS');
+        applicableAlerts.push('EXPIRATION_30D');
       }
 
       for (const alertType of applicableAlerts) {
@@ -68,15 +83,23 @@ export class SupplierDocumentMonitorService {
           alertsCreated++;
         } catch (error: any) {
           // Unique constraint violation P2002 means alert was already sent -> skip silently
-          if (error.code !== 'P2002') {
+          if (error?.code !== 'P2002') {
             console.error(`Failed to record alert ${alertType} for document ${doc.id}:`, error);
           }
         }
       }
     }
 
+    if (affectedSupplierIds.size > 0) {
+      const documentService = new SupplierDocumentService();
+      for (const supplierId of affectedSupplierIds) {
+        await documentService.evaluateSupplierCompliance(supplierId, companyId);
+      }
+    }
+
     return {
       alertsCreated,
+      expiredDocumentsMarked,
       evaluatedDocumentsCount: documents.length,
       timestamp: new Date().toISOString(),
     };

@@ -49,15 +49,15 @@ export const UpdateSupplierCategoryRequestSchema = z.object({
 export type UpdateSupplierCategoryRequestInput = z.infer<typeof UpdateSupplierCategoryRequestSchema>;
 
 export const CreateSupplierRequestSchema = z.object({
-  companyId: z.string(),
+  companyId: z.string().regex(/^\d+$/, 'Company ID must be numeric').optional(),
   code: z.string().min(2).max(50),
   name: z.string().min(2).max(255),
   legalName: z.string().max(255).nullable().optional(),
   supplierType: SupplierTypeSchema.default('COMPANY'),
-  categoryId: z.string().nullable().optional(),
+  categoryId: z.string().regex(/^\d+$/, 'Invalid category ID').nullable().optional().or(z.literal('')),
   taxNumber: z.string().max(100).nullable().optional(),
   commercialRegister: z.string().max(100).nullable().optional(),
-  currencyId: z.string().nullable().optional(),
+  currencyId: z.string().regex(/^\d+$/, 'Invalid currency ID').nullable().optional().or(z.literal('')),
   paymentMode: PaymentModeSchema.default('CREDIT'),
   paymentTerms: z.string().max(100).nullable().optional(),
   creditLimit: z
@@ -73,8 +73,29 @@ export const CreateSupplierRequestSchema = z.object({
 });
 export type CreateSupplierRequestInput = z.input<typeof CreateSupplierRequestSchema>;
 
-export const UpdateSupplierRequestSchema = CreateSupplierRequestSchema.partial().extend({
-  id: z.string(),
+export const UpdateSupplierRequestSchema = z.object({
+  id: z.string().regex(/^\d+$/, 'Invalid supplier ID'),
+  companyId: z.string().regex(/^\d+$/, 'Invalid company ID').optional(),
+  code: z.string().min(2).max(50).optional(),
+  name: z.string().min(2).max(255).optional(),
+  legalName: z.string().max(255).nullable().optional(),
+  supplierType: SupplierTypeSchema.optional(),
+  categoryId: z.string().regex(/^\d+$/, 'Invalid category ID').nullable().optional().or(z.literal('')),
+  taxNumber: z.string().max(100).nullable().optional(),
+  commercialRegister: z.string().max(100).nullable().optional(),
+  currencyId: z.string().regex(/^\d+$/, 'Invalid currency ID').nullable().optional().or(z.literal('')),
+  paymentMode: PaymentModeSchema.optional(),
+  paymentTerms: z.string().max(100).nullable().optional(),
+  creditLimit: z
+    .string()
+    .regex(/^\d+(\.\d{1,4})?$/, 'Must be non-negative numeric string')
+    .optional(),
+  creditPeriodDays: z.number().int().min(0).optional(),
+  website: z.string().url().max(255).nullable().optional().or(z.literal('')),
+  email: z.string().email().max(150).nullable().optional().or(z.literal('')),
+  phone: z.string().max(50).nullable().optional(),
+  isActive: z.boolean().optional(),
+  notes: z.string().max(2000).nullable().optional(),
 });
 export type UpdateSupplierRequestInput = z.infer<typeof UpdateSupplierRequestSchema>;
 

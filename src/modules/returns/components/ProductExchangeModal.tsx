@@ -3,77 +3,117 @@
  * Feature: 010-transactions-management (US5: T043)
  */
 
-import React, { useState } from 'react';
-import { ArrowLeftRight, Plus, Trash2, DollarSign } from 'lucide-react';
-import { calculateExchangeNetDifference } from '@/modules/transactions/utils/currency-math';
+import { AlertCircle, ArrowLeftRight, DollarSign, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { formatLocaleCurrency } from '@/lib/i18n/format'
+import { calculateExchangeNetDifference } from '@/modules/transactions/utils/currency-math'
 
-interface ProductExchangeModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  salesReturn: {
-    id: string;
-    returnNumber: string;
-    totalRefundAmount: string;
-    branchId: string;
-  } | null;
-  onExchangeComplete: (payload: {
-    salesReturnId: string;
-    branchId: string;
-    replacementItems: Array<{
-      inventoryItemId: string;
-      warehouseId: string;
-      quantity: string;
-      unitOfMeasureId: string;
-      unitPrice: string;
-      discountAmount: string;
-      taxAmount: string;
-    }>;
-    paymentMethodForSurplus?: 'CASH' | 'CARD';
-    refundMethodForExcessCredit?: 'CASH' | 'STORE_CREDIT';
-    idempotencyKey: string;
-  }) => Promise<void>;
+interface ReplacementItemDraft {
+  inventoryItemId: string
+  warehouseId: string
+  quantity: string
+  unitOfMeasureId: string
+  unitPrice: string
+  discountAmount: string
+  taxAmount: string
 }
 
-export const ProductExchangeModal: React.FC<ProductExchangeModalProps> = ({
+interface ProductExchangeModalProps {
+  isOpen: boolean
+  onClose: () => void
+  defaultWarehouseId?: string
+  defaultUnitOfMeasureId?: string
+  currencyCode?: string
+  salesReturn: {
+    id: string
+    returnNumber: string
+    totalRefundAmount: string
+    branchId: string
+    warehouseId?: string
+  } | null
+  onExchangeComplete: (payload: {
+    salesReturnId: string
+    branchId: string
+    replacementItems: ReplacementItemDraft[]
+    paymentMethodForSurplus?: 'CASH' | 'CARD'
+    refundMethodForExcessCredit?: 'CASH' | 'STORE_CREDIT'
+    idempotencyKey: string
+  }) => Promise<void>
+}
+
+export function ProductExchangeModal({
   isOpen,
   onClose,
+  defaultWarehouseId = '',
+  defaultUnitOfMeasureId = '',
+  currencyCode = 'EGP',
   salesReturn,
   onExchangeComplete,
-}) => {
-  const [replacementItems, setReplacementItems] = useState([
-    {
-      inventoryItemId: '',
-      warehouseId: '1',
-      quantity: '1',
-      unitOfMeasureId: '1',
-      unitPrice: '0.00',
-      discountAmount: '0.00',
-      taxAmount: '0.00',
-    },
-  ]);
-  const [paymentMethodForSurplus, setPaymentMethodForSurplus] = useState<'CASH' | 'CARD'>('CASH');
-  const [refundMethodForExcessCredit, setRefundMethodForExcessCredit] = useState<'CASH' | 'STORE_CREDIT'>('STORE_CREDIT');
-  const [isSubmitting, setIsSubmitting] = useState(false);
+}: ProductExchangeModalProps) {
+  const { t, i18n } = useTranslation('returns')
 
-  if (!isOpen || !salesReturn) return null;
+  const createEmptyLine = (whId: string, uomId: string): ReplacementItemDraft => ({
+    inventoryItemId: '',
+    warehouseId: whId,
+    quantity: '1',
+    unitOfMeasureId: uomId,
+    unitPrice: '0.00',
+    discountAmount: '0.00',
+    taxAmount: '0.00',
+  })
+
+  const initialWhId = salesReturn?.warehouseId || defaultWarehouseId
+
+  const [replacementItems, setReplacementItems] = useState<ReplacementItemDraft[]>([
+    createEmptyLine(initialWhId, defaultUnitOfMeasureId),
+  ])
+  const [paymentMethodForSurplus, setPaymentMethodForSurplus] = useState<'CASH' | 'CARD'>('CASH')
+  const [refundMethodForExcessCredit, setRefundMethodForExcessCredit] = useState<
+    'CASH' | 'STORE_CREDIT'
+  >('STORE_CREDIT')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (isOpen) {
+      setReplacementItems([createEmptyLine(salesReturn?.warehouseId || defaultWarehouseId, defaultUnitOfMeasureId)])
+      setErrorMsg(null)
+    }
+  }, [isOpen, salesReturn?.id, salesReturn?.warehouseId, defaultWarehouseId, defaultUnitOfMeasureId])
+
+  if (!isOpen || !salesReturn) return null
+
+  const updateItemField = (
+    idx: number,
+    patch: Partial<ReplacementItemDraft>,
+  ) => {
+    setReplacementItems((prev) =>
+      prev.map((item, i) => (i === idx ? { ...item, ...patch } : item)),
+    )
+  }
 
   const replacementTotal = replacementItems.reduce((acc, item) => {
-    const qty = Number(item.quantity) || 0;
-    const price = Number(item.unitPrice) || 0;
-    const disc = Number(item.discountAmount) || 0;
-    const tax = Number(item.taxAmount) || 0;
-    return acc + (qty * price - disc + tax);
-  }, 0);
+    const qty = Number(item.quantity) || 0
+    const price = Number(item.unitPrice) || 0
+    const disc = Number(item.discountAmount) || 0
+    const tax = Number(item.taxAmount) || 0
+    return acc + (qty * price - disc + tax)
+  }, 0)
 
   const netDiffStr = calculateExchangeNetDifference(
     replacementTotal.toFixed(4),
-    salesReturn.totalRefundAmount
-  );
-  const netDiff = Number(netDiffStr);
+    salesReturn.totalRefundAmount,
+  )
+  const netDiff = Number(netDiffStr)
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
+    e.preventDefault()
+    setErrorMsg(null)
+    setIsSubmitting(true)
     try {
       await onExchangeComplete({
         salesReturnId: salesReturn.id,
@@ -82,202 +122,246 @@ export const ProductExchangeModal: React.FC<ProductExchangeModalProps> = ({
         paymentMethodForSurplus: netDiff > 0 ? paymentMethodForSurplus : undefined,
         refundMethodForExcessCredit: netDiff < 0 ? refundMethodForExcessCredit : undefined,
         idempotencyKey: `EX-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      });
-      onClose();
+      })
+      onClose()
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : t('exchangeModal.submitError')
+      setErrorMsg(msg)
+      toast.error(msg)
     } finally {
-      setIsSubmitting(false);
+      setIsSubmitting(false)
     }
-  };
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="w-full max-w-2xl rounded-xl bg-white p-6 shadow-xl">
-        <div className="mb-4 flex items-center justify-between border-b pb-3">
+      <div className="w-full max-w-2xl rounded-xl border border-border bg-card text-foreground p-6 shadow-xl">
+        <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
           <div className="flex items-center gap-2">
-            <ArrowLeftRight className="h-5 w-5 text-indigo-600" />
-            <h3 className="text-lg font-bold text-slate-900">
-              Product Exchange ({salesReturn.returnNumber})
+            <ArrowLeftRight className="h-5 w-5 text-primary" />
+            <h3 className="text-lg font-bold text-foreground">
+              {t('exchangeModal.title', { returnNumber: salesReturn.returnNumber })}
             </h3>
           </div>
-          <button onClick={onClose} className="text-sm text-slate-500 hover:text-slate-800">
-            Close
-          </button>
+          <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+            {t('exchangeModal.close')}
+          </Button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {errorMsg && (
+            <div className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-semibold uppercase text-muted-foreground">Replacement Items</h4>
-              <button
+              <h4 className="text-xs font-semibold uppercase text-muted-foreground">
+                {t('exchangeModal.replacementItems')}
+              </h4>
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() =>
                   setReplacementItems((prev) => [
                     ...prev,
-                    {
-                      inventoryItemId: '',
-                      warehouseId: '1',
-                      quantity: '1',
-                      unitOfMeasureId: '1',
-                      unitPrice: '0.00',
-                      discountAmount: '0.00',
-                      taxAmount: '0.00',
-                    },
+                    createEmptyLine(initialWhId, defaultUnitOfMeasureId),
                   ])
                 }
-                className="inline-flex items-center gap-1 rounded bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200"
+                className="h-7 text-xs"
               >
-                <Plus className="h-3.5 w-3.5" /> Add Item
-              </button>
+                <Plus className="h-3.5 w-3.5 me-1" /> {t('exchangeModal.addItem')}
+              </Button>
             </div>
 
             {replacementItems.map((item, idx) => (
-              <div key={idx} className="grid grid-cols-12 gap-2 rounded-lg border border-slate-200 p-2.5">
-                <div className="col-span-4">
-                  <label className="block text-[11px] font-medium text-muted-foreground">Item ID</label>
-                  <input
+              <div
+                key={idx}
+                className="grid grid-cols-12 gap-2 rounded-lg border border-border p-2.5"
+              >
+                <div className="col-span-12 sm:col-span-3">
+                  <label className="block text-[11px] font-medium text-muted-foreground">
+                    {t('exchangeModal.itemIdLabel')}
+                  </label>
+                  <Input
                     type="text"
                     required
                     value={item.inventoryItemId}
-                    onChange={(e) => {
-                      const next = [...replacementItems];
-                      next[idx].inventoryItemId = e.target.value;
-                      setReplacementItems(next);
-                    }}
-                    className="mt-0.5 w-full rounded border px-2 py-1 text-xs"
+                    onChange={(e) => updateItemField(idx, { inventoryItemId: e.target.value })}
+                    className="mt-0.5 h-8 text-xs"
                   />
                 </div>
-                <div className="col-span-3">
-                  <label className="block text-[11px] font-medium text-muted-foreground">Qty</label>
-                  <input
+                <div className="col-span-6 sm:col-span-2">
+                  <label className="block text-[11px] font-medium text-muted-foreground">
+                    {t('exchangeModal.warehouseIdLabel')}
+                  </label>
+                  <Input
+                    type="text"
+                    required
+                    value={item.warehouseId}
+                    onChange={(e) => updateItemField(idx, { warehouseId: e.target.value })}
+                    className="mt-0.5 h-8 text-xs"
+                  />
+                </div>
+                <div className="col-span-6 sm:col-span-2">
+                  <label className="block text-[11px] font-medium text-muted-foreground">
+                    {t('exchangeModal.uomIdLabel')}
+                  </label>
+                  <Input
+                    type="text"
+                    required
+                    value={item.unitOfMeasureId}
+                    onChange={(e) => updateItemField(idx, { unitOfMeasureId: e.target.value })}
+                    className="mt-0.5 h-8 text-xs"
+                  />
+                </div>
+                <div className="col-span-5 sm:col-span-2">
+                  <label className="block text-[11px] font-medium text-muted-foreground">
+                    {t('exchangeModal.qtyLabel')}
+                  </label>
+                  <Input
                     type="number"
                     step="0.01"
+                    min="0.01"
                     required
                     value={item.quantity}
-                    onChange={(e) => {
-                      const next = [...replacementItems];
-                      next[idx].quantity = e.target.value;
-                      setReplacementItems(next);
-                    }}
-                    className="mt-0.5 w-full rounded border px-2 py-1 text-xs"
+                    onChange={(e) => updateItemField(idx, { quantity: e.target.value })}
+                    className="mt-0.5 h-8 text-xs"
                   />
                 </div>
-                <div className="col-span-4">
-                  <label className="block text-[11px] font-medium text-muted-foreground">Unit Price ($)</label>
-                  <input
+                <div className="col-span-5 sm:col-span-2">
+                  <label className="block text-[11px] font-medium text-muted-foreground">
+                    {t('exchangeModal.unitPriceLabel')}
+                  </label>
+                  <Input
                     type="number"
                     step="0.01"
+                    min="0"
                     required
                     value={item.unitPrice}
-                    onChange={(e) => {
-                      const next = [...replacementItems];
-                      next[idx].unitPrice = e.target.value;
-                      setReplacementItems(next);
-                    }}
-                    className="mt-0.5 w-full rounded border px-2 py-1 text-xs"
+                    onChange={(e) => updateItemField(idx, { unitPrice: e.target.value })}
+                    className="mt-0.5 h-8 text-xs"
                   />
                 </div>
-                <div className="col-span-1 flex items-end justify-end">
+                <div className="col-span-2 sm:col-span-1 flex items-end justify-end">
                   {replacementItems.length > 1 && (
-                    <button
+                    <Button
                       type="button"
-                      onClick={() => setReplacementItems(replacementItems.filter((_, i) => i !== idx))}
-                      className="rounded p-1.5 text-red-500 hover:bg-red-50"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t('exchangeModal.removeItem')}
+                      onClick={() =>
+                        setReplacementItems((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      className="h-8 w-8 text-destructive hover:bg-destructive/10"
                     >
                       <Trash2 className="h-4 w-4" />
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="rounded-lg bg-slate-50 p-4">
+          <div className="rounded-lg bg-muted/50 border border-border p-4">
             <div className="grid grid-cols-3 gap-4 text-sm">
               <div>
-                <p className="text-xs text-muted-foreground">Return Credit</p>
-                <p className="font-semibold text-emerald-700">
-                  ${Number(salesReturn.totalRefundAmount).toFixed(2)}
+                <p className="text-xs text-muted-foreground">{t('exchangeModal.returnCredit')}</p>
+                <p className="font-semibold text-emerald-600 dark:text-emerald-400">
+                  {formatLocaleCurrency(
+                    salesReturn.totalRefundAmount,
+                    currencyCode,
+                    i18n.language,
+                  )}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Replacement Total</p>
-                <p className="font-semibold text-slate-900">${replacementTotal.toFixed(2)}</p>
+                <p className="text-xs text-muted-foreground">
+                  {t('exchangeModal.replacementTotal')}
+                </p>
+                <p className="font-semibold text-foreground">
+                  {formatLocaleCurrency(replacementTotal, currencyCode, i18n.language)}
+                </p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Net Difference</p>
+                <p className="text-xs text-muted-foreground">{t('exchangeModal.netDifference')}</p>
                 <p
                   className={`font-bold ${
                     netDiff > 0
-                      ? 'text-amber-600'
+                      ? 'text-amber-600 dark:text-amber-400'
                       : netDiff < 0
-                        ? 'text-emerald-600'
-                        : 'text-slate-700'
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-foreground'
                   }`}
                 >
                   {netDiff > 0
-                    ? `Collect $${netDiff.toFixed(2)}`
+                    ? t('exchangeModal.collectDiff', {
+                        amount: formatLocaleCurrency(netDiff, currencyCode, i18n.language),
+                      })
                     : netDiff < 0
-                      ? `Refund $${Math.abs(netDiff).toFixed(2)}`
-                      : 'Even Exchange ($0.00)'}
+                      ? t('exchangeModal.refundDiff', {
+                          amount: formatLocaleCurrency(
+                            Math.abs(netDiff),
+                            currencyCode,
+                            i18n.language,
+                          ),
+                        })
+                      : t('exchangeModal.evenExchange', {
+                          amount: formatLocaleCurrency(0, currencyCode, i18n.language),
+                        })}
                 </p>
               </div>
             </div>
 
             {netDiff > 0 && (
-              <div className="mt-3 border-t border-slate-200 pt-3">
-                <label className="block text-xs font-medium text-slate-700">
-                  Surplus Payment Method
+              <div className="mt-3 border-t border-border pt-3">
+                <label className="block text-xs font-medium text-foreground">
+                  {t('exchangeModal.surplusMethodLabel')}
                 </label>
                 <select
                   value={paymentMethodForSurplus}
                   onChange={(e) => setPaymentMethodForSurplus(e.target.value as 'CASH' | 'CARD')}
-                  className="mt-1 rounded border px-3 py-1.5 text-xs"
+                  className="mt-1 rounded border border-border bg-background px-3 py-1.5 text-xs"
                 >
-                  <option value="CASH">Cash</option>
-                  <option value="CARD">Card</option>
+                  <option value="CASH">{t('exchangeModal.cash')}</option>
+                  <option value="CARD">{t('exchangeModal.card')}</option>
                 </select>
               </div>
             )}
 
             {netDiff < 0 && (
-              <div className="mt-3 border-t border-slate-200 pt-3">
-                <label className="block text-xs font-medium text-slate-700">
-                  Excess Credit Settlement Method
+              <div className="mt-3 border-t border-border pt-3">
+                <label className="block text-xs font-medium text-foreground">
+                  {t('exchangeModal.excessCreditLabel')}
                 </label>
                 <select
                   value={refundMethodForExcessCredit}
                   onChange={(e) =>
                     setRefundMethodForExcessCredit(e.target.value as 'CASH' | 'STORE_CREDIT')
                   }
-                  className="mt-1 rounded border px-3 py-1.5 text-xs"
+                  className="mt-1 rounded border border-border bg-background px-3 py-1.5 text-xs"
                 >
-                  <option value="STORE_CREDIT">Issue Store Credit</option>
-                  <option value="CASH">Cash Refund</option>
+                  <option value="STORE_CREDIT">{t('exchangeModal.issueStoreCredit')}</option>
+                  <option value="CASH">{t('exchangeModal.cashRefund')}</option>
                 </select>
               </div>
             )}
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg border px-4 py-2 text-sm text-slate-600 hover:bg-slate-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
-            >
-              <DollarSign className="h-4 w-4" />
-              {isSubmitting ? 'Processing Exchange...' : 'Complete Exchange'}
-            </button>
+            <Button type="button" variant="outline" onClick={onClose}>
+              {t('exchangeModal.cancel')}
+            </Button>
+            <Button type="submit" disabled={isSubmitting}>
+              <DollarSign className="h-4 w-4 me-1.5" />
+              {isSubmitting ? t('exchangeModal.processing') : t('exchangeModal.complete')}
+            </Button>
           </div>
         </form>
       </div>
     </div>
-  );
-};
-
+  )
+}

@@ -13,6 +13,7 @@ import {
   type UpdateSupplierProductInput,
 } from '../schemas/supplier-product.schema';
 import { SupplierAuditService } from './supplier-audit.service';
+import { parseBigIntId } from '../utils/supplier-auth.server';
 import type { SupplierProductDTO } from '../types/supplier.types';
 
 export class SupplierProductService {
@@ -30,10 +31,12 @@ export class SupplierProductService {
     context: { companyId: bigint; employeeId: bigint }
   ): Promise<SupplierProductDTO> {
     const validated = CreateSupplierProductSchema.parse(input);
-    const supplierId = BigInt(validated.supplierId);
-    const productId = BigInt(validated.productId);
-    const variantId = validated.variantId ? BigInt(validated.variantId) : null;
-    const purchaseUomId = BigInt(validated.purchaseUomId);
+    const supplierId = parseBigIntId(validated.supplierId, 'supplierId');
+    const productId = parseBigIntId(validated.productId, 'productId');
+    const variantId = validated.variantId
+      ? parseBigIntId(validated.variantId, 'variantId')
+      : null;
+    const purchaseUomId = parseBigIntId(validated.purchaseUomId, 'purchaseUomId');
 
     // 1. Verify supplier belongs to company
     const supplier = await prisma.supplier.findFirstOrThrow({
@@ -130,8 +133,8 @@ export class SupplierProductService {
     context: { companyId: bigint; employeeId: bigint }
   ): Promise<SupplierProductDTO> {
     const validated = UpdateSupplierProductSchema.parse(input);
-    const mappingId = BigInt(validated.id);
-    const supplierId = BigInt(validated.supplierId);
+    const mappingId = parseBigIntId(validated.id, 'mappingId');
+    const supplierId = parseBigIntId(validated.supplierId, 'supplierId');
 
     const existing = await prisma.supplierProduct.findFirstOrThrow({
       where: {
@@ -225,19 +228,43 @@ export class SupplierProductService {
       orderBy: [{ isPreferred: 'desc' }, { createdAt: 'desc' }],
     });
 
+    const productIds = Array.from(new Set(mappings.map((m) => m.productId)));
+    const customConversions =
+      productIds.length > 0
+        ? await prisma.productUnitConversion.findMany({
+            where: { productId: { in: productIds } },
+          })
+        : [];
+    const customConvMap = new Map<string, Decimal>();
+    for (const c of customConversions) {
+      customConvMap.set(
+        `${c.productId.toString()}::${c.fromUomId.toString()}::${c.toUomId.toString()}`,
+        new Decimal(c.conversionFactor.toString())
+      );
+    }
+
     const results: SupplierProductDTO[] = [];
     for (const mapping of mappings) {
+      const purchaseUom = mapping.purchaseUom;
+      const baseUom = mapping.product.baseUom;
       let factor = '1.0000';
-      try {
-        const dec = await this.resolveConversionFactor(
-          mapping.productId,
-          mapping.purchaseUom,
-          mapping.product.baseUom
-        );
-        factor = dec.toFixed(4);
-      } catch {
+
+      if (purchaseUom.id === baseUom.id) {
         factor = '1.0000';
+      } else if (purchaseUom.categoryId === baseUom.categoryId) {
+        const pFactor = new Decimal(purchaseUom.factorToBase.toString());
+        const bFactor = new Decimal(baseUom.factorToBase.toString());
+        if (!bFactor.isZero()) {
+          factor = pFactor.dividedBy(bFactor).toFixed(4);
+        }
+      } else {
+        const key = `${mapping.productId.toString()}::${purchaseUom.id.toString()}::${baseUom.id.toString()}`;
+        const custom = customConvMap.get(key);
+        if (custom) {
+          factor = custom.toFixed(4);
+        }
       }
+
       results.push(this.mapToDTO(mapping, factor));
     }
 

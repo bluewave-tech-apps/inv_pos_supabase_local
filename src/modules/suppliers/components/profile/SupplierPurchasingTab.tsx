@@ -6,7 +6,8 @@
 
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { useTranslation } from 'react-i18next';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -16,7 +17,7 @@ import {
   TableRow,
   TableCell,
 } from '@/components/ui/table';
-import { ShoppingBag, Truck, DollarSign, PackageCheck, Clock, ExternalLink } from 'lucide-react';
+import { ShoppingBag, Truck, DollarSign, PackageCheck, Clock } from 'lucide-react';
 import {
   getSupplierPurchaseOrdersServerFn,
   getSupplierGoodsReceiptsServerFn,
@@ -24,12 +25,18 @@ import {
 } from '../../api/supplier-purchasing.api';
 import type { SupplierDetailDTO } from '../../types/supplier.types';
 import { useCompanyCurrency } from '@/modules/organization/hooks/useCompanyContext';
+import {
+  formatLocaleCurrency,
+  formatLocaleDate,
+  formatLocaleNumber,
+} from '@/lib/i18n/format';
 
 interface SupplierPurchasingTabProps {
   supplier: SupplierDetailDTO;
 }
 
 export const SupplierPurchasingTab: React.FC<SupplierPurchasingTabProps> = ({ supplier }) => {
+  const { t, i18n } = useTranslation('suppliers');
   const companyCurrency = useCompanyCurrency();
   const [activeSubView, setActiveSubView] = useState<'orders' | 'receipts'>('orders');
 
@@ -57,10 +64,9 @@ export const SupplierPurchasingTab: React.FC<SupplierPurchasingTabProps> = ({ su
     },
   });
 
-  const formatMoney = (val: string) => {
-    const num = parseFloat(val) || 0;
-    return `${num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${supplier.currencyCode || companyCurrency.code}`;
-  };
+  const displayCurrency = supplier.currencyCode || companyCurrency.code || 'EGP';
+  const formatMoney = (val: string) =>
+    formatLocaleCurrency(parseFloat(val) || 0, displayCurrency, i18n.language);
 
   return (
     <div className="space-y-6">
@@ -69,9 +75,14 @@ export const SupplierPurchasingTab: React.FC<SupplierPurchasingTabProps> = ({ su
         <Card className="border border-border/80 shadow-xs">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <span className="text-[11px] text-muted-foreground block font-medium">Lifetime Spend</span>
-              <span className="text-lg font-bold text-foreground font-mono mt-0.5 block">
-                {metrics ? formatMoney(metrics.totalSpendAmount) : '—'}
+              <span className="text-[11px] text-muted-foreground block font-medium">
+                {t('purchasing.lifetimeSpend')}
+              </span>
+              <span
+                dir="ltr"
+                className="text-lg font-bold text-foreground font-mono mt-0.5 inline-block"
+              >
+                {metrics ? formatMoney(metrics.totalSpendAmount) : t('common.none')}
               </span>
             </div>
             <div className="p-2.5 rounded-lg bg-primary/10 text-primary">
@@ -83,9 +94,11 @@ export const SupplierPurchasingTab: React.FC<SupplierPurchasingTabProps> = ({ su
         <Card className="border border-border/80 shadow-xs">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <span className="text-[11px] text-muted-foreground block font-medium">Total Orders Placed</span>
+              <span className="text-[11px] text-muted-foreground block font-medium">
+                {t('purchasing.totalOrders')}
+              </span>
               <span className="text-lg font-bold text-foreground font-mono mt-0.5 block">
-                {metrics ? metrics.totalOrdersCount : '—'}
+                {metrics ? formatLocaleNumber(metrics.totalOrdersCount, i18n.language) : t('common.none')}
               </span>
             </div>
             <div className="p-2.5 rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/40">
@@ -97,9 +110,11 @@ export const SupplierPurchasingTab: React.FC<SupplierPurchasingTabProps> = ({ su
         <Card className="border border-border/80 shadow-xs">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <span className="text-[11px] text-muted-foreground block font-medium">Open Orders in Flight</span>
+              <span className="text-[11px] text-muted-foreground block font-medium">
+                {t('purchasing.openOrders')}
+              </span>
               <span className="text-lg font-bold text-amber-600 font-mono mt-0.5 block">
-                {metrics ? metrics.openOrdersCount : '—'}
+                {metrics ? formatLocaleNumber(metrics.openOrdersCount, i18n.language) : t('common.none')}
               </span>
             </div>
             <div className="p-2.5 rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-950/40">
@@ -111,9 +126,13 @@ export const SupplierPurchasingTab: React.FC<SupplierPurchasingTabProps> = ({ su
         <Card className="border border-border/80 shadow-xs">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <span className="text-[11px] text-muted-foreground block font-medium">Completed Receipts</span>
+              <span className="text-[11px] text-muted-foreground block font-medium">
+                {t('purchasing.completedReceipts')}
+              </span>
               <span className="text-lg font-bold text-emerald-600 font-mono mt-0.5 block">
-                {metrics ? metrics.completedReceiptsCount : '—'}
+                {metrics
+                  ? formatLocaleNumber(metrics.completedReceiptsCount, i18n.language)
+                  : t('common.none')}
               </span>
             </div>
             <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40">
@@ -134,7 +153,11 @@ export const SupplierPurchasingTab: React.FC<SupplierPurchasingTabProps> = ({ su
               className="h-8 text-xs gap-1.5"
             >
               <ShoppingBag className="h-3.5 w-3.5" />
-              <span>Purchase Orders ({orders.length})</span>
+              <span>
+                {t('purchasing.tabOrders', {
+                  count: formatLocaleNumber(orders.length, i18n.language),
+                })}
+              </span>
             </Button>
             <Button
               variant={activeSubView === 'receipts' ? 'default' : 'outline'}
@@ -143,7 +166,11 @@ export const SupplierPurchasingTab: React.FC<SupplierPurchasingTabProps> = ({ su
               className="h-8 text-xs gap-1.5"
             >
               <Truck className="h-3.5 w-3.5" />
-              <span>Goods Receipts ({receipts.length})</span>
+              <span>
+                {t('purchasing.tabReceipts', {
+                  count: formatLocaleNumber(receipts.length, i18n.language),
+                })}
+              </span>
             </Button>
           </div>
         </CardHeader>
@@ -151,30 +178,32 @@ export const SupplierPurchasingTab: React.FC<SupplierPurchasingTabProps> = ({ su
           {activeSubView === 'orders' ? (
             isLoadingOrders ? (
               <div className="text-center py-8 text-xs text-muted-foreground">
-                Loading orders...
+                {t('purchasing.loadingOrders')}
               </div>
             ) : orders.length === 0 ? (
               <div className="text-center py-8 text-xs text-muted-foreground border border-dashed rounded-lg bg-muted/20">
-                No purchase orders recorded for this vendor.
+                {t('purchasing.emptyOrders')}
               </div>
             ) : (
               <div className="rounded-lg border border-border/80 overflow-hidden">
                 <Table>
                   <TableHeader className="bg-muted/40">
                     <TableRow>
-                      <TableHead className="text-xs">PO Number</TableHead>
-                      <TableHead className="text-xs">Status</TableHead>
-                      <TableHead className="text-xs">Order Date</TableHead>
-                      <TableHead className="text-xs">Delivery Due</TableHead>
-                      <TableHead className="text-xs">Warehouse / Branch</TableHead>
-                      <TableHead className="text-xs text-right">Order Total</TableHead>
+                      <TableHead className="text-xs">{t('purchasing.colPoNumber')}</TableHead>
+                      <TableHead className="text-xs">{t('purchasing.colStatus')}</TableHead>
+                      <TableHead className="text-xs">{t('purchasing.colOrderDate')}</TableHead>
+                      <TableHead className="text-xs">{t('purchasing.colDeliveryDue')}</TableHead>
+                      <TableHead className="text-xs">{t('purchasing.colWarehouseBranch')}</TableHead>
+                      <TableHead className="text-xs text-end">{t('purchasing.colOrderTotal')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {orders.map((po) => (
                       <TableRow key={po.id} className="text-xs">
-                        <TableCell className="font-mono font-semibold text-foreground">
-                          {po.poNumber}
+                        <TableCell>
+                          <span dir="ltr" className="font-mono font-semibold text-foreground inline-block">
+                            {po.poNumber}
+                          </span>
                         </TableCell>
                         <TableCell>
                           <span className="font-semibold text-[11px] px-2 py-0.5 rounded-full bg-muted text-foreground">
@@ -182,17 +211,21 @@ export const SupplierPurchasingTab: React.FC<SupplierPurchasingTabProps> = ({ su
                           </span>
                         </TableCell>
                         <TableCell className="text-muted-foreground font-mono">
-                          {po.orderDate}
+                          {formatLocaleDate(po.orderDate, i18n.language)}
                         </TableCell>
                         <TableCell className="text-muted-foreground font-mono">
-                          {po.expectedDeliveryDate || '—'}
+                          {po.expectedDeliveryDate
+                            ? formatLocaleDate(po.expectedDeliveryDate, i18n.language)
+                            : t('common.none')}
                         </TableCell>
                         <TableCell>
                           <span className="font-medium text-foreground block">{po.warehouseName}</span>
                           <span className="text-[10px] text-muted-foreground block">{po.branchName}</span>
                         </TableCell>
-                        <TableCell className="text-right font-mono font-bold text-foreground">
-                          {formatMoney(po.grandTotal)}
+                        <TableCell className="text-end font-mono font-bold text-foreground">
+                          <span dir="ltr" className="inline-block">
+                            {formatMoney(po.grandTotal)}
+                          </span>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -202,33 +235,37 @@ export const SupplierPurchasingTab: React.FC<SupplierPurchasingTabProps> = ({ su
             )
           ) : isLoadingReceipts ? (
             <div className="text-center py-8 text-xs text-muted-foreground">
-              Loading receipts...
+              {t('purchasing.loadingReceipts')}
             </div>
           ) : receipts.length === 0 ? (
             <div className="text-center py-8 text-xs text-muted-foreground border border-dashed rounded-lg bg-muted/20">
-              No goods receipts recorded for this vendor.
+              {t('purchasing.emptyReceipts')}
             </div>
           ) : (
             <div className="rounded-lg border border-border/80 overflow-hidden">
               <Table>
                 <TableHeader className="bg-muted/40">
                   <TableRow>
-                    <TableHead className="text-xs">Receipt Number</TableHead>
-                    <TableHead className="text-xs">Purchase Order</TableHead>
-                    <TableHead className="text-xs">Status</TableHead>
-                    <TableHead className="text-xs">Delivery Note</TableHead>
-                    <TableHead className="text-xs">Received Date</TableHead>
-                    <TableHead className="text-xs">Receiving Warehouse</TableHead>
+                    <TableHead className="text-xs">{t('purchasing.colReceiptNumber')}</TableHead>
+                    <TableHead className="text-xs">{t('purchasing.colPurchaseOrder')}</TableHead>
+                    <TableHead className="text-xs">{t('purchasing.colStatus')}</TableHead>
+                    <TableHead className="text-xs">{t('purchasing.colDeliveryNote')}</TableHead>
+                    <TableHead className="text-xs">{t('purchasing.colReceivedDate')}</TableHead>
+                    <TableHead className="text-xs">{t('purchasing.colReceivingWarehouse')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {receipts.map((rcpt) => (
                     <TableRow key={rcpt.id} className="text-xs">
-                      <TableCell className="font-mono font-semibold text-foreground">
-                        {rcpt.receiptNumber}
+                      <TableCell>
+                        <span dir="ltr" className="font-mono font-semibold text-foreground inline-block">
+                          {rcpt.receiptNumber}
+                        </span>
                       </TableCell>
-                      <TableCell className="font-mono text-muted-foreground">
-                        {rcpt.poNumber}
+                      <TableCell className="text-muted-foreground">
+                        <span dir="ltr" className="font-mono inline-block">
+                          {rcpt.poNumber}
+                        </span>
                       </TableCell>
                       <TableCell>
                         <span className="font-semibold text-[11px] px-2 py-0.5 rounded-full bg-muted text-foreground">
@@ -236,10 +273,10 @@ export const SupplierPurchasingTab: React.FC<SupplierPurchasingTabProps> = ({ su
                         </span>
                       </TableCell>
                       <TableCell className="text-muted-foreground font-mono">
-                        {rcpt.deliveryNoteNumber || '—'}
+                        {rcpt.deliveryNoteNumber || t('common.none')}
                       </TableCell>
                       <TableCell className="text-muted-foreground font-mono">
-                        {rcpt.receivedDate}
+                        {formatLocaleDate(rcpt.receivedDate, i18n.language)}
                       </TableCell>
                       <TableCell className="font-medium text-foreground">
                         {rcpt.warehouseName}

@@ -6,7 +6,10 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import { requireAuthorizedSupplierContext } from '../utils/supplier-auth.server';
+import {
+  parseBigIntId,
+  requireAuthorizedSupplierContext,
+} from '../utils/supplier-auth.server';
 import { SupplierBankingService } from '../services/supplier-banking.service';
 import { SupplierCreditService } from '../services/supplier-credit.service';
 import { sanitizeBankingCryptoError } from '../utils/banking-crypto';
@@ -45,7 +48,10 @@ export const getSupplierCreditExposureServerFn = createServerFn({ method: 'GET' 
       'suppliers.bank.view',
       'suppliers.supplier.view',
     ]);
-    return await getCreditService().getCreditExposure(BigInt(supplierId), ctx.companyId);
+    return await getCreditService().getCreditExposure(
+      parseBigIntId(supplierId, 'supplierId'),
+      ctx.companyId
+    );
   });
 
 /**
@@ -54,8 +60,14 @@ export const getSupplierCreditExposureServerFn = createServerFn({ method: 'GET' 
 export const listSupplierBankAccountsServerFn = createServerFn({ method: 'GET' })
   .validator((supplierId: unknown) => z.string().min(1).parse(supplierId))
   .handler(async ({ data: supplierId }) => {
-    const ctx = await requireAuthorizedSupplierContext('suppliers.bank.view');
-    return await getBankingService().listBankAccounts(BigInt(supplierId), ctx.companyId);
+    const ctx = await requireAuthorizedSupplierContext([
+      'suppliers.bank.view',
+      'suppliers.bank.manage',
+    ]);
+    return await getBankingService().listBankAccounts(
+      parseBigIntId(supplierId, 'supplierId'),
+      ctx.companyId
+    );
   });
 
 /**
@@ -88,11 +100,14 @@ export const unmaskSupplierBankAccountServerFn = createServerFn({ method: 'POST'
       isMutation: true,
     });
     try {
-      return await getBankingService().unmaskBankAccount(BigInt(bankAccountId), {
-        companyId: ctx.companyId,
-        employeeId: ctx.employeeId,
-        permissions: ctx.grantedPermissions,
-      });
+      return await getBankingService().unmaskBankAccount(
+        parseBigIntId(bankAccountId, 'bankAccountId'),
+        {
+          companyId: ctx.companyId,
+          employeeId: ctx.employeeId,
+          permissions: ctx.grantedPermissions,
+        }
+      );
     } catch (error) {
       throw sanitizeBankingCryptoError(error, 'decrypt');
     }
@@ -123,9 +138,12 @@ export const deleteSupplierBankAccountServerFn = createServerFn({ method: 'POST'
     const ctx = await requireAuthorizedSupplierContext('suppliers.bank.manage', {
       isMutation: true,
     });
-    await getBankingService().deleteBankAccount(BigInt(bankAccountId), {
-      companyId: ctx.companyId,
-      employeeId: ctx.employeeId,
-    });
+    await getBankingService().deleteBankAccount(
+      parseBigIntId(bankAccountId, 'bankAccountId'),
+      {
+        companyId: ctx.companyId,
+        employeeId: ctx.employeeId,
+      }
+    );
     return { success: true };
   });

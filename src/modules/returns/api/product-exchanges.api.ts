@@ -18,6 +18,7 @@ export const executeProductExchangeServerFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const ctx = await requireAuthenticatedContext({
       requiredPermission: ['pos.exchange.create', 'returns.exchanges'],
+      isMutation: true,
     });
     const { actorEmployeeId: _ignored, ...payload } = data;
     return await productExchangeService.executeProductExchange(

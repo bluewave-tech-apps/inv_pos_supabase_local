@@ -12,6 +12,7 @@ import {
   type CreatePriceScheduleInput,
   type ApprovePriceScheduleInput,
 } from '../schemas/supplier-pricing.schema';
+import { parseBigIntId } from '../utils/supplier-auth.server';
 import { SupplierAuditService } from './supplier-audit.service';
 import type {
   SupplierProductPriceDTO,
@@ -33,8 +34,11 @@ export class SupplierPricingService {
     context: { companyId: bigint; employeeId: bigint }
   ): Promise<SupplierProductPriceDTO> {
     const validated = CreatePriceScheduleSchema.parse(input);
-    const supplierProductId = BigInt(validated.supplierProductId);
-    const currencyId = parseInt(validated.currencyId, 10);
+    const supplierProductId = parseBigIntId(
+      validated.supplierProductId,
+      'supplierProductId'
+    );
+    const currencyId = Number(parseBigIntId(validated.currencyId, 'currencyId'));
 
     // Verify mapping exists and belongs to company
     const mapping = await prisma.supplierProduct.findFirstOrThrow({
@@ -96,7 +100,7 @@ export class SupplierPricingService {
     context: { companyId: bigint; employeeId: bigint }
   ): Promise<SupplierProductPriceDTO> {
     const validated = ApprovePriceScheduleSchema.parse(input);
-    const priceScheduleId = BigInt(validated.priceScheduleId);
+    const priceScheduleId = parseBigIntId(validated.priceScheduleId, 'priceScheduleId');
 
     const existing = await prisma.supplierProductPrice.findFirstOrThrow({
       where: {

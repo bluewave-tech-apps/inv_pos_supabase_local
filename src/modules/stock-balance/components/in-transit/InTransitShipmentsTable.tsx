@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { formatLocaleDateTime, formatLocaleNumber } from '@/lib/i18n/format';
 import type { InTransitShipmentDTO } from '../../types/stock-balance.types';
 
 interface InTransitShipmentsTableProps {
@@ -45,25 +46,13 @@ interface InTransitShipmentsTableProps {
   onViewHistoryStandalone: (shipment: InTransitShipmentDTO) => void;
 }
 
-function formatQty(val: string | number | null | undefined): string {
+function formatQty(val: string | number | null | undefined, language?: string): string {
   const num = typeof val === 'string' ? parseFloat(val) : (val ?? 0);
-  if (!Number.isFinite(num)) return '0';
-  return num.toLocaleString(undefined, {
+  if (!Number.isFinite(num)) return formatLocaleNumber(0, language);
+  return formatLocaleNumber(num, language, {
     minimumFractionDigits: 0,
     maximumFractionDigits: 4,
   });
-}
-
-function formatTransitAge(ageHours: number): string {
-  if (ageHours < 1) {
-    return `${Math.max(1, Math.round(ageHours * 60))}m`;
-  }
-  if (ageHours < 24) {
-    return `${Math.round(ageHours)}h`;
-  }
-  const days = Math.floor(ageHours / 24);
-  const remHours = Math.round(ageHours % 24);
-  return remHours > 0 ? `${days}d ${remHours}h` : `${days}d`;
 }
 
 export function InTransitShipmentsTable({
@@ -74,8 +63,31 @@ export function InTransitShipmentsTable({
   onRecallStandalone,
   onViewHistoryStandalone,
 }: InTransitShipmentsTableProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
+
+  const formatTransitAge = (ageHours: number): string => {
+    if (ageHours < 1) {
+      return t('stockBalance.inTransit.ageUnits.minutes', {
+        count: formatLocaleNumber(Math.max(1, Math.round(ageHours * 60)), i18n.language),
+      });
+    }
+    if (ageHours < 24) {
+      return t('stockBalance.inTransit.ageUnits.hours', {
+        count: formatLocaleNumber(Math.round(ageHours), i18n.language),
+      });
+    }
+    const days = Math.floor(ageHours / 24);
+    const remHours = Math.round(ageHours % 24);
+    return remHours > 0
+      ? t('stockBalance.inTransit.ageUnits.daysHours', {
+          days: formatLocaleNumber(days, i18n.language),
+          hours: formatLocaleNumber(remHours, i18n.language),
+        })
+      : t('stockBalance.inTransit.ageUnits.days', {
+          days: formatLocaleNumber(days, i18n.language),
+        });
+  };
 
   const toggleExpand = (id: string) => {
     setExpandedIds((prev) => {
@@ -127,7 +139,11 @@ export function InTransitShipmentsTable({
     () => [
       {
         id: 'expand',
-        header: () => <span className="sr-only">Expand</span>,
+        header: () => (
+          <span className="sr-only">
+            {t('stockBalance.inTransit.tableExpanded.expandSr', 'Expand')}
+          </span>
+        ),
         cell: ({ row }) => {
           const isOpen = expandedIds.has(row.original.id);
           return (
@@ -137,12 +153,16 @@ export function InTransitShipmentsTable({
               size="icon"
               className="h-7 w-7 text-muted-foreground"
               onClick={() => toggleExpand(row.original.id)}
-              aria-label={isOpen ? 'Collapse items' : 'Expand items'}
+              aria-label={
+                isOpen
+                  ? t('stockBalance.inTransit.tableExpanded.collapseItems', 'Collapse items')
+                  : t('stockBalance.inTransit.tableExpanded.expandItems', 'Expand items')
+              }
             >
               {isOpen ? (
                 <ChevronDown className="h-4 w-4" />
               ) : (
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRight className="h-4 w-4 rtl:rotate-180" />
               )}
             </Button>
           );
@@ -165,12 +185,14 @@ export function InTransitShipmentsTable({
                   variant="outline"
                   className="h-4 px-1.5 text-[10px] font-mono text-muted-foreground"
                 >
-                  {s.sourceType === 'STANDALONE_DISPATCH' ? 'Quick TD' : 'Formal TRF'}
+                  {s.sourceType === 'STANDALONE_DISPATCH'
+                    ? t('stockBalance.inTransit.tableExpanded.quickTdBadge', 'Quick TD')
+                    : t('stockBalance.inTransit.tableExpanded.formalTrfBadge', 'Formal TRF')}
                 </Badge>
               </div>
               {s.referenceId && (
                 <span className="text-[11px] font-mono text-muted-foreground">
-                  Ref: {s.referenceId}
+                  {t('stockBalance.comboboxes.refPrefix', { ref: s.referenceId })}
                 </span>
               )}
               {s.notes && (
@@ -203,7 +225,7 @@ export function InTransitShipmentsTable({
                   {originWarehouse.branchName ? ` • ${originWarehouse.branchName}` : ''}
                 </span>
               </div>
-              <ArrowRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+              <ArrowRight className="h-3.5 w-3.5 text-muted-foreground shrink-0 rtl:rotate-180" />
               <div className="flex flex-col">
                 <span className="font-medium text-foreground">
                   {destinationWarehouse.name}
@@ -235,7 +257,7 @@ export function InTransitShipmentsTable({
                   <AlertTriangle className="w-2.5 h-2.5" />
                   <span>
                     {t('stockBalance.inTransit.overdueSla', 'SLA > {{hours}}h', {
-                      hours: s.slaHours,
+                      hours: formatLocaleNumber(s.slaHours, i18n.language),
                     })}
                   </span>
                 </Badge>
@@ -257,7 +279,7 @@ export function InTransitShipmentsTable({
                 {formatTransitAge(s.ageHours)}
               </span>
               <span className="text-[10px] text-muted-foreground">
-                {new Date(s.dispatchedAt).toLocaleString()}
+                {formatLocaleDateTime(s.dispatchedAt, i18n.language)}
               </span>
             </div>
           );
@@ -281,10 +303,13 @@ export function InTransitShipmentsTable({
                       : 'text-muted-foreground'
                   }
                 >
-                  {formatQty(s.totalRemainingInTransitQty)} left
+                  {t('stockBalance.inTransit.tableExpanded.remainingShort', {
+                    qty: formatQty(s.totalRemainingInTransitQty, i18n.language),
+                  })}
                 </span>
                 <span className="text-[11px] text-muted-foreground">
-                  {formatQty(s.totalClearedQty)} / {formatQty(s.totalDispatchedQty)}
+                  {formatQty(s.totalClearedQty, i18n.language)} /{' '}
+                  {formatQty(s.totalDispatchedQty, i18n.language)}
                 </span>
               </div>
               <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
@@ -300,7 +325,10 @@ export function InTransitShipmentsTable({
                 />
               </div>
               <span className="text-[10px] text-muted-foreground">
-                {s.lines.length} item(s) • {s.receiptsCount} receipt(s)
+                {t('stockBalance.inTransit.tableExpanded.itemsAndReceipts', {
+                  items: formatLocaleNumber(s.lines.length, i18n.language),
+                  receipts: formatLocaleNumber(s.receiptsCount, i18n.language),
+                })}
               </span>
             </div>
           );
@@ -309,7 +337,7 @@ export function InTransitShipmentsTable({
       {
         id: 'actions',
         header: () => (
-          <div className="text-right">
+          <div className="text-end">
             {t('stockBalance.inTransit.table.actions', 'Actions')}
           </div>
         ),
@@ -329,8 +357,8 @@ export function InTransitShipmentsTable({
                       to="/inventory/transfers/receive/$transferId"
                       params={{ transferId: s.formalTransferId }}
                     >
-                      <PackageCheck className="h-3.5 w-3.5 mr-1" />
-                      Receive
+                      <PackageCheck className="h-3.5 w-3.5 me-1" />
+                      {t('stockBalance.inTransit.actions.receive', 'Receive')}
                     </Link>
                   </Button>
                 )}
@@ -339,7 +367,10 @@ export function InTransitShipmentsTable({
                   size="icon"
                   variant="ghost"
                   className="h-7 w-7 text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950"
-                  title="Inspect Formal Transfer"
+                  title={t(
+                    'stockBalance.inTransit.actions.inspectFormalTransfer',
+                    'Inspect Formal Transfer'
+                  )}
                 >
                   <Link
                     to="/inventory/transfers/$transferId"
@@ -362,7 +393,7 @@ export function InTransitShipmentsTable({
                     className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                     onClick={() => onReceiveStandalone(s)}
                   >
-                    <PackageCheck className="h-3.5 w-3.5 mr-1" />
+                    <PackageCheck className="h-3.5 w-3.5 me-1" />
                     {t('stockBalance.inTransit.actions.receive', 'Receive')}
                   </Button>
                   <span
@@ -386,7 +417,10 @@ export function InTransitShipmentsTable({
                       disabled={!canApproveAdjustments}
                       className="h-7 w-7 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950 disabled:opacity-40"
                       onClick={() => onRecallStandalone(s)}
-                      aria-label="Recall transfer dispatch to source"
+                      aria-label={t(
+                        'stockBalance.inTransit.actions.recallAria',
+                        'Recall transfer dispatch to source'
+                      )}
                     >
                       <Undo2 className="h-3.5 w-3.5" />
                     </Button>
@@ -400,7 +434,7 @@ export function InTransitShipmentsTable({
                   className="h-7 px-2.5 text-xs"
                   onClick={() => onViewHistoryStandalone(s)}
                 >
-                  <History className="h-3.5 w-3.5 mr-1" />
+                  <History className="h-3.5 w-3.5 me-1" />
                   {t('stockBalance.inTransit.actions.history', 'Receipt History')}
                 </Button>
               )}
@@ -412,6 +446,7 @@ export function InTransitShipmentsTable({
     [
       canApproveAdjustments,
       expandedIds,
+      i18n.language,
       onRecallStandalone,
       onReceiveStandalone,
       onViewHistoryStandalone,
@@ -496,14 +531,36 @@ export function InTransitShipmentsTable({
                           <Table>
                             <TableHeader>
                               <TableRow className="text-[11px] bg-muted/40">
-                                <TableHead>Item / SKU</TableHead>
-                                <TableHead>Batch / Origin Bin</TableHead>
-                                <TableHead className="text-right">Dispatched</TableHead>
-                                <TableHead className="text-right">Intact</TableHead>
-                                <TableHead className="text-right">Damaged</TableHead>
-                                <TableHead className="text-right">Shortage</TableHead>
-                                <TableHead className="text-right">Recalled</TableHead>
-                                <TableHead className="text-right">Remaining In Transit</TableHead>
+                                <TableHead>
+                                  {t('stockBalance.inTransit.tableExpanded.itemDetails', 'Item / SKU')}
+                                </TableHead>
+                                <TableHead>
+                                  {t(
+                                    'stockBalance.inTransit.tableExpanded.batchOriginBin',
+                                    'Batch / Origin Bin'
+                                  )}
+                                </TableHead>
+                                <TableHead className="text-end">
+                                  {t('stockBalance.inTransit.tableExpanded.dispatchedQty', 'Dispatched')}
+                                </TableHead>
+                                <TableHead className="text-end">
+                                  {t('stockBalance.inTransit.tableExpanded.intactQty', 'Intact')}
+                                </TableHead>
+                                <TableHead className="text-end">
+                                  {t('stockBalance.inTransit.tableExpanded.damagedQty', 'Damaged')}
+                                </TableHead>
+                                <TableHead className="text-end">
+                                  {t('stockBalance.inTransit.tableExpanded.shortageQty', 'Shortage')}
+                                </TableHead>
+                                <TableHead className="text-end">
+                                  {t('stockBalance.inTransit.tableExpanded.recalledQty', 'Recalled')}
+                                </TableHead>
+                                <TableHead className="text-end">
+                                  {t(
+                                    'stockBalance.inTransit.tableExpanded.remainingQty',
+                                    'Remaining In Transit'
+                                  )}
+                                </TableHead>
                               </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -516,35 +573,43 @@ export function InTransitShipmentsTable({
                                     <div className="font-medium">{line.itemName}</div>
                                     <div className="text-[11px] font-mono text-muted-foreground">
                                       {line.inventoryCode}
-                                      {line.sku ? ` • SKU: ${line.sku}` : ''}
+                                      {line.sku
+                                        ? ` • ${t('stockBalance.comboboxes.skuLabel', { sku: line.sku })}`
+                                        : ''}
                                     </div>
                                   </TableCell>
                                   <TableCell className="text-[11px] font-mono text-muted-foreground">
-                                    {line.batchNumber ? `Batch: ${line.batchNumber}` : '—'}
+                                    {line.batchNumber
+                                      ? t('stockBalance.inTransit.tableExpanded.batchPrefix', {
+                                          batch: line.batchNumber,
+                                        })
+                                      : '—'}
                                     {line.originLocationCode
-                                      ? ` • From Bin: ${line.originLocationCode}`
+                                      ? ` • ${t('stockBalance.inTransit.tableExpanded.fromBinPrefix', {
+                                          bin: line.originLocationCode,
+                                        })}`
                                       : ''}
                                   </TableCell>
-                                  <TableCell className="text-right font-mono">
-                                    {formatQty(line.quantityDispatched)}{' '}
+                                  <TableCell className="text-end font-mono">
+                                    {formatQty(line.quantityDispatched, i18n.language)}{' '}
                                     <span className="text-[10px] text-muted-foreground">
                                       {line.uomCode}
                                     </span>
                                   </TableCell>
-                                  <TableCell className="text-right font-mono text-emerald-600 dark:text-emerald-400">
-                                    {formatQty(line.quantityReceivedIntact)}
+                                  <TableCell className="text-end font-mono text-emerald-600 dark:text-emerald-400">
+                                    {formatQty(line.quantityReceivedIntact, i18n.language)}
                                   </TableCell>
-                                  <TableCell className="text-right font-mono text-rose-600 dark:text-rose-400">
-                                    {formatQty(line.quantityReceivedDamaged)}
+                                  <TableCell className="text-end font-mono text-rose-600 dark:text-rose-400">
+                                    {formatQty(line.quantityReceivedDamaged, i18n.language)}
                                   </TableCell>
-                                  <TableCell className="text-right font-mono text-amber-600 dark:text-amber-400">
-                                    {formatQty(line.quantityShortage)}
+                                  <TableCell className="text-end font-mono text-amber-600 dark:text-amber-400">
+                                    {formatQty(line.quantityShortage, i18n.language)}
                                   </TableCell>
-                                  <TableCell className="text-right font-mono text-muted-foreground">
-                                    {formatQty(line.quantityReturnedToSource)}
+                                  <TableCell className="text-end font-mono text-muted-foreground">
+                                    {formatQty(line.quantityReturnedToSource, i18n.language)}
                                   </TableCell>
-                                  <TableCell className="text-right font-mono font-bold text-indigo-600 dark:text-indigo-400">
-                                    {formatQty(line.quantityRemainingInTransit)}{' '}
+                                  <TableCell className="text-end font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                                    {formatQty(line.quantityRemainingInTransit, i18n.language)}{' '}
                                     <span className="text-[10px] font-normal text-muted-foreground">
                                       {line.uomCode}
                                     </span>

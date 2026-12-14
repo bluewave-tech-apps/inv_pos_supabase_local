@@ -7,6 +7,7 @@
 import React from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber } from '@/lib/i18n/format';
 import {
   Table,
   TableHeader,
@@ -47,7 +48,7 @@ export const SupplierTable: React.FC<SupplierTableProps> = ({
   onPageChange,
 }) => {
   const navigate = useNavigate();
-  const { t } = useTranslation('suppliers');
+  const { t, i18n } = useTranslation('suppliers');
 
   const handleRowClick = (supplierId: string) => {
     navigate({
@@ -58,10 +59,10 @@ export const SupplierTable: React.FC<SupplierTableProps> = ({
 
   const renderSortIndicator = (field: string) => {
     if (sortBy !== field) {
-      return <ArrowUpDown className="ml-1 h-3 w-3 opacity-40 inline" />;
+      return <ArrowUpDown className="ms-1 h-3 w-3 opacity-40 inline" />;
     }
     return (
-      <span className="ml-1 text-primary text-xs">
+      <span className="ms-1 text-primary text-xs">
         {sortOrder === 'asc' ? '▲' : '▼'}
       </span>
     );
@@ -90,7 +91,7 @@ export const SupplierTable: React.FC<SupplierTableProps> = ({
               <TableHead className="text-xs font-semibold">{t('fields.compliance', 'Compliance')}</TableHead>
               <TableHead className="text-xs font-semibold">{t('fields.paymentCredit', 'Payment / Credit')}</TableHead>
               <TableHead className="text-xs font-semibold">{t('fields.primaryContact', 'Primary Contact')}</TableHead>
-              <TableHead className="text-right text-xs font-semibold">{t('fields.actions', 'Actions')}</TableHead>
+              <TableHead className="text-end text-xs font-semibold">{t('fields.actions')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -134,10 +135,27 @@ export const SupplierTable: React.FC<SupplierTableProps> = ({
                     <ComplianceStatusBadge status={s.complianceStatus} />
                   </TableCell>
                   <TableCell className="text-xs">
-                    <div className="font-medium text-foreground">{s.paymentMode}</div>
+                    <div className="font-medium text-foreground">
+                      {t(`enums.paymentMode.${s.paymentMode}`, { defaultValue: s.paymentMode })}
+                    </div>
                     <div className="text-muted-foreground">
-                      Limit: {parseFloat(s.creditLimit) > 0 ? parseFloat(s.creditLimit).toLocaleString() : '0.00'}
-                      {s.creditPeriodDays > 0 ? ` (${s.creditPeriodDays}d)` : ''}
+                      {t('table.creditLimitValue', {
+                        limit:
+                          parseFloat(s.creditLimit) > 0
+                            ? formatLocaleNumber(parseFloat(s.creditLimit), i18n.language, {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })
+                            : formatLocaleNumber(0, i18n.language, {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              }),
+                      })}
+                      {s.creditPeriodDays > 0
+                        ? ` ${t('table.creditPeriodDays', {
+                            days: formatLocaleNumber(s.creditPeriodDays, i18n.language),
+                          })}`
+                        : ''}
                     </div>
                   </TableCell>
                   <TableCell className="text-xs">
@@ -146,13 +164,13 @@ export const SupplierTable: React.FC<SupplierTableProps> = ({
                         <div className="font-medium text-foreground">{s.primaryContactName}</div>
                         <div className="text-muted-foreground flex items-center gap-2 text-[11px]">
                           {s.primaryContactPhone && (
-                            <span className="flex items-center gap-0.5">
+                            <span className="flex items-center gap-0.5" dir="ltr">
                               <Phone className="h-2.5 w-2.5" />
                               {s.primaryContactPhone}
                             </span>
                           )}
                           {s.primaryContactEmail && (
-                            <span className="flex items-center gap-0.5">
+                            <span className="flex items-center gap-0.5" dir="ltr">
                               <Mail className="h-2.5 w-2.5" />
                               {s.primaryContactEmail}
                             </span>
@@ -160,16 +178,16 @@ export const SupplierTable: React.FC<SupplierTableProps> = ({
                         </div>
                       </div>
                     ) : (
-                      <span className="text-muted-foreground">—</span>
+                      <span className="text-muted-foreground">{t('common.none')}</span>
                     )}
                   </TableCell>
-                  <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                  <TableCell className="text-end" onClick={(e) => e.stopPropagation()}>
                     <Button
                       variant="ghost"
                       size="sm"
                       className="h-8 w-8 p-0"
                       onClick={() => handleRowClick(s.id)}
-                      title="View Profile"
+                      title={t('table.viewProfile')}
                     >
                       <Eye className="h-4 w-4 text-muted-foreground hover:text-foreground" />
                     </Button>
@@ -184,8 +202,11 @@ export const SupplierTable: React.FC<SupplierTableProps> = ({
       {/* Pagination Footer */}
       <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
         <div>
-          Showing {suppliers.length > 0 ? (page - 1) * limit + 1 : 0} to{' '}
-          {Math.min(page * limit, total)} of {total} suppliers
+          {t('table.showingRange', {
+            from: formatLocaleNumber(suppliers.length > 0 ? (page - 1) * limit + 1 : 0, i18n.language),
+            to: formatLocaleNumber(Math.min(page * limit, total), i18n.language),
+            total: formatLocaleNumber(total, i18n.language),
+          })}
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -195,11 +216,14 @@ export const SupplierTable: React.FC<SupplierTableProps> = ({
             disabled={page <= 1 || isLoading}
             onClick={() => onPageChange(page - 1)}
           >
-            <ChevronLeft className="h-4 w-4 mr-1" />
-            Previous
+            <ChevronLeft className="h-4 w-4 me-1 rtl:rotate-180" />
+            {t('table.previous')}
           </Button>
           <span className="font-medium">
-            Page {page} of {totalPages}
+            {t('table.pageOf', {
+              page: formatLocaleNumber(page, i18n.language),
+              totalPages: formatLocaleNumber(totalPages, i18n.language),
+            })}
           </span>
           <Button
             variant="outline"
@@ -208,8 +232,8 @@ export const SupplierTable: React.FC<SupplierTableProps> = ({
             disabled={page >= totalPages || isLoading}
             onClick={() => onPageChange(page + 1)}
           >
-            Next
-            <ChevronRight className="h-4 w-4 ml-1" />
+            {t('table.next')}
+            <ChevronRight className="h-4 w-4 ms-1 rtl:rotate-180" />
           </Button>
         </div>
       </div>

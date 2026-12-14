@@ -3,8 +3,9 @@
  * Feature: 007-stock-balance-engine (US7 / T050)
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { RotateCcw, AlertTriangle, CheckCircle2, Loader2, AlertCircle } from 'lucide-react';
 import {
   Dialog,
@@ -40,16 +41,28 @@ export function TransactionReversalDialog({
   onSuccess,
   targetTransaction,
 }: TransactionReversalDialogProps) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [reversalReason, setReversalReason] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    if (!isOpen && closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
     setReversalReason('');
     setErrorMessage(null);
     setSuccessMessage(null);
+    return () => {
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
   }, [isOpen, targetTransaction?.id]);
 
   const isTransferBlocked =
@@ -64,7 +77,12 @@ export function TransactionReversalDialog({
     setSuccessMessage(null);
 
     if (!reversalReason.trim() || reversalReason.trim().length < 5) {
-      setErrorMessage('Please provide a detailed business justification reason (minimum 5 characters).');
+      setErrorMessage(
+        t(
+          'stockBalance.transactions.reversalDialog.validationReason',
+          'Please provide a detailed business justification reason (minimum 5 characters).'
+        )
+      );
       return;
     }
 
@@ -81,30 +99,43 @@ export function TransactionReversalDialog({
 
       await invalidateStockQueries(queryClient);
       setSuccessMessage(
-        `Compensatory Reversal ${result.transactionNumber} posted successfully! Original status transitioned to REVERSED.`
+        t('stockBalance.transactions.reversalDialog.successToast', {
+          number: result.transactionNumber,
+        })
       );
-      setTimeout(() => {
+      closeTimerRef.current = setTimeout(() => {
         onSuccess?.();
         onClose();
         setReversalReason('');
       }, 1300);
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Failed to reverse inventory transaction');
+      setErrorMessage(
+        err?.message ||
+          t(
+            'stockBalance.transactions.reversalDialog.errorFailed',
+            'Failed to reverse inventory transaction'
+          )
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && !isSubmitting && onClose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <div className="flex items-center gap-2">
             <RotateCcw className="w-5 h-5 text-amber-600" />
-            <DialogTitle>Reverse Inventory Transaction</DialogTitle>
+            <DialogTitle>
+              {t('stockBalance.transactions.reversalDialog.title', 'Reverse Inventory Transaction')}
+            </DialogTitle>
           </div>
           <DialogDescription>
-            Post an immutable compensatory reversal document that generates inverse ledger entries.
+            {t(
+              'stockBalance.transactions.reversalDialog.description',
+              'Post an immutable compensatory reversal document that generates inverse ledger entries.'
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -126,18 +157,27 @@ export function TransactionReversalDialog({
           {targetTransaction && (
             <div className="p-3 bg-muted/40 rounded-lg border space-y-1 text-sm">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Document #:</span>
+                <span className="text-muted-foreground">
+                  {t('stockBalance.transactions.reversalDialog.documentLabel', 'Document #:')}
+                </span>
                 <span className="font-mono font-semibold">{targetTransaction.transactionNumber}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Type:</span>
+                <span className="text-muted-foreground">
+                  {t('stockBalance.transactions.reversalDialog.typeLabel', 'Type:')}
+                </span>
                 <Badge variant="outline" className="text-xs">
-                  {targetTransaction.transactionType}
+                  {t(
+                    `stockBalance.transactionTypes.${targetTransaction.transactionType}`,
+                    targetTransaction.transactionType
+                  )}
                 </Badge>
               </div>
               {targetTransaction.warehouseName && (
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Warehouse:</span>
+                  <span className="text-muted-foreground">
+                    {t('stockBalance.transactions.reversalDialog.warehouseLabel', 'Warehouse:')}
+                  </span>
                   <span>{targetTransaction.warehouseName}</span>
                 </div>
               )}
@@ -148,27 +188,40 @@ export function TransactionReversalDialog({
             <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-md text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
-                Posted <strong>{targetTransaction?.transactionType}</strong> documents cannot be
-                reversed directly (011 FR-029). Use formal receiving, transfer exception
-                reconciliation, or the Recall to Source action for open standalone dispatches.
+                {t('stockBalance.transactions.reversalDialog.fr029BlockedNotice', {
+                  type: t(
+                    `stockBalance.transactionTypes.${targetTransaction?.transactionType}`,
+                    targetTransaction?.transactionType ?? ''
+                  ),
+                })}
               </span>
             </div>
           ) : (
             <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-md text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
-                This will generate an immutable <strong>INVENTORY_REVERSAL</strong> document with mirror opposite quantities. Original records will NOT be deleted.
+                {t(
+                  'stockBalance.transactions.reversalDialog.warningText',
+                  'This will generate an immutable INVENTORY_REVERSAL document with mirror opposite quantities. Original records will NOT be deleted.'
+                )}
               </span>
             </div>
           )}
 
           <div className="space-y-2">
             <Label htmlFor="reversal-reason">
-              Business Justification / Reversal Reason <span className="text-destructive">*</span>
+              {t(
+                'stockBalance.transactions.reversalDialog.reasonLabel',
+                'Business Justification / Reversal Reason'
+              )}{' '}
+              <span className="text-destructive">*</span>
             </Label>
             <Input
               id="reversal-reason"
-              placeholder="e.g. Erroneous quantity entered during physical receiving"
+              placeholder={t(
+                'stockBalance.transactions.reversalDialog.reasonPlaceholder',
+                'e.g. Erroneous quantity entered during physical receiving'
+              )}
               value={reversalReason}
               onChange={(e) => setReversalReason(e.target.value)}
               disabled={isSubmitting || isTransferBlocked}
@@ -179,15 +232,15 @@ export function TransactionReversalDialog({
 
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
-              Cancel
+              {t('stockBalance.transactions.reversalDialog.cancel', 'Cancel')}
             </Button>
             <Button
               type="submit"
               disabled={isSubmitting || isTransferBlocked}
               className="bg-amber-600 hover:bg-amber-700 text-white"
             >
-              {isSubmitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-              Execute Reversal
+              {isSubmitting && <Loader2 className="w-4 h-4 me-2 animate-spin" />}
+              {t('stockBalance.transactions.reversalDialog.submit', 'Execute Reversal')}
             </Button>
           </DialogFooter>
         </form>

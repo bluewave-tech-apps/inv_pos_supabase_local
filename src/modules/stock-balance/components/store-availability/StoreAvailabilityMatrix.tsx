@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Table,
   TableBody,
@@ -16,6 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Eye, Layers, Search, Warehouse as WarehouseIcon } from 'lucide-react';
+import { formatLocaleNumber } from '@/lib/i18n/format';
 import type { ItemStoreAvailability } from '../../types/stock-balance.types';
 
 interface StoreAvailabilityMatrixProps {
@@ -26,9 +28,9 @@ interface StoreAvailabilityMatrixProps {
 
 export function StoreAvailabilityMatrix({
   items,
-  storeName,
   onSelectWarehouseBreakdown,
 }: StoreAvailabilityMatrixProps) {
+  const { t, i18n } = useTranslation();
   const [searchTerm, setSearchTerm] = useState('');
 
   const filteredItems = items.filter(
@@ -37,21 +39,35 @@ export function StoreAvailabilityMatrix({
       item.stockUomName.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const fmtQty = (val: string | number, minFrac = 2, maxFrac = 4) => {
+    const num = typeof val === 'string' ? parseFloat(val) : val;
+    if (!Number.isFinite(num)) return formatLocaleNumber(0, i18n.language);
+    return formatLocaleNumber(num, i18n.language, {
+      minimumFractionDigits: minFrac,
+      maximumFractionDigits: maxFrac,
+    });
+  };
+
   return (
     <div className="space-y-4">
       {/* Search Bar */}
       <div className="flex items-center justify-between gap-3">
         <div className="relative flex-1 max-w-sm">
-          <Search className="w-4 h-4 absolute left-3 top-2.5 text-muted-foreground" />
+          <Search className="w-4 h-4 absolute start-3 top-2.5 text-muted-foreground" />
           <Input
-            placeholder="Search items by code or UOM..."
+            placeholder={t(
+              'stockBalance.storeAvailability.matrix.searchPlaceholder',
+              'Search items by code or UOM...'
+            )}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-9 h-9 text-xs"
+            className="ps-9 h-9 text-xs"
           />
         </div>
         <div className="text-xs text-muted-foreground">
-          Showing <span className="font-semibold">{filteredItems.length}</span> items
+          {t('stockBalance.storeAvailability.matrix.showingCount', {
+            count: formatLocaleNumber(filteredItems.length, i18n.language),
+          })}
         </div>
       </div>
 
@@ -60,13 +76,23 @@ export function StoreAvailabilityMatrix({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Inventory Code</TableHead>
-              <TableHead>Stock UOM</TableHead>
-              <TableHead className="text-right">Total Available</TableHead>
-              <TableHead className="text-right">Physical On-Hand</TableHead>
-              <TableHead className="text-right">Reserved</TableHead>
-              <TableHead>Assigned Warehouses</TableHead>
-              <TableHead className="text-center w-24">Routing</TableHead>
+              <TableHead>{t('stockBalance.storeAvailability.matrix.itemColumn', 'Inventory Code')}</TableHead>
+              <TableHead>{t('stockBalance.storeAvailability.matrix.uomColumn', 'Stock UOM')}</TableHead>
+              <TableHead className="text-end">
+                {t('stockBalance.storeAvailability.matrix.sellableAtp', 'Total Available')}
+              </TableHead>
+              <TableHead className="text-end">
+                {t('stockBalance.storeAvailability.matrix.totalOnHand', 'Physical On-Hand')}
+              </TableHead>
+              <TableHead className="text-end">
+                {t('stockBalance.storeAvailability.matrix.totalReserved', 'Reserved')}
+              </TableHead>
+              <TableHead>
+                {t('stockBalance.storeAvailability.matrix.routingSources', 'Assigned Warehouses')}
+              </TableHead>
+              <TableHead className="text-center w-24">
+                {t('stockBalance.storeAvailability.matrix.actions', 'Routing')}
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -75,7 +101,12 @@ export function StoreAvailabilityMatrix({
                 <TableCell colSpan={7} className="h-32 text-center text-muted-foreground text-sm">
                   <div className="flex flex-col items-center justify-center gap-1">
                     <Layers className="w-6 h-6 text-muted-foreground/60" />
-                    <p>No inventory items found matching filter.</p>
+                    <p>
+                      {t(
+                        'stockBalance.storeAvailability.matrix.emptyTitle',
+                        'No inventory items found matching filter.'
+                      )}
+                    </p>
                   </div>
                 </TableCell>
               </TableRow>
@@ -88,7 +119,7 @@ export function StoreAvailabilityMatrix({
                   <TableCell className="text-xs text-muted-foreground">
                     {item.stockUomName}
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="text-end">
                     <span
                       className={`text-xs font-bold ${
                         parseFloat(item.totalStoreAvailable) > 0
@@ -96,23 +127,14 @@ export function StoreAvailabilityMatrix({
                           : 'text-rose-600 dark:text-rose-400'
                       }`}
                     >
-                      {parseFloat(item.totalStoreAvailable).toLocaleString(undefined, {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 4,
-                      })}
+                      {fmtQty(item.totalStoreAvailable)}
                     </span>
                   </TableCell>
-                  <TableCell className="text-right text-xs">
-                    {parseFloat(item.totalStoreOnHand).toLocaleString(undefined, {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 4,
-                    })}
+                  <TableCell className="text-end text-xs">
+                    {fmtQty(item.totalStoreOnHand)}
                   </TableCell>
-                  <TableCell className="text-right text-xs text-muted-foreground">
-                    {parseFloat(item.totalStoreReserved).toLocaleString(undefined, {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 4,
-                    })}
+                  <TableCell className="text-end text-xs text-muted-foreground">
+                    {fmtQty(item.totalStoreReserved)}
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1">
@@ -121,10 +143,13 @@ export function StoreAvailabilityMatrix({
                           key={wh.warehouseId}
                           variant="secondary"
                           className="text-[10px] px-1.5 py-0.5"
-                          title={`Priority ${wh.priority} | ${wh.quantityAvailable} available`}
+                          title={t('stockBalance.storeAvailability.matrix.routingBadgeTitle', {
+                            priority: formatLocaleNumber(wh.priority, i18n.language),
+                            available: fmtQty(wh.quantityAvailable, 0, 2),
+                          })}
                         >
-                          <WarehouseIcon className="w-3 h-3 mr-1" />
-                          {wh.warehouseCode}: {parseFloat(wh.quantityAvailable).toFixed(0)}
+                          <WarehouseIcon className="w-3 h-3 me-1" />
+                          {wh.warehouseCode}: {fmtQty(wh.quantityAvailable, 0, 0)}
                         </Badge>
                       ))}
                     </div>
@@ -136,8 +161,8 @@ export function StoreAvailabilityMatrix({
                       className="h-7 px-2 text-xs"
                       onClick={() => onSelectWarehouseBreakdown?.(item)}
                     >
-                      <Eye className="w-3.5 h-3.5 mr-1" />
-                      Details
+                      <Eye className="w-3.5 h-3.5 me-1" />
+                      {t('stockBalance.storeAvailability.matrix.viewBreakdown', 'Details')}
                     </Button>
                   </TableCell>
                 </TableRow>

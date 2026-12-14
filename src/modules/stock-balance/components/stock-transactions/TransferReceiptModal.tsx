@@ -12,9 +12,7 @@
  * - Strict remaining-in-transit over-receipt guards & "Receive All Intact" quick-fill
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertCircle,
   AlertTriangle,
@@ -30,7 +28,15 @@ import {
   RotateCcw,
   ShieldAlert,
   Sparkles,
-} from 'lucide-react';
+} from 'lucide-react'
+import type React from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -38,14 +44,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Separator } from '@/components/ui/separator';
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Separator } from '@/components/ui/separator'
 import {
   Table,
   TableBody,
@@ -53,80 +55,67 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Textarea } from '@/components/ui/textarea';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-import { cn } from '@/lib/utils';
+} from '@/components/ui/table'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Textarea } from '@/components/ui/textarea'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { formatLocaleDateTime, formatLocaleNumber } from '@/lib/i18n/format'
+import { cn } from '@/lib/utils'
 import {
   getTransferDispatchDetailServerFn,
   postTransferReceiptServerFn,
-} from '../../api/stock-transactions.server';
-import type { TransferDispatchOrderDetailDTO } from '../../types/stock-balance.types';
-import {
-  TransferDispatchCombobox,
-  WarehouseCombobox,
-  WarehouseLocationCombobox,
-} from '../common';
-import { invalidateStockQueries } from '../../utils/invalidate-stock-queries';
+} from '../../api/stock-transactions.server'
+import type { TransferDispatchOrderDetailDTO } from '../../types/stock-balance.types'
+import { invalidateStockQueries } from '../../utils/invalidate-stock-queries'
+import { TransferDispatchCombobox, WarehouseCombobox, WarehouseLocationCombobox } from '../common'
 
 interface ReceiptLineFormState {
-  key: string;
-  inventoryItemId: string;
-  inventoryCode: string;
-  itemName: string;
-  sku: string | null;
-  uomCode: string | null;
-  batchId: string | null;
-  batchNumber: string | null;
-  originLocationCode: string | null;
-  dispatchedQty: number;
-  prevIntactQty: number;
-  prevDamagedQty: number;
-  prevShortageQty: number;
-  remainingInTransit: number;
-  quantityReceivedIntact: string;
-  quantityDamaged: string;
-  quantityShortage: string;
-  destinationLocationId: string;
-  damagedLocationId: string;
-  damageNotes: string;
-  shortageNotes: string;
+  key: string
+  inventoryItemId: string
+  inventoryCode: string
+  itemName: string
+  sku: string | null
+  uomCode: string | null
+  batchId: string | null
+  batchNumber: string | null
+  originLocationCode: string | null
+  dispatchedQty: number
+  prevIntactQty: number
+  prevDamagedQty: number
+  prevShortageQty: number
+  remainingInTransit: number
+  quantityReceivedIntact: string
+  quantityDamaged: string
+  quantityShortage: string
+  destinationLocationId: string
+  damagedLocationId: string
+  damageNotes: string
+  shortageNotes: string
 }
 
 interface TransferReceiptModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onSuccess?: () => void;
+  isOpen: boolean
+  onClose: () => void
+  onSuccess?: () => void
   initialDispatchTx?: {
-    id: string;
-    transactionNumber: string;
-    destinationWarehouseId?: string;
-    destinationWarehouseName?: string;
-  } | null;
-  warehouses?: Array<{ id: string; name: string; warehouseCode: string }>;
+    id: string
+    transactionNumber: string
+    destinationWarehouseId?: string
+    destinationWarehouseName?: string
+  } | null
+  warehouses?: Array<{ id: string; name: string; warehouseCode: string }>
 }
 
 function toNum(val: string | number | undefined | null): number {
-  if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
-  if (!val) return 0;
-  const n = parseFloat(val);
-  return Number.isFinite(n) ? n : 0;
-}
-
-function formatQty(val: number | string): string {
-  const n = toNum(val);
-  return n.toLocaleString(undefined, { maximumFractionDigits: 4 });
+  if (typeof val === 'number') return Number.isFinite(val) ? val : 0
+  if (!val) return 0
+  const n = parseFloat(val)
+  return Number.isFinite(n) ? n : 0
 }
 
 function formatRawDecimal(n: number): string {
-  if (!Number.isFinite(n) || n <= 0) return '0';
-  return Number(n.toFixed(4)).toString();
+  if (!Number.isFinite(n) || n <= 0) return '0'
+  return Number(n.toFixed(4)).toString()
 }
 
 export function TransferReceiptModal({
@@ -136,38 +125,46 @@ export function TransferReceiptModal({
   initialDispatchTx,
   warehouses = [],
 }: TransferReceiptModalProps) {
-  const queryClient = useQueryClient();
+  const { t, i18n } = useTranslation()
+  const queryClient = useQueryClient()
+  const formatQty = (val: number | string): string =>
+    formatLocaleNumber(toNum(val), i18n.language, { maximumFractionDigits: 4 })
 
-  const [selectedDispatchId, setSelectedDispatchId] = useState<string>('');
-  const [filterWarehouseId, setFilterWarehouseId] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<string>('receive');
-  const [notes, setNotes] = useState<string>('');
-  const [lines, setLines] = useState<ReceiptLineFormState[]>([]);
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [selectedDispatchId, setSelectedDispatchId] = useState<string>('')
+  const [filterWarehouseId, setFilterWarehouseId] = useState<string>('')
+  const [activeTab, setActiveTab] = useState<string>('receive')
+  const [notes, setNotes] = useState<string>('')
+  const [lines, setLines] = useState<ReceiptLineFormState[]>([])
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
   // Sync modal state whenever opened or initialDispatchTx changes
   useEffect(() => {
     if (isOpen) {
-      setSelectedDispatchId(initialDispatchTx?.id || initialDispatchTx?.transactionNumber || '');
-      setFilterWarehouseId(initialDispatchTx?.destinationWarehouseId || '');
-      setActiveTab('receive');
-      setNotes('');
-      setErrorMessage(null);
-      setSuccessMessage(null);
+      setSelectedDispatchId(initialDispatchTx?.id || initialDispatchTx?.transactionNumber || '')
+      setFilterWarehouseId(initialDispatchTx?.destinationWarehouseId || '')
+      setActiveTab('receive')
+      setNotes('')
+      setErrorMessage(null)
+      setSuccessMessage(null)
       if (!initialDispatchTx?.id && !initialDispatchTx?.transactionNumber) {
-        setLines([]);
+        setLines([])
       }
     } else {
-      setSelectedDispatchId('');
-      setFilterWarehouseId('');
-      setLines([]);
-      setNotes('');
-      setErrorMessage(null);
-      setSuccessMessage(null);
+      setSelectedDispatchId('')
+      setFilterWarehouseId('')
+      setLines([])
+      setNotes('')
+      setErrorMessage(null)
+      setSuccessMessage(null)
     }
-  }, [isOpen, initialDispatchTx?.id, initialDispatchTx?.transactionNumber, initialDispatchTx?.destinationWarehouseId]);
+  }, [
+    isOpen,
+    initialDispatchTx?.id,
+    initialDispatchTx?.transactionNumber,
+    initialDispatchTx?.destinationWarehouseId,
+  ])
 
   // Fetch authoritative dispatch order details & receipt history
   const {
@@ -183,18 +180,18 @@ export function TransferReceiptModal({
       }),
     enabled: isOpen && Boolean(selectedDispatchId),
     staleTime: 10_000,
-  });
+  })
 
   // Populate line items when dispatch detail loads or changes
   useEffect(() => {
     if (!dispatchDetail) {
-      if (!selectedDispatchId) setLines([]);
-      return;
+      if (!selectedDispatchId) setLines([])
+      return
     }
 
     setLines(
       dispatchDetail.lines.map((l) => {
-        const remaining = toNum(l.quantityRemainingInTransit);
+        const remaining = toNum(l.quantityRemainingInTransit)
         return {
           key: `${l.inventoryItemId}::${l.batchId ?? 'NONE'}`,
           inventoryItemId: l.inventoryItemId,
@@ -217,35 +214,36 @@ export function TransferReceiptModal({
           damagedLocationId: '',
           damageNotes: '',
           shortageNotes: '',
-        };
-      })
-    );
-  }, [dispatchDetail, selectedDispatchId]);
+        }
+      }),
+    )
+  }, [dispatchDetail, selectedDispatchId])
 
   const effectiveDestinationWarehouseId =
-    dispatchDetail?.destinationWarehouse.id || filterWarehouseId;
+    dispatchDetail?.destinationWarehouse.id || filterWarehouseId
 
   const updateLine = (key: string, patch: Partial<ReceiptLineFormState>) => {
-    setErrorMessage(null);
-    setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-  };
+    setErrorMessage(null)
+    setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...patch } : l)))
+  }
 
   const handleReceiveAllIntact = () => {
-    setErrorMessage(null);
+    setErrorMessage(null)
     setLines((prev) =>
       prev.map((l) => ({
         ...l,
-        quantityReceivedIntact: l.remainingInTransit > 0 ? formatRawDecimal(l.remainingInTransit) : '0',
+        quantityReceivedIntact:
+          l.remainingInTransit > 0 ? formatRawDecimal(l.remainingInTransit) : '0',
         quantityDamaged: '0',
         quantityShortage: '0',
         damageNotes: '',
         shortageNotes: '',
-      }))
-    );
-  };
+      })),
+    )
+  }
 
   const handleClearQuantities = () => {
-    setErrorMessage(null);
+    setErrorMessage(null)
     setLines((prev) =>
       prev.map((l) => ({
         ...l,
@@ -254,36 +252,36 @@ export function TransferReceiptModal({
         quantityShortage: '0',
         damageNotes: '',
         shortageNotes: '',
-      }))
-    );
-  };
+      })),
+    )
+  }
 
   // Per-line validation computation
   const lineValidations = useMemo(() => {
     const map = new Map<
       string,
       {
-        intact: number;
-        damaged: number;
-        shortage: number;
-        totalClear: number;
-        afterRemaining: number;
-        overReceipt: boolean;
-        missingDamageNotes: boolean;
-        missingShortageNotes: boolean;
-        hasError: boolean;
+        intact: number
+        damaged: number
+        shortage: number
+        totalClear: number
+        afterRemaining: number
+        overReceipt: boolean
+        missingDamageNotes: boolean
+        missingShortageNotes: boolean
+        hasError: boolean
       }
-    >();
+    >()
 
     for (const l of lines) {
-      const intact = Math.max(0, toNum(l.quantityReceivedIntact));
-      const damaged = Math.max(0, toNum(l.quantityDamaged));
-      const shortage = Math.max(0, toNum(l.quantityShortage));
-      const totalClear = intact + damaged + shortage;
-      const overReceipt = totalClear - l.remainingInTransit > 0.0001;
-      const missingDamageNotes = damaged > 0 && l.damageNotes.trim().length < 3;
-      const missingShortageNotes = shortage > 0 && l.shortageNotes.trim().length < 3;
-      const afterRemaining = Math.max(0, l.remainingInTransit - totalClear);
+      const intact = Math.max(0, toNum(l.quantityReceivedIntact))
+      const damaged = Math.max(0, toNum(l.quantityDamaged))
+      const shortage = Math.max(0, toNum(l.quantityShortage))
+      const totalClear = intact + damaged + shortage
+      const overReceipt = totalClear - l.remainingInTransit > 0.0001
+      const missingDamageNotes = damaged > 0 && l.damageNotes.trim().length < 3
+      const missingShortageNotes = shortage > 0 && l.shortageNotes.trim().length < 3
+      const afterRemaining = Math.max(0, l.remainingInTransit - totalClear)
 
       map.set(l.key, {
         intact,
@@ -295,26 +293,26 @@ export function TransferReceiptModal({
         missingDamageNotes,
         missingShortageNotes,
         hasError: overReceipt || missingDamageNotes || missingShortageNotes,
-      });
+      })
     }
-    return map;
-  }, [lines]);
+    return map
+  }, [lines])
 
   const totals = useMemo(() => {
-    let activeLines = 0;
-    let intact = 0;
-    let damaged = 0;
-    let shortage = 0;
-    let hasValidationError = false;
+    let activeLines = 0
+    let intact = 0
+    let damaged = 0
+    let shortage = 0
+    let hasValidationError = false
 
     for (const l of lines) {
-      const v = lineValidations.get(l.key);
-      if (!v) continue;
-      if (v.totalClear > 0) activeLines += 1;
-      intact += v.intact;
-      damaged += v.damaged;
-      shortage += v.shortage;
-      if (v.hasError) hasValidationError = true;
+      const v = lineValidations.get(l.key)
+      if (!v) continue
+      if (v.totalClear > 0) activeLines += 1
+      intact += v.intact
+      damaged += v.damaged
+      shortage += v.shortage
+      if (v.hasError) hasValidationError = true
     }
 
     return {
@@ -324,79 +322,86 @@ export function TransferReceiptModal({
       shortage,
       totalCleared: intact + damaged + shortage,
       hasValidationError,
-    };
-  }, [lines, lineValidations]);
+    }
+  }, [lines, lineValidations])
 
   const progressPercent = useMemo(() => {
-    if (!dispatchDetail) return 0;
-    const dispatched = toNum(dispatchDetail.totalDispatchedQty);
-    const cleared = toNum(dispatchDetail.totalClearedQty);
-    if (dispatched <= 0) return 0;
-    return Math.min(100, Math.round((cleared / dispatched) * 100));
-  }, [dispatchDetail]);
+    if (!dispatchDetail) return 0
+    const dispatched = toNum(dispatchDetail.totalDispatchedQty)
+    const cleared = toNum(dispatchDetail.totalClearedQty)
+    if (dispatched <= 0) return 0
+    return Math.min(100, Math.round((cleared / dispatched) * 100))
+  }, [dispatchDetail])
 
   const isSettled =
     dispatchDetail?.receiptStatus === 'FULLY_RECEIVED' ||
-    dispatchDetail?.receiptStatus === 'RETURNED_TO_SOURCE';
-  const isReturnedToSource = dispatchDetail?.receiptStatus === 'RETURNED_TO_SOURCE';
+    dispatchDetail?.receiptStatus === 'RETURNED_TO_SOURCE'
+  const isReturnedToSource = dispatchDetail?.receiptStatus === 'RETURNED_TO_SOURCE'
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMessage(null);
-    setSuccessMessage(null);
+    e.preventDefault()
+    setErrorMessage(null)
+    setSuccessMessage(null)
 
     if (!dispatchDetail) {
-      setErrorMessage('Please select a valid Transfer Dispatch order first.');
-      return;
+      setErrorMessage(t('stockBalance.transactions.receiptModal.errorSelectDispatch'))
+      return
     }
     if (isSettled) {
       setErrorMessage(
         isReturnedToSource
-          ? 'This dispatch order has already been recalled back to the source warehouse.'
-          : 'This dispatch order has already been fully received.'
-      );
-      return;
+          ? t('stockBalance.transactions.receiptModal.errorAlreadyRecalled')
+          : t('stockBalance.transactions.receiptModal.errorAlreadyReceived'),
+      )
+      return
     }
     if (!effectiveDestinationWarehouseId) {
-      setErrorMessage('Destination warehouse is required.');
-      return;
+      setErrorMessage(t('stockBalance.transactions.receiptModal.errorDestRequired'))
+      return
     }
 
     const linesToSubmit = lines.filter((l) => {
-      const v = lineValidations.get(l.key);
-      return v && v.totalClear > 0;
-    });
+      const v = lineValidations.get(l.key)
+      return v && v.totalClear > 0
+    })
 
     if (linesToSubmit.length === 0) {
-      setErrorMessage(
-        'Enter at least one Intact, Damaged, or Shortage quantity (> 0) to confirm receipt.'
-      );
-      return;
+      setErrorMessage(t('stockBalance.transactions.receiptModal.errorNoQty'))
+      return
     }
 
     for (const l of linesToSubmit) {
-      const v = lineValidations.get(l.key)!;
+      const v = lineValidations.get(l.key)
+      if (!v) continue
       if (v.overReceipt) {
         setErrorMessage(
-          `Item ${l.inventoryCode}: total (${formatQty(v.totalClear)}) exceeds remaining in-transit (${formatQty(l.remainingInTransit)}).`
-        );
-        return;
+          t('stockBalance.transactions.receiptModal.errorItemOverReceipt', {
+            code: l.inventoryCode,
+            total: formatQty(v.totalClear),
+            remaining: formatQty(l.remainingInTransit),
+          }),
+        )
+        return
       }
       if (v.missingDamageNotes) {
         setErrorMessage(
-          `Item ${l.inventoryCode}: please enter damage notes (min 3 characters) when Damaged qty > 0.`
-        );
-        return;
+          t('stockBalance.transactions.receiptModal.errorItemDamageNotes', {
+            code: l.inventoryCode,
+          }),
+        )
+        return
       }
       if (v.missingShortageNotes) {
         setErrorMessage(
-          `Item ${l.inventoryCode}: please enter shortage reason/notes (min 3 characters) when Shortage qty > 0.`
-        );
-        return;
+          t('stockBalance.transactions.receiptModal.errorItemShortageNotes', {
+            code: l.inventoryCode,
+          }),
+        )
+        return
       }
     }
 
-    setIsSubmitting(true);
+    setIsSubmitting(true)
     try {
       const result = await postTransferReceiptServerFn({
         data: {
@@ -415,37 +420,42 @@ export function TransferReceiptModal({
             shortageNotes: l.shortageNotes.trim() || undefined,
           })),
         },
-      });
+      })
 
-      const msg = `Transfer Receipt ${result.transactionNumber} confirmed and posted!`;
-      setSuccessMessage(msg);
-      toast.success(msg);
+      const msg = t('stockBalance.transactions.receiptModal.successToast', {
+        number: result.transactionNumber,
+      })
+      setSuccessMessage(msg)
+      toast.success(msg)
 
-      await invalidateStockQueries(queryClient);
+      await invalidateStockQueries(queryClient)
 
-      onSuccess?.();
-      onClose();
-    } catch (err: any) {
-      setErrorMessage(err?.message || 'Failed to confirm transfer receipt');
+      onSuccess?.()
+      onClose()
+    } catch (err: unknown) {
+      setErrorMessage(
+        err instanceof Error && err.message
+          ? err.message
+          : t('stockBalance.transactions.receiptModal.errorFailed'),
+      )
     } finally {
-      setIsSubmitting(false);
+      setIsSubmitting(false)
     }
-  };
+  }
 
   return (
     <TooltipProvider delayDuration={200}>
-      <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <Dialog open={isOpen} onOpenChange={(open) => !open && !isSubmitting && onClose()}>
         <DialogContent className="max-w-5xl max-h-[92vh] flex flex-col p-0 gap-0 overflow-hidden">
           <DialogHeader className="px-4 sm:px-6 pt-5 pb-4 border-b border-border shrink-0">
-            <div className="flex items-center gap-2.5 pr-6">
+            <div className="flex items-center gap-2.5 pe-6">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 shrink-0">
                 <PackageCheck className="w-4 h-4" />
               </div>
               <div>
-                <DialogTitle>Confirm Inter-Warehouse Transfer Receipt</DialogTitle>
+                <DialogTitle>{t('stockBalance.transactions.receiptModal.title')}</DialogTitle>
                 <DialogDescription className="mt-0.5">
-                  Select an in-transit dispatch order, inspect delivered quantities, isolate
-                  damaged stock, and record any transit shortages.
+                  {t('stockBalance.transactions.receiptModal.description')}
                 </DialogDescription>
               </div>
             </div>
@@ -471,7 +481,8 @@ export function TransferReceiptModal({
                 <Alert variant="destructive">
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription>
-                    {(detailError as Error)?.message || 'Failed to load dispatch order details.'}
+                    {(detailError as Error)?.message ||
+                      t('stockBalance.transactions.receiptModal.errorLoadDetail')}
                   </AlertDescription>
                 </Alert>
               )}
@@ -479,12 +490,17 @@ export function TransferReceiptModal({
               {/* Order & Warehouse Selector Bar */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 rounded-lg border border-border bg-muted/20 p-3.5">
                 <div className="md:col-span-5 space-y-1.5">
-                  <Label htmlFor="filter-dest-wh" className="text-xs font-medium flex items-center gap-1.5">
-                    <span>Receiving Warehouse</span>
+                  <Label
+                    htmlFor="filter-dest-wh"
+                    className="text-xs font-medium flex items-center gap-1.5"
+                  >
+                    <span>
+                      {t('stockBalance.transactions.receiptModal.receivingWarehouseLabel')}
+                    </span>
                     {dispatchDetail && (
                       <Badge variant="outline" className="h-4 px-1 text-[10px] gap-1 font-normal">
                         <Lock className="w-2.5 h-2.5" />
-                        Locked to Dispatch
+                        {t('stockBalance.transactions.receiptModal.lockedToDispatch')}
                       </Badge>
                     )}
                   </Label>
@@ -492,13 +508,15 @@ export function TransferReceiptModal({
                     id="filter-dest-wh"
                     value={effectiveDestinationWarehouseId}
                     onChange={(val) => {
-                      setFilterWarehouseId(val);
-                      setErrorMessage(null);
+                      setFilterWarehouseId(val)
+                      setErrorMessage(null)
                     }}
                     warehouses={warehouses}
                     allowClear={!dispatchDetail}
-                    clearLabel="All Receiving Warehouses"
-                    placeholder="Filter by receiving warehouse..."
+                    clearLabel={t('stockBalance.transactions.receiptModal.allReceivingWarehouses')}
+                    placeholder={t(
+                      'stockBalance.transactions.receiptModal.filterWarehousePlaceholder',
+                    )}
                     disabled={Boolean(dispatchDetail)}
                     triggerClassName="h-9 text-xs"
                   />
@@ -506,7 +524,8 @@ export function TransferReceiptModal({
 
                 <div className="md:col-span-7 space-y-1.5">
                   <Label htmlFor="dispatch-order-select" className="text-xs font-medium">
-                    Transfer Dispatch Order <span className="text-destructive">*</span>
+                    {t('stockBalance.transactions.receiptModal.dispatchLabel')}{' '}
+                    <span className="text-destructive">*</span>
                   </Label>
                   {initialDispatchTx?.id ? (
                     <div className="h-9 px-3 rounded-md border border-input bg-muted/40 flex items-center justify-between text-xs">
@@ -515,8 +534,9 @@ export function TransferReceiptModal({
                         {initialDispatchTx.transactionNumber}
                       </span>
                       {dispatchDetail && (
-                        <Badge variant="outline" className="font-mono text-[10px]">
-                          {dispatchDetail.originWarehouse.warehouseCode} →{' '}
+                        <Badge variant="outline" className="font-mono text-[10px] gap-1">
+                          {dispatchDetail.originWarehouse.warehouseCode}
+                          <ArrowRight className="w-3 h-3 inline rtl:rotate-180" />
                           {dispatchDetail.destinationWarehouse.warehouseCode}
                         </Badge>
                       )}
@@ -527,11 +547,11 @@ export function TransferReceiptModal({
                       value={selectedDispatchId}
                       destinationWarehouseId={filterWarehouseId || undefined}
                       onChange={(id, dto) => {
-                        setSelectedDispatchId(id);
+                        setSelectedDispatchId(id)
                         if (dto?.destinationWarehouse.id) {
-                          setFilterWarehouseId(dto.destinationWarehouse.id);
+                          setFilterWarehouseId(dto.destinationWarehouse.id)
                         }
-                        setErrorMessage(null);
+                        setErrorMessage(null)
                       }}
                     />
                   )}
@@ -543,7 +563,7 @@ export function TransferReceiptModal({
                 <Card>
                   <CardContent className="py-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
                     <Loader2 className="w-4 h-4 animate-spin text-primary" />
-                    <span>Loading transfer dispatch details and receipt history...</span>
+                    <span>{t('stockBalance.transactions.receiptModal.loadingDetail')}</span>
                   </CardContent>
                 </Card>
               )}
@@ -553,10 +573,11 @@ export function TransferReceiptModal({
                 <Card className="border-dashed">
                   <CardContent className="py-10 text-center space-y-2">
                     <ClipboardList className="w-8 h-8 mx-auto text-muted-foreground/60" />
-                    <p className="text-sm font-medium">Select a Transfer Dispatch Order</p>
+                    <p className="text-sm font-medium">
+                      {t('stockBalance.transactions.receiptModal.emptySelectTitle')}
+                    </p>
                     <p className="text-xs text-muted-foreground max-w-md mx-auto">
-                      Choose a pending or partially-received dispatch above to inspect dispatched
-                      items, view prior transfer receipts, and confirm inbound quantities.
+                      {t('stockBalance.transactions.receiptModal.emptySelectHint')}
                     </p>
                   </CardContent>
                 </Card>
@@ -577,7 +598,7 @@ export function TransferReceiptModal({
                               {dispatchDetail.originWarehouse.warehouseCode} •{' '}
                               {dispatchDetail.originWarehouse.name}
                             </Badge>
-                            <ArrowRight className="w-3.5 h-3.5 text-primary shrink-0" />
+                            <ArrowRight className="w-3.5 h-3.5 text-primary shrink-0 rtl:rotate-180" />
                             <Badge variant="info" className="font-mono text-[11px]">
                               {dispatchDetail.destinationWarehouse.warehouseCode} •{' '}
                               {dispatchDetail.destinationWarehouse.name}
@@ -598,19 +619,19 @@ export function TransferReceiptModal({
                           className="text-[11px] font-semibold"
                         >
                           {dispatchDetail.receiptStatus === 'FULLY_RECEIVED'
-                            ? 'Fully Received'
+                            ? t('stockBalance.transactions.receiptModal.statusFullyReceived')
                             : dispatchDetail.receiptStatus === 'PARTIALLY_RECEIVED'
-                              ? 'Partially Received'
+                              ? t('stockBalance.transactions.receiptModal.statusPartiallyReceived')
                               : dispatchDetail.receiptStatus === 'RETURNED_TO_SOURCE'
-                                ? 'Returned to Source'
-                                : 'Pending Receipt'}
+                                ? t('stockBalance.transactions.receiptModal.statusReturnedToSource')
+                                : t('stockBalance.transactions.receiptModal.statusPendingReceipt')}
                         </Badge>
                       </div>
 
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
                         <div className="rounded-md border border-border/70 bg-muted/20 px-2.5 py-2">
                           <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                            Dispatched
+                            {t('stockBalance.transactions.receiptModal.dispatchedLabel')}
                           </div>
                           <div className="font-mono font-semibold text-sm mt-0.5">
                             {formatQty(dispatchDetail.totalDispatchedQty)}
@@ -618,7 +639,7 @@ export function TransferReceiptModal({
                         </div>
                         <div className="rounded-md border border-border/70 bg-muted/20 px-2.5 py-2">
                           <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                            Cleared So Far
+                            {t('stockBalance.transactions.receiptModal.clearedSoFarLabel')}
                           </div>
                           <div className="font-mono font-semibold text-sm mt-0.5 text-emerald-600 dark:text-emerald-400">
                             {formatQty(dispatchDetail.totalClearedQty)}
@@ -626,7 +647,7 @@ export function TransferReceiptModal({
                         </div>
                         <div className="rounded-md border border-border/70 bg-muted/20 px-2.5 py-2">
                           <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                            Remaining In Transit
+                            {t('stockBalance.transactions.receiptModal.remainingInTransitLabel')}
                           </div>
                           <div className="font-mono font-semibold text-sm mt-0.5 text-amber-600 dark:text-amber-400">
                             {formatQty(dispatchDetail.totalRemainingInTransitQty)}
@@ -634,12 +655,12 @@ export function TransferReceiptModal({
                         </div>
                         <div className="rounded-md border border-border/70 bg-muted/20 px-2.5 py-2">
                           <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                            Receipt Orders
+                            {t('stockBalance.transactions.receiptModal.receiptOrdersLabel')}
                           </div>
                           <div className="font-mono font-semibold text-sm mt-0.5">
-                            {dispatchDetail.receiptsCount}{' '}
+                            {formatLocaleNumber(dispatchDetail.receiptsCount, i18n.language)}{' '}
                             <span className="text-[11px] font-normal text-muted-foreground">
-                              posted
+                              {t('stockBalance.transactions.receiptModal.postedUnit')}
                             </span>
                           </div>
                         </div>
@@ -655,25 +676,31 @@ export function TransferReceiptModal({
                         </div>
                         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
                           <span>
-                            Dispatched:{' '}
-                            <span className="text-foreground">
-                              {new Date(dispatchDetail.transactionDate).toLocaleString()}
-                            </span>
+                            {t('stockBalance.transactions.receiptModal.dispatchedMeta', {
+                              date: formatLocaleDateTime(
+                                dispatchDetail.transactionDate,
+                                i18n.language,
+                              ),
+                            })}
                             {dispatchDetail.referenceId && (
-                              <>
-                                {' '}
-                                • Ref:{' '}
-                                <span className="font-mono text-foreground">
-                                  {dispatchDetail.referenceId}
-                                </span>
-                              </>
+                              <span className="font-mono text-foreground">
+                                {t('stockBalance.transactions.receiptModal.refMeta', {
+                                  ref: dispatchDetail.referenceId,
+                                })}
+                              </span>
                             )}
                           </span>
-                          <span className="font-mono">{progressPercent}% accounted</span>
+                          <span className="font-mono">
+                            {t('stockBalance.transactions.receiptModal.percentAccounted', {
+                              pct: formatLocaleNumber(progressPercent, i18n.language),
+                            })}
+                          </span>
                         </div>
                         {dispatchDetail.notes && (
                           <div className="text-[11px] text-muted-foreground italic border-t border-border/50 pt-1.5">
-                            Dispatch Note: &ldquo;{dispatchDetail.notes}&rdquo;
+                            {t('stockBalance.transactions.receiptModal.dispatchNote', {
+                              notes: dispatchDetail.notes,
+                            })}
                           </div>
                         )}
                       </div>
@@ -684,21 +711,13 @@ export function TransferReceiptModal({
                     <Alert variant={isReturnedToSource ? 'warning' : 'success'}>
                       <CheckCircle2 className="h-4 w-4" />
                       <AlertDescription>
-                        {isReturnedToSource ? (
-                          <>
-                            Remaining transit stock on{' '}
-                            <strong>{dispatchDetail.transactionNumber}</strong> was recalled back to
-                            the source warehouse. Review the <strong>Receipt History</strong> tab for
-                            full recall and prior receipt details.
-                          </>
-                        ) : (
-                          <>
-                            All dispatched units on{' '}
-                            <strong>{dispatchDetail.transactionNumber}</strong> have already been
-                            received or reconciled. Review the <strong>Receipt History</strong> tab
-                            for prior Transfer Receipt details.
-                          </>
-                        )}
+                        {isReturnedToSource
+                          ? t('stockBalance.transactions.receiptModal.settledRecalled', {
+                              number: dispatchDetail.transactionNumber,
+                            })
+                          : t('stockBalance.transactions.receiptModal.settledReceived', {
+                              number: dispatchDetail.transactionNumber,
+                            })}
                       </AlertDescription>
                     </Alert>
                   )}
@@ -709,14 +728,14 @@ export function TransferReceiptModal({
                       <TabsList>
                         <TabsTrigger value="receive" className="gap-1.5 text-xs">
                           <PackageCheck className="w-3.5 h-3.5" />
-                          Receive Items
+                          {t('stockBalance.transactions.receiptModal.tabReceive')}
                           <Badge variant="secondary" className="h-4 px-1 text-[10px] font-mono">
                             {lines.length}
                           </Badge>
                         </TabsTrigger>
                         <TabsTrigger value="history" className="gap-1.5 text-xs">
                           <History className="w-3.5 h-3.5" />
-                          Receipt History
+                          {t('stockBalance.transactions.receiptModal.tabHistory')}
                           <Badge variant="secondary" className="h-4 px-1 text-[10px] font-mono">
                             {dispatchDetail.receiptsCount}
                           </Badge>
@@ -733,7 +752,7 @@ export function TransferReceiptModal({
                             onClick={handleReceiveAllIntact}
                           >
                             <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-                            Receive All Intact
+                            {t('stockBalance.transactions.receiptModal.receiveAllIntact')}
                           </Button>
                           <Button
                             type="button"
@@ -743,7 +762,7 @@ export function TransferReceiptModal({
                             onClick={handleClearQuantities}
                           >
                             <RotateCcw className="w-3.5 h-3.5" />
-                            Clear Qtys
+                            {t('stockBalance.transactions.receiptModal.clearQtys')}
                           </Button>
                         </div>
                       )}
@@ -753,10 +772,10 @@ export function TransferReceiptModal({
                     <TabsContent value="receive" className="space-y-4 mt-3">
                       <div className="space-y-2.5">
                         {lines.map((line, idx) => {
-                          const v = lineValidations.get(line.key);
-                          const isLineClosed = line.remainingInTransit <= 0;
-                          const damagedQty = v?.damaged ?? 0;
-                          const shortageQty = v?.shortage ?? 0;
+                          const v = lineValidations.get(line.key)
+                          const isLineClosed = line.remainingInTransit <= 0
+                          const damagedQty = v?.damaged ?? 0
+                          const shortageQty = v?.shortage ?? 0
 
                           return (
                             <Card
@@ -767,7 +786,7 @@ export function TransferReceiptModal({
                                   ? 'border-destructive/70 bg-destructive/5'
                                   : isLineClosed
                                     ? 'opacity-70 bg-muted/20'
-                                    : 'border-border'
+                                    : 'border-border',
                               )}
                             >
                               <CardContent className="p-3.5 space-y-3">
@@ -786,47 +805,70 @@ export function TransferReceiptModal({
                                       </Badge>
                                       {line.sku && (
                                         <span className="text-[11px] font-mono text-muted-foreground">
-                                          SKU: {line.sku}
+                                          {t('stockBalance.transactions.receiptModal.skuBadge', {
+                                            sku: line.sku,
+                                          })}
                                         </span>
                                       )}
                                       {line.batchNumber && (
                                         <Badge variant="info" className="font-mono text-[10px]">
-                                          Batch: {line.batchNumber}
+                                          {t('stockBalance.transactions.receiptModal.batchBadge', {
+                                            batch: line.batchNumber,
+                                          })}
                                         </Badge>
                                       )}
                                     </div>
                                     {line.originLocationCode && (
                                       <div className="text-[11px] text-muted-foreground">
-                                        Picked from origin bin:{' '}
-                                        <span className="font-mono">{line.originLocationCode}</span>
+                                        {t('stockBalance.transactions.receiptModal.pickedFromBin', {
+                                          bin: line.originLocationCode,
+                                        })}
                                       </div>
                                     )}
                                   </div>
 
                                   <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
                                     <Badge variant="outline">
-                                      Dispatched: {formatQty(line.dispatchedQty)}{' '}
-                                      {line.uomCode ?? ''}
+                                      {t('stockBalance.transactions.receiptModal.dispatchedBadge', {
+                                        qty: formatQty(line.dispatchedQty),
+                                        uom: line.uomCode ?? '',
+                                      })}
                                     </Badge>
                                     {(line.prevIntactQty > 0 ||
                                       line.prevDamagedQty > 0 ||
                                       line.prevShortageQty > 0) && (
                                       <Badge variant="secondary">
-                                        Prev: {formatQty(line.prevIntactQty)} ok
-                                        {line.prevDamagedQty > 0
-                                          ? ` / ${formatQty(line.prevDamagedQty)} dmg`
-                                          : ''}
-                                        {line.prevShortageQty > 0
-                                          ? ` / ${formatQty(line.prevShortageQty)} short`
-                                          : ''}
+                                        {t('stockBalance.transactions.receiptModal.prevSummary', {
+                                          ok: formatQty(line.prevIntactQty),
+                                          dmg:
+                                            line.prevDamagedQty > 0
+                                              ? t(
+                                                  'stockBalance.transactions.receiptModal.prevDmg',
+                                                  {
+                                                    qty: formatQty(line.prevDamagedQty),
+                                                  },
+                                                )
+                                              : '',
+                                          short:
+                                            line.prevShortageQty > 0
+                                              ? t(
+                                                  'stockBalance.transactions.receiptModal.prevShort',
+                                                  {
+                                                    qty: formatQty(line.prevShortageQty),
+                                                  },
+                                                )
+                                              : '',
+                                        })}
                                       </Badge>
                                     )}
                                     <Badge
                                       variant={isLineClosed ? 'success' : 'warning'}
                                       className="font-semibold"
                                     >
-                                      In Transit: {formatQty(line.remainingInTransit)}{' '}
-                                      {line.uomCode ?? ''}
+                                      {t('stockBalance.transactions.receiptModal.inTransitBadge', {
+                                        qty: formatQty(line.remainingInTransit),
+                                        uom: line.uomCode ?? '',
+                                      })}
                                     </Badge>
                                   </div>
                                 </div>
@@ -837,7 +879,7 @@ export function TransferReceiptModal({
                                   <div className="lg:col-span-3 space-y-1">
                                     <div className="flex items-center justify-between">
                                       <Label className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
-                                        Intact Qty (Available)
+                                        {t('stockBalance.transactions.receiptModal.intactQtyLabel')}
                                       </Label>
                                       {!isLineClosed && (
                                         <button
@@ -848,19 +890,22 @@ export function TransferReceiptModal({
                                               quantityReceivedIntact: formatRawDecimal(
                                                 Math.max(
                                                   0,
-                                                  line.remainingInTransit - damagedQty - shortageQty
-                                                )
+                                                  line.remainingInTransit -
+                                                    damagedQty -
+                                                    shortageQty,
+                                                ),
                                               ),
                                             })
                                           }
                                         >
-                                          Fill Max
+                                          {t('stockBalance.transactions.receiptModal.fillMax')}
                                         </button>
                                       )}
                                     </div>
                                     <Input
                                       type="number"
                                       inputMode="decimal"
+                                      dir="ltr"
                                       step="0.0001"
                                       min="0"
                                       disabled={isLineClosed}
@@ -872,7 +917,8 @@ export function TransferReceiptModal({
                                       }
                                       className={cn(
                                         'h-8 text-xs font-mono',
-                                        v?.overReceipt && 'border-destructive ring-1 ring-destructive'
+                                        v?.overReceipt &&
+                                          'border-destructive ring-1 ring-destructive',
                                       )}
                                     />
                                   </div>
@@ -880,11 +926,12 @@ export function TransferReceiptModal({
                                   {/* Damaged Qty */}
                                   <div className="lg:col-span-2 space-y-1">
                                     <Label className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
-                                      Damaged Qty
+                                      {t('stockBalance.transactions.receiptModal.damagedQtyLabel')}
                                     </Label>
                                     <Input
                                       type="number"
                                       inputMode="decimal"
+                                      dir="ltr"
                                       step="0.0001"
                                       min="0"
                                       disabled={isLineClosed}
@@ -896,7 +943,8 @@ export function TransferReceiptModal({
                                       }
                                       className={cn(
                                         'h-8 text-xs font-mono text-rose-600 dark:text-rose-400',
-                                        v?.overReceipt && 'border-destructive ring-1 ring-destructive'
+                                        v?.overReceipt &&
+                                          'border-destructive ring-1 ring-destructive',
                                       )}
                                     />
                                   </div>
@@ -904,21 +952,26 @@ export function TransferReceiptModal({
                                   {/* Shortage / Lost in Transit */}
                                   <div className="lg:col-span-3 space-y-1">
                                     <Label className="text-[11px] text-amber-700 dark:text-amber-400 font-medium flex items-center gap-1">
-                                      <span>Shortage / Lost</span>
+                                      <span>
+                                        {t(
+                                          'stockBalance.transactions.receiptModal.shortageLostLabel',
+                                        )}
+                                      </span>
                                       <Tooltip>
                                         <TooltipTrigger asChild>
                                           <Info className="w-3 h-3 text-muted-foreground cursor-help" />
                                         </TooltipTrigger>
                                         <TooltipContent className="max-w-[240px]">
-                                          Writes off missing units from IN_TRANSIT without adding to
-                                          Available stock and logs an immutable SecurityAuditLog
-                                          entry.
+                                          {t(
+                                            'stockBalance.transactions.receiptModal.shortageTooltip',
+                                          )}
                                         </TooltipContent>
                                       </Tooltip>
                                     </Label>
                                     <Input
                                       type="number"
                                       inputMode="decimal"
+                                      dir="ltr"
                                       step="0.0001"
                                       min="0"
                                       disabled={isLineClosed}
@@ -930,7 +983,8 @@ export function TransferReceiptModal({
                                       }
                                       className={cn(
                                         'h-8 text-xs font-mono text-amber-700 dark:text-amber-300',
-                                        v?.overReceipt && 'border-destructive ring-1 ring-destructive'
+                                        v?.overReceipt &&
+                                          'border-destructive ring-1 ring-destructive',
                                       )}
                                     />
                                   </div>
@@ -938,13 +992,15 @@ export function TransferReceiptModal({
                                   {/* Destination Receiving Bin */}
                                   <div className="lg:col-span-4 space-y-1">
                                     <Label className="text-[11px] text-muted-foreground font-medium">
-                                      Destination Bin (Intact)
+                                      {t('stockBalance.transactions.receiptModal.destBinLabel')}
                                     </Label>
                                     <WarehouseLocationCombobox
                                       value={line.destinationLocationId}
                                       warehouseId={effectiveDestinationWarehouseId}
                                       disabled={isLineClosed || !effectiveDestinationWarehouseId}
-                                      placeholder="General / Unbinned"
+                                      placeholder={t(
+                                        'stockBalance.transactions.receiptModal.generalUnbinnedPlaceholder',
+                                      )}
                                       onChange={(val) =>
                                         updateLine(line.key, { destinationLocationId: val })
                                       }
@@ -957,13 +1013,17 @@ export function TransferReceiptModal({
                                   <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 pt-2 border-t border-rose-500/20 bg-rose-500/5 rounded-md p-2.5">
                                     <div className="md:col-span-4 space-y-1">
                                       <Label className="text-[11px] text-rose-700 dark:text-rose-300 font-medium">
-                                        Damaged / Quarantine Bin (Optional)
+                                        {t(
+                                          'stockBalance.transactions.receiptModal.damagedBinLabel',
+                                        )}
                                       </Label>
                                       <WarehouseLocationCombobox
                                         value={line.damagedLocationId}
                                         warehouseId={effectiveDestinationWarehouseId}
                                         disabled={!effectiveDestinationWarehouseId}
-                                        placeholder="Same as Destination Bin"
+                                        placeholder={t(
+                                          'stockBalance.transactions.receiptModal.sameAsDestPlaceholder',
+                                        )}
                                         onChange={(val) =>
                                           updateLine(line.key, { damagedLocationId: val })
                                         }
@@ -971,11 +1031,15 @@ export function TransferReceiptModal({
                                     </div>
                                     <div className="md:col-span-8 space-y-1">
                                       <Label className="text-[11px] text-rose-700 dark:text-rose-300 font-medium">
-                                        Damage Reason / Inspection Notes{' '}
+                                        {t(
+                                          'stockBalance.transactions.receiptModal.damageNotesLabel',
+                                        )}{' '}
                                         <span className="text-destructive">*</span>
                                       </Label>
                                       <Input
-                                        placeholder="Describe transit damage (min 3 chars)..."
+                                        placeholder={t(
+                                          'stockBalance.transactions.receiptModal.damageNotesPlaceholder',
+                                        )}
                                         value={line.damageNotes}
                                         onChange={(e) =>
                                           updateLine(line.key, { damageNotes: e.target.value })
@@ -983,7 +1047,7 @@ export function TransferReceiptModal({
                                         className={cn(
                                           'h-8 text-xs',
                                           v?.missingDamageNotes &&
-                                            'border-destructive ring-1 ring-destructive'
+                                            'border-destructive ring-1 ring-destructive',
                                         )}
                                       />
                                     </div>
@@ -995,11 +1059,15 @@ export function TransferReceiptModal({
                                   <div className="pt-2 border-t border-amber-500/20 bg-amber-500/5 rounded-md p-2.5 space-y-1">
                                     <Label className="text-[11px] text-amber-800 dark:text-amber-300 font-medium flex items-center gap-1.5">
                                       <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-                                      Shortage / Loss Justification (Audited){' '}
+                                      {t(
+                                        'stockBalance.transactions.receiptModal.shortageNotesLabel',
+                                      )}{' '}
                                       <span className="text-destructive">*</span>
                                     </Label>
                                     <Input
-                                      placeholder="Explain missing units / carrier claim reference (min 3 chars)..."
+                                      placeholder={t(
+                                        'stockBalance.transactions.receiptModal.shortageNotesPlaceholder',
+                                      )}
                                       value={line.shortageNotes}
                                       onChange={(e) =>
                                         updateLine(line.key, { shortageNotes: e.target.value })
@@ -1007,7 +1075,7 @@ export function TransferReceiptModal({
                                       className={cn(
                                         'h-8 text-xs',
                                         v?.missingShortageNotes &&
-                                          'border-destructive ring-1 ring-destructive'
+                                          'border-destructive ring-1 ring-destructive',
                                       )}
                                     />
                                   </div>
@@ -1019,22 +1087,33 @@ export function TransferReceiptModal({
                                     {v.overReceipt ? (
                                       <span className="text-destructive font-medium flex items-center gap-1">
                                         <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                                        Total ({formatQty(v.totalClear)}) exceeds remaining in
-                                        transit ({formatQty(line.remainingInTransit)}).
+                                        {t(
+                                          'stockBalance.transactions.receiptModal.overReceiptErr',
+                                          {
+                                            total: formatQty(v.totalClear),
+                                            remaining: formatQty(line.remainingInTransit),
+                                          },
+                                        )}
                                       </span>
                                     ) : (
                                       <span className="text-muted-foreground font-mono">
-                                        Accounting for {formatQty(v.totalClear)} of{' '}
-                                        {formatQty(line.remainingInTransit)} {line.uomCode ?? ''}
+                                        {t('stockBalance.transactions.receiptModal.accountingFor', {
+                                          cleared: formatQty(v.totalClear),
+                                          remaining: formatQty(line.remainingInTransit),
+                                          uom: line.uomCode ?? '',
+                                        })}
                                       </span>
                                     )}
                                     <span className="font-mono text-muted-foreground">
-                                      Remaining in transit after receipt:{' '}
+                                      {t(
+                                        'stockBalance.transactions.receiptModal.remainingAfterReceipt',
+                                        { qty: '' },
+                                      )}
                                       <strong
                                         className={cn(
                                           v.afterRemaining > 0
                                             ? 'text-amber-600 dark:text-amber-400'
-                                            : 'text-emerald-600 dark:text-emerald-400'
+                                            : 'text-emerald-600 dark:text-emerald-400',
                                         )}
                                       >
                                         {formatQty(v.afterRemaining)}
@@ -1044,7 +1123,7 @@ export function TransferReceiptModal({
                                 )}
                               </CardContent>
                             </Card>
-                          );
+                          )
                         })}
                       </div>
 
@@ -1052,11 +1131,13 @@ export function TransferReceiptModal({
 
                       <div className="space-y-1.5">
                         <Label htmlFor="receipt-notes" className="text-xs font-medium">
-                          Overall Inspection &amp; Delivery Notes
+                          {t('stockBalance.transactions.receiptModal.overallNotesLabel')}
                         </Label>
                         <Textarea
                           id="receipt-notes"
-                          placeholder="e.g. Carrier manifest signed, pallet #2 inspected at dock B..."
+                          placeholder={t(
+                            'stockBalance.transactions.receiptModal.overallNotesPlaceholder',
+                          )}
                           value={notes}
                           onChange={(e) => setNotes(e.target.value)}
                           rows={2}
@@ -1070,10 +1151,13 @@ export function TransferReceiptModal({
                         <Card className="border-dashed">
                           <CardContent className="py-10 text-center space-y-1.5">
                             <PackageX className="w-7 h-7 mx-auto text-muted-foreground/60" />
-                            <p className="text-xs font-medium">No Transfer Receipts Posted Yet</p>
+                            <p className="text-xs font-medium">
+                              {t('stockBalance.transactions.receiptModal.noHistoryTitle')}
+                            </p>
                             <p className="text-[11px] text-muted-foreground">
-                              Once goods are received against {dispatchDetail.transactionNumber},
-                              each receipt document and line breakdown will appear here.
+                              {t('stockBalance.transactions.receiptModal.noHistoryHint', {
+                                number: dispatchDetail.transactionNumber,
+                              })}
                             </p>
                           </CardContent>
                         </Card>
@@ -1088,17 +1172,22 @@ export function TransferReceiptModal({
                                       {rec.transactionNumber}
                                     </Badge>
                                     <Badge variant="success" className="text-[10px]">
-                                      {rec.status}
+                                      {t(
+                                        `stockBalance.transactionStatuses.${rec.status}`,
+                                        rec.status,
+                                      )}
                                     </Badge>
                                     <span className="text-[11px] text-muted-foreground">
-                                      {new Date(rec.postedAt || rec.transactionDate).toLocaleString()}
+                                      {formatLocaleDateTime(
+                                        rec.postedAt || rec.transactionDate,
+                                        i18n.language,
+                                      )}
                                     </span>
                                     {rec.postedByEmployeeName && (
                                       <span className="text-[11px] text-muted-foreground">
-                                        • By{' '}
-                                        <span className="text-foreground font-medium">
-                                          {rec.postedByEmployeeName}
-                                        </span>
+                                        {t('stockBalance.transactions.receiptModal.byEmployee', {
+                                          name: rec.postedByEmployeeName,
+                                        })}
                                       </span>
                                     )}
                                   </div>
@@ -1106,21 +1195,29 @@ export function TransferReceiptModal({
                                   <div className="flex items-center gap-1.5 font-mono text-[10px]">
                                     {rec.isRecall ? (
                                       <Badge variant="warning">
-                                        Recalled to Source: {formatQty(rec.totalReturned ?? '0')}
+                                        {t('stockBalance.transactions.receiptModal.recalledBadge', {
+                                          qty: formatQty(rec.totalReturned ?? '0'),
+                                        })}
                                       </Badge>
                                     ) : (
                                       <Badge variant="success">
-                                        Intact: {formatQty(rec.totalIntact)}
+                                        {t('stockBalance.transactions.receiptModal.intactBadge', {
+                                          qty: formatQty(rec.totalIntact),
+                                        })}
                                       </Badge>
                                     )}
                                     {toNum(rec.totalDamaged) > 0 && (
                                       <Badge variant="destructive">
-                                        Damaged: {formatQty(rec.totalDamaged)}
+                                        {t('stockBalance.transactions.receiptModal.damagedBadge', {
+                                          qty: formatQty(rec.totalDamaged),
+                                        })}
                                       </Badge>
                                     )}
                                     {toNum(rec.totalShortage) > 0 && (
                                       <Badge variant="warning">
-                                        Shortage: {formatQty(rec.totalShortage)}
+                                        {t('stockBalance.transactions.receiptModal.shortageBadge', {
+                                          qty: formatQty(rec.totalShortage),
+                                        })}
                                       </Badge>
                                     )}
                                   </div>
@@ -1136,42 +1233,65 @@ export function TransferReceiptModal({
                                   <Table>
                                     <TableHeader>
                                       <TableRow className="bg-muted/30">
-                                        <TableHead className="h-8 text-[11px]">Item</TableHead>
-                                        <TableHead className="h-8 text-[11px]">Bin</TableHead>
-                                        <TableHead className="h-8 text-[11px] text-right">
-                                          {rec.isRecall ? 'Recalled' : 'Intact'}
+                                        <TableHead className="h-8 text-[11px]">
+                                          {t('stockBalance.transactions.receiptModal.histItemCol')}
                                         </TableHead>
-                                        <TableHead className="h-8 text-[11px] text-right">
-                                          Damaged
+                                        <TableHead className="h-8 text-[11px]">
+                                          {t('stockBalance.transactions.receiptModal.histBinCol')}
                                         </TableHead>
-                                        <TableHead className="h-8 text-[11px] text-right">
-                                          Shortage
+                                        <TableHead className="h-8 text-[11px] text-end">
+                                          {rec.isRecall
+                                            ? t(
+                                                'stockBalance.transactions.receiptModal.histRecalledCol',
+                                              )
+                                            : t(
+                                                'stockBalance.transactions.receiptModal.histIntactCol',
+                                              )}
                                         </TableHead>
-                                        <TableHead className="h-8 text-[11px]">Notes</TableHead>
+                                        <TableHead className="h-8 text-[11px] text-end">
+                                          {t(
+                                            'stockBalance.transactions.receiptModal.histDamagedCol',
+                                          )}
+                                        </TableHead>
+                                        <TableHead className="h-8 text-[11px] text-end">
+                                          {t(
+                                            'stockBalance.transactions.receiptModal.histShortageCol',
+                                          )}
+                                        </TableHead>
+                                        <TableHead className="h-8 text-[11px]">
+                                          {t('stockBalance.transactions.receiptModal.histNotesCol')}
+                                        </TableHead>
                                       </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                      {rec.lines.map((rl, rIdx) => (
-                                        <TableRow key={`${rec.id}-${rl.inventoryItemId}-${rIdx}`}>
+                                      {rec.lines.map((rl) => (
+                                        <TableRow
+                                          key={`${rec.id}-${rl.inventoryItemId}-${rl.inventoryCode}-${rl.locationCode ?? 'none'}-${rl.batchNumber ?? 'nobatch'}`}
+                                        >
                                           <TableCell className="py-1.5 text-xs">
                                             <div className="font-medium">{rl.itemName}</div>
                                             <div className="text-[10px] font-mono text-muted-foreground">
                                               {rl.inventoryCode}
-                                              {rl.batchNumber ? ` • Batch ${rl.batchNumber}` : ''}
+                                              {rl.batchNumber
+                                                ? t(
+                                                    'stockBalance.transactions.receiptModal.batchInline',
+                                                    { batch: rl.batchNumber },
+                                                  )
+                                                : ''}
                                             </div>
                                           </TableCell>
                                           <TableCell className="py-1.5 text-[11px] font-mono text-muted-foreground">
                                             {rl.locationCode || '—'}
                                           </TableCell>
-                                          <TableCell className="py-1.5 text-xs font-mono text-right text-emerald-600 dark:text-emerald-400">
+                                          <TableCell className="py-1.5 text-xs font-mono text-end text-emerald-600 dark:text-emerald-400">
                                             {rec.isRecall
                                               ? formatQty(rl.quantityReturned ?? '0')
                                               : formatQty(rl.quantityIntact)}
                                           </TableCell>
-                                          <TableCell className="py-1.5 text-xs font-mono text-right text-rose-600 dark:text-rose-400">
+                                          <TableCell className="py-1.5 text-xs font-mono text-end text-rose-600 dark:text-rose-400">
                                             {formatQty(rl.quantityDamaged)}
                                           </TableCell>
-                                          <TableCell className="py-1.5 text-xs font-mono text-right text-amber-600 dark:text-amber-400">
+                                          <TableCell className="py-1.5 text-xs font-mono text-end text-amber-600 dark:text-amber-400">
                                             {formatQty(rl.quantityShortage)}
                                           </TableCell>
                                           <TableCell className="py-1.5 text-[11px] text-muted-foreground max-w-[200px] truncate">
@@ -1195,45 +1315,36 @@ export function TransferReceiptModal({
 
             {/* Sticky Footer */}
             <DialogFooter className="px-4 sm:px-6 py-3.5 border-t border-border bg-muted/20 flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 shrink-0">
-              <div className="text-xs text-muted-foreground font-mono text-center sm:text-left">
+              <div className="text-xs text-muted-foreground font-mono text-center sm:text-start">
                 {dispatchDetail ? (
-                  <>
-                    {totals.activeLines} {totals.activeLines === 1 ? 'line' : 'lines'} •{' '}
-                    <span className="text-emerald-600 dark:text-emerald-400">
-                      {formatQty(totals.intact)} intact
-                    </span>
+                  <span className="text-emerald-600 dark:text-emerald-400">
+                    {t('stockBalance.transactions.receiptModal.footerSummary', {
+                      lines: totals.activeLines,
+                      intact: formatQty(totals.intact),
+                    })}
                     {totals.damaged > 0 && (
-                      <>
-                        {' '}
-                        •{' '}
-                        <span className="text-rose-600 dark:text-rose-400">
-                          {formatQty(totals.damaged)} damaged
-                        </span>
-                      </>
+                      <span className="text-rose-600 dark:text-rose-400">
+                        {t('stockBalance.transactions.receiptModal.footerDamaged', {
+                          damaged: formatQty(totals.damaged),
+                        })}
+                      </span>
                     )}
                     {totals.shortage > 0 && (
-                      <>
-                        {' '}
-                        •{' '}
-                        <span className="text-amber-600 dark:text-amber-400">
-                          {formatQty(totals.shortage)} shortage
-                        </span>
-                      </>
+                      <span className="text-amber-600 dark:text-amber-400">
+                        {t('stockBalance.transactions.receiptModal.footerShortage', {
+                          shortage: formatQty(totals.shortage),
+                        })}
+                      </span>
                     )}
-                  </>
+                  </span>
                 ) : (
-                  'No dispatch selected'
+                  t('stockBalance.transactions.receiptModal.noDispatchSelected')
                 )}
               </div>
 
               <div className="flex flex-col-reverse sm:flex-row gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={onClose}
-                  disabled={isSubmitting}
-                >
-                  Cancel
+                <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
+                  {t('stockBalance.transactions.receiptModal.cancel')}
                 </Button>
                 <Button
                   type="submit"
@@ -1247,8 +1358,8 @@ export function TransferReceiptModal({
                   }
                   className="bg-emerald-600 hover:bg-emerald-700 text-white"
                 >
-                  {isSubmitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                  Confirm Receipt
+                  {isSubmitting && <Loader2 className="w-4 h-4 me-2 animate-spin" />}
+                  {t('stockBalance.transactions.receiptModal.submit')}
                 </Button>
               </div>
             </DialogFooter>
@@ -1256,5 +1367,5 @@ export function TransferReceiptModal({
         </DialogContent>
       </Dialog>
     </TooltipProvider>
-  );
+  )
 }

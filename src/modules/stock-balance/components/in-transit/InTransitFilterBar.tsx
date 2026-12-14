@@ -88,7 +88,7 @@ export function InTransitFilterBar({
       <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
         {/* Search */}
         <div className="relative md:col-span-3">
-          <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+          <Search className="absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
           <Input
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
@@ -96,14 +96,14 @@ export function InTransitFilterBar({
               'stockBalance.inTransit.filters.searchPlaceholder',
               'Search TD-#, TRF-#, item, SKU, warehouse...'
             )}
-            className="h-9 pl-8 pr-8 text-xs"
+            className="h-9 ps-8 pe-8 text-xs"
           />
           {search && (
             <button
               type="button"
               onClick={() => onSearchChange('')}
-              className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
-              aria-label="Clear search"
+              className="absolute end-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+              aria-label={t('stockBalance.comboboxes.clearSearch', 'Clear search')}
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -220,11 +220,18 @@ export function InTransitFilterBar({
         <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-border/50">
           {statusView !== 'ACTIVE' && (
             <Badge variant="secondary" className="gap-1 text-[11px] font-normal">
-              <span>View: {statusView}</span>
+              <span>
+                {t('stockBalance.inTransit.chips.view', {
+                  value: t(`stockBalance.inTransit.views.${statusView}`, statusView),
+                })}
+              </span>
               <button
                 type="button"
                 onClick={() => onStatusViewChange('ACTIVE')}
                 className="hover:text-foreground"
+                aria-label={t('stockBalance.inTransit.chips.clearFilter', {
+                  label: t(`stockBalance.inTransit.views.${statusView}`, statusView),
+                })}
               >
                 <X className="h-3 w-3" />
               </button>
@@ -232,11 +239,16 @@ export function InTransitFilterBar({
           )}
           {activeBranch && (
             <Badge variant="secondary" className="gap-1 text-[11px] font-normal">
-              <span>Branch: {activeBranch.name}</span>
+              <span>
+                {t('stockBalance.inTransit.chips.branch', { value: activeBranch.name })}
+              </span>
               <button
                 type="button"
                 onClick={() => onBranchChange('ALL')}
                 className="hover:text-foreground"
+                aria-label={t('stockBalance.inTransit.chips.clearFilter', {
+                  label: activeBranch.name,
+                })}
               >
                 <X className="h-3 w-3" />
               </button>
@@ -244,11 +256,16 @@ export function InTransitFilterBar({
           )}
           {originWh && (
             <Badge variant="secondary" className="gap-1 text-[11px] font-normal">
-              <span>From: {originWh.name}</span>
+              <span>
+                {t('stockBalance.inTransit.chips.origin', { value: originWh.name })}
+              </span>
               <button
                 type="button"
                 onClick={() => onOriginWarehouseChange('')}
                 className="hover:text-foreground"
+                aria-label={t('stockBalance.inTransit.chips.clearFilter', {
+                  label: originWh.name,
+                })}
               >
                 <X className="h-3 w-3" />
               </button>
@@ -256,11 +273,16 @@ export function InTransitFilterBar({
           )}
           {destWh && (
             <Badge variant="secondary" className="gap-1 text-[11px] font-normal">
-              <span>To: {destWh.name}</span>
+              <span>
+                {t('stockBalance.inTransit.chips.destination', { value: destWh.name })}
+              </span>
               <button
                 type="button"
                 onClick={() => onDestinationWarehouseChange('')}
                 className="hover:text-foreground"
+                aria-label={t('stockBalance.inTransit.chips.clearFilter', {
+                  label: destWh.name,
+                })}
               >
                 <X className="h-3 w-3" />
               </button>
@@ -269,12 +291,20 @@ export function InTransitFilterBar({
           {sourceType !== 'ALL' && (
             <Badge variant="secondary" className="gap-1 text-[11px] font-normal">
               <span>
-                Source: {sourceType === 'STANDALONE_DISPATCH' ? 'Quick (TD)' : 'Formal (TRF)'}
+                {t('stockBalance.inTransit.chips.source', {
+                  value:
+                    sourceType === 'STANDALONE_DISPATCH'
+                      ? t('stockBalance.inTransit.sources.STANDALONE', 'Quick (TD)')
+                      : t('stockBalance.inTransit.sources.FORMAL', 'Formal (TRF)'),
+                })}
               </span>
               <button
                 type="button"
                 onClick={() => onSourceTypeChange('ALL')}
                 className="hover:text-foreground"
+                aria-label={t('stockBalance.inTransit.chips.clearFilter', {
+                  label: sourceType,
+                })}
               >
                 <X className="h-3 w-3" />
               </button>
@@ -282,11 +312,16 @@ export function InTransitFilterBar({
           )}
           {search.trim() && (
             <Badge variant="secondary" className="gap-1 text-[11px] font-normal">
-              <span>Search: {search.trim()}</span>
+              <span>
+                {t('stockBalance.inTransit.chips.search', { value: search.trim() })}
+              </span>
               <button
                 type="button"
                 onClick={() => onSearchChange('')}
                 className="hover:text-foreground"
+                aria-label={t('stockBalance.inTransit.chips.clearFilter', {
+                  label: search.trim(),
+                })}
               >
                 <X className="h-3 w-3" />
               </button>
@@ -299,7 +334,7 @@ export function InTransitFilterBar({
             onClick={onResetAll}
             className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground"
           >
-            <RotateCcw className="h-3 w-3 mr-1" />
+            <RotateCcw className="h-3 w-3 me-1" />
             {t('stockBalance.filters.clearAll', 'Clear all')}
           </Button>
         </div>

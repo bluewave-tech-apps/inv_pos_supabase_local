@@ -18,20 +18,24 @@ export class SupplierAuditService {
     toStatus: string;
     reason: string;
     employeeId: string;
+    recordHistory?: boolean;
   }) {
     const supplierId = BigInt(params.supplierId);
     const employeeId = BigInt(params.employeeId);
 
-    // 1. Insert into append-only supplier_status_history
-    const historyRecord = await (prisma as any).supplierStatusHistory.create({
-      data: {
-        supplierId,
-        fromStatus: params.fromStatus,
-        toStatus: params.toStatus,
-        reason: params.reason,
-        changedByEmployeeId: employeeId,
-      },
-    });
+    // 1. Insert into append-only supplier_status_history unless caller already inserted it in a transaction
+    let historyRecord = null;
+    if (params.recordHistory !== false) {
+      historyRecord = await (prisma as any).supplierStatusHistory.create({
+        data: {
+          supplierId,
+          fromStatus: params.fromStatus,
+          toStatus: params.toStatus,
+          reason: params.reason,
+          changedByEmployeeId: employeeId,
+        },
+      });
+    }
 
     // 2. Insert into enterprise security_audit_log
     await prisma.securityAuditLog.create({

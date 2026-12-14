@@ -8,7 +8,9 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { formatLocaleDate, formatLocaleDateTime, formatLocaleNumber } from "@/lib/i18n/format";
 import {
   Dialog,
   DialogContent,
@@ -79,10 +81,10 @@ interface ReservationDetailModalProps {
   ) => Promise<void> | void;
 }
 
-function formatQty(value: string | number | undefined): string {
+function formatQty(value: string | number | undefined, language?: string): string {
   const parsed = typeof value === "number" ? value : parseFloat(value ?? "0");
-  if (!Number.isFinite(parsed)) return "0.00";
-  return parsed.toLocaleString(undefined, {
+  if (!Number.isFinite(parsed)) return formatLocaleNumber(0, language, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return formatLocaleNumber(parsed, language, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 4,
   });
@@ -103,39 +105,6 @@ function computeLineRemaining(line: {
   return Math.max(0, reserved - fulfilled - released);
 }
 
-function renderSourceDocumentLink(detail: ReservationDTO | undefined) {
-  const ref = detail?.referenceSummary;
-  if (!ref) return null;
-
-  if (ref.entityType === "SALES_ORDER") {
-    return (
-      <Button
-        variant="outline"
-        size="sm"
-        asChild
-        className="h-7 px-2.5 text-xs"
-      >
-        <Link to="/sales/orders/$orderId" params={{ orderId: ref.entityId }}>
-          <ExternalLink className="w-3.5 h-3.5 mr-1.5" />
-          Open Order
-        </Link>
-      </Button>
-    );
-  }
-
-  return (
-    <Button variant="outline" size="sm" asChild className="h-7 px-2.5 text-xs">
-      <Link
-        to="/inventory/transfers/$transferId"
-        params={{ transferId: ref.entityId }}
-      >
-        <ExternalLink className="w-3.5 h-3.5 mr-1.5" />
-        Open Transfer
-      </Link>
-    </Button>
-  );
-}
-
 export function ReservationDetailModal({
   reservation,
   isOpen,
@@ -143,12 +112,46 @@ export function ReservationDetailModal({
   onFulfill,
   onRelease,
 }: ReservationDetailModalProps) {
+  const { t, i18n } = useTranslation();
   const [confirmAction, setConfirmAction] = useState<
     "fulfill" | "release" | null
   >(null);
   const [releaseReason, setReleaseReason] = useState("");
   const [isProcessingAction, setIsProcessingAction] = useState(false);
   const [copiedNumber, setCopiedNumber] = useState(false);
+
+  const renderSourceDocumentLink = (srcDetail: ReservationDTO | undefined) => {
+    const ref = srcDetail?.referenceSummary;
+    if (!ref) return null;
+
+    if (ref.entityType === "SALES_ORDER") {
+      return (
+        <Button
+          variant="outline"
+          size="sm"
+          asChild
+          className="h-7 px-2.5 text-xs"
+        >
+          <Link to="/sales/orders/$orderId" params={{ orderId: ref.entityId }}>
+            <ExternalLink className="w-3.5 h-3.5 me-1.5" />
+            {t("stockBalance.reservations.detailModal.openOrder", "Open Order")}
+          </Link>
+        </Button>
+      );
+    }
+
+    return (
+      <Button variant="outline" size="sm" asChild className="h-7 px-2.5 text-xs">
+        <Link
+          to="/inventory/transfers/$transferId"
+          params={{ transferId: ref.entityId }}
+        >
+          <ExternalLink className="w-3.5 h-3.5 me-1.5" />
+          {t("stockBalance.reservations.detailModal.openTransfer", "Open Transfer")}
+        </Link>
+      </Button>
+    );
+  };
 
   useEffect(() => {
     if (!isOpen) {
@@ -226,7 +229,11 @@ export function ReservationDetailModal({
     try {
       await navigator.clipboard.writeText(reservationNumber);
       setCopiedNumber(true);
-      toast.success(`Copied ${reservationNumber}`);
+      toast.success(
+        t("stockBalance.reservations.detailModal.copiedToast", {
+          number: reservationNumber,
+        }),
+      );
       setTimeout(() => setCopiedNumber(false), 1500);
     } catch {
       // Ignore clipboard failures
@@ -246,7 +253,10 @@ export function ReservationDetailModal({
       setConfirmAction(null);
       setReleaseReason("");
     } catch (err: any) {
-      toast.error(err?.message || "Failed to release stock reservation.");
+      toast.error(
+        err?.message ||
+          t("stockBalance.reservations.detailModal.releaseError", "Failed to release stock reservation."),
+      );
     } finally {
       setIsProcessingAction(false);
     }
@@ -258,7 +268,7 @@ export function ReservationDetailModal({
         <DialogContent className="max-w-4xl max-h-[92vh] flex flex-col p-0 gap-0 overflow-hidden">
           {/* Sticky Header */}
           <DialogHeader className="px-4 sm:px-6 pt-5 pb-4 border-b border-border shrink-0">
-            <div className="flex flex-wrap items-center gap-2 pr-8">
+            <div className="flex flex-wrap items-center gap-2 pe-8">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 text-primary shrink-0">
                 <Bookmark className="w-4 h-4" />
               </div>
@@ -271,7 +281,7 @@ export function ReservationDetailModal({
                 size="icon"
                 className="h-7 w-7 text-muted-foreground hover:text-foreground"
                 onClick={handleCopyNumber}
-                title="Copy reservation number"
+                title={t("stockBalance.reservations.detailModal.copyTitle", "Copy reservation number")}
               >
                 {copiedNumber ? (
                   <Check className="w-3.5 h-3.5 text-emerald-500" />
@@ -285,13 +295,15 @@ export function ReservationDetailModal({
                   variant="destructive"
                   className="text-[10px] font-semibold"
                 >
-                  OVERDUE
+                  {t("stockBalance.reservations.detailModal.overdueBadge", "OVERDUE")}
                 </Badge>
               )}
             </div>
             <DialogDescription className="mt-1">
-              Reservation header, allocation breakdown, and itemized stock
-              lines.
+              {t(
+                "stockBalance.reservations.detailModal.description",
+                "Reservation header, allocation breakdown, and itemized stock lines.",
+              )}
             </DialogDescription>
           </DialogHeader>
 
@@ -302,7 +314,10 @@ export function ReservationDetailModal({
                 <AlertCircle className="h-4 w-4" />
                 <AlertDescription>
                   {(error as Error)?.message ||
-                    "Could not load full reservation details. Showing summary fields."}
+                    t(
+                      "stockBalance.reservations.detailModal.loadErrorFallback",
+                      "Could not load full reservation details. Showing summary fields.",
+                    )}
                 </AlertDescription>
               </Alert>
             )}
@@ -313,13 +328,16 @@ export function ReservationDetailModal({
                 <CardContent className="p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-muted-foreground font-semibold uppercase tracking-wide text-[11px]">
-                      Source Reference
+                      {t("stockBalance.reservations.detailModal.sourceReference", "Source Reference")}
                     </span>
                     {renderSourceDocumentLink(detail)}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="outline" className="font-semibold">
-                      {detail?.referenceType ?? reservation.referenceType}
+                      {t(
+                        `stockBalance.referenceTypes.${detail?.referenceType ?? reservation.referenceType}`,
+                        detail?.referenceType ?? reservation.referenceType,
+                      )}
                     </Badge>
                     {(detail?.referenceId ?? reservation.referenceId) ? (
                       <span className="font-mono font-semibold text-foreground">
@@ -327,7 +345,7 @@ export function ReservationDetailModal({
                       </span>
                     ) : (
                       <span className="text-muted-foreground italic">
-                        No external ref #
+                        {t("stockBalance.reservations.detailModal.noExternalRef", "No external ref #")}
                       </span>
                     )}
                     {detail?.referenceSummary?.status && (
@@ -348,15 +366,17 @@ export function ReservationDetailModal({
                 <CardContent className="p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-0.5">
                     <span className="text-[11px] text-muted-foreground uppercase font-semibold flex items-center gap-1">
-                      <Calendar className="w-3 h-3" /> Created At
+                      <Calendar className="w-3 h-3" />{" "}
+                      {t("stockBalance.reservations.detailModal.createdAt", "Created At")}
                     </span>
                     <p className="font-medium text-foreground">
-                      {new Date(activeCreatedAt).toLocaleString()}
+                      {formatLocaleDateTime(activeCreatedAt, i18n.language)}
                     </p>
                   </div>
                   <div className="space-y-0.5">
                     <span className="text-[11px] text-muted-foreground uppercase font-semibold flex items-center gap-1">
-                      <Clock className="w-3 h-3" /> Expires At
+                      <Clock className="w-3 h-3" />{" "}
+                      {t("stockBalance.reservations.detailModal.expiresAt", "Expires At")}
                     </span>
                     <p
                       className={`font-medium ${
@@ -365,28 +385,30 @@ export function ReservationDetailModal({
                           : "text-foreground"
                       }`}
                     >
-                      {new Date(activeExpiresAt).toLocaleString()}
+                      {formatLocaleDateTime(activeExpiresAt, i18n.language)}
                     </p>
                   </div>
                   <div className="space-y-0.5">
                     <span className="text-[11px] text-muted-foreground uppercase font-semibold flex items-center gap-1">
-                      <User className="w-3 h-3" /> Created By
+                      <User className="w-3 h-3" />{" "}
+                      {t("stockBalance.reservations.detailModal.createdBy", "Created By")}
                     </span>
                     <p className="font-medium text-foreground">
-                      {activeCreatedBy || "System"}
+                      {activeCreatedBy ||
+                        t("stockBalance.reservations.detailModal.systemUser", "System")}
                     </p>
                   </div>
                   <div className="space-y-0.5">
                     <span className="text-[11px] text-muted-foreground uppercase font-semibold">
                       {detail?.cancelledByEmployeeName
-                        ? "Cancelled By"
-                        : "Last Updated"}
+                        ? t("stockBalance.reservations.detailModal.cancelledBy", "Cancelled By")
+                        : t("stockBalance.reservations.detailModal.lastUpdated", "Last Updated")}
                     </span>
                     <p className="font-medium text-foreground">
                       {detail?.cancelledByEmployeeName
                         ? detail.cancelledByEmployeeName
                         : detail?.updatedAt
-                          ? new Date(detail.updatedAt).toLocaleString()
+                          ? formatLocaleDateTime(detail.updatedAt, i18n.language)
                           : "—"}
                     </p>
                   </div>
@@ -400,7 +422,7 @@ export function ReservationDetailModal({
                 <CardContent className="p-3.5 text-xs space-y-1">
                   <div className="flex items-center gap-1.5 text-muted-foreground font-semibold uppercase tracking-wide text-[11px]">
                     <FileText className="w-3.5 h-3.5" />
-                    Notes
+                    {t("stockBalance.reservations.detailModal.notes", "Notes")}
                   </div>
                   <p className="text-foreground whitespace-pre-wrap leading-relaxed">
                     {activeNotes}
@@ -415,51 +437,51 @@ export function ReservationDetailModal({
                 <Card className="bg-muted/25">
                   <CardContent className="p-3">
                     <span className="text-[10px] text-muted-foreground uppercase font-semibold">
-                      Lines
+                      {t("stockBalance.reservations.detailModal.linesCount", "Lines")}
                     </span>
                     <p className="text-base font-bold font-mono-numbers text-foreground mt-0.5">
-                      {lines.length}
+                      {formatLocaleNumber(lines.length, i18n.language)}
                     </p>
                   </CardContent>
                 </Card>
                 <Card className="bg-muted/25">
                   <CardContent className="p-3">
                     <span className="text-[10px] text-muted-foreground uppercase font-semibold">
-                      Requested
+                      {t("stockBalance.reservations.detailModal.requested", "Requested")}
                     </span>
                     <p className="text-base font-bold font-mono-numbers text-foreground mt-0.5">
-                      {formatQty(totals.requested)}
+                      {formatQty(totals.requested, i18n.language)}
                     </p>
                   </CardContent>
                 </Card>
                 <Card className="bg-muted/25">
                   <CardContent className="p-3">
                     <span className="text-[10px] text-muted-foreground uppercase font-semibold">
-                      Reserved
+                      {t("stockBalance.reservations.detailModal.reserved", "Reserved")}
                     </span>
                     <p className="text-base font-bold font-mono-numbers text-sky-600 dark:text-sky-400 mt-0.5">
-                      {formatQty(totals.reserved)}
+                      {formatQty(totals.reserved, i18n.language)}
                     </p>
                   </CardContent>
                 </Card>
                 <Card className="bg-muted/25">
                   <CardContent className="p-3">
                     <span className="text-[10px] text-muted-foreground uppercase font-semibold">
-                      Fulfilled / Released
+                      {t("stockBalance.reservations.detailModal.fulfilledReleased", "Fulfilled / Released")}
                     </span>
                     <p className="text-base font-bold font-mono-numbers text-emerald-600 dark:text-emerald-400 mt-0.5">
-                      {formatQty(totals.fulfilled)} /{" "}
-                      {formatQty(totals.released)}
+                      {formatQty(totals.fulfilled, i18n.language)} /{" "}
+                      {formatQty(totals.released, i18n.language)}
                     </p>
                   </CardContent>
                 </Card>
                 <Card className="col-span-2 sm:col-span-1 bg-muted/25 border-primary/30">
                   <CardContent className="p-3">
                     <span className="text-[10px] text-muted-foreground uppercase font-semibold">
-                      Remaining
+                      {t("stockBalance.reservations.detailModal.remaining", "Remaining")}
                     </span>
                     <p className="text-base font-bold font-mono-numbers text-foreground mt-0.5">
-                      {formatQty(totals.remaining)}
+                      {formatQty(totals.remaining, i18n.language)}
                     </p>
                   </CardContent>
                 </Card>
@@ -469,15 +491,23 @@ export function ReservationDetailModal({
                 <div className="space-y-1.5 rounded-lg border border-border bg-muted/15 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
                     <span className="font-semibold uppercase tracking-wide">
-                      Allocation Progress
+                      {t("stockBalance.reservations.detailModal.allocationProgress", "Allocation Progress")}
                     </span>
                     <div className="flex flex-wrap items-center gap-3 font-mono">
                       <span className="text-emerald-600 dark:text-emerald-400">
-                        Fulfilled {fulfilledPct.toFixed(0)}%
+                        {t("stockBalance.reservations.detailModal.fulfilledPct", {
+                          pct: formatLocaleNumber(Math.round(fulfilledPct), i18n.language),
+                        })}
                       </span>
-                      <span>Released {releasedPct.toFixed(0)}%</span>
+                      <span>
+                        {t("stockBalance.reservations.detailModal.releasedPct", {
+                          pct: formatLocaleNumber(Math.round(releasedPct), i18n.language),
+                        })}
+                      </span>
                       <span className="text-amber-600 dark:text-amber-400">
-                        Remaining {remainingPct.toFixed(0)}%
+                        {t("stockBalance.reservations.detailModal.remainingPct", {
+                          pct: formatLocaleNumber(Math.round(remainingPct), i18n.language),
+                        })}
                       </span>
                     </div>
                   </div>
@@ -510,12 +540,14 @@ export function ReservationDetailModal({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">
                   <Package className="w-3.5 h-3.5" />
-                  Reserved Items &amp; Allocations ({lines.length})
+                  {t("stockBalance.reservations.detailModal.itemsTitle", {
+                    count: formatLocaleNumber(lines.length, i18n.language),
+                  })}
                 </h4>
                 {isLoading && (
                   <span className="text-xs text-muted-foreground flex items-center gap-1.5">
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
-                    Loading full item details...
+                    {t("stockBalance.reservations.detailModal.loadingDetails", "Loading full item details...")}
                   </span>
                 )}
               </div>
@@ -524,13 +556,15 @@ export function ReservationDetailModal({
                 <div className="py-10 text-center text-xs text-muted-foreground border rounded-lg">
                   <div className="flex items-center justify-center gap-2">
                     <Loader2 className="w-4 h-4 animate-spin text-primary" />
-                    Loading reservation lines...
+                    {t("stockBalance.reservations.detailModal.loadingLines", "Loading reservation lines...")}
                   </div>
                 </div>
               ) : lines.length === 0 ? (
                 <div className="py-10 text-center text-xs text-muted-foreground border rounded-lg">
-                  No stock reservation lines are attached to this reservation
-                  header.
+                  {t(
+                    "stockBalance.reservations.detailModal.noLines",
+                    "No stock reservation lines are attached to this reservation header.",
+                  )}
                 </div>
               ) : (
                 <>
@@ -566,7 +600,9 @@ export function ReservationDetailModal({
                                 variant={remaining > 0 ? "warning" : "success"}
                                 className="font-mono text-[10px] shrink-0"
                               >
-                                Rem: {formatQty(remaining)}
+                                {t("stockBalance.reservations.detailModal.remShort", {
+                                  qty: formatQty(remaining, i18n.language),
+                                })}
                               </Badge>
                             </div>
 
@@ -577,12 +613,16 @@ export function ReservationDetailModal({
                               </span>
                               {enriched.locationCode && (
                                 <span className="font-mono">
-                                  Bin: {enriched.locationCode}
+                                  {t("stockBalance.reservations.detailModal.binPrefix", {
+                                    bin: enriched.locationCode,
+                                  })}
                                 </span>
                               )}
                               {enriched.batchNumber && (
                                 <span className="font-mono">
-                                  Batch: {enriched.batchNumber}
+                                  {t("stockBalance.reservations.detailModal.batchPrefix", {
+                                    batch: enriched.batchNumber,
+                                  })}
                                 </span>
                               )}
                             </div>
@@ -590,29 +630,29 @@ export function ReservationDetailModal({
                             <div className="grid grid-cols-4 gap-2 pt-1 text-center font-mono text-[11px]">
                               <div className="rounded bg-muted/40 p-1.5">
                                 <span className="block text-[9px] text-muted-foreground">
-                                  REQ
+                                  {t("stockBalance.reservations.detailModal.reqAbbr", "REQ")}
                                 </span>
-                                <span>{formatQty(line.quantityRequested)}</span>
+                                <span>{formatQty(line.quantityRequested, i18n.language)}</span>
                               </div>
                               <div className="rounded bg-muted/40 p-1.5">
                                 <span className="block text-[9px] text-muted-foreground">
-                                  RES
+                                  {t("stockBalance.reservations.detailModal.resAbbr", "RES")}
                                 </span>
-                                <span>{formatQty(line.quantityReserved)}</span>
+                                <span>{formatQty(line.quantityReserved, i18n.language)}</span>
                               </div>
                               <div className="rounded bg-muted/40 p-1.5">
                                 <span className="block text-[9px] text-muted-foreground">
-                                  FUL
+                                  {t("stockBalance.reservations.detailModal.fulAbbr", "FUL")}
                                 </span>
                                 <span className="text-emerald-600 dark:text-emerald-400">
-                                  {formatQty(line.quantityFulfilled)}
+                                  {formatQty(line.quantityFulfilled, i18n.language)}
                                 </span>
                               </div>
                               <div className="rounded bg-muted/40 p-1.5">
                                 <span className="block text-[9px] text-muted-foreground">
-                                  REL
+                                  {t("stockBalance.reservations.detailModal.relAbbr", "REL")}
                                 </span>
-                                <span>{formatQty(line.quantityReleased)}</span>
+                                <span>{formatQty(line.quantityReleased, i18n.language)}</span>
                               </div>
                             </div>
                           </CardContent>
@@ -626,18 +666,22 @@ export function ReservationDetailModal({
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Item</TableHead>
-                          <TableHead>Warehouse / Bin / Batch</TableHead>
-                          <TableHead className="text-right">
-                            Requested
+                          <TableHead>{t("stockBalance.reservations.detailModal.itemCol", "Item")}</TableHead>
+                          <TableHead>{t("stockBalance.reservations.detailModal.warehouseBinBatchCol", "Warehouse / Bin / Batch")}</TableHead>
+                          <TableHead className="text-end">
+                            {t("stockBalance.reservations.detailModal.requestedCol", "Requested")}
                           </TableHead>
-                          <TableHead className="text-right">Reserved</TableHead>
-                          <TableHead className="text-right">
-                            Fulfilled
+                          <TableHead className="text-end">
+                            {t("stockBalance.reservations.detailModal.reservedCol", "Reserved")}
                           </TableHead>
-                          <TableHead className="text-right">Released</TableHead>
-                          <TableHead className="text-right">
-                            Remaining
+                          <TableHead className="text-end">
+                            {t("stockBalance.reservations.detailModal.fulfilledCol", "Fulfilled")}
+                          </TableHead>
+                          <TableHead className="text-end">
+                            {t("stockBalance.reservations.detailModal.releasedCol", "Released")}
+                          </TableHead>
+                          <TableHead className="text-end">
+                            {t("stockBalance.reservations.detailModal.remainingCol", "Remaining")}
                           </TableHead>
                         </TableRow>
                       </TableHeader>
@@ -655,7 +699,9 @@ export function ReservationDetailModal({
                                   <div className="text-[11px] text-muted-foreground font-mono flex flex-wrap items-center gap-1.5">
                                     <span>{line.inventoryCode}</span>
                                     {enriched.sku && (
-                                      <span>• SKU: {enriched.sku}</span>
+                                      <span>
+                                        • {t("stockBalance.comboboxes.skuLabel", { sku: enriched.sku })}
+                                      </span>
                                     )}
                                     {enriched.uomCode && (
                                       <Badge
@@ -682,43 +728,48 @@ export function ReservationDetailModal({
                                   <div className="text-[11px] text-muted-foreground flex flex-wrap gap-2">
                                     {enriched.locationCode && (
                                       <span>
-                                        Bin:{" "}
-                                        <span className="font-mono">
-                                          {enriched.locationCode}
-                                        </span>
+                                        {t("stockBalance.reservations.detailModal.binPrefix", {
+                                          bin: enriched.locationCode,
+                                        })}
                                       </span>
                                     )}
                                     {enriched.batchNumber && (
                                       <span>
-                                        Batch:{" "}
-                                        <span className="font-mono">
-                                          {enriched.batchNumber}
-                                        </span>
+                                        {t("stockBalance.reservations.detailModal.batchPrefix", {
+                                          batch: enriched.batchNumber,
+                                        })}
                                         {enriched.batchExpiryDate &&
-                                          ` (Exp ${new Date(enriched.batchExpiryDate).toLocaleDateString()})`}
+                                          ` ${t("stockBalance.reservations.detailModal.expShort", {
+                                            date: formatLocaleDate(enriched.batchExpiryDate, i18n.language),
+                                          })}`}
                                       </span>
                                     )}
                                     {!enriched.locationCode &&
                                       !enriched.batchNumber && (
-                                        <span>Warehouse-level allocation</span>
+                                        <span>
+                                          {t(
+                                            "stockBalance.reservations.detailModal.warehouseLevelAlloc",
+                                            "Warehouse-level allocation",
+                                          )}
+                                        </span>
                                       )}
                                   </div>
                                 </div>
                               </TableCell>
-                              <TableCell className="text-right font-mono">
-                                {formatQty(line.quantityRequested)}
+                              <TableCell className="text-end font-mono">
+                                {formatQty(line.quantityRequested, i18n.language)}
                               </TableCell>
-                              <TableCell className="text-right font-mono font-medium">
-                                {formatQty(line.quantityReserved)}
+                              <TableCell className="text-end font-mono font-medium">
+                                {formatQty(line.quantityReserved, i18n.language)}
                               </TableCell>
-                              <TableCell className="text-right font-mono text-emerald-600 dark:text-emerald-400">
-                                {formatQty(line.quantityFulfilled)}
+                              <TableCell className="text-end font-mono text-emerald-600 dark:text-emerald-400">
+                                {formatQty(line.quantityFulfilled, i18n.language)}
                               </TableCell>
-                              <TableCell className="text-right font-mono text-muted-foreground">
-                                {formatQty(line.quantityReleased)}
+                              <TableCell className="text-end font-mono text-muted-foreground">
+                                {formatQty(line.quantityReleased, i18n.language)}
                               </TableCell>
-                              <TableCell className="text-right font-mono font-semibold text-foreground">
-                                {formatQty(remaining)}
+                              <TableCell className="text-end font-mono font-semibold text-foreground">
+                                {formatQty(remaining, i18n.language)}
                               </TableCell>
                             </TableRow>
                           );
@@ -741,13 +792,16 @@ export function ReservationDetailModal({
                   className="bg-emerald-600 text-white hover:bg-emerald-500"
                   onClick={() => setConfirmAction("fulfill")}
                 >
-                  <Send className="w-3.5 h-3.5 mr-1.5" />
-                  Fulfill Reservation
+                  <Send className="w-3.5 h-3.5 me-1.5" />
+                  {t("stockBalance.reservations.detailModal.fulfillAction", "Fulfill Reservation")}
                 </Button>
               )}
               {canModify && isWorkflowManaged && (
                 <span className="text-xs text-muted-foreground">
-                  Managed by Warehouse Fulfillment — dispatch via Fulfillment / Sales Order workflow.
+                  {t(
+                    "stockBalance.reservations.detailModal.workflowManagedHint",
+                    "Managed by Warehouse Fulfillment — dispatch via Fulfillment / Sales Order workflow.",
+                  )}
                 </span>
               )}
               {canModify && onRelease && (
@@ -758,13 +812,13 @@ export function ReservationDetailModal({
                   className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
                   onClick={() => setConfirmAction("release")}
                 >
-                  <Undo2 className="w-3.5 h-3.5 mr-1.5" />
-                  Release Stock
+                  <Undo2 className="w-3.5 h-3.5 me-1.5" />
+                  {t("stockBalance.reservations.detailModal.releaseAction", "Release Stock")}
                 </Button>
               )}
             </div>
             <Button type="button" variant="outline" size="sm" onClick={onClose}>
-              Close
+              {t("stockBalance.reservations.detailModal.close", "Close")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -779,33 +833,40 @@ export function ReservationDetailModal({
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
               <Send className="w-4 h-4 text-emerald-500" />
-              Confirm Stock Fulfillment
+              {t("stockBalance.reservations.detailModal.fulfillConfirmTitle", "Confirm Stock Fulfillment")}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Proceed to fulfill reservation{" "}
+              {t("stockBalance.reservations.detailModal.fulfillConfirmDesc1", "Proceed to fulfill reservation")}{" "}
               <span className="font-mono font-semibold text-foreground">
                 #{reservationNumber}
               </span>
-              ? There are{" "}
+              {t("stockBalance.reservations.detailModal.fulfillConfirmDesc2", "? There are")}{" "}
               <strong className="text-foreground">
-                {formatQty(totals.remaining)} remaining units
+                {t("stockBalance.reservations.detailModal.fulfillConfirmUnits", {
+                  qty: formatQty(totals.remaining, i18n.language),
+                })}
               </strong>{" "}
-              across{" "}
+              {t("stockBalance.reservations.detailModal.fulfillConfirmAcross", "across")}{" "}
               <strong className="text-foreground">
-                {remainingLinesCount}{" "}
-                {remainingLinesCount === 1 ? "line" : "lines"}
+                {t("stockBalance.reservations.detailModal.fulfillConfirmLines", {
+                  count: formatLocaleNumber(remainingLinesCount, i18n.language),
+                })}
               </strong>
-              . Continuing opens the dispatch quantity review dialog before
-              deducting physical on-hand stock.
+              {t(
+                "stockBalance.reservations.detailModal.fulfillConfirmTail",
+                ". Continuing opens the dispatch quantity review dialog before deducting physical on-hand stock.",
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>
+              {t("stockBalance.reservations.detailModal.cancel", "Cancel")}
+            </AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmFulfill}
               className="bg-emerald-600 text-white hover:bg-emerald-500"
             >
-              Continue to Fulfill
+              {t("stockBalance.reservations.detailModal.fulfillConfirmContinue", "Continue to Fulfill")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -825,19 +886,23 @@ export function ReservationDetailModal({
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2 text-destructive">
               <AlertTriangle className="w-4 h-4" />
-              Release Reserved Stock?
+              {t("stockBalance.reservations.detailModal.releaseConfirmTitle", "Release Reserved Stock?")}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              This will release{" "}
+              {t("stockBalance.reservations.detailModal.releaseConfirmDesc1", "This will release")}{" "}
               <strong className="text-foreground">
-                {formatQty(totals.remaining)} reserved units
+                {t("stockBalance.reservations.detailModal.releaseConfirmUnits", {
+                  qty: formatQty(totals.remaining, i18n.language),
+                })}
               </strong>{" "}
-              on{" "}
+              {t("stockBalance.reservations.detailModal.releaseConfirmOn", "on")}{" "}
               <span className="font-mono font-semibold text-foreground">
                 #{reservationNumber}
               </span>{" "}
-              back to available warehouse inventory. This action cannot be
-              undone.
+              {t(
+                "stockBalance.reservations.detailModal.releaseConfirmTail",
+                "back to available warehouse inventory. This action cannot be undone.",
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -846,12 +911,15 @@ export function ReservationDetailModal({
               htmlFor="detail-release-reason"
               className="text-xs font-medium"
             >
-              Release Reason (Optional)
+              {t("stockBalance.reservations.detailModal.releaseReasonLabel", "Release Reason (Optional)")}
             </Label>
             <Textarea
               id="detail-release-reason"
               rows={2}
-              placeholder="e.g. Customer cancelled order or hold expired"
+              placeholder={t(
+                "stockBalance.reservations.detailModal.releaseReasonPlaceholder",
+                "e.g. Customer cancelled order or hold expired",
+              )}
               value={releaseReason}
               onChange={(e) => setReleaseReason(e.target.value)}
               disabled={isProcessingAction}
@@ -860,7 +928,7 @@ export function ReservationDetailModal({
 
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isProcessingAction}>
-              Keep Reservation
+              {t("stockBalance.reservations.detailModal.keepReservation", "Keep Reservation")}
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => {
@@ -871,9 +939,9 @@ export function ReservationDetailModal({
               className="bg-rose-600 text-white hover:bg-rose-500"
             >
               {isProcessingAction && (
-                <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                <Loader2 className="w-3.5 h-3.5 me-1.5 animate-spin" />
               )}
-              Confirm Release
+              {t("stockBalance.reservations.detailModal.confirmRelease", "Confirm Release")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

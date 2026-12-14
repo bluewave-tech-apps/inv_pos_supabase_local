@@ -171,7 +171,7 @@ export function LedgerFilterBar({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
         {/* Search */}
         <div className="relative lg:col-span-3">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder={t(
               'inventory.movementsPage.filters.searchPlaceholder',
@@ -180,7 +180,7 @@ export function LedgerFilterBar({
             value={localSearch}
             onChange={(e) => setLocalSearch(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && onSearchChange(localSearch)}
-            className="pl-8 pr-7 h-9 text-xs"
+            className="ps-8 pe-7 h-9 text-xs"
           />
           {localSearch && (
             <button
@@ -189,8 +189,8 @@ export function LedgerFilterBar({
                 setLocalSearch('');
                 onSearchChange('');
               }}
-              className="absolute right-2 top-2.5 text-muted-foreground hover:text-foreground"
-              aria-label="Clear search"
+              className="absolute end-2 top-2.5 text-muted-foreground hover:text-foreground"
+              aria-label={t('stockBalance.comboboxes.clearSearch', 'Clear search')}
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -252,13 +252,13 @@ export function LedgerFilterBar({
           onChange={(e) => onStockStatusChange(e.target.value as StockStatus | 'ALL')}
           aria-label={t('inventory.movementsPage.filters.stockStatus', 'Stock Status')}
         >
-          <option value="ALL">{t('inventory.movementsPage.filters.allStatuses', 'All Status')}</option>
-          <option value="AVAILABLE">AVAILABLE</option>
-          <option value="IN_TRANSIT">IN_TRANSIT</option>
-          <option value="QUARANTINED">QUARANTINED</option>
-          <option value="DAMAGED">DAMAGED</option>
-          <option value="EXPIRED">EXPIRED</option>
-          <option value="BLOCKED">BLOCKED</option>
+          <option value="ALL">{t('stockBalance.ledger.allStatuses', 'All Statuses')}</option>
+          <option value="AVAILABLE">{t('stockBalance.statuses.AVAILABLE', 'Available')}</option>
+          <option value="IN_TRANSIT">{t('stockBalance.statuses.IN_TRANSIT', 'In Transit')}</option>
+          <option value="QUARANTINED">{t('stockBalance.statuses.QUARANTINED', 'Quarantined')}</option>
+          <option value="DAMAGED">{t('stockBalance.statuses.DAMAGED', 'Damaged')}</option>
+          <option value="EXPIRED">{t('stockBalance.statuses.EXPIRED', 'Expired')}</option>
+          <option value="BLOCKED">{t('stockBalance.statuses.BLOCKED', 'Blocked')}</option>
         </select>
 
         {/* Date Range + Reset */}

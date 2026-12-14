@@ -6,7 +6,10 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import { requireAuthorizedSupplierContext } from '../utils/supplier-auth.server';
+import {
+  parseBigIntId,
+  requireAuthorizedSupplierContext,
+} from '../utils/supplier-auth.server';
 import { prisma } from '@/lib/db/prisma';
 import { SupplierProductService } from '../services/supplier-product.service';
 import {
@@ -52,8 +55,14 @@ export const updateSupplierProductServerFn = createServerFn({ method: 'POST' })
 export const listSupplierProductsServerFn = createServerFn({ method: 'GET' })
   .validator((supplierId: unknown) => z.string().min(1).parse(supplierId))
   .handler(async ({ data: supplierId }) => {
-    const ctx = await requireAuthorizedSupplierContext('suppliers.supplier.view');
-    return await getProductService().listSupplierProducts(BigInt(supplierId), ctx.companyId);
+    const ctx = await requireAuthorizedSupplierContext([
+      'suppliers.supplier.view',
+      'suppliers.product.manage',
+    ]);
+    return await getProductService().listSupplierProducts(
+      parseBigIntId(supplierId, 'supplierId'),
+      ctx.companyId
+    );
   });
 
 /**
@@ -67,10 +76,14 @@ export const deleteSupplierProductServerFn = createServerFn({ method: 'POST' })
     const ctx = await requireAuthorizedSupplierContext('suppliers.product.manage', {
       isMutation: true,
     });
-    await getProductService().deleteProductMapping(BigInt(data.id), BigInt(data.supplierId), {
-      companyId: ctx.companyId,
-      employeeId: ctx.employeeId,
-    });
+    await getProductService().deleteProductMapping(
+      parseBigIntId(data.id, 'mappingId'),
+      parseBigIntId(data.supplierId, 'supplierId'),
+      {
+        companyId: ctx.companyId,
+        employeeId: ctx.employeeId,
+      }
+    );
     return { success: true };
   });
 
@@ -80,7 +93,10 @@ export const deleteSupplierProductServerFn = createServerFn({ method: 'POST' })
 export const searchCatalogProductsServerFn = createServerFn({ method: 'GET' })
   .validator((query: unknown) => z.string().optional().parse(query))
   .handler(async ({ data: query }) => {
-    const ctx = await requireAuthorizedSupplierContext('suppliers.supplier.view');
+    const ctx = await requireAuthorizedSupplierContext([
+      'suppliers.supplier.view',
+      'suppliers.product.manage',
+    ]);
     const products = await prisma.product.findMany({
       where: {
         companyId: ctx.companyId,
@@ -122,7 +138,10 @@ export const searchCatalogProductsServerFn = createServerFn({ method: 'GET' })
  */
 export const listUnitOfMeasuresServerFn = createServerFn({ method: 'GET' })
   .handler(async () => {
-    await requireAuthorizedSupplierContext('suppliers.supplier.view');
+    await requireAuthorizedSupplierContext([
+      'suppliers.supplier.view',
+      'suppliers.product.manage',
+    ]);
     const uoms = await prisma.unitOfMeasure.findMany({
       where: { isActive: true },
       include: { category: true },

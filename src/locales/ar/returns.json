@@ -1,6 +1,151 @@
 {
   "title": "المرتجعات والاستبدال (RMA)",
   "subtitle": "حوكمة مرتجعات العملاء، فحص وتصنيف حالة الصنف، رسوم إعادة التخزين، وإصدار أرصدة المتجر",
+  "seo": {
+    "indexTitle": "مرتجعات المبيعات والفحص الفني | نظام نقاط البيع والمخزون المؤسسي",
+    "indexDesc": "متابعة أصناف العملاء المرتجعة، وتصنيفات التوجيه المخزني، وإشعارات الدائن.",
+    "newTitle": "إنشاء مرتجع مبيعات | نظام نقاط البيع والمخزون المؤسسي",
+    "newDesc": "اختر فاتورة مرحلة، وافحص الأصناف المرتجعة، ووجّهها إلى المخزون السليم أو التالف.",
+    "exchangesTitle": "استبدال المنتجات | نظام نقاط البيع والمخزون المؤسسي",
+    "exchangesDesc": "استعراض معاملات الاستبدال المرتبطة بمرتجعات المبيعات وفواتير الاستبدال وتسويات الفروقات."
+  },
+  "pages": {
+    "list": {
+      "heading": "مرتجعات المبيعات وفحص البضاعة",
+      "subheading": "متابعة مرتجعات العملاء، وتوجيه الحالات المخزنية المتعددة، وإشعارات الدائن.",
+      "exchangesBtn": "عمليات الاستبدال",
+      "refreshBtn": "تحديث",
+      "newReturnBtn": "مرتجع مبيعات جديد",
+      "searchPlaceholder": "ابحث برقم المرتجع أو رقم الفاتورة الأصلية...",
+      "colReturnNumber": "رقم المرتجع",
+      "colOriginalInvoice": "الفاتورة الأصلية",
+      "colCustomer": "العميل",
+      "colDate": "التاريخ",
+      "colStatus": "الحالة",
+      "colDispositions": "التوجيه المخزني",
+      "colTotalRefund": "إجمالي الاسترداد",
+      "loading": "جارٍ تحميل مرتجعات المبيعات...",
+      "empty": "لم يتم تسجيل أي مرتجعات مبيعات بعد."
+    },
+    "new": {
+      "backBtn": "رجوع",
+      "heading": "إنشاء مرتجع مبيعات وفحص فني",
+      "subheading": "اختر فاتورة مرحلة، وافحص الأصناف المرتجعة، ووجّهها للمخزون السليم أو التالف أو المحجور.",
+      "searchPlaceholder": "ابحث برقم الفاتورة الأصلية...",
+      "noInvoices": "لا توجد فواتير مرحلة",
+      "submitError": "فشل تسجيل مرتجع المبيعات. يُرجى التحقق من الكميات والمحاولة مرة أخرى.",
+      "submitSuccess": "تم إنشاء وترحيل مرتجع المبيعات بنجاح."
+    },
+    "exchanges": {
+      "heading": "عمليات استبدال المنتجات",
+      "subheading": "مرتجعات المبيعات المرتبطة بفواتير الاستبدال مع تسويات الفروقات المالية",
+      "refreshBtn": "تحديث",
+      "colReturnNumber": "رقم المرتجع",
+      "colReplacementInvoice": "رقم فاتورة الاستبدال",
+      "colCustomer": "العميل",
+      "colReturnCredit": "رصيد المرتجع",
+      "colReplacementTotal": "إجمالي البديل",
+      "colNetDifference": "صافي الفرق",
+      "colSettlement": "التسوية",
+      "loading": "جارٍ تحميل عمليات الاستبدال...",
+      "empty": "لم يتم تسجيل أي عمليات استبدال بعد.",
+      "loadError": "فشل تحميل عمليات الاستبدال. يُرجى المحاولة مرة أخرى."
+    }
+  },
+  "conditions": {
+    "GOOD": "جيد / غير مفتوح",
+    "DAMAGED": "تالف",
+    "DEFECTIVE": "معيب",
+    "QUARANTINE": "تحت الحجر",
+    "EXPIRED": "منتهي الصلاحية",
+    "MISSING_PARTS": "ناقص الأجزاء"
+  },
+  "dispositions": {
+    "RESTOCK_SELLABLE": "إعادة للمخزون القابل للبيع (AVAILABLE)",
+    "RESTOCK_DAMAGED": "توجيه لمخزون التالف (DAMAGED)",
+    "MOVE_TO_QUARANTINE": "نقل إلى الحجر الصحي (QUARANTINED)",
+    "RETURN_TO_SUPPLIER": "حجز للإرجاع إلى المورد (BLOCKED)",
+    "WRITE_OFF_PENDING": "بانتظار الإعدام / الشطب",
+    "SCRAP_AFTER_APPROVAL": "تخريد بعد الاعتماد"
+  },
+  "stockStatuses": {
+    "AVAILABLE": "متاح",
+    "DAMAGED": "تالف",
+    "QUARANTINED": "محجور",
+    "BLOCKED": "محظور"
+  },
+  "refundModes": {
+    "STORE_CREDIT": "إصدار إشعار رصيد متجر للعميل",
+    "CASH_REFUND": "استرداد نقدي",
+    "BANK_REFUND": "استرداد بتحويل بنكي",
+    "REPLACE_EXCHANGE": "تطبيق على استبدال منتج"
+  },
+  "settlementDirections": {
+    "COLLECT_FROM_CUSTOMER": "تحصيل من العميل",
+    "REFUND_TO_CUSTOMER": "استرداد للعميل",
+    "EVEN_EXCHANGE": "استبدال متكافئ"
+  },
+  "wizard": {
+    "title": "فحص بضاعة المرتجع — فاتورة {{invoiceNumber}}",
+    "customerBadge": "العميل: {{customerName}}",
+    "freeGift": "هدية مجانية",
+    "soldMeta": "{{sku}} • المباع: {{sold}} | القابل للإرجاع:",
+    "returnQtyLabel": "كمية الإرجاع (بحد أقصى {{max}})",
+    "conditionLabel": "الحالة *",
+    "dispositionLabel": "التوجيه المخزني *",
+    "reasonLabel": "السبب / ملاحظات",
+    "reasonPlaceholder": "ملاحظات الفحص الفني...",
+    "settlementModeLabel": "طريقة التسوية:",
+    "posting": "جارٍ ترحيل المرتجع...",
+    "submit": "فحص وترحيل مرتجع المبيعات",
+    "qtyExceedsError": "لا يمكن أن تتجاوز كمية الإرجاع الرصيد القابل للإرجاع ({{max}})."
+  },
+  "exchangeModal": {
+    "title": "استبدال منتج ({{returnNumber}})",
+    "close": "إغلاق",
+    "replacementItems": "الأصناف البديلة",
+    "addItem": "إضافة صنف",
+    "itemIdLabel": "معرف الصنف",
+    "warehouseIdLabel": "معرف المستودع",
+    "uomIdLabel": "معرف الوحدة",
+    "qtyLabel": "الكمية",
+    "unitPriceLabel": "سعر الوحدة",
+    "removeItem": "حذف الصنف",
+    "returnCredit": "رصيد المرتجع",
+    "replacementTotal": "إجمالي البديل",
+    "netDifference": "صافي الفرق",
+    "collectDiff": "تحصيل {{amount}}",
+    "refundDiff": "رد مبلغ {{amount}}",
+    "evenExchange": "استبدال متكافئ ({{amount}})",
+    "surplusMethodLabel": "طريقة دفع الزيادة",
+    "cash": "نقدي",
+    "card": "بطاقة",
+    "excessCreditLabel": "طريقة تسوية الرصيد الفائض",
+    "issueStoreCredit": "إصدار رصيد متجر",
+    "cashRefund": "استرداد نقدي",
+    "cancel": "إلغاء",
+    "processing": "جارٍ تنفيذ الاستبدال...",
+    "complete": "إتمام الاستبدال",
+    "submitError": "فشل إتمام عملية الاستبدال. يُرجى التحقق من بيانات الأصناف."
+  },
+  "inspectionDrawer": {
+    "title": "فحص تقييم الصنف المرتجع",
+    "description": "مراجعة والتحقق من حماية التقييم مقابل الفاتورة رقم #{{invoiceNumber}}.",
+    "skuLabel": "كود الصنف: {{sku}}",
+    "qtyBadge": "الكمية: {{qty}}",
+    "snapshotTitle": "حماية لقطة التقييم السعري",
+    "originalPriceLabel": "سعر الشراء الأصلي",
+    "currentPriceLabel": "السعر النشط الحالي",
+    "policyTitle": "سياسة اللقطة التاريخية مفعلة",
+    "varianceHigher": "السعر النشط أعلى بمقدار {{diff}} من سعر الشراء الأصلي. يُحسب رصيد الاسترداد بدقة عند {{orig}} لحماية الهوامش التجارية.",
+    "varianceLower": "السعر النشط أقل بمقدار {{diff}} من سعر الشراء الأصلي. يُحسب رصيد الاسترداد بدقة عند {{orig}} التزاماً بسعر الشراء الأصلي.",
+    "refundBaseRate": "معدل أساس الاسترداد:",
+    "perUnit": "{{price}} / وحدة",
+    "returnedQuantity": "الكمية المرتجعة:",
+    "totalRefundCredit": "إجمالي رصيد الاسترداد:",
+    "close": "إغلاق",
+    "confirm": "تأكيد التقييم"
+  },
   "rma": {
     "title": "سجل مرتجعات العملاء",
     "createRma": "طلب استرجاع جديد (RMA)",
@@ -36,6 +181,9 @@
     "INSPECTING": "تحت الفحص الفني",
     "APPROVED": "معتمد وتم الإرجاع للمخزن",
     "REJECTED": "مرفوض",
-    "SETTLED": "تمت التسوية وصرف المبلغ"
+    "SETTLED": "تمت التسوية وصرف المبلغ",
+    "DRAFT": "مسودة",
+    "POSTED": "مرحّل",
+    "CANCELLED": "ملغى"
   }
 }

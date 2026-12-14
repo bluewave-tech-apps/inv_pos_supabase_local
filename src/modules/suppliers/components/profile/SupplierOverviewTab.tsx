@@ -6,6 +6,9 @@
 
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
+import { formatLocaleNumber } from '@/lib/i18n/format';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { SupplierStatusBadge, ComplianceStatusBadge } from '../list/SupplierStatusBadge';
@@ -35,6 +38,7 @@ interface SupplierOverviewTabProps {
 }
 
 export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ supplier }) => {
+  const { t, i18n } = useTranslation('suppliers');
   const queryClient = useQueryClient();
   const { hasPermission } = useAuthorization();
   const [targetStatus, setTargetStatus] = useState<SupplierStatus | null>(null);
@@ -55,6 +59,10 @@ export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ suppli
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplier.id] });
       queryClient.invalidateQueries({ queryKey: ['suppliers-list'] });
+      queryClient.invalidateQueries({ queryKey: ['supplier-audit-trail', supplier.id] });
+    },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error && err.message ? err.message : t('statusDialog.failedError'));
     },
   });
 
@@ -76,7 +84,7 @@ export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ suppli
             <ComplianceStatusBadge status={supplier.complianceStatus} className="text-xs px-2.5 py-0.5" />
           </div>
 
-          {/* Action Buttons based on lifecycle state machine */}
+          {/* Action Buttons based on lifecycle state machine + strict RBAC */}
           <div className="flex items-center gap-2 flex-wrap">
             {supplier.status === 'DRAFT' && canEdit && (
               <Button
@@ -84,8 +92,8 @@ export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ suppli
                 className="bg-amber-600 hover:bg-amber-700 text-white"
                 onClick={() => handleOpenTransition('PENDING_APPROVAL')}
               >
-                <Clock className="h-4 w-4 mr-1.5" />
-                Submit for Approval
+                <Clock className="h-4 w-4 me-1.5" />
+                {t('overview.submitForApproval')}
               </Button>
             )}
 
@@ -97,8 +105,8 @@ export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ suppli
                     className="bg-emerald-600 hover:bg-emerald-700 text-white"
                     onClick={() => handleOpenTransition('ACTIVE')}
                   >
-                    <CheckCircle2 className="h-4 w-4 mr-1.5" />
-                    Approve Supplier
+                    <CheckCircle2 className="h-4 w-4 me-1.5" />
+                    {t('overview.approveSupplier')}
                   </Button>
                 )}
                 {canEdit && (
@@ -107,86 +115,96 @@ export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ suppli
                     size="sm"
                     onClick={() => handleOpenTransition('DRAFT')}
                   >
-                    <RotateCcw className="h-4 w-4 mr-1.5" />
-                    Return to Draft
+                    <RotateCcw className="h-4 w-4 me-1.5" />
+                    {t('overview.returnToDraft')}
                   </Button>
                 )}
               </>
             )}
 
-            {supplier.status === 'ACTIVE' && canSuspend && (
+            {supplier.status === 'ACTIVE' && (
               <>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-orange-700 border-orange-300 hover:bg-orange-50"
-                  onClick={() => handleOpenTransition('SUSPENDED')}
-                >
-                  <AlertTriangle className="h-4 w-4 mr-1.5" />
-                  Suspend Vendor
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-rose-700 border-rose-300 hover:bg-rose-50"
-                  onClick={() => handleOpenTransition('BLOCKED')}
-                >
-                  <ShieldAlert className="h-4 w-4 mr-1.5" />
-                  Block Vendor
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-zinc-600"
-                  onClick={() => handleOpenTransition('INACTIVE')}
-                >
-                  Deactivate
-                </Button>
+                {canSuspend && (
+                  <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-orange-700 border-orange-300 hover:bg-orange-50"
+                      onClick={() => handleOpenTransition('SUSPENDED')}
+                    >
+                      <AlertTriangle className="h-4 w-4 me-1.5" />
+                      {t('overview.suspendVendor')}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-rose-700 border-rose-300 hover:bg-rose-50"
+                      onClick={() => handleOpenTransition('BLOCKED')}
+                    >
+                      <ShieldAlert className="h-4 w-4 me-1.5" />
+                      {t('overview.blockVendor')}
+                    </Button>
+                  </>
+                )}
+                {canEdit && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-zinc-600"
+                    onClick={() => handleOpenTransition('INACTIVE')}
+                  >
+                    {t('overview.deactivate')}
+                  </Button>
+                )}
               </>
             )}
 
-            {supplier.status === 'INACTIVE' && (
+            {supplier.status === 'INACTIVE' && canEdit && (
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => handleOpenTransition('PENDING_APPROVAL')}
               >
-                <RotateCcw className="h-4 w-4 mr-1.5" />
-                Request Reactivation
+                <RotateCcw className="h-4 w-4 me-1.5" />
+                {t('overview.requestReactivation')}
               </Button>
             )}
 
             {supplier.status === 'SUSPENDED' && (
               <>
-                <Button
-                  size="sm"
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                  onClick={() => handleOpenTransition('ACTIVE')}
-                >
-                  <CheckCircle2 className="h-4 w-4 mr-1.5" />
-                  Reinstate Vendor
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-rose-700 border-rose-300 hover:bg-rose-50"
-                  onClick={() => handleOpenTransition('BLOCKED')}
-                >
-                  <ShieldAlert className="h-4 w-4 mr-1.5" />
-                  Block Vendor
-                </Button>
+                {canApprove && (
+                  <Button
+                    size="sm"
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                    onClick={() => handleOpenTransition('ACTIVE')}
+                  >
+                    <CheckCircle2 className="h-4 w-4 me-1.5" />
+                    {t('overview.reinstateVendor')}
+                  </Button>
+                )}
+                {canSuspend && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="text-rose-700 border-rose-300 hover:bg-rose-50"
+                    onClick={() => handleOpenTransition('BLOCKED')}
+                  >
+                    <ShieldAlert className="h-4 w-4 me-1.5" />
+                    {t('overview.blockVendor')}
+                  </Button>
+                )}
               </>
             )}
 
-            {supplier.status === 'BLOCKED' && (
+            {supplier.status === 'BLOCKED' && canApprove && (
               <Button
                 size="sm"
                 variant="outline"
                 className="text-emerald-700 border-emerald-300 hover:bg-emerald-50"
                 onClick={() => handleOpenTransition('ACTIVE')}
               >
-                <CheckCircle2 className="h-4 w-4 mr-1.5" />
-                Executive Unblock
+                <CheckCircle2 className="h-4 w-4 me-1.5" />
+                {t('overview.executiveUnblock')}
               </Button>
             )}
           </div>
@@ -201,8 +219,10 @@ export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ suppli
               <Boxes className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-xl font-bold">{supplier.productsCount}</div>
-              <div className="text-xs text-muted-foreground">Catalog Products</div>
+              <div className="text-xl font-bold font-mono">
+                {formatLocaleNumber(supplier.productsCount, i18n.language)}
+              </div>
+              <div className="text-xs text-muted-foreground">{t('overview.metrics.products')}</div>
             </div>
           </CardContent>
         </Card>
@@ -213,8 +233,10 @@ export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ suppli
               <MapPin className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-xl font-bold">{supplier.addressesCount}</div>
-              <div className="text-xs text-muted-foreground">Locations / Hubs</div>
+              <div className="text-xl font-bold font-mono">
+                {formatLocaleNumber(supplier.addressesCount, i18n.language)}
+              </div>
+              <div className="text-xs text-muted-foreground">{t('overview.metrics.addresses')}</div>
             </div>
           </CardContent>
         </Card>
@@ -225,8 +247,10 @@ export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ suppli
               <Landmark className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-xl font-bold">{supplier.bankAccountsCount}</div>
-              <div className="text-xs text-muted-foreground">Bank Accounts</div>
+              <div className="text-xl font-bold font-mono">
+                {formatLocaleNumber(supplier.bankAccountsCount, i18n.language)}
+              </div>
+              <div className="text-xs text-muted-foreground">{t('overview.metrics.bankAccounts')}</div>
             </div>
           </CardContent>
         </Card>
@@ -237,8 +261,10 @@ export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ suppli
               <FileText className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-xl font-bold">{supplier.documentsCount}</div>
-              <div className="text-xs text-muted-foreground">Compliance Docs</div>
+              <div className="text-xl font-bold font-mono">
+                {formatLocaleNumber(supplier.documentsCount, i18n.language)}
+              </div>
+              <div className="text-xs text-muted-foreground">{t('overview.metrics.documents')}</div>
             </div>
           </CardContent>
         </Card>
@@ -251,37 +277,49 @@ export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ suppli
           <CardHeader className="pb-3">
             <div className="flex items-center gap-2">
               <Building2 className="h-4 w-4 text-primary" />
-              <CardTitle className="text-sm font-semibold">Legal & Corporate Master</CardTitle>
+              <CardTitle className="text-sm font-semibold">{t('overview.legalCardTitle')}</CardTitle>
             </div>
           </CardHeader>
           <CardContent className="space-y-3 text-xs">
             <div className="flex justify-between py-1.5 border-b">
-              <span className="text-muted-foreground">Supplier Code</span>
+              <span className="text-muted-foreground">{t('overview.supplierCode')}</span>
               <span className="font-mono font-semibold text-foreground">{supplier.code}</span>
             </div>
             <div className="flex justify-between py-1.5 border-b">
-              <span className="text-muted-foreground">Commercial Name</span>
+              <span className="text-muted-foreground">{t('overview.commercialName')}</span>
               <span className="font-medium text-foreground">{supplier.name}</span>
             </div>
             <div className="flex justify-between py-1.5 border-b">
-              <span className="text-muted-foreground">Legal Registered Name</span>
-              <span className="font-medium text-foreground">{supplier.legalName || '—'}</span>
+              <span className="text-muted-foreground">{t('overview.legalName')}</span>
+              <span className="font-medium text-foreground">
+                {supplier.legalName || t('common.none')}
+              </span>
             </div>
             <div className="flex justify-between py-1.5 border-b">
-              <span className="text-muted-foreground">Entity Type</span>
-              <span className="font-medium text-foreground">{supplier.supplierType}</span>
+              <span className="text-muted-foreground">{t('overview.entityType')}</span>
+              <span className="font-medium text-foreground">
+                {t(`enums.supplierType.${supplier.supplierType}`, {
+                  defaultValue: supplier.supplierType,
+                })}
+              </span>
             </div>
             <div className="flex justify-between py-1.5 border-b">
-              <span className="text-muted-foreground">Assigned Category</span>
-              <span className="font-medium text-foreground">{supplier.categoryName || 'Unassigned'}</span>
+              <span className="text-muted-foreground">{t('overview.assignedCategory')}</span>
+              <span className="font-medium text-foreground">
+                {supplier.categoryName || t('overview.unassigned')}
+              </span>
             </div>
             <div className="flex justify-between py-1.5 border-b">
-              <span className="text-muted-foreground">Tax / VAT ID</span>
-              <span className="font-medium text-foreground">{supplier.taxNumber || '—'}</span>
+              <span className="text-muted-foreground">{t('overview.taxId')}</span>
+              <span className="font-medium font-mono text-foreground">
+                {supplier.taxNumber || t('common.none')}
+              </span>
             </div>
             <div className="flex justify-between py-1.5 border-b">
-              <span className="text-muted-foreground">Commercial Register (CR)</span>
-              <span className="font-medium text-foreground">{supplier.commercialRegister || '—'}</span>
+              <span className="text-muted-foreground">{t('overview.commercialRegister')}</span>
+              <span className="font-medium font-mono text-foreground">
+                {supplier.commercialRegister || t('common.none')}
+              </span>
             </div>
           </CardContent>
         </Card>
@@ -291,61 +329,72 @@ export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ suppli
           <CardHeader className="pb-3">
             <div className="flex items-center gap-2">
               <CreditCard className="h-4 w-4 text-primary" />
-              <CardTitle className="text-sm font-semibold">Financial & Contact Terms</CardTitle>
+              <CardTitle className="text-sm font-semibold">{t('overview.financialCardTitle')}</CardTitle>
             </div>
           </CardHeader>
           <CardContent className="space-y-3 text-xs">
             <div className="flex justify-between py-1.5 border-b">
-              <span className="text-muted-foreground">Payment Mode</span>
-              <span className="font-semibold text-foreground">{supplier.paymentMode}</span>
-            </div>
-            <div className="flex justify-between py-1.5 border-b">
-              <span className="text-muted-foreground">Approved Credit Limit</span>
+              <span className="text-muted-foreground">{t('overview.paymentMode')}</span>
               <span className="font-semibold text-foreground">
-                {parseFloat(supplier.creditLimit) > 0
-                  ? parseFloat(supplier.creditLimit).toLocaleString(undefined, { minimumFractionDigits: 2 })
-                  : '0.00'}
+                {t(`enums.paymentMode.${supplier.paymentMode}`, {
+                  defaultValue: supplier.paymentMode,
+                })}
               </span>
             </div>
             <div className="flex justify-between py-1.5 border-b">
-              <span className="text-muted-foreground">Credit Period</span>
+              <span className="text-muted-foreground">{t('overview.approvedCreditLimit')}</span>
+              <span className="font-semibold font-mono text-foreground">
+                {formatLocaleNumber(parseFloat(supplier.creditLimit) || 0, i18n.language, {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </span>
+            </div>
+            <div className="flex justify-between py-1.5 border-b">
+              <span className="text-muted-foreground">{t('overview.creditPeriod')}</span>
               <span className="font-medium text-foreground">
-                {supplier.creditPeriodDays > 0 ? `${supplier.creditPeriodDays} Days` : 'Immediate / Cash'}
+                {supplier.creditPeriodDays > 0
+                  ? t('overview.creditPeriodDays', {
+                      days: formatLocaleNumber(supplier.creditPeriodDays, i18n.language),
+                    })
+                  : t('overview.immediateCash')}
               </span>
             </div>
             <div className="flex justify-between py-1.5 border-b">
-              <span className="text-muted-foreground">Payment Terms Description</span>
-              <span className="font-medium text-foreground">{supplier.paymentTerms || '—'}</span>
+              <span className="text-muted-foreground">{t('overview.paymentTermsDesc')}</span>
+              <span className="font-medium text-foreground">
+                {supplier.paymentTerms || t('common.none')}
+              </span>
             </div>
             <div className="flex justify-between py-1.5 border-b">
-              <span className="text-muted-foreground">Central Email</span>
-              <span className="font-medium text-foreground flex items-center gap-1">
+              <span className="text-muted-foreground">{t('overview.centralEmail')}</span>
+              <span className="font-medium text-foreground flex items-center gap-1" dir="ltr">
                 {supplier.email ? (
                   <>
                     <Mail className="h-3 w-3 text-muted-foreground" />
                     {supplier.email}
                   </>
                 ) : (
-                  '—'
+                  t('common.none')
                 )}
               </span>
             </div>
             <div className="flex justify-between py-1.5 border-b">
-              <span className="text-muted-foreground">Central Phone</span>
-              <span className="font-medium text-foreground flex items-center gap-1">
+              <span className="text-muted-foreground">{t('overview.centralPhone')}</span>
+              <span className="font-medium text-foreground flex items-center gap-1" dir="ltr">
                 {supplier.phone ? (
                   <>
                     <Phone className="h-3 w-3 text-muted-foreground" />
                     {supplier.phone}
                   </>
                 ) : (
-                  '—'
+                  t('common.none')
                 )}
               </span>
             </div>
             <div className="flex justify-between py-1.5 border-b">
-              <span className="text-muted-foreground">Website</span>
-              <span className="font-medium text-foreground">
+              <span className="text-muted-foreground">{t('overview.website')}</span>
+              <span className="font-medium text-foreground" dir="ltr">
                 {supplier.website ? (
                   <a
                     href={supplier.website}
@@ -357,7 +406,7 @@ export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ suppli
                     {supplier.website}
                   </a>
                 ) : (
-                  '—'
+                  t('common.none')
                 )}
               </span>
             </div>
@@ -369,7 +418,7 @@ export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ suppli
       {supplier.notes && (
         <Card className="shadow-xs">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold">Operational & Administrative Notes</CardTitle>
+            <CardTitle className="text-sm font-semibold">{t('overview.notesCardTitle')}</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap">

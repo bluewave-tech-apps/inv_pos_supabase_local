@@ -134,10 +134,12 @@ export class SupplierPurchasingService {
 
     let totalSpend = new Decimal(0);
     let openCount = 0;
+    let activeOrdersCount = 0;
 
     for (const po of orders) {
-      if (po.status !== 'CANCELLED' && po.status !== 'REJECTED') {
+      if (po.status !== 'DRAFT' && po.status !== 'CANCELLED' && po.status !== 'REJECTED') {
         totalSpend = totalSpend.plus(po.grandTotal.toString());
+        activeOrdersCount++;
       }
       if (['PENDING_APPROVAL', 'APPROVED', 'PARTIALLY_RECEIVED'].includes(po.status)) {
         openCount++;
@@ -153,7 +155,7 @@ export class SupplierPurchasingService {
     });
 
     return {
-      totalOrdersCount: orders.length,
+      totalOrdersCount: activeOrdersCount,
       totalSpendAmount: totalSpend.toFixed(4),
       openOrdersCount: openCount,
       completedReceiptsCount: receiptsCount,

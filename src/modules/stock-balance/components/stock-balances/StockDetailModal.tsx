@@ -5,6 +5,7 @@
 
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate, formatLocaleNumber } from '@/lib/i18n/format';
 import {
   Layers,
   MapPin,
@@ -61,7 +62,7 @@ export function StockDetailModal({
   isLoadingDimensions = false,
   onRelocate,
 }: StockDetailModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [activeTab, setActiveTab] = useState<'locations' | 'batches' | 'serials'>('locations');
 
   if (!balance) return null;
@@ -88,10 +89,10 @@ export function StockDetailModal({
             <div>
               <div className="text-lg font-bold">{balance.itemName}</div>
               <div className="text-xs text-muted-foreground font-mono">
-                {balance.inventoryCode} • SKU: {balance.sku}
+                {balance.inventoryCode} • {t('stockBalance.comboboxes.skuLabel', { sku: balance.sku })}
               </div>
             </div>
-            <div className="text-left sm:text-right">
+            <div className="text-start sm:text-end">
               <span className="text-sm font-semibold">{balance.warehouseName}</span>
               <span className="text-xs text-muted-foreground block font-mono">
                 {balance.warehouseCode}
@@ -106,7 +107,7 @@ export function StockDetailModal({
                 {t('stockBalance.table.onHand', 'On Hand')}
               </span>
               <span className="text-base font-bold font-mono">
-                {formatStockQuantity(balance.quantityOnHand)}{' '}
+                {formatStockQuantity(balance.quantityOnHand, i18n.language)}{' '}
                 <span className="text-xs font-normal text-muted-foreground">{balance.stockUomName}</span>
               </span>
             </div>
@@ -115,7 +116,7 @@ export function StockDetailModal({
                 {t('stockBalance.table.reserved', 'Reserved')}
               </span>
               <span className="text-base font-bold font-mono text-amber-600">
-                {formatStockQuantity(balance.quantityReserved)}{' '}
+                {formatStockQuantity(balance.quantityReserved, i18n.language)}{' '}
                 <span className="text-xs font-normal text-muted-foreground">{balance.stockUomName}</span>
               </span>
             </div>
@@ -124,7 +125,7 @@ export function StockDetailModal({
                 {t('stockBalance.table.available', 'Sellable Available')}
               </span>
               <span className="text-base font-bold font-mono text-emerald-600">
-                {formatStockQuantity(balance.quantityAvailable)}{' '}
+                {formatStockQuantity(balance.quantityAvailable, i18n.language)}{' '}
                 <span className="text-xs font-normal text-muted-foreground">{balance.stockUomName}</span>
               </span>
             </div>
@@ -134,22 +135,23 @@ export function StockDetailModal({
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60 text-xs">
               <span className="flex items-center gap-1.5 font-medium text-muted-foreground">
                 <Gauge className="w-3.5 h-3.5 text-primary" />
-                {t('stockBalance.detail.reorderPolicy', 'Reorder Policy')} ({reorderPolicy.planningMethod})
+                {t('stockBalance.detail.reorderPolicy', 'Reorder Policy')} (
+                {t(`stockBalance.planningMethods.${reorderPolicy.planningMethod}`, reorderPolicy.planningMethod)})
               </span>
               <div className="flex items-center gap-4 font-mono">
                 <span>
                   {t('stockBalance.detail.minStock', 'Min Stock')}:{' '}
-                  <strong>{formatStockQuantity(reorderPolicy.minStock)}</strong>
+                  <strong>{formatStockQuantity(reorderPolicy.minStock, i18n.language)}</strong>
                 </span>
                 <span>
                   {t('stockBalance.detail.reorderPoint', 'Reorder Point')}:{' '}
                   <strong className="text-amber-600 dark:text-amber-400">
-                    {formatStockQuantity(reorderPolicy.reorderPoint)}
+                    {formatStockQuantity(reorderPolicy.reorderPoint, i18n.language)}
                   </strong>
                 </span>
                 <span>
                   {t('stockBalance.detail.maxStock', 'Max Stock')}:{' '}
-                  <strong>{formatStockQuantity(reorderPolicy.maxStock)}</strong>
+                  <strong>{formatStockQuantity(reorderPolicy.maxStock, i18n.language)}</strong>
                 </span>
               </div>
             </div>
@@ -169,7 +171,7 @@ export function StockDetailModal({
           >
             <MapPin className="w-4 h-4" />
             {t('stockBalance.detail.binLocations', 'Bin Locations')} (
-            {locations.length || (balance.locationCode ? 1 : 0)})
+            {formatLocaleNumber(locations.length || (balance.locationCode ? 1 : 0), i18n.language)})
           </button>
 
           <button
@@ -183,7 +185,7 @@ export function StockDetailModal({
           >
             <Calendar className="w-4 h-4" />
             {t('stockBalance.detail.batchesLots', 'Batches & Lots')} (
-            {batches.length || (balance.batchNumber ? 1 : 0)})
+            {formatLocaleNumber(batches.length || (balance.batchNumber ? 1 : 0), i18n.language)})
           </button>
 
           <button
@@ -196,7 +198,8 @@ export function StockDetailModal({
             onClick={() => setActiveTab('serials')}
           >
             <Hash className="w-4 h-4" />
-            {t('stockBalance.detail.serialNumbers', 'Serial Numbers')} ({serials.length})
+            {t('stockBalance.detail.serialNumbers', 'Serial Numbers')} (
+            {formatLocaleNumber(serials.length, i18n.language)})
           </button>
         </div>
 
@@ -220,13 +223,13 @@ export function StockDetailModal({
                     <TableHeader>
                       <TableRow className="text-xs">
                         <TableHead>{t('stockBalance.grid.binLabel', 'Bin Location')}</TableHead>
-                        <TableHead className="text-right">
+                        <TableHead className="text-end">
                           {t('stockBalance.table.onHand', 'On Hand')}
                         </TableHead>
-                        <TableHead className="text-right">
+                        <TableHead className="text-end">
                           {t('stockBalance.table.reserved', 'Reserved')}
                         </TableHead>
-                        <TableHead className="text-right">
+                        <TableHead className="text-end">
                           {t('stockBalance.table.available', 'Available')}
                         </TableHead>
                       </TableRow>
@@ -243,14 +246,14 @@ export function StockDetailModal({
                                 </div>
                               )}
                             </TableCell>
-                            <TableCell className="text-right font-mono font-medium">
-                              {formatStockQuantity(loc.quantityOnHand)}
+                            <TableCell className="text-end font-mono font-medium">
+                              {formatStockQuantity(loc.quantityOnHand, i18n.language)}
                             </TableCell>
-                            <TableCell className="text-right font-mono text-amber-600">
-                              {formatStockQuantity(loc.quantityReserved)}
+                            <TableCell className="text-end font-mono text-amber-600">
+                              {formatStockQuantity(loc.quantityReserved, i18n.language)}
                             </TableCell>
-                            <TableCell className="text-right font-mono text-emerald-600 font-bold">
-                              {formatStockQuantity(loc.quantityAvailable)}
+                            <TableCell className="text-end font-mono text-emerald-600 font-bold">
+                              {formatStockQuantity(loc.quantityAvailable, i18n.language)}
                             </TableCell>
                           </TableRow>
                         ))
@@ -259,14 +262,14 @@ export function StockDetailModal({
                           <TableCell className="font-semibold font-mono">
                             {balance.locationCode}
                           </TableCell>
-                          <TableCell className="text-right font-mono font-medium">
-                            {formatStockQuantity(balance.quantityOnHand)}
+                          <TableCell className="text-end font-mono font-medium">
+                            {formatStockQuantity(balance.quantityOnHand, i18n.language)}
                           </TableCell>
-                          <TableCell className="text-right font-mono text-amber-600">
-                            {formatStockQuantity(balance.quantityReserved)}
+                          <TableCell className="text-end font-mono text-amber-600">
+                            {formatStockQuantity(balance.quantityReserved, i18n.language)}
                           </TableCell>
-                          <TableCell className="text-right font-mono text-emerald-600 font-bold">
-                            {formatStockQuantity(balance.quantityAvailable)}
+                          <TableCell className="text-end font-mono text-emerald-600 font-bold">
+                            {formatStockQuantity(balance.quantityAvailable, i18n.language)}
                           </TableCell>
                         </TableRow>
                       ) : (
@@ -293,9 +296,9 @@ export function StockDetailModal({
                     <TableHeader>
                       <TableRow className="text-xs">
                         <TableHead>{t('stockBalance.table.lotBatch', 'Batch / Lot #')}</TableHead>
-                        <TableHead>{t('stockBalance.table.expPrefix', 'Expiry Date')}</TableHead>
+                        <TableHead>{t('stockBalance.detail.expiryDate', 'Expiry Date')}</TableHead>
                         <TableHead>{t('stockBalance.table.status', 'Status')}</TableHead>
-                        <TableHead className="text-right">
+                        <TableHead className="text-end">
                           {t('stockBalance.table.onHand', 'On Hand')}
                         </TableHead>
                       </TableRow>
@@ -306,15 +309,15 @@ export function StockDetailModal({
                           <TableRow key={`${b.batchId}-${b.stockStatus}`} className="text-xs">
                             <TableCell className="font-mono font-medium">{b.batchNumber}</TableCell>
                             <TableCell className="text-muted-foreground">
-                              {b.expiryDate ? new Date(b.expiryDate).toLocaleDateString() : '—'}
+                              {b.expiryDate ? formatLocaleDate(b.expiryDate, i18n.language) : '—'}
                             </TableCell>
                             <TableCell>
                               <Badge variant="outline" className="text-xs">
                                 {t(`stockBalance.statuses.${b.stockStatus}`, b.stockStatus)}
                               </Badge>
                             </TableCell>
-                            <TableCell className="text-right font-mono font-bold">
-                              {formatStockQuantity(b.quantityOnHand)}
+                            <TableCell className="text-end font-mono font-bold">
+                              {formatStockQuantity(b.quantityOnHand, i18n.language)}
                             </TableCell>
                           </TableRow>
                         ))
@@ -325,7 +328,7 @@ export function StockDetailModal({
                           </TableCell>
                           <TableCell className="text-muted-foreground">
                             {balance.expiryDate
-                              ? new Date(balance.expiryDate).toLocaleDateString()
+                              ? formatLocaleDate(balance.expiryDate, i18n.language)
                               : '—'}
                           </TableCell>
                           <TableCell>
@@ -336,8 +339,8 @@ export function StockDetailModal({
                               )}
                             </Badge>
                           </TableCell>
-                          <TableCell className="text-right font-mono font-bold">
-                            {formatStockQuantity(balance.quantityOnHand)}
+                          <TableCell className="text-end font-mono font-bold">
+                            {formatStockQuantity(balance.quantityOnHand, i18n.language)}
                           </TableCell>
                         </TableRow>
                       ) : (
@@ -378,14 +381,14 @@ export function StockDetailModal({
                             <TableCell>
                               <Badge
                                 className={
-                                  s.status === 'IN_STOCK'
+                                  s.status === 'IN_STOCK' || s.status === 'AVAILABLE'
                                     ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                                     : s.status === 'RESERVED'
                                       ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
                                       : 'bg-muted text-muted-foreground'
                                 }
                               >
-                                {s.status}
+                                {t(`stockBalance.serialStatuses.${s.status}`, s.status)}
                               </Badge>
                             </TableCell>
                             <TableCell className="font-mono text-muted-foreground">
@@ -429,7 +432,7 @@ export function StockDetailModal({
                 onClose();
               }}
             >
-              <ArrowRightLeft className="w-3.5 h-3.5 mr-1.5" />
+              <ArrowRightLeft className="w-3.5 h-3.5 me-1.5" />
               {t('stockBalance.detail.relocate', 'Relocate Bin Location')}
             </Button>
           )}

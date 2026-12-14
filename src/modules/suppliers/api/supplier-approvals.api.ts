@@ -6,10 +6,12 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
-import { getTenantContext } from '@/modules/products/api/tenant-context.server';
 import { prisma } from '@/lib/db/prisma';
 import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server';
+import {
+  parseBigIntId,
+  requireAuthorizedSupplierContext,
+} from '../utils/supplier-auth.server';
 import { SupplierApprovalService } from '../services/supplier-approval.service';
 
 const getApprovalService = () => new SupplierApprovalService();
@@ -33,24 +35,16 @@ const ExecuteApprovalSchema = z.object({
 export const executeApprovalDecisionServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => ExecuteApprovalSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
-    const permissions: string[] = [];
-
-    if (!ctx.employeeId) {
-      throw new Error('UNAUTHORIZED: Active employee session required');
-    }
-
     const requiredPermission =
       data.documentType === 'SUPPLIER_SUSPENSION'
         ? 'suppliers.supplier.suspend'
         : 'suppliers.supplier.approve';
 
-    await authorizeOperation({
-      requiredPermission,
-      employeeId: ctx.employeeId.toString(),
-      throwOnDenied: true,
+    const ctx = await requireAuthorizedSupplierContext(requiredPermission, {
+      isMutation: true,
     });
-    permissions.push(requiredPermission);
+    const safeDocId = parseBigIntId(data.documentId, 'documentId').toString();
+    const permissions: string[] = [requiredPermission];
 
     const canBypass = await authorizeOperation({
       requiredPermission: 'suppliers.approval.bypass_sod',
@@ -61,11 +55,17 @@ export const executeApprovalDecisionServerFn = createServerFn({ method: 'POST' }
       permissions.push('suppliers.approval.bypass_sod');
     }
 
-    return await getApprovalService().executeApprovalDecision(data, {
-      companyId: ctx.companyId,
-      employeeId: ctx.employeeId,
-      permissions,
-    });
+    return await getApprovalService().executeApprovalDecision(
+      {
+        ...data,
+        documentId: safeDocId,
+      },
+      {
+        companyId: ctx.companyId,
+        employeeId: ctx.employeeId,
+        permissions,
+      }
+    );
   });
 
 /**
@@ -74,11 +74,12 @@ export const executeApprovalDecisionServerFn = createServerFn({ method: 'POST' }
 export const listSupplierApprovalHistoryServerFn = createServerFn({ method: 'GET' })
   .validator((supplierId: unknown) => z.string().min(1).parse(supplierId))
   .handler(async ({ data: supplierId }) => {
-    const ctx = await requireAuthenticatedContext({
-      requiredPermission: ['suppliers.supplier.view', 'suppliers.supplier.approve'],
-    });
+    const ctx = await requireAuthorizedSupplierContext([
+      'suppliers.supplier.view',
+      'suppliers.supplier.approve',
+    ]);
     return await getApprovalService().listSupplierApprovalHistory(
-      BigInt(supplierId),
+      parseBigIntId(supplierId, 'supplierId'),
       ctx.companyId
     );
   });
@@ -89,10 +90,11 @@ export const listSupplierApprovalHistoryServerFn = createServerFn({ method: 'GET
 export const getSupplierAuditTrailServerFn = createServerFn({ method: 'GET' })
   .validator((supplierId: unknown) => z.string().min(1).parse(supplierId))
   .handler(async ({ data: supplierId }) => {
-    const ctx = await requireAuthenticatedContext({
-      requiredPermission: ['suppliers.supplier.view', 'security.audit_logs.view'],
-    });
-    const sid = BigInt(supplierId);
+    const ctx = await requireAuthorizedSupplierContext([
+      'suppliers.supplier.view',
+      'security.audit_logs.view',
+    ]);
+    const sid = parseBigIntId(supplierId, 'supplierId');
 
     const ownedSupplier = await prisma.supplier.findFirst({
       where: { id: sid, companyId: ctx.companyId },
@@ -114,7 +116,7 @@ export const getSupplierAuditTrailServerFn = createServerFn({ method: 'GET' })
     // 2. Approval actions
     const approvalActions = await prisma.approvalAction.findMany({
       where: {
-        documentId: supplierId,
+        documentId: sid.toString(),
         documentType: { startsWith: 'SUPPLIER_' },
         approver: { primaryBranch: { companyId: ctx.companyId } },
       },

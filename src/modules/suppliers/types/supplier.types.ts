@@ -185,6 +185,13 @@ export interface CreateSupplierContactRequest {
 
 export interface UpdateSupplierContactRequest extends Partial<CreateSupplierContactRequest> {
   id: string;
+  isActive?: boolean;
+}
+
+export interface CountryOptionDTO {
+  id: number;
+  iso2: string;
+  name: string;
 }
 
 export interface SupplierContactDTO {
@@ -477,7 +484,7 @@ export interface DocumentExpirationAlertDTO {
 // =============================================================================
 
 export type EvaluationType = 'AUTOMATED' | 'MANUAL' | 'HYBRID';
-export type EvaluationStatus = 'DRAFT' | 'SUBMITTED' | 'APPROVED';
+export type EvaluationStatus = 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'REJECTED';
 export type EvaluationCategory =
   | 'DELIVERY'
   | 'QUALITY'
@@ -615,6 +622,14 @@ export interface SupplierPerformanceLeaderboardItemDTO {
   qualityAcceptanceRate: number;
   orderFulfillmentRate: number;
   totalOrdersDelivered: number;
+}
+
+export interface SupplierListSummaryDTO {
+  total: number;
+  active: number;
+  pendingApproval: number;
+  suspendedOrBlocked: number;
+  nonCompliant: number;
 }
 
 export interface SupplierAnalyticsDashboardDTO {

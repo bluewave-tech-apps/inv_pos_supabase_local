@@ -4,8 +4,10 @@
  * @module modules/suppliers/components/profile/LinkProductDialog
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import {
   Dialog,
   DialogContent,
@@ -37,26 +39,36 @@ interface LinkProductDialogProps {
   onClose: () => void;
 }
 
+const INITIAL_LINK_FORM = {
+  productId: '',
+  variantId: '',
+  purchaseUomId: '',
+  supplierSku: '',
+  supplierBarcode: '',
+  minOrderQuantity: '1.0000',
+  leadTimeDays: 7,
+  isPreferred: false,
+  notes: '',
+};
+
 export const LinkProductDialog: React.FC<LinkProductDialogProps> = ({
   supplierId,
   isOpen,
   onClose,
 }) => {
+  const { t } = useTranslation('suppliers');
   const queryClient = useQueryClient();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [productSearch, setProductSearch] = useState('');
+  const [formData, setFormData] = useState(INITIAL_LINK_FORM);
 
-  const [formData, setFormData] = useState({
-    productId: '',
-    variantId: '',
-    purchaseUomId: '',
-    supplierSku: '',
-    supplierBarcode: '',
-    minOrderQuantity: '1.0000',
-    leadTimeDays: 7,
-    isPreferred: false,
-    notes: '',
-  });
+  useEffect(() => {
+    if (isOpen) {
+      setErrorMsg(null);
+      setProductSearch('');
+      setFormData(INITIAL_LINK_FORM);
+    }
+  }, [isOpen]);
 
   // Query catalog products
   const { data: products = [], isLoading: isLoadingProducts } = useQuery({
@@ -84,7 +96,6 @@ export const LinkProductDialog: React.FC<LinkProductDialogProps> = ({
       ...prev,
       productId,
       variantId: '',
-      // default purchase UOM to product's base UOM
       purchaseUomId: prod?.baseUomId || prev.purchaseUomId,
     }));
   };
@@ -109,21 +120,25 @@ export const LinkProductDialog: React.FC<LinkProductDialogProps> = ({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['supplier-products', supplierId] });
-      queryClient.invalidateQueries({ queryKey: ['supplier', supplierId] });
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] });
+      toast.success(t('products.linkDialog.successToast'));
       onClose();
     },
-    onError: (err: any) => {
-      setErrorMsg(err.message || 'Failed to link product to supplier');
+    onError: (err: unknown) => {
+      const msg =
+        err instanceof Error && err.message ? err.message : t('products.linkDialog.failedError');
+      setErrorMsg(msg);
+      toast.error(msg);
     },
   });
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && !mutation.isPending && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="text-base font-semibold flex items-center gap-2">
             <Boxes className="h-4 w-4 text-primary" />
-            <span>Link Catalog Item to Supplier</span>
+            <span>{t('products.linkDialog.title')}</span>
           </DialogTitle>
         </DialogHeader>
 
@@ -138,26 +153,26 @@ export const LinkProductDialog: React.FC<LinkProductDialogProps> = ({
           {/* Product Search & Select */}
           <div>
             <Label className="text-xs">
-              Search & Select Product <span className="text-destructive">*</span>
+              {t('products.linkDialog.searchLabel')} <span className="text-destructive">*</span>
             </Label>
             <div className="relative mt-1">
-              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+              <Search className="absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
               <Input
                 value={productSearch}
                 onChange={(e) => setProductSearch(e.target.value)}
-                placeholder="Search catalog by name, code or SKU..."
-                className="pl-8 h-8 text-xs"
+                placeholder={t('products.linkDialog.searchPlaceholder')}
+                className="ps-8 h-8 text-xs"
               />
             </div>
 
             <div className="mt-2 max-h-36 overflow-y-auto border rounded-md divide-y text-xs">
               {isLoadingProducts ? (
                 <div className="p-3 text-center text-muted-foreground text-xs">
-                  Searching catalog...
+                  {t('products.linkDialog.searching')}
                 </div>
               ) : products.length === 0 ? (
                 <div className="p-3 text-center text-muted-foreground text-xs">
-                  No matching products found.
+                  {t('products.linkDialog.noMatches')}
                 </div>
               ) : (
                 products.map((p) => {
@@ -167,17 +182,25 @@ export const LinkProductDialog: React.FC<LinkProductDialogProps> = ({
                       key={p.id}
                       type="button"
                       onClick={() => handleProductSelect(p.id)}
-                      className={`w-full text-left p-2.5 flex items-center justify-between hover:bg-muted/60 transition-colors ${
+                      className={`w-full text-start p-2.5 flex items-center justify-between hover:bg-muted/60 transition-colors ${
                         isSelected ? 'bg-primary/10 text-primary font-semibold' : ''
                       }`}
                     >
                       <div>
                         <div className="text-foreground font-medium">{p.name}</div>
                         <div className="text-[10px] text-muted-foreground font-mono">
-                          {p.productCode} • SKU: {p.primarySku} • Base UOM: {p.baseUomName}
+                          {t('products.linkDialog.baseUomMeta', {
+                            code: p.productCode,
+                            sku: p.primarySku,
+                            uom: p.baseUomName,
+                          })}
                         </div>
                       </div>
-                      {isSelected && <span className="text-xs text-primary font-bold">Selected</span>}
+                      {isSelected && (
+                        <span className="text-xs text-primary font-bold">
+                          {t('products.linkDialog.selected')}
+                        </span>
+                      )}
                     </button>
                   );
                 })
@@ -188,17 +211,19 @@ export const LinkProductDialog: React.FC<LinkProductDialogProps> = ({
           {/* Variant Selector (if product has variants) */}
           {selectedProduct && selectedProduct.variants.length > 0 && (
             <div>
-              <Label className="text-xs">Specific Variant (Optional)</Label>
+              <Label className="text-xs">{t('products.linkDialog.variantLabel')}</Label>
               <Select
-                value={formData.variantId}
-                onValueChange={(val: string) => setFormData((p) => ({ ...p, variantId: val }))}
+                value={formData.variantId || '__ALL__'}
+                onValueChange={(val: string) =>
+                  setFormData((p) => ({ ...p, variantId: val === '__ALL__' ? '' : val }))
+                }
               >
                 <SelectTrigger className="h-8 text-xs mt-1">
-                  <SelectValue placeholder="All Variants / Base Product" />
+                  <SelectValue placeholder={t('products.linkDialog.allVariantsPlaceholder')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="" className="text-xs">
-                    All Variants (Master Product)
+                  <SelectItem value="__ALL__" className="text-xs">
+                    {t('products.linkDialog.allVariantsOption')}
                   </SelectItem>
                   {selectedProduct.variants.map((v) => (
                     <SelectItem key={v.id} value={v.id} className="text-xs">
@@ -213,7 +238,7 @@ export const LinkProductDialog: React.FC<LinkProductDialogProps> = ({
           {/* Purchase UOM Selector */}
           <div>
             <Label className="text-xs">
-              Purchase Unit of Measure (UOM) <span className="text-destructive">*</span>
+              {t('products.linkDialog.uomLabel')} <span className="text-destructive">*</span>
             </Label>
             <div className="mt-1">
               <UomCombobox
@@ -223,7 +248,7 @@ export const LinkProductDialog: React.FC<LinkProductDialogProps> = ({
               />
             </div>
             <span className="text-[10px] text-muted-foreground mt-1 block">
-              Filter by category or search by code/name. Must have a conversion to the product's base unit.
+              {t('products.linkDialog.uomHint')}
             </span>
           </div>
 
@@ -231,26 +256,28 @@ export const LinkProductDialog: React.FC<LinkProductDialogProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="supplierSku" className="text-xs">
-                Supplier External SKU
+                {t('products.linkDialog.supplierSkuLabel')}
               </Label>
               <Input
                 id="supplierSku"
+                dir="ltr"
                 value={formData.supplierSku}
                 onChange={(e) => setFormData((p) => ({ ...p, supplierSku: e.target.value }))}
-                placeholder="Vendor's Item Code"
+                placeholder={t('products.linkDialog.supplierSkuPlaceholder')}
                 className="h-8 text-xs font-mono mt-1"
               />
             </div>
 
             <div>
               <Label htmlFor="supplierBarcode" className="text-xs">
-                Supplier Barcode / UPC
+                {t('products.linkDialog.barcodeLabel')}
               </Label>
               <Input
                 id="supplierBarcode"
+                dir="ltr"
                 value={formData.supplierBarcode}
                 onChange={(e) => setFormData((p) => ({ ...p, supplierBarcode: e.target.value }))}
-                placeholder="EAN / UPC / GTIN"
+                placeholder={t('products.linkDialog.barcodePlaceholder')}
                 className="h-8 text-xs font-mono mt-1"
               />
             </div>
@@ -260,10 +287,11 @@ export const LinkProductDialog: React.FC<LinkProductDialogProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="minOrderQty" className="text-xs">
-                Min Order Quantity (MOQ) <span className="text-destructive">*</span>
+                {t('products.linkDialog.moqLabel')} <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="minOrderQty"
+                dir="ltr"
                 value={formData.minOrderQuantity}
                 onChange={(e) => setFormData((p) => ({ ...p, minOrderQuantity: e.target.value }))}
                 className="h-8 text-xs font-mono mt-1"
@@ -273,15 +301,19 @@ export const LinkProductDialog: React.FC<LinkProductDialogProps> = ({
 
             <div>
               <Label htmlFor="leadTimeDays" className="text-xs">
-                Lead Time (Days) <span className="text-destructive">*</span>
+                {t('products.linkDialog.leadTimeLabel')} <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="leadTimeDays"
+                dir="ltr"
                 type="number"
                 min="0"
                 value={formData.leadTimeDays}
                 onChange={(e) =>
-                  setFormData((p) => ({ ...p, leadTimeDays: parseInt(e.target.value, 10) || 0 }))
+                  setFormData((p) => ({
+                    ...p,
+                    leadTimeDays: Number.parseInt(e.target.value, 10) || 0,
+                  }))
                 }
                 className="h-8 text-xs font-mono mt-1"
                 required
@@ -290,7 +322,7 @@ export const LinkProductDialog: React.FC<LinkProductDialogProps> = ({
           </div>
 
           {/* Preferred Vendor Toggle */}
-          <div className="flex items-center space-x-2 pt-1">
+          <div className="flex items-center gap-2 pt-1">
             <input
               type="checkbox"
               id="isPreferred"
@@ -298,16 +330,25 @@ export const LinkProductDialog: React.FC<LinkProductDialogProps> = ({
               onChange={(e) => setFormData((p) => ({ ...p, isPreferred: e.target.checked }))}
               className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer"
             />
-            <Label htmlFor="isPreferred" className="text-xs font-medium cursor-pointer flex items-center gap-1.5">
+            <Label
+              htmlFor="isPreferred"
+              className="text-xs font-medium cursor-pointer flex items-center gap-1.5"
+            >
               <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
-              <span>Designate as Preferred Supplier for this item</span>
+              <span>{t('products.linkDialog.isPreferredLabel')}</span>
             </Label>
           </div>
         </div>
 
         <DialogFooter className="gap-2">
-          <Button variant="outline" size="sm" onClick={onClose} className="text-xs">
-            Cancel
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={mutation.isPending}
+            onClick={onClose}
+            className="text-xs"
+          >
+            {t('common.cancel')}
           </Button>
           <Button
             size="sm"
@@ -315,7 +356,9 @@ export const LinkProductDialog: React.FC<LinkProductDialogProps> = ({
             onClick={() => mutation.mutate()}
             className="text-xs"
           >
-            {mutation.isPending ? 'Linking...' : 'Link Product'}
+            {mutation.isPending
+              ? t('products.linkDialog.linking')
+              : t('products.linkDialog.submit')}
           </Button>
         </DialogFooter>
       </DialogContent>

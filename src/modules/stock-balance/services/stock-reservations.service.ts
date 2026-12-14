@@ -35,6 +35,9 @@ export class StockReservationsService implements IStockReservationsService {
     externalTx?: Prisma.TransactionClient
   ): Promise<ReservationDTO> {
     const validated = CreateReservationRequestSchema.parse(requestInput);
+    if (!validated.companyId) {
+      throw new Error('Company context is required for stock reservation.');
+    }
     const companyIdBigInt = BigInt(validated.companyId);
     const actorEmpIdBigInt = actorEmployeeId ? BigInt(actorEmployeeId) : null;
     const expiresAtDate = new Date(validated.expiresAt);
@@ -514,7 +517,7 @@ export class StockReservationsService implements IStockReservationsService {
   /**
    * Sweep and expire overdue reservations
    */
-  async expireOverdueReservations(): Promise<{
+  async expireOverdueReservations(companyId?: bigint): Promise<{
     expiredCount: number;
     releasedBalancesCount: number;
   }> {
@@ -522,6 +525,7 @@ export class StockReservationsService implements IStockReservationsService {
 
     const overdueReservations = await prisma.stockReservation.findMany({
       where: {
+        ...(companyId !== undefined ? { companyId } : {}),
         status: { in: ['ACTIVE', 'PARTIALLY_FULFILLED', 'PARTIALLY_RELEASED'] },
         expiresAt: { lt: now },
       },

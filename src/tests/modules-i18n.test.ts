@@ -256,6 +256,31 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
         en: (enMain.lookups || {}) as Record<string, unknown>,
         ar: (arMain.lookups || {}) as Record<string, unknown>,
       },
+      {
+        name: 'auth',
+        en: (i18n.getResourceBundle('en', 'auth') || {}) as Record<string, unknown>,
+        ar: (i18n.getResourceBundle('ar', 'auth') || {}) as Record<string, unknown>,
+      },
+      {
+        name: 'admin',
+        en: (i18n.getResourceBundle('en', 'admin') || {}) as Record<string, unknown>,
+        ar: (i18n.getResourceBundle('ar', 'admin') || {}) as Record<string, unknown>,
+      },
+      {
+        name: 'returns',
+        en: (i18n.getResourceBundle('en', 'returns') || {}) as Record<string, unknown>,
+        ar: (i18n.getResourceBundle('ar', 'returns') || {}) as Record<string, unknown>,
+      },
+      {
+        name: 'stockBalance',
+        en: (i18n.getResourceBundle('en', 'stockBalance') || {}) as Record<string, unknown>,
+        ar: (i18n.getResourceBundle('ar', 'stockBalance') || {}) as Record<string, unknown>,
+      },
+      {
+        name: 'suppliers',
+        en: (i18n.getResourceBundle('en', 'suppliers') || {}) as Record<string, unknown>,
+        ar: (i18n.getResourceBundle('ar', 'suppliers') || {}) as Record<string, unknown>,
+      },
     ]
 
     for (const target of targets) {
@@ -346,6 +371,15 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
       'src/modules/pos/components',
       'src/routes/fulfillment',
       'src/modules/fulfillment/components',
+      'src/routes/auth',
+      'src/modules/auth/components',
+      'src/routes/admin',
+      'src/routes/returns',
+      'src/modules/returns/components',
+      'src/routes/stock-balance',
+      'src/modules/stock-balance/components',
+      'src/routes/suppliers',
+      'src/modules/suppliers/components',
     ]
 
     const filesWithoutI18n: string[] = []

@@ -94,6 +94,7 @@ export class SupplierContactService {
       if (validated.phone !== undefined) data.phone = validated.phone;
       if (validated.mobile !== undefined) data.mobile = validated.mobile;
       if (validated.isPrimary !== undefined) data.isPrimary = validated.isPrimary;
+      if (validated.isActive !== undefined) data.isActive = validated.isActive;
       if (validated.notes !== undefined) data.notes = validated.notes;
 
       return await tx.supplierContact.update({

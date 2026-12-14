@@ -31,6 +31,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import i18n from '@/lib/i18n'
+import { formatLocaleDateTime, formatLocaleNumber } from '@/lib/i18n/format'
+import { generateSeoMeta } from '@/lib/seo/meta'
+import { requirePermission } from '@/modules/rbac/utils/route-guards'
 import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
 import { StockBalanceLayout } from '@/modules/stock-balance/components/layout/StockBalanceLayout'
 import { OpeningStockModal } from '@/modules/stock-balance/components/stock-transactions/OpeningStockModal'
@@ -44,11 +48,23 @@ import {
 } from '@/modules/stock-balance/api/stock-transactions.server'
 
 export const Route = createFileRoute('/stock-balance/transactions')({
+  beforeLoad: async () => {
+    await requirePermission('inventory.stock.view', '/stock-balance/transactions')
+  },
+  head: () => ({
+    meta: generateSeoMeta({
+      title: i18n.t('stockBalance:seo.transactionsTitle', 'Stock Transactions | Inventory ERP'),
+      description: i18n.t(
+        'stockBalance:seo.transactionsDescription',
+        'Manage opening stock, inter-warehouse transfers, and auditable inventory adjustments.'
+      ),
+    }),
+  }),
   component: InventoryTransactionsPage,
 })
 
 function InventoryTransactionsPage() {
-  const { t } = useTranslation()
+  const { t, i18n: i18nInstance } = useTranslation()
   const { hasPermission } = useAuthorization()
   const canApproveAdjustments = hasPermission('inventory.adjustments.approve')
 
@@ -103,12 +119,12 @@ function InventoryTransactionsPage() {
   const actions = (
     <>
       <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isLoading}>
-        <RefreshCw className={`w-4 h-4 mr-1.5 ${isLoading ? 'animate-spin' : ''}`} />
+        <RefreshCw className={`w-4 h-4 me-1.5 ${isLoading ? 'animate-spin' : ''}`} />
         {t('common.refresh', 'Refresh')}
       </Button>
 
       <Button variant="outline" size="sm" onClick={() => setIsTransferDispatchOpen(true)}>
-        <ArrowRightLeft className="w-4 h-4 mr-1.5" />
+        <ArrowRightLeft className="w-4 h-4 me-1.5" />
         {t('stockBalance.dispatchTransfer', 'Dispatch Transfer')}
       </Button>
 
@@ -120,7 +136,7 @@ function InventoryTransactionsPage() {
           setIsTransferReceiptOpen(true)
         }}
       >
-        <PackageCheck className="w-4 h-4 mr-1.5" />
+        <PackageCheck className="w-4 h-4 me-1.5" />
         {t('stockBalance.receiveTransfer', 'Receive Transfer')}
       </Button>
 
@@ -129,7 +145,7 @@ function InventoryTransactionsPage() {
         onClick={() => setIsOpeningStockOpen(true)}
         className="bg-primary text-primary-foreground hover:bg-primary-hover font-semibold text-xs"
       >
-        <PackagePlus className="w-4 h-4 mr-1.5" />
+        <PackagePlus className="w-4 h-4 me-1.5" />
         {t('stockBalance.openingStock', 'Opening Stock')}
       </Button>
     </>
@@ -151,11 +167,16 @@ function InventoryTransactionsPage() {
               <Truck className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold text-foreground">
-                  Dispatch <span className="font-mono">{lastDispatchedBanner.transactionNumber}</span> is now In Transit
+                  {t('stockBalance.transactions.banner.title', {
+                    number: lastDispatchedBanner.transactionNumber,
+                  })}
                 </p>
                 <p className="text-muted-foreground mt-0.5">
-                  Stock has been deducted from the origin warehouse and staged as In-Transit for{' '}
-                  {lastDispatchedBanner.destinationWarehouseName || 'the destination warehouse'}. Confirm receipt to move it into Sellable Available.
+                  {t('stockBalance.transactions.banner.description', {
+                    destination:
+                      lastDispatchedBanner.destinationWarehouseName ||
+                      t('stockBalance.transactions.banner.defaultDestination', 'the destination warehouse'),
+                  })}
                 </p>
               </div>
             </div>
@@ -174,15 +195,15 @@ function InventoryTransactionsPage() {
                   setIsTransferReceiptOpen(true)
                 }}
               >
-                <PackageCheck className="w-3.5 h-3.5 mr-1" />
-                Receive Now
+                <PackageCheck className="w-3.5 h-3.5 me-1" />
+                {t('stockBalance.transactions.banner.receiveNow', 'Receive Now')}
               </Button>
               <Button asChild type="button" variant="outline" size="sm" className="h-7 text-xs">
                 <Link
                   to="/stock-balance/in-transit"
                   search={{ search: lastDispatchedBanner.transactionNumber }}
                 >
-                  Open In-Transit Workbench
+                  {t('stockBalance.transactions.banner.openInTransit', 'Open In-Transit Workbench')}
                 </Link>
               </Button>
               <Button
@@ -191,7 +212,7 @@ function InventoryTransactionsPage() {
                 size="icon"
                 className="h-7 w-7 text-muted-foreground"
                 onClick={() => setLastDispatchedBanner(null)}
-                aria-label="Dismiss dispatch banner"
+                aria-label={t('stockBalance.transactions.banner.dismiss', 'Dismiss dispatch banner')}
               >
                 <X className="w-3.5 h-3.5" />
               </Button>
@@ -202,36 +223,40 @@ function InventoryTransactionsPage() {
         {/* Filter Toolbar */}
         <div className="flex flex-wrap items-center gap-3 p-3 bg-muted/40 rounded-lg border">
           <SlidersHorizontal className="w-4 h-4 text-muted-foreground" />
-          <span className="text-xs font-medium text-muted-foreground">Filters:</span>
+          <span className="text-xs font-medium text-muted-foreground">
+            {t('stockBalance.transactions.filtersLabel', 'Filters:')}
+          </span>
 
           <select
             className="h-8 px-2.5 rounded-md border text-xs bg-background"
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
+            aria-label={t('stockBalance.transactions.table.type', 'Type')}
           >
-            <option value="">All Document Types</option>
-            <option value="OPENING_BALANCE">Opening Balance</option>
-            <option value="PURCHASE_RECEIPT">Purchase Receipt</option>
-            <option value="SALES_ISSUE">Sales Issue</option>
-            <option value="SALES_RETURN">Sales Return</option>
-            <option value="STOCK_ADJUSTMENT">Stock Adjustment</option>
-            <option value="TRANSFER_DISPATCH">Transfer Dispatch</option>
-            <option value="TRANSFER_RECEIPT">Transfer Receipt</option>
-            <option value="INVENTORY_REVERSAL">Inventory Reversal</option>
-            <option value="STOCK_RECONCILIATION">Stock Reconciliation</option>
+            <option value="">{t('stockBalance.transactions.allDocumentTypes', 'All Document Types')}</option>
+            <option value="OPENING_BALANCE">{t('stockBalance.transactionTypes.OPENING_BALANCE', 'Opening Balance')}</option>
+            <option value="PURCHASE_RECEIPT">{t('stockBalance.transactionTypes.PURCHASE_RECEIPT', 'Purchase Receipt')}</option>
+            <option value="SALES_ISSUE">{t('stockBalance.transactionTypes.SALES_ISSUE', 'Sales Issue')}</option>
+            <option value="SALES_RETURN">{t('stockBalance.transactionTypes.SALES_RETURN', 'Sales Return')}</option>
+            <option value="STOCK_ADJUSTMENT">{t('stockBalance.transactionTypes.STOCK_ADJUSTMENT', 'Stock Adjustment')}</option>
+            <option value="TRANSFER_DISPATCH">{t('stockBalance.transactionTypes.TRANSFER_DISPATCH', 'Transfer Dispatch')}</option>
+            <option value="TRANSFER_RECEIPT">{t('stockBalance.transactionTypes.TRANSFER_RECEIPT', 'Transfer Receipt')}</option>
+            <option value="INVENTORY_REVERSAL">{t('stockBalance.transactionTypes.INVENTORY_REVERSAL', 'Inventory Reversal')}</option>
+            <option value="STOCK_RECONCILIATION">{t('stockBalance.transactionTypes.STOCK_RECONCILIATION', 'Stock Reconciliation')}</option>
           </select>
 
           <select
             className="h-8 px-2.5 rounded-md border text-xs bg-background"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label={t('stockBalance.transactions.table.status', 'Status')}
           >
-            <option value="">All Statuses</option>
-            <option value="POSTED">POSTED</option>
-            <option value="SUBMITTED">SUBMITTED</option>
-            <option value="DRAFT">DRAFT</option>
-            <option value="REVERSED">REVERSED</option>
-            <option value="CANCELLED">CANCELLED</option>
+            <option value="">{t('stockBalance.transactions.allStatuses', 'All Statuses')}</option>
+            <option value="POSTED">{t('stockBalance.transactionStatuses.POSTED', 'Posted')}</option>
+            <option value="SUBMITTED">{t('stockBalance.transactionStatuses.SUBMITTED', 'Submitted')}</option>
+            <option value="DRAFT">{t('stockBalance.transactionStatuses.DRAFT', 'Draft')}</option>
+            <option value="REVERSED">{t('stockBalance.transactionStatuses.REVERSED', 'Reversed')}</option>
+            <option value="CANCELLED">{t('stockBalance.transactionStatuses.CANCELLED', 'Cancelled')}</option>
           </select>
         </div>
 
@@ -240,14 +265,14 @@ function InventoryTransactionsPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Transaction #</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Warehouse</TableHead>
-                <TableHead>Lines</TableHead>
-                <TableHead>Transaction Date</TableHead>
-                <TableHead>Notes</TableHead>
-                <TableHead className="text-center w-[120px]">Actions</TableHead>
+                <TableHead>{t('stockBalance.transactions.table.transactionNumber', 'Transaction #')}</TableHead>
+                <TableHead>{t('stockBalance.transactions.table.type', 'Type')}</TableHead>
+                <TableHead>{t('stockBalance.transactions.table.status', 'Status')}</TableHead>
+                <TableHead>{t('stockBalance.transactions.table.warehouse', 'Warehouse')}</TableHead>
+                <TableHead>{t('stockBalance.transactions.table.lines', 'Lines')}</TableHead>
+                <TableHead>{t('stockBalance.transactions.table.transactionDate', 'Transaction Date')}</TableHead>
+                <TableHead>{t('stockBalance.transactions.table.notes', 'Notes')}</TableHead>
+                <TableHead className="text-center w-[120px]">{t('stockBalance.transactions.table.actions', 'Actions')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -256,7 +281,7 @@ function InventoryTransactionsPage() {
                   <TableCell colSpan={8} className="h-32 text-center text-muted-foreground">
                     <div className="flex items-center justify-center gap-2">
                       <Clock className="w-4 h-4 animate-spin text-primary" />
-                      Loading transactions...
+                      {t('stockBalance.transactions.table.loading', 'Loading transactions...')}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -265,7 +290,7 @@ function InventoryTransactionsPage() {
                   <TableCell colSpan={8} className="h-32 text-center text-muted-foreground">
                     <div className="flex flex-col items-center justify-center gap-1">
                       <FileText className="w-6 h-6 text-muted-foreground/60" />
-                      <p>No inventory transactions found.</p>
+                      <p>{t('stockBalance.transactions.table.empty', 'No inventory transactions found.')}</p>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -277,7 +302,7 @@ function InventoryTransactionsPage() {
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className="text-xs">
-                        {tx.transactionType}
+                        {t(`stockBalance.transactionTypes.${tx.transactionType}`, tx.transactionType)}
                       </Badge>
                     </TableCell>
                     <TableCell>
@@ -291,7 +316,7 @@ function InventoryTransactionsPage() {
                                 : 'bg-muted text-muted-foreground'
                           }
                         >
-                          {tx.status}
+                          {t(`stockBalance.transactionStatuses.${tx.status}`, tx.status)}
                         </Badge>
                         {tx.transactionType === 'TRANSFER_DISPATCH' &&
                           tx.status === 'POSTED' &&
@@ -310,12 +335,18 @@ function InventoryTransactionsPage() {
                               className="text-[10px] font-mono"
                             >
                               {tx.receiptStatus === 'FULLY_RECEIVED'
-                                ? 'Received'
+                                ? t('stockBalance.transactions.receiptStatus.FULLY_RECEIVED', 'Received')
                                 : tx.receiptStatus === 'PARTIALLY_RECEIVED'
-                                  ? `Partial (${parseFloat(tx.totalRemainingInTransitQty || '0').toLocaleString(undefined, { maximumFractionDigits: 4 })} left)`
+                                  ? t('stockBalance.transactions.receiptStatus.PARTIALLY_RECEIVED', {
+                                      qty: formatLocaleNumber(
+                                        parseFloat(tx.totalRemainingInTransitQty || '0'),
+                                        i18nInstance.language,
+                                        { maximumFractionDigits: 4 }
+                                      ),
+                                    })
                                   : tx.receiptStatus === 'RETURNED_TO_SOURCE'
-                                    ? 'Returned to Source'
-                                    : 'Pending Receipt'}
+                                    ? t('stockBalance.transactions.receiptStatus.RETURNED_TO_SOURCE', 'Returned to Source')
+                                    : t('stockBalance.transactions.receiptStatus.PENDING', 'Pending Receipt')}
                             </Badge>
                           )}
                         {tx.isFormalTransfer && tx.formalTransferNumber && (
@@ -329,7 +360,7 @@ function InventoryTransactionsPage() {
                     <TableCell>
                       <div className="text-xs">
                         <span className="font-medium">{tx.warehouseName}</span>
-                        <span className="text-muted-foreground ml-1">({tx.warehouseCode})</span>
+                        <span className="text-muted-foreground ms-1">({tx.warehouseCode})</span>
                         {tx.destinationWarehouseName && (
                           <span className="text-muted-foreground block text-[11px]">
                             → {tx.destinationWarehouseName}
@@ -338,15 +369,17 @@ function InventoryTransactionsPage() {
                         {tx.transactionType === 'TRANSFER_RECEIPT' && tx.referenceId && (
                           <span className="text-muted-foreground block text-[11px] font-mono">
                             {tx.referenceType === 'TRANSFER_DISPATCH_RECALL'
-                              ? `Recalled: ${tx.referenceId}`
-                              : `Dispatch: ${tx.referenceId}`}
+                              ? t('stockBalance.transactions.table.recalledRef', { ref: tx.referenceId })
+                              : t('stockBalance.transactions.table.dispatchRef', { ref: tx.referenceId })}
                           </span>
                         )}
                       </div>
                     </TableCell>
-                    <TableCell className="text-xs">{tx.linesCount}</TableCell>
+                    <TableCell className="text-xs">
+                      {formatLocaleNumber(tx.linesCount, i18nInstance.language)}
+                    </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
-                      {new Date(tx.transactionDate).toLocaleString()}
+                      {formatLocaleDateTime(tx.transactionDate, i18nInstance.language)}
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground max-w-xs truncate">
                       {tx.notes || '—'}
@@ -361,7 +394,9 @@ function InventoryTransactionsPage() {
                                 variant="ghost"
                                 size="icon"
                                 className="h-7 w-7 text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950"
-                                title={`Open Formal Transfer ${tx.formalTransferNumber || ''} for Receiving or Exception Reconciliation`}
+                                title={t('stockBalance.transactions.tooltips.openFormalTransfer', {
+                                  number: tx.formalTransferNumber || '',
+                                })}
                               >
                                 <Link
                                   to="/inventory/transfers/$transferId"
@@ -373,14 +408,20 @@ function InventoryTransactionsPage() {
                             )}
                             <span
                               className="inline-flex"
-                              title="Posted transfer documents cannot be reversed directly (011 FR-029). Use formal receiving or transfer exception reconciliation."
+                              title={t(
+                                'stockBalance.transactions.tooltips.fr029FormalProhibited',
+                                'Posted transfer documents cannot be reversed directly (011 FR-029). Use formal receiving or transfer exception reconciliation.'
+                              )}
                             >
                               <Button
                                 variant="ghost"
                                 size="icon"
                                 disabled
                                 className="h-7 w-7 opacity-40 cursor-not-allowed"
-                                aria-label="Direct reversal prohibited by FR-029"
+                                aria-label={t(
+                                  'stockBalance.transactions.tooltips.fr029ProhibitedAria',
+                                  'Direct reversal prohibited by FR-029'
+                                )}
                               >
                                 <RotateCcw className="h-3.5 w-3.5" />
                               </Button>
@@ -400,10 +441,19 @@ function InventoryTransactionsPage() {
                               }
                               title={
                                 tx.receiptStatus === 'RETURNED_TO_SOURCE'
-                                  ? 'View Transfer Recall History (Returned to Source)'
+                                  ? t(
+                                      'stockBalance.transactions.tooltips.viewRecallHistory',
+                                      'View Transfer Recall History (Returned to Source)'
+                                    )
                                   : tx.receiptStatus === 'FULLY_RECEIVED'
-                                    ? 'View Transfer Receipt History (Fully Received)'
-                                    : 'Confirm Transfer Receipt'
+                                    ? t(
+                                        'stockBalance.transactions.tooltips.viewReceiptHistory',
+                                        'View Transfer Receipt History (Fully Received)'
+                                      )
+                                    : t(
+                                        'stockBalance.transactions.tooltips.confirmTransferReceipt',
+                                        'Confirm Transfer Receipt'
+                                      )
                               }
                               onClick={() => handleOpenReceiptForTx(tx)}
                             >
@@ -415,8 +465,14 @@ function InventoryTransactionsPage() {
                                 className="inline-flex"
                                 title={
                                   canApproveAdjustments
-                                    ? 'Recall Remaining Transit Stock to Source Warehouse'
-                                    : 'Requires inventory.adjustments.approve permission to recall dispatch'
+                                    ? t(
+                                        'stockBalance.transactions.tooltips.recallToSource',
+                                        'Recall Remaining Transit Stock to Source Warehouse'
+                                      )
+                                    : t(
+                                        'stockBalance.transactions.tooltips.recallDenied',
+                                        'Requires inventory.adjustments.approve permission to recall dispatch'
+                                      )
                                 }
                               >
                                 <Button
@@ -425,7 +481,10 @@ function InventoryTransactionsPage() {
                                   disabled={!canApproveAdjustments}
                                   className="h-7 w-7 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950 disabled:opacity-40"
                                   onClick={() => setRecallTarget(tx)}
-                                  aria-label="Recall transfer dispatch to source"
+                                  aria-label={t(
+                                    'stockBalance.transactions.tooltips.recallAria',
+                                    'Recall transfer dispatch to source'
+                                  )}
                                 >
                                   <Undo2 className="h-3.5 w-3.5" />
                                 </Button>
@@ -433,14 +492,20 @@ function InventoryTransactionsPage() {
                             ) : (
                               <span
                                 className="inline-flex"
-                                title="Posted transfer dispatches cannot be reversed directly (011 FR-029). All transit stock has already been settled."
+                                title={t(
+                                  'stockBalance.transactions.tooltips.fr029DispatchSettled',
+                                  'Posted transfer dispatches cannot be reversed directly (011 FR-029). All transit stock has already been settled.'
+                                )}
                               >
                                 <Button
                                   variant="ghost"
                                   size="icon"
                                   disabled
                                   className="h-7 w-7 opacity-40 cursor-not-allowed"
-                                  aria-label="Direct reversal prohibited by FR-029"
+                                  aria-label={t(
+                                    'stockBalance.transactions.tooltips.fr029ProhibitedAria',
+                                    'Direct reversal prohibited by FR-029'
+                                  )}
                                 >
                                   <RotateCcw className="h-3.5 w-3.5" />
                                 </Button>
@@ -451,14 +516,20 @@ function InventoryTransactionsPage() {
                           tx.status === 'POSTED' ? (
                           <span
                             className="inline-flex"
-                            title="Posted transfer receipts cannot be reversed directly (011 FR-029)."
+                            title={t(
+                              'stockBalance.transactions.tooltips.fr029ReceiptProhibited',
+                              'Posted transfer receipts cannot be reversed directly (011 FR-029).'
+                            )}
                           >
                             <Button
                               variant="ghost"
                               size="icon"
                               disabled
                               className="h-7 w-7 opacity-40 cursor-not-allowed"
-                              aria-label="Direct reversal prohibited by FR-029"
+                              aria-label={t(
+                                'stockBalance.transactions.tooltips.fr029ProhibitedAria',
+                                'Direct reversal prohibited by FR-029'
+                              )}
                             >
                               <RotateCcw className="h-3.5 w-3.5" />
                             </Button>
@@ -469,8 +540,14 @@ function InventoryTransactionsPage() {
                               className="inline-flex"
                               title={
                                 canApproveAdjustments
-                                  ? 'Execute Compensatory Reversal'
-                                  : 'Requires inventory.adjustments.approve permission to reverse'
+                                  ? t(
+                                      'stockBalance.transactions.tooltips.reverseTransaction',
+                                      'Execute Compensatory Reversal'
+                                    )
+                                  : t(
+                                      'stockBalance.transactions.tooltips.reverseDenied',
+                                      'Requires inventory.adjustments.approve permission to reverse'
+                                    )
                               }
                             >
                               <Button

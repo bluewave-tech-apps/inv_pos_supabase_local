@@ -5,6 +5,8 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { formatLocaleDate, formatLocaleNumber } from '@/lib/i18n/format';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
@@ -22,7 +24,6 @@ import {
   AlertTriangle,
   XCircle,
   Download,
-  Filter,
 } from 'lucide-react';
 import type { SupplierComplianceMatrixRowDTO } from '../../types/supplier.types';
 
@@ -37,6 +38,7 @@ export const ComplianceMatrixTable: React.FC<ComplianceMatrixTableProps> = ({
   onExportCsv,
   isExporting,
 }) => {
+  const { t, i18n } = useTranslation('suppliers');
   const [filterMode, setFilterMode] = useState<'ALL' | 'COMPLIANT' | 'NON_COMPLIANT'>('ALL');
 
   const filteredRows = rows.filter((r) => {
@@ -46,15 +48,20 @@ export const ComplianceMatrixTable: React.FC<ComplianceMatrixTableProps> = ({
   });
 
   const getDocBadge = (status: string, expiry: string | null) => {
+    const formattedExpiry = expiry ? formatLocaleDate(expiry, i18n.language) : null;
     switch (status) {
       case 'VERIFIED':
         return (
           <div className="flex flex-col">
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
               <CheckCircle2 className="h-3 w-3" />
-              Verified
+              {t('reports.complianceMatrix.verified')}
             </span>
-            {expiry && <span className="text-[10px] text-muted-foreground font-mono">{expiry}</span>}
+            {formattedExpiry && (
+              <span className="text-[10px] text-muted-foreground font-mono">
+                {formattedExpiry}
+              </span>
+            )}
           </div>
         );
       case 'EXPIRED':
@@ -62,9 +69,11 @@ export const ComplianceMatrixTable: React.FC<ComplianceMatrixTableProps> = ({
           <div className="flex flex-col">
             <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 dark:text-rose-400">
               <XCircle className="h-3 w-3" />
-              Expired
+              {t('reports.complianceMatrix.expired')}
             </span>
-            {expiry && <span className="text-[10px] text-rose-500 font-mono">{expiry}</span>}
+            {formattedExpiry && (
+              <span className="text-[10px] text-rose-500 font-mono">{formattedExpiry}</span>
+            )}
           </div>
         );
       case 'PENDING':
@@ -72,19 +81,27 @@ export const ComplianceMatrixTable: React.FC<ComplianceMatrixTableProps> = ({
           <div className="flex flex-col">
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400">
               <AlertTriangle className="h-3 w-3" />
-              Pending Review
+              {t('reports.complianceMatrix.pendingReview')}
             </span>
-            {expiry && <span className="text-[10px] text-muted-foreground font-mono">{expiry}</span>}
+            {formattedExpiry && (
+              <span className="text-[10px] text-muted-foreground font-mono">
+                {formattedExpiry}
+              </span>
+            )}
           </div>
         );
       case 'MISSING':
         return (
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-rose-600 bg-rose-50 dark:bg-rose-950/40 px-1.5 py-0.5 rounded">
-            Missing *
+            {t('reports.complianceMatrix.missing')}
           </span>
         );
       default:
-        return <span className="text-[11px] text-muted-foreground">N/A</span>;
+        return (
+          <span className="text-[11px] text-muted-foreground">
+            {t('reports.complianceMatrix.na')}
+          </span>
+        );
     }
   };
 
@@ -94,10 +111,10 @@ export const ComplianceMatrixTable: React.FC<ComplianceMatrixTableProps> = ({
         <div className="space-y-1">
           <CardTitle className="text-base font-semibold tracking-tight text-foreground flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-primary" />
-            <span>Statutory Document Compliance Matrix</span>
+            <span>{t('reports.complianceMatrix.title')}</span>
           </CardTitle>
           <p className="text-xs text-muted-foreground">
-            Auditing Commercial Registration, Tax Cards, and Certifications
+            {t('reports.complianceMatrix.subtitle')}
           </p>
         </div>
 
@@ -105,6 +122,7 @@ export const ComplianceMatrixTable: React.FC<ComplianceMatrixTableProps> = ({
           {/* Quick Filters */}
           <div className="flex items-center rounded-lg border bg-muted/40 p-0.5 text-xs">
             <button
+              type="button"
               onClick={() => setFilterMode('ALL')}
               className={`px-2.5 py-1 rounded-md transition-colors ${
                 filterMode === 'ALL'
@@ -112,9 +130,12 @@ export const ComplianceMatrixTable: React.FC<ComplianceMatrixTableProps> = ({
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              All ({rows.length})
+              {t('reports.complianceMatrix.filterAll', {
+                count: formatLocaleNumber(rows.length, i18n.language),
+              })}
             </button>
             <button
+              type="button"
               onClick={() => setFilterMode('COMPLIANT')}
               className={`px-2.5 py-1 rounded-md transition-colors ${
                 filterMode === 'COMPLIANT'
@@ -122,9 +143,12 @@ export const ComplianceMatrixTable: React.FC<ComplianceMatrixTableProps> = ({
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              Compliant ({rows.filter((r) => r.isCompliant).length})
+              {t('reports.complianceMatrix.filterCompliant', {
+                count: formatLocaleNumber(rows.filter((r) => r.isCompliant).length, i18n.language),
+              })}
             </button>
             <button
+              type="button"
               onClick={() => setFilterMode('NON_COMPLIANT')}
               className={`px-2.5 py-1 rounded-md transition-colors ${
                 filterMode === 'NON_COMPLIANT'
@@ -132,7 +156,9 @@ export const ComplianceMatrixTable: React.FC<ComplianceMatrixTableProps> = ({
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              Non-Compliant ({rows.filter((r) => !r.isCompliant).length})
+              {t('reports.complianceMatrix.filterNonCompliant', {
+                count: formatLocaleNumber(rows.filter((r) => !r.isCompliant).length, i18n.language),
+              })}
             </button>
           </div>
 
@@ -145,7 +171,7 @@ export const ComplianceMatrixTable: React.FC<ComplianceMatrixTableProps> = ({
               className="h-8 gap-1.5 text-xs"
             >
               <Download className="h-3.5 w-3.5" />
-              <span>Export CSV</span>
+              <span>{t('reports.exportCsv')}</span>
             </Button>
           )}
         </div>
@@ -155,19 +181,25 @@ export const ComplianceMatrixTable: React.FC<ComplianceMatrixTableProps> = ({
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="text-xs">Supplier</TableHead>
-              <TableHead className="text-xs">Compliance Status</TableHead>
-              <TableHead className="text-xs">Commercial Reg. (CR)</TableHead>
-              <TableHead className="text-xs">Tax Card / VAT</TableHead>
-              <TableHead className="text-xs">Quality / ISO</TableHead>
-              <TableHead className="text-xs text-right">Earliest Expiry</TableHead>
+              <TableHead className="text-xs">{t('reports.complianceMatrix.supplier')}</TableHead>
+              <TableHead className="text-xs">
+                {t('reports.complianceMatrix.complianceStatus')}
+              </TableHead>
+              <TableHead className="text-xs">
+                {t('reports.complianceMatrix.commercialReg')}
+              </TableHead>
+              <TableHead className="text-xs">{t('reports.complianceMatrix.taxCard')}</TableHead>
+              <TableHead className="text-xs">{t('reports.complianceMatrix.qualityIso')}</TableHead>
+              <TableHead className="text-xs text-end">
+                {t('reports.complianceMatrix.earliestExpiry')}
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filteredRows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="h-24 text-center text-sm text-muted-foreground">
-                  No suppliers found matching the selected compliance filter.
+                  {t('reports.complianceMatrix.empty')}
                 </TableCell>
               </TableRow>
             ) : (
@@ -188,12 +220,12 @@ export const ComplianceMatrixTable: React.FC<ComplianceMatrixTableProps> = ({
                     {r.isCompliant ? (
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
                         <ShieldCheck className="h-3 w-3" />
-                        Compliant
+                        {t('reports.complianceMatrix.compliant')}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400">
                         <ShieldAlert className="h-3 w-3" />
-                        Non-Compliant
+                        {t('reports.complianceMatrix.nonCompliant')}
                       </span>
                     )}
                   </TableCell>
@@ -202,28 +234,28 @@ export const ComplianceMatrixTable: React.FC<ComplianceMatrixTableProps> = ({
                     {getDocBadge(r.commercialRegistrationStatus, r.commercialRegistrationExpiry)}
                   </TableCell>
 
-                  <TableCell>
-                    {getDocBadge(r.taxCardStatus, r.taxCardExpiry)}
-                  </TableCell>
+                  <TableCell>{getDocBadge(r.taxCardStatus, r.taxCardExpiry)}</TableCell>
 
                   <TableCell>
                     {getDocBadge(r.qualityCertificateStatus, r.qualityCertificateExpiry)}
                   </TableCell>
 
-                  <TableCell className="text-right">
+                  <TableCell className="text-end">
                     {r.daysToEarliestExpiration !== null ? (
                       <span
                         className={`text-xs font-mono font-bold ${
                           r.daysToEarliestExpiration <= 0
                             ? 'text-rose-600'
                             : r.daysToEarliestExpiration <= 30
-                            ? 'text-amber-600'
-                            : 'text-emerald-600'
+                              ? 'text-amber-600'
+                              : 'text-emerald-600'
                         }`}
                       >
                         {r.daysToEarliestExpiration <= 0
-                          ? 'Expired'
-                          : `${r.daysToEarliestExpiration}d`}
+                          ? t('reports.complianceMatrix.expired')
+                          : t('reports.complianceMatrix.daysShort', {
+                              days: formatLocaleNumber(r.daysToEarliestExpiration, i18n.language),
+                            })}
                       </span>
                     ) : (
                       <span className="text-xs text-muted-foreground font-mono">-</span>

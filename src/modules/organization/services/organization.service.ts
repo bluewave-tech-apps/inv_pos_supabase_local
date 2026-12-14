@@ -1438,8 +1438,9 @@ export class OrganizationService {
   /**
    * List all companies with business activities, country, currency, and branch counts
    */
-  static async listCompanies() {
+  static async listCompanies(companyId?: bigint) {
     const companies = await prisma.company.findMany({
+      where: companyId !== undefined ? { id: companyId } : undefined,
       orderBy: { legalName: 'asc' },
       include: {
         country: true,

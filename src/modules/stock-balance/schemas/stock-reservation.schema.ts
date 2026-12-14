@@ -35,7 +35,7 @@ export const ReservationLineInputSchema = z.object({
 });
 
 export const CreateReservationRequestSchema = z.object({
-  companyId: z.string().min(1, 'Company ID is required'),
+  companyId: z.string().optional(),
   referenceType: ReservationReferenceTypeSchema,
   referenceId: z.string().max(100).nullable().optional(),
   expiresAt: z.string().datetime({ message: 'Valid expiration ISO timestamp required' }),

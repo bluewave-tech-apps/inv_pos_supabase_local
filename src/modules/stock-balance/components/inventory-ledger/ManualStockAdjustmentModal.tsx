@@ -9,6 +9,7 @@ import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 import { SlidersHorizontal, Loader2, AlertTriangle } from 'lucide-react';
+import { formatLocaleDate } from '@/lib/i18n/format';
 import {
   Dialog,
   DialogContent,
@@ -60,8 +61,18 @@ export function ManualStockAdjustmentModal({
   warehouses,
   canViewCost = false,
 }: ManualStockAdjustmentModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const mutation = usePostManualAdjustmentMutation();
+
+  const translateAdjError = (field: 'warehouseId' | 'inventoryItemId' | 'quantity' | 'unitCost' | 'notes', msg?: string) => {
+    if (!msg) return null;
+    if (field === 'warehouseId') return t('stockBalance.ledger.manualAdjustment.validation.warehouseRequired', 'Please select a warehouse.');
+    if (field === 'inventoryItemId') return t('stockBalance.ledger.manualAdjustment.validation.itemRequired', 'Please select an inventory item.');
+    if (field === 'quantity') return t('stockBalance.ledger.manualAdjustment.validation.quantityPositive', 'Quantity must be greater than zero.');
+    if (field === 'unitCost') return t('stockBalance.ledger.manualAdjustment.validation.unitCostInvalid', 'Unit cost must be numeric with up to 4 decimal places.');
+    if (field === 'notes') return t('stockBalance.ledger.manualAdjustment.validation.notesRequired', 'Please enter audit notes for this adjustment (min 5 chars).');
+    return msg;
+  };
 
   // Filter out the Virtual Transit Warehouse from manual physical adjustments
   const physicalWarehouses = useMemo(
@@ -156,7 +167,9 @@ export function ManualStockAdjustmentModal({
                 ))}
               </select>
               {errors.warehouseId && (
-                <p className="text-xs text-destructive">{errors.warehouseId.message}</p>
+                <p className="text-xs text-destructive">
+                  {translateAdjError('warehouseId', errors.warehouseId.message)}
+                </p>
               )}
             </div>
 
@@ -171,7 +184,7 @@ export function ManualStockAdjustmentModal({
               >
                 {ADJUSTABLE_STATUSES.map((st) => (
                   <option key={st} value={st}>
-                    {st}
+                    {t(`stockBalance.statuses.${st}`, st)}
                   </option>
                 ))}
               </select>
@@ -199,7 +212,9 @@ export function ManualStockAdjustmentModal({
               )}
             />
             {errors.inventoryItemId && (
-              <p className="text-xs text-destructive">{errors.inventoryItemId.message}</p>
+              <p className="text-xs text-destructive">
+                {translateAdjError('inventoryItemId', errors.inventoryItemId.message)}
+              </p>
             )}
           </div>
 
@@ -239,7 +254,9 @@ export function ManualStockAdjustmentModal({
                 {batches.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.batchNumber}
-                    {b.expiryDate ? ` (Exp: ${b.expiryDate.slice(0, 10)})` : ''}
+                    {b.expiryDate
+                      ? ` (${t('stockBalance.ledger.manualAdjustment.expiryPrefix', 'Exp:')} ${formatLocaleDate(b.expiryDate, i18n.language)})`
+                      : ''}
                   </option>
                 ))}
               </select>
@@ -270,10 +287,13 @@ export function ManualStockAdjustmentModal({
                 id="adj-quantity"
                 placeholder="0.0000"
                 className="font-mono"
+                dir="ltr"
                 {...register('quantity')}
               />
               {errors.quantity && (
-                <p className="text-xs text-destructive">{errors.quantity.message}</p>
+                <p className="text-xs text-destructive">
+                  {translateAdjError('quantity', errors.quantity.message)}
+                </p>
               )}
             </div>
 
@@ -286,10 +306,13 @@ export function ManualStockAdjustmentModal({
                   id="adj-unit-cost"
                   placeholder="0.0000"
                   className="font-mono"
+                  dir="ltr"
                   {...register('unitCost')}
                 />
                 {errors.unitCost && (
-                  <p className="text-xs text-destructive">{errors.unitCost.message}</p>
+                  <p className="text-xs text-destructive">
+                    {translateAdjError('unitCost', errors.unitCost.message)}
+                  </p>
                 )}
               </div>
             )}
@@ -305,13 +328,27 @@ export function ManualStockAdjustmentModal({
               className="h-9 w-full rounded-md border bg-background px-2.5 text-sm"
               {...register('reasonCode')}
             >
-              <option value="CYCLE_COUNT_CORRECTION">Cycle Count Correction</option>
-              <option value="DAMAGED_STOCK">Damaged Stock Write-Off</option>
-              <option value="SHRINKAGE_LOSS">Shrinkage / Unexplained Loss</option>
-              <option value="EXPIRED_WRITE_OFF">Expired Stock Write-Off</option>
-              <option value="FOUND_SURPLUS">Found Physical Surplus</option>
-              <option value="QUALITY_QUARANTINE">Quality Inspection Hold</option>
-              <option value="OTHER">Other Authorized Adjustment</option>
+              <option value="CYCLE_COUNT_CORRECTION">
+                {t('stockBalance.adjustmentReasons.CYCLE_COUNT_CORRECTION', 'Cycle Count Correction')}
+              </option>
+              <option value="DAMAGED_STOCK">
+                {t('stockBalance.adjustmentReasons.DAMAGED_STOCK', 'Damaged Stock Write-Off')}
+              </option>
+              <option value="SHRINKAGE_LOSS">
+                {t('stockBalance.adjustmentReasons.SHRINKAGE_LOSS', 'Shrinkage / Unexplained Loss')}
+              </option>
+              <option value="EXPIRED_WRITE_OFF">
+                {t('stockBalance.adjustmentReasons.EXPIRED_WRITE_OFF', 'Expired Stock Write-Off')}
+              </option>
+              <option value="FOUND_SURPLUS">
+                {t('stockBalance.adjustmentReasons.FOUND_SURPLUS', 'Found Physical Surplus')}
+              </option>
+              <option value="QUALITY_QUARANTINE">
+                {t('stockBalance.adjustmentReasons.QUALITY_QUARANTINE', 'Quality Inspection Hold')}
+              </option>
+              <option value="OTHER">
+                {t('stockBalance.adjustmentReasons.OTHER', 'Other Authorized Adjustment')}
+              </option>
             </select>
           </div>
 
@@ -328,7 +365,11 @@ export function ManualStockAdjustmentModal({
               )}
               {...register('notes')}
             />
-            {errors.notes && <p className="text-xs text-destructive">{errors.notes.message}</p>}
+            {errors.notes && (
+              <p className="text-xs text-destructive">
+                {translateAdjError('notes', errors.notes.message)}
+              </p>
+            )}
           </div>
 
           <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-2.5 text-xs text-amber-700 dark:text-amber-300 flex items-start gap-2">
@@ -355,7 +396,7 @@ export function ManualStockAdjustmentModal({
               disabled={mutation.isPending}
               className="bg-primary text-primary-foreground hover:bg-primary-hover font-semibold"
             >
-              {mutation.isPending && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
+              {mutation.isPending && <Loader2 className="h-4 w-4 me-1.5 animate-spin" />}
               {t('inventory.movementsPage.adjustmentModal.submit', 'Post Adjustment')}
             </Button>
           </DialogFooter>

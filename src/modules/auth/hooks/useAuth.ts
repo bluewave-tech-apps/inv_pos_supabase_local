@@ -329,7 +329,14 @@ export function useAuth() {
   const logout = useCallback(async () => {
     setLoading(true)
     try {
-      await logoutServerFn()
+      const {
+        data: { session: activeSession },
+      } = await supabase.auth.getSession()
+      await logoutServerFn(
+        activeSession?.access_token
+          ? { headers: { Authorization: `Bearer ${activeSession.access_token}` } }
+          : undefined,
+      )
     } catch (err) {
       console.warn('[useAuth] Logout server function warning:', err)
     }
@@ -401,7 +408,15 @@ export function useAuth() {
   // Reset password action
   const resetPassword = useCallback(async (payload: ResetPasswordInput) => {
     try {
-      const response = await resetPasswordServerFn({ data: payload })
+      const {
+        data: { session: activeSession },
+      } = await supabase.auth.getSession()
+      const response = await resetPasswordServerFn({
+        data: payload,
+        ...(activeSession?.access_token
+          ? { headers: { Authorization: `Bearer ${activeSession.access_token}` } }
+          : {}),
+      })
       if (
         response &&
         typeof response === 'object' &&

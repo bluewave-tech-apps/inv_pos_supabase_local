@@ -8,6 +8,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import {
   ArrowRight,
   Check,
@@ -18,6 +19,7 @@ import {
   Truck,
   X,
 } from 'lucide-react';
+import { formatLocaleNumber } from '@/lib/i18n/format';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -38,10 +40,10 @@ export interface TransferDispatchComboboxProps {
   triggerClassName?: string;
 }
 
-function formatQty(val: string): string {
+function formatQty(val: string, language?: string): string {
   const num = parseFloat(val);
-  if (!Number.isFinite(num)) return '0';
-  return num.toLocaleString(undefined, { maximumFractionDigits: 4 });
+  if (!Number.isFinite(num)) return formatLocaleNumber(0, language);
+  return formatLocaleNumber(num, language, { maximumFractionDigits: 4 });
 }
 
 export function TransferDispatchCombobox({
@@ -51,13 +53,16 @@ export function TransferDispatchCombobox({
   includeCompleted = false,
   disabled = false,
   error = false,
-  placeholder = 'Select pending transfer dispatch order...',
+  placeholder,
   id,
   className,
   triggerClassName,
 }: TransferDispatchComboboxProps) {
+  const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const resolvedPlaceholder =
+    placeholder ?? t('stockBalance.comboboxes.selectDispatch', 'Select pending transfer dispatch...');
 
   const { data: dispatches = [], isLoading } = useQuery<TransferDispatchOrderDetailDTO[]>({
     queryKey: [
@@ -118,7 +123,7 @@ export function TransferDispatchCombobox({
             aria-expanded={open}
             disabled={disabled}
             className={cn(
-              'w-full justify-between font-normal text-left h-9 px-3 text-xs bg-background border transition-colors',
+              'w-full justify-between font-normal text-start h-9 px-3 text-xs bg-background border transition-colors',
               error
                 ? 'border-destructive ring-1 ring-destructive focus:ring-destructive'
                 : 'border-input hover:border-slate-400 dark:hover:border-border-strong',
@@ -126,7 +131,7 @@ export function TransferDispatchCombobox({
               triggerClassName
             )}
           >
-            <span className="truncate flex-1 pr-2 flex items-center gap-2">
+            <span className="truncate flex-1 pe-2 flex items-center gap-2">
               <Truck className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
               {selectedDispatch ? (
                 <span className="truncate flex items-center gap-1.5 font-medium text-foreground">
@@ -150,12 +155,17 @@ export function TransferDispatchCombobox({
                     className="h-4 px-1.5 text-[10px] font-mono shrink-0"
                   >
                     {selectedDispatch.receiptStatus === 'RETURNED_TO_SOURCE'
-                      ? 'Returned to Source'
-                      : `${formatQty(selectedDispatch.totalRemainingInTransitQty)} in transit`}
+                      ? t('stockBalance.comboboxes.returnedToSource', 'Returned to Source')
+                      : t('stockBalance.comboboxes.inTransitUnits', {
+                          qty: formatQty(
+                            selectedDispatch.totalRemainingInTransitQty,
+                            i18n.language
+                          ),
+                        })}
                   </Badge>
                 </span>
               ) : (
-                <span className="truncate">{placeholder}</span>
+                <span className="truncate">{resolvedPlaceholder}</span>
               )}
             </span>
             <ChevronsUpDown className="h-3.5 w-3.5 opacity-50 shrink-0" />
@@ -167,11 +177,14 @@ export function TransferDispatchCombobox({
           align="start"
         >
           <div className="flex items-center px-3 py-2 border-b border-border bg-muted/20">
-            <Search className="w-4 h-4 text-muted-foreground shrink-0 mr-2" />
+            <Search className="w-4 h-4 text-muted-foreground shrink-0 me-2" />
             <input
               type="text"
               className="flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
-              placeholder="Search dispatch #, ref #, warehouse, or item SKU..."
+              placeholder={t(
+                'stockBalance.comboboxes.searchDispatch',
+                'Search dispatch #, ref #, warehouse, or item SKU...'
+              )}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               autoFocus
@@ -181,7 +194,8 @@ export function TransferDispatchCombobox({
                 type="button"
                 onClick={() => setSearchTerm('')}
                 className="p-1 rounded-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                title="Clear search"
+                title={t('stockBalance.comboboxes.clearSearch', 'Clear search')}
+                aria-label={t('stockBalance.comboboxes.clearSearch', 'Clear search')}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -194,12 +208,19 @@ export function TransferDispatchCombobox({
             {isLoading && dispatches.length === 0 ? (
               <div className="flex items-center justify-center p-6 text-xs text-muted-foreground gap-2">
                 <Loader2 className="w-4 h-4 animate-spin text-primary" />
-                <span>Loading transfer dispatch orders...</span>
+                <span>
+                  {t(
+                    'stockBalance.comboboxes.loadingDispatches',
+                    'Loading transfer dispatch orders...'
+                  )}
+                </span>
               </div>
             ) : filteredDispatches.length === 0 ? (
               <div className="p-6 text-center text-xs text-muted-foreground flex flex-col items-center gap-1.5">
                 <PackageOpen className="w-5 h-5 text-muted-foreground/60" />
-                <span>No pending transfer dispatches found.</span>
+                <span>
+                  {t('stockBalance.comboboxes.noDispatches', 'No pending transfer dispatches found.')}
+                </span>
               </div>
             ) : (
               filteredDispatches.map((d) => {
@@ -210,7 +231,7 @@ export function TransferDispatchCombobox({
                     type="button"
                     onClick={() => handleSelect(d)}
                     className={cn(
-                      'w-full px-2.5 py-2 text-left text-xs rounded-md transition-colors border',
+                      'w-full px-2.5 py-2 text-start text-xs rounded-md transition-colors border',
                       isSelected
                         ? 'bg-primary/10 border-primary/40 text-foreground'
                         : 'border-transparent hover:bg-muted/70 text-foreground'
@@ -227,7 +248,7 @@ export function TransferDispatchCombobox({
                         <span className="font-mono font-semibold">{d.transactionNumber}</span>
                         {d.referenceId && (
                           <Badge variant="secondary" className="h-4 px-1 text-[10px] font-mono">
-                            Ref: {d.referenceId}
+                            {t('stockBalance.comboboxes.refPrefix', { ref: d.referenceId })}
                           </Badge>
                         )}
                       </div>
@@ -244,28 +265,31 @@ export function TransferDispatchCombobox({
                         className="h-4 px-1.5 text-[10px] font-mono shrink-0"
                       >
                         {d.receiptStatus === 'PARTIALLY_RECEIVED'
-                          ? 'Partial'
+                          ? t('stockBalance.comboboxes.partialBadge', 'Partial')
                           : d.receiptStatus === 'FULLY_RECEIVED'
-                            ? 'Received'
+                            ? t('stockBalance.comboboxes.receivedBadge', 'Received')
                             : d.receiptStatus === 'RETURNED_TO_SOURCE'
-                              ? 'Returned'
-                              : 'Pending'}
+                              ? t('stockBalance.comboboxes.returnedBadge', 'Returned')
+                              : t('stockBalance.comboboxes.pendingBadge', 'Pending')}
                       </Badge>
                     </div>
 
-                    <div className="mt-1 pl-5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                    <div className="mt-1 ps-5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
                       <span className="inline-flex items-center gap-1 truncate">
                         <span className="font-medium text-foreground/80">
                           {d.originWarehouse.name}
                         </span>
-                        <ArrowRight className="w-3 h-3 shrink-0" />
+                        <ArrowRight className="w-3 h-3 shrink-0 rtl:rotate-180" />
                         <span className="font-medium text-foreground/80">
                           {d.destinationWarehouse.name}
                         </span>
                       </span>
                       <span className="font-mono shrink-0">
-                        {formatQty(d.totalRemainingInTransitQty)} / {formatQty(d.totalDispatchedQty)}{' '}
-                        in transit • {d.lines.length} {d.lines.length === 1 ? 'item' : 'items'}
+                        {t('stockBalance.comboboxes.inTransitSummary', {
+                          remaining: formatQty(d.totalRemainingInTransitQty, i18n.language),
+                          total: formatQty(d.totalDispatchedQty, i18n.language),
+                          count: formatLocaleNumber(d.lines.length, i18n.language),
+                        })}
                       </span>
                     </div>
                   </button>

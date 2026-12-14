@@ -4,37 +4,43 @@
  * @module modules/auth/components/LoginForm
  */
 
-import React, { useState } from 'react'
-import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ShieldCheck, LogIn, Eye, EyeOff, AlertCircle, Loader2, Timer } from 'lucide-react'
+import { AlertCircle, Eye, EyeOff, Loader2, LogIn, ShieldCheck, Timer } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { useRateLimitCooldown } from '@/hooks/useRateLimit'
-import { loginSchema, type LoginInput } from '../schemas/auth.schema'
 import { useAuth } from '../hooks/useAuth'
+import {
+  createLoginSchema,
+  translateAuthServerError,
+  type LoginInput,
+} from '../schemas/auth.schema'
 
 interface LoginFormProps {
   redirectTo?: string
 }
 
 export function LoginForm({ redirectTo = '/' }: LoginFormProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation(['auth', 'translation'])
   const [showPassword, setShowPassword] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
   const { login } = useAuth()
   const navigate = useNavigate()
   const loginCooldown = useRateLimitCooldown('auth:login')
 
+  const schema = useMemo(() => createLoginSchema((key) => t(key)), [t, i18n.language])
+
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<LoginInput>({
-    resolver: zodResolver(loginSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
       email: '',
       password: '',
@@ -49,16 +55,22 @@ export function LoginForm({ redirectTo = '/' }: LoginFormProps) {
     if (result.success) {
       const ctx = result.tenantContext
       if (ctx?.userType === 'system_admin' && !ctx.supportSession) {
-        navigate({ to: '/platform/tenants' as any })
+        await navigate({ to: '/platform/tenants' as never })
         return
       }
       if (ctx && !ctx.access.canAccessApplication && ctx.access.redirectPath) {
-        navigate({ to: ctx.access.redirectPath as any })
+        await navigate({ to: ctx.access.redirectPath as never })
         return
       }
-      navigate({ to: redirectTo as any })
+      await navigate({ to: redirectTo as never })
     } else if (!result.rateLimited) {
-      setServerError(result.message || 'Invalid credentials or access denied.')
+      setServerError(
+        translateAuthServerError(
+          result.message,
+          (key) => t(key),
+          'auth:login.errorFallback',
+        ),
+      )
     }
   }
 
@@ -71,12 +83,12 @@ export function LoginForm({ redirectTo = '/' }: LoginFormProps) {
           </div>
           <div>
             <CardTitle className="apple-display text-lg font-semibold text-foreground">
-              Enterprise Operations Sign In
+              {t('auth:login.enterpriseTitle')}
             </CardTitle>
           </div>
         </div>
         <CardDescription className="text-xs text-muted-foreground">
-          Enter your authorized corporate credentials to access the terminal.
+          {t('auth:login.description')}
         </CardDescription>
       </CardHeader>
 
@@ -85,13 +97,10 @@ export function LoginForm({ redirectTo = '/' }: LoginFormProps) {
           <div className="mb-4 flex items-start gap-2.5 rounded-[11px] border border-[var(--status-amber-border)] bg-[var(--status-amber-bg)] p-3 text-xs text-[var(--status-amber-text)]">
             <Timer className="h-4 w-4 shrink-0 mt-0.5" />
             <div className="flex-1">
-              <p className="font-semibold">
-                {t('rateLimit.authLockedTitle', 'Too many attempts')}
-              </p>
+              <p className="font-semibold">{t('translation:rateLimit.authLockedTitle')}</p>
               <p className="mt-0.5 opacity-90">
-                {t('rateLimit.authLockedCountdown', {
+                {t('translation:rateLimit.authLockedCountdown', {
                   countdown: loginCooldown.formattedCountdown,
-                  defaultValue: `Please wait ${loginCooldown.formattedCountdown} before trying again.`,
                 })}
               </p>
             </div>
@@ -107,37 +116,50 @@ export function LoginForm({ redirectTo = '/' }: LoginFormProps) {
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">Corporate Email</label>
+            <label htmlFor="login-email" className="text-xs font-semibold text-foreground">
+              {t('auth:login.emailLabel')}
+            </label>
             <Input
+              id="login-email"
               type="email"
-              placeholder="operator@company.com"
+              dir="ltr"
+              placeholder={t('auth:login.emailPlaceholder')}
               {...register('email')}
             />
             {errors.email && (
-              <p className="text-[11px] text-[var(--status-rose-text)] font-medium">{errors.email.message}</p>
+              <p className="text-[11px] text-[var(--status-rose-text)] font-medium">
+                {errors.email.message}
+              </p>
             )}
           </div>
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-foreground">Password</label>
+              <label htmlFor="login-password" className="text-xs font-semibold text-foreground">
+                {t('auth:login.passwordLabel')}
+              </label>
               <Link
                 to="/auth/forgot-password"
                 className="text-[11px] font-medium text-primary-text hover:underline transition-colors"
               >
-                Forgot password?
+                {t('auth:login.forgotPasswordShort')}
               </Link>
             </div>
             <div className="relative">
               <Input
+                id="login-password"
                 type={showPassword ? 'text' : 'password'}
-                placeholder="••••••••••••"
+                dir="ltr"
+                placeholder={t('auth:login.passwordPlaceholder')}
                 className="pe-10"
                 {...register('password')}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
+                aria-label={
+                  showPassword ? t('auth:login.hidePassword') : t('auth:login.showPassword')
+                }
                 className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                 tabIndex={-1}
               >
@@ -145,7 +167,9 @@ export function LoginForm({ redirectTo = '/' }: LoginFormProps) {
               </button>
             </div>
             {errors.password && (
-              <p className="text-[11px] text-[var(--status-rose-text)] font-medium">{errors.password.message}</p>
+              <p className="text-[11px] text-[var(--status-rose-text)] font-medium">
+                {errors.password.message}
+              </p>
             )}
           </div>
 
@@ -156,8 +180,11 @@ export function LoginForm({ redirectTo = '/' }: LoginFormProps) {
               className="h-3.5 w-3.5 rounded border-input bg-card accent-primary focus:ring-ring"
               {...register('rememberMe')}
             />
-            <label htmlFor="rememberMe" className="text-xs text-muted-foreground select-none cursor-pointer">
-              Remember active session
+            <label
+              htmlFor="rememberMe"
+              className="text-xs text-muted-foreground select-none cursor-pointer"
+            >
+              {t('auth:login.rememberSession')}
             </label>
           </div>
 
@@ -169,30 +196,22 @@ export function LoginForm({ redirectTo = '/' }: LoginFormProps) {
             {loginCooldown.isLimited ? (
               <>
                 <Timer className="me-2 h-4 w-4" />
-                {t('rateLimit.waitButtonLabel', {
+                {t('translation:rateLimit.waitButtonLabel', {
                   countdown: loginCooldown.formattedCountdown,
-                  defaultValue: `Wait ${loginCooldown.formattedCountdown}`,
                 })}
               </>
             ) : isSubmitting ? (
               <>
                 <Loader2 className="me-2 h-4 w-4 animate-spin" />
-                Authenticating...
+                {t('auth:login.authenticating')}
               </>
             ) : (
               <>
-                <LogIn className="me-2 h-4 w-4" />
-                Sign In to Terminal
+                <LogIn className="me-2 h-4 w-4 rtl:rotate-180" />
+                {t('auth:login.terminalSubmitButton')}
               </>
             )}
           </Button>
-
-          <div className="pt-2 text-center text-xs text-muted-foreground">
-            Have an employee invitation?{' '}
-            <Link to={'/auth/accept-invitation' as any} className="font-medium text-primary-text hover:underline">
-              Accept invite
-            </Link>
-          </div>
         </form>
       </CardContent>
     </Card>

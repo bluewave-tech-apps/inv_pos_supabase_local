@@ -13,6 +13,9 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import i18n from '@/lib/i18n'
+import { generateSeoMeta } from '@/lib/seo/meta'
+import { requirePermission } from '@/modules/rbac/utils/route-guards'
 import { StockBalanceLayout } from '@/modules/stock-balance/components/layout/StockBalanceLayout'
 import { listStockReconciliationsServerFn } from '@/modules/stock-balance/api/stock-reconciliations.server'
 import { listWarehousesForStockServerFn } from '@/modules/stock-balance/api/stock-transactions.server'
@@ -22,6 +25,18 @@ import { DiscrepancyResolutionModal } from '@/modules/stock-balance/components/s
 import type { ReconciliationDTO } from '@/modules/stock-balance/types/stock-balance.types'
 
 export const Route = createFileRoute('/stock-balance/reconciliation')({
+  beforeLoad: async () => {
+    await requirePermission('inventory.stock.view', '/stock-balance/reconciliation')
+  },
+  head: () => ({
+    meta: generateSeoMeta({
+      title: i18n.t('stockBalance:seo.reconciliationTitle', 'Stock Reconciliation | Inventory ERP'),
+      description: i18n.t(
+        'stockBalance:seo.reconciliationDescription',
+        'Cycle count auditing and automated balance-to-ledger discrepancy resolution.'
+      ),
+    }),
+  }),
   component: StockReconciliationPage,
 })
 
@@ -58,7 +73,7 @@ function StockReconciliationPage() {
   const actions = (
     <>
       <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isLoading}>
-        <RefreshCw className={`w-4 h-4 mr-1.5 ${isLoading ? 'animate-spin' : ''}`} />
+        <RefreshCw className={`w-4 h-4 me-1.5 ${isLoading ? 'animate-spin' : ''}`} />
         {t('common.refresh', 'Refresh')}
       </Button>
 
@@ -67,7 +82,7 @@ function StockReconciliationPage() {
         onClick={() => setIsStartOpen(true)}
         className="bg-primary text-primary-foreground hover:bg-primary-hover font-semibold text-xs"
       >
-        <Plus className="w-4 h-4 mr-1.5" />
+        <Plus className="w-4 h-4 me-1.5" />
         {t('stockBalance.startAuditRun', 'Start Audit Run')}
       </Button>
     </>
@@ -86,14 +101,17 @@ function StockReconciliationPage() {
         {/* Filter Toolbar */}
         <div className="flex flex-wrap items-center gap-3 p-3 bg-muted/40 rounded-lg border">
           <SlidersHorizontal className="w-4 h-4 text-muted-foreground" />
-          <span className="text-xs font-medium text-muted-foreground">Filters:</span>
+          <span className="text-xs font-medium text-muted-foreground">
+            {t('stockBalance.reconciliation.filtersLabel', 'Filters:')}
+          </span>
 
           <select
             className="h-8 px-2.5 rounded-md border text-xs bg-background"
             value={warehouseFilter}
             onChange={(e) => setWarehouseFilter(e.target.value)}
+            aria-label={t('stockBalance.filters.warehouseLabel', 'Warehouse')}
           >
-            <option value="">All Warehouses</option>
+            <option value="">{t('stockBalance.reconciliation.allWarehouses', 'All Warehouses')}</option>
             {warehouses.map((wh) => (
               <option key={wh.id} value={wh.id}>
                 {wh.name} ({wh.warehouseCode})
@@ -105,13 +123,16 @@ function StockReconciliationPage() {
             className="h-8 px-2.5 rounded-md border text-xs bg-background"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label={t('stockBalance.filters.statusLabel', 'Status')}
           >
-            <option value="">All Audit Statuses</option>
-            <option value="BALANCED">BALANCED</option>
-            <option value="DISCREPANCY_DETECTED">DISCREPANCY DETECTED</option>
-            <option value="RESOLVED">RESOLVED</option>
-            <option value="IN_PROGRESS">IN PROGRESS</option>
-            <option value="CANCELLED">CANCELLED</option>
+            <option value="">{t('stockBalance.reconciliation.allStatuses', 'All Audit Statuses')}</option>
+            <option value="BALANCED">{t('stockBalance.reconciliation.statuses.BALANCED', 'Balanced')}</option>
+            <option value="DISCREPANCY_DETECTED">
+              {t('stockBalance.reconciliation.statuses.DISCREPANCY_DETECTED', 'Discrepancy Detected')}
+            </option>
+            <option value="RESOLVED">{t('stockBalance.reconciliation.statuses.RESOLVED', 'Resolved')}</option>
+            <option value="IN_PROGRESS">{t('stockBalance.reconciliation.statuses.IN_PROGRESS', 'In Progress')}</option>
+            <option value="CANCELLED">{t('stockBalance.reconciliation.statuses.CANCELLED', 'Cancelled')}</option>
           </select>
         </div>
 
@@ -119,11 +140,7 @@ function StockReconciliationPage() {
         <StockReconciliationTable
           reconciliations={reconciliations}
           isLoading={isLoading}
-          onSelectReconciliation={(recon) => {
-            if (recon.status === 'DISCREPANCY_DETECTED') {
-              setResolutionTarget(recon)
-            }
-          }}
+          onSelectReconciliation={(recon) => setResolutionTarget(recon)}
           onResolveDiscrepancy={(recon) => setResolutionTarget(recon)}
         />
 
@@ -140,6 +157,7 @@ function StockReconciliationPage() {
           onClose={() => setResolutionTarget(null)}
           onSuccess={() => refetch()}
           reconciliation={resolutionTarget}
+          readOnly={resolutionTarget?.status !== 'DISCREPANCY_DETECTED'}
         />
       </div>
     </StockBalanceLayout>

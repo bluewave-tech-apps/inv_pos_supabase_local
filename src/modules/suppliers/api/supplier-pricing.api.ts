@@ -8,7 +8,10 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { Decimal } from 'decimal.js';
 import { prisma } from '@/lib/db/prisma';
-import { requireAuthorizedSupplierContext } from '../utils/supplier-auth.server';
+import {
+  parseBigIntId,
+  requireAuthorizedSupplierContext,
+} from '../utils/supplier-auth.server';
 import { SupplierPricingService } from '../services/supplier-pricing.service';
 import {
   CreatePriceScheduleSchema,
@@ -53,9 +56,12 @@ export const approvePriceScheduleServerFn = createServerFn({ method: 'POST' })
 export const listPriceSchedulesServerFn = createServerFn({ method: 'GET' })
   .validator((supplierProductId: unknown) => z.string().min(1).parse(supplierProductId))
   .handler(async ({ data: supplierProductId }) => {
-    const ctx = await requireAuthorizedSupplierContext('suppliers.supplier.view');
+    const ctx = await requireAuthorizedSupplierContext([
+      'suppliers.supplier.view',
+      'suppliers.price.manage',
+    ]);
     return await getPricingService().listPriceSchedules(
-      BigInt(supplierProductId),
+      parseBigIntId(supplierProductId, 'supplierProductId'),
       ctx.companyId
     );
   });
@@ -66,9 +72,12 @@ export const listPriceSchedulesServerFn = createServerFn({ method: 'GET' })
 export const listAllSupplierPriceSchedulesServerFn = createServerFn({ method: 'GET' })
   .validator((supplierId: unknown) => z.string().min(1).parse(supplierId))
   .handler(async ({ data: supplierId }) => {
-    const ctx = await requireAuthorizedSupplierContext('suppliers.supplier.view');
+    const ctx = await requireAuthorizedSupplierContext([
+      'suppliers.supplier.view',
+      'suppliers.price.manage',
+    ]);
     return await getPricingService().listAllSupplierPriceSchedules(
-      BigInt(supplierId),
+      parseBigIntId(supplierId, 'supplierId'),
       ctx.companyId
     );
   });
@@ -93,9 +102,13 @@ export const resolveSupplierPriceServerFn = createServerFn({ method: 'POST' })
       'suppliers.price.manage',
       'purchasing.orders.create',
     ]);
+    const safeSupplierProductId = parseBigIntId(
+      data.supplierProductId,
+      'supplierProductId'
+    );
     const sp = await prisma.supplierProduct.findFirst({
       where: {
-        id: BigInt(data.supplierProductId),
+        id: safeSupplierProductId,
         supplier: { companyId: ctx.companyId },
       },
       select: { id: true },
@@ -104,7 +117,7 @@ export const resolveSupplierPriceServerFn = createServerFn({ method: 'POST' })
       throw new Error('Supplier product mapping not found in your company');
     }
     const res = await getPricingService().resolvePrice({
-      supplierProductId: BigInt(data.supplierProductId),
+      supplierProductId: safeSupplierProductId,
       quantity: new Decimal(data.quantity),
       currencyId: data.currencyId,
       orderDate: data.orderDate ? new Date(data.orderDate) : new Date(),

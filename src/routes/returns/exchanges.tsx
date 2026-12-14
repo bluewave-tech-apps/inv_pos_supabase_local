@@ -3,115 +3,163 @@
  * Feature: 010-transactions-management (US5: T044)
  */
 
-import { createFileRoute, redirect } from '@tanstack/react-router';
-import React, { useEffect, useState } from 'react';
-import { ArrowLeftRight, RefreshCw } from 'lucide-react';
-import { listProductExchangesServerFn } from '@/modules/returns/api/product-exchanges.api';
+import { useQuery } from '@tanstack/react-query'
+import { createFileRoute, redirect } from '@tanstack/react-router'
+import { AlertCircle, ArrowLeftRight, RefreshCw } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import i18n from '@/lib/i18n'
+import { formatLocaleCurrency } from '@/lib/i18n/format'
+import { generateSeoMeta } from '@/lib/seo/meta'
+import { listProductExchangesServerFn } from '@/modules/returns/api/product-exchanges.api'
+
+interface ProductExchangeRow {
+  id: string
+  salesReturnNumber: string
+  replacementInvoiceNumber: string
+  customerName: string
+  returnCreditAmount: string | number
+  replacementTotalAmount: string | number
+  netDifference: string | number
+  settlementDirection: string
+}
 
 export const Route = createFileRoute('/returns/exchanges')({
   beforeLoad: () => {
-    throw redirect({ to: '/refunds/list' });
+    throw redirect({ to: '/refunds/list' })
   },
+  head: () => ({
+    meta: generateSeoMeta({
+      title: i18n.t(
+        'returns:seo.exchangesTitle',
+        'Product Exchanges | Enterprise POS & Inventory',
+      ),
+      description: i18n.t(
+        'returns:seo.exchangesDesc',
+        'Review linked sales return and replacement invoice pairs with differential settlements.',
+      ),
+    }),
+  }),
   component: ProductExchangesPage,
-});
+})
 
 function ProductExchangesPage() {
-  const [exchanges, setExchanges] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { t, i18n: i18nHook } = useTranslation('returns')
 
-  const loadExchanges = async () => {
-    setLoading(true);
-    try {
-      const res = await listProductExchangesServerFn({ data: { companyId: '1', limit: 50 } });
-      setExchanges(res);
-    } catch (err) {
-      console.error('Failed to load exchanges', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const {
+    data: exchanges = [],
+    isLoading,
+    isError,
+    isRefetching,
+    refetch,
+  } = useQuery({
+    queryKey: ['product-exchanges'],
+    queryFn: () => listProductExchangesServerFn({ data: { limit: 50 } }),
+  })
 
-  useEffect(() => {
-    loadExchanges();
-  }, []);
+  const rows = exchanges as ProductExchangeRow[]
 
   return (
-    <div className="space-y-6 p-6">
-      <div className="flex items-center justify-between">
+    <div className="space-y-6 p-6 max-w-7xl mx-auto">
+      <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-2.5">
-          <ArrowLeftRight className="h-6 w-6 text-indigo-600" />
+          <ArrowLeftRight className="h-6 w-6 text-primary" />
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">Product Exchanges</h1>
-            <p className="text-sm text-muted-foreground">
-              Linked sales return & replacement invoice pairs with differential settlements
-            </p>
+            <h1 className="text-2xl font-bold text-foreground">{t('pages.exchanges.heading')}</h1>
+            <p className="text-sm text-muted-foreground">{t('pages.exchanges.subheading')}</p>
           </div>
         </div>
-        <button
-          onClick={loadExchanges}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => void refetch()}
+          disabled={isRefetching}
         >
-          <RefreshCw className="h-4 w-4" /> Refresh
-        </button>
+          <RefreshCw className={`h-4 w-4 me-1.5 ${isRefetching ? 'animate-spin' : ''}`} />
+          {t('pages.exchanges.refreshBtn')}
+        </Button>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-muted-foreground">
-            <tr>
-              <th className="px-4 py-3">Return #</th>
-              <th className="px-4 py-3">Replacement Invoice #</th>
-              <th className="px-4 py-3">Customer</th>
-              <th className="px-4 py-3 text-right">Return Credit</th>
-              <th className="px-4 py-3 text-right">Replacement Total</th>
-              <th className="px-4 py-3 text-right">Net Difference</th>
-              <th className="px-4 py-3">Settlement</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {loading ? (
-              <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
-                  Loading product exchanges...
-                </td>
-              </tr>
-            ) : exchanges.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
-                  No product exchanges recorded yet.
-                </td>
-              </tr>
-            ) : (
-              exchanges.map((ex) => (
-                <tr key={ex.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3 font-mono font-medium text-indigo-600">
-                    {ex.salesReturnNumber}
-                  </td>
-                  <td className="px-4 py-3 font-mono font-medium text-emerald-700">
-                    {ex.replacementInvoiceNumber}
-                  </td>
-                  <td className="px-4 py-3 text-slate-800">{ex.customerName}</td>
-                  <td className="px-4 py-3 text-right text-slate-700">
-                    ${Number(ex.returnCreditAmount).toFixed(2)}
-                  </td>
-                  <td className="px-4 py-3 text-right text-slate-700">
-                    ${Number(ex.replacementTotalAmount).toFixed(2)}
-                  </td>
-                  <td className="px-4 py-3 text-right font-semibold text-slate-900">
-                    ${Number(ex.netDifference).toFixed(2)}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                      {ex.settlementDirection}
-                    </span>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      {isError && (
+        <div className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs text-destructive">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{t('pages.exchanges.loadError')}</span>
+        </div>
+      )}
+
+      <Card>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('pages.exchanges.colReturnNumber')}</TableHead>
+                <TableHead>{t('pages.exchanges.colReplacementInvoice')}</TableHead>
+                <TableHead>{t('pages.exchanges.colCustomer')}</TableHead>
+                <TableHead className="text-end">{t('pages.exchanges.colReturnCredit')}</TableHead>
+                <TableHead className="text-end">
+                  {t('pages.exchanges.colReplacementTotal')}
+                </TableHead>
+                <TableHead className="text-end">{t('pages.exchanges.colNetDifference')}</TableHead>
+                <TableHead>{t('pages.exchanges.colSettlement')}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                    {t('pages.exchanges.loading')}
+                  </TableCell>
+                </TableRow>
+              ) : rows.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                    {t('pages.exchanges.empty')}
+                  </TableCell>
+                </TableRow>
+              ) : (
+                rows.map((ex) => (
+                  <TableRow key={ex.id}>
+                    <TableCell className="font-mono font-medium text-primary">
+                      {ex.salesReturnNumber}
+                    </TableCell>
+                    <TableCell className="font-mono font-medium text-emerald-600 dark:text-emerald-400">
+                      {ex.replacementInvoiceNumber}
+                    </TableCell>
+                    <TableCell className="text-foreground">{ex.customerName}</TableCell>
+                    <TableCell className="text-end text-muted-foreground">
+                      {formatLocaleCurrency(ex.returnCreditAmount, 'EGP', i18nHook.language)}
+                    </TableCell>
+                    <TableCell className="text-end text-muted-foreground">
+                      {formatLocaleCurrency(ex.replacementTotalAmount, 'EGP', i18nHook.language)}
+                    </TableCell>
+                    <TableCell className="text-end font-semibold text-foreground">
+                      {formatLocaleCurrency(ex.netDifference, 'EGP', i18nHook.language)}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="secondary">
+                        {t(
+                          `settlementDirections.${ex.settlementDirection}`,
+                          ex.settlementDirection,
+                        )}
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
     </div>
-  );
+  )
 }
-

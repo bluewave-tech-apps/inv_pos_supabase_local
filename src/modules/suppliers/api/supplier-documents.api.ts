@@ -6,11 +6,16 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import { requireAuthorizedSupplierContext } from '../utils/supplier-auth.server';
+import {
+  parseBigIntId,
+  requireAuthorizedSupplierContext,
+} from '../utils/supplier-auth.server';
 import { SupplierDocumentService } from '../services/supplier-document.service';
 import { SupplierDocumentMonitorService } from '../services/supplier-document-monitor.service';
 import {
   CreateSupplierDocumentSchema,
+  GetSupplierDocumentDownloadUrlSchema,
+  UploadSupplierDocumentFileSchema,
   VerifySupplierDocumentSchema,
 } from '../schemas/supplier-document.schema';
 
@@ -18,7 +23,7 @@ const getDocumentService = () => new SupplierDocumentService();
 const getMonitorService = () => new SupplierDocumentMonitorService();
 
 /**
- * Record a statutory document upload
+ * Record a statutory document upload (legacy metadata endpoint)
  */
 export const recordSupplierDocumentUploadServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CreateSupplierDocumentSchema.parse(data))
@@ -30,6 +35,40 @@ export const recordSupplierDocumentUploadServerFn = createServerFn({ method: 'PO
       companyId: ctx.companyId,
       employeeId: ctx.employeeId,
     });
+  });
+
+/**
+ * Upload a compliance document to Supabase Storage and record its metadata
+ */
+export const uploadSupplierDocumentServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => UploadSupplierDocumentFileSchema.parse(data))
+  .handler(async ({ data }) => {
+    const ctx = await requireAuthorizedSupplierContext('suppliers.document.manage', {
+      isMutation: true,
+    });
+    return await getDocumentService().uploadAndRecordDocument(data, {
+      companyId: ctx.companyId,
+      employeeId: ctx.employeeId,
+    });
+  });
+
+/**
+ * Generate a short-lived signed download URL for a supplier document
+ */
+export const getSupplierDocumentDownloadUrlServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => GetSupplierDocumentDownloadUrlSchema.parse(data))
+  .handler(async ({ data }) => {
+    const ctx = await requireAuthorizedSupplierContext([
+      'suppliers.document.view',
+      'suppliers.document.manage',
+      'suppliers.document.verify',
+      'suppliers.supplier.view',
+    ]);
+    return await getDocumentService().generateDocumentDownloadUrl(
+      parseBigIntId(data.documentId, 'documentId'),
+      ctx.companyId,
+      data.expiresInSeconds
+    );
   });
 
 /**
@@ -53,9 +92,14 @@ export const verifySupplierDocumentServerFn = createServerFn({ method: 'POST' })
 export const listSupplierDocumentsServerFn = createServerFn({ method: 'GET' })
   .validator((supplierId: unknown) => z.string().min(1).parse(supplierId))
   .handler(async ({ data: supplierId }) => {
-    const ctx = await requireAuthorizedSupplierContext('suppliers.document.view');
+    const ctx = await requireAuthorizedSupplierContext([
+      'suppliers.document.view',
+      'suppliers.document.manage',
+      'suppliers.document.verify',
+      'suppliers.supplier.view',
+    ]);
     return await getDocumentService().listSupplierDocuments(
-      BigInt(supplierId),
+      parseBigIntId(supplierId, 'supplierId'),
       ctx.companyId
     );
   });
@@ -71,10 +115,14 @@ export const deleteSupplierDocumentServerFn = createServerFn({ method: 'POST' })
     const ctx = await requireAuthorizedSupplierContext('suppliers.document.manage', {
       isMutation: true,
     });
-    await getDocumentService().deleteDocument(BigInt(data.id), BigInt(data.supplierId), {
-      companyId: ctx.companyId,
-      employeeId: ctx.employeeId,
-    });
+    await getDocumentService().deleteDocument(
+      parseBigIntId(data.id, 'documentId'),
+      parseBigIntId(data.supplierId, 'supplierId'),
+      {
+        companyId: ctx.companyId,
+        employeeId: ctx.employeeId,
+      }
+    );
     return { success: true };
   });
 

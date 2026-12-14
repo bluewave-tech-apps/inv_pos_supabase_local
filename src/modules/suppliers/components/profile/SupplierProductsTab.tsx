@@ -6,11 +6,13 @@
 
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Plus, Boxes, Search } from 'lucide-react';
 import { listSupplierProductsServerFn } from '../../api/supplier-products.api';
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
 import { SupplierProductsTable } from './SupplierProductsTable';
 import { LinkProductDialog } from './LinkProductDialog';
 import type { SupplierDetailDTO } from '../../types/supplier.types';
@@ -20,6 +22,9 @@ interface SupplierProductsTabProps {
 }
 
 export const SupplierProductsTab: React.FC<SupplierProductsTabProps> = ({ supplier }) => {
+  const { t } = useTranslation('suppliers');
+  const { hasPermission } = useAuthorization();
+  const canManage = hasPermission('suppliers.product.manage');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -47,36 +52,36 @@ export const SupplierProductsTab: React.FC<SupplierProductsTabProps> = ({ suppli
           <div>
             <CardTitle className="text-sm font-semibold tracking-tight text-foreground flex items-center gap-2">
               <Boxes className="h-4 w-4 text-primary" />
-              <span>Catalog Items & Logistics Mappings</span>
+              <span>{t('products.title')}</span>
             </CardTitle>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
-              Approved products, purchasing units of measure (UOM), minimum order quantities, and preferred vendor status.
-            </p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">{t('products.subtitle')}</p>
           </div>
           <div className="flex items-center gap-2">
             <div className="relative w-48">
-              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+              <Search className="absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
               <Input
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Filter items..."
-                className="pl-8 h-8 text-xs"
+                placeholder={t('products.filterPlaceholder')}
+                className="ps-8 h-8 text-xs"
               />
             </div>
-            <Button
-              size="sm"
-              onClick={() => setIsDialogOpen(true)}
-              className="h-8 text-xs gap-1.5"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Link Product
-            </Button>
+            {canManage && (
+              <Button
+                size="sm"
+                onClick={() => setIsDialogOpen(true)}
+                className="h-8 text-xs gap-1.5"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {t('products.linkProduct')}
+              </Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
           {isLoading ? (
             <div className="text-center py-8 text-xs text-muted-foreground">
-              Loading linked catalog items...
+              {t('products.loading')}
             </div>
           ) : (
             <SupplierProductsTable

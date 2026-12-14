@@ -6,6 +6,8 @@
 import React from 'react';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import i18n from '@/lib/i18n';
+import { generateSeoMeta } from '@/lib/seo/meta';
 import { requireAuth } from '@/modules/rbac/utils/route-guards';
 import { getMyAuthorizationServerFn } from '@/modules/rbac/services/authorization.server';
 import { StockBalanceLayout } from '@/modules/stock-balance/components/layout/StockBalanceLayout';
@@ -32,6 +34,15 @@ export const Route = createFileRoute('/stock-balance/ledger')({
       });
     }
   },
+  head: () => ({
+    meta: generateSeoMeta({
+      title: i18n.t('stockBalance:seo.ledgerTitle', 'Perpetual Inventory Ledger | Inventory ERP'),
+      description: i18n.t(
+        'stockBalance:seo.ledgerDescription',
+        'Chronological audit trail of stock movements with point-in-time inventory reconstruction.'
+      ),
+    }),
+  }),
   component: InventoryLedgerPage,
 });
 

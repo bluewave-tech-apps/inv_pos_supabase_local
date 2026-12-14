@@ -6,6 +6,7 @@
 
 import { prisma } from '@/lib/db/prisma';
 import { Decimal } from 'decimal.js';
+import { parseBigIntId } from '../utils/supplier-auth.server';
 import type {
   SupplierReportFilter,
   SupplierSpendSummaryDTO,
@@ -14,6 +15,34 @@ import type {
   SupplierAnalyticsDashboardDTO,
 } from '../types/supplier.types';
 import type { ExportSupplierReportInput } from '../schemas/supplier-reports.schema';
+
+const FORMULA_INJECTION_PREFIX_RE = /^[=+\-@\t\r]/;
+
+export function escapeCsvCell(value: unknown): string {
+  if (value === null || value === undefined) {
+    return '""';
+  }
+  let text = String(value);
+  if (FORMULA_INJECTION_PREFIX_RE.test(text) || FORMULA_INJECTION_PREFIX_RE.test(text.trimStart())) {
+    text = `'${text}`;
+  }
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+function pickPreferredDocument<
+  T extends { verificationStatus: string; verifiedAt?: Date | null; updatedAt?: Date; createdAt: Date },
+>(docs: T[]): T | undefined {
+  if (docs.length === 0) return undefined;
+  const sorted = [...docs].sort((a, b) => {
+    const aVerified = a.verificationStatus === 'VERIFIED' ? 1 : 0;
+    const bVerified = b.verificationStatus === 'VERIFIED' ? 1 : 0;
+    if (aVerified !== bVerified) return bVerified - aVerified;
+    const aTime = (a.verifiedAt ?? a.updatedAt ?? a.createdAt).getTime();
+    const bTime = (b.verifiedAt ?? b.updatedAt ?? b.createdAt).getTime();
+    return bTime - aTime;
+  });
+  return sorted[0];
+}
 
 export class SupplierReportsService {
   /**
@@ -31,7 +60,7 @@ export class SupplierReportsService {
     };
 
     if (filter?.branchId) {
-      whereClause.branchId = BigInt(filter.branchId);
+      whereClause.branchId = parseBigIntId(filter.branchId, 'branchId');
     }
 
     if (filter?.startDate || filter?.endDate) {
@@ -134,7 +163,7 @@ export class SupplierReportsService {
     const whereSupplier: any = { companyId };
 
     if (filter?.categoryId) {
-      whereSupplier.categoryId = BigInt(filter.categoryId);
+      whereSupplier.categoryId = parseBigIntId(filter.categoryId, 'categoryId');
     }
     if (filter?.status) {
       whereSupplier.status = filter.status;
@@ -154,14 +183,20 @@ export class SupplierReportsService {
     for (const s of suppliers) {
       const docs = s.documents;
 
-      // 1. Commercial Registration
-      const crDoc = docs.find((d) => d.documentType === 'COMMERCIAL_REGISTRATION');
+      // 1. Commercial Registration (prefer latest verified)
+      const crDoc = pickPreferredDocument(
+        docs.filter((d) => d.documentType === 'COMMERCIAL_REGISTRATION')
+      );
       let crStatus: 'VERIFIED' | 'PENDING' | 'EXPIRED' | 'MISSING' = 'MISSING';
       let crExpiry: string | null = null;
 
       if (crDoc) {
         crExpiry = crDoc.expirationDate ? crDoc.expirationDate.toISOString().split('T')[0] : null;
-        if (crDoc.verificationStatus === 'REJECTED' || (crDoc.expirationDate && crDoc.expirationDate < now)) {
+        if (
+          crDoc.verificationStatus === 'EXPIRED' ||
+          crDoc.verificationStatus === 'REJECTED' ||
+          (crDoc.expirationDate && crDoc.expirationDate < now)
+        ) {
           crStatus = 'EXPIRED';
         } else if (crDoc.verificationStatus === 'VERIFIED') {
           crStatus = 'VERIFIED';
@@ -170,16 +205,20 @@ export class SupplierReportsService {
         }
       }
 
-      // 2. Tax Card / Certificate
-      const taxDoc = docs.find(
-        (d) => d.documentType === 'TAX_CARD' || d.documentType === 'TAX_CERTIFICATE'
+      // 2. Tax Card / Certificate (prefer latest verified)
+      const taxDoc = pickPreferredDocument(
+        docs.filter((d) => d.documentType === 'TAX_CARD' || d.documentType === 'TAX_CERTIFICATE')
       );
       let taxStatus: 'VERIFIED' | 'PENDING' | 'EXPIRED' | 'MISSING' = 'MISSING';
       let taxExpiry: string | null = null;
 
       if (taxDoc) {
         taxExpiry = taxDoc.expirationDate ? taxDoc.expirationDate.toISOString().split('T')[0] : null;
-        if (taxDoc.verificationStatus === 'REJECTED' || (taxDoc.expirationDate && taxDoc.expirationDate < now)) {
+        if (
+          taxDoc.verificationStatus === 'EXPIRED' ||
+          taxDoc.verificationStatus === 'REJECTED' ||
+          (taxDoc.expirationDate && taxDoc.expirationDate < now)
+        ) {
           taxStatus = 'EXPIRED';
         } else if (taxDoc.verificationStatus === 'VERIFIED') {
           taxStatus = 'VERIFIED';
@@ -188,8 +227,10 @@ export class SupplierReportsService {
         }
       }
 
-      // 3. Quality Certificate (optional)
-      const qualityDoc = docs.find((d) => d.documentType === 'QUALITY_CERTIFICATE');
+      // 3. Quality Certificate (optional, prefer latest verified)
+      const qualityDoc = pickPreferredDocument(
+        docs.filter((d) => d.documentType === 'QUALITY_CERTIFICATE')
+      );
       let qualityStatus: 'VERIFIED' | 'PENDING' | 'EXPIRED' | 'NOT_APPLICABLE' = 'NOT_APPLICABLE';
       let qualityExpiry: string | null = null;
 
@@ -198,6 +239,7 @@ export class SupplierReportsService {
           ? qualityDoc.expirationDate.toISOString().split('T')[0]
           : null;
         if (
+          qualityDoc.verificationStatus === 'EXPIRED' ||
           qualityDoc.verificationStatus === 'REJECTED' ||
           (qualityDoc.expirationDate && qualityDoc.expirationDate < now)
         ) {
@@ -261,29 +303,120 @@ export class SupplierReportsService {
       where: {
         companyId,
         status: 'ACTIVE',
+        ...(filter?.categoryId
+          ? { categoryId: parseBigIntId(filter.categoryId, 'categoryId') }
+          : {}),
         evaluationScore: filter?.minScore ? { gte: new Decimal(filter.minScore) } : undefined,
       },
       include: {
         category: true,
+        purchaseOrders: {
+          where: {
+            status: { in: ['APPROVED', 'PARTIALLY_RECEIVED', 'FULLY_RECEIVED', 'CLOSED'] },
+          },
+          select: {
+            id: true,
+            status: true,
+            lines: {
+              select: {
+                orderedQuantity: true,
+                receivedQuantity: true,
+              },
+            },
+          },
+        },
+        purchaseReceipts: {
+          where: { status: 'POSTED' },
+          select: {
+            receivedDate: true,
+            purchaseOrder: { select: { expectedDeliveryDate: true } },
+            lines: { select: { receivedQuantity: true, inspectionStatus: true } },
+          },
+        },
       },
-      orderBy: {
-        evaluationScore: 'desc',
-      },
+      orderBy: [{ evaluationScore: { sort: 'desc', nulls: 'last' } }, { name: 'asc' }],
     });
 
-    return suppliers.map((s, idx) => ({
-      rank: idx + 1,
-      supplierId: s.id.toString(),
-      supplierCode: s.code,
-      supplierName: s.name,
-      categoryName: s.category?.name || null,
-      overallScore: s.evaluationScore ? Number(s.evaluationScore) : 0,
-      grade: s.evaluationGrade || 'N/A',
-      onTimeDeliveryRate: s.evaluationScore ? Number(s.evaluationScore) : 0,
-      qualityAcceptanceRate: s.evaluationScore ? Number(s.evaluationScore) : 0,
-      orderFulfillmentRate: 95,
-      totalOrdersDelivered: 10,
-    }));
+    const sortedSuppliers = [...suppliers].sort((a, b) => {
+      const aScore = a.evaluationScore !== null && a.evaluationScore !== undefined
+        ? Number(a.evaluationScore)
+        : null;
+      const bScore = b.evaluationScore !== null && b.evaluationScore !== undefined
+        ? Number(b.evaluationScore)
+        : null;
+      if (aScore === null && bScore === null) return a.name.localeCompare(b.name);
+      if (aScore === null) return 1;
+      if (bScore === null) return -1;
+      return bScore - aScore;
+    });
+
+    return sortedSuppliers.map((s, idx) => {
+      const receipts = s.purchaseReceipts || [];
+      const orders = s.purchaseOrders || [];
+      const deliveredOrdersCount = orders.filter(
+        (po) => po.status === 'FULLY_RECEIVED' || po.status === 'CLOSED'
+      ).length;
+
+      let onTimeRate = s.evaluationScore ? Number(s.evaluationScore) : 0;
+      let qualityRate = s.evaluationScore ? Number(s.evaluationScore) : 0;
+      if (receipts.length > 0) {
+        let onTime = 0;
+        let totalQty = new Decimal(0);
+        let acceptedQty = new Decimal(0);
+        for (const r of receipts) {
+          if (
+            !r.purchaseOrder?.expectedDeliveryDate ||
+            new Date(r.receivedDate) <= new Date(r.purchaseOrder.expectedDeliveryDate)
+          ) {
+            onTime++;
+          }
+          for (const l of r.lines || []) {
+            const q = new Decimal(l.receivedQuantity.toString());
+            totalQty = totalQty.plus(q);
+            if (
+              l.inspectionStatus === 'PASSED' ||
+              l.inspectionStatus === 'CONDITIONALLY_PASSED' ||
+              l.inspectionStatus === 'NOT_REQUIRED'
+            ) {
+              acceptedQty = acceptedQty.plus(q);
+            }
+          }
+        }
+        onTimeRate = Math.round((onTime / receipts.length) * 1000) / 10;
+        qualityRate = totalQty.isZero()
+          ? 100
+          : Math.round(acceptedQty.dividedBy(totalQty).times(100).toNumber() * 10) / 10;
+      }
+
+      let orderedQty = new Decimal(0);
+      let fulfilledQty = new Decimal(0);
+      for (const po of orders) {
+        for (const l of po.lines || []) {
+          orderedQty = orderedQty.plus(l.orderedQuantity.toString());
+          fulfilledQty = fulfilledQty.plus(l.receivedQuantity.toString());
+        }
+      }
+      const orderFulfillmentRate = orderedQty.isZero()
+        ? 0
+        : Math.min(
+            100,
+            Math.round(fulfilledQty.dividedBy(orderedQty).times(100).toNumber() * 10) / 10
+          );
+
+      return {
+        rank: idx + 1,
+        supplierId: s.id.toString(),
+        supplierCode: s.code,
+        supplierName: s.name,
+        categoryName: s.category?.name || null,
+        overallScore: s.evaluationScore ? Number(s.evaluationScore) : 0,
+        grade: s.evaluationGrade || 'N/A',
+        onTimeDeliveryRate: onTimeRate,
+        qualityAcceptanceRate: qualityRate,
+        orderFulfillmentRate,
+        totalOrdersDelivered: deliveredOrdersCount || receipts.length,
+      };
+    });
   }
 
   /**
@@ -388,20 +521,20 @@ export class SupplierReportsService {
         'Quality Cert Status',
         'Days to Earliest Expiry',
       ];
-      const csvLines = [headers.join(',')];
+      const csvLines = [headers.map(escapeCsvCell).join(',')];
 
       for (const r of rows) {
         csvLines.push(
           [
-            `"${r.supplierCode}"`,
-            `"${r.supplierName.replace(/"/g, '""')}"`,
-            `"${r.complianceStatus}"`,
-            `"${r.commercialRegistrationStatus}"`,
-            `"${r.commercialRegistrationExpiry || 'N/A'}"`,
-            `"${r.taxCardStatus}"`,
-            `"${r.taxCardExpiry || 'N/A'}"`,
-            `"${r.qualityCertificateStatus}"`,
-            `"${r.daysToEarliestExpiration !== null ? r.daysToEarliestExpiration : 'N/A'}"`,
+            escapeCsvCell(r.supplierCode),
+            escapeCsvCell(r.supplierName),
+            escapeCsvCell(r.complianceStatus),
+            escapeCsvCell(r.commercialRegistrationStatus),
+            escapeCsvCell(r.commercialRegistrationExpiry || 'N/A'),
+            escapeCsvCell(r.taxCardStatus),
+            escapeCsvCell(r.taxCardExpiry || 'N/A'),
+            escapeCsvCell(r.qualityCertificateStatus),
+            escapeCsvCell(r.daysToEarliestExpiration !== null ? r.daysToEarliestExpiration : 'N/A'),
           ].join(',')
         );
       }
@@ -416,17 +549,17 @@ export class SupplierReportsService {
     if (reportType === 'LEADERBOARD') {
       const rows = await this.getPerformanceLeaderboard(companyId, options.filter);
       const headers = ['Rank', 'Supplier Code', 'Supplier Name', 'Category', 'Score', 'Grade'];
-      const csvLines = [headers.join(',')];
+      const csvLines = [headers.map(escapeCsvCell).join(',')];
 
       for (const r of rows) {
         csvLines.push(
           [
-            r.rank,
-            `"${r.supplierCode}"`,
-            `"${r.supplierName.replace(/"/g, '""')}"`,
-            `"${r.categoryName || 'N/A'}"`,
-            r.overallScore,
-            `"${r.grade}"`,
+            escapeCsvCell(r.rank),
+            escapeCsvCell(r.supplierCode),
+            escapeCsvCell(r.supplierName),
+            escapeCsvCell(r.categoryName || 'N/A'),
+            escapeCsvCell(r.overallScore),
+            escapeCsvCell(r.grade),
           ].join(',')
         );
       }
@@ -450,19 +583,19 @@ export class SupplierReportsService {
       'Spend Share %',
       'Currency',
     ];
-    const csvLines = [headers.join(',')];
+    const csvLines = [headers.map(escapeCsvCell).join(',')];
 
     for (const r of rows) {
       csvLines.push(
         [
-          `"${r.supplierCode}"`,
-          `"${r.supplierName.replace(/"/g, '""')}"`,
-          `"${r.categoryName || 'N/A'}"`,
-          r.totalPurchaseOrders,
-          r.totalSpendAmount,
-          r.averageOrderValue,
-          r.spendSharePercent,
-          `"${r.currencyCode}"`,
+          escapeCsvCell(r.supplierCode),
+          escapeCsvCell(r.supplierName),
+          escapeCsvCell(r.categoryName || 'N/A'),
+          escapeCsvCell(r.totalPurchaseOrders),
+          escapeCsvCell(r.totalSpendAmount),
+          escapeCsvCell(r.averageOrderValue),
+          escapeCsvCell(r.spendSharePercent),
+          escapeCsvCell(r.currencyCode),
         ].join(',')
       );
     }

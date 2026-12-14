@@ -38,6 +38,7 @@ import {
   History,
   Truck,
 } from 'lucide-react';
+import { formatLocaleDateTime, formatLocaleNumber } from '@/lib/i18n/format';
 import type { InventoryLedgerEntryDTO } from '../../types/stock-balance.types';
 
 interface InventoryLedgerTableProps {
@@ -71,48 +72,49 @@ function getTypeBadgeClass(type: string): string {
   }
 }
 
-function getStatusBadge(status: string) {
+function getStatusBadge(status: string, t: (k: string, fallback: string) => string) {
+  const label = t(`stockBalance.statuses.${status}`, status);
   switch (status) {
     case 'AVAILABLE':
       return (
         <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-[10px]">
-          AVAILABLE
+          {label}
         </Badge>
       );
     case 'IN_TRANSIT':
       return (
         <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 text-[10px]">
-          IN TRANSIT
+          {label}
         </Badge>
       );
     case 'QUARANTINED':
       return (
         <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 text-[10px]">
-          QUARANTINE
+          {label}
         </Badge>
       );
     case 'DAMAGED':
       return (
         <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 text-[10px]">
-          DAMAGED
+          {label}
         </Badge>
       );
     case 'EXPIRED':
       return (
         <Badge className="bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300 text-[10px]">
-          EXPIRED
+          {label}
         </Badge>
       );
     case 'BLOCKED':
       return (
         <Badge className="bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-300 text-[10px]">
-          BLOCKED
+          {label}
         </Badge>
       );
     default:
       return (
         <Badge variant="outline" className="text-[10px]">
-          {status}
+          {label}
         </Badge>
       );
   }
@@ -128,18 +130,11 @@ export function InventoryLedgerTable({
   onReconstructAudit,
   onSelectEntry,
 }: InventoryLedgerTableProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
 
   const formatDateTime = (iso: string) => {
-    try {
-      return new Date(iso).toLocaleString(undefined, {
-        dateStyle: 'short',
-        timeStyle: 'medium',
-      });
-    } catch {
-      return iso;
-    }
+    return formatLocaleDateTime(iso, i18n.language);
   };
 
   const columns = useMemo<ColumnDef<InventoryLedgerEntryDTO>[]>(() => {
@@ -225,14 +220,18 @@ export function InventoryLedgerTable({
                 <span className="font-medium text-sm">{e.warehouseName}</span>
                 {e.isVirtualTransit && (
                   <Badge className="bg-blue-500/15 text-blue-600 dark:text-blue-300 border border-blue-500/30 text-[10px] px-1.5 py-0">
-                    <Truck className="h-2.5 w-2.5 mr-1" />
+                    <Truck className="h-2.5 w-2.5 me-1" />
                     {t('inventory.movementsPage.virtualTransitBadge', 'Virtual Transit')}
                   </Badge>
                 )}
               </div>
               <div className="flex items-center gap-2 text-[11px] text-muted-foreground font-mono">
                 <span>{e.warehouseCode}</span>
-                {e.locationCode && <span>Loc: {e.locationCode}</span>}
+                {e.locationCode && (
+                  <span>
+                    {t('stockBalance.ledger.locPrefix', 'Loc:')} {e.locationCode}
+                  </span>
+                )}
               </div>
             </div>
           );
@@ -242,29 +241,33 @@ export function InventoryLedgerTable({
         id: 'stockStatus',
         accessorKey: 'stockStatus',
         header: () => t('inventory.movementsPage.status', 'Status'),
-        cell: ({ row }) => getStatusBadge(row.original.stockStatus),
+        cell: ({ row }) => getStatusBadge(row.original.stockStatus, t),
       },
       {
         id: 'movement',
         header: () => (
-          <div className="text-right">{t('inventory.movementsPage.quantity', 'Movement')}</div>
+          <div className="text-end">{t('inventory.movementsPage.quantity', 'Movement')}</div>
         ),
         cell: ({ row }) => {
           const e = row.original;
           const isPositive = e.direction === 'IN';
           const qtyVal = isPositive ? e.quantityIn : e.quantityOut;
+          const formattedQty = formatLocaleNumber(parseFloat(qtyVal), i18n.language, {
+            minimumFractionDigits: 4,
+            maximumFractionDigits: 4,
+          });
           return (
-            <div className="text-right font-mono font-semibold text-xs">
+            <div className="text-end font-mono font-semibold text-xs">
               {isPositive ? (
                 <span className="text-emerald-600 dark:text-emerald-400 inline-flex items-center justify-end">
-                  <ArrowUpRight className="h-3.5 w-3.5 mr-0.5" />
-                  +{parseFloat(qtyVal).toFixed(4)}
+                  <ArrowUpRight className="h-3.5 w-3.5 me-0.5" />
+                  +{formattedQty}
                   {e.stockUomCode ? ` ${e.stockUomCode}` : ''}
                 </span>
               ) : (
                 <span className="text-rose-600 dark:text-rose-400 inline-flex items-center justify-end">
-                  <ArrowDownLeft className="h-3.5 w-3.5 mr-0.5" />
-                  -{parseFloat(qtyVal).toFixed(4)}
+                  <ArrowDownLeft className="h-3.5 w-3.5 me-0.5" />
+                  -{formattedQty}
                   {e.stockUomCode ? ` ${e.stockUomCode}` : ''}
                 </span>
               )}
@@ -275,15 +278,25 @@ export function InventoryLedgerTable({
       {
         id: 'beforeAfter',
         header: () => (
-          <div className="text-right">{t('inventory.movementsPage.beforeAfter', 'Before → After')}</div>
+          <div className="text-end">{t('inventory.movementsPage.beforeAfter', 'Before → After')}</div>
         ),
         cell: ({ row }) => {
           const e = row.original;
           return (
-            <div className="text-right font-mono text-xs">
-              <span className="text-muted-foreground">{parseFloat(e.quantityBefore).toFixed(2)}</span>
+            <div className="text-end font-mono text-xs">
+              <span className="text-muted-foreground">
+                {formatLocaleNumber(parseFloat(e.quantityBefore), i18n.language, {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </span>
               <span className="mx-1 text-muted-foreground">→</span>
-              <span className="font-semibold">{parseFloat(e.quantityAfter).toFixed(2)}</span>
+              <span className="font-semibold">
+                {formatLocaleNumber(parseFloat(e.quantityAfter), i18n.language, {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </span>
             </div>
           );
         },
@@ -324,19 +337,28 @@ export function InventoryLedgerTable({
       baseCols.push({
         id: 'cost',
         header: () => (
-          <div className="text-right">{t('inventory.movementsPage.valuation', 'Unit / Total Cost')}</div>
+          <div className="text-end">{t('inventory.movementsPage.valuation', 'Unit / Total Cost')}</div>
         ),
         cell: ({ row }) => {
           const e = row.original;
           if (!e.unitCost) {
-            return <div className="text-right font-mono text-xs text-muted-foreground">—</div>;
+            return <div className="text-end font-mono text-xs text-muted-foreground">—</div>;
           }
           return (
-            <div className="text-right font-mono text-xs">
-              <div>{parseFloat(e.unitCost).toFixed(2)}</div>
+            <div className="text-end font-mono text-xs">
+              <div>
+                {formatLocaleNumber(parseFloat(e.unitCost), i18n.language, {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </div>
               {e.totalCost && (
                 <div className="text-[10px] text-muted-foreground">
-                  Σ {parseFloat(e.totalCost).toFixed(2)}
+                  Σ{' '}
+                  {formatLocaleNumber(parseFloat(e.totalCost), i18n.language, {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
                 </div>
               )}
             </div>
@@ -384,7 +406,7 @@ export function InventoryLedgerTable({
     });
 
     return baseCols;
-  }, [canViewCost, onReconstructAudit, onSelectEntry, t]);
+  }, [canViewCost, i18n.language, onReconstructAudit, onSelectEntry, t]);
 
   const table = useReactTable({
     data: entries,
@@ -406,7 +428,12 @@ export function InventoryLedgerTable({
         </span>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 text-xs gap-1.5"
+              aria-label={t('stockBalance.ledger.toggleColumnsAria', 'Toggle visible ledger columns')}
+            >
               <Columns3 className="h-3.5 w-3.5" />
               {t('inventory.movementsPage.columns', 'Columns')}
             </Button>
@@ -418,11 +445,11 @@ export function InventoryLedgerTable({
               .map((column) => (
                 <DropdownMenuCheckboxItem
                   key={column.id}
-                  className="capitalize text-xs"
+                  className="text-xs"
                   checked={column.getIsVisible()}
                   onCheckedChange={(value) => column.toggleVisibility(Boolean(value))}
                 >
-                  {column.id}
+                  {t(`stockBalance.ledger.columnLabels.${column.id}`, column.id)}
                 </DropdownMenuCheckboxItem>
               ))}
           </DropdownMenuContent>

@@ -4,8 +4,10 @@
  * @module modules/suppliers/components/profile/UploadDocumentDialog
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import {
   Dialog,
   DialogContent,
@@ -16,6 +18,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Select,
   SelectContent,
@@ -24,9 +27,11 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { AlertCircle, FileText, Upload } from 'lucide-react';
-import { recordSupplierDocumentUploadServerFn } from '../../api/supplier-documents.api';
+import { uploadSupplierDocumentServerFn } from '../../api/supplier-documents.api';
+import { MAX_SUPPLIER_DOC_SIZE_BYTES } from '../../schemas/supplier-document.schema';
 import type { DocumentType } from '../../types/supplier.types';
 import { DatePicker } from '@/components/ui/date-picker';
+import { formatLocaleNumber } from '@/lib/i18n/format';
 
 interface UploadDocumentDialogProps {
   supplierId: string;
@@ -34,53 +39,94 @@ interface UploadDocumentDialogProps {
   onClose: () => void;
 }
 
-const DOCUMENT_TYPES: Array<{ value: DocumentType; label: string }> = [
-  { value: 'COMMERCIAL_REGISTRATION', label: 'Commercial Registration (CR)' },
-  { value: 'TAX_CARD', label: 'Tax Identification Card' },
-  { value: 'TAX_CERTIFICATE', label: 'VAT / Tax Compliance Certificate' },
-  { value: 'QUALITY_CERTIFICATE', label: 'Quality / ISO Certificate' },
-  { value: 'IMPORT_LICENSE', label: 'Customs Import License' },
-  { value: 'CONTRACT', label: 'Master Procurement Agreement' },
-  { value: 'BANK_CERTIFICATE', label: 'Official Bank Account Confirmation' },
-  { value: 'OTHER', label: 'Other Regulatory Document' },
+const DOCUMENT_TYPE_VALUES: DocumentType[] = [
+  'COMMERCIAL_REGISTRATION',
+  'TAX_CARD',
+  'TAX_CERTIFICATE',
+  'QUALITY_CERTIFICATE',
+  'IMPORT_LICENSE',
+  'CONTRACT',
+  'BANK_CERTIFICATE',
+  'OTHER',
 ];
+
+function readFileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const commaIndex = result.indexOf(',');
+      resolve(commaIndex >= 0 ? result.slice(commaIndex + 1) : result);
+    };
+    reader.onerror = () => reject(reader.error || new Error('Failed to read selected file'));
+    reader.readAsDataURL(file);
+  });
+}
 
 export const UploadDocumentDialog: React.FC<UploadDocumentDialogProps> = ({
   supplierId,
   isOpen,
   onClose,
 }) => {
+  const { t, i18n } = useTranslation('suppliers');
   const queryClient = useQueryClient();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [documentType, setDocumentType] = useState<DocumentType>('COMMERCIAL_REGISTRATION');
   const [documentNumber, setDocumentNumber] = useState('');
-  const [fileName, setFileName] = useState('');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [issueDate, setIssueDate] = useState('');
   const [expirationDate, setExpirationDate] = useState('');
   const [isMandatory, setIsMandatory] = useState(false);
   const [notes, setNotes] = useState('');
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setFileName(file.name);
+  useEffect(() => {
+    if (isOpen) {
+      setErrorMsg(null);
+      setDocumentType('COMMERCIAL_REGISTRATION');
+      setDocumentNumber('');
+      setSelectedFile(null);
+      setIssueDate('');
+      setExpirationDate('');
+      setIsMandatory(false);
+      setNotes('');
     }
+  }, [isOpen]);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] ?? null;
+    if (!file) {
+      setSelectedFile(null);
+      return;
+    }
+    if (file.size > MAX_SUPPLIER_DOC_SIZE_BYTES) {
+      const msg = t('documents.uploadDialog.fileTooLargeError');
+      setErrorMsg(msg);
+      toast.error(msg);
+      setSelectedFile(null);
+      e.target.value = '';
+      return;
+    }
+    setErrorMsg(null);
+    setSelectedFile(file);
   };
 
   const mutation = useMutation({
     mutationFn: async () => {
       setErrorMsg(null);
-      const generatedFileKey = `suppliers/${supplierId}/${Date.now()}_${fileName || 'document.pdf'}`;
-      return await recordSupplierDocumentUploadServerFn({
+      if (!selectedFile) {
+        throw new Error(t('documents.uploadDialog.fileRequiredError'));
+      }
+      const fileBase64 = await readFileAsBase64(selectedFile);
+      return await uploadSupplierDocumentServerFn({
         data: {
           supplierId,
           documentType,
           documentNumber: documentNumber.trim() || null,
-          fileKey: generatedFileKey,
-          fileName: fileName.trim() || 'document.pdf',
-          mimeType: 'application/pdf',
-          fileSizeBytes: 1048576,
+          fileName: selectedFile.name,
+          mimeType: selectedFile.type || 'application/pdf',
+          fileSizeBytes: selectedFile.size,
+          fileBase64,
           issueDate: issueDate || null,
           expirationDate: expirationDate || null,
           isMandatory,
@@ -90,21 +136,25 @@ export const UploadDocumentDialog: React.FC<UploadDocumentDialogProps> = ({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['supplier-documents', supplierId] });
-      queryClient.invalidateQueries({ queryKey: ['supplier', supplierId] });
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] });
+      toast.success(t('documents.uploadDialog.successToast'));
       onClose();
     },
-    onError: (err: any) => {
-      setErrorMsg(err.message || 'Failed to upload compliance document');
+    onError: (err: unknown) => {
+      const msg =
+        err instanceof Error && err.message ? err.message : t('documents.uploadDialog.failedError');
+      setErrorMsg(msg);
+      toast.error(msg);
     },
   });
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && !mutation.isPending && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="text-base font-semibold flex items-center gap-2">
             <FileText className="h-4 w-4 text-primary" />
-            <span>Upload Statutory Compliance Document</span>
+            <span>{t('documents.uploadDialog.title')}</span>
           </DialogTitle>
         </DialogHeader>
 
@@ -119,50 +169,62 @@ export const UploadDocumentDialog: React.FC<UploadDocumentDialogProps> = ({
           {/* Document Type */}
           <div>
             <Label className="text-xs">
-              Document Classification <span className="text-destructive">*</span>
+              {t('documents.uploadDialog.typeLabel')} <span className="text-destructive">*</span>
             </Label>
             <Select
               value={documentType}
               onValueChange={(val: string) => setDocumentType(val as DocumentType)}
             >
               <SelectTrigger className="h-8 text-xs mt-1">
-                <SelectValue placeholder="Select Document Type" />
+                <SelectValue placeholder={t('documents.uploadDialog.typePlaceholder')} />
               </SelectTrigger>
               <SelectContent>
-                {DOCUMENT_TYPES.map((t) => (
-                  <SelectItem key={t.value} value={t.value} className="text-xs">
-                    {t.label}
+                {DOCUMENT_TYPE_VALUES.map((value) => (
+                  <SelectItem key={value} value={value} className="text-xs">
+                    {t(`enums.documentType.${value}`)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
 
-          {/* Reference Number & File Name */}
+          {/* Reference Number & File */}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="docNumber" className="text-xs">
-                Official Document / Certificate #
+                {t('documents.uploadDialog.docNumberLabel')}
               </Label>
               <Input
                 id="docNumber"
+                dir="ltr"
                 value={documentNumber}
                 onChange={(e) => setDocumentNumber(e.target.value)}
-                placeholder="e.g. CR-101009982"
+                placeholder={t('documents.uploadDialog.docNumberPlaceholder')}
                 className="h-8 text-xs mt-1 font-mono"
               />
             </div>
 
             <div>
               <Label htmlFor="fileInput" className="text-xs">
-                File Attachment (PDF / Image) <span className="text-destructive">*</span>
+                {t('documents.uploadDialog.fileLabel')} <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="fileInput"
                 type="file"
+                accept=".pdf,image/*"
                 onChange={handleFileChange}
                 className="h-8 text-xs mt-1"
               />
+              <span className="text-[10px] text-muted-foreground mt-1 block">
+                {selectedFile
+                  ? `${selectedFile.name} ${t('documents.sizeKb', {
+                      size: formatLocaleNumber(
+                        Math.max(1, Math.round(selectedFile.size / 1024)),
+                        i18n.language
+                      ),
+                    })}`
+                  : t('documents.uploadDialog.fileHint')}
+              </span>
             </div>
           </div>
 
@@ -170,7 +232,7 @@ export const UploadDocumentDialog: React.FC<UploadDocumentDialogProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="issueDate" className="text-xs">
-                Issue Date
+                {t('documents.uploadDialog.issueDateLabel')}
               </Label>
               <div className="mt-1">
                 <DatePicker
@@ -185,7 +247,7 @@ export const UploadDocumentDialog: React.FC<UploadDocumentDialogProps> = ({
 
             <div>
               <Label htmlFor="expDate" className="text-xs">
-                Expiration Date
+                {t('documents.uploadDialog.expirationDateLabel')}
               </Label>
               <div className="mt-1">
                 <DatePicker
@@ -199,8 +261,22 @@ export const UploadDocumentDialog: React.FC<UploadDocumentDialogProps> = ({
             </div>
           </div>
 
+          {/* Notes */}
+          <div>
+            <Label htmlFor="docNotes" className="text-xs">
+              {t('documents.uploadDialog.notesLabel')}
+            </Label>
+            <Textarea
+              id="docNotes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder={t('documents.uploadDialog.notesPlaceholder')}
+              className="mt-1 text-xs min-h-[60px]"
+            />
+          </div>
+
           {/* Mandatory Checkbox */}
-          <div className="flex items-center space-x-2 pt-1">
+          <div className="flex items-center gap-2 pt-1">
             <input
               type="checkbox"
               id="isMandatory"
@@ -209,23 +285,31 @@ export const UploadDocumentDialog: React.FC<UploadDocumentDialogProps> = ({
               className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer"
             />
             <Label htmlFor="isMandatory" className="text-xs font-medium cursor-pointer">
-              Mark as Mandatory Document (Blocks PO creation upon expiration)
+              {t('documents.uploadDialog.isMandatoryLabel')}
             </Label>
           </div>
         </div>
 
         <DialogFooter className="gap-2">
-          <Button variant="outline" size="sm" onClick={onClose} className="text-xs">
-            Cancel
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={mutation.isPending}
+            onClick={onClose}
+            className="text-xs"
+          >
+            {t('common.cancel')}
           </Button>
           <Button
             size="sm"
-            disabled={mutation.isPending || (!fileName && !documentNumber)}
+            disabled={mutation.isPending || !selectedFile}
             onClick={() => mutation.mutate()}
             className="text-xs gap-1.5"
           >
             <Upload className="h-3.5 w-3.5" />
-            {mutation.isPending ? 'Uploading...' : 'Save & Upload'}
+            {mutation.isPending
+              ? t('documents.uploadDialog.uploading')
+              : t('documents.uploadDialog.submit')}
           </Button>
         </DialogFooter>
       </DialogContent>

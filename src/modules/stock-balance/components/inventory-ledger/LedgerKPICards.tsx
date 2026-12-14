@@ -17,6 +17,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { formatLocaleCurrency, formatLocaleNumber } from '@/lib/i18n/format';
 import type { InventoryLedgerSummaryDTO } from '../../types/stock-balance.types';
 
 interface LedgerKPICardsProps {
@@ -25,24 +26,21 @@ interface LedgerKPICardsProps {
   canViewCost?: boolean;
 }
 
-function formatQty(val?: string | null): string {
-  if (!val) return '0';
+function formatQty(val?: string | null, language?: string): string {
+  if (!val) return formatLocaleNumber(0, language);
   const num = parseFloat(val);
-  if (Number.isNaN(num)) return '0';
-  return num.toLocaleString(undefined, {
+  if (Number.isNaN(num)) return formatLocaleNumber(0, language);
+  return formatLocaleNumber(num, language, {
     minimumFractionDigits: num % 1 === 0 ? 0 : 2,
     maximumFractionDigits: 4,
   });
 }
 
-function formatMoney(val?: string | null): string {
-  if (!val) return '0.00';
+function formatMoney(val?: string | null, language?: string): string {
+  if (!val) return formatLocaleCurrency(0, 'EGP', language);
   const num = parseFloat(val);
-  if (Number.isNaN(num)) return '0.00';
-  return num.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+  if (Number.isNaN(num)) return formatLocaleCurrency(0, 'EGP', language);
+  return formatLocaleCurrency(num, 'EGP', language);
 }
 
 export function LedgerKPICards({
@@ -50,7 +48,7 @@ export function LedgerKPICards({
   isLoading,
   canViewCost = false,
 }: LedgerKPICardsProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const netVal = summary ? parseFloat(summary.netQuantityDelta) : 0;
   const isNetPositive = netVal >= 0;
@@ -70,7 +68,7 @@ export function LedgerKPICards({
           <Activity className="h-4 w-4 text-sky-400" />
         </div>
         <div className="mt-1.5 text-2xl font-bold font-mono tracking-tight">
-          {isLoading ? '—' : (summary?.totalMovements ?? 0).toLocaleString()}
+          {isLoading ? '—' : formatLocaleNumber(summary?.totalMovements ?? 0, i18n.language)}
         </div>
         <div className="mt-1.5 flex items-center gap-2 text-[11px] text-muted-foreground">
           <span>
@@ -101,13 +99,13 @@ export function LedgerKPICards({
           <ArrowUpRight className="h-4 w-4 text-emerald-500" />
         </div>
         <div className="mt-1.5 text-2xl font-bold font-mono tracking-tight text-emerald-500">
-          {isLoading ? '—' : `+${formatQty(summary?.totalInboundQuantity)}`}
+          {isLoading ? '—' : `+${formatQty(summary?.totalInboundQuantity, i18n.language)}`}
         </div>
         <div className="mt-1.5 text-[11px] text-muted-foreground font-mono">
           {canViewCost && summary?.totalInboundValuation !== null
             ? t('inventory.movementsPage.kpi.valuation', {
                 defaultValue: 'Value: {{val}}',
-                val: formatMoney(summary?.totalInboundValuation),
+                val: formatMoney(summary?.totalInboundValuation, i18n.language),
               })
             : t('inventory.movementsPage.kpi.inboundHint', 'Receipts, returns & positive adj.')}
         </div>
@@ -125,13 +123,13 @@ export function LedgerKPICards({
           <ArrowDownLeft className="h-4 w-4 text-rose-500" />
         </div>
         <div className="mt-1.5 text-2xl font-bold font-mono tracking-tight text-rose-500">
-          {isLoading ? '—' : `-${formatQty(summary?.totalOutboundQuantity)}`}
+          {isLoading ? '—' : `-${formatQty(summary?.totalOutboundQuantity, i18n.language)}`}
         </div>
         <div className="mt-1.5 text-[11px] text-muted-foreground font-mono">
           {canViewCost && summary?.totalOutboundValuation !== null
             ? t('inventory.movementsPage.kpi.valuation', {
                 defaultValue: 'Value: {{val}}',
-                val: formatMoney(summary?.totalOutboundValuation),
+                val: formatMoney(summary?.totalOutboundValuation, i18n.language),
               })
             : t('inventory.movementsPage.kpi.outboundHint', 'Sales, dispatches & write-offs')}
         </div>
@@ -155,7 +153,7 @@ export function LedgerKPICards({
         >
           {isLoading
             ? '—'
-            : `${isNetPositive ? '+' : ''}${formatQty(summary?.netQuantityDelta)}`}
+            : `${isNetPositive ? '+' : ''}${formatQty(summary?.netQuantityDelta, i18n.language)}`}
         </div>
         <div className="mt-1.5 text-[11px] text-muted-foreground">
           {t('inventory.movementsPage.kpi.netHint', 'Σ(In) − Σ(Out) for active filter')}
@@ -179,7 +177,7 @@ export function LedgerKPICards({
         </div>
         <div className="mt-1.5 flex items-baseline gap-2">
           <span className="text-2xl font-bold font-mono tracking-tight text-blue-500 dark:text-blue-400">
-            {isLoading ? '—' : formatQty(summary?.activeInTransitUnits)}
+            {isLoading ? '—' : formatQty(summary?.activeInTransitUnits, i18n.language)}
           </span>
           <span className="text-[11px] text-muted-foreground">
             {t('inventory.movementsPage.kpi.activeTransfers', {
@@ -194,7 +192,7 @@ export function LedgerKPICards({
               variant="outline"
               className="border-amber-500/60 bg-amber-500/10 text-amber-600 dark:text-amber-300 text-[10px] px-1.5 py-0"
             >
-              <AlertTriangle className="h-3 w-3 mr-1" />
+              <AlertTriangle className="h-3 w-3 me-1" />
               {t('inventory.movementsPage.kpi.overdueSla', {
                 defaultValue: '{{count}} overdue (>{{hours}}h)',
                 count: summary?.overdueInTransitCount ?? 0,

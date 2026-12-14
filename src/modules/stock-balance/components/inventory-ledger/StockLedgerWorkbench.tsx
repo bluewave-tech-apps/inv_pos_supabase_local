@@ -163,7 +163,7 @@ export function StockLedgerWorkbench({ renderToolbarActions }: StockLedgerWorkbe
   const toolbarActions = (
     <div className="flex flex-wrap items-center gap-2">
       <Button variant="outline" size="sm" onClick={handleRefresh} disabled={isLoading}>
-        <RefreshCw className={`h-4 w-4 mr-1.5 ${isLoading ? 'animate-spin' : ''}`} />
+        <RefreshCw className={`h-4 w-4 me-1.5 ${isLoading ? 'animate-spin' : ''}`} />
         {t('common.refresh', 'Refresh')}
       </Button>
 
@@ -175,9 +175,9 @@ export function StockLedgerWorkbench({ renderToolbarActions }: StockLedgerWorkbe
           disabled={exportMutation.isPending}
         >
           {exportMutation.isPending ? (
-            <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+            <Loader2 className="h-4 w-4 me-1.5 animate-spin" />
           ) : (
-            <Download className="h-4 w-4 mr-1.5" />
+            <Download className="h-4 w-4 me-1.5" />
           )}
           {t('inventory.movementsPage.exportCsv', 'Export CSV')}
         </Button>
@@ -189,7 +189,7 @@ export function StockLedgerWorkbench({ renderToolbarActions }: StockLedgerWorkbe
           onClick={() => setAdjustmentModalOpen(true)}
           className="bg-primary text-primary-foreground hover:bg-primary-hover font-semibold text-xs"
         >
-          <SlidersHorizontal className="h-4 w-4 mr-1.5" />
+          <SlidersHorizontal className="h-4 w-4 me-1.5" />
           {t('inventory.movementsPage.newAdjustment', 'New Adjustment')}
         </Button>
       )}

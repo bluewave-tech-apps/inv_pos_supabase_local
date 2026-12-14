@@ -26,8 +26,16 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { reconstructHistoricalBalanceServerFn } from '../../api/inventory-ledger.server';
+import { formatLocaleDateTime, formatLocaleNumber } from '@/lib/i18n/format';
 import type { HistoricalBalanceReconstruction } from '../../types/stock-balance.types';
 import type { HistoricalAuditTarget } from '../../stores/stock-ledger-store';
+
+function toLocalDateTimeInputValue(input?: string | Date | null): string {
+  const d = input ? new Date(input) : new Date();
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 interface HistoricalReconstructionDialogProps {
   open: boolean;
@@ -40,7 +48,7 @@ export function HistoricalReconstructionDialog({
   onOpenChange,
   initialItem,
 }: HistoricalReconstructionDialogProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [asOfTimestamp, setAsOfTimestamp] = useState<string>('');
   const [matchExactDimensions, setMatchExactDimensions] = useState<boolean>(true);
   const [isCalculating, setIsCalculating] = useState(false);
@@ -53,9 +61,7 @@ export function HistoricalReconstructionDialog({
 
   useEffect(() => {
     if (open && initialItem) {
-      const defaultTime = initialItem.timestamp
-        ? new Date(initialItem.timestamp).toISOString().slice(0, 16)
-        : new Date().toISOString().slice(0, 16);
+      const defaultTime = toLocalDateTimeInputValue(initialItem.timestamp);
       setAsOfTimestamp(defaultTime);
       setResult(null);
       setError(null);
@@ -73,7 +79,9 @@ export function HistoricalReconstructionDialog({
     const time = timeToUse || asOfTimestamp;
     const useExact = exactOverride ?? matchExactDimensions;
     if (!time) {
-      setError('Please provide a valid timestamp');
+      setError(
+        t('stockBalance.ledger.reconstruction.invalidTimestamp', 'Please provide a valid timestamp')
+      );
       return;
     }
 
@@ -93,7 +101,13 @@ export function HistoricalReconstructionDialog({
       });
       setResult(res);
     } catch (err: any) {
-      setError(err?.message || 'Failed to reconstruct historical balance');
+      setError(
+        err?.message ||
+          t(
+            'stockBalance.ledger.reconstruction.errorFailed',
+            'Failed to reconstruct point-in-time inventory balances.'
+          )
+      );
     } finally {
       setIsCalculating(false);
     }
@@ -137,7 +151,10 @@ export function HistoricalReconstructionDialog({
                   {t('inventory.movementsPage.warehouse', 'Warehouse')}:
                 </span>
                 <span className="font-medium">
-                  {initialItem.warehouseName || `ID: ${initialItem.warehouseId}`}
+                  {initialItem.warehouseName ||
+                    t('stockBalance.ledger.reconstruction.warehouseFallbackId', {
+                      id: initialItem.warehouseId,
+                    })}
                 </span>
               </div>
               {hasSubDimensions && (
@@ -193,7 +210,7 @@ export function HistoricalReconstructionDialog({
                 disabled={isCalculating}
                 onClick={() => handleCalculate()}
               >
-                <Calculator className="h-4 w-4 mr-1.5" />
+                <Calculator className="h-4 w-4 me-1.5" />
                 {isCalculating
                   ? t('inventory.movementsPage.reconstruct.computing', 'Computing...')
                   : t('inventory.movementsPage.reconstruct.action', 'Reconstruct')}
@@ -216,10 +233,13 @@ export function HistoricalReconstructionDialog({
                 </span>
                 <div className="flex items-center gap-2">
                   <span className="text-2xl font-bold font-mono text-primary">
-                    {parseFloat(result.calculatedHistoricalOnHand).toFixed(4)}
+                    {formatLocaleNumber(parseFloat(result.calculatedHistoricalOnHand), i18n.language, {
+                      minimumFractionDigits: 4,
+                      maximumFractionDigits: 4,
+                    })}
                   </span>
                   <Badge variant="outline" className="border-emerald-500 text-emerald-600">
-                    <ShieldCheck className="h-3 w-3 mr-1" />
+                    <ShieldCheck className="h-3 w-3 me-1" />
                     {t('inventory.movementsPage.reconstruct.audited', 'Audited')}
                   </Badge>
                 </div>
@@ -232,7 +252,11 @@ export function HistoricalReconstructionDialog({
                     {t('inventory.movementsPage.reconstruct.totalIn', 'Total Inbound (In)')}
                   </div>
                   <div className="text-base font-mono font-semibold text-emerald-600 mt-1">
-                    +{parseFloat(result.totalQuantityIn).toFixed(4)}
+                    +
+                    {formatLocaleNumber(parseFloat(result.totalQuantityIn), i18n.language, {
+                      minimumFractionDigits: 4,
+                      maximumFractionDigits: 4,
+                    })}
                   </div>
                 </div>
 
@@ -242,7 +266,11 @@ export function HistoricalReconstructionDialog({
                     {t('inventory.movementsPage.reconstruct.totalOut', 'Total Outbound (Out)')}
                   </div>
                   <div className="text-base font-mono font-semibold text-rose-600 mt-1">
-                    -{parseFloat(result.totalQuantityOut).toFixed(4)}
+                    -
+                    {formatLocaleNumber(parseFloat(result.totalQuantityOut), i18n.language, {
+                      minimumFractionDigits: 4,
+                      maximumFractionDigits: 4,
+                    })}
                   </div>
                 </div>
               </div>
@@ -250,11 +278,11 @@ export function HistoricalReconstructionDialog({
               <div className="text-xs text-muted-foreground flex justify-between pt-1">
                 <span>
                   {t('inventory.movementsPage.reconstruct.analyzed', 'Ledger entries analyzed')}:{' '}
-                  <strong>{result.ledgerEntriesAnalyzed}</strong>
+                  <strong>{formatLocaleNumber(result.ledgerEntriesAnalyzed, i18n.language)}</strong>
                 </span>
                 <span>
                   {t('inventory.movementsPage.reconstruct.asOf', 'As of')}:{' '}
-                  <strong>{new Date(result.asOfTimestamp).toLocaleString()}</strong>
+                  <strong>{formatLocaleDateTime(result.asOfTimestamp, i18n.language)}</strong>
                 </span>
               </div>
             </div>

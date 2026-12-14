@@ -6,6 +6,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Truck, Boxes, AlertTriangle, PackageOpen, CheckCircle2 } from 'lucide-react';
+import { formatLocaleNumber } from '@/lib/i18n/format';
 import { cn } from '@/lib/utils';
 import type {
   InTransitKPISummary,
@@ -25,7 +26,7 @@ export function InTransitKPICards({
   activeView,
   onSelectView,
 }: InTransitKPICardsProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   if (isLoading || !kpi) {
     return (
@@ -40,8 +41,11 @@ export function InTransitKPICards({
   const formatQty = (val: string | number) => {
     const num = typeof val === 'string' ? parseFloat(val) : val;
     return Number.isNaN(num)
-      ? '0'
-      : num.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+      ? formatLocaleNumber(0, i18n.language)
+      : formatLocaleNumber(num, i18n.language, {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 2,
+        });
   };
 
   const toggleView = (view: InTransitStatusView) => {
@@ -68,7 +72,7 @@ export function InTransitKPICards({
           </div>
         </div>
         <div className="mt-2 font-mono font-bold text-lg text-foreground tracking-tight">
-          {kpi.activeShipmentsCount.toLocaleString()}
+          {formatLocaleNumber(kpi.activeShipmentsCount, i18n.language)}
         </div>
       </button>
 
@@ -104,7 +108,7 @@ export function InTransitKPICards({
         <div className="flex items-center justify-between w-full">
           <span className="text-xs font-medium text-muted-foreground truncate">
             {t('stockBalance.inTransit.kpi.overdueSla', 'Overdue (> {{hours}}h)', {
-              hours: kpi.slaHours,
+              hours: formatLocaleNumber(kpi.slaHours, i18n.language),
             })}
           </span>
           <div className="p-1.5 rounded-md bg-rose-50 dark:bg-rose-950/40 shrink-0">
@@ -112,7 +116,7 @@ export function InTransitKPICards({
           </div>
         </div>
         <div className="mt-2 font-mono font-bold text-lg text-rose-600 dark:text-rose-400 tracking-tight">
-          {kpi.overdueShipmentsCount.toLocaleString()}
+          {formatLocaleNumber(kpi.overdueShipmentsCount, i18n.language)}
         </div>
       </button>
 
@@ -135,7 +139,7 @@ export function InTransitKPICards({
           </div>
         </div>
         <div className="mt-2 font-mono font-bold text-lg text-foreground tracking-tight">
-          {kpi.partialReceiptsCount.toLocaleString()}
+          {formatLocaleNumber(kpi.partialReceiptsCount, i18n.language)}
         </div>
       </button>
 
@@ -158,7 +162,7 @@ export function InTransitKPICards({
           </div>
         </div>
         <div className="mt-2 font-mono font-bold text-lg text-emerald-600 dark:text-emerald-400 tracking-tight">
-          {kpi.settledLast30DaysCount.toLocaleString()}
+          {formatLocaleNumber(kpi.settledLast30DaysCount, i18n.language)}
         </div>
       </button>
     </div>

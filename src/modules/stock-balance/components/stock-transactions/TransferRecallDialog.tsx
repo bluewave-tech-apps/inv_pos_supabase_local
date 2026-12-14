@@ -5,7 +5,9 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import { formatLocaleNumber } from '@/lib/i18n/format';
 import {
   Undo2,
   AlertTriangle,
@@ -54,10 +56,10 @@ interface TransferRecallDialogProps {
   } | null;
 }
 
-function formatQty(val: string | number | undefined | null): string {
+function formatQty(val: string | number | undefined | null, language?: string): string {
   const n = typeof val === 'number' ? val : parseFloat(val || '0');
-  if (!Number.isFinite(n)) return '0';
-  return n.toLocaleString(undefined, { maximumFractionDigits: 4 });
+  if (!Number.isFinite(n)) return formatLocaleNumber(0, language);
+  return formatLocaleNumber(n, language, { maximumFractionDigits: 4 });
 }
 
 export function TransferRecallDialog({
@@ -66,6 +68,7 @@ export function TransferRecallDialog({
   onSuccess,
   targetDispatch,
 }: TransferRecallDialogProps) {
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const [recallReason, setRecallReason] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -115,13 +118,21 @@ export function TransferRecallDialog({
 
     if (recallReason.trim().length < 5) {
       setErrorMessage(
-        'Please provide a detailed business justification reason (minimum 5 characters).'
+        t(
+          'stockBalance.transactions.recallDialog.validationReason',
+          'Please provide a detailed business justification reason (minimum 5 characters).'
+        )
       );
       return;
     }
 
     if (!hasRemainingTransit) {
-      setErrorMessage('This dispatch has no remaining in-transit stock to recall.');
+      setErrorMessage(
+        t(
+          'stockBalance.transactions.recallDialog.errorNoRemaining',
+          'This dispatch has no remaining in-transit stock to recall.'
+        )
+      );
       return;
     }
 
@@ -136,7 +147,9 @@ export function TransferRecallDialog({
         },
       });
 
-      const msg = `Transit stock recalled to source via ${result.transactionNumber}.`;
+      const msg = t('stockBalance.transactions.recallDialog.successToast', {
+        number: result.transactionNumber,
+      });
       setSuccessMessage(msg);
       toast.success(msg);
 
@@ -145,24 +158,35 @@ export function TransferRecallDialog({
       onSuccess?.();
       onClose();
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Failed to recall transfer dispatch to source');
+      setErrorMessage(
+        err?.message ||
+          t(
+            'stockBalance.transactions.recallDialog.errorFailed',
+            'Failed to recall transfer dispatch to source'
+          )
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && !isSubmitting && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden">
         <DialogHeader className="px-6 pt-5 pb-4 border-b border-border shrink-0">
-          <div className="flex items-center gap-2.5 pr-6">
+          <div className="flex items-center gap-2.5 pe-6">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 shrink-0">
               <Undo2 className="w-4 h-4" />
             </div>
             <div>
-              <DialogTitle>Recall Transfer Dispatch to Source</DialogTitle>
+              <DialogTitle>
+                {t('stockBalance.transactions.recallDialog.title', 'Recall Transfer Dispatch to Source')}
+              </DialogTitle>
               <DialogDescription className="mt-0.5">
-                Return 100% of remaining in-transit stock back to the original source warehouse bins.
+                {t(
+                  'stockBalance.transactions.recallDialog.description',
+                  'Return 100% of remaining in-transit stock back to the original source warehouse bins.'
+                )}
               </DialogDescription>
             </div>
           </div>
@@ -188,7 +212,11 @@ export function TransferRecallDialog({
               <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
                 <AlertDescription>
-                  {(detailError as Error)?.message || 'Failed to load dispatch details.'}
+                  {(detailError as Error)?.message ||
+                    t(
+                      'stockBalance.transactions.recallDialog.errorLoadDetail',
+                      'Failed to load dispatch details.'
+                    )}
                 </AlertDescription>
               </Alert>
             )}
@@ -197,14 +225,18 @@ export function TransferRecallDialog({
               <div className="p-3.5 bg-muted/40 rounded-lg border space-y-2 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-muted-foreground">Dispatch #:</span>
+                    <span className="text-muted-foreground">
+                      {t('stockBalance.transactions.recallDialog.dispatchLabel', 'Dispatch #:')}
+                    </span>
                     <Badge variant="outline" className="font-mono font-semibold">
                       {targetDispatch.transactionNumber}
                     </Badge>
                   </div>
                   {dispatchDetail && (
                     <Badge variant="info" className="font-mono text-[11px]">
-                      {formatQty(dispatchDetail.totalRemainingInTransitQty)} in transit
+                      {t('stockBalance.transactions.recallDialog.inTransitBadge', {
+                        qty: formatQty(dispatchDetail.totalRemainingInTransitQty, i18n.language),
+                      })}
                     </Badge>
                   )}
                 </div>
@@ -215,18 +247,24 @@ export function TransferRecallDialog({
                       {dispatchDetail.originWarehouse.warehouseCode} •{' '}
                       {dispatchDetail.originWarehouse.name}
                     </Badge>
-                    <ArrowLeft className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <ArrowLeft className="w-3.5 h-3.5 text-amber-600 shrink-0 rtl:rotate-180" />
                     <Badge variant="outline" className="font-mono text-[11px]">
-                      {dispatchDetail.destinationWarehouse.warehouseCode} •{' '}
-                      {dispatchDetail.destinationWarehouse.name} (IN_TRANSIT)
+                      {t('stockBalance.transactions.recallDialog.inTransitTag', {
+                        code: dispatchDetail.destinationWarehouse.warehouseCode,
+                        name: dispatchDetail.destinationWarehouse.name,
+                      })}
                     </Badge>
                   </div>
                 ) : (
                   targetDispatch.warehouseName && (
                     <div className="text-muted-foreground">
-                      Origin: <span className="text-foreground">{targetDispatch.warehouseName}</span>
+                      {t('stockBalance.transactions.recallDialog.originFallback', {
+                        origin: targetDispatch.warehouseName,
+                      })}
                       {targetDispatch.destinationWarehouseName
-                        ? ` ← Destination: ${targetDispatch.destinationWarehouseName}`
+                        ? t('stockBalance.transactions.recallDialog.destinationFallback', {
+                            destination: targetDispatch.destinationWarehouseName,
+                          })
                         : ''}
                     </div>
                   )
@@ -237,14 +275,21 @@ export function TransferRecallDialog({
             {isLoadingDetail ? (
               <div className="py-6 flex items-center justify-center gap-2 text-xs text-muted-foreground border rounded-lg">
                 <Loader2 className="w-4 h-4 animate-spin text-primary" />
-                <span>Loading remaining in-transit items and original source bins...</span>
+                <span>
+                  {t(
+                    'stockBalance.transactions.recallDialog.loadingLines',
+                    'Loading remaining in-transit items and original source bins...'
+                  )}
+                </span>
               </div>
             ) : dispatchDetail && !hasRemainingTransit ? (
               <Alert variant="warning">
                 <AlertTriangle className="h-4 w-4" />
                 <AlertDescription>
-                  Dispatch <strong>{dispatchDetail.transactionNumber}</strong> has no remaining
-                  in-transit stock to recall (status: {dispatchDetail.receiptStatus}).
+                  {t('stockBalance.transactions.recallDialog.noRemainingAlert', {
+                    number: dispatchDetail.transactionNumber,
+                    status: dispatchDetail.receiptStatus,
+                  })}
                 </AlertDescription>
               </Alert>
             ) : recallableLines.length > 0 ? (
@@ -252,10 +297,14 @@ export function TransferRecallDialog({
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-muted/30">
-                      <TableHead className="h-8 text-[11px]">Item / Batch</TableHead>
-                      <TableHead className="h-8 text-[11px]">Restore To Bin</TableHead>
-                      <TableHead className="h-8 text-[11px] text-right">
-                        Qty To Recall
+                      <TableHead className="h-8 text-[11px]">
+                        {t('stockBalance.transactions.recallDialog.itemBatchCol', 'Item / Batch')}
+                      </TableHead>
+                      <TableHead className="h-8 text-[11px]">
+                        {t('stockBalance.transactions.recallDialog.restoreToBinCol', 'Restore To Bin')}
+                      </TableHead>
+                      <TableHead className="h-8 text-[11px] text-end">
+                        {t('stockBalance.transactions.recallDialog.qtyToRecallCol', 'Qty To Recall')}
                       </TableHead>
                     </TableRow>
                   </TableHeader>
@@ -267,14 +316,19 @@ export function TransferRecallDialog({
                           <div className="text-[10px] font-mono text-muted-foreground">
                             {line.inventoryCode}
                             {line.sku ? ` • ${line.sku}` : ''}
-                            {line.batchNumber ? ` • Batch ${line.batchNumber}` : ''}
+                            {line.batchNumber
+                              ? t('stockBalance.transactions.recallDialog.batchPrefix', {
+                                  batch: line.batchNumber,
+                                })
+                              : ''}
                           </div>
                         </TableCell>
                         <TableCell className="py-2 text-xs font-mono text-muted-foreground">
-                          {line.originLocationCode || 'Default / Unassigned'}
+                          {line.originLocationCode ||
+                            t('stockBalance.transactions.recallDialog.defaultBin', 'Default / Unassigned')}
                         </TableCell>
-                        <TableCell className="py-2 text-xs font-mono font-semibold text-right text-amber-600 dark:text-amber-400">
-                          {formatQty(line.quantityRemainingInTransit)}
+                        <TableCell className="py-2 text-xs font-mono font-semibold text-end text-amber-600 dark:text-amber-400">
+                          {formatQty(line.quantityRemainingInTransit, i18n.language)}
                           {line.uomCode ? ` ${line.uomCode}` : ''}
                         </TableCell>
                       </TableRow>
@@ -287,22 +341,28 @@ export function TransferRecallDialog({
             <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-md text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
-                Per audit policy (FR-029), the original dispatch document remains immutable.
-                Confirming will post an auditable compensating <strong>TRANSFER_RECEIPT</strong>{' '}
-                (<code>TRANSFER_DISPATCH_RECALL</code>) clearing 100% of remaining{' '}
-                <strong>IN_TRANSIT</strong> stock and restoring origin <strong>AVAILABLE</strong>{' '}
-                balances.
+                {t(
+                  'stockBalance.transactions.recallDialog.fr029Notice',
+                  'Per audit policy (FR-029), the original dispatch document remains immutable. Confirming will post an auditable compensating TRANSFER_RECEIPT clearing 100% of remaining IN_TRANSIT stock and restoring origin AVAILABLE balances.'
+                )}
               </span>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="recall-reason">
-                Business Justification / Recall Reason <span className="text-destructive">*</span>
+                {t(
+                  'stockBalance.transactions.recallDialog.reasonLabel',
+                  'Business Justification / Recall Reason'
+                )}{' '}
+                <span className="text-destructive">*</span>
               </Label>
               <Textarea
                 id="recall-reason"
                 rows={3}
-                placeholder="e.g. Dispatched wrong warehouse or quantities before carrier pickup"
+                placeholder={t(
+                  'stockBalance.transactions.recallDialog.reasonPlaceholder',
+                  'e.g. Dispatched wrong warehouse or quantities before carrier pickup'
+                )}
                 value={recallReason}
                 onChange={(e) => setRecallReason(e.target.value)}
                 disabled={isSubmitting || isLoadingDetail || !hasRemainingTransit}
@@ -314,15 +374,15 @@ export function TransferRecallDialog({
 
           <DialogFooter className="px-6 py-3.5 border-t border-border bg-muted/20 shrink-0">
             <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
-              Cancel
+              {t('stockBalance.transactions.recallDialog.cancel', 'Cancel')}
             </Button>
             <Button
               type="submit"
               disabled={isSubmitting || isLoadingDetail || !hasRemainingTransit}
               className="bg-amber-600 hover:bg-amber-700 text-white"
             >
-              {isSubmitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-              Confirm Recall to Source
+              {isSubmitting && <Loader2 className="w-4 h-4 me-2 animate-spin" />}
+              {t('stockBalance.transactions.recallDialog.submit', 'Confirm Recall to Source')}
             </Button>
           </DialogFooter>
         </form>

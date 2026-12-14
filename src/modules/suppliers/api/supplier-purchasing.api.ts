@@ -6,7 +6,10 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import { requireAuthorizedSupplierContext } from '../utils/supplier-auth.server';
+import {
+  parseBigIntId,
+  requireAuthorizedSupplierContext,
+} from '../utils/supplier-auth.server';
 import { SupplierPurchasingService } from '../services/supplier-purchasing.service';
 
 const getPurchasingService = () => new SupplierPurchasingService();
@@ -22,7 +25,7 @@ export const getSupplierPurchaseOrdersServerFn = createServerFn({ method: 'GET' 
       'purchasing.orders.view',
     ]);
     return await getPurchasingService().getSupplierPurchaseOrders(
-      BigInt(supplierId),
+      parseBigIntId(supplierId, 'supplierId'),
       ctx.companyId
     );
   });
@@ -38,7 +41,7 @@ export const getSupplierGoodsReceiptsServerFn = createServerFn({ method: 'GET' }
       'purchasing.receipt.view',
     ]);
     return await getPurchasingService().getSupplierGoodsReceipts(
-      BigInt(supplierId),
+      parseBigIntId(supplierId, 'supplierId'),
       ctx.companyId
     );
   });
@@ -54,7 +57,7 @@ export const getSupplierPurchasingMetricsServerFn = createServerFn({ method: 'GE
       'purchasing.orders.view',
     ]);
     return await getPurchasingService().getSupplierPurchasingMetrics(
-      BigInt(supplierId),
+      parseBigIntId(supplierId, 'supplierId'),
       ctx.companyId
     );
   });

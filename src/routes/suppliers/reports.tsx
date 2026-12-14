@@ -4,16 +4,20 @@
  * @module routes/suppliers/reports
  */
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery, useMutation } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
+import i18n from '@/lib/i18n';
+import { generateSeoMeta } from '@/lib/seo/meta';
+import { formatLocaleCurrency, formatLocaleNumber } from '@/lib/i18n/format';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
   ArrowLeft,
   FileSpreadsheet,
   Building2,
-  CheckCircle2,
   Clock,
   ShieldAlert,
   AlertTriangle,
@@ -21,6 +25,7 @@ import {
   Award,
   Download,
   RotateCw,
+  AlertCircle,
 } from 'lucide-react';
 import {
   getSupplierAnalyticsDashboardServerFn,
@@ -29,6 +34,7 @@ import {
   getSupplierLeaderboardServerFn,
   exportSupplierReportServerFn,
 } from '@/modules/suppliers/api/supplier-reports.api';
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
 import { SupplierSpendChart } from '@/modules/suppliers/components/reports/SupplierSpendChart';
 import { SpendByCategoryWidget } from '@/modules/suppliers/components/reports/SpendByCategoryWidget';
 import { ComplianceMatrixTable } from '@/modules/suppliers/components/reports/ComplianceMatrixTable';
@@ -42,57 +48,102 @@ import type {
 } from '@/modules/suppliers/types/supplier.types';
 
 export const Route = createFileRoute('/suppliers/reports')({
+  head: () => ({
+    meta: generateSeoMeta({
+      title: i18n.t('suppliers:seo.reportsTitle'),
+      description: i18n.t('suppliers:seo.reportsDesc'),
+      path: '/suppliers/reports',
+    }),
+  }),
   component: SupplierReportsPage,
 });
 
 function SupplierReportsPage() {
+  const { t, i18n: activeI18n } = useTranslation('suppliers');
   const companyCurrency = useCompanyCurrency();
+  const { hasPermission, isLoading: isAuthLoading } = useAuthorization();
   const [activeReportTab, setActiveReportTab] = useState<'spend' | 'compliance' | 'leaderboard'>('spend');
+
+  const canViewReports =
+    hasPermission('suppliers.reports.view') || hasPermission('suppliers.supplier.manage');
+  const canExport =
+    hasPermission('suppliers.export.data') || hasPermission('suppliers.supplier.manage');
 
   // Query: Analytics Dashboard
   const {
     data: dashboard,
     isLoading: isDashboardLoading,
+    isFetching: isDashboardFetching,
+    isError: isDashboardError,
     refetch: refetchDashboard,
   } = useQuery({
     queryKey: ['supplier-analytics-dashboard'],
     queryFn: async () => {
       return (await getSupplierAnalyticsDashboardServerFn({})) as SupplierAnalyticsDashboardDTO;
     },
+    enabled: canViewReports,
   });
 
   // Query: Spend Summary
   const {
     data: spendSummaries = [],
-    isLoading: isSpendLoading,
+    isFetching: isSpendFetching,
+    isError: isSpendError,
+    refetch: refetchSpend,
   } = useQuery({
     queryKey: ['supplier-spend-summary'],
     queryFn: async () => {
       return (await getSupplierSpendSummaryServerFn({})) as SupplierSpendSummaryDTO[];
     },
+    enabled: canViewReports,
   });
 
   // Query: Compliance Matrix
   const {
     data: complianceRows = [],
-    isLoading: isComplianceLoading,
+    isFetching: isComplianceFetching,
+    isError: isComplianceError,
+    refetch: refetchCompliance,
   } = useQuery({
     queryKey: ['supplier-compliance-matrix'],
     queryFn: async () => {
       return (await getSupplierComplianceMatrixServerFn({})) as SupplierComplianceMatrixRowDTO[];
     },
+    enabled: canViewReports,
   });
 
   // Query: Leaderboard
   const {
     data: topSuppliers = [],
-    isLoading: isLeaderboardLoading,
+    isFetching: isLeaderboardFetching,
+    isError: isLeaderboardError,
+    refetch: refetchLeaderboard,
   } = useQuery({
     queryKey: ['supplier-leaderboard'],
     queryFn: async () => {
       return (await getSupplierLeaderboardServerFn({})) as SupplierPerformanceLeaderboardItemDTO[];
     },
+    enabled: canViewReports,
   });
+
+  const isRefreshing =
+    isDashboardLoading ||
+    isDashboardFetching ||
+    isSpendFetching ||
+    isComplianceFetching ||
+    isLeaderboardFetching;
+
+  const hasAnyError =
+    isDashboardError || isSpendError || isComplianceError || isLeaderboardError;
+
+  const handleRefreshAll = async () => {
+    await Promise.all([
+      refetchDashboard(),
+      refetchSpend(),
+      refetchCompliance(),
+      refetchLeaderboard(),
+    ]);
+  };
 
   // Mutation: Export CSV
   const exportMutation = useMutation({
@@ -106,7 +157,6 @@ function SupplierReportsPage() {
     },
     onSuccess: (result) => {
       if (!result?.data) return;
-      // Trigger browser file download
       const blob = new Blob([result.data], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -117,7 +167,29 @@ function SupplierReportsPage() {
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
     },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error && err.message ? err.message : t('reports.loadError'));
+    },
   });
+
+  if (!isAuthLoading && !canViewReports) {
+    return (
+      <div className="p-8 max-w-lg mx-auto text-center space-y-4">
+        <div className="inline-flex p-3 rounded-full bg-rose-50 text-rose-600 dark:bg-rose-950/50">
+          <AlertCircle className="h-6 w-6" />
+        </div>
+        <h2 className="text-lg font-semibold text-foreground">
+          {t('detailPage.accessDeniedTitle')}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {t('reports.accessDenied', { perm: 'suppliers.reports.view' })}
+        </p>
+        <Button asChild variant="outline">
+          <Link to="/suppliers">{t('detailPage.returnToDirectory')}</Link>
+        </Button>
+      </div>
+    );
+  }
 
   const totalSpendNum = parseFloat(dashboard?.totalYtdSpendAmount || '0') || 0;
 
@@ -126,20 +198,20 @@ function SupplierReportsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <Button variant="ghost" size="sm" asChild className="mb-2 -ml-2 text-muted-foreground">
+          <Button variant="ghost" size="sm" asChild className="mb-2 -ms-2 text-muted-foreground">
             <Link to="/suppliers">
-              <ArrowLeft className="h-4 w-4 mr-1.5" />
-              Back to Supplier Directory
+              <ArrowLeft className="h-4 w-4 me-1.5 rtl:rotate-180" />
+              {t('detailPage.backToDirectory')}
             </Link>
           </Button>
           <div className="flex items-center gap-2">
             <FileSpreadsheet className="h-6 w-6 text-primary" />
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              Supplier Reports & Analytics
+              {t('reports.title')}
             </h1>
           </div>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Executive vendor spend breakdown, statutory compliance matrices, and performance rankings.
+            {t('reports.subtitle')}
           </p>
         </div>
 
@@ -147,38 +219,75 @@ function SupplierReportsPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => refetchDashboard()}
+            onClick={() => void handleRefreshAll()}
             className="h-9 gap-1.5"
-            disabled={isDashboardLoading}
+            disabled={isRefreshing}
           >
-            <RotateCw className={`h-3.5 w-3.5 ${isDashboardLoading ? 'animate-spin' : ''}`} />
-            <span>Refresh Data</span>
+            <RotateCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <span>{t('reports.refreshData')}</span>
           </Button>
-          <Button
-            size="sm"
-            onClick={() => exportMutation.mutate(activeReportTab.toUpperCase() as any)}
-            disabled={exportMutation.isPending}
-            className="h-9 gap-1.5"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>{exportMutation.isPending ? 'Exporting...' : 'Export CSV'}</span>
-          </Button>
+          {canExport && (
+            <Button
+              size="sm"
+              onClick={() =>
+                exportMutation.mutate(
+                  activeReportTab.toUpperCase() as 'SPEND' | 'COMPLIANCE' | 'LEADERBOARD'
+                )
+              }
+              disabled={exportMutation.isPending}
+              className="h-9 gap-1.5"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>
+                {exportMutation.isPending ? t('reports.exporting') : t('reports.exportCsv')}
+              </span>
+            </Button>
+          )}
         </div>
       </div>
+
+      {hasAnyError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 p-3.5 rounded-lg bg-destructive/10 text-destructive border border-destructive/20 text-xs"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{t('reports.loadError')}</span>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void handleRefreshAll()}
+            className="h-7 text-xs"
+          >
+            {t('reports.retry')}
+          </Button>
+        </div>
+      )}
 
       {/* KPI Cards Row */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
         <Card className="border border-border/80 shadow-2xs">
           <CardContent className="p-3.5 space-y-1">
             <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-[11px] font-medium uppercase tracking-wider">Total Vendors</span>
+              <span className="text-[11px] font-medium uppercase tracking-wider">
+                {t('reports.kpis.totalVendors')}
+              </span>
               <Building2 className="h-4 w-4 text-primary" />
             </div>
             <div className="text-xl font-bold font-mono text-foreground">
-              {dashboard?.totalSuppliersCount ?? '-'}
+              {dashboard
+                ? formatLocaleNumber(dashboard.totalSuppliersCount, activeI18n.language)
+                : '-'}
             </div>
             <p className="text-[10px] text-muted-foreground">
-              {dashboard?.activeSuppliersCount ?? 0} active vendors
+              {t('reports.kpis.activeVendorsCount', {
+                count: formatLocaleNumber(
+                  dashboard?.activeSuppliersCount ?? 0,
+                  activeI18n.language
+                ),
+              })}
             </p>
           </CardContent>
         </Card>
@@ -186,65 +295,91 @@ function SupplierReportsPage() {
         <Card className="border border-border/80 shadow-2xs">
           <CardContent className="p-3.5 space-y-1">
             <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-[11px] font-medium uppercase tracking-wider">Pending Review</span>
+              <span className="text-[11px] font-medium uppercase tracking-wider">
+                {t('reports.kpis.pendingReview')}
+              </span>
               <Clock className="h-4 w-4 text-amber-500" />
             </div>
             <div className="text-xl font-bold font-mono text-foreground">
-              {dashboard?.pendingApprovalCount ?? 0}
+              {formatLocaleNumber(dashboard?.pendingApprovalCount ?? 0, activeI18n.language)}
             </div>
-            <p className="text-[10px] text-muted-foreground">Awaiting approval</p>
+            <p className="text-[10px] text-muted-foreground">
+              {t('reports.kpis.awaitingApproval')}
+            </p>
           </CardContent>
         </Card>
 
         <Card className="border border-border/80 shadow-2xs">
           <CardContent className="p-3.5 space-y-1">
             <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-[11px] font-medium uppercase tracking-wider">Non-Compliant</span>
+              <span className="text-[11px] font-medium uppercase tracking-wider">
+                {t('reports.kpis.nonCompliant')}
+              </span>
               <ShieldAlert className="h-4 w-4 text-rose-500" />
             </div>
             <div className="text-xl font-bold font-mono text-foreground">
-              {dashboard?.nonCompliantCount ?? 0}
+              {formatLocaleNumber(dashboard?.nonCompliantCount ?? 0, activeI18n.language)}
             </div>
-            <p className="text-[10px] text-muted-foreground">Missing / expired CR/Tax</p>
+            <p className="text-[10px] text-muted-foreground">
+              {t('reports.kpis.missingOrExpired')}
+            </p>
           </CardContent>
         </Card>
 
         <Card className="border border-border/80 shadow-2xs">
           <CardContent className="p-3.5 space-y-1">
             <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-[11px] font-medium uppercase tracking-wider">Expiring &le; 30d</span>
+              <span className="text-[11px] font-medium uppercase tracking-wider">
+                {t('reports.kpis.expiring30d')}
+              </span>
               <AlertTriangle className="h-4 w-4 text-amber-500" />
             </div>
             <div className="text-xl font-bold font-mono text-foreground">
-              {dashboard?.expiringDocuments30dCount ?? 0}
+              {formatLocaleNumber(dashboard?.expiringDocuments30dCount ?? 0, activeI18n.language)}
             </div>
-            <p className="text-[10px] text-muted-foreground">Documents need renewal</p>
+            <p className="text-[10px] text-muted-foreground">
+              {t('reports.kpis.docsNeedRenewal')}
+            </p>
           </CardContent>
         </Card>
 
         <Card className="border border-border/80 shadow-2xs">
           <CardContent className="p-3.5 space-y-1">
             <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-[11px] font-medium uppercase tracking-wider">Total Spend</span>
+              <span className="text-[11px] font-medium uppercase tracking-wider">
+                {t('reports.kpis.totalSpend')}
+              </span>
               <DollarSign className="h-4 w-4 text-emerald-500" />
             </div>
-            <div className="text-lg font-bold font-mono text-foreground truncate">
-              {totalSpendNum.toLocaleString(undefined, { maximumFractionDigits: 0 })} {companyCurrency.code}
+            <div className="text-lg font-bold font-mono text-foreground truncate" dir="ltr">
+              {formatLocaleCurrency(
+                totalSpendNum,
+                activeI18n.language,
+                companyCurrency.code || 'EGP'
+              )}
             </div>
-            <p className="text-[10px] text-muted-foreground">Approved purchase orders</p>
+            <p className="text-[10px] text-muted-foreground">
+              {t('reports.kpis.approvedPOs')}
+            </p>
           </CardContent>
         </Card>
 
         <Card className="border border-border/80 shadow-2xs">
           <CardContent className="p-3.5 space-y-1">
             <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-[11px] font-medium uppercase tracking-wider">Avg Rating</span>
+              <span className="text-[11px] font-medium uppercase tracking-wider">
+                {t('reports.kpis.avgRating')}
+              </span>
               <Award className="h-4 w-4 text-primary" />
             </div>
-            <div className="text-xl font-bold font-mono text-foreground">
-              {dashboard?.averageEvaluationScore ? `${dashboard.averageEvaluationScore}/100` : 'N/A'}
+            <div className="text-xl font-bold font-mono text-foreground" dir="ltr">
+              {dashboard?.averageEvaluationScore
+                ? `${formatLocaleNumber(dashboard.averageEvaluationScore, activeI18n.language)}/100`
+                : t('common.na')}
             </div>
-            <p className="text-[10px] text-muted-foreground">Across evaluated suppliers</p>
+            <p className="text-[10px] text-muted-foreground">
+              {t('reports.kpis.acrossEvaluated')}
+            </p>
           </CardContent>
         </Card>
       </div>
@@ -263,6 +398,7 @@ function SupplierReportsPage() {
       <div className="border-b border-border">
         <nav className="flex space-x-2">
           <button
+            type="button"
             onClick={() => setActiveReportTab('spend')}
             className={`pb-2.5 px-3 text-xs font-semibold border-b-2 transition-colors ${
               activeReportTab === 'spend'
@@ -270,9 +406,10 @@ function SupplierReportsPage() {
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
-            Procurement Spend Analysis
+            {t('reports.tabs.spend')}
           </button>
           <button
+            type="button"
             onClick={() => setActiveReportTab('compliance')}
             className={`pb-2.5 px-3 text-xs font-semibold border-b-2 transition-colors ${
               activeReportTab === 'compliance'
@@ -280,9 +417,12 @@ function SupplierReportsPage() {
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
-            Statutory Compliance Matrix ({complianceRows.length})
+            {t('reports.tabs.compliance', {
+              count: formatLocaleNumber(complianceRows.length, activeI18n.language),
+            })}
           </button>
           <button
+            type="button"
             onClick={() => setActiveReportTab('leaderboard')}
             className={`pb-2.5 px-3 text-xs font-semibold border-b-2 transition-colors ${
               activeReportTab === 'leaderboard'
@@ -290,7 +430,9 @@ function SupplierReportsPage() {
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
-            Performance Leaderboard ({topSuppliers.length})
+            {t('reports.tabs.leaderboard', {
+              count: formatLocaleNumber(topSuppliers.length, activeI18n.language),
+            })}
           </button>
         </nav>
       </div>
@@ -300,7 +442,7 @@ function SupplierReportsPage() {
         {activeReportTab === 'compliance' && (
           <ComplianceMatrixTable
             rows={complianceRows}
-            onExportCsv={() => exportMutation.mutate('COMPLIANCE')}
+            onExportCsv={canExport ? () => exportMutation.mutate('COMPLIANCE') : undefined}
             isExporting={exportMutation.isPending}
           />
         )}
@@ -308,7 +450,7 @@ function SupplierReportsPage() {
         {activeReportTab === 'leaderboard' && (
           <VendorLeaderboardTable
             topSuppliers={topSuppliers}
-            onExportCsv={() => exportMutation.mutate('LEADERBOARD')}
+            onExportCsv={canExport ? () => exportMutation.mutate('LEADERBOARD') : undefined}
             isExporting={exportMutation.isPending}
           />
         )}
@@ -318,41 +460,43 @@ function SupplierReportsPage() {
             <CardHeader className="pb-3 flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-base font-semibold tracking-tight text-foreground">
-                  Vendor Spend Ledger & Share
+                  {t('reports.spendLedger.title')}
                 </CardTitle>
                 <p className="text-xs text-muted-foreground">
-                  Aggregated historical purchasing volume and average order size
+                  {t('reports.spendLedger.subtitle')}
                 </p>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => exportMutation.mutate('SPEND')}
-                disabled={exportMutation.isPending}
-                className="h-8 gap-1.5 text-xs"
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>Export Spend CSV</span>
-              </Button>
+              {canExport && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => exportMutation.mutate('SPEND')}
+                  disabled={exportMutation.isPending}
+                  className="h-8 gap-1.5 text-xs"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>{t('reports.exportSpend')}</span>
+                </Button>
+              )}
             </CardHeader>
             <CardContent className="p-0">
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead className="bg-muted/40 border-b">
                     <tr>
-                      <th className="text-left font-medium p-3">Supplier</th>
-                      <th className="text-left font-medium p-3">Category</th>
-                      <th className="text-right font-medium p-3">Purchase Orders</th>
-                      <th className="text-right font-medium p-3">Total Spend</th>
-                      <th className="text-right font-medium p-3">Avg Order Value</th>
-                      <th className="text-right font-medium p-3">Spend Share</th>
+                      <th className="text-start font-medium p-3">{t('reports.spendLedger.supplier')}</th>
+                      <th className="text-start font-medium p-3">{t('reports.spendLedger.category')}</th>
+                      <th className="text-end font-medium p-3">{t('reports.spendLedger.purchaseOrders')}</th>
+                      <th className="text-end font-medium p-3">{t('reports.spendLedger.totalSpend')}</th>
+                      <th className="text-end font-medium p-3">{t('reports.spendLedger.avgOrderValue')}</th>
+                      <th className="text-end font-medium p-3">{t('reports.spendLedger.spendShare')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
                     {spendSummaries.length === 0 ? (
                       <tr>
                         <td colSpan={6} className="p-8 text-center text-muted-foreground">
-                          No procurement spend recorded.
+                          {t('reports.spendLedger.empty')}
                         </td>
                       </tr>
                     ) : (
@@ -369,27 +513,31 @@ function SupplierReportsPage() {
                             </div>
                           </td>
                           <td className="p-3 text-muted-foreground">
-                            {item.categoryName || 'Uncategorized'}
+                            {item.categoryName || t('reports.spendLedger.uncategorized')}
                           </td>
-                          <td className="p-3 text-right font-mono">
-                            {item.totalPurchaseOrders}
+                          <td className="p-3 text-end font-mono">
+                            {formatLocaleNumber(item.totalPurchaseOrders, activeI18n.language)}
                           </td>
-                          <td className="p-3 text-right font-mono font-bold text-foreground">
-                            {parseFloat(item.totalSpendAmount).toLocaleString(undefined, {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}{' '}
-                            {item.currencyCode}
+                          <td className="p-3 text-end font-mono font-bold text-foreground" dir="ltr">
+                            {formatLocaleCurrency(
+                              parseFloat(item.totalSpendAmount) || 0,
+                              activeI18n.language,
+                              item.currencyCode || companyCurrency.code || 'EGP'
+                            )}
                           </td>
-                          <td className="p-3 text-right font-mono text-muted-foreground">
-                            {parseFloat(item.averageOrderValue).toLocaleString(undefined, {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}{' '}
-                            {item.currencyCode}
+                          <td className="p-3 text-end font-mono text-muted-foreground" dir="ltr">
+                            {formatLocaleCurrency(
+                              parseFloat(item.averageOrderValue) || 0,
+                              activeI18n.language,
+                              item.currencyCode || companyCurrency.code || 'EGP'
+                            )}
                           </td>
-                          <td className="p-3 text-right font-mono font-semibold text-primary">
-                            {item.spendSharePercent.toFixed(1)}%
+                          <td className="p-3 text-end font-mono font-semibold text-primary">
+                            {formatLocaleNumber(item.spendSharePercent, activeI18n.language, {
+                              minimumFractionDigits: 1,
+                              maximumFractionDigits: 1,
+                            })}
+                            %
                           </td>
                         </tr>
                       ))

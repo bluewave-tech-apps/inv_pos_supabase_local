@@ -4,8 +4,10 @@
  * @module modules/suppliers/components/profile/ApprovalDecisionModal
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import {
   Dialog,
   DialogContent,
@@ -16,7 +18,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { AlertCircle, ShieldCheck, CheckCircle2, XCircle } from 'lucide-react';
+import { AlertCircle, ShieldCheck, XCircle } from 'lucide-react';
 import { executeApprovalDecisionServerFn } from '../../api/supplier-approvals.api';
 
 interface ApprovalDecisionModalProps {
@@ -41,11 +43,19 @@ export const ApprovalDecisionModal: React.FC<ApprovalDecisionModalProps> = ({
   isOpen,
   onClose,
 }) => {
+  const { t } = useTranslation('suppliers');
   const queryClient = useQueryClient();
   const [comments, setComments] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const isReject = decision === 'REJECTED';
+
+  useEffect(() => {
+    if (isOpen) {
+      setComments('');
+      setErrorMsg(null);
+    }
+  }, [isOpen, decision, documentId]);
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -60,17 +70,24 @@ export const ApprovalDecisionModal: React.FC<ApprovalDecisionModalProps> = ({
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier', supplierId] });
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] });
+      queryClient.invalidateQueries({ queryKey: ['suppliers-list'] });
       queryClient.invalidateQueries({ queryKey: ['supplier-audit-trail', supplierId] });
+      toast.success(t('approvals.successToast'));
       onClose();
     },
-    onError: (err: any) => {
-      setErrorMsg(err.message || 'Approval action failed');
+    onError: (err: unknown) => {
+      const rawMsg = err instanceof Error && err.message ? err.message : '';
+      const friendly = rawMsg.includes('SeparationOfDutiesError')
+        ? t('errors.selfApprovalForbidden')
+        : rawMsg || t('approvals.failedError');
+      setErrorMsg(friendly);
+      toast.error(friendly);
     },
   });
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && !mutation.isPending && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-base font-semibold flex items-center gap-2">
@@ -80,7 +97,7 @@ export const ApprovalDecisionModal: React.FC<ApprovalDecisionModalProps> = ({
               <ShieldCheck className="h-5 w-5 text-emerald-600" />
             )}
             <span>
-              {isReject ? 'Reject Approval Request' : 'Confirm Formal Approval'}
+              {isReject ? t('approvals.modalRejectTitle') : t('approvals.modalApproveTitle')}
             </span>
           </DialogTitle>
         </DialogHeader>
@@ -94,20 +111,23 @@ export const ApprovalDecisionModal: React.FC<ApprovalDecisionModalProps> = ({
 
         <div className="space-y-4 py-2">
           <p className="text-xs text-muted-foreground">
-            {isReject
-              ? 'Please provide a formal rejection justification. This will be recorded immutably in the compliance audit trail.'
-              : 'You are issuing formal sign-off for this vendor document. Separation of duties prohibits self-approval of requests you created unless holding bypass privileges.'}
+            {isReject ? t('approvals.modalRejectDesc') : t('approvals.modalApproveDesc')}
           </p>
 
           <div>
             <Label htmlFor="comments" className="text-xs">
-              Reviewer Notes / Justification {isReject && <span className="text-destructive">*</span>}
+              {t('approvals.notesLabel')}{' '}
+              {isReject && <span className="text-destructive">*</span>}
             </Label>
             <Textarea
               id="comments"
               value={comments}
               onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setComments(e.target.value)}
-              placeholder={isReject ? 'State reason for rejection...' : 'Optional approval notes...'}
+              placeholder={
+                isReject
+                  ? t('approvals.rejectPlaceholder')
+                  : t('approvals.approvePlaceholder')
+              }
               className="mt-1 text-xs min-h-[80px]"
               required={isReject}
             />
@@ -115,8 +135,14 @@ export const ApprovalDecisionModal: React.FC<ApprovalDecisionModalProps> = ({
         </div>
 
         <DialogFooter className="gap-2">
-          <Button variant="outline" size="sm" onClick={onClose} className="text-xs">
-            Cancel
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onClose}
+            disabled={mutation.isPending}
+            className="text-xs"
+          >
+            {t('common.cancel')}
           </Button>
           <Button
             size="sm"
@@ -126,10 +152,10 @@ export const ApprovalDecisionModal: React.FC<ApprovalDecisionModalProps> = ({
             className="text-xs"
           >
             {mutation.isPending
-              ? 'Processing...'
+              ? t('common.processing')
               : isReject
-              ? 'Confirm Rejection'
-              : 'Grant Approval'}
+                ? t('approvals.confirmRejection')
+                : t('approvals.grantApproval')}
           </Button>
         </DialogFooter>
       </DialogContent>

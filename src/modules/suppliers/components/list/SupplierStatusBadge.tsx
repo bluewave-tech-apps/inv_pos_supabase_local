@@ -5,6 +5,7 @@
  */
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import type { SupplierStatus, ComplianceStatus } from '../../types/supplier.types';
 
@@ -17,6 +18,8 @@ export const SupplierStatusBadge: React.FC<SupplierStatusBadgeProps> = ({
   status,
   className,
 }) => {
+  const { t } = useTranslation('suppliers');
+
   const getStyles = () => {
     switch (status) {
       case 'DRAFT':
@@ -36,25 +39,6 @@ export const SupplierStatusBadge: React.FC<SupplierStatusBadgeProps> = ({
     }
   };
 
-  const getLabel = () => {
-    switch (status) {
-      case 'DRAFT':
-        return 'Draft';
-      case 'PENDING_APPROVAL':
-        return 'Pending Approval';
-      case 'ACTIVE':
-        return 'Active';
-      case 'INACTIVE':
-        return 'Inactive';
-      case 'SUSPENDED':
-        return 'Suspended';
-      case 'BLOCKED':
-        return 'Blocked';
-      default:
-        return status;
-    }
-  };
-
   return (
     <span
       className={cn(
@@ -63,7 +47,7 @@ export const SupplierStatusBadge: React.FC<SupplierStatusBadgeProps> = ({
         className
       )}
     >
-      {getLabel()}
+      {t(`enums.supplierStatus.${status}`, { defaultValue: status })}
     </span>
   );
 };
@@ -77,6 +61,8 @@ export const ComplianceStatusBadge: React.FC<ComplianceStatusBadgeProps> = ({
   status,
   className,
 }) => {
+  const { t } = useTranslation('suppliers');
+
   const getStyles = () => {
     switch (status) {
       case 'COMPLIANT':
@@ -92,21 +78,6 @@ export const ComplianceStatusBadge: React.FC<ComplianceStatusBadgeProps> = ({
     }
   };
 
-  const getLabel = () => {
-    switch (status) {
-      case 'COMPLIANT':
-        return 'Compliant';
-      case 'PENDING':
-        return 'Pending Verification';
-      case 'NON_COMPLIANT':
-        return 'Non-Compliant';
-      case 'EXPIRED_DOCUMENTS':
-        return 'Expired Documents';
-      default:
-        return status;
-    }
-  };
-
   return (
     <span
       className={cn(
@@ -115,7 +86,7 @@ export const ComplianceStatusBadge: React.FC<ComplianceStatusBadgeProps> = ({
         className
       )}
     >
-      {getLabel()}
+      {t(`enums.complianceStatus.${status}`, { defaultValue: status })}
     </span>
   );
 };

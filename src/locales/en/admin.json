@@ -1,6 +1,12 @@
 {
   "title": "Admin Telemetry & Operations",
   "subtitle": "Real-time tenant topology, system health metrics, event outbox telemetry, and database connection monitors.",
+  "seo": {
+    "indexTitle": "Enterprise Administration & Companies | Enterprise POS & Inventory",
+    "indexDesc": "Manage corporate entities, registered business activities, branch directories, and corporate staff access.",
+    "settingsTitle": "System Configuration | Enterprise POS & Inventory",
+    "settingsDesc": "Configure display appearance, layout density, sidebar defaults, and inspect runtime engine settings."
+  },
   "metrics": {
     "totalTenants": "Total Tenants",
     "activeUsers": "Active Users",
@@ -59,8 +65,10 @@
     "sidebarTitle": "Sidebar Default State",
     "sidebarCollapsed": "Collapsed",
     "sidebarExpanded": "Expanded",
+    "expandSidebar": "Expand",
+    "collapseSidebar": "Collapse",
     "envCard": "Database & Engine Environment",
-    "envCardDesc": "Runtime connection modes, PgBouncer pool pooling, and local Supabase instance telemetry.",
+    "envCardDesc": "Runtime connection modes, PgBouncer connection pooling, and local Supabase instance telemetry.",
     "prismaEngine": "Database Engine",
     "prismaDetails": "Prisma 7.x with native @prisma/adapter-pg (PostgreSQL)",
     "edaEngine": "EDA Event Outbox",
@@ -69,6 +77,31 @@
     "supabaseDetails": "Docker-based local PostgreSQL, Auth, and Storage (:8001)",
     "pgbouncerEngine": "Connection Pooler",
     "pgbouncerDetails": "Transaction mode pooling active on port 6543"
+  },
+  "statuses": {
+    "ACTIVE": "Active",
+    "INVITED": "Invited",
+    "DRAFT": "Draft",
+    "SUSPENDED": "Suspended",
+    "DEACTIVATED": "Deactivated",
+    "BLOCKED": "Blocked",
+    "PENDING_VERIFICATION": "Pending Verification"
+  },
+  "fallbacks": {
+    "country": "Country",
+    "currency": "CUR",
+    "codeLabel": "CODE:",
+    "corporateEmployee": "Corporate Employee",
+    "generalStaff": "General Staff",
+    "none": "None",
+    "noCompaniesFound": "No corporate entity found for the current workspace.",
+    "loadError": "Failed to load administration data. Please try again.",
+    "retry": "Retry"
+  },
+  "pagination": {
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "rowsPerPage": "Rows per page"
   },
   "enterpriseTitle": "Enterprise Administration & Companies",
   "enterpriseSubtitle": "Corporate entities, business activity classifications, and related employee directory.",
@@ -86,7 +119,7 @@
   "branchesCount": "Branches Count",
   "operatingFacilities": "Operating Facility(ies)",
   "businessActivities": "Business Activities",
-  "businessActivitiesDesc": "Classifications from company_business_activities",
+  "businessActivitiesDesc": "Registered business activity classifications for this corporate entity",
   "primaryActivity": "PRIMARY",
   "secondaryActivity": "SECONDARY",
   "noBusinessActivities": "No business activities linked to this entity.",

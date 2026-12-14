@@ -10,7 +10,9 @@
 
 import React, { useState, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { Check, ChevronsUpDown, Search, X, MapPin, Building2, Loader2 } from 'lucide-react'
+import { formatLocaleNumber } from '@/lib/i18n/format'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
@@ -41,15 +43,18 @@ export function WarehouseLocationCombobox({
   value,
   onChange,
   warehouseId,
-  placeholder = 'Optional Bin / Location',
-  searchPlaceholder = 'Search location code or name...',
+  placeholder,
+  searchPlaceholder,
   disabled = false,
   error = false,
   className,
   id,
 }: WarehouseLocationComboboxProps) {
+  const { t, i18n } = useTranslation()
   const [open, setOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
+  const resolvedPlaceholder = placeholder ?? t('stockBalance.comboboxes.selectLocation', 'Optional Bin / Location')
+  const resolvedSearchPlaceholder = searchPlaceholder ?? t('stockBalance.comboboxes.searchLocation', 'Search location code or name...')
 
   // Fetch locations optionally filtered by warehouse
   const { data: locations = [], isLoading } = useQuery<WarehouseLocationLookupDTO[]>({
@@ -108,18 +113,18 @@ export function WarehouseLocationCombobox({
             aria-expanded={open}
             disabled={disabled}
             className={cn(
-              'w-full justify-between font-normal text-left h-8 px-2.5 text-xs bg-background border transition-colors',
+              'w-full justify-between font-normal text-start h-8 px-2.5 text-xs bg-background border transition-colors',
               error
                 ? 'border-destructive ring-1 ring-destructive focus:ring-destructive'
                 : 'border-input hover:border-slate-400 dark:hover:border-border-strong',
               !selectedLocation && 'text-muted-foreground'
             )}
           >
-            <span className="truncate flex-1 pr-1.5 flex items-center gap-1.5">
+            <span className="truncate flex-1 pe-1.5 flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
               {selectedLocation ? (
                 <span className="truncate font-medium text-foreground">
-                  <span className="font-mono text-primary mr-1">
+                  <span className="font-mono text-primary me-1">
                     {selectedLocation.locationCode}
                   </span>
                   {selectedLocation.name && selectedLocation.name !== selectedLocation.locationCode && (
@@ -127,7 +132,7 @@ export function WarehouseLocationCombobox({
                   )}
                 </span>
               ) : (
-                <span className="text-muted-foreground">{placeholder}</span>
+                <span className="text-muted-foreground">{resolvedPlaceholder}</span>
               )}
             </span>
 
@@ -138,7 +143,8 @@ export function WarehouseLocationCombobox({
                   tabIndex={0}
                   onClick={handleClearSelection}
                   className="p-0.5 rounded-sm hover:bg-secondary/80 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
-                  title="Clear location selection"
+                  title={t('stockBalance.comboboxes.clearLocationSelection', 'Clear location selection')}
+                  aria-label={t('stockBalance.comboboxes.clearLocationSelection', 'Clear location selection')}
                 >
                   <X className="h-3 w-3" />
                 </span>
@@ -154,11 +160,11 @@ export function WarehouseLocationCombobox({
         >
           {/* Search Box Header */}
           <div className="flex items-center px-3 py-2 border-b border-border bg-muted/20">
-            <Search className="w-4 h-4 text-muted-foreground shrink-0 mr-2" />
+            <Search className="w-4 h-4 text-muted-foreground shrink-0 me-2" />
             <input
               type="text"
               className="flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
-              placeholder={searchPlaceholder}
+              placeholder={resolvedSearchPlaceholder}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               autoFocus
@@ -168,7 +174,8 @@ export function WarehouseLocationCombobox({
                 type="button"
                 onClick={handleClearSearch}
                 className="p-1 rounded-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                title="Clear search"
+                title={t('stockBalance.comboboxes.clearSearch', 'Clear search')}
+                aria-label={t('stockBalance.comboboxes.clearSearch', 'Clear search')}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -183,7 +190,7 @@ export function WarehouseLocationCombobox({
               type="button"
               onClick={() => handleSelect('')}
               className={cn(
-                'w-full px-2.5 py-1.5 rounded-md text-left text-xs flex items-center justify-between text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors',
+                'w-full px-2.5 py-1.5 rounded-md text-start text-xs flex items-center justify-between text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors',
                 !value && 'bg-primary/10 text-primary font-medium'
               )}
             >
@@ -194,7 +201,9 @@ export function WarehouseLocationCombobox({
                     !value ? 'opacity-100 text-primary font-bold' : 'opacity-0'
                   )}
                 />
-                <span className="italic">None (General Bin / Unassigned)</span>
+                <span className="italic">
+                  {t('stockBalance.comboboxes.generalStorageOption', 'None (General Bin / Unassigned)')}
+                </span>
               </div>
             </button>
           </div>
@@ -204,7 +213,9 @@ export function WarehouseLocationCombobox({
             {filteredLocations.length === 0 ? (
               <div className="p-5 text-center text-xs text-muted-foreground">
                 <MapPin className="w-6 h-6 text-muted-foreground/40 mx-auto mb-1.5" />
-                <span>No locations found for this warehouse.</span>
+                <span>
+                  {t('stockBalance.comboboxes.noLocations', 'No locations found for this warehouse.')}
+                </span>
               </div>
             ) : (
               filteredLocations.map((loc) => {
@@ -254,8 +265,14 @@ export function WarehouseLocationCombobox({
 
           {/* Footer Bar */}
           <div className="px-3 py-1 border-t border-border bg-muted/40 text-[10px] text-muted-foreground flex items-center justify-between">
-            <span>{filteredLocations.length} locations</span>
-            {warehouseId && <span>Filtered by warehouse</span>}
+            <span>
+              {t('stockBalance.comboboxes.locationsCount', {
+                count: formatLocaleNumber(filteredLocations.length, i18n.language),
+              })}
+            </span>
+            {warehouseId && (
+              <span>{t('stockBalance.comboboxes.filteredByWarehouse', 'Filtered by warehouse')}</span>
+            )}
           </div>
         </PopoverContent>
       </Popover>
